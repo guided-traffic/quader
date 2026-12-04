@@ -138,15 +138,15 @@ func TestR_SIG_010_TheOriginOfAnUploadIsASnapshot(t *testing.T) {
 	issuer := e.count(`INSERT INTO ci_issuers (id, name, kind, issuer, allowed_audiences, required_claims, pin_claims, single_use_subject_tokens, public_issuer)
 		VALUES (gen_random_uuid(), 'gitlab-main', 'gitlab', 'https://gitlab.example', '{https://quader.test}', '{}', '{project_id}', false, false)
 		RETURNING id::text`)
-	e.st.Exec(`INSERT INTO ci_token_issuances (token_id, issuer_id, mapping_ids, mapping_names, subject_kind, project_id, project_path, pipeline_id,
-		job_id, ref, ref_type, ref_protected, user_login, claims, grants, granted_scope, issued_at, expires_at)
-		SELECT t.id, $1::uuid, ARRAY[gen_random_uuid()], ARRAY['release'], 'id_token', '42', 'platform/tool', '9001', '77', 'main', 'branch', true,
+	e.st.Exec(`INSERT INTO ci_token_issuances (token_id, issuer_id, mapping_ids, mapping_names, repository_id, repository_path, tenant_id, run_id,
+		job_id, ref, ref_type, ref_protected, actor_login, claims, grants, granted_scope, issued_at, expires_at)
+		SELECT t.id, $1::uuid, ARRAY[gen_random_uuid()], ARRAY['release'], '42', 'platform/tool', '7', '9001', '77', 'main', 'branch', true,
 		       'dev', '{"namespace_path":"platform","user_email":"dev@example.com"}'::jsonb, '{}'::jsonb, 'read', now(), now() + interval '1 hour'
 		  FROM api_token t JOIN principal p ON p.id = t.principal_id WHERE p.name = 'rita'`, issuer)
 	e.deploy("files-internal", "b.bin", []byte("b"))
 	e.st.Exec(`DELETE FROM ci_token_issuances`)
-	want := `{"issuer": "gitlab-main", "project_path": "platform/tool", "project_id": "42", "namespace_path": "platform", "pipeline_id": "9001",
-		"job_id": "77", "ref": "main", "ref_type": "branch", "ref_protected": true, "user_login": "dev"}`
+	want := `{"issuer": "gitlab-main", "kind": "gitlab", "repository_path": "platform/tool", "repository_id": "42", "tenant_id": "7",
+		"run_id": "9001", "job_id": "77", "ref": "main", "ref_type": "branch", "ref_protected": true, "actor_login": "dev"}`
 	if got := e.count(`SELECT (o.ci = $1::jsonb)::text FROM artifact_origins o JOIN items i ON i.id = o.item_id WHERE i.path = 'b.bin'`, want); got != "true" {
 		t.Fatalf("ci = %s\nwant %s", e.count(`SELECT o.ci::text FROM artifact_origins o JOIN items i ON i.id = o.item_id WHERE i.path = 'b.bin'`), want)
 	}

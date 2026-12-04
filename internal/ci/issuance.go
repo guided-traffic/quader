@@ -7,29 +7,30 @@ import (
 )
 
 // Issuance is the record of one exchange (R-CI-020): the link between a CI token and the verified
-// job identity it was issued to. It holds an allowlisted claim snapshot, never a token or a hash.
+// job identity it was issued to, in the normalised roles of R-CI-031. It holds an allowlisted claim snapshot,
+// never a token or a hash.
 type Issuance struct {
 	TokenID      string
 	Issuer       string // the issuer's name
 	IssuerID     string
 	MappingIDs   []string
 	MappingNames []string
-	SubjectKind  string
 	JTI          string
 
-	ProjectID      string
-	ProjectPath    string
-	NamespaceID    string
-	PipelineID     string
+	RepositoryID   string
+	RepositoryPath string
+	TenantID       string
+	RunID          string
 	JobID          string
 	Ref            string
 	RefType        string
 	RefProtected   *bool
-	PipelineSource string
+	Event          string
 	Environment    string
 	SHA            string
-	UserID         string
-	UserLogin      string
+	ActorID        string
+	ActorLogin     string
+	Workflow       string
 
 	Claims map[string]any
 	// Grants is the frozen use-time bundle: the same value api_token.ci_context holds (Q-CI-17).
@@ -76,12 +77,12 @@ func (i Issuance) Active() bool { return i.State == StateActive }
 
 // IssuanceFilter is the query of GET /api/v1/ci/issuances (R-CI-020), newest first.
 type IssuanceFilter struct {
-	Issuer      string
-	ProjectID   string
-	ProjectPath string
-	PipelineID  string
-	JobID       string
-	Mapping     string
+	Issuer         string
+	RepositoryID   string
+	RepositoryPath string
+	RunID          string
+	JobID          string
+	Mapping        string
 	// Active selects unexpired and unrevoked records (true) or the others (false); nil both.
 	Active   *bool
 	From, To *time.Time
@@ -104,13 +105,13 @@ type Usage struct {
 }
 
 // RevokeFilter selects the tokens of the bulk revoke (R-CI-020): Issuer is required and at least one
-// of ProjectID, PipelineID, JobID, Mapping.
+// of RepositoryID, RunID, JobID, Mapping.
 type RevokeFilter struct {
-	Issuer     string
-	ProjectID  string
-	PipelineID string
-	JobID      string
-	Mapping    string
+	Issuer       string
+	RepositoryID string
+	RunID        string
+	JobID        string
+	Mapping      string
 }
 
 // RevokeCause is the cause a ci.token.revoked event carries (R-CI-020).

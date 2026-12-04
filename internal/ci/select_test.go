@@ -25,7 +25,7 @@ func readGrant(repo string) claims.Spec {
 func mappingOf(tier string, priority int, name string, match claims.Node, g claims.Spec) Mapping {
 	m := Mapping{
 		ID: "id-" + name, Issuer: "gitlab-main", Name: name, Tier: tier, Priority: priority,
-		Enabled: true, SubjectKinds: []string{SubjectIDToken}, Match: match, Grants: g, Options: claims.Options{CrossProjectSource: claims.CrossProjectDeny},
+		Enabled: true, Match: match, Grants: g, Options: claims.Options{CrossProjectSource: claims.CrossProjectDeny},
 		GrantVersion: 1,
 	}
 	if key, ok := cutProject(tier); ok {
@@ -58,7 +58,7 @@ func TestR_CI_009_SelectTakesTheFirstMatchOfATier(t *testing.T) {
 		mappingOf(TierSystem, 10, "p10", onClaim("pipeline_source", "merge_request_event"), readGrant("web/npm-internal")),
 	}}
 	both := claims.Claims{"ref_protected": "true", "pipeline_source": "merge_request_event"}
-	sel := SelectTraced(set, SubjectIDToken, both)
+	sel := SelectTraced(set, gitlabRoles(), both)
 	if got := names(sel.Mappings()); !slices.Equal(got, []string{"p10"}) {
 		t.Errorf("both match: selected %v, want only p10", got)
 	}
@@ -66,7 +66,7 @@ func TestR_CI_009_SelectTakesTheFirstMatchOfATier(t *testing.T) {
 		t.Errorf("the trace %v names a mapping after the tier's first match", sel.Trace)
 	}
 	push := claims.Claims{"ref_protected": "true", "pipeline_source": "push"}
-	sel = SelectTraced(set, SubjectIDToken, push)
+	sel = SelectTraced(set, gitlabRoles(), push)
 	if got := names(sel.Mappings()); !slices.Equal(got, []string{"p20"}) || len(sel.Trace) != 2 || sel.Trace[0].Matched || !sel.Trace[1].Matched {
 		t.Errorf("a push: selected %v, trace %+v", got, sel.Trace)
 	}
@@ -75,18 +75,16 @@ func TestR_CI_009_SelectTakesTheFirstMatchOfATier(t *testing.T) {
 	}
 }
 
-// R-CI-009: no match, a disabled mapping and another subject kind.
+// R-CI-009: no match and a disabled mapping.
 func TestR_CI_009_SelectSkipsWhatIsNotConsidered(t *testing.T) {
 	off := mappingOf(TierSystem, 10, "off", onClaim("project_id", "1"), readGrant("web/npm-internal"))
 	off.Enabled = false
-	job := mappingOf(TierSystem, 20, "job", onClaim("project_id", "1"), readGrant("web/npm-internal"))
-	job.SubjectKinds = []string{SubjectJobToken}
 	on := mappingOf(TierSystem, 30, "on", onClaim("project_id", "1"), readGrant("web/npm-internal"))
-	sel := SelectTraced(MappingSet{Mappings: []Mapping{off, job, on}}, SubjectIDToken, claims.Claims{"project_id": "1"})
+	sel := SelectTraced(MappingSet{Mappings: []Mapping{off, on}}, gitlabRoles(), claims.Claims{"project_id": "1"})
 	if got := names(sel.Mappings()); !slices.Equal(got, []string{"on"}) || len(sel.Trace) != 1 {
 		t.Errorf("selected %v, trace %v", got, sel.Trace)
 	}
-	none := Select(MappingSet{Mappings: []Mapping{on}}, SubjectIDToken, claims.Claims{"project_id": "2"})
+	none := Select(MappingSet{Mappings: []Mapping{on}}, gitlabRoles(), claims.Claims{"project_id": "2"})
 	if none.Failure != reason.NoMatchingMapping || len(none.Contributions) != 0 {
 		t.Errorf("failure %q", none.Failure)
 	}
@@ -99,7 +97,7 @@ func TestR_CI_009_SelectDoesNotFallThroughOnARenderFailure(t *testing.T) {
 		mappingOf(TierSystem, 10, "p10", onClaim("project_id", "1"), failing),
 		mappingOf(TierSystem, 20, "p20", onClaim("project_id", "1"), readGrant("web/npm-internal")),
 	}}
-	sel := SelectTraced(set, SubjectIDToken, claims.Claims{"project_id": "1"})
+	sel := SelectTraced(set, gitlabRoles(), claims.Claims{"project_id": "1"})
 	if sel.Failure != reason.GrantRenderFailed || len(sel.Contributions) != 0 {
 		t.Fatalf("failure %q, contributions %d", sel.Failure, len(sel.Contributions))
 	}
@@ -114,7 +112,7 @@ func TestR_CI_009_SelectUnitesTheTiersAndKeepsTheContributionsApart(t *testing.T
 	web := mappingOf(ProjectTier("web"), 10, "web-reader", onClaim("project_id", "1"), readGrant("web-npm"))
 	other := mappingOf(ProjectTier("data"), 10, "data-reader", onClaim("project_id", "2"), readGrant("data-npm"))
 	set := MappingSet{Mappings: []Mapping{web, other, system}}
-	sel := Select(set, SubjectIDToken, claims.Claims{"project_id": "1"})
+	sel := Select(set, gitlabRoles(), claims.Claims{"project_id": "1"})
 	if got := names(sel.Mappings()); !slices.Equal(got, []string{"sys", "web-reader"}) {
 		t.Fatalf("selected %v: the system tier first, then the project's", got)
 	}
@@ -152,7 +150,7 @@ func TestR_CI_012_SelectDecidesTheCrossProjectOptInPerMapping(t *testing.T) {
 	later := mappingOf(TierSystem, 20, "later", onClaim("pipeline_source", "merge_request_event"), readGrant("web/npm-internal"))
 	later.Options.CrossProjectSource = claims.CrossProjectReadOnly
 
-	sel := SelectTraced(MappingSet{Mappings: []Mapping{deny, later}}, SubjectIDToken, fork)
+	sel := SelectTraced(MappingSet{Mappings: []Mapping{deny, later}}, gitlabRoles(), fork)
 	if !sel.CrossProject || sel.Failure != reason.CrossProjectSourceDenied || len(sel.Contributions) != 0 {
 		t.Errorf("failure %q: the first match denies and the tier does not fall through to the opt-in", sel.Failure)
 	}
@@ -161,7 +159,7 @@ func TestR_CI_012_SelectDecidesTheCrossProjectOptInPerMapping(t *testing.T) {
 	}
 
 	deny.Options.CrossProjectSource = claims.CrossProjectReadOnly
-	sel = Select(MappingSet{Mappings: []Mapping{deny}}, SubjectIDToken, fork)
+	sel = Select(MappingSet{Mappings: []Mapping{deny}}, gitlabRoles(), fork)
 	if sel.Failure != "" || len(sel.Contributions) != 1 || !slices.Equal(sel.Contributions[0].Caps, []claims.Cap{claims.CapRead}) {
 		t.Fatalf("failure %q, contributions %+v", sel.Failure, sel.Contributions)
 	}
@@ -174,7 +172,7 @@ func TestR_CI_012_SelectDecidesTheCrossProjectOptInPerMapping(t *testing.T) {
 	sys := mappingOf(TierSystem, 10, "sys", onClaim("pipeline_source", "merge_request_event"), readGrant("web/npm-internal"))
 	web := mappingOf(ProjectTier("web"), 10, "web-fork", onClaim("pipeline_source", "merge_request_event"), readGrant("web-npm"))
 	web.Options.CrossProjectSource = claims.CrossProjectReadOnly
-	sel = Select(MappingSet{Mappings: []Mapping{sys, web}}, SubjectIDToken, fork)
+	sel = Select(MappingSet{Mappings: []Mapping{sys, web}}, gitlabRoles(), fork)
 	if got := names(sel.Mappings()); !slices.Equal(got, []string{"web-fork"}) {
 		t.Errorf("selected %v, want only the mapping that opted in", got)
 	}
@@ -193,8 +191,8 @@ func TestR_CI_009_AProjectTiersRenderFailureDropsOnlyItsContribution(t *testing.
 	data := mappingOf(ProjectTier("data"), 10, "data-reader", onClaim("project_id", "1"), readGrant("data-npm"))
 	set := MappingSet{Mappings: []Mapping{web, data, system}}
 	for name, sel := range map[string]Selection{
-		"traced":   SelectTraced(set, SubjectIDToken, claims.Claims{"project_id": "1"}),
-		"exchange": Select(set, SubjectIDToken, claims.Claims{"project_id": "1"}),
+		"traced":   SelectTraced(set, gitlabRoles(), claims.Claims{"project_id": "1"}),
+		"exchange": Select(set, gitlabRoles(), claims.Claims{"project_id": "1"}),
 	} {
 		if sel.Failure != "" || !slices.Equal(names(sel.Mappings()), []string{"sys", "data-reader"}) {
 			t.Fatalf("%s: failure %q, selected %v", name, sel.Failure, names(sel.Mappings()))
@@ -204,7 +202,7 @@ func TestR_CI_009_AProjectTiersRenderFailureDropsOnlyItsContribution(t *testing.
 			t.Fatalf("%s: dropped %+v", name, sel.Dropped)
 		}
 	}
-	traced := SelectTraced(set, SubjectIDToken, claims.Claims{"project_id": "1"})
+	traced := SelectTraced(set, gitlabRoles(), claims.Claims{"project_id": "1"})
 	for _, e := range traced.Trace {
 		if e.Mapping == "web-broken" && (!e.Matched || e.Contributes || !strings.Contains(e.Detail, "namespace_path")) {
 			t.Errorf("the trace of the failed tier = %+v", e)
@@ -212,21 +210,21 @@ func TestR_CI_009_AProjectTiersRenderFailureDropsOnlyItsContribution(t *testing.
 	}
 
 	t.Run("R-CI-009 without another contribution the exchange fails with grant_render_failed", func(t *testing.T) {
-		sel := Select(MappingSet{Mappings: []Mapping{web}}, SubjectIDToken, claims.Claims{"project_id": "1"})
+		sel := Select(MappingSet{Mappings: []Mapping{web}}, gitlabRoles(), claims.Claims{"project_id": "1"})
 		if sel.Failure != reason.GrantRenderFailed || len(sel.Contributions) != 0 || !strings.Contains(sel.Detail, "web-broken") {
 			t.Fatalf("failure %q (%s), contributions %d", sel.Failure, sel.Detail, len(sel.Contributions))
 		}
 	})
 	t.Run("R-CI-009 the system tier's render failure fails the exchange whatever the projects give", func(t *testing.T) {
 		broken := mappingOf(TierSystem, 10, "sys-broken", onClaim("project_id", "1"), renderFailing())
-		sel := Select(MappingSet{Mappings: []Mapping{data, broken}}, SubjectIDToken, claims.Claims{"project_id": "1"})
+		sel := Select(MappingSet{Mappings: []Mapping{data, broken}}, gitlabRoles(), claims.Claims{"project_id": "1"})
 		if sel.Failure != reason.GrantRenderFailed || len(sel.Contributions) != 0 || !strings.Contains(sel.Detail, "sys-broken") {
 			t.Fatalf("failure %q (%s), contributions %d", sel.Failure, sel.Detail, len(sel.Contributions))
 		}
 	})
 	t.Run("R-CI-009 a project tier's render failure does not fall through to the tier's next mapping", func(t *testing.T) {
 		later := mappingOf(ProjectTier("web"), 20, "web-later", onClaim("project_id", "1"), readGrant("web-npm"))
-		sel := Select(MappingSet{Mappings: []Mapping{web, later, system}}, SubjectIDToken, claims.Claims{"project_id": "1"})
+		sel := Select(MappingSet{Mappings: []Mapping{web, later, system}}, gitlabRoles(), claims.Claims{"project_id": "1"})
 		if !slices.Equal(names(sel.Mappings()), []string{"sys"}) {
 			t.Fatalf("selected %v", names(sel.Mappings()))
 		}
@@ -247,7 +245,7 @@ func TestR_CI_009_TheExchangesSelectionHasNoTraceAndDecidesAsTheDryRun(t *testin
 			{"ref_protected": "true", "pipeline_source": "push"},
 			{"pipeline_source": "push"},
 		} {
-			fast, traced := Select(set, SubjectIDToken, c), SelectTraced(set, SubjectIDToken, c)
+			fast, traced := Select(set, gitlabRoles(), c), SelectTraced(set, gitlabRoles(), c)
 			if fast.Trace != nil {
 				t.Errorf("the exchange's selection carries a trace: %+v", fast.Trace)
 			}
@@ -257,3 +255,6 @@ func TestR_CI_009_TheExchangesSelectionHasNoTraceAndDecidesAsTheDryRun(t *testin
 		}
 	}
 }
+
+// gitlabRoles are the roles of the GitLab profile, whose fork claims the cross-project guard reads (R-CI-012).
+func gitlabRoles() claims.Roles { return Issuer{Kind: KindGitLab}.Profile().Roles }

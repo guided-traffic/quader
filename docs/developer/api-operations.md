@@ -319,6 +319,8 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 |---|---|---|
 | `GET /api/v1/ci/issuers` | `listCiIssuers` | `ci:read` |
 | `POST /api/v1/ci/issuers` | `createCiIssuer` | `ci:write` · recent sign-in |
+| `POST /api/v1/ci/issuers:test` | `testCiIssuer` | `ci:write` |
+| `GET /api/v1/ci/profiles` | `listCiProfiles` | authenticated |
 | `GET /api/v1/ci/issuers/{name}` | `getCiIssuer` | `ci:read` |
 | `PUT /api/v1/ci/issuers/{name}` | `replaceCiIssuer` | `ci:write` · recent sign-in |
 | `DELETE /api/v1/ci/issuers/{name}` | `deleteCiIssuer` | `ci:write` · recent sign-in |

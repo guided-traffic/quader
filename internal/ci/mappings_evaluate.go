@@ -11,7 +11,6 @@ import (
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/ci/reason"
 	"github.com/guided-traffic/quader/internal/ci/subject"
-	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
@@ -62,13 +61,6 @@ func (s *MappingService) evaluate(ctx context.Context, issuerName, project strin
 	if err != nil {
 		return EvaluateResult{}, err
 	}
-	kind := req.SubjectKind
-	if kind == "" {
-		kind = SubjectIDToken
-	}
-	if kind != SubjectIDToken {
-		return EvaluateResult{}, mappingViolation([]errs.FieldError{field("/subjectKind", errs.CodeJobTokenFallbackNone, "The job-token fallback is P2: the dry run accepts id_token only.")})
-	}
 	res := EvaluateResult{Trace: []TraceEntry{}, Selected: []string{}, Warnings: []claims.Warning{}}
 	if failure, detail := checkDryRunTimes(req, is); failure != "" {
 		res.Failure, res.Detail = failure, detail
@@ -81,7 +73,7 @@ func (s *MappingService) evaluate(ctx context.Context, issuerName, project strin
 	if project != "" {
 		set = set.OnlyTier(ProjectTier(project))
 	}
-	sel := SelectTraced(set, kind, req.Claims)
+	sel := SelectTraced(set, is.Profile().Roles, req.Claims)
 	res.CrossProject, res.Trace = sel.CrossProject, append(res.Trace, sel.Trace...)
 	if sel.Failure != "" {
 		res.Failure, res.Detail = sel.Failure, sel.Detail
@@ -153,9 +145,11 @@ func hasPolicyGrants(cs []Contribution) bool {
 
 // bundleOf builds the frozen bundle of a selection, the way the exchange does: one entry per contribution.
 func (s *MappingService) bundleOf(is Issuer, sel Selection, c claims.Claims) claims.Frozen {
-	projectID, _ := c.First(claims.ClaimProjectID)
-	projectPath, _ := c.First("project_path")
-	f := claims.Frozen{Version: claims.FrozenVersion, Issuer: is.Name, IssuerID: is.ID, ProjectID: projectID, ProjectPath: projectPath, CrossProject: sel.CrossProject}
+	id := is.Profile().Roles.Of(c)
+	f := claims.Frozen{
+		Version: claims.FrozenVersion, Issuer: is.Name, IssuerID: is.ID, RepositoryID: id.RepositoryID, RepositoryPath: id.RepositoryPath,
+		CrossProject: sel.CrossProject,
+	}
 	for _, ct := range sel.Contributions {
 		f.Add(ct.Frozen())
 	}

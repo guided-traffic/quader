@@ -10,14 +10,12 @@ import (
 // name: issuer is the issuer's name (as many values as issuers), outcome and reason come from closed
 // sets (the reasons of internal/ci/reason), trigger from [RefreshTrigger].
 const (
-	MetricExchanges          = "quader_ci_exchanges_total"
-	MetricExchangeDuration   = "quader_ci_exchange_duration_seconds"
-	MetricKeysRefresh        = "quader_ci_signing_keys_refresh_total"
-	MetricKeysAge            = "quader_ci_signing_keys_age_seconds"
-	MetricMappingSetStale    = "quader_ci_mapping_set_stale_total"
-	MetricTokensActive       = "quader_ci_tokens_active"                     //nolint:gosec // G101: a metric name, not a credential
-	MetricJobTokenLookups    = "quader_ci_job_token_lookups_total"           //nolint:gosec // G101: a metric name, not a credential
-	MetricJobTokenLookupTime = "quader_ci_job_token_lookup_duration_seconds" //nolint:gosec // G101: a metric name, not a credential
+	MetricExchanges        = "quader_ci_exchanges_total"
+	MetricExchangeDuration = "quader_ci_exchange_duration_seconds"
+	MetricKeysRefresh      = "quader_ci_signing_keys_refresh_total"
+	MetricKeysAge          = "quader_ci_signing_keys_age_seconds"
+	MetricMappingSetStale  = "quader_ci_mapping_set_stale_total"
+	MetricTokensActive     = "quader_ci_tokens_active" //nolint:gosec // G101: a metric name, not a credential
 )
 
 // The outcome label of quader_ci_exchanges_total and quader_ci_signing_keys_refresh_total.
@@ -43,10 +41,6 @@ type Metrics struct {
 	// MappingSetStale counts exchanges whose mapping cache lagged behind the issuer's mappings_version
 	// and that evaluated again from PostgreSQL (R-CI-007); a steady rate means slow change propagation.
 	MappingSetStale *prometheus.CounterVec
-	// JobTokenLookups and JobTokenLookupDuration belong to the P2 fallback (R-CI-022); they are
-	// registered so the names are reserved and stay at zero.
-	JobTokenLookups        *prometheus.CounterVec
-	JobTokenLookupDuration *prometheus.HistogramVec
 }
 
 // NewMetrics creates the metrics and registers them on reg; a nil reg creates them unregistered.
@@ -68,19 +62,11 @@ func NewMetrics(reg prometheus.Registerer) (*Metrics, error) {
 			Name: MetricMappingSetStale,
 			Help: "Exchanges whose mapping cache lagged behind the issuer's mappings_version and evaluated again from PostgreSQL.",
 		}, []string{"issuer"}),
-		JobTokenLookups: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: MetricJobTokenLookups,
-			Help: "CI_JOB_TOKEN lookups at GitLab by issuer and outcome (R-CI-022, P2).",
-		}, []string{"issuer", "outcome"}),
-		JobTokenLookupDuration: prometheus.NewHistogramVec(prometheus.HistogramOpts{
-			Name: MetricJobTokenLookupTime,
-			Help: "Duration of a CI_JOB_TOKEN lookup at GitLab by issuer (R-CI-022, P2).", Buckets: []float64{0.01, 0.05, 0.25, 1, 5},
-		}, []string{"issuer"}),
 	}
 	if reg == nil {
 		return m, nil
 	}
-	for _, c := range []prometheus.Collector{m.Exchanges, m.ExchangeDuration, m.KeysRefresh, m.MappingSetStale, m.JobTokenLookups, m.JobTokenLookupDuration} {
+	for _, c := range []prometheus.Collector{m.Exchanges, m.ExchangeDuration, m.KeysRefresh, m.MappingSetStale} {
 		if err := reg.Register(c); err != nil {
 			var are prometheus.AlreadyRegisteredError
 			if errors.As(err, &are) {

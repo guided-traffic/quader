@@ -1,0 +1,13 @@
+{
+  "source": "documented https://plugins.jenkins.io/oidc-provider/ (sub is the job URL, the build number is included; branch and job_name come from the recommended claim template of the recipe), read 2026-12-04; not yet recorded, without jti",
+  "claims": {
+    "aud": "https://packages.example.com",
+    "branch": "main",
+    "build_number": 123,
+    "exp": 1793653994,
+    "iat": 1793650394,
+    "iss": "https://jenkins.example.com/oidc",
+    "job_name": "acme/invoice-api/main",
+    "sub": "https://jenkins.example.com/job/acme/job/invoice-api/job/main/"
+  }
+}

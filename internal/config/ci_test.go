@@ -38,7 +38,7 @@ func TestTheCISectionDefaults(t *testing.T) {
 		if c.Mappings.MaxPerIssuer != 1000 || c.Mappings.CacheSafetyTTL != 10*time.Minute ||
 			c.Token.DefaultTTL != 15*time.Minute || c.Token.MaxTTL != time.Hour || c.Token.MinTTL != 30*time.Second ||
 			c.Replay.RetentionAfterExpiry != 15*time.Minute || c.Replay.WarnAfterExchanges != 10 ||
-			c.Issuances.Retention != 8760*time.Hour || len(c.Issuers) != 0 || c.JobTokenFallback.Enabled {
+			c.Issuances.Retention != 8760*time.Hour || len(c.Issuers) != 0 {
 			t.Fatalf("%+v", c)
 		}
 	})
@@ -108,11 +108,10 @@ func TestThePerIssuerBucketIsRetired(t *testing.T) {
 	})
 }
 
-// R-CI-022 (P2) is not built: its switch is refused by name, and the test carries no requirement ID, because a refusal is no
-// evidence that the fallback is implemented.
-func TestTheJobTokenFallbackIsRefusedByName(t *testing.T) {
+// R-CI-022 is withdrawn (Q-CI-71): its key is gone, so a configuration that still sets it is refused as an unknown key.
+func TestTheWithdrawnJobTokenFallbackKeyIsRefused(t *testing.T) {
 	_, err := loadCI(t, "ci:\n  job_token_fallback:\n    enabled: true\n")
-	if err == nil || !strings.Contains(err.Error(), "ci.job_token_fallback.enabled") {
+	if err == nil || !strings.Contains(err.Error(), "job_token_fallback") {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -141,7 +140,9 @@ func TestIssuersFromTheConfiguration(t *testing.T) {
 	refusals := []struct{ name, entry, want string }{
 		{"a name that breaks the rule", "{name: GitLab, kind: gitlab, issuer: https://g.example.com}", "ci.issuers[0].name"},
 		{"an http issuer", "{name: gl, kind: gitlab, issuer: http://g.example.com}", "ci.issuers[0].issuer"},
-		{"kind github", "{name: gh, kind: github, issuer: https://token.actions.githubusercontent.com}", "ci.issuers[0].kind"},
+		{"an unknown kind", "{name: jk, kind: jenkins, issuer: https://jenkins.example.com/oidc}", "ci.issuers[0].kind"},
+		// R-CI-031: a named kind's profile fixes its role claims.
+		{"a recipe on a named kind", "{name: gh, kind: github, issuer: https://token.actions.githubusercontent.com, recipe: jenkins}", "ci.issuers[0].recipe"},
 		{"an HMAC algorithm", "{name: gl, kind: gitlab, issuer: https://g.example.com, allowed_algorithms: [HS256]}", "ci.issuers[0].allowed_algorithms"},
 		{"a clock skew above 300", "{name: gl, kind: gitlab, issuer: https://g.example.com, clock_skew_seconds: 301}", "ci.issuers[0].clock_skew_seconds"},
 		{"an empty audience list", "{name: gl, kind: gitlab, issuer: https://g.example.com, allowed_audiences: []}", "ci.issuers[0].allowed_audiences"},

@@ -184,7 +184,7 @@ func TestR_CI_012_TheCrossProjectClassification(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run("R-CI-012 "+c.name, func(t *testing.T) {
-			if got := c.claims.CrossProject(); got != c.cross {
+			if got := (claims.Roles{Fork: []string{"project_id", "job_project_id", "source_project_id"}}).CrossProject(c.claims); got != c.cross {
 				t.Fatalf("cross-project %v, want %v", got, c.cross)
 			}
 		})
@@ -204,7 +204,7 @@ func TestR_CI_012_TheCrossProjectClassification(t *testing.T) {
 
 func frozenOf(t *testing.T, ms ...claims.FrozenMapping) claims.Frozen {
 	t.Helper()
-	f := claims.Frozen{Version: claims.FrozenVersion, Issuer: "gitlab-com", IssuerID: "i-1", ProjectID: "4242", ProjectPath: "acme/billing/invoice-api"}
+	f := claims.Frozen{Version: claims.FrozenVersion, Issuer: "gitlab-com", IssuerID: "i-1", RepositoryID: "4242", RepositoryPath: "acme/billing/invoice-api"}
 	for _, m := range ms {
 		f.Add(m)
 	}
@@ -263,7 +263,7 @@ func TestTheFrozenBundleOfATokenIsVersionedAndChecked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(back.Mappings, ",") != "ci:gitlab-com/acme-read,ci:gitlab-com/web-read" || strings.Join(back.Groups(), ",") != "g-readers,g-ci" || back.OwnerRef() != "ci:gitlab-com:project:4242" {
+	if strings.Join(back.Mappings, ",") != "ci:gitlab-com/acme-read,ci:gitlab-com/web-read" || strings.Join(back.Groups(), ",") != "g-readers,g-ci" || back.OwnerRef() != "ci:gitlab-com:repo:4242" {
 		t.Fatalf("%+v", back)
 	}
 	if back.Contributions[1].Project.ID != "p-7" || back.Contributions[0].Project != nil {
@@ -342,7 +342,7 @@ func TestTheClaimSnapshotIsAllowlisted(t *testing.T) {
 	c["user_email"] = "jdoe@acme.example"
 	c["user_identities"] = []any{"x"}
 	c["pad"] = strings.Repeat("a", 4000)
-	s := c.Snapshot()
+	s := (claims.Roles{RepositoryID: claims.ClaimRef{"project_id"}, Protection: claims.ClaimRef{"ref_protected"}, Extra: []string{"runner_id"}}).Snapshot(c)
 	for _, dropped := range []string{"user_email", "user_identities", "pad"} {
 		if _, ok := s[dropped]; ok {
 			t.Fatalf("%s is in the snapshot", dropped)

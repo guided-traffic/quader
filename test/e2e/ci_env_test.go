@@ -920,23 +920,23 @@ func (fx *ciFixture) publishDependencies(t testing.TB) error {
 
 // issuance is a record of GET /api/v1/ci/issuances (the members the tests read).
 type issuance struct {
-	TokenID      string         `json:"tokenId"`
-	Issuer       string         `json:"issuer"`
-	MappingNames []string       `json:"mappingNames"`
-	ProjectID    string         `json:"projectId"`
-	ProjectPath  string         `json:"projectPath"`
-	JobID        string         `json:"jobId"`
-	PipelineID   string         `json:"pipelineId"`
-	Ref          string         `json:"ref"`
-	RefType      string         `json:"refType"`
-	RefProtected *bool          `json:"refProtected"`
-	Sha          string         `json:"sha"`
-	GrantedScope string         `json:"grantedScope"`
-	Grants       map[string]any `json:"grants"`
-	CrossProject bool           `json:"crossProject"`
-	ExpiresAt    time.Time      `json:"expiresAt"`
-	RevokedAt    *time.Time     `json:"revokedAt"`
-	Active       bool           `json:"active"`
+	TokenID        string         `json:"tokenId"`
+	Issuer         string         `json:"issuer"`
+	MappingNames   []string       `json:"mappingNames"`
+	RepositoryID   string         `json:"repositoryId"`
+	RepositoryPath string         `json:"repositoryPath"`
+	JobID          string         `json:"jobId"`
+	RunID          string         `json:"runId"`
+	Ref            string         `json:"ref"`
+	RefType        string         `json:"refType"`
+	RefProtected   *bool          `json:"refProtected"`
+	Sha            string         `json:"sha"`
+	GrantedScope   string         `json:"grantedScope"`
+	Grants         map[string]any `json:"grants"`
+	CrossProject   bool           `json:"crossProject"`
+	ExpiresAt      time.Time      `json:"expiresAt"`
+	RevokedAt      *time.Time     `json:"revokedAt"`
+	Active         bool           `json:"active"`
 }
 
 // issuancesOf lists the records of a job (R-CI-020).

@@ -84,10 +84,10 @@ DELETE FROM package_owner
  WHERE domain = sqlc.arg(domain)::text AND format = sqlc.arg(format)::text AND package_name = sqlc.arg(package_name)::text
    AND principal_id = sqlc.arg(principal_id)::text::uuid;
 
--- name: JournalOwnerRemoveCIProject :execrows
+-- name: JournalOwnerRemoveCIRepository :execrows
 DELETE FROM package_owner
  WHERE domain = sqlc.arg(domain)::text AND format = sqlc.arg(format)::text AND package_name = sqlc.arg(package_name)::text
-   AND ci_issuer_id = sqlc.arg(ci_issuer_id)::text::uuid AND ci_project_id = sqlc.arg(ci_project_id)::text;
+   AND ci_issuer_id = sqlc.arg(ci_issuer_id)::text::uuid AND ci_repository_id = sqlc.arg(ci_repository_id)::text;
 
 -- name: JournalRoleBindingExists :one
 SELECT EXISTS (SELECT 1 FROM principal WHERE id = sqlc.arg(principal_id)::text::uuid) AS principal_exists;

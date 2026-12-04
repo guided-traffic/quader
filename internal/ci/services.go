@@ -11,9 +11,7 @@ import (
 // EvaluateRequest is the body of the dry run (R-CI-019): a claim set, never a token, so nobody has to
 // paste a live credential. No signature or time check runs unless Now and the time claims are given.
 type EvaluateRequest struct {
-	// SubjectKind is id_token (the default) or, from P2, job_token.
-	SubjectKind string
-	Claims      claims.Claims
+	Claims claims.Claims
 	// Scope is the `scope` request parameter to narrow with, "" for none.
 	Scope string
 	// Now, when set, makes the dry run check exp, nbf and iat against it.
@@ -72,6 +70,9 @@ type Issuers interface {
 	// server.base_url). With validate, it fetches discovery and keys first and stores the key set
 	// under the write rule of R-CI-003, so the other replicas load it through ci_issuer_keys.
 	Create(ctx context.Context, actor Actor, in IssuerInput, validate bool) (Issuer, error)
+	// Test applies the rules of a create and fetches discovery and keys of an issuer that is not saved, storing nothing
+	// (R-CI-002, the issuer form's "Test connection").
+	Test(ctx context.Context, in IssuerInput) (KeyStatus, error)
 	// Replace is a full replacement under If-Match (expected is the version the client read,
 	// errs.AnyRevision for the deliberate blind write). name, issuer and kind are immutable. It writes
 	// exactly one event, chosen by enabled: .disabled, .enabled or .updated (R-CI-020).

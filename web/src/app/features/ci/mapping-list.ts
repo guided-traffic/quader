@@ -11,7 +11,7 @@ import { Confirm } from '../../shared/confirm-dialog';
 import { asApiError } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { ProjectNeeds, createState } from '../projects/project-access';
-import { ciRoutes } from './ci-common';
+import { ciRoutes, UnconfirmedNote } from './ci-common';
 import { summarizeCondition, summarizeGrants, tierLabel } from './ci-model';
 import { ErrorNotice } from '../../shared/error-notice';
 import { Busy } from '../../shared/ui/busy';
@@ -24,7 +24,7 @@ import { Busy } from '../../shared/ui/busy';
  */
 @Component({
   selector: 'quader-ci-mapping-list',
-  imports: [Busy, CdkMenu, CdkMenuItem, CdkMenuTrigger, RouterLink, ErrorNotice, DataTable, Needs, ProjectNeeds],
+  imports: [Busy, CdkMenu, CdkMenuItem, CdkMenuTrigger, RouterLink, ErrorNotice, DataTable, Needs, ProjectNeeds, UnconfirmedNote],
   template: `
     <div class="toolbar">
       @if (writable()) {
@@ -79,6 +79,9 @@ import { Busy } from '../../shared/ui/busy';
             <td translate="no" class="wrap">
               @for (g of grants(m); track $index) {
                 <div>{{ g }}</div>
+              }
+              @if (m.unconfirmedProtection; as note) {
+                <quader-ci-unconfirmed-note [note]="note" translate="yes" />
               }
             </td>
             <td class="num">{{ lifetime(m) }}</td>

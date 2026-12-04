@@ -29,7 +29,7 @@ func principalNameOf(issuer, project, name string) string {
 func toMapping(r q.CiMappingListRow) (Mapping, error) {
 	m := Mapping{
 		ID: r.ID, IssuerID: r.IssuerID, Issuer: r.Issuer, PrincipalID: r.PrincipalID, Name: r.Name, Tier: r.Tier,
-		ProjectID: r.ProjectID, Priority: int(r.Priority), Enabled: r.Enabled, SubjectKinds: r.SubjectKinds,
+		ProjectID: r.ProjectID, Priority: int(r.Priority), Enabled: r.Enabled,
 		Description: r.Description, Version: r.Version, GrantVersion: r.GrantVersion, CreatedBy: r.CreatedBy,
 		CreatedAt: time.UnixMicro(r.CreatedUs).UTC(), UpdatedAt: time.UnixMicro(r.UpdatedUs).UTC(),
 	}
@@ -53,9 +53,6 @@ func toMapping(r q.CiMappingListRow) (Mapping, error) {
 	}
 	if m.Options.CrossProjectSource == "" {
 		m.Options.CrossProjectSource = claims.CrossProjectDeny
-	}
-	if len(m.SubjectKinds) == 0 {
-		m.SubjectKinds = []string{SubjectIDToken}
 	}
 	return m, nil
 }
@@ -84,7 +81,6 @@ type mappingRecord struct {
 	Description   string         `json:"description"`
 	Priority      int            `json:"priority"`
 	Enabled       bool           `json:"enabled"`
-	SubjectKinds  []string       `json:"subjectKinds"`
 	Match         claims.Node    `json:"match"`
 	Grants        claims.Spec    `json:"grants"`
 	MaxTTLSeconds *int64         `json:"maxTtlSeconds"`
@@ -98,7 +94,7 @@ func recordOfMapping(m *Mapping) *mappingRecord {
 	}
 	return &mappingRecord{
 		ID: m.ID, Name: m.Name, Issuer: m.Issuer, Tier: m.Tier, Project: m.Project, Description: m.Description,
-		Priority: m.Priority, Enabled: m.Enabled, SubjectKinds: m.SubjectKinds, Match: m.Match, Grants: m.Grants,
+		Priority: m.Priority, Enabled: m.Enabled, Match: m.Match, Grants: m.Grants,
 		MaxTTLSeconds: m.MaxTTLSeconds, Options: m.Options, Version: m.Version,
 	}
 }

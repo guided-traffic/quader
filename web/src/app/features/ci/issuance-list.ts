@@ -83,14 +83,14 @@ export interface IssuanceDetailData {
             <quader-no-value />
           }
         </dd>
-        <dt i18n="@@ci.issuance.project">Project</dt>
-        <dd translate="no">{{ data.issuance.projectPath ?? '–' }} ({{ data.issuance.projectId }})</dd>
-        <dt i18n="@@ci.issuance.job">Pipeline and job</dt>
-        <dd translate="no">{{ data.issuance.pipelineId ?? '–' }} / {{ data.issuance.jobId }}</dd>
+        <dt i18n="@@ci.issuance.repository">Repository</dt>
+        <dd translate="no">{{ data.issuance.repositoryPath ?? '–' }} ({{ data.issuance.repositoryId ?? '–' }})</dd>
+        <dt i18n="@@ci.issuance.run-job">Run and job</dt>
+        <dd translate="no">{{ data.issuance.runId ?? '–' }} / {{ data.issuance.jobId ?? '–' }}</dd>
         <dt i18n="@@ci.issuance.ref">Ref</dt>
         <dd translate="no">{{ data.issuance.ref ?? '–' }} ({{ data.issuance.refType ?? '–' }}{{ data.issuance.refProtected ? ', protected' : '' }})</dd>
         <dt i18n="@@ci.issuance.user">Started by</dt>
-        <dd translate="no">{{ data.issuance.userLogin ?? '–' }}</dd>
+        <dd translate="no">{{ data.issuance.actorLogin ?? '–' }}</dd>
         <dt i18n="@@ci.issuance.issued">Issued</dt>
         <dd>{{ data.issuance.issuedAt | time }}</dd>
         <dt i18n="@@ci.issuance.expires">Expires</dt>
@@ -200,9 +200,9 @@ function dayStart(value: string, plusDays = 0): string | undefined {
         <quader-text-field width="name" i18n-label="@@ci.issuances.f.issuer" label="Issuer" name="issuer" [(value)]="issuerFilter" />
       }
       @if (!project()) {
-        <quader-text-field width="bytes" i18n-label="@@ci.issuances.f.project-id" label="GitLab project ID" name="projectId" [(value)]="projectId" />
-        <quader-text-field width="name" i18n-label="@@ci.issuances.f.project-path" label="Project path" name="projectPath" [(value)]="projectPath" />
-        <quader-text-field width="bytes" i18n-label="@@ci.issuances.f.pipeline" label="Pipeline ID" name="pipelineId" [(value)]="pipelineId" />
+        <quader-text-field width="bytes" i18n-label="@@ci.issuances.f.repository-id" label="Repository ID" name="repositoryId" [(value)]="repositoryId" />
+        <quader-text-field width="name" i18n-label="@@ci.issuances.f.repository-path" label="Repository path" name="repositoryPath" [(value)]="repositoryPath" />
+        <quader-text-field width="bytes" i18n-label="@@ci.issuances.f.run" label="Run ID" name="runId" [(value)]="runId" />
       }
       <quader-text-field width="bytes" i18n-label="@@ci.issuances.f.job" label="Job ID" name="jobId" [(value)]="jobId" />
       @if (!project()) {
@@ -261,8 +261,8 @@ function dayStart(value: string, plusDays = 0): string | undefined {
                 <quader-no-value />
               }
             </td>
-            <td translate="no" class="wrap">{{ i.projectPath ?? i.projectId }}</td>
-            <td translate="no">{{ i.pipelineId ?? '–' }} / {{ i.jobId }}</td>
+            <td translate="no" class="wrap">{{ i.repositoryPath ?? i.repositoryId ?? '–' }}</td>
+            <td translate="no">{{ i.runId ?? '–' }} / {{ i.jobId ?? '–' }}</td>
             <td translate="no">
               @if (i.ref; as ref) {
                 {{ ref }}
@@ -318,9 +318,9 @@ export class IssuanceList {
   protected readonly busy = signal(false);
 
   protected readonly issuerFilter = signal('');
-  protected readonly projectId = signal('');
-  protected readonly projectPath = signal('');
-  protected readonly pipelineId = signal('');
+  protected readonly repositoryId = signal('');
+  protected readonly repositoryPath = signal('');
+  protected readonly runId = signal('');
   protected readonly jobId = signal('');
   protected readonly mapping = signal('');
   protected readonly state = signal('');
@@ -338,9 +338,9 @@ export class IssuanceList {
     const v = this.staged();
     const named: readonly [string, string][] = [
       ['issuerFilter', $localize`:@@ci.issuances.f.issuer:Issuer`],
-      ['projectId', $localize`:@@ci.issuances.f.project-id:GitLab project ID`],
-      ['projectPath', $localize`:@@ci.issuances.f.project-path:Project path`],
-      ['pipelineId', $localize`:@@ci.issuances.f.pipeline:Pipeline ID`],
+      ['repositoryId', $localize`:@@ci.issuances.f.repository-id:Repository ID`],
+      ['repositoryPath', $localize`:@@ci.issuances.f.repository-path:Repository path`],
+      ['runId', $localize`:@@ci.issuances.f.run:Run ID`],
       ['jobId', $localize`:@@ci.issuances.f.job:Job ID`],
       ['mapping', $localize`:@@ci.issuances.f.mapping:Mapping`],
       ['state', $localize`:@@ci.issuances.f.state:State`],
@@ -367,8 +367,8 @@ export class IssuanceList {
     { id: 'issued', label: $localize`:@@ci.issuances.col.issued:Issued` },
     ...(this.project() ? [] : [{ id: 'issuer', label: $localize`:@@ci.issuances.col.issuer:Issuer` }]),
     { id: 'mappings', label: $localize`:@@ci.issuances.col.mappings:Mappings` },
-    { id: 'project', label: $localize`:@@ci.issuances.col.project:Project` },
-    { id: 'job', label: $localize`:@@ci.issuances.col.job:Pipeline / job` },
+    { id: 'repository', label: $localize`:@@ci.issuances.col.repository:Repository` },
+    { id: 'job', label: $localize`:@@ci.issuances.col.run-job:Run / job` },
     { id: 'ref', label: $localize`:@@ci.issuances.col.ref:Ref` },
     { id: 'state', label: $localize`:@@ci.issuances.col.state:State` },
     { id: 'actions', label: $localize`:@@ci.issuances.col.actions:Actions`, hideLabel: true },
@@ -396,9 +396,9 @@ export class IssuanceList {
     if (this.project()) return { issuer, jobId: t(this.jobId()), active };
     return {
       issuer,
-      projectId: t(this.projectId()),
-      projectPath: t(this.projectPath()),
-      pipelineId: t(this.pipelineId()),
+      repositoryId: t(this.repositoryId()),
+      repositoryPath: t(this.repositoryPath()),
+      runId: t(this.runId()),
       jobId: t(this.jobId()),
       mapping: t(this.mapping()),
       active,
@@ -411,9 +411,9 @@ export class IssuanceList {
   private fields(): Readonly<Record<string, WritableSignal<string>>> {
     return {
       issuerFilter: this.issuerFilter,
-      projectId: this.projectId,
-      projectPath: this.projectPath,
-      pipelineId: this.pipelineId,
+      repositoryId: this.repositoryId,
+      repositoryPath: this.repositoryPath,
+      runId: this.runId,
       jobId: this.jobId,
       mapping: this.mapping,
       state: this.state,
@@ -430,13 +430,13 @@ export class IssuanceList {
     if (this.fixedIssuer()) values['issuerFilter'] = '';
     this.staged.set(values);
     const blocked = [
-      ...(f.projectPath ? [$localize`:@@ci.issuances.f.project-path:Project path`] : []),
+      ...(f.repositoryPath ? [$localize`:@@ci.issuances.f.repository-path:Repository path`] : []),
       ...(f.active === false ? [$localize`:@@ci.issuances.f.state:State`] : []),
       ...(f.from ? [$localize`:@@ci.issuances.f.from:Issued from`] : []),
       ...(f.to ? [$localize`:@@ci.issuances.f.to:Issued until`] : []),
     ];
     this.unsupported.set(blocked);
-    this.revocable.set(blocked.length === 0 && !!f.issuer && !!(f.projectId || f.pipelineId || f.jobId || f.mapping));
+    this.revocable.set(blocked.length === 0 && !!f.issuer && !!(f.repositoryId || f.runId || f.jobId || f.mapping));
     await this.list.start(this.api.listIssuances(f, this.project()));
   }
 
@@ -475,8 +475,8 @@ export class IssuanceList {
     // Exactly what the API understands: the count above and the request below carry the same members.
     const request: CiRevokeRequest = {
       issuer: f.issuer,
-      ...(f.projectId ? { projectId: f.projectId } : {}),
-      ...(f.pipelineId ? { pipelineId: f.pipelineId } : {}),
+      ...(f.repositoryId ? { repositoryId: f.repositoryId } : {}),
+      ...(f.runId ? { runId: f.runId } : {}),
       ...(f.jobId ? { jobId: f.jobId } : {}),
       ...(f.mapping ? { mapping: f.mapping } : {}),
     };

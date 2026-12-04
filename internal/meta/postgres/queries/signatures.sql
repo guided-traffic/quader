@@ -98,10 +98,10 @@ INSERT INTO artifact_origins (item_id, principal_kind, principal_name, token_id,
 SELECT sqlc.arg(item_id)::bigint, sqlc.arg(principal_kind)::text, sqlc.arg(principal_name)::text,
        NULLIF(sqlc.arg(token_id)::text, '')::uuid,
        (SELECT jsonb_strip_nulls(jsonb_build_object(
-                'issuer', ci.name, 'project_path', t.project_path, 'project_id', t.project_id, 'namespace_path',
-                t.claims ->> 'namespace_path', 'pipeline_id', t.pipeline_id, 'job_id', t.job_id, 'ref', t.ref, 'ref_type', t.ref_type,
-                'ref_protected', t.ref_protected, 'pipeline_source', t.pipeline_source, 'environment', t.environment, 'sha', t.sha,
-                'user_login', t.user_login))
+                'issuer', ci.name, 'kind', ci.kind, 'repository_path', t.repository_path, 'repository_id', t.repository_id,
+                'tenant_id', t.tenant_id, 'run_id', t.run_id, 'job_id', t.job_id, 'ref', t.ref, 'ref_type', t.ref_type,
+                'ref_protected', t.ref_protected, 'event', t.event, 'environment', t.environment, 'sha', t.sha,
+                'actor_login', t.actor_login, 'workflow', t.workflow))
           FROM ci_token_issuances t
           JOIN ci_issuers ci ON ci.id = t.issuer_id
          WHERE sqlc.arg(token_id)::text <> '' AND t.token_id = NULLIF(sqlc.arg(token_id)::text, '')::uuid)

@@ -157,7 +157,7 @@ func (q *Queries) CiIssuerBumpMappings(ctx context.Context, id string) (int64, e
 
 const ciMappingByID = `-- name: CiMappingByID :many
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
-       COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled, m.subject_kinds,
+       COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled,
        m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
        m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
@@ -176,7 +176,6 @@ type CiMappingByIDRow struct {
 	Name         string
 	Priority     int32
 	Enabled      bool
-	SubjectKinds []string
 	Match        json.RawMessage
 	Grants       json.RawMessage
 	MaxTtlSecs   int64
@@ -209,7 +208,6 @@ func (q *Queries) CiMappingByID(ctx context.Context, id string) ([]CiMappingByID
 			&i.Name,
 			&i.Priority,
 			&i.Enabled,
-			&i.SubjectKinds,
 			&i.Match,
 			&i.Grants,
 			&i.MaxTtlSecs,
@@ -233,7 +231,7 @@ func (q *Queries) CiMappingByID(ctx context.Context, id string) ([]CiMappingByID
 
 const ciMappingByName = `-- name: CiMappingByName :many
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
-       COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled, m.subject_kinds,
+       COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled,
        m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
        m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
@@ -258,7 +256,6 @@ type CiMappingByNameRow struct {
 	Name         string
 	Priority     int32
 	Enabled      bool
-	SubjectKinds []string
 	Match        json.RawMessage
 	Grants       json.RawMessage
 	MaxTtlSecs   int64
@@ -292,7 +289,6 @@ func (q *Queries) CiMappingByName(ctx context.Context, arg CiMappingByNameParams
 			&i.Name,
 			&i.Priority,
 			&i.Enabled,
-			&i.SubjectKinds,
 			&i.Match,
 			&i.Grants,
 			&i.MaxTtlSecs,
@@ -410,33 +406,32 @@ func (q *Queries) CiMappingHasIssuances(ctx context.Context, arg CiMappingHasIss
 }
 
 const ciMappingInsert = `-- name: CiMappingInsert :many
-INSERT INTO ci_mappings (id, issuer_id, principal_id, tier, project_id, name, priority, enabled, subject_kinds, match, grants, max_ttl,
+INSERT INTO ci_mappings (id, issuer_id, principal_id, tier, project_id, name, priority, enabled, match, grants, max_ttl,
                          options, description, created_by)
 VALUES ($1::text::uuid, $2::text::uuid, $3::text::uuid, $4::text, NULLIF($5::text, '')::uuid, $6::text,
-        $7::int, $8::boolean, $9::text[], $10::text::jsonb,
-        $11::text::jsonb,
-        CASE WHEN $12::bigint > 0 THEN make_interval(secs => $12::bigint::float8) END,
-        $13::text::jsonb, $14::text, $15::text)
+        $7::int, $8::boolean, $9::text::jsonb,
+        $10::text::jsonb,
+        CASE WHEN $11::bigint > 0 THEN make_interval(secs => $11::bigint::float8) END,
+        $12::text::jsonb, $13::text, $14::text)
 ON CONFLICT DO NOTHING
 RETURNING id::text AS id, version
 `
 
 type CiMappingInsertParams struct {
-	ID           string
-	IssuerID     string
-	PrincipalID  string
-	Tier         string
-	ProjectID    string
-	Name         string
-	Priority     int32
-	Enabled      bool
-	SubjectKinds []string
-	Match        string
-	Grants       string
-	MaxTtlSecs   int64
-	Options      string
-	Description  string
-	CreatedBy    string
+	ID          string
+	IssuerID    string
+	PrincipalID string
+	Tier        string
+	ProjectID   string
+	Name        string
+	Priority    int32
+	Enabled     bool
+	Match       string
+	Grants      string
+	MaxTtlSecs  int64
+	Options     string
+	Description string
+	CreatedBy   string
 }
 
 type CiMappingInsertRow struct {
@@ -456,7 +451,6 @@ func (q *Queries) CiMappingInsert(ctx context.Context, arg CiMappingInsertParams
 		arg.Name,
 		arg.Priority,
 		arg.Enabled,
-		arg.SubjectKinds,
 		arg.Match,
 		arg.Grants,
 		arg.MaxTtlSecs,
@@ -485,7 +479,7 @@ func (q *Queries) CiMappingInsert(ctx context.Context, arg CiMappingInsertParams
 const ciMappingList = `-- name: CiMappingList :many
 
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
-       COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled, m.subject_kinds,
+       COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled,
        m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
        m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
@@ -505,7 +499,6 @@ type CiMappingListRow struct {
 	Name         string
 	Priority     int32
 	Enabled      bool
-	SubjectKinds []string
 	Match        json.RawMessage
 	Grants       json.RawMessage
 	MaxTtlSecs   int64
@@ -545,7 +538,6 @@ func (q *Queries) CiMappingList(ctx context.Context, issuer string) ([]CiMapping
 			&i.Name,
 			&i.Priority,
 			&i.Enabled,
-			&i.SubjectKinds,
 			&i.Match,
 			&i.Grants,
 			&i.MaxTtlSecs,
@@ -570,7 +562,7 @@ func (q *Queries) CiMappingList(ctx context.Context, issuer string) ([]CiMapping
 const ciMappingListOfProject = `-- name: CiMappingListOfProject :many
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier,
        COALESCE(m.project_id::text, '')::text AS project_id, COALESCE(m.delegation_id::text, '')::text AS delegation_id,
-       m.name, m.priority, m.enabled, m.subject_kinds, m.match, m.grants,
+       m.name, m.priority, m.enabled, m.match, m.grants,
        COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
        m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
@@ -590,7 +582,6 @@ type CiMappingListOfProjectRow struct {
 	Name         string
 	Priority     int32
 	Enabled      bool
-	SubjectKinds []string
 	Match        json.RawMessage
 	Grants       json.RawMessage
 	MaxTtlSecs   int64
@@ -624,7 +615,6 @@ func (q *Queries) CiMappingListOfProject(ctx context.Context, projectKey string)
 			&i.Name,
 			&i.Priority,
 			&i.Enabled,
-			&i.SubjectKinds,
 			&i.Match,
 			&i.Grants,
 			&i.MaxTtlSecs,
@@ -786,25 +776,24 @@ func (q *Queries) CiMappingPriorityHolder(ctx context.Context, arg CiMappingPrio
 
 const ciMappingUpdate = `-- name: CiMappingUpdate :many
 UPDATE ci_mappings
-   SET priority = $1::int, enabled = $2::boolean, subject_kinds = $3::text[],
-       match = $4::text::jsonb, grants = $5::text::jsonb,
-       max_ttl = CASE WHEN $6::bigint > 0 THEN make_interval(secs => $6::bigint::float8) END,
-       options = $7::text::jsonb, description = $8::text,
+   SET priority = $1::int, enabled = $2::boolean,
+       match = $3::text::jsonb, grants = $4::text::jsonb,
+       max_ttl = CASE WHEN $5::bigint > 0 THEN make_interval(secs => $5::bigint::float8) END,
+       options = $6::text::jsonb, description = $7::text,
        version = version + 1, updated_at = now()
- WHERE id = $9::text::uuid
+ WHERE id = $8::text::uuid
 RETURNING version
 `
 
 type CiMappingUpdateParams struct {
-	Priority     int32
-	Enabled      bool
-	SubjectKinds []string
-	Match        string
-	Grants       string
-	MaxTtlSecs   int64
-	Options      string
-	Description  string
-	ID           string
+	Priority    int32
+	Enabled     bool
+	Match       string
+	Grants      string
+	MaxTtlSecs  int64
+	Options     string
+	Description string
+	ID          string
 }
 
 // The full replacement of a mapping row after the issuer row was locked; name, tier and project are
@@ -813,7 +802,6 @@ func (q *Queries) CiMappingUpdate(ctx context.Context, arg CiMappingUpdateParams
 	rows, err := q.db.Query(ctx, ciMappingUpdate,
 		arg.Priority,
 		arg.Enabled,
-		arg.SubjectKinds,
 		arg.Match,
 		arg.Grants,
 		arg.MaxTtlSecs,
@@ -910,7 +898,7 @@ func (q *Queries) CiMappingsActive(ctx context.Context) ([]CiMappingsActiveRow, 
 
 const ciMappingsOfIssuerID = `-- name: CiMappingsOfIssuerID :many
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
-       COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled, m.subject_kinds,
+       COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled,
        m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
        m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
@@ -930,7 +918,6 @@ type CiMappingsOfIssuerIDRow struct {
 	Name         string
 	Priority     int32
 	Enabled      bool
-	SubjectKinds []string
 	Match        json.RawMessage
 	Grants       json.RawMessage
 	MaxTtlSecs   int64
@@ -965,7 +952,6 @@ func (q *Queries) CiMappingsOfIssuerID(ctx context.Context, issuerID string) ([]
 			&i.Name,
 			&i.Priority,
 			&i.Enabled,
-			&i.SubjectKinds,
 			&i.Match,
 			&i.Grants,
 			&i.MaxTtlSecs,
@@ -989,7 +975,7 @@ func (q *Queries) CiMappingsOfIssuerID(ctx context.Context, issuerID string) ([]
 
 const ciMappingsOfIssuerIDShare = `-- name: CiMappingsOfIssuerIDShare :many
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
-       COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled, m.subject_kinds,
+       COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled,
        m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
        m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
@@ -1010,7 +996,6 @@ type CiMappingsOfIssuerIDShareRow struct {
 	Name         string
 	Priority     int32
 	Enabled      bool
-	SubjectKinds []string
 	Match        json.RawMessage
 	Grants       json.RawMessage
 	MaxTtlSecs   int64
@@ -1045,7 +1030,6 @@ func (q *Queries) CiMappingsOfIssuerIDShare(ctx context.Context, issuerID string
 			&i.Name,
 			&i.Priority,
 			&i.Enabled,
-			&i.SubjectKinds,
 			&i.Match,
 			&i.Grants,
 			&i.MaxTtlSecs,
@@ -1074,7 +1058,7 @@ WITH named AS (
     SELECT e.principal_id::text FROM authz_project_policy_entry e WHERE e.policy_id = $1::text::uuid
 )
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
-       COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled, m.subject_kinds,
+       COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled,
        m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.description, m.version, m.grant_version,
        m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
@@ -1095,7 +1079,6 @@ type CiMappingsOfPolicyRow struct {
 	Name         string
 	Priority     int32
 	Enabled      bool
-	SubjectKinds []string
 	Match        json.RawMessage
 	Grants       json.RawMessage
 	MaxTtlSecs   int64
@@ -1130,7 +1113,6 @@ func (q *Queries) CiMappingsOfPolicy(ctx context.Context, policyID string) ([]Ci
 			&i.Name,
 			&i.Priority,
 			&i.Enabled,
-			&i.SubjectKinds,
 			&i.Match,
 			&i.Grants,
 			&i.MaxTtlSecs,

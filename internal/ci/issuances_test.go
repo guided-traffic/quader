@@ -14,17 +14,17 @@ import (
 // Q-CI-26: a project Owner's record shows the contributions of its project's tier only.
 func TestR_CI_019_AProjectsRecordShowsItsOwnMappingsOnly(t *testing.T) {
 	var f claims.Frozen
-	f.Version, f.Issuer, f.IssuerID, f.ProjectID = claims.FrozenVersion, "gitlab-main", "i", "4711"
+	f.Version, f.Issuer, f.IssuerID, f.RepositoryID = claims.FrozenVersion, "gitlab-main", "i", "4711"
 	f.Add(claims.FrozenMapping{Ref: "ci:gitlab-main/acme-read", ID: "m1", Tier: "system", GrantVersion: 1})
 	f.Add(claims.FrozenMapping{Ref: "ci:gitlab-main/web-publish", ID: "m2", Tier: "project:web", Project: &claims.FrozenProject{Key: "web", ID: "p"}, GrantVersion: 1})
 	is := onlyProject(Issuance{
 		MappingIDs: f.MappingIDs, MappingNames: []string{"acme-read", "web-publish"}, Grants: f,
 		RequestedScope: "read:npm-internal deploy:npm-web", GrantedScope: "read:npm-internal deploy:npm-web read:npm-acme",
-		JTI: "jti-1", UserID: "7", UserLogin: "alice", ClientIP: "192.0.2.7", UserAgent: "curl/8",
+		JTI: "jti-1", ActorID: "7", ActorLogin: "alice", ClientIP: "192.0.2.7", UserAgent: "curl/8",
 		Claims: map[string]any{"project_id": "4711", "job_id": "77", "ref": "main", "user_id": "7", "user_login": "alice", "jti": "jti-1", "runner_id": 3.0},
 	}, ProjectTier("web"))
 	if !slices.Equal(is.MappingNames, []string{"web-publish"}) || !slices.Equal(is.MappingIDs, []string{"m2"}) ||
-		len(is.Grants.Contributions) != 1 || is.Grants.Mappings[0] != "ci:gitlab-main/web-publish" || is.Grants.ProjectID != "4711" {
+		len(is.Grants.Contributions) != 1 || is.Grants.Mappings[0] != "ci:gitlab-main/web-publish" || is.Grants.RepositoryID != "4711" {
 		t.Fatalf("narrowed %+v", is)
 	}
 	// Q-CI-52: the scope strings list every tier's items, so the project's view has none; the person, the token ID of
@@ -32,7 +32,7 @@ func TestR_CI_019_AProjectsRecordShowsItsOwnMappingsOnly(t *testing.T) {
 	if is.GrantedScope != "" || is.RequestedScope != "" {
 		t.Errorf("the scope strings %q and %q survive", is.GrantedScope, is.RequestedScope)
 	}
-	if is.JTI != "" || is.UserID != "" || is.UserLogin != "" || is.ClientIP != "" || is.UserAgent != "" {
+	if is.JTI != "" || is.ActorID != "" || is.ActorLogin != "" || is.ClientIP != "" || is.UserAgent != "" {
 		t.Errorf("personal or client fields survive: %+v", is)
 	}
 	for _, name := range []string{"user_id", "user_login", "jti", "runner_id"} {
@@ -75,7 +75,7 @@ func TestTheIssuanceCursorIsTheSortKey(t *testing.T) {
 func TestR_CI_020_TheBulkRevokeNeedsAnIssuerAndAFilter(t *testing.T) {
 	for name, f := range map[string]RevokeFilter{
 		"nothing":        {},
-		"no issuer":      {ProjectID: "1"},
+		"no issuer":      {RepositoryID: "1"},
 		"only an issuer": {Issuer: "gitlab-main"},
 	} {
 		err := checkRevokeFilter(f)
@@ -83,7 +83,7 @@ func TestR_CI_020_TheBulkRevokeNeedsAnIssuerAndAFilter(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	for _, f := range []RevokeFilter{{Issuer: "g", ProjectID: "1"}, {Issuer: "g", PipelineID: "1"}, {Issuer: "g", JobID: "1"}, {Issuer: "g", Mapping: "m"}} {
+	for _, f := range []RevokeFilter{{Issuer: "g", RepositoryID: "1"}, {Issuer: "g", RunID: "1"}, {Issuer: "g", JobID: "1"}, {Issuer: "g", Mapping: "m"}} {
 		if err := checkRevokeFilter(f); err != nil {
 			t.Errorf("%+v: %v", f, err)
 		}

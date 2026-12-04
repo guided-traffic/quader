@@ -1,12 +1,12 @@
 import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { Checkbox } from '../../shared/ui/checkbox';
 import { Disclosure } from '../../shared/ui/disclosure';
-import { CI_NAME_PATTERN, CiApi, CiIssuer, CiIssuerCreate, CiIssuerInput } from '../../api/ci-api';
+import { CI_NAME_PATTERN, CiApi, CiIssuer, CiIssuerCreate, CiIssuerInput, CiIssuerKind, CiKeyStatus, CiProfile } from '../../api/ci-api';
 import { ApiError } from '../../api/problem';
 import { Versioned } from '../../api/repositories-api';
 import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
-import { TextField } from '../../shared/access/fields';
+import { SelectField, SelectOption, TextField } from '../../shared/access/fields';
 import { ConflictResolver } from '../../shared/conflict-dialog';
 import { DraftStore } from '../../shared/drafts';
 import { ErrorNotice } from '../../shared/error-notice';
@@ -14,6 +14,8 @@ import { fieldErrorAt } from '../../shared/field-errors';
 import { asApiError } from '../../shared/paged-resource';
 import { changedMembers, overwriteBody } from './ci-common';
 import { splitValues } from './ci-model';
+import { profileOf } from './ci-profiles';
+import { ciHostLabel, ciKindLabel, ciParamLabel, ciRecipeLabel } from './ci-system-names';
 import { Busy } from '../../shared/ui/busy';
 import { Help } from '../../shared/ui/help';
 
@@ -21,6 +23,16 @@ const ALGORITHMS = ['RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512', 'ES256
 
 /** The lines of a list field: one entry per line, empty lines dropped. */
 const toLines = (text: string): string[] => splitValues(text.replace(/,/g, '\n'));
+
+/** The members of a claim path, one per line (a member may hold dots and commas: CircleCI's claims do). */
+const toPath = (text: string): string[] =>
+  text
+    .split('\n')
+    .map((v) => v.trim())
+    .filter((v) => v !== '');
+
+/** The CI systems offered first (R-UI-035): the named kinds, then every other system as a generic issuer with a recipe. */
+const KINDS: readonly CiIssuerKind[] = ['gitlab', 'github', 'bitbucket', 'generic'];
 
 /**
  * The settings of a CI issuer (R-UI-035, R-CI-001, R-CI-002): the create form (with the discovery and
@@ -50,12 +62,17 @@ function issuerConflictFields(): Record<string, string> {
     '/caBundleRef': $localize`:@@ci.form.ca:CA bundle`,
     '/useOutboundProxy': $localize`:@@ci.form.proxy:Outbound proxy`,
     '/singleUseSubjectTokens': $localize`:@@ci.form.single-use:Reject a second exchange of the same ID token`,
+    '/toleratedAudiences': $localize`:@@ci.form.tolerated:Audiences beside this server's`,
+    '/protectionClaim': $localize`:@@ci.form.protection-claim:Claim of a protected branch`,
+    '/repositoryClaim': $localize`:@@ci.form.repository-claim:Claim of the repository ID`,
+    '/refClaim': $localize`:@@ci.form.ref-claim:Claim of the branch`,
+    '/environmentClaim': $localize`:@@ci.form.environment-claim:Claim of the environment`,
   };
 }
 
 @Component({
   selector: 'quader-ci-issuer-form',
-  imports: [Busy, Checkbox, ErrorNotice, Disclosure, Help, TextField],
+  imports: [Busy, Checkbox, ErrorNotice, Disclosure, Help, SelectField, TextField],
   template: `
     @if (configured()) {
       <!-- An issuer of the Helm configuration (Q-CI-16): a lock and two words, what they mean behind the sign, as a declared Bastion's
@@ -78,7 +95,7 @@ function issuerConflictFields(): Record<string, string> {
       @if (issuer(); as i) {
         <div class="readonly-fields">
           <quader-text-field width="name" i18n-label="@@ci.form.name" label="Name" name="ro-name" [value]="i.name" [readonly]="true" />
-          <quader-text-field width="name" i18n-label="@@ci.form.kind" label="Kind" name="ro-kind" [value]="i.kind" [readonly]="true" />
+          <quader-text-field width="name" i18n-label="@@ci.form.system" label="CI system" name="ro-kind" [value]="systemName()" [readonly]="true" />
           <quader-text-field width="full" i18n-label="@@ci.form.issuer" label="Issuer URL" name="ro-issuer" [value]="i.issuer" [readonly]="true" />
           <quader-text-field width="name" i18n-label="@@ci.form.description" label="Description" name="ro-description" [value]="i.description || '–'" [readonly]="true" />
           <quader-text-field width="name" i18n-label="@@ci.form.enabled" label="Enabled" name="ro-enabled" [value]="i.enabled ? yes : no" [readonly]="true" />
@@ -94,6 +111,15 @@ function issuerConflictFields(): Record<string, string> {
           <quader-text-field width="full" i18n-label="@@ci.form.jwks" label="Key set URL" name="ro-jwks" [value]="i.jwksUri ?? '–'" [readonly]="true" />
           <quader-text-field width="name" i18n-label="@@ci.form.ca" label="CA bundle" name="ro-ca" [value]="i.caBundleRef ?? '–'" [readonly]="true" />
           <quader-text-field width="full" i18n-label="@@ci.form.proxy" label="Outbound proxy" name="ro-proxy" [value]="i.useOutboundProxy ? yes : no" [readonly]="true" />
+          @if (i.toleratedAudiences.length > 0) {
+            <quader-text-field width="full" i18n-label="@@ci.form.tolerated" label="Audiences beside this server's" name="ro-tolerated" [value]="i.toleratedAudiences.join(', ')" [readonly]="true" />
+          }
+          @if (i.kind === 'generic') {
+            <quader-text-field width="name" i18n-label="@@ci.form.protection-claim" label="Claim of a protected branch" name="ro-protection" [value]="pathText(i.protectionClaim)" [readonly]="true" />
+            <quader-text-field width="name" i18n-label="@@ci.form.repository-claim" label="Claim of the repository ID" name="ro-repository" [value]="pathText(i.repositoryClaim)" [readonly]="true" />
+            <quader-text-field width="name" i18n-label="@@ci.form.ref-claim" label="Claim of the branch" name="ro-ref" [value]="pathText(i.refClaim)" [readonly]="true" />
+            <quader-text-field width="name" i18n-label="@@ci.form.environment-claim" label="Claim of the environment" name="ro-environment" [value]="pathText(i.environmentClaim)" [readonly]="true" />
+          }
         </div>
       }
     } @else {
@@ -102,6 +128,51 @@ function issuerConflictFields(): Record<string, string> {
       }
       <form class="form-grid" (submit)="submit($event)" novalidate>
         @if (isNew()) {
+          <div class="field" role="group" aria-labelledby="ci-form-system-label">
+            <span id="ci-form-system-label" class="field-label" i18n="@@ci.form.system">CI system</span>
+            <div class="presets">
+              @for (k of kinds; track k) {
+                <button class="btn btn-default preset" type="button" [attr.aria-pressed]="kind() === k" (click)="chooseKind(k)" [attr.data-testid]="'ci-kind-' + k">
+                  {{ kindName(k) }}
+                </button>
+              }
+            </div>
+          </div>
+          @if (kind() === 'generic') {
+            <quader-select-field
+              i18n-label="@@ci.form.recipe"
+              label="Which CI system"
+              name="recipe"
+              width="full"
+              [options]="recipeOptions()"
+              [value]="recipe()"
+              (valueChange)="chooseRecipe($event)"
+              [loading]="profilesLoading() ? loadingProfiles : null"
+              [error]="fieldError('/recipe')"
+            />
+          }
+          @if (hosts().length > 1) {
+            <div class="field" role="group" aria-labelledby="ci-form-host-label">
+              <span id="ci-form-host-label" class="field-label" i18n="@@ci.form.host">Where it runs</span>
+              <div class="presets">
+                @for (h of hosts(); track h.id) {
+                  <button class="btn btn-default preset" type="button" [attr.aria-pressed]="host() === h.id" (click)="chooseHost(h.id)">
+                    {{ hostName(h.id) }}
+                  </button>
+                }
+              </div>
+            </div>
+          }
+          @if (hostParam(); as param) {
+            <quader-text-field
+              [width]="param === 'host' ? 'name' : 'bytes'"
+              [label]="paramName(param)"
+              name="hostValue"
+              [value]="hostValue()"
+              (valueChange)="setHostValue($event)"
+              [required]="true"
+            />
+          }
           <quader-text-field
             width="name"
             i18n-label="@@ci.form.name"
@@ -113,7 +184,6 @@ function issuerConflictFields(): Record<string, string> {
             i18n-hint="@@ci.form.name-hint"
             hint="Lower-case letters, digits, dot, underscore and hyphen. It cannot be changed later."
           />
-          <p class="muted" i18n="@@ci.form.kind-note">Kind: GitLab. GitHub Actions and generic OpenID Connect issuers are not available yet.</p>
         }
         <quader-text-field
           width="full"
@@ -125,9 +195,23 @@ function issuerConflictFields(): Record<string, string> {
           [required]="true"
           [readonly]="!isNew()"
           [error]="fieldError('/issuer') ?? urlProblem()"
-          i18n-hint="@@ci.form.issuer-hint"
-          hint="The base URL of the GitLab instance, https only. It must match the iss claim exactly."
+          i18n-hint="@@ci.form.issuer-hint-any"
+          hint="The iss of the CI system's ID tokens, https only, compared exactly."
         />
+        @if (isNew() || !readonly()) {
+          <div class="test-row">
+            <button class="btn btn-default" type="button" [disabled]="testing()" [quaderBusy]="testing()" (click)="testConnection()" data-testid="ci-test-connection" i18n="@@ci.form.test">Test connection</button>
+            @if (testResult(); as r) {
+              <p class="test-ok" role="status" data-testid="ci-test-ok">
+                <span class="material-icons inline" aria-hidden="true">check_circle</span>
+                <span i18n="@@ci.form.test-ok">The issuer answers and publishes {r.keys.length, plural, =1 {1&nbsp;key} other {{{ r.keys.length }}&nbsp;keys}}.</span>
+              </p>
+            }
+          </div>
+          @if (testError(); as e) {
+            <quader-error-notice [error]="e" />
+          }
+        }
         <quader-text-field width="name" i18n-label="@@ci.form.description" label="Description" name="description" [(value)]="description" [error]="fieldError('/description')" />
         <quader-checkbox [checked]="enabled()" (checkedChange)="enabled.set($event)" i18n="@@ci.form.enabled-check">Enabled (disabling revokes the tokens issued through this issuer)</quader-checkbox>
         <quader-text-field
@@ -135,14 +219,14 @@ function issuerConflictFields(): Record<string, string> {
           i18n-label="@@ci.form.audiences-lines"
           label="Accepted audiences"
           name="audiences"
-          type="textarea"
+          type="textarea" [grow]="true"
           [(value)]="audiences"
           [error]="fieldError('/allowedAudiences')"
           i18n-hint="@@ci.form.audiences-hint"
           hint="One per line. Empty: the base URL of this server and npm:host."
         />
         <quader-checkbox [checked]="publicIssuer()" [help]="publicHelp" [about]="publicName" (checkedChange)="publicIssuer.set($event)">
-          <ng-container i18n="@@ci.form.public-check">Public issuer: every mapping must pin a project or namespace ID</ng-container>
+          <ng-container i18n="@@ci.form.public-check-any">Public issuer: every mapping must pin an ID of a repository or a group</ng-container>
         </quader-checkbox>
         @if (fieldError('/publicIssuer'); as text) {
           <p class="field-error">{{ text }}</p>
@@ -152,11 +236,11 @@ function issuerConflictFields(): Record<string, string> {
           i18n-label="@@ci.form.pin-lines"
           label="Pin claims"
           name="pinClaims"
-          type="textarea"
+          type="textarea" [grow]="true"
           [(value)]="pinClaims"
           [error]="fieldError('/pinClaims')"
-          i18n-hint="@@ci.form.pin-hint"
-          hint="One per line. Immutable ID claims only. Empty: project_id, namespace_id, job_project_id and job_namespace_id."
+          i18n-hint="@@ci.form.pin-hint-any"
+          hint="One per line. Immutable ID claims only."
         />
 
         <quader-disclosure
@@ -177,7 +261,14 @@ function issuerConflictFields(): Record<string, string> {
             }
           </fieldset>
           <quader-checkbox [checked]="exclusiveAudience()" (checkedChange)="exclusiveAudience.set($event)" i18n="@@ci.form.exclusive-check">Accept only tokens whose audience is in the list above</quader-checkbox>
-          <quader-text-field width="full" i18n-label="@@ci.form.required-lines" label="Required claims" name="requiredClaims" type="textarea" [(value)]="requiredClaims" [error]="fieldError('/requiredClaims')" i18n-hint="@@ci.form.required-hint" hint="One per line. Empty: the preset of the kind." />
+          <quader-text-field width="full" i18n-label="@@ci.form.tolerated-lines" label="Audiences beside this server's" name="toleratedAudiences" type="textarea" [grow]="true" [(value)]="tolerated" [error]="fieldError('/toleratedAudiences')" i18n-hint="@@ci.form.tolerated-hint" hint="One pattern per line. A token may name them beside this server's audience, never alone." />
+          <quader-text-field width="full" i18n-label="@@ci.form.required-lines" label="Required claims" name="requiredClaims" type="textarea" [grow]="true" [(value)]="requiredClaims" [error]="fieldError('/requiredClaims')" i18n-hint="@@ci.form.required-hint-lines" hint="One per line." />
+          @if (kind() === 'generic') {
+            <quader-text-field width="name" i18n-label="@@ci.form.protection-claim" label="Claim of a protected branch" name="protectionClaim" type="textarea" [grow]="true" [(value)]="protectionClaim" [error]="fieldError('/protectionClaim')" [hint]="pathHint" />
+            <quader-text-field width="name" i18n-label="@@ci.form.repository-claim" label="Claim of the repository ID" name="repositoryClaim" type="textarea" [grow]="true" [(value)]="repositoryClaim" [error]="fieldError('/repositoryClaim')" [hint]="pathHint" />
+            <quader-text-field width="name" i18n-label="@@ci.form.ref-claim" label="Claim of the branch" name="refClaim" type="textarea" [grow]="true" [(value)]="refClaim" [error]="fieldError('/refClaim')" [hint]="pathHint" />
+            <quader-text-field width="name" i18n-label="@@ci.form.environment-claim" label="Claim of the environment" name="environmentClaim" type="textarea" [grow]="true" [(value)]="environmentClaim" [error]="fieldError('/environmentClaim')" [hint]="pathHint" />
+          }
           <quader-text-field width="duration" i18n-label="@@ci.form.skew" label="Clock skew (seconds)" name="clockSkewSeconds" type="number" [(value)]="clockSkew" [error]="fieldError('/clockSkewSeconds')" i18n-hint="@@ci.form.skew-hint" hint="0 to 300" />
           <quader-text-field width="duration" i18n-label="@@ci.form.max-ttl" label="Maximum token lifetime (seconds)" name="maxTtlSeconds" type="number" [(value)]="maxTtl" [error]="fieldError('/maxTtlSeconds')" i18n-hint="@@ci.form.max-ttl-hint" hint="Empty: only the global maximum applies" />
           <quader-checkbox [checked]="singleUse()" (checkedChange)="singleUse.set($event)" i18n="@@ci.form.single-use">Reject a second exchange of the same ID token</quader-checkbox>
@@ -231,6 +322,34 @@ function issuerConflictFields(): Record<string, string> {
     .algorithms legend {
       font-weight: 600;
     }
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--quader-space-2);
+    }
+    .preset[aria-pressed='true'] {
+      background: var(--quader-accent-container);
+      color: var(--quader-on-accent-container);
+      border-color: var(--quader-accent);
+      font-weight: 600;
+    }
+    .test-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--quader-space-2) var(--quader-space-3);
+    }
+    /* The icon stands on the middle of the sentence's first line (R-UI-175) when it wraps at 390 px. */
+    .test-ok {
+      display: flex;
+      gap: var(--quader-space-1);
+      align-items: flex-start;
+      margin: 0;
+    }
+    .test-ok .material-icons {
+      flex: none;
+      color: var(--quader-status-ok);
+    }
   `,
 })
 export class IssuerForm {
@@ -252,7 +371,10 @@ export class IssuerForm {
   protected readonly publicName = $localize`:@@ci.form.public:Public issuer`;
   // The criterion is who can create groups and projects, not who can sign up (R-CI-005, H-30): off, a read-only mapping may match
   // by path alone, and a path freed by a rename or deletion can be taken by anyone who may create a group or project there.
-  protected readonly publicHelp = $localize`:@@ci.form.public-help:Leave it on unless only trusted people can create groups and projects on this GitLab. Off, a read-only mapping may match by path alone and then also grants to a project that takes over a freed path.`;
+  protected readonly publicHelp = $localize`:@@ci.form.public-help-any:Leave it on unless only trusted people can create groups and repositories on this CI system. Off, a read-only mapping may match by path alone and then also grants to a repository that takes over a freed path.`;
+  protected readonly pathHint = $localize`:@@ci.form.path-hint:One member of the claim path per line; one line for a top-level claim. Empty: the CI system has no such claim.`;
+  protected readonly loadingProfiles = $localize`:@@ci.form.profiles-loading:Loading the CI systems…`;
+  protected readonly kinds = KINDS;
   protected readonly yes = $localize`:@@ci.yes:yes`;
   protected readonly no = $localize`:@@ci.no:no`;
 
@@ -274,6 +396,32 @@ export class IssuerForm {
   protected readonly useOutboundProxy = signal(false);
   protected readonly caBundleRef = signal('');
   protected readonly validate = signal(true);
+  protected readonly kind = signal<CiIssuerKind>('gitlab');
+  protected readonly recipe = signal('');
+  protected readonly host = signal('');
+  protected readonly hostValue = signal('');
+  protected readonly tolerated = signal('');
+  protected readonly protectionClaim = signal('');
+  protected readonly repositoryClaim = signal('');
+  protected readonly refClaim = signal('');
+  protected readonly environmentClaim = signal('');
+  /** The CI system the new issuer is for, to the page's title (R-UI-035: "New GitHub issuer"). */
+  readonly kindChange = output<CiIssuerKind>();
+
+  protected readonly profiles = signal<readonly CiProfile[]>([]);
+  protected readonly profilesLoading = signal(true);
+  protected readonly profile = computed(() => profileOf(this.profiles(), this.kind(), this.recipe()));
+  protected readonly hosts = computed(() => this.profile()?.hosts ?? []);
+  protected readonly hostParam = computed(() => this.hosts().find((h) => h.id === this.host())?.param ?? null);
+  protected readonly recipeOptions = computed<readonly SelectOption[]>(() => [
+    ...this.profiles()
+      .filter((p) => p.kind === 'generic')
+      .map((p) => ({ value: p.id, label: ciRecipeLabel(p.id, p.title) })),
+    { value: '', label: $localize`:@@ci.form.recipe-other:Another system: name its claims yourself` },
+  ]);
+  protected readonly testing = signal(false);
+  protected readonly testResult = signal<CiKeyStatus | null>(null);
+  protected readonly testError = signal<ApiError | null>(null);
 
   protected readonly busy = signal(false);
   protected readonly attempted = signal(false);
@@ -312,6 +460,102 @@ export class IssuerForm {
         this.restoreDraft();
       });
     });
+    void this.api.profiles().then(
+      (list) => {
+        this.profiles.set(list);
+        this.profilesLoading.set(false);
+        if (this.isNew() && this.host() === '') untracked(() => this.preset());
+      },
+      () => this.profilesLoading.set(false),
+    );
+  }
+
+  protected kindName(k: string): string {
+    return ciKindLabel(k);
+  }
+  protected hostName(id: string): string {
+    return ciHostLabel(id);
+  }
+  protected paramName(param: string): string {
+    return ciParamLabel(param);
+  }
+  /** The CI system of an issuer, as the read-only view names it: the kind, or the recipe of a generic issuer. */
+  protected systemName(): string {
+    const i = this.issuer();
+    if (!i) return '';
+    return i.kind === 'generic' ? ciRecipeLabel(i.recipe ?? '', this.profile()?.title ?? ciKindLabel('generic')) : ciKindLabel(i.kind);
+  }
+  protected pathText(p: readonly string[] | null | undefined): string {
+    return p && p.length > 0 ? p.join(' › ') : '–';
+  }
+
+  protected chooseKind(k: CiIssuerKind): void {
+    this.kind.set(k);
+    this.recipe.set(k === 'generic' ? (this.profiles().find((p) => p.kind === 'generic')?.id ?? '') : '');
+    this.kindChange.emit(k);
+    this.preset();
+  }
+
+  protected chooseRecipe(id: string): void {
+    this.recipe.set(id);
+    this.preset();
+  }
+
+  protected chooseHost(id: string): void {
+    this.host.set(id);
+    this.hostValue.set('');
+    this.fillUrl();
+  }
+
+  protected setHostValue(v: string): void {
+    this.hostValue.set(v);
+    this.fillUrl();
+  }
+
+  /** The issuer URL of the chosen host, with the value its template takes (R-UI-035: a one-click host). */
+  private fillUrl(): void {
+    const h = this.hosts().find((x) => x.id === this.host());
+    if (!h) return;
+    this.url.set(h.param ? h.template.replace(`{${h.param}}`, this.hostValue().trim()) : h.template);
+    this.testResult.set(null);
+    this.testError.set(null);
+  }
+
+  /**
+   * The defaults of the chosen CI system as values in the fields (CLAUDE.md: a default is a value in the field): its pin and
+   * required claims, its public flag, single use, the audiences it carries beside this server's and, for a generic issuer, the
+   * claims of its roles; the first host.
+   */
+  private preset(): void {
+    const p = this.profile();
+    const roles = p?.roles ?? {};
+    this.pinClaims.set((p?.pinClaims ?? []).join('\n'));
+    this.requiredClaims.set((p?.requiredClaims ?? ['iss', 'aud', 'exp', 'sub']).join('\n'));
+    this.publicIssuer.set(p?.publicIssuer ?? true);
+    this.singleUse.set(p?.singleUseSubjectTokens ?? true);
+    this.tolerated.set((p?.toleratedAudiences ?? []).join('\n'));
+    this.protectionClaim.set((roles.protection ?? []).join('\n'));
+    this.repositoryClaim.set((roles.repositoryId ?? []).join('\n'));
+    this.refClaim.set((roles.ref ?? []).join('\n'));
+    this.environmentClaim.set((roles.environment ?? []).join('\n'));
+    this.host.set(p?.hosts[0]?.id ?? '');
+    this.hostValue.set('');
+    if (p) this.fillUrl();
+    else this.url.set('https://');
+  }
+
+  /** Fetches the discovery document and the keys of the issuer as entered, before it is saved (R-CI-002, `issuers:test`). */
+  protected async testConnection(): Promise<void> {
+    this.testing.set(true);
+    this.testResult.set(null);
+    this.testError.set(null);
+    try {
+      this.testResult.set(await this.api.testIssuer({ ...this.body(), name: this.body().name || 'connection-test' }));
+    } catch (e) {
+      this.testError.set(asApiError(e));
+    } finally {
+      this.testing.set(false);
+    }
   }
 
   /** The entries kept across a re-authentication (R-UI-042) fill the form again. */
@@ -337,6 +581,13 @@ export class IssuerForm {
     this.useOutboundProxy.set(d.useOutboundProxy ?? false);
     this.caBundleRef.set(d.caBundleRef ?? '');
     this.validate.set(d.validate ?? true);
+    this.kind.set(d.kind);
+    this.recipe.set(d.recipe ?? '');
+    this.tolerated.set((d.toleratedAudiences ?? []).join('\n'));
+    this.protectionClaim.set((d.protectionClaim ?? []).join('\n'));
+    this.repositoryClaim.set((d.repositoryClaim ?? []).join('\n'));
+    this.refClaim.set((d.refClaim ?? []).join('\n'));
+    this.environmentClaim.set((d.environmentClaim ?? []).join('\n'));
     this.notifier.status($localize`:@@ci.form.draft-restored:Your entries were restored. Save the issuer again.`);
   }
 
@@ -358,6 +609,13 @@ export class IssuerForm {
     this.singleUse.set(i.singleUseSubjectTokens);
     this.useOutboundProxy.set(i.useOutboundProxy);
     this.caBundleRef.set(i.caBundleRef ?? '');
+    this.kind.set(i.kind);
+    this.recipe.set(i.recipe ?? '');
+    this.tolerated.set(i.toleratedAudiences.join('\n'));
+    this.protectionClaim.set((i.protectionClaim ?? []).join('\n'));
+    this.repositoryClaim.set((i.repositoryClaim ?? []).join('\n'));
+    this.refClaim.set((i.refClaim ?? []).join('\n'));
+    this.environmentClaim.set((i.environmentClaim ?? []).join('\n'));
   }
 
   protected fieldError(pointer: string): string | null {
@@ -374,9 +632,20 @@ export class IssuerForm {
     const audiences = toLines(this.audiences());
     const required = toLines(this.requiredClaims());
     const pins = toLines(this.pinClaims());
+    const generic = this.kind() === 'generic';
     return {
       name: this.name().trim(),
-      kind: 'gitlab',
+      kind: this.kind(),
+      ...(generic
+        ? {
+            recipe: this.recipe(),
+            protectionClaim: toPath(this.protectionClaim()),
+            repositoryClaim: toPath(this.repositoryClaim()),
+            refClaim: toPath(this.refClaim()),
+            environmentClaim: toPath(this.environmentClaim()),
+          }
+        : {}),
+      toleratedAudiences: toLines(this.tolerated()),
       issuer: this.url().trim(),
       description: this.description().trim(),
       enabled: this.enabled(),
@@ -395,7 +664,6 @@ export class IssuerForm {
       maxTtlSeconds: Number.isFinite(ttl) && ttl > 0 ? ttl : null,
       caBundleRef: this.caBundleRef().trim() || null,
       useOutboundProxy: this.useOutboundProxy(),
-      jobTokenFallback: { enabled: false },
     };
   }
 
@@ -424,7 +692,9 @@ export class IssuerForm {
         send: (etag, current) =>
           this.api.replaceIssuer(
             stored.name,
-            current === null ? body : overwriteBody(body, patch, current, stored, ['allowedAudiences', 'requiredClaims', 'pinClaims']),
+            current === null
+              ? body
+              : overwriteBody(body, patch, current, stored, ['allowedAudiences', 'requiredClaims', 'pinClaims', 'toleratedAudiences']),
             etag,
           ),
         reload: () => this.api.getIssuer(stored.name),

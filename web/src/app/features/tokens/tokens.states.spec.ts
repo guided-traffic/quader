@@ -18,10 +18,10 @@ const bastionToken = () =>
 const issuance = sampleIssuance({
   issuer: 'gitlab-platform-engineering-eu-central',
   mappingNames: ['platform-engineering-release-candidates', 'platform-engineering-nightly-deploy'],
-  projectPath: 'platform-engineering/release-tooling/kubernetes-infrastructure-operators',
+  repositoryPath: 'platform-engineering/release-tooling/kubernetes-infrastructure-operators',
   ref: 'feature/bereitstellungsverantwortlichkeitsuebertragung-for-the-release-pipeline',
   refType: 'branch',
-  userLogin: 'priya.ramanathan-subramaniam',
+  actorLogin: 'priya.ramanathan-subramaniam',
   userAgent: 'quader-ci-exchange/0.48.2 (linux; amd64) gitlab-runner/18.6.0',
   grantedScope: 'read deploy:platform-engineering/release-candidates-npm deploy:platform-engineering/release-candidates-oci',
   // A system mapping's groups, by name, one deleted since (R-CI-020).

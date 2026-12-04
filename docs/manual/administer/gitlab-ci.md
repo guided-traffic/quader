@@ -6,7 +6,7 @@ Let GitLab CI jobs trade their ID token for a Quader token that lives minutes: t
 
 ## How the exchange works
 
-The pipeline's side, the `id_tokens:` block and the exchange call, is in [GitLab CI pipelines](../use/gitlab-ci-pipelines.md).
+The pipeline's side is in [GitLab CI pipelines](../use/gitlab-ci-pipelines.md).
 
 ```mermaid
 sequenceDiagram
@@ -23,7 +23,7 @@ sequenceDiagram
   Q-->>J: qdr_cit_ token, or reason and requestId
 ```
 
-A **CI issuer** is a GitLab instance trusted for the exchange; nobody signs in with it. A **mapping** is an ordered rule of one issuer:
+A **CI issuer** is a CI system trusted for the exchange. A **mapping** is an ordered rule of one issuer:
 a condition on the ID token's claims and the grants a matching job gets. Each mapping is a principal, `ci:<issuer>/<mapping>`, or
 `ci:<issuer>/<projectKey>/<mapping>` in a project. A CI token acts as its mappings only: no group, no role, never `manage`, and like
 every signed-in caller it reads what is **Internal**.
@@ -49,7 +49,7 @@ config:
   ci:
     issuers:
       - name: gitlab-main                  # example
-        kind: gitlab                       # the only kind
+        kind: gitlab                       # gitlab, github, bitbucket or generic
         issuer: https://gitlab.example.com # example: exactly its iss
         public_issuer: false               # example: see Public issuer below
         # example: a private CA's bundle, mounted with extraVolumes
@@ -60,11 +60,15 @@ Every field with its default: [`ci.issuers`](../reference/configuration.md#ci).
 
 - `quader migrate` applies the list at every upgrade; such issuers are read-only elsewhere (**Helm configuration**). A removed entry is
   disabled, its tokens revoked, its mappings kept. `name`, `issuer` and `kind` never change.
-- **New issuer** checks the discovery document and the keys before it saves. The `worker` replicas keep the keys current.
+- **New issuer** starts with the CI system and its host. **Test connection** fetches the discovery document and the keys before the
+  save. The `worker` replicas keep the keys current.
 - **Public issuer**, on by default and always for gitlab.com, requires every mapping to be **pinned** on an ID claim such as
-  `project_id` (`pin_required`). Switch it off only where only trusted people create groups and projects: off, a
-  read-only mapping may match by path and follows freed paths.
+  `project_id` (`pin_required`). Switch it off only where only trusted people create groups and projects.
 - An ID token that also names another service is refused: one `id_tokens:` entry per service.
+
+## Other CI systems
+
+GitHub Actions, Bitbucket Pipelines and the others: [CI systems](ci-systems.md).
 
 ## How mappings are evaluated
 
@@ -139,7 +143,7 @@ request pipeline contributes nothing unless **Pipelines from other projects** is
 ## Test a mapping with the dry run
 
 **Test with claims** evaluates the mappings against claims, not a token, and issues nothing. A pasted ID token is decoded in the
-browser and discarded. The answer shows each mapping looked at, its first failed leaf with expected and actual value, grants and
+browser and discarded. The answer shows each mapping's first failed leaf with expected and actual value, the grants and the
 lifetime. The claim snapshot of an issuance record, or of a refused exchange's audit event, is a ready input.
 
 ## Issuance records
@@ -188,6 +192,6 @@ Lifetimes (`ci.token.default_ttl` 15 minutes, `ci.token.max_ttl` one hour), rate
 
 ## Limits
 
-- GitLab is the only kind of issuer; `CI_JOB_TOKEN` is never accepted.
+- A CI system's own job token (`CI_JOB_TOKEN`, `GITHUB_TOKEN`, `System.AccessToken`) is never accepted.
 - Quader trusts every token the instance signs, so a GitLab administrator can mint one for any project. Ownership binding, the short
   lifetime and the issuance records bound the damage.

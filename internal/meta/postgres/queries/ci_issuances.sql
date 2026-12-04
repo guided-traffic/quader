@@ -15,11 +15,13 @@
 -- an equality on issuer_id against the issuer's ID looked up once (an InitPlan), so ci_issuances_issuer_issued serves it
 -- (Q-CI-53); a join on the name would hide the selectivity from the planner.
 SELECT s.token_id::text AS token_id, i.name AS issuer, s.issuer_id::text AS issuer_id, s.mapping_ids::text[] AS mapping_ids,
-       s.mapping_names, s.subject_kind, COALESCE(s.jti, '')::text AS jti, s.project_id, COALESCE(s.project_path, '')::text AS project_path,
-       COALESCE(s.namespace_id, '')::text AS namespace_id, COALESCE(s.pipeline_id, '')::text AS pipeline_id, s.job_id,
+       s.mapping_names, COALESCE(s.jti, '')::text AS jti, COALESCE(s.repository_id, '')::text AS repository_id,
+       COALESCE(s.repository_path, '')::text AS repository_path, COALESCE(s.tenant_id, '')::text AS tenant_id,
+       COALESCE(s.run_id, '')::text AS run_id, COALESCE(s.job_id, '')::text AS job_id,
        COALESCE(s.ref, '')::text AS ref, COALESCE(s.ref_type, '')::text AS ref_type, COALESCE(s.ref_protected::text, '')::text AS ref_protected,
-       COALESCE(s.pipeline_source, '')::text AS pipeline_source, COALESCE(s.environment, '')::text AS environment,
-       COALESCE(s.sha, '')::text AS sha, COALESCE(s.user_id, '')::text AS user_id, COALESCE(s.user_login, '')::text AS user_login,
+       COALESCE(s.event, '')::text AS event, COALESCE(s.environment, '')::text AS environment,
+       COALESCE(s.sha, '')::text AS sha, COALESCE(s.actor_id, '')::text AS actor_id, COALESCE(s.actor_login, '')::text AS actor_login,
+       COALESCE(s.workflow, '')::text AS workflow,
        s.claims, s.grants, COALESCE(s.requested_scope, '')::text AS requested_scope, s.granted_scope, s.cross_project,
        (extract(epoch FROM s.issued_at) * 1000000)::bigint AS issued_us, (extract(epoch FROM s.expires_at) * 1000000)::bigint AS expires_us,
        COALESCE(host(s.client_ip), '')::text AS client_ip, COALESCE(s.user_agent, '')::text AS user_agent,
@@ -32,9 +34,9 @@ SELECT s.token_id::text AS token_id, i.name AS issuer, s.issuer_id::text AS issu
                                   WHEN s.expires_at <= now() THEN 'expired'
                                   ELSE 'active' END AS state) st
  WHERE (sqlc.arg(issuer)::text = '' OR s.issuer_id = (SELECT x.id FROM ci_issuers x WHERE x.name = sqlc.arg(issuer)::text))
-   AND (sqlc.arg(project_id)::text = '' OR s.project_id = sqlc.arg(project_id)::text)
-   AND (sqlc.arg(project_path)::text = '' OR s.project_path = sqlc.arg(project_path)::text)
-   AND (sqlc.arg(pipeline_id)::text = '' OR s.pipeline_id = sqlc.arg(pipeline_id)::text)
+   AND (sqlc.arg(repository_id)::text = '' OR s.repository_id = sqlc.arg(repository_id)::text)
+   AND (sqlc.arg(repository_path)::text = '' OR s.repository_path = sqlc.arg(repository_path)::text)
+   AND (sqlc.arg(run_id)::text = '' OR s.run_id = sqlc.arg(run_id)::text)
    AND (sqlc.arg(job_id)::text = '' OR s.job_id = sqlc.arg(job_id)::text)
    AND (sqlc.arg(mapping)::text = '' OR sqlc.arg(mapping)::text = ANY(s.mapping_names))
    AND (sqlc.arg(active)::text = ''
@@ -55,8 +57,8 @@ SELECT s.token_id::text AS token_id, t.secret_sha256
   JOIN api_token t ON t.id = s.token_id
  WHERE i.name = sqlc.arg(issuer)::text
    AND t.revoked_at IS NULL AND t.expires_at > now()
-   AND (sqlc.arg(project_id)::text = '' OR s.project_id = sqlc.arg(project_id)::text)
-   AND (sqlc.arg(pipeline_id)::text = '' OR s.pipeline_id = sqlc.arg(pipeline_id)::text)
+   AND (sqlc.arg(repository_id)::text = '' OR s.repository_id = sqlc.arg(repository_id)::text)
+   AND (sqlc.arg(run_id)::text = '' OR s.run_id = sqlc.arg(run_id)::text)
    AND (sqlc.arg(job_id)::text = '' OR s.job_id = sqlc.arg(job_id)::text)
    AND (sqlc.arg(mapping)::text = '' OR sqlc.arg(mapping)::text = ANY(s.mapping_names))
  ORDER BY t.id
@@ -144,11 +146,13 @@ DELETE FROM ci_token_issuances
 -- name: CiIssuanceGet :many
 -- One record by its token ID, with the token state joined (GET /api/v1/ci/issuances/{tokenId}).
 SELECT s.token_id::text AS token_id, i.name AS issuer, s.issuer_id::text AS issuer_id, s.mapping_ids::text[] AS mapping_ids,
-       s.mapping_names, s.subject_kind, COALESCE(s.jti, '')::text AS jti, s.project_id, COALESCE(s.project_path, '')::text AS project_path,
-       COALESCE(s.namespace_id, '')::text AS namespace_id, COALESCE(s.pipeline_id, '')::text AS pipeline_id, s.job_id,
+       s.mapping_names, COALESCE(s.jti, '')::text AS jti, COALESCE(s.repository_id, '')::text AS repository_id,
+       COALESCE(s.repository_path, '')::text AS repository_path, COALESCE(s.tenant_id, '')::text AS tenant_id,
+       COALESCE(s.run_id, '')::text AS run_id, COALESCE(s.job_id, '')::text AS job_id,
        COALESCE(s.ref, '')::text AS ref, COALESCE(s.ref_type, '')::text AS ref_type, COALESCE(s.ref_protected::text, '')::text AS ref_protected,
-       COALESCE(s.pipeline_source, '')::text AS pipeline_source, COALESCE(s.environment, '')::text AS environment,
-       COALESCE(s.sha, '')::text AS sha, COALESCE(s.user_id, '')::text AS user_id, COALESCE(s.user_login, '')::text AS user_login,
+       COALESCE(s.event, '')::text AS event, COALESCE(s.environment, '')::text AS environment,
+       COALESCE(s.sha, '')::text AS sha, COALESCE(s.actor_id, '')::text AS actor_id, COALESCE(s.actor_login, '')::text AS actor_login,
+       COALESCE(s.workflow, '')::text AS workflow,
        s.claims, s.grants, COALESCE(s.requested_scope, '')::text AS requested_scope, s.granted_scope, s.cross_project,
        (extract(epoch FROM s.issued_at) * 1000000)::bigint AS issued_us, (extract(epoch FROM s.expires_at) * 1000000)::bigint AS expires_us,
        COALESCE(host(s.client_ip), '')::text AS client_ip, COALESCE(s.user_agent, '')::text AS user_agent,
@@ -167,11 +171,13 @@ SELECT s.token_id::text AS token_id, i.name AS issuer, s.issuer_id::text AS issu
 -- frozen bundle, so a record stays listed after its mapping was deleted; newest first, the cursor of
 -- CiIssuanceList. The caller shows the project's mappings only.
 SELECT s.token_id::text AS token_id, i.name AS issuer, s.issuer_id::text AS issuer_id, s.mapping_ids::text[] AS mapping_ids,
-       s.mapping_names, s.subject_kind, COALESCE(s.jti, '')::text AS jti, s.project_id, COALESCE(s.project_path, '')::text AS project_path,
-       COALESCE(s.namespace_id, '')::text AS namespace_id, COALESCE(s.pipeline_id, '')::text AS pipeline_id, s.job_id,
+       s.mapping_names, COALESCE(s.jti, '')::text AS jti, COALESCE(s.repository_id, '')::text AS repository_id,
+       COALESCE(s.repository_path, '')::text AS repository_path, COALESCE(s.tenant_id, '')::text AS tenant_id,
+       COALESCE(s.run_id, '')::text AS run_id, COALESCE(s.job_id, '')::text AS job_id,
        COALESCE(s.ref, '')::text AS ref, COALESCE(s.ref_type, '')::text AS ref_type, COALESCE(s.ref_protected::text, '')::text AS ref_protected,
-       COALESCE(s.pipeline_source, '')::text AS pipeline_source, COALESCE(s.environment, '')::text AS environment,
-       COALESCE(s.sha, '')::text AS sha, COALESCE(s.user_id, '')::text AS user_id, COALESCE(s.user_login, '')::text AS user_login,
+       COALESCE(s.event, '')::text AS event, COALESCE(s.environment, '')::text AS environment,
+       COALESCE(s.sha, '')::text AS sha, COALESCE(s.actor_id, '')::text AS actor_id, COALESCE(s.actor_login, '')::text AS actor_login,
+       COALESCE(s.workflow, '')::text AS workflow,
        s.claims, s.grants, COALESCE(s.requested_scope, '')::text AS requested_scope, s.granted_scope, s.cross_project,
        (extract(epoch FROM s.issued_at) * 1000000)::bigint AS issued_us, (extract(epoch FROM s.expires_at) * 1000000)::bigint AS expires_us,
        COALESCE(host(s.client_ip), '')::text AS client_ip, COALESCE(s.user_agent, '')::text AS user_agent,
@@ -259,32 +265,32 @@ SELECT id::text AS id FROM ci_issuers WHERE name = sqlc.arg(name)::text;
 -- ownership none (R-AUTHZ-018 rule 2).
 SELECT id::text AS id, name FROM principal WHERE kind = 'ci_mapping' AND name = ANY(sqlc.arg(names)::text[]) ORDER BY name;
 
--- name: CiOwnershipInsertProjectOwner :many
--- A CI project owner (R-CI-015): by issuer ID and GitLab project ID, project_path as the display value. No row back
--- means the project owns the name already (package_owner_unique).
-INSERT INTO package_owner (id, domain, format, package_name, owner_kind, ci_issuer_id, ci_project_id, display, reason, added_by)
+-- name: CiOwnershipInsertRepositoryOwner :many
+-- A CI repository owner (R-CI-015): by issuer ID and the repository ID of the normalised identity, the repository path as
+-- the display value. No row back means the repository owns the name already (package_owner_unique).
+INSERT INTO package_owner (id, domain, format, package_name, owner_kind, ci_issuer_id, ci_repository_id, display, reason, added_by)
 VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(domain)::text, sqlc.arg(format)::text, sqlc.arg(package_name)::text,
-        'ci_project', sqlc.arg(ci_issuer_id)::text::uuid, sqlc.arg(ci_project_id)::text, sqlc.arg(display)::text,
+        'ci_repository', sqlc.arg(ci_issuer_id)::text::uuid, sqlc.arg(ci_repository_id)::text, sqlc.arg(display)::text,
         sqlc.arg(reason)::text, NULLIF(sqlc.arg(added_by)::text, '')::uuid)
 ON CONFLICT DO NOTHING
 RETURNING (extract(epoch FROM added_at) * 1000000)::bigint AS added_us;
 
 -- name: CiOwnershipUpdateDisplay :execrows
--- project_path is the display value of a CI project owner, updated on every publish (R-CI-015, R-AUTHZ-018 rule 7).
+-- The repository path is the display value of a CI repository owner, updated on every publish (R-CI-015, R-AUTHZ-018 rule 7).
 UPDATE package_owner SET display = sqlc.arg(display)::text
  WHERE domain = sqlc.arg(domain)::text AND format = sqlc.arg(format)::text AND package_name = sqlc.arg(package_name)::text
-   AND owner_kind = 'ci_project' AND ci_issuer_id = sqlc.arg(ci_issuer_id)::text::uuid AND ci_project_id = sqlc.arg(ci_project_id)::text
+   AND owner_kind = 'ci_repository' AND ci_issuer_id = sqlc.arg(ci_issuer_id)::text::uuid AND ci_repository_id = sqlc.arg(ci_repository_id)::text
    AND display <> sqlc.arg(display)::text;
 
--- name: CiOwnershipOwnedByProject :many
--- The names a CI project owns, in key order after the cursor (R-AUTHZ-019 GET /package-owners?owner=ci:…:project:…).
+-- name: CiOwnershipOwnedByRepository :many
+-- The names a CI repository owns, in key order after the cursor (R-AUTHZ-019 GET /package-owners?owner=ci:…:repo:…).
 SELECT o.domain, o.format, o.package_name, COALESCE(rp.key, '')::text AS repository_project_key, COALESCE(r.key, '')::text AS repository_key, s.state, o.reason,
        (extract(epoch FROM o.added_at) * 1000000)::bigint AS added_us
   FROM package_owner o
   JOIN package_ownership s ON s.domain = o.domain AND s.format = o.format AND s.package_name = o.package_name
   LEFT JOIN repositories r ON r.id = (CASE WHEN o.domain ~ '^repo:[0-9]+$' THEN substr(o.domain, 6)::bigint END)
   LEFT JOIN project rp ON rp.id = r.project_id
- WHERE o.owner_kind = 'ci_project' AND o.ci_issuer_id = sqlc.arg(ci_issuer_id)::text::uuid AND o.ci_project_id = sqlc.arg(ci_project_id)::text
+ WHERE o.owner_kind = 'ci_repository' AND o.ci_issuer_id = sqlc.arg(ci_issuer_id)::text::uuid AND o.ci_repository_id = sqlc.arg(ci_repository_id)::text
    AND (sqlc.arg(domain)::text = '' OR o.domain = sqlc.arg(domain)::text)
    AND (o.domain, o.format, o.package_name) > (sqlc.arg(after_domain)::text, sqlc.arg(after_format)::text, sqlc.arg(after_name)::text)
  ORDER BY o.domain, o.format, o.package_name

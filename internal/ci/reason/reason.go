@@ -55,17 +55,14 @@ const (
 	// ci.token.min_ttl (R-CI-016, Q-CI-41); the subject token's own remaining lifetime is
 	// SubjectTokenExpiresTooSoon.
 	TTLBelowMinimum        Reason = "ttl_below_minimum"
-	JobTokenRejected       Reason = "job_token_rejected"       // P2 (R-CI-022)
-	JobNotRunning          Reason = "job_not_running"          // P2 (R-CI-022)
 	RateLimited            Reason = "rate_limited"             // R-CI-021
 	SigningKeysUnavailable Reason = "signing_keys_unavailable" // R-CI-003
-	GitLabUnreachable      Reason = "gitlab_unreachable"       // P2 (R-CI-022)
 	DatabaseUnavailable    Reason = "database_unavailable"
 	ConfigurationChanged   Reason = "configuration_changed" // R-CI-007: a second mismatch
 	Internal               Reason = "internal"
 )
 
-// The `code` of a management error (R-CI-002, R-CI-010, R-CI-011, R-CI-013, R-CI-014, R-CI-022).
+// The `code` of a management error (R-CI-002, R-CI-010, R-CI-011, R-CI-013, R-CI-014, R-CI-032).
 const (
 	PinRequired                  Reason = "pin_required"
 	PinClaimNotImmutable         Reason = "pin_claim_not_immutable"
@@ -77,24 +74,25 @@ const (
 	AlgorithmsNotOffered         Reason = "algorithms_not_offered"
 	CatchAllCondition            Reason = "catch_all_condition"
 	UnprotectedWrite             Reason = "unprotected_write"
-	UnpinnedWrite                Reason = "unpinned_write"
-	ActionNotAllowed             Reason = "action_not_allowed"
-	EmptyGrant                   Reason = "empty_grant"
-	TemplateInvalid              Reason = "template_invalid"
-	TemplateUnanchored           Reason = "template_unanchored"
-	ConditionInvalid             Reason = "condition_invalid" // depth, leaves, list size, regex, glob (R-CI-010)
-	JobTokenFallbackNotAvailable Reason = "job_token_fallback_not_available"
-	MappingLimitReached          Reason = "mapping_limit_reached" // ci.mappings.max_per_issuer
-	PriorityTaken                Reason = "priority_taken"        // 409 (R-CI-009)
-	EgressDenied                 Reason = "egress_denied"         // the failure class of a fetch (R-CI-003)
-	UnknownPolicy                Reason = "unknown_policy"
-	UnknownGroup                 Reason = "unknown_group"
-	InvalidSnippet               Reason = "invalid_snippet"
+	// UnconfirmedWriteUnpinned: a write mapping on an issuer whose profile names no protection claim lacks the exact
+	// pins of R-CI-032 (the repository and the branch, or the identity).
+	UnconfirmedWriteUnpinned Reason = "unconfirmed_write_unpinned"
+	UnpinnedWrite            Reason = "unpinned_write"
+	ActionNotAllowed         Reason = "action_not_allowed"
+	EmptyGrant               Reason = "empty_grant"
+	TemplateInvalid          Reason = "template_invalid"
+	TemplateUnanchored       Reason = "template_unanchored"
+	ConditionInvalid         Reason = "condition_invalid"     // depth, leaves, list size, regex, glob (R-CI-010)
+	MappingLimitReached      Reason = "mapping_limit_reached" // ci.mappings.max_per_issuer
+	PriorityTaken            Reason = "priority_taken"        // 409 (R-CI-009)
+	EgressDenied             Reason = "egress_denied"         // the failure class of a fetch (R-CI-003)
+	UnknownPolicy            Reason = "unknown_policy"
+	UnknownGroup             Reason = "unknown_group"
+	InvalidSnippet           Reason = "invalid_snippet"
 	// InvalidPattern: a repository selector, package pattern or path pattern has invalid syntax or exceeds the
 	// limits of R-AUTHZ-004 and R-AUTHZ-005 (1024 characters, 256 patterns per list).
 	InvalidPattern Reason = "invalid_pattern"
-	// InvalidValue: a member holds a value outside its closed set (an ownership, a crossProjectSource, a subject
-	// kind) or an inline grant names both or neither of packages and paths.
+	// InvalidValue: a member holds a value outside its closed set (an ownership, a crossProjectSource) or an inline grant names both or neither of packages and paths.
 	InvalidValue Reason = "invalid_value"
 )
 
@@ -106,7 +104,7 @@ const (
 	WarnSubjectPattern                 Reason = "sub_pattern"
 	WarnMutableUserClaim               Reason = "mutable_user_claim"
 	WarnUnguardedTemplateClaim         Reason = "unguarded_template_claim"
-	WarnNoPipelineSource               Reason = "write_without_pipeline_source"
+	WarnWriteWithoutEvent              Reason = "write_without_event_condition"
 	WarnUnprotectedRefsAllowed         Reason = "unprotected_refs_allowed"
 	WarnCrossProjectReadOnly           Reason = "cross_project_read_only"
 )
@@ -123,14 +121,14 @@ func (r Reason) OAuth() (status int, oauthError string) {
 		return 400, "invalid_target"
 	case RateLimited:
 		return 429, "slow_down"
-	case SigningKeysUnavailable, GitLabUnreachable, DatabaseUnavailable, ConfigurationChanged:
+	case SigningKeysUnavailable, DatabaseUnavailable, ConfigurationChanged:
 		return 503, "temporarily_unavailable"
 	case MalformedRequest, UnsupportedContentType, UnsupportedSubjectTokenType, UnsupportedRequestedTokenType,
 		ActorTokenNotSupported, SubjectTokenMalformed, WrongSubjectTokenType, UnknownIssuer, IssuerDisabled,
 		IssuerMismatch, AlgorithmNotAllowed, TokenTypeNotAllowed, UnknownSigningKey, SignatureInvalid,
 		AudienceInvalid, AudienceNotExclusive, TokenExpired, TokenNotYetValid, IssuedInFuture,
 		RequiredClaimMissing, SubjectTokenReplayed, SubjectTokenPredatesRestore, CrossProjectSourceDenied,
-		NoMatchingMapping, GrantRenderFailed, SubjectTokenExpiresTooSoon, TTLBelowMinimum, JobTokenRejected, JobNotRunning:
+		NoMatchingMapping, GrantRenderFailed, SubjectTokenExpiresTooSoon, TTLBelowMinimum:
 		return 400, "invalid_request"
 	}
 	return 500, "server_error"

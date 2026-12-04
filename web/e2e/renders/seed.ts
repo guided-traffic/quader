@@ -1987,6 +1987,12 @@ export const limitProfile = 'partners';
 export const ciIssuer = 'gitlab-internal';
 export const ciProject = { id: '4711', path: 'acme/customer-portal/web-frontend' } as const;
 /**
+ * The second CI issuer of the renders (R-CI-031, R-CI-032): Bitbucket Pipelines, whose tokens assert no protected branch, with a
+ * system mapping that publishes from one repository's branch and therefore carries the note of R-CI-032.
+ */
+export const bitbucketIssuer = 'bitbucket-acme';
+export const bitbucketMapping = 'portal-cli-main-branch-publishes';
+/**
  * The policies and the CI mappings whose own pages the renders show (R-AUTHZ-004, R-CI-009): a policy of the main project and one of
  * the installation, a mapping of the CI issuer's system tier that grants the installation's policy and one of the main project that
  * grants the project's.
@@ -2040,13 +2046,20 @@ const deletedGroupId = '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1d00';
 /** The ID of the renders' CI token and of its issuance record: a UUIDv7 of October 2024, older than every token the seed creates. */
 const ciTokenId = '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1d01';
 
-/** The CI issuer of the renders: disabled, so that no render fetches its key set. */
+/** The CI issuers of the renders: disabled, so that no render fetches a key set. */
 function ciIssuerSql(): string {
   return `
 INSERT INTO ci_issuers (id, name, kind, issuer, allowed_audiences, required_claims, pin_claims, single_use_subject_tokens, enabled, description)
 SELECT gen_random_uuid(), ${lit(ciIssuer)}, 'gitlab', 'https://gitlab.renders.invalid', '{quader}', '{project_id}', '{project_id}', false, false,
        'The renders'' CI issuer: disabled, its key set is never fetched.'
  WHERE NOT EXISTS (SELECT 1 FROM ci_issuers WHERE name = ${lit(ciIssuer)});
+INSERT INTO ci_issuers (id, name, kind, issuer, allowed_audiences, required_claims, pin_claims, single_use_subject_tokens, enabled, public_issuer,
+                        tolerated_audiences, description)
+SELECT gen_random_uuid(), ${lit(bitbucketIssuer)}, 'bitbucket',
+       'https://api.bitbucket.org/2.0/workspaces/acme/pipelines-config/identity/oidc', '{quader}',
+       '{iss,aud,exp,iat,sub,workspaceUuid,repositoryUuid}', '{repositoryUuid,workspaceUuid}', true, false, true,
+       '{ari:cloud:bitbucket::workspace/*}', 'The pipelines of the Acme workspace: disabled, its key set is never fetched.'
+ WHERE NOT EXISTS (SELECT 1 FROM ci_issuers WHERE name = ${lit(bitbucketIssuer)});
 `;
 }
 
@@ -2060,8 +2073,8 @@ SELECT gen_random_uuid(), ${lit(ciIssuer)}, 'gitlab', 'https://gitlab.renders.in
  * installation: the pictures do not show the two together. A record of the project from an earlier seed is removed.
  */
 function ciIssuanceSql(): string {
-  const bundle = `jsonb_build_object('version', 3, 'issuer', m.issuer, 'issuerId', m.issuer_id::text, 'projectId', ${lit(ciProject.id)},
-         'projectPath', ${lit(ciProject.path)}, 'mappings', jsonb_build_array('ci:' || m.issuer || '/' || m.name),
+  const bundle = `jsonb_build_object('version', 4, 'issuer', m.issuer, 'issuerId', m.issuer_id::text, 'repositoryId', ${lit(ciProject.id)},
+         'repositoryPath', ${lit(ciProject.path)}, 'mappings', jsonb_build_array('ci:' || m.issuer || '/' || m.name),
          'mappingIds', jsonb_build_array(m.id::text),
          'contributions', jsonb_build_array(jsonb_build_object('ref', 'ci:' || m.issuer || '/' || m.name, 'id', m.id::text,
            'tier', 'system', 'grantVersion', m.grant_version, 'caps', jsonb_build_array('read'),
@@ -2072,7 +2085,7 @@ function ciIssuanceSql(): string {
   return `
 BEGIN;
 DELETE FROM ci_token_issuances s USING ci_issuers i
- WHERE i.id = s.issuer_id AND i.name = ${lit(ciIssuer)} AND s.project_id = ${lit(ciProject.id)} AND s.token_id <> ${lit(ciTokenId)};
+ WHERE i.id = s.issuer_id AND i.name = ${lit(ciIssuer)} AND s.repository_id = ${lit(ciProject.id)} AND s.token_id <> ${lit(ciTokenId)};
 WITH m AS (${mapping})
 INSERT INTO api_token (id, type, secret_sha256, hint, principal_id, description, scope, created_via, created_at, expires_at, ci_context)
 SELECT ${lit(ciTokenId)}, 'cit', sha256(convert_to('the renders'' CI token', 'UTF8')), 'qdr_cit_7Kp2', m.principal_id,
@@ -2081,9 +2094,9 @@ SELECT ${lit(ciTokenId)}, 'cit', sha256(convert_to('the renders'' CI token', 'UT
 ON CONFLICT (id) DO UPDATE SET principal_id = EXCLUDED.principal_id, created_at = EXCLUDED.created_at, expires_at = EXCLUDED.expires_at,
        ci_context = EXCLUDED.ci_context, revoked_at = NULL, revoked_by = NULL, revocation_reason = NULL;
 WITH m AS (${mapping})
-INSERT INTO ci_token_issuances (token_id, issuer_id, mapping_ids, mapping_names, subject_kind, project_id, project_path, job_id, claims,
+INSERT INTO ci_token_issuances (token_id, issuer_id, mapping_ids, mapping_names, repository_id, repository_path, job_id, claims,
                                 grants, granted_scope, issued_at, expires_at)
-SELECT ${lit(ciTokenId)}, m.issuer_id, ARRAY[m.id], ARRAY[m.name], 'id_token', ${lit(ciProject.id)}, ${lit(ciProject.path)}, '1', '{}',
+SELECT ${lit(ciTokenId)}, m.issuer_id, ARRAY[m.id], ARRAY[m.name], ${lit(ciProject.id)}, ${lit(ciProject.path)}, '1', '{}',
        ${bundle}, 'read', t.created_at, t.expires_at
   FROM m, api_token t
  WHERE t.id = ${lit(ciTokenId)}
@@ -2320,6 +2333,24 @@ export async function seedPoliciesAndMappings(admin: Api): Promise<void> {
     }),
     [201, 409],
     `CI mapping ${mainProject}/${projectMapping}`,
+  );
+  // A Bitbucket pipeline publishes from one repository's main branch (R-CI-032): Bitbucket asserts no protected branch, so the
+  // mapping pins the repository and the branch with equals, and the editor and the list show the note.
+  await expectStatus(
+    await admin.post(`/api/v1/ci/issuers/${bitbucketIssuer}/mappings`, {
+      name: bitbucketMapping,
+      description: 'The main branch of the portal CLI publishes its npm package.',
+      priority: 10,
+      match: {
+        all: [
+          { claim: 'repositoryUuid', equals: '{0e9c8b7a-6d5f-4e3d-a2c1-b0a9f8e7d6c5}' },
+          { claim: 'branchName', equals: 'main' },
+        ],
+      },
+      grants: { inline: [{ repositories: [`${mainProject}/npm-internal`], packages: { include: ['@acme/portal-cli'] }, actions: ['read', 'deploy'] }] },
+    }),
+    [201, 409],
+    `CI mapping ${bitbucketMapping}`,
   );
   // The CI token is the system mapping's (R-CI-017): after it.
   psql(ciIssuanceSql());

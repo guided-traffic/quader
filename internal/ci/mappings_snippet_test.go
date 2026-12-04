@@ -25,6 +25,7 @@ func snippetOf(project, format string, g claims.Spec, protected bool) string {
 		Formats: map[qname.Repo]string{
 			{Project: "web", Key: "npm-internal"}: "npm", {Project: "web", Key: "nuget-internal"}: "nuget", {Project: "web", Key: "npm-other"}: "npm",
 		},
+		Roles: gitlabRoles(),
 	})
 }
 
@@ -119,5 +120,46 @@ func TestTheSnippetAddressesTheRepositoriesWithTheirProject(t *testing.T) {
 	none := snippetFor(FormatNPM, claims.Spec{Policies: []string{"ci-read"}}, false)
 	if !strings.Contains(none, "/api/npm/<project>/<repository>/") {
 		t.Errorf("the placeholder names project and repository:\n%s", none)
+	}
+}
+
+// R-CI-027, R-CI-025, R-CI-033: the GitHub Actions workflow and the bitbucket-pipelines.yml fragment are YAML; they request the
+// ID token with the issuer's audience, exchange it, publish to the repository the mapping writes to and revoke the token last.
+// A write mapping on Bitbucket pins its branch (R-CI-032), which the fragment's pipeline runs on.
+func TestR_CI_027_TheGitHubAndBitbucketSnippets(t *testing.T) {
+	write := claims.Spec{Inline: []claims.InlineGrant{grantOn("web/npm-internal", claims.Read, claims.Deploy)}}
+	formats := map[qname.Repo]string{{Project: "web", Key: "npm-internal"}: "npm", {Project: "web", Key: "nuget-internal"}: "nuget"}
+	in := func(kind string, match claims.Node, format string) snippetInput {
+		return snippetInput{
+			BaseURL: "https://packages.example.com", Audience: "https://packages.example.com", Issuer: "ci", Format: format, Formats: formats,
+			Mapping: Mapping{Name: "publish", Grants: write, Match: match}, Roles: Issuer{Kind: kind}.Profile().Roles,
+		}
+	}
+	eq := func(claim, v string) claims.Node { return claims.Node{Claim: claim, Equals: []byte(`"` + v + `"`)} }
+	gh := renderGitHubSnippet(in(KindGitHub, claims.Node{All: []claims.Node{eq("repository_id", "74"), {Claim: "ref_protected", Equals: []byte(`true`)}}}, FormatNPM))
+	bb := renderBitbucketSnippet(in(KindBitbucket, claims.Node{All: []claims.Node{eq("repositoryUuid", "{r}"), eq("branchName", "release")}}, FormatNPM))
+	for name, text := range map[string]string{"github-actions": gh, "bitbucket-pipelines": bb} {
+		var doc map[string]any
+		if err := yaml.Unmarshal([]byte(text), &doc); err != nil {
+			t.Fatalf("%s is not YAML: %v\n%s", name, err, text)
+		}
+		for _, secret := range []string{"qdr_", "eyJ"} {
+			if strings.Contains(text, secret) {
+				t.Errorf("%s holds %q", name, secret)
+			}
+		}
+		if !strings.Contains(text, "/api/v1/auth/oidc/token") || !strings.Contains(strings.TrimSpace(text[strings.LastIndex(text, "DELETE")-60:]), "tokens/current") {
+			t.Errorf("%s: no exchange or no revocation at the end:\n%s", name, text)
+		}
+	}
+	steps := gh[strings.Index(gh, "steps:"):]
+	if !strings.Contains(gh, "id-token: write") || !strings.Contains(gh, "audience=https%3A%2F%2Fpackages.example.com") ||
+		!strings.Contains(gh, "if: github.ref_protected") || !strings.Contains(steps, "npm publish --registry https://packages.example.com/api/npm/web/npm-internal/") ||
+		!strings.Contains(gh, "::add-mask::") {
+		t.Errorf("github-actions:\n%s", gh)
+	}
+	if !strings.Contains(bb, "oidc: true") || !strings.Contains(bb, "$BITBUCKET_STEP_OIDC_TOKEN") || !strings.Contains(bb, "    release:") ||
+		!strings.Contains(bb, "- https://packages.example.com") || !strings.Contains(bb, "npm publish --registry https://packages.example.com/api/npm/web/npm-internal/") {
+		t.Errorf("bitbucket-pipelines:\n%s", bb)
 	}
 }

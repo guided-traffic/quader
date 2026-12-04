@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CiCondition, CiMapping } from '../../api/ci-api';
-import { sampleMapping } from '../../api/testing/fakes-ci';
+import { sampleMapping, sampleProfiles } from '../../api/testing/fakes-ci';
+import { factsOf, sampleClaimsOf } from './ci-profiles';
 import {
   claimsSatisfying,
   conditionFromNode,
@@ -10,6 +11,7 @@ import {
   formFromMapping,
   inputFromForm,
   leafCount,
+  missingWritePins,
   newGroup,
   newLeaf,
   nextPriority,
@@ -18,7 +20,6 @@ import {
   parseClaimsInput,
   pinsProject,
   requiresProtectedRef,
-  sampleClaims,
   summarizeCondition,
   summarizeGrants,
   unprotectedWrite,
@@ -84,26 +85,49 @@ describe('The condition model (R-UI-035, R-CI-010)', () => {
   });
 });
 
-describe('The rules the editor mirrors (R-CI-011, R-CI-010)', () => {
+const gitlab = factsOf(sampleProfiles(), { kind: 'gitlab', publicIssuer: true, pinClaims: ['project_id', 'namespace_id'] });
+
+describe('The rules the editor mirrors (R-CI-011, R-CI-010, R-CI-032)', () => {
   it('R-CI-011 a writing grant without ref_protected = true is flagged, the option or the leaf clears it', () => {
     const m = sampleMapping({ match: { all: [{ claim: 'namespace_id', in: ['4711'] }] } });
     const form = formFromMapping(m);
-    expect(unprotectedWrite(form)).toBe(true);
-    expect(unprotectedWrite({ ...form, allowUnprotectedRefs: true })).toBe(false);
-    const fixed = { ...form, match: withProtectedRef(form.match) };
-    expect(requiresProtectedRef(fixed.match)).toBe(true);
-    expect(unprotectedWrite(fixed)).toBe(false);
+    expect(unprotectedWrite(form, gitlab)).toBe(true);
+    expect(unprotectedWrite({ ...form, allowUnprotectedRefs: true }, gitlab)).toBe(false);
+    const fixed = { ...form, match: withProtectedRef(form.match, ['ref_protected']) };
+    expect(requiresProtectedRef(fixed.match, ['ref_protected'])).toBe(true);
+    expect(unprotectedWrite(fixed, gitlab)).toBe(false);
   });
 
   it('R-CI-011 a read-only mapping needs no protected ref', () => {
     const m: CiMapping = sampleMapping({ match: { all: [{ claim: 'namespace_id', in: ['1'] }] }, grants: { policies: ['p'] } });
-    expect(unprotectedWrite(formFromMapping(m))).toBe(false);
+    expect(unprotectedWrite(formFromMapping(m), gitlab)).toBe(false);
   });
 
-  it('R-CI-010 a project is pinned by an equals or in leaf of an ID claim in the top-level all', () => {
-    expect(pinsProject(nodeFromCondition({ all: [{ claim: 'project_id', equals: '4242' }] }))).toBe(true);
-    expect(pinsProject(nodeFromCondition({ all: [{ claim: 'project_path', equals: 'a/b' }] }))).toBe(false);
-    expect(pinsProject(nodeFromCondition({ any: [{ claim: 'project_id', equals: '4242' }] }))).toBe(false);
+  it('R-CI-010 a project is pinned by an equals or in leaf of an ID claim of the issuer in the top-level all', () => {
+    expect(pinsProject(nodeFromCondition({ all: [{ claim: 'project_id', equals: '4242' }] }), gitlab.pinClaims)).toBe(true);
+    expect(pinsProject(nodeFromCondition({ all: [{ claim: 'project_path', equals: 'a/b' }] }), gitlab.pinClaims)).toBe(false);
+    expect(pinsProject(nodeFromCondition({ any: [{ claim: 'project_id', equals: '4242' }] }), gitlab.pinClaims)).toBe(false);
+  });
+
+  it('R-CI-032 a write on Bitbucket pins repository and branch with equals; on Kubernetes the namespace and the service account', () => {
+    const bitbucket = factsOf(sampleProfiles(), { kind: 'bitbucket', publicIssuer: true });
+    expect(bitbucket.unconfirmed).toBe('branch');
+    const write = formFromMapping(sampleMapping({ match: { all: [{ claim: 'workspaceUuid', equals: '{w}' }] } }));
+    expect(unprotectedWrite(write, bitbucket)).toBe(false);
+    expect(missingWritePins(write, bitbucket)).toEqual([['repositoryUuid'], ['branchName']]);
+    const pinned = { ...write, match: nodeFromCondition({ all: [{ claim: 'repositoryUuid', equals: '{r}' }, { claim: 'branchName', equals: 'main' }] }) };
+    expect(missingWritePins(pinned, bitbucket)).toEqual([]);
+    const k8s = factsOf(sampleProfiles(), {
+      kind: 'generic',
+      recipe: 'kubernetes',
+      publicIssuer: false,
+      protectionClaim: null,
+      repositoryClaim: ['kubernetes.io', 'serviceaccount', 'uid'],
+      refClaim: null,
+    });
+    expect(k8s.unconfirmed).toBe('identity');
+    const nsOnly = { ...write, match: nodeFromCondition({ all: [{ path: ['kubernetes.io', 'namespace'], equals: 'ci' }] }) };
+    expect(missingWritePins(nsOnly, k8s)).toEqual([['kubernetes.io', 'serviceaccount', 'uid']]);
   });
 
   it('R-CI-009 the next priority is the next multiple of ten', () => {
@@ -117,7 +141,7 @@ describe('The rules the editor mirrors (R-CI-011, R-CI-010)', () => {
     expect(inputFromForm(form, 'web').grants.groups).toBeUndefined();
     expect(inputFromForm(form, null).grants.groups).toEqual(['g']);
     expect(inputFromForm(form, null).options).toEqual({ crossProjectSource: 'deny', allowUnprotectedRefs: false });
-    expect(inputFromForm(form, null).subjectKinds).toEqual(['id_token']);
+    expect('subjectKinds' in inputFromForm(form, null)).toBe(false);
   });
 
   it('R-UI-035 the grants summary names policies, groups and inline grants', () => {
@@ -154,9 +178,9 @@ describe('The claim input of the tester (R-UI-036)', () => {
     expect(parseClaimsInput('aaa.bbb.ccc', now)).toEqual({ kind: 'error', reason: 'bad-token' });
   });
 
-  it('R-UI-036 the sample has the claims of a GitLab ID token and starts out matching the mapping it is opened from', () => {
-    const base = sampleClaims('https://gitlab.example.com', 'https://quader.example.com', now);
-    for (const claim of ['iss', 'aud', 'sub', 'namespace_id', 'namespace_path', 'project_id', 'project_path', 'ref', 'ref_type', 'ref_protected', 'pipeline_source', 'environment', 'user_login', 'job_id', 'iat', 'nbf', 'exp']) {
+  it('R-UI-036 the sample is the token of the issuer profile and starts out matching the mapping it is opened from', () => {
+    const base = sampleClaimsOf(sampleProfiles()[0]!, 'https://gitlab.example.com', 'https://quader.example.com', now)!;
+    for (const claim of ['iss', 'aud', 'sub', 'namespace_id', 'project_id', 'project_path', 'ref', 'ref_type', 'ref_protected', 'pipeline_source', 'job_id', 'iat', 'nbf', 'exp']) {
       expect(base, claim).toHaveProperty(claim);
     }
     const tuned = claimsSatisfying(base, { all: [{ claim: 'namespace_id', in: ['9000'] }, { claim: 'ref_protected', equals: true }, { claim: 'ref', glob: 'v*' }] });

@@ -6,6 +6,8 @@ import (
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/ci"
+	"github.com/guided-traffic/quader/internal/ci/claims"
+	"github.com/guided-traffic/quader/internal/ci/profile"
 	"github.com/guided-traffic/quader/internal/httpserver"
 )
 
@@ -39,6 +41,8 @@ func issuerBody(is ci.Issuer) gen.CiIssuer {
 		RequiredClaims: orEmpty(is.RequiredClaims), PublicIssuer: is.PublicIssuer, PinClaims: orEmpty(is.PinClaims),
 		SingleUseSubjectTokens: is.SingleUseSubjectTokens, MaxTtlSeconds: is.MaxTTLSeconds, CaBundleRef: is.CABundleRef,
 		UseOutboundProxy: is.UseOutboundProxy, Source: gen.CiIssuerSource(is.Source),
+		ProtectionClaim: refOut(is.ProtectionClaim), RepositoryClaim: refOut(is.RepositoryClaim), RefClaim: refOut(is.RefClaim),
+		EnvironmentClaim: refOut(is.EnvironmentClaim), ToleratedAudiences: orEmpty(is.ToleratedAudiences),
 		RemovedFromConfiguration: is.RemovedFromConfiguration, Version: is.Version,
 		CreatedAt: is.CreatedAt, UpdatedAt: is.UpdatedAt,
 	}
@@ -46,8 +50,14 @@ func issuerBody(is ci.Issuer) gen.CiIssuer {
 	for _, a := range is.AllowedAlgorithms {
 		out.AllowedAlgorithms = append(out.AllowedAlgorithms, gen.CiIssuerAllowedAlgorithms(a))
 	}
-	enabled := is.JobTokenFallback.Enabled
-	out.JobTokenFallback.Enabled = &enabled
+	if is.Recipe != "" {
+		r := is.Recipe
+		out.Recipe = &r
+	}
+	if c := is.Profile().Roles.Unconfirmed(); c != claims.Confirmed {
+		u := string(c)
+		out.UnconfirmedProtection = &u
+	}
 	if is.Keys != nil || is.MappingCount > 0 {
 		n := is.MappingCount
 		out.MappingCount = &n
@@ -119,7 +129,9 @@ type issuerFields struct {
 	ExclusiveAudience, AllowMissingTyp, PublicIssuer, SingleUse, Proxy *bool
 	ClockSkewSeconds                                                   *int
 	MaxTTLSeconds                                                      *int64
-	JobTokenFallback                                                   *ci.JobTokenFallback
+	Recipe                                                             *string
+	ProtectionClaim, RepositoryClaim, RefClaim, EnvironmentClaim       *[]string
+	ToleratedAudiences                                                 *[]string
 }
 
 // input converts to the service's input. A member that is absent stays nil (its default); a present empty
@@ -133,8 +145,28 @@ func (f issuerFields) input() ci.IssuerInput {
 		RequiredClaims:    deref(f.RequiredClaims), PinClaims: deref(f.PinClaims),
 		ExclusiveAudience: f.ExclusiveAudience, AllowMissingTyp: f.AllowMissingTyp, PublicIssuer: f.PublicIssuer,
 		SingleUseSubjectTokens: f.SingleUse, UseOutboundProxy: f.Proxy, ClockSkewSeconds: f.ClockSkewSeconds,
-		MaxTTLSeconds: f.MaxTTLSeconds, JobTokenFallback: f.JobTokenFallback,
+		MaxTTLSeconds: f.MaxTTLSeconds, Recipe: derefStr(f.Recipe), ProtectionClaim: refIn(f.ProtectionClaim),
+		RepositoryClaim: refIn(f.RepositoryClaim), RefClaim: refIn(f.RefClaim), EnvironmentClaim: refIn(f.EnvironmentClaim),
+		ToleratedAudiences: deref(f.ToleratedAudiences),
 	}
+}
+
+// refIn reads a role claim of the body: absent (or null) is nil, the recipe's; a present list, also an empty one, is
+// what it says.
+func refIn(p *[]string) claims.ClaimRef {
+	if p == nil {
+		return nil
+	}
+	return claims.ClaimRef(append([]string{}, *p...))
+}
+
+// refOut writes a role claim: none is null.
+func refOut(r claims.ClaimRef) *[]string {
+	if len(r) == 0 {
+		return nil
+	}
+	v := []string(r)
+	return &v
 }
 
 func algorithms[T ~string](p *[]T) []string {
@@ -156,9 +188,8 @@ func createFields(b gen.CiIssuerCreate) issuerFields {
 		AllowedAlgorithms: algorithms(b.AllowedAlgorithms),
 		ExclusiveAudience: b.ExclusiveAudience, AllowMissingTyp: b.AllowMissingTyp, PublicIssuer: b.PublicIssuer,
 		SingleUse: b.SingleUseSubjectTokens, Proxy: b.UseOutboundProxy, ClockSkewSeconds: b.ClockSkewSeconds, MaxTTLSeconds: b.MaxTtlSeconds,
-	}
-	if b.JobTokenFallback != nil {
-		f.JobTokenFallback = &ci.JobTokenFallback{Enabled: b.JobTokenFallback.Enabled != nil && *b.JobTokenFallback.Enabled}
+		Recipe: b.Recipe, ProtectionClaim: b.ProtectionClaim, RepositoryClaim: b.RepositoryClaim, RefClaim: b.RefClaim,
+		EnvironmentClaim: b.EnvironmentClaim, ToleratedAudiences: b.ToleratedAudiences,
 	}
 	return f
 }
@@ -171,9 +202,8 @@ func inputFields(b gen.CiIssuerInput) issuerFields {
 		AllowedAlgorithms: algorithms(b.AllowedAlgorithms),
 		ExclusiveAudience: b.ExclusiveAudience, AllowMissingTyp: b.AllowMissingTyp, PublicIssuer: b.PublicIssuer,
 		SingleUse: b.SingleUseSubjectTokens, Proxy: b.UseOutboundProxy, ClockSkewSeconds: b.ClockSkewSeconds, MaxTTLSeconds: b.MaxTtlSeconds,
-	}
-	if b.JobTokenFallback != nil {
-		f.JobTokenFallback = &ci.JobTokenFallback{Enabled: b.JobTokenFallback.Enabled != nil && *b.JobTokenFallback.Enabled}
+		Recipe: b.Recipe, ProtectionClaim: b.ProtectionClaim, RepositoryClaim: b.RepositoryClaim, RefClaim: b.RefClaim,
+		EnvironmentClaim: b.EnvironmentClaim, ToleratedAudiences: b.ToleratedAudiences,
 	}
 	return f
 }
@@ -306,4 +336,45 @@ func (s *Server) RefreshCiIssuerKeys(w http.ResponseWriter, r *http.Request, nam
 		return
 	}
 	writeJSON(w, r, http.StatusOK, keyBody(st))
+}
+
+// TestCiIssuer implements POST /api/v1/ci/issuers:test: the connection of an unsaved issuer (R-CI-002).
+func (s *Server) TestCiIssuer(w http.ResponseWriter, r *http.Request) {
+	svc, err := s.ciIssuerService()
+	var body gen.CiIssuerInput
+	if err == nil {
+		err = DecodeJSON(w, r, &body, s.bodyLimit())
+	}
+	var st ci.KeyStatus
+	if err == nil {
+		st, err = svc.Test(r.Context(), inputFields(body).input())
+	}
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	writeJSON(w, r, http.StatusOK, keyBody(st))
+}
+
+// ciProfileBody is a profile as GET /api/v1/ci/profiles shows it (CiProfile): the table's entry and the case of
+// R-CI-032 its writes are in.
+type ciProfileBody struct {
+	profile.Profile
+	ToleratedAudiences    []string `json:"toleratedAudiences"`
+	UnconfirmedProtection *string  `json:"unconfirmedProtection"`
+}
+
+// ListCiProfiles implements GET /api/v1/ci/profiles (R-CI-031, R-CI-034).
+func (s *Server) ListCiProfiles(w http.ResponseWriter, r *http.Request) {
+	all := profile.All()
+	items := make([]ciProfileBody, 0, len(all))
+	for _, p := range all {
+		b := ciProfileBody{Profile: p, ToleratedAudiences: orEmpty(p.ToleratedAudiences)}
+		if c := p.Roles.Unconfirmed(); c != claims.Confirmed {
+			v := string(c)
+			b.UnconfirmedProtection = &v
+		}
+		items = append(items, b)
+	}
+	writeJSON(w, r, http.StatusOK, map[string]any{"items": items})
 }

@@ -98,10 +98,10 @@ func TestCIIssuanceIndexes(t *testing.T) {
 		       ($2, 'gitlab-b', 'gitlab', 'https://gitlab.b.example', ARRAY['x'], ARRAY['jti'], ARRAY['project_id'], false)`, planIssuerA, planIssuerB)
 	// Two issuers (B holds one record in 100), one record every 10 seconds backwards from now, each living 10 minutes:
 	// the newest 60 are unexpired, the rest are within the retention; one record in 1000 has a contribution of planProject.
-	mustExec(t, admin, `INSERT INTO ci_token_issuances (token_id, issuer_id, mapping_ids, mapping_names, subject_kind, project_id, job_id,
+	mustExec(t, admin, `INSERT INTO ci_token_issuances (token_id, issuer_id, mapping_ids, mapping_names, repository_id, job_id,
 		claims, grants, granted_scope, issued_at, expires_at)
 		SELECT gen_random_uuid(), CASE WHEN g % 100 = 0 THEN $2::uuid ELSE $1::uuid END, ARRAY[CASE WHEN g = 700 THEN $4::uuid ELSE gen_random_uuid() END],
-		       ARRAY['m'], 'id_token', (g % 500)::text, g::text, '{}'::jsonb,
+		       ARRAY['m'], (g % 500)::text, g::text, '{}'::jsonb,
 		       jsonb_build_object('contributions', jsonb_build_array(jsonb_build_object('project', jsonb_build_object('id',
 		           CASE WHEN g % 1000 = 0 THEN $3 ELSE gen_random_uuid()::text END)))),
 		       'read', now() - g * interval '10 seconds', now() - g * interval '10 seconds' + interval '10 minutes'
@@ -137,7 +137,7 @@ func TestCIIssuanceIndexes(t *testing.T) {
 		return out
 	}
 	none := map[string]any{
-		"issuer": "", "project_id": "", "project_path": "", "pipeline_id": "", "job_id": "", "mapping": "", "active": "",
+		"issuer": "", "repository_id": "", "repository_path": "", "run_id": "", "job_id": "", "mapping": "", "active": "",
 		"from_us": int64(0), "to_us": int64(0), "after_us": int64(0), "after_id": planToken, "max_rows": int32(101),
 	}
 	with := func(kv ...any) map[string]any {

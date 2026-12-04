@@ -42,7 +42,16 @@ func (s *Server) ListProjectCiIssuers(w http.ResponseWriter, r *http.Request, _ 
 	}
 	items := make([]gen.CiIssuerChoice, 0, len(choices))
 	for _, c := range choices {
-		items = append(items, gen.CiIssuerChoice{Name: c.Name, Kind: c.Kind, Issuer: c.Issuer, PublicIssuer: c.PublicIssuer})
+		item := gen.CiIssuerChoice{
+			Name: c.Name, Kind: c.Kind, Issuer: c.Issuer, PublicIssuer: c.PublicIssuer, PinClaims: orEmpty(c.PinClaims),
+			ProtectionClaim: refOut(c.ProtectionClaim), RepositoryClaim: refOut(c.RepositoryClaim), RefClaim: refOut(c.RefClaim),
+			EnvironmentClaim: refOut(c.EnvironmentClaim),
+		}
+		if c.Recipe != "" {
+			r := c.Recipe
+			item.Recipe = &r
+		}
+		items = append(items, item)
 	}
 	writeJSON(w, r, http.StatusOK, gen.CiIssuerChoiceList{Items: items})
 }

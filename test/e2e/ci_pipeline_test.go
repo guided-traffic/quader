@@ -152,8 +152,8 @@ func TestCIPipeline(t *testing.T) {
 			}
 			rec := recs[0]
 			claimsOfJob := decodeJWTClaims(t, r.IDToken)
-			if rec.ProjectID != "1234" || rec.Ref != ciNpmVersionTag || rec.Sha == "" || rec.Sha != str(claimsOfJob["sha"]) {
-				t.Errorf("%s: record project_id %q ref %q sha %q", what, rec.ProjectID, rec.Ref, rec.Sha)
+			if rec.RepositoryID != "1234" || rec.Ref != ciNpmVersionTag || rec.Sha == "" || rec.Sha != str(claimsOfJob["sha"]) {
+				t.Errorf("%s: record repository %q ref %q sha %q", what, rec.RepositoryID, rec.Ref, rec.Sha)
 			}
 			if !contains(rec.MappingNames, "acme-release-publish") {
 				t.Errorf("%s: mappings %v, want acme-release-publish", what, rec.MappingNames)

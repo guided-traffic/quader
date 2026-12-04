@@ -5973,24 +5973,32 @@ Priority: **MVP** · Covers: UI-049, CIOIDC-024
 
 - Issuers: name, type, issuer URL, audiences, number of mappings, key status (last fetch or error)
   with "Refresh keys".
-- Issuer editor per [ci-federation.md](ci-federation.md); creation validates discovery and keys.
+- Issuer editor per [ci-federation.md](ci-federation.md) R-CI-031 (built, package P1): a new issuer starts with its CI system
+  (GitLab, GitHub Actions, Bitbucket Pipelines, Other CI system with a recipe chooser) and, where the system has several, its host as
+  one-click choices (gitlab.com or an own instance; github.com, Enterprise Cloud with its own issuer, GHE.com, Enterprise Server; a
+  Bitbucket workspace), whose value fills the issuer URL; the title names the system ("New GitHub issuer"). The profile's defaults stand
+  in the fields (pin and required claims, public issuer, single use, tolerated audiences, a generic issuer's role claims, one path member
+  per line). **Test connection** beside the URL fetches the discovery document and the keys before the save
+  (`POST /api/v1/ci/issuers:test`) and says how many keys the issuer publishes; the advanced settings stay behind **More settings**.
+  Creation validates discovery and keys.
 - Mappings per issuer in evaluation order, with conditions summary (`namespace_path in [4711]`,
   `ref_protected = true`), grants summary and maximum token lifetime.
-- Mapping editor: conditions with suggestions of GitLab claim names (`project_path`,
-  `namespace_path`, `ref`, `ref_type`, `ref_protected`, `environment`, `pipeline_source`,
-  `user_login`, …); grants, where the policies and the groups are each a text field that suggests the names as they are typed,
+- Mapping editor: conditions with suggestions of the claim names of the issuer's profile (for GitLab `project_id`, `project_path`,
+  `namespace_path`, `ref`, `ref_type`, `ref_protected`, `environment`, `pipeline_source`, `user_login`, …); a new mapping's first
+  condition is on the issuer's first pin claim; the pin hint names the issuer's own `pinClaims`, the protected-ref hint its protection
+  claim, and on an issuer whose CI system confirms no protection a writing mapping shows the note of R-CI-032 and the claims it still
+  has to pin with `equals`; grants, where the policies and the groups are each a text field that suggests the names as they are typed,
   held and saying so while the list loads ([Q-UI-334](#q-ui-334--a-picker-is-one-control-from-the-start-held-while-its-list-loads-and-a-field-is-as-wide-as-its-kind-of-input));
   options; "Test with claims" opens the claim tester prefilled. Warnings returned on save are shown.
-- Per mapping, "CI snippet" shows the text of `GET /api/v1/ci/issuers/{issuer}/snippets/gitlab-ci`
-  (for a project's mapping `GET /api/v1/projects/{projectKey}/ci/issuers/{issuer}/snippets/gitlab-ci`, which an Owner of the
+- Per mapping, "CI snippet" shows the text of `GET /api/v1/ci/issuers/{issuer}/snippets/{kind}` with the kind of the issuer's
+  profile (`gitlab-ci`, `github-actions`, `bitbucket-pipelines`; none for a recipe, whose job side is a page of the manual)
+  (for a project's mapping `GET /api/v1/projects/{projectKey}/ci/issuers/{issuer}/snippets/{kind}`, which an Owner of the
   project may read) for the chosen format (npm or NuGet) with a copy button. This covers the GitLab counterpart of
   CIOIDC-024 ([GitLab ID tokens](https://docs.gitlab.com/ci/secrets/id_token_authentication/)).
 - Delegations (P1) and issuances (R-UI-030) are tabs of the issuer.
-- Specified, not built: the issuer editor per kind of [ci-federation.md](ci-federation.md) R-CI-031 (title "New GitHub issuer", the
-  hosts as one-click choices, a recipe chooser for "Other CI system", **Test connection** before save, advanced settings behind
-  the disclosure), suggestions and sample claims from the issuer's profile, and the note of R-CI-032 in the mapping list (package
-  P1). **Correction:** the editor's pin hints come from the issuer's own `pinClaims`; its fixed list `project_id`, `namespace_id`,
-  `root_namespace_id` differs from the server's and goes (package P1). The switch "Available to projects" (R-CI-035) and, as a
+- The mapping list shows the note of R-CI-032 at each mapping that carries `unconfirmedProtection` (package P1). The issuance list
+  and its detail name the normalised identity: repository (path and ID), run and job, the actor. Specified, not built: the switch
+  "Available to projects" (R-CI-035) and, as a
   **correction**, a project-tier row of an issuer's Mappings tab links to the project's route, not to
   `/admin/ci/{issuer}/mappings/{name}`, which reads the system tier (package P2).
 - An issuer of the Helm configuration (Q-CI-16) shows its settings as read-only fields under the mark **Helm configuration** with its help,
@@ -6018,11 +6026,10 @@ Priority: **MVP** · Covers: quader-only
   replaces the text with the pretty-printed claims, discards the token, and states that only the
   claims are used. If `exp` lies in the future, a warning says the token is still a valid credential
   until then.
-- "Insert sample GitLab claims" fills a realistic payload (`iss`, `aud`, `sub` such as
-  `project_path:team-a/app:ref_type:branch:ref:main`, `namespace_id`, `namespace_path`,
-  `project_id`, `project_path`, `ref`, `ref_type`, `ref_protected`, `pipeline_source`,
-  `environment`, `user_login`, `job_id`, `iat`, `nbf`, `exp`) that the user edits, as JSON or in a
-  form view.
+- "Insert sample claims" fills the token of the issuer's profile (R-CI-031: recorded or documented, Q-CI-88) with the issuer's
+  `iss`, its first audience and the times of now (for GitLab `sub` such as `project_path:team-a/app:ref_type:branch:ref:main`,
+  `namespace_id`, `project_id`, `project_path`, `ref`, `ref_type`, `ref_protected`, `pipeline_source`, `environment`, `user_login`,
+  `job_id`), which the user edits, as JSON or in a form view.
 - "Evaluate" calls `POST /api/v1/ci/issuers/{issuer}/evaluate` and shows the decision trace of the
   owning page: the matched mapping or "No mapping matches; the exchange would fail", every
   candidate with each condition's expected and actual value and a pass or fail mark (icon plus

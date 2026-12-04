@@ -21,16 +21,16 @@ RETURNING exchange_count;
 -- name: CiExchangeInsertIssuance :exec
 -- The issuance record (R-CI-020), in the transaction that inserts the token row. claims and grants
 -- are the allowlisted snapshot and the frozen bundle (internal/ci/claims.Frozen).
-INSERT INTO ci_token_issuances (token_id, issuer_id, mapping_ids, mapping_names, subject_kind, jti, project_id, project_path,
-                                namespace_id, pipeline_id, job_id, ref, ref_type, ref_protected, pipeline_source, environment,
-                                sha, user_id, user_login, claims, grants, requested_scope, granted_scope, cross_project,
+INSERT INTO ci_token_issuances (token_id, issuer_id, mapping_ids, mapping_names, jti, repository_id, repository_path,
+                                tenant_id, run_id, job_id, ref, ref_type, ref_protected, event, environment,
+                                sha, actor_id, actor_login, workflow, claims, grants, requested_scope, granted_scope, cross_project,
                                 issued_at, expires_at, client_ip, user_agent)
 VALUES (sqlc.arg(token_id)::text::uuid, sqlc.arg(issuer_id)::text::uuid, sqlc.arg(mapping_ids)::text[]::uuid[], sqlc.arg(mapping_names)::text[],
-        sqlc.arg(subject_kind)::text, NULLIF(sqlc.arg(jti)::text, ''), sqlc.arg(project_id)::text, NULLIF(sqlc.arg(project_path)::text, ''),
-        NULLIF(sqlc.arg(namespace_id)::text, ''), NULLIF(sqlc.arg(pipeline_id)::text, ''), sqlc.arg(job_id)::text, NULLIF(sqlc.arg(ref)::text, ''),
-        NULLIF(sqlc.arg(ref_type)::text, ''), NULLIF(sqlc.arg(ref_protected)::text, '')::boolean, NULLIF(sqlc.arg(pipeline_source)::text, ''),
-        NULLIF(sqlc.arg(environment)::text, ''), NULLIF(sqlc.arg(sha)::text, ''), NULLIF(sqlc.arg(user_id)::text, ''),
-        NULLIF(sqlc.arg(user_login)::text, ''), sqlc.arg(claims)::text::jsonb, sqlc.arg(grants)::text::jsonb,
+        NULLIF(sqlc.arg(jti)::text, ''), NULLIF(sqlc.arg(repository_id)::text, ''), NULLIF(sqlc.arg(repository_path)::text, ''),
+        NULLIF(sqlc.arg(tenant_id)::text, ''), NULLIF(sqlc.arg(run_id)::text, ''), NULLIF(sqlc.arg(job_id)::text, ''), NULLIF(sqlc.arg(ref)::text, ''),
+        NULLIF(sqlc.arg(ref_type)::text, ''), NULLIF(sqlc.arg(ref_protected)::text, '')::boolean, NULLIF(sqlc.arg(event)::text, ''),
+        NULLIF(sqlc.arg(environment)::text, ''), NULLIF(sqlc.arg(sha)::text, ''), NULLIF(sqlc.arg(actor_id)::text, ''),
+        NULLIF(sqlc.arg(actor_login)::text, ''), NULLIF(sqlc.arg(workflow)::text, ''), sqlc.arg(claims)::text::jsonb, sqlc.arg(grants)::text::jsonb,
         NULLIF(sqlc.arg(requested_scope)::text, ''), sqlc.arg(granted_scope)::text, sqlc.arg(cross_project)::boolean, now(),
         to_timestamp(sqlc.arg(expires_us)::bigint / 1000000.0), NULLIF(sqlc.arg(client_ip)::text, '')::inet,
         NULLIF(sqlc.arg(user_agent)::text, ''));

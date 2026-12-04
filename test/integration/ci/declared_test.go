@@ -187,7 +187,7 @@ func TestR_CI_001_ADeclaredIssuerThatClashesWithAnAPIIssuerStopsTheMigration(t *
 // R-CI-001, Q-CI-48: a declared issuer keeps its issuer URL and its kind under its name, as the API keeps them
 // (immutable): a changed URL for an existing name stops `quader migrate` with an error that names both URLs and tells
 // the operator to declare the new instance under a new name; nothing is applied, so the pins, the package owners
-// ci:<issuer>:project:<id> and the mappings stay with the instance they were made for.
+// ci:<issuer>:repo:<id> and the mappings stay with the instance they were made for.
 func TestR_CI_001_ADeclaredIssuerKeepsItsIssuerURL(t *testing.T) {
 	d, other := startDouble(t, oidcstub.Config{}), startDouble(t, oidcstub.Config{})
 	e := newEnv(t, options{valkey: true})

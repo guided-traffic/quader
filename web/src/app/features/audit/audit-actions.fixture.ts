@@ -69,7 +69,6 @@ export const REGISTERED_AUDIT_ACTIONS: readonly string[] = [
   'ci.issuer.disabled',
   'ci.issuer.enabled',
   'ci.issuer.updated',
-  'ci.job_token.lookup',
   'ci.keys.refresh_failed',
   'ci.keys.refreshed',
   'ci.mapping.created',

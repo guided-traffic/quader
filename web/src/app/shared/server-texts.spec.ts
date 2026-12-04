@@ -97,7 +97,7 @@ function sentences(): [string, string][] {
       'sub_pattern',
       'mutable_user_claim',
       'unguarded_template_claim',
-      'write_without_pipeline_source',
+      'write_without_event_condition',
       'unprotected_refs_allowed',
       'cross_project_read_only',
       'scope_policy_grants_not_checked',
@@ -169,7 +169,7 @@ describe('A server text in the screen\'s language (R-UI-214)', () => {
       const untranslated = english.filter(([code, sentence]) => inGerman.get(code) === sentence).map(([code]) => code);
       expect(untranslated).toEqual([]);
       expect(inGerman.get('job error job_failed')).toBe('Der Versuch ist fehlgeschlagen.');
-      expect(inGerman.get('CI warning mutable_user_claim')).toBe('Eine Bedingung auf project_id: Benutzer von GitLab können sie ändern.');
+      expect(inGerman.get('CI warning mutable_user_claim')).toBe('Eine Bedingung auf project_id: Benutzer des CI-Systems können ihn ändern.');
     } finally {
       clearTranslations();
     }

@@ -135,8 +135,6 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.ci.issuer.enabled:CI issuer enabled`;
     case 'ci.issuer.updated':
       return $localize`:@@audit.action.ci.issuer.updated:CI issuer changed`;
-    case 'ci.job_token.lookup':
-      return $localize`:@@audit.action.ci.job_token.lookup:CI job token checked with GitLab`;
     case 'ci.keys.refresh_failed':
       return $localize`:@@audit.action.ci.keys.refresh_failed:CI signing keys not refreshed`;
     case 'ci.keys.refreshed':

@@ -80,10 +80,10 @@ type OwnershipWrite struct {
 // Owner is one owner of a name.
 type Owner struct {
 	// Owner is the owner identity: user:<name>, group:<name>, sa:<name>,
-	// ci:<issuer>/<mapping>, or ci:<issuer>:project:<id> (R-AUTHZ-018).
+	// ci:<issuer>/<mapping>, or ci:<issuer>:repo:<id> (R-AUTHZ-018).
 	Owner string
 	// Display is the name at the time the owner was recorded, or the project path
-	// of a CI project owner.
+	// of a CI repository owner.
 	Display string
 	// Reason is first-publish, added or pre-assigned.
 	Reason  string
@@ -94,8 +94,8 @@ type Owner struct {
 
 	id          string
 	principalID string
-	// ciIssuerID and ciProjectID are set for a CI project owner (R-CI-015).
-	ciIssuerID, ciProjectID string
+	// ciIssuerID and ciRepositoryID are set for a CI repository owner (R-CI-015).
+	ciIssuerID, ciRepositoryID string
 }
 
 // PackageOwners is the ownership of one name in one repository (R-AUTHZ-019
@@ -152,9 +152,9 @@ func (k ownKey) lockParams() q.OwnershipLockStateParams {
 type claimOwner struct {
 	principalID string
 	ref         Ref
-	// project is set for the CI project identity a bind_project grant claims for (R-CI-015); principalID and
+	// project is set for the CI repository identity a bind_project grant claims for (R-CI-015); principalID and
 	// ref are then empty.
-	project *CIProject
+	project *CIRepository
 	// mapping is the name of a CI mapping whose principal the index does not know; the check resolves it in
 	// its transaction (ciResolveClaimers).
 	mapping string
@@ -432,10 +432,10 @@ func ownerOfRow(r q.OwnershipOwnersRow) Owner {
 		AddedBy: refOfRow(r.AddedByKind, r.AddedByName), id: r.ID, principalID: r.PrincipalID,
 	}
 	switch r.OwnerKind {
-	case "ci_project":
+	case "ci_repository":
 		// The store keeps the issuer by ID, the API names it (R-CI-015).
-		ow.Owner = CIProject{Issuer: firstNonEmpty(r.CiIssuerName, r.CiIssuerID), ProjectID: r.CiProjectID}.Ref()
-		ow.ciIssuerID, ow.ciProjectID = r.CiIssuerID, r.CiProjectID
+		ow.Owner = CIRepository{Issuer: firstNonEmpty(r.CiIssuerName, r.CiIssuerID), RepositoryID: r.CiRepositoryID}.Ref()
+		ow.ciIssuerID, ow.ciRepositoryID = r.CiIssuerID, r.CiRepositoryID
 	default:
 		ow.Owner = refOfRow(r.PrincipalKind, r.PrincipalName)
 	}
@@ -772,15 +772,15 @@ func (o *Ownership) Owners(ctx context.Context, idx *Index, sub Subject, repoKey
 
 // ownerRef resolves the reference of an owner to a principal row. The owner
 // identities are the principals of R-AUTHZ-018's table; anonymous and
-// authenticated own nothing. A CI project identity has no principal row: the
+// authenticated own nothing. A CI repository identity has no principal row: the
 // owner operations resolve it with ciIssuerID, and ownerRef answers it as
 // unknown. Each is 422 unknown_principal.
 func ownerRef(ctx context.Context, qs *q.Queries, ref string) (Ref, string, error) {
 	unknown := func(detail string) (Ref, string, error) {
 		return Ref{}, "", problemError([]ProblemField{field("/owner", errs.CodeUnknownPrincipal, detail)})
 	}
-	if _, ok := parseCIProjectRef(ref); ok {
-		return unknown("A CI project has no principal row.")
+	if _, ok := parseCIRepositoryRef(ref); ok {
+		return unknown("A CI repository has no principal row.")
 	}
 	r, err := ParseRef(ref)
 	if err != nil {
@@ -918,7 +918,7 @@ func (o *Ownership) AddOwnerTx(ctx context.Context, tx meta.Tx, idx *Index, sub 
 	if err := o.changeAllowed(ctx, idx, sub, k, owners, len(owners) == 0); err != nil {
 		return Owner{}, err
 	}
-	if p, ok := parseCIProjectRef(ref); ok {
+	if p, ok := parseCIRepositoryRef(ref); ok {
 		return o.ciAddProjectOwner(ctx, tx, qs, sub, k, state, p)
 	}
 	r, pid, err := ownerRef(ctx, qs, ref)
@@ -1058,8 +1058,8 @@ func (o *Ownership) RemoveOwnerTx(ctx context.Context, tx meta.Tx, idx *Index, s
 	}
 	journal := map[string]any{"domain": k.domain, "format": k.format, "package": k.name, "principalId": gone.principalID, "owner": gone.Owner}
 	if gone.ciIssuerID != "" {
-		// A CI project owner has no principal; the store names it by issuer ID and project ID (R-CI-015).
-		journal["ciIssuerId"], journal["ciProjectId"] = gone.ciIssuerID, gone.ciProjectID
+		// A CI repository owner has no principal; the store names it by issuer ID and project ID (R-CI-015).
+		journal["ciIssuerId"], journal["ciRepositoryId"] = gone.ciIssuerID, gone.ciRepositoryID
 	}
 	return o.rec.RecordTx(ctx, tx, ownershipEvent(event, sub, k, map[string]any{"owner": gone.Owner, "ownerId": gone.principalID}, journal))
 }
@@ -1151,15 +1151,15 @@ func (o *Ownership) OwnedBy(ctx context.Context, idx *Index, sub Subject, ref st
 }
 
 // ownedRows reads the names an owner reference owns: a principal's
-// (OwnershipOwnedBy) or a CI project's (CiOwnershipOwnedByProject, R-CI-015).
+// (OwnershipOwnedBy) or a CI repository's (CiOwnershipOwnedByRepository, R-CI-015).
 func ownedRows(ctx context.Context, qs *q.Queries, ref, domain string, after OwnedCursor, maxRows int) ([]q.OwnershipOwnedByRow, error) {
-	if p, ok := parseCIProjectRef(ref); ok {
+	if p, ok := parseCIRepositoryRef(ref); ok {
 		issuerID, err := ciIssuerID(ctx, qs, p)
 		if err != nil {
 			return nil, err
 		}
-		rows, err := qs.CiOwnershipOwnedByProject(ctx, q.CiOwnershipOwnedByProjectParams{
-			CiIssuerID: issuerID, CiProjectID: p.ProjectID, Domain: domain, AfterDomain: after.Domain, AfterFormat: after.Format,
+		rows, err := qs.CiOwnershipOwnedByRepository(ctx, q.CiOwnershipOwnedByRepositoryParams{
+			CiIssuerID: issuerID, CiRepositoryID: p.RepositoryID, Domain: domain, AfterDomain: after.Domain, AfterFormat: after.Format,
 			AfterName: after.Package, MaxRows: int32(maxRows), //nolint:gosec // at most 1001
 		})
 		out := make([]q.OwnershipOwnedByRow, 0, len(rows))

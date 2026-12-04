@@ -16,8 +16,17 @@ var gitlabRequired = []string{
 	"namespace_path", "ref", "ref_type", "ref_protected", "pipeline_source", "pipeline_id", "job_id", "user_id", "user_login",
 }
 
+// gitlabRoles are the roles of the GitLab profile that the save-time rules read (internal/ci/profile).
+func gitlabRoles() claims.Roles {
+	return claims.Roles{
+		RepositoryID: claims.ClaimRef{"project_id"}, Ref: claims.ClaimRef{"ref"}, Protection: claims.ClaimRef{"ref_protected"},
+		Environment: claims.ClaimRef{"environment"}, Event: claims.ClaimRef{"pipeline_source"},
+		Fork: []string{"project_id", "job_project_id", "source_project_id"}, Mutable: []string{"user_login", "user_email"},
+	}
+}
+
 func publicIssuer() claims.IssuerFacts {
-	return claims.IssuerFacts{Kind: "gitlab", PublicIssuer: true, PinClaims: gitlabPins, RequiredClaims: gitlabRequired}
+	return claims.IssuerFacts{Kind: "gitlab", Roles: gitlabRoles(), PublicIssuer: true, PinClaims: gitlabPins, RequiredClaims: gitlabRequired}
 }
 
 func privateIssuer() claims.IssuerFacts {
@@ -172,7 +181,7 @@ func TestR_CI_011_UnprotectedWrite(t *testing.T) {
 	t.Run("R-CI-011 a write mapping without a pipeline_source condition warns", func(t *testing.T) {
 		cond := `{"all":[{"claim":"namespace_id","in":["4711"]},{"claim":"ref_protected","equals":true}]}`
 		_, warnings, err := check(t, publicIssuer(), input(t, cond, g))
-		if err != nil || !slices.Equal(codes(warnings), []string{string(reason.WarnNoPipelineSource)}) {
+		if err != nil || !slices.Equal(codes(warnings), []string{string(reason.WarnWriteWithoutEvent)}) {
 			t.Fatalf("%v %v", codes(warnings), err)
 		}
 		read := npmPublish()
@@ -382,16 +391,6 @@ func TestR_CI_012_TheReadOnlyOptInIsVisible(t *testing.T) {
 	}
 	in.Options.CrossProjectSource = "allow"
 	refused(t, publicIssuer(), in, reason.InvalidValue, "/options/crossProjectSource")
-}
-
-func TestTheJobTokenSubjectKindIsRefused(t *testing.T) {
-	in := input(t, publishMatch, claims.Spec{Policies: []string{"ci-read"}})
-	in.SubjectKinds = []string{"id_token", "job_token"}
-	refused(t, publicIssuer(), in, reason.JobTokenFallbackNotAvailable, "/subjectKinds/1")
-	in.SubjectKinds = []string{"id_token"}
-	if _, _, err := check(t, publicIssuer(), in); err != nil {
-		t.Fatal(err)
-	}
 }
 
 func TestTheBoundsOfAProjectMapping(t *testing.T) {

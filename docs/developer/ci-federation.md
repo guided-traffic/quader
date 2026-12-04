@@ -8,9 +8,10 @@ Status: built. W1 (issuers and keys, [below](#w1-issuers-and-signing-keys)), W2 
 validation and the shared JWS leaf, [below](#w2-the-claim-engine-and-the-validation)), W3 (the mappings, the dry run and the snippet,
 [below](#w3-the-mappings)), W4 (the token exchange, [below](#w4-the-exchange)), W5 (CI tokens at use time, [below](#w5-use-time)) and W6
 (the admin UI) and W7 ([below](#w7-the-end-to-end-tests-on-kind)) are built. The issuer double the tests exchange against is
-test/oidcstub. Specified and not built: the other CI systems, the CI view, provider connections, the picker and the read of every
-job of an issuer (R-CI-031 to R-CI-039, packages P1 to P7); each package adds its section here. R-CI-022 is withdrawn; its refusals
-leave the code with package P1.
+test/oidcstub. Specified and not built: the CI view, provider connections, the picker and the read of every
+job of an issuer (R-CI-035 to R-CI-039, packages P2 to P7); each package adds its section here. The CI systems beside GitLab
+(R-CI-031 to R-CI-034) are built by package P1 ([below](#p1-ci-systems-beside-gitlab)), which also removed the code of the withdrawn
+R-CI-022.
 
 ## What has to be in your head
 
@@ -75,7 +76,7 @@ values are `NULLIF(text, '')` or `0`. [TestCIMigration](../../test/integration/p
 | Where | What |
 |---|---|
 | [internal/ci/reason](../../internal/ci/reason/reason.go) | every `reason` of R-CI-008 (`Reason.OAuth()` gives status and OAuth `error`), every management `code`, the warnings |
-| [internal/ci/claims](../../internal/ci/claims) | `Claims` (normalization, `CrossProject`, `Snapshot`), `Node` (parse, `Validate`, `Evaluate` with `LeafResult` trace, `Pins`), `GlobValid`, `GlobMatch`, `Template`, `Spec`, `InlineGrant`, `Rendered`, `ApplyCaps`, `Options`, `Frozen`, `FrozenMapping`, `Freeze`, `DecodeFrozen`, `ParseScope`, `Narrow`, `NarrowFrozen`, `FormatScope`, `Check` (save-time rules; `IssuerFacts.Project`) (built, W2) |
+| [internal/ci/claims](../../internal/ci/claims) | `Claims` (normalization), `Roles` (`CrossProject`, `Snapshot`, the identity, P1), `Node` (parse, `Validate`, `Evaluate` with `LeafResult` trace, `Pins`), `GlobValid`, `GlobMatch`, `Template`, `Spec`, `InlineGrant`, `Rendered`, `ApplyCaps`, `Options`, `Frozen`, `FrozenMapping`, `Freeze`, `DecodeFrozen`, `ParseScope`, `Narrow`, `NarrowFrozen`, `FormatScope`, `Check` (save-time rules; `IssuerFacts.Project`) (built, W2) |
 | [internal/ci/subject](../../internal/ci/subject/subject.go) | `Parse` (steps 1, 2, 3 shape, 4), `CheckIssuer` (step 5 for the caller's lookup) and `Unverified.Verify` (3 alg and typ, 6 to 9); `Settings`, `Key`, `KeySource` (the unknown-`kid` protocol is the key source's), `Failure` (built, W2) |
 | [internal/ci](../../internal/ci) | types (`Issuer`, `IssuerInput`, `KeyStatus`, `Mapping`, `MappingInput`, `MappingOptions`, `MappingSet`, `Issuance`, `IssuanceFilter`, `EvaluateRequest`, `EvaluateResult`), the interfaces `Issuers` (W1), `Mappings` (W3), `Exchanger` (W4, built: `ExchangeService`), `Revoker`, `Issuances` (W5, built: `TokenRevoker`, `IssuanceStore`), `Select`, `ComputeTTL`, `Metrics`, `DeclaredFromConfig`; `NotImplemented` for a service option left nil |
 | [internal/auth/jws](../../internal/auth/jws) | the compact-JWS verifier and JWK sets the login, the key store and the CI validation share (Q-CI-19, Q-CI-42): `Parse`, `Token.VerifyWith`, `Fits`, `ParseJWKS` with the report of ignored keys (the one implementation of R-CI-003's key rules), `SelectKey` (the login's), `Candidates` (the key store's), `DecodeObject` (also the exchange's JSON body) (built, W2) |
@@ -84,12 +85,12 @@ values are `NULLIF(text, '')` or `0`. [TestCIMigration](../../test/integration/p
 
 | Step | Where |
 |---|---|
-| W4 builds the bundle | `Frozen{Version: claims.FrozenVersion, Issuer, IssuerID, ProjectID, ProjectPath, CrossProject, AuthzEpoch}` (the epoch of `CiExchangeClock`), then `Frozen.Add(claims.Freeze(identity, rendered, caps))` per contributing mapping (`Contribution.Frozen`: the identity carries ref, ID, tier, project, group IDs and grant version) in evaluation order (`Freeze` bounds the inline grants by the mapping's caps), then `claims.NarrowFrozen` with the request's `scope` items, then `ExpiresAt` = the clock's `now()` plus the window of `ComputeLifetime` for every contribution whose window is shorter than the token's; `Frozen.Check` before the write |
+| W4 builds the bundle | `Frozen{Version: claims.FrozenVersion, Issuer, IssuerID, RepositoryID, RepositoryPath, CrossProject, AuthzEpoch}` (the repository of the normalised identity, P1) (the epoch of `CiExchangeClock`), then `Frozen.Add(claims.Freeze(identity, rendered, caps))` per contributing mapping (`Contribution.Frozen`: the identity carries ref, ID, tier, project, group IDs and grant version) in evaluation order (`Freeze` bounds the inline grants by the mapping's caps), then `claims.NarrowFrozen` with the request's `scope` items, then `ExpiresAt` = the clock's `now()` plus the window of `ComputeLifetime` for every contribution whose window is shorter than the token's; `Frozen.Check` before the write |
 | W4 issues the token in the exchange transaction | `token.Service.IssueCITx(ctx, tx, token.CITRequest{OwnerID: the owner's principal (tokenOwner), Frozen, Scope, TTL, Claims, Source})` in [cit.go](../../internal/auth/token/cit.go) (built by W5): `created_via` `ci-exchange`, the owner read `FOR SHARE` and checked active and of kind `ci_mapping`, the expiry the database clock plus `TTL` (1 s to `auth.tokens.cit.max_ttl`), `Frozen.Check` before the write, `token.created` with `ciIssuer`, `ciMappings`, `ciClaims`; no user token list, no per-principal limit; the issuance record is written beside it (`CiExchangeInsertIssuance`) with `grants` = the same bundle and `expires_us` = `CITIssued.ExpiresAt` |
 | the validator reads it | `Service.load` decodes `ci_context` into `Info.CI` for type `cit` with `claims.DecodeFrozen` (built, W5): a missing bundle, another version and an inconsistent bundle are storage faults, never an acceptance |
 | the stage and the chain pass it on | `auth.Result.CI`, `Principal.CI` and `Principal.Mappings` ([m1_convert.go](../../internal/app/m1_convert.go)), `authz.Subject.CI` ([edge/subject.go](../../internal/api/edge/subject.go)) (done) |
 | W5: the evaluator (built) | [authz/ci.go](../../internal/authz/ci.go): `Index.CIGrants(sub)` resolves the contributions against the index and leaves out those `ciContributes` refuses (ended, or of a mapping the index no longer holds as active, Q-CI-47), `ciGrantedBy` in `allowedAction`, `ciReadShape` in `readShape`, `Subject.CIProject()`; [below](#w5-use-time) |
-| W5: ownership (built) | [ownership_ci.go](../../internal/authz/ownership_ci.go): the owner operations accept `ci:<issuer>:project:<id>` (the issuer by name), `ownerOfRow` shows the issuer name, `keyFor` and `ciFacts` add the project identity, the check of a `bind_project` write and its claim, `ci.package_ownership.*` |
+| W5: ownership (built) | [ownership_ci.go](../../internal/authz/ownership_ci.go): the owner operations accept `ci:<issuer>:repo:<id>` (the issuer by name), `ownerOfRow` shows the issuer name, `keyFor` and `ciFacts` add the project identity, the check of a `bind_project` write and its claim, `ci.package_ownership.*` |
 | W5: revocation (built) | [revoke.go](../../internal/ci/revoke.go): `Revoker` (mapping, issuer, bulk), the reasons of the token table (Q-CI-38), `ci.token.revoked` with the journal entry; the token service adds the causes `single` and `self` |
 
 ### API
@@ -117,7 +118,7 @@ its own, and every answer but the 404 of a switched-off exchange and the router'
 
 | Where | What |
 |---|---|
-| [config/ci.go](../../internal/config/ci.go) | every `ci.*` key with its default; refusals: `ci.token.max_ttl` above `auth.tokens.cit.max_ttl` (both keys named), `ci.mappings.max_per_project` above `ci.mappings.max_per_issuer`, `ci.replay.retention_after_expiry` below 1 m, a declared issuer's `max_ttl_seconds` outside `ci.token.min_ttl` to `ci.token.max_ttl`, the retired `ci.exchange.rate_limit.per_issuer_per_second` (file and environment, names the replacements), `ci.job_token_fallback.enabled`; `ci.issuers` (list elements now hold pointers to scalars and string lists, [schema.go](../../internal/config/schema.go)); `quader migrate` calls `ApplyDeclared` always ([migrate_declared.go](../../internal/app/migrate_declared.go)) |
+| [config/ci.go](../../internal/config/ci.go) | every `ci.*` key with its default; refusals: `ci.token.max_ttl` above `auth.tokens.cit.max_ttl` (both keys named), `ci.mappings.max_per_project` above `ci.mappings.max_per_issuer`, `ci.replay.retention_after_expiry` below 1 m, a declared issuer's `max_ttl_seconds` outside `ci.token.min_ttl` to `ci.token.max_ttl`, the retired `ci.exchange.rate_limit.per_issuer_per_second` (file and environment, names the replacements), a declared issuer's kind outside `gitlab`, `github`, `bitbucket`, `generic` and a recipe or role claim on a named kind; `ci.issuers` (list elements now hold pointers to scalars and string lists, [schema.go](../../internal/config/schema.go)); `quader migrate` calls `ApplyDeclared` always ([migrate_declared.go](../../internal/app/migrate_declared.go)) |
 | [cluster/areas.go](../../internal/cluster/areas.go) | `ci_mappings`, `ci_issuer_keys` |
 | [app/wire_ci.go](../../internal/app/wire_ci.go) | the services (`wireCI`), the exchange (`wireCIExchange`, a component whose flush writes the denial counts at shutdown), limiters `ci_exchange_address` and `ci_exchange_subject` (cluster scope, held in `limitsArea`), tasks `ci-keys-refresh` `*/5 * * * *`, `ci-replay-cleanup` `7 * * * *`, `ci-issuance-retention` `40 3 * * *` (exclusive; a not-implemented answer is a success), the metrics and the two database gauges |
 | [audit/events_ci.go](../../internal/audit/events_ci.go) | the events of R-CI-020, categories and modes in Q-CI-22; journal flag on `ci.token.revoked` and the `.updated`, `.disabled`, `.deleted` events of issuers and mappings; the record schema has `project` |
@@ -216,7 +217,6 @@ waits is listed here with what it waits for; none of it has a test behind a tag.
 |---|---|
 | R-AUTHZ-014 "`POST /api/v1/authz/explain` lists the inline grants with `source.kind` `ci-inline`": the decision's sources already name them (`ci-inline:<issuer>/<mapping>#<n>`); the explainer is not built (Q-AUTHZ-27) | the explainer |
 | R-CI-030's drained cleanup over 100,000 rows (a node drained under the worker): W7 checks where the three tasks run, not a drain under one | a test with 100,000 expired rows and a worker node drained |
-| R-CI-008's `job_token_rejected`, `job_not_running`, `gitlab_unreachable` | nothing: R-CI-022 is withdrawn ([Q-CI-71](../spec/ci-federation.md#q-ci-71--a-pipeline-signs-in-with-its-jobs-oidc-id-token-only)), and the reasons leave the code with package P1; [Q-CI-43](../spec/ci-federation.md#q-ci-43--the-reasons-the-integration-tier-cannot-reach) |
 
 The tests of W1 itself are [test/integration/ci](../../test/integration/ci) (`issuers_test.go`, `keys_test.go`, `declared_test.go`,
 `tasks_test.go`) and the unit tests of [internal/ci](../../internal/ci).
@@ -483,7 +483,7 @@ and the events of a revocation), [Q-CI-39](../spec/ci-federation.md#q-ci-39--a-r
 | File | Responsibility |
 |---|---|
 | [authz/ci.go](../../internal/authz/ci.go) | `CIProject`, `CIGrants` (the contributions resolved against the index: the mapping principal by name, the listed groups by principal ID, the project of a project tier), `ciGrantedBy` (per contribution: never `manage`, only `read` under the cap, the project's own policies for a project tier, the inline grants through the token scope's matcher and only on the project's repositories), `ciReadShape`, `ciWriteOf` (whether a `bind_project` grant allows the write, the claimers of rule 2) |
-| [authz/ownership_ci.go](../../internal/authz/ownership_ci.go) | the owner identities of a CI token (`ciOwnFacts`: the project by issuer ID and project ID, the groups by principal ID, the mappings also by principal name), the claim of the project, the display update, `ci.package_ownership.claimed` and `.conflict`, the reference `ci:<issuer>:project:<id>` in the owner operations and in `GET /package-owners` |
+| [authz/ownership_ci.go](../../internal/authz/ownership_ci.go) | the owner identities of a CI token (`ciOwnFacts`: the project by issuer ID and project ID, the groups by principal ID, the mappings also by principal name), the claim of the project, the display update, `ci.package_ownership.claimed` and `.conflict`, the reference `ci:<issuer>:repo:<id>` in the owner operations and in `GET /package-owners` |
 | [authz/ownership.go](../../internal/authz/ownership.go) | the hooks: `keyFor`, `ciResolveClaimers` in `CheckTx` and `PrecheckWrite`, the CI owner in `judge`, `ownerOfRow`, `ClaimTx`, `recordClaim`, `AddOwnerTx`, `RemoveOwnerTx`'s journal entry, `ownedRows` |
 | [authz/index.go](../../internal/authz/index.go), [decide.go](../../internal/authz/decide.go), [visible.go](../../internal/authz/visible.go) | `Index.groupNames` (a group's name for a claim's display), `grant.project`; `evalState.isCI` and `ci`; the CI branch of `allowedAction` and `readShape` |
 | [auth/token/cit.go](../../internal/auth/token/cit.go) | `IssueCITx`, `checkCIT`, `decodeCIContext` (with `claims.DecodeFrozen`), `RecordCIRevoked` (at most 1,000 IDs per event, the journal entry), `recordCIRevoked` (called by `revokeTree`: causes `single` and `self`) |
@@ -516,7 +516,7 @@ and the events of a revocation), [Q-CI-39](../spec/ci-federation.md#q-ci-39--a-r
 
 - `CiIssuanceTokensOfMapping` takes the principal, the issuer and the mapping ID (the tokens a mapping contributes to as well);
   `CiReplayDeleteExpired` has a sargable prefilter on the expiry index; the revoking statements order by token ID.
-- `OwnershipOwners` returns `ci_issuer_name`; an owner of kind `ci_project` reads `ci:<issuer name>:project:<id>`.
+- `OwnershipOwners` returns `ci_issuer_name`; an owner of kind `ci_project` reads `ci:<issuer name>:repo:<id>`.
 - `token.CITRequest` gained `Claims`, `token.CITIssued` `CreatedAt`; `token.RecordCIRevoked` and `token.MaxCIRevokedIDs` are new.
 - `ci.StubRevoker` and `ci.StubIssuances` are gone; `ci.NewRevoker`, `ci.NewIssuances`, `ci.ActiveTokens` and `ci.IssuanceSortKey` are
   new, and `IssuanceFilter.Cursor` is the sort key joined by a comma.
@@ -621,6 +621,56 @@ token issued before the restore contributes through a restored mapping.
 | `TestR_CI_017_EveryEditButAPureWideningEndsTheIssuedGrants`, `TestR_CI_013_ARefusedPolicyWriteNamesOnlyTheMappingsTheCallerMayRead` ([narrowing_test.go](../../internal/ci/narrowing_test.go)) | unit | milliseconds, none |
 | `TestR_AUTHZ_002_AGroupCreatedAgainUnderAListedNameGivesTheTokenNothing`, the grant-version case of `TestR_CI_009_AContributionEndsWithoutTheOthers` ([authz/ci_test.go](../../internal/authz/ci_test.go)) | unit | milliseconds, none |
 | `TestR_CI_017_ANarrowingEndsWhatTheIssuedTokensHold`, `TestR_AUTHZ_002_AMappingListsItsGroupsByID`, `TestR_CI_013_APolicyWriteThatWouldWidenAMappingIsRefused` ([narrowing_test.go](../../test/integration/ci/narrowing_test.go)) | integration, one web replica | about 11 s, 3 s and 5 s; JSON bodies of bytes |
+
+## P1: CI systems beside GitLab
+
+The profiles of R-CI-031 to R-CI-034: GitHub Actions and Bitbucket Pipelines as named kinds, every other CI system a `generic`
+issuer with a recipe, the normalised identity, the write rule of R-CI-032, and the removal of the withdrawn job-token code
+(R-CI-022). A further CI system is one profile, one fixture and its case in the fixture test; no code path.
+
+```mermaid
+flowchart LR
+    I[issuer row: kind, recipe, role claims] --> P[profile.Of]
+    T[(profile table + fixtures)] --> P
+    P --> R[claims.Roles]
+    R -->|Check: R-CI-011 or R-CI-032| S[mapping save]
+    R -->|Of: claims.Identity| X[exchange: record, owner key, bundle]
+    R -->|CrossProject, Snapshot| X
+```
+
+### Files
+
+| File | Responsibility |
+|---|---|
+| [internal/ci/profile/profile.go](../../internal/ci/profile/profile.go) | `Profile`, `Host`, `Fixture`; `All`, `ByID`, `Recipes`, `Generic`, `Of` (the profile an issuer evaluates with), `PublicByConstruction`; `check` holds every entry to its fixture at start |
+| [internal/ci/profile/table.go](../../internal/ci/profile/table.go) | the table: `gitlab`, `github`, `bitbucket` and the recipes `forgejo`, `jenkins`, `circleci`, `buildkite`, `entra`, `kubernetes` |
+| [internal/ci/profile/fixtures](../../internal/ci/profile/fixtures) | one token per profile, `{"source": "recorded …" or "documented <url>", "claims": …}` (Q-CI-88) |
+| [internal/ci/claims/roles.go](../../internal/ci/claims/roles.go) | `ClaimRef` (a claim path), `Roles` (`Of` the identity, `CrossProject`, `Snapshot`, `Unconfirmed`, `WritePins`), `Identity` |
+| [internal/ci/claims/check.go](../../internal/ci/claims/check.go) | `checkProtection` (R-CI-011 on the profile's protection claim, else R-CI-032), `pinnedBy` (an identity pin counts as a pin), `Unconfirmed` (the note) |
+| [internal/ci/issuers_validate.go](../../internal/ci/issuers_validate.go) | `presetOf`, `buildProfile` (kind, recipe, role claims, tolerated audiences), the profile's defaults in `buildPolicy` |
+| [internal/ci/issuers_test_connection.go](../../internal/ci/issuers_test_connection.go) | `Service.Test`, behind `POST /api/v1/ci/issuers:test` |
+| [internal/ci/mappings_snippet_providers.go](../../internal/ci/mappings_snippet_providers.go) | the snippets `github-actions` and `bitbucket-pipelines` |
+| the migration `ci_provider_profiles` in [migrations](../../internal/meta/postgres/migrations) | the kind `bitbucket`, `recipe` and the four role claims (generic only), `tolerated_audiences`; drops `job_token_fallback`, `subject_kinds`, `subject_kind`; the issuance record's normalised columns; `package_owner.ci_repository_id` |
+| [web/src/app/features/ci/ci-profiles.ts](../../web/src/app/features/ci/ci-profiles.ts) | the editor's facts of an issuer's profile: its claims, pin claims, protection claim, case and write pins |
+
+### What the other packages rely on
+
+- `Issuer.Profile()` and `Issuer.Facts(project)` are the one way to an issuer's roles; nothing reads a GitLab claim name by itself.
+- `Select(set, roles, claims)` takes the profile's roles for the fork guard. The frozen bundle (version 4) names `RepositoryID` and
+  `RepositoryPath`; `authz.CIRepository` is the owner identity `ci:<issuer>:repo:<id>`.
+- `Mapping.Unconfirmed` is filled by the management reads (`fillUnconfirmed`) and the saves, never by the exchange's set.
+- The double stands for another system by `oidcstub.Config.Path` and `MintOptions.Base` (Q-CI-83); the tests take the base from
+  `profile.ByID(id).Fixture.Claims`.
+
+### Tests
+
+| Test | Tier, time, data |
+|---|---|
+| `TestR_CI_031_EachProfileResolvesItsRolesFromItsFixture`, `TestR_CI_031_TheHostsOfAProfile`, `TestR_CI_032_*` ([profile_test.go](../../internal/ci/profile/profile_test.go)) | unit, milliseconds, the fixtures (KB) |
+| `TestR_CI_031_AToleratedAudienceStandsBesideQuadersButNeverAlone` ([subject_test.go](../../internal/ci/subject/subject_test.go)) | unit, 0.1 s |
+| `TestR_CI_031_AnIssuerTakesItsProfilesDefaults`, `TestR_CI_027_TheGitHubAndBitbucketSnippets` ([internal/ci](../../internal/ci)) | unit, milliseconds |
+| `TestDoubleAnIssuerWithAPathMintsAnotherSystemsClaims` ([stub_test.go](../../test/oidcstub/stub_test.go)) | the double's own, 0.1 s |
+| `TestR_CI_025_*`, `TestR_CI_033_*`, `TestR_CI_034_*`, `TestR_CI_002_TheConnectionTestOfAnUnsavedIssuer` ([providers_test.go](../../test/integration/ci/providers_test.go)) | integration, about 13 s together with their setup; bytes of claims |
 
 ## W7: the end-to-end tests on kind
 

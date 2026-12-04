@@ -24,8 +24,11 @@ type Warning struct {
 
 // IssuerFacts are the settings of the mapping's CI issuer that the save-time rules read.
 type IssuerFacts struct {
-	// Kind is gitlab, github or generic.
+	// Kind is gitlab, github, bitbucket or generic.
 	Kind string
+	// Roles are the roles of the issuer's profile (R-CI-031): the protection claim of R-CI-011, the pins of
+	// R-CI-032, the event claim and the mutable claims of the warnings.
+	Roles Roles
 	// PublicIssuer turns on the ID-pinning rule (R-CI-005).
 	PublicIssuer bool
 	// PinClaims are the claims that count as immutable identifiers.
@@ -47,9 +50,6 @@ type SaveInput struct {
 	Match   Node
 	Grants  Spec
 	Options Options
-	// SubjectKinds is the list of the mapping; the MVP accepts only id_token (R-CI-022 adds
-	// job_token, P2: 422 job_token_fallback_not_available). Empty means the default, id_token.
-	SubjectKinds []string
 	// PolicyActions are the actions that the policies and groups of Grants give the mapping, which
 	// only the mapping service can read (from the policy store) before it calls Check. The rules
 	// unprotected_write and unpinned_write count writes granted through policies and groups
@@ -74,26 +74,23 @@ const maxPatterns = 256
 // Check applies every save-time rule of a mapping that needs no database (R-CI-005, R-CI-010 to
 // R-CI-014) and returns the checked mapping and the warnings, or the first *Error: condition limits
 // and syntax (condition_invalid), catch_all_condition, pin_required, unprotected_write (unless
-// Options.AllowUnprotectedRefs), unpinned_write, action_not_allowed (`manage` or an unknown action),
-// empty_grant, template_invalid, template_unanchored, and job_token_fallback_not_available.
+// Options.AllowUnprotectedRefs) or unconfirmed_write_unpinned (R-CI-032), unpinned_write, action_not_allowed
+// (`manage` or an unknown action), empty_grant, template_invalid and template_unanchored.
 //
 // Rules that need the database (the policy and group names exist, the issuer's mapping count, the
 // priority) are the mapping service's (internal/ci Mappings), after this check.
 //
 // The warnings are the list of R-CI-010 and R-CI-011: unpinned_condition, repository_template_unconstrained,
 // shared_ownership, a glob or regex on `sub`, a condition on user_login or user_email, a template claim
-// that is neither required nor guarded, a write mapping without a pipeline_source condition, and the
+// that is neither required nor guarded, a write mapping without a condition on the profile's event claim, and the
 // visible opt-ins (unprotected refs, cross-project read_only).
 //
-// The order of the refusals: the subject kinds, the condition
+// The order of the refusals: the condition
 // (catch_all_condition, condition_invalid), the grants (empty_grant, groups_not_allowed_in_project,
 // action_not_allowed, the shape and templates of each inline grant), the options, then pin_required,
-// unprotected_write and unpinned_write. Every pointer is relative to the mapping's body ("/match/all/1",
+// unprotected_write or unconfirmed_write_unpinned, and unpinned_write. Every pointer is relative to the mapping's body ("/match/all/1",
 // "/grants/inline/0/packages/include/1").
 func Check(f IssuerFacts, in SaveInput, l Limits) (Checked, []Warning, error) {
-	if err := checkSubjectKinds(in.SubjectKinds); err != nil {
-		return Checked{}, nil, err
-	}
 	if err := in.Match.Validate(l); err != nil {
 		return Checked{}, nil, under("/match", err)
 	}
@@ -120,16 +117,6 @@ func under(prefix string, err error) error {
 		return &c
 	}
 	return err
-}
-
-func checkSubjectKinds(kinds []string) error {
-	for i, k := range kinds {
-		if k != "id_token" {
-			return refuse(reason.JobTokenFallbackNotAvailable, "/subjectKinds/"+strconv.Itoa(i),
-				"the subject kind "+strconv.Quote(k)+" is not available; mappings in this release accept id_token only (the job-token fallback is P2)")
-		}
-	}
-	return nil
 }
 
 // checkGrants checks the grant specification and returns it with the resolved ownership of every
@@ -286,19 +273,63 @@ func writesOf(in SaveInput, grants Spec) writeFacts {
 
 func (w writeFacts) any() bool { return w.policy || w.inline }
 
-// checkWriteRules is pin_required (R-CI-005), unprotected_write (R-CI-011) and unpinned_write
-// (R-CI-010), in that order.
+// pinnedBy reports whether a condition pins the issuer: an equals or in leaf on a pin claim (R-CI-005), or, where the
+// token names only an identity (R-CI-032, D4), an equals leaf on each of the identity's claims.
+func pinnedBy(f IssuerFacts, n Node) bool {
+	if n.Pins(f.PinClaims) {
+		return true
+	}
+	return f.Roles.Unconfirmed() == UnconfirmedIdentity && pinsAll(n, f.Roles.Identity)
+}
+
+func pinsAll(n Node, refs []ClaimRef) bool {
+	for _, ref := range refs {
+		if !n.PinsEquals(ref) {
+			return false
+		}
+	}
+	return len(refs) > 0
+}
+
+// checkWriteRules is pin_required (R-CI-005), unprotected_write (R-CI-011) or, on an issuer whose profile names no
+// protection claim, unconfirmed_write_unpinned (R-CI-032), and unpinned_write (R-CI-010), in that order.
 func checkWriteRules(f IssuerFacts, in SaveInput, grants Spec) error {
-	pinned := in.Match.Pins(f.PinClaims)
+	pinned := pinnedBy(f, in.Match)
 	w := writesOf(in, grants)
 	if f.PublicIssuer && !pinned {
 		return refuse(reason.PinRequired, "/match", "the CI issuer is public: the condition needs an equals or in leaf on one of "+strings.Join(f.PinClaims, ", ")+" at the top level of its all")
 	}
-	if w.any() && !in.Match.RequiresProtectedRef() && !in.Options.AllowUnprotectedRefs {
-		return refuse(reason.UnprotectedWrite, "/match", "the mapping grants deploy, overwrite or delete: its top-level all needs {\"claim\": \"ref_protected\", \"equals\": true}, or options.allowUnprotectedRefs")
+	if w.any() {
+		if err := checkProtection(f, in); err != nil {
+			return err
+		}
 	}
 	if !f.PublicIssuer && !pinned && (w.policy || w.unbound) {
 		return refuse(reason.UnpinnedWrite, "/match", "the mapping writes through a policy, a group or an inline grant without ownership bind_project: its condition needs an equals or in leaf on one of "+strings.Join(f.PinClaims, ", ")+" at the top level of its all")
+	}
+	return nil
+}
+
+// checkProtection is the rule of a write: the issuer's protection claim equals true (R-CI-011), or, where the CI
+// system asserts no protection, the exact pins of R-CI-032.
+func checkProtection(f IssuerFacts, in SaveInput) error {
+	switch f.Roles.Unconfirmed() {
+	case Confirmed:
+		if !in.Match.RequiresTrue(f.Roles.Protection) && !in.Options.AllowUnprotectedRefs {
+			return refuse(reason.UnprotectedWrite, "/match", "the mapping grants deploy, overwrite or delete: its top-level all needs {\"claim\": \""+f.Roles.Protection.String()+"\", \"equals\": true}, or options.allowUnprotectedRefs")
+		}
+	case UnconfirmedUnnamed:
+		return refuse(reason.UnconfirmedWriteUnpinned, "/match", "the CI system confirms no branch protection and the issuer names no repository and ref claim and no identity: no write can be pinned on this issuer")
+	default:
+		var missing []string
+		for _, ref := range f.Roles.WritePins() {
+			if !in.Match.PinsEquals(ref) {
+				missing = append(missing, ref.String())
+			}
+		}
+		if len(missing) > 0 {
+			return refuse(reason.UnconfirmedWriteUnpinned, "/match", "the CI system confirms no branch protection: a write mapping needs an equals leaf at the top level of its all on each of "+strings.Join(missing, ", "))
+		}
 	}
 	return nil
 }
@@ -309,7 +340,7 @@ func checkWriteRules(f IssuerFacts, in SaveInput, grants Spec) error {
 // switches public_issuer on or removes a claim from pin_claims is refused while a mapping of the issuer would fail
 // one of them (Q-CI-50), so no mapping holds a grant that its save would refuse.
 func PinViolation(f IssuerFacts, in SaveInput) error {
-	pinned := in.Match.Pins(f.PinClaims)
+	pinned := pinnedBy(f, in.Match)
 	w := writesOf(in, in.Grants)
 	switch {
 	case f.PublicIssuer && !pinned:
@@ -321,12 +352,22 @@ func PinViolation(f IssuerFacts, in SaveInput) error {
 }
 
 // WriteRuleViolation applies every write rule of a save to a saved mapping: pin_required (R-CI-005), unprotected_write
-// (R-CI-011) and unpinned_write (R-CI-010), in that order. in carries the stored condition, grants and options and the
-// actions the mapping's policies and groups give it after a policy write. A policy write that would make a listed
-// mapping fail one of them is refused (R-CI-013), so no mapping holds a write that its save would refuse; the sibling
-// [PinViolation] judges an issuer change, which moves only the pin settings.
+// (R-CI-011) or unconfirmed_write_unpinned (R-CI-032), and unpinned_write (R-CI-010), in that order. in carries the
+// stored condition, grants and options and the actions the mapping's policies and groups give it after a policy write.
+// A policy write that would make a listed mapping fail one of them is refused (R-CI-013), so no mapping holds a write
+// that its save would refuse; the sibling [PinViolation] judges an issuer change, which moves only the pin settings.
 func WriteRuleViolation(f IssuerFacts, in SaveInput) error {
 	return checkWriteRules(f, in, in.Grants)
+}
+
+// Unconfirmed is the note of R-CI-032 a saved mapping carries: the issuer's case when the mapping writes (inline, or
+// through policies and groups whose actions in.PolicyActions holds) and the issuer's profile names no protection
+// claim; Confirmed otherwise.
+func Unconfirmed(f IssuerFacts, in SaveInput) UnconfirmedCase {
+	if !writesOf(in, in.Grants).any() {
+		return Confirmed
+	}
+	return f.Roles.Unconfirmed()
 }
 
 // warnings collects the findings of R-CI-010 and R-CI-011 that do not refuse the save, in a fixed
@@ -336,21 +377,21 @@ func warnings(f IssuerFacts, in SaveInput, c Checked) []Warning {
 	add := func(code reason.Reason, ptr, detail string, names ...string) {
 		out = append(out, Warning{Code: code, Pointer: ptr, Detail: detail, Names: names})
 	}
-	pinned := in.Match.Pins(f.PinClaims)
+	pinned := pinnedBy(f, in.Match)
 	if !f.PublicIssuer && !pinned {
 		add(reason.WarnUnpinnedCondition, "/match", "the condition pins no immutable ID claim ("+strings.Join(f.PinClaims, ", ")+"); a path claim follows renames and transfers, and a project that inherits a released path matches (H-30)", f.PinClaims...)
 	}
 	walkLeaves(in.Match, "/match", func(leaf Node, ptr string) {
 		switch name := leaf.claimName(); {
 		case name == "sub" && (leaf.Glob != nil || leaf.Regex != nil):
-			add(reason.WarnSubjectPattern, ptr, "a glob or regex on sub: a project can reconfigure the components of sub; test the separate claims (project_id, ref_type, ref, …)")
-		case name == "user_login" || name == "user_email":
-			add(reason.WarnMutableUserClaim, ptr, "a condition on "+name+": GitLab users can change it", name)
+			add(reason.WarnSubjectPattern, ptr, "a glob or regex on sub: a repository can reconfigure the components of sub; test the separate claims (the repository ID, the ref type, the ref, …)")
+		case slices.Contains(f.Roles.Mutable, name):
+			add(reason.WarnMutableUserClaim, ptr, "a condition on "+name+": users of the CI system can change it", name)
 		}
 	})
 	writes := writesOf(in, c.Grants).any()
-	if writes && !in.Match.TestsPipelineSource() {
-		add(reason.WarnNoPipelineSource, "/match", "a write mapping without a pipeline_source condition: allowlist push, web, schedule; merge_request_event, external_pull_request_event and trigger should not write")
+	if ev := f.Roles.Event.Top(); writes && ev != "" && !in.Match.TestsClaim(ev) {
+		add(reason.WarnWriteWithoutEvent, "/match", "a write mapping without a condition on "+ev+": allowlist the events that may write (a push, a schedule); a merge or pull request should not write", ev)
 	}
 	out = append(out, templateWarnings(f, in, c)...)
 	for i, g := range c.Grants.Inline {

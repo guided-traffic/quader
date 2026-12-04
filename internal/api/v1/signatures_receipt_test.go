@@ -25,7 +25,7 @@ func receiptBundle(t *testing.T, tgz [32]byte) []byte {
 		Format: "npm", Class: "local", Path: "ui/-/ui-1.0.0.tgz", Name: "ui", Version: "1.0.0", Size: 18342, SHA256: tgz, ReceivedAt: at,
 		IssuedAt: at.Add(3 * time.Second),
 		Origin: statement.Origin{Kind: statement.OriginUpload, PrincipalKind: "ci_mapping", PrincipalName: "gitlab-platform", CI: map[string]any{
-			"issuer": "gitlab", "project_path": "web/ui", "pipeline_id": "48211", "ref": "main", "ref_protected": true,
+			"issuer": "gitlab", "repository_path": "web/ui", "run_id": "48211", "ref": "main", "ref_protected": true,
 		}},
 		Signatures: []statement.Signature{{Role: "provenance", Scheme: "sigstore-bundle", Integrity: "valid", Identity: "https://gitlab.example.com/web/ui//.gitlab-ci.yml@refs/heads/main"}},
 		Malware:    statement.Malware{State: "clean", Database: "main-62.daily-27450", DatabaseBuiltAt: at.Add(-4 * time.Hour), ScannedAt: at.Add(2 * time.Second)},
@@ -106,7 +106,7 @@ func TestR_SIG_055_QuadersReceiptInTheSignaturesAnswers(t *testing.T) {
 		}
 		origin := att["origin"].(map[string]any)
 		ci, _ := origin["ci"].(map[string]any)
-		if origin["kind"] != "uploaded" || origin["principalName"] != "gitlab-platform" || ci == nil || ci["projectPath"] != "web/ui" || ci["refProtected"] != true {
+		if origin["kind"] != "uploaded" || origin["principalName"] != "gitlab-platform" || ci == nil || ci["repositoryPath"] != "web/ui" || ci["refProtected"] != true {
 			t.Fatalf("origin %v", origin)
 		}
 		malware := att["malware"].(map[string]any)

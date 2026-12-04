@@ -3263,6 +3263,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ci/issuers:test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the connection of an unsaved CI issuer
+         * @description Applies the rules of a create to the body and fetches the discovery document and the key set as a create with
+         *     `validate: true` does, with the issuer's trust and proxy settings (R-CI-002): the issuer form tests the connection
+         *     where the URL is entered (R-UI-035). It stores, counts and records nothing; a name that exists
+         *     is no conflict here. A failure answers `422` with the code of a create (`discovery_unreachable`, `issuer_mismatch`,
+         *     `no_usable_keys`, `algorithms_not_offered`) or of the validation.
+         */
+        post: operations["testCiIssuer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ci/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the profiles of the CI systems
+         * @description The named kinds (GitLab, GitHub Actions, Bitbucket Pipelines) and the recipes of a generic issuer (R-CI-031,
+         *     R-CI-034): per profile the hosts with their issuer URL templates, the claims of each role, the defaults of an issuer,
+         *     the snippet kind, the claim suggestions and the token the profile was checked against with its source (`recorded …` or
+         *     `documented <url>`, Q-CI-88). The issuer editor and the condition builder read it (R-UI-035), also a project Owner's: the
+         *     answer is product data, the same for every caller and installation.
+         */
+        get: operations["listCiProfiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ci/issuers/{name}": {
         parameters: {
             query?: never;
@@ -3454,16 +3502,16 @@ export interface paths {
             path: {
                 /** @description The CI issuer name (`^[a-z0-9][a-z0-9._-]{1,63}$`), immutable. */
                 issuer: string;
-                /** @description The CI system of the snippet; `gitlab-ci` in this release. */
-                kind: "gitlab-ci";
+                /** @description The CI system of the snippet, offered only for an issuer of its kind: `gitlab-ci` (gitlab), `github-actions` (github), `bitbucket-pipelines` (bitbucket); another answers `422 kind_not_available` (R-CI-027). */
+                kind: "gitlab-ci" | "github-actions" | "bitbucket-pipelines";
             };
             cookie?: never;
         };
         /**
          * Read a ready-to-paste CI snippet
-         * @description A `.gitlab-ci.yml` fragment for a mapping of the issuer: the `id_tokens:` block with the issuer's audience, the
-         *     exchange call and the client configuration for npm or NuGet, ending in the self-revocation of the token (R-API-035,
-         *     R-UI-035, R-CI-027). It holds no secret.
+         * @description A `.gitlab-ci.yml` fragment, a GitHub Actions workflow or a `bitbucket-pipelines.yml` fragment for a mapping of the
+         *     issuer: the request of the ID token with the issuer's audience, the exchange call and the client configuration for npm
+         *     or NuGet, ending in the self-revocation of the token (R-API-035, R-UI-035, R-CI-027). It holds no secret.
          */
         get: operations["getCiSnippet"];
         put?: never;
@@ -3529,7 +3577,7 @@ export interface paths {
         put?: never;
         /**
          * Revoke the unexpired CI tokens that match a filter
-         * @description `issuer` is required and at least one of `projectId`, `pipelineId`, `jobId`, `mapping`. One transaction; records
+         * @description `issuer` is required and at least one of `repositoryId`, `runId`, `jobId`, `mapping`. One transaction; records
          *     `ci.token.revoked` (R-CI-020).
          */
         post: operations["revokeCiIssuances"];
@@ -3690,8 +3738,8 @@ export interface paths {
                 projectKey: string;
                 /** @description The CI issuer name. */
                 issuer: string;
-                /** @description The CI system of the snippet; `gitlab-ci` in this release. */
-                kind: "gitlab-ci";
+                /** @description The CI system of the snippet, offered only for an issuer of its kind: `gitlab-ci` (gitlab), `github-actions` (github), `bitbucket-pipelines` (bitbucket); another answers `422 kind_not_available` (R-CI-027). */
+                kind: "gitlab-ci" | "github-actions" | "bitbucket-pipelines";
             };
             cookie?: never;
         };
@@ -11736,10 +11784,10 @@ export interface components {
         CiIssuerInput: {
             name: string;
             /**
-             * @description `github` and `generic` answer `422 kind_not_available` in this release.
+             * @description A named kind (R-CI-025, R-CI-033) or `generic` with a recipe (R-CI-026, R-CI-034).
              * @enum {string}
              */
-            kind: "gitlab" | "github" | "generic";
+            kind: "gitlab" | "github" | "bitbucket" | "generic";
             /** @description The expected `iss`, compared exactly. */
             issuer: string;
             description?: string;
@@ -11775,7 +11823,7 @@ export interface components {
             publicIssuer: boolean;
             /** @description Omitted: the immutable ID claims of the kind. */
             pinClaims?: string[];
-            /** @description Omitted: `false` for `gitlab`. */
+            /** @description Omitted: the profile's (`false` for `gitlab`, `bitbucket` and a token without `jti`, `true` for `github`). */
             singleUseSubjectTokens?: boolean;
             /**
              * Format: int64
@@ -11786,13 +11834,19 @@ export interface components {
             caBundleRef?: string | null;
             /** @default false */
             useOutboundProxy: boolean;
-            jobTokenFallback?: {
-                /**
-                 * @description `true` answers `422 job_token_fallback_not_available` in this release.
-                 * @default false
-                 */
-                enabled: boolean;
-            };
+            /** @description Only for `generic`: the recipe of R-CI-034 (`forgejo`, `jenkins`, `circleci`, `buildkite`, `entra`, `kubernetes`) whose values fill what the body leaves out. */
+            recipe?: string;
+            /** @description Only for `generic`: the claim path that is true when the CI system confirms the ref is protected (R-CI-011); absent or null takes the recipe's, `[]` names none (R-CI-032). */
+            protectionClaim?: string[] | null;
+            /** @description Only for `generic`: the claim path of the repository's immutable ID (R-CI-031). */
+            repositoryClaim?: string[] | null;
+            /** @description Only for `generic`: the claim path of the branch or ref (R-CI-031). */
+            refClaim?: string[] | null;
+            /** @description Only for `generic`: the claim path of the deployment environment (R-CI-031). */
+            environmentClaim?: string[] | null;
+            /** @description Globs of audiences that may stand beside Quader's own in `aud` without making a token non-exclusive, never alone (R-CI-031). Omitted: the profile's (Bitbucket's workspace audience). */
+            toleratedAudiences?: string[];
+            readonly unconfirmedProtection?: string | null;
             readonly source?: string;
             readonly removedFromConfiguration?: boolean;
             readonly mappingCount?: number;
@@ -11815,11 +11869,8 @@ export interface components {
         /** @description A CI issuer with all defaults filled in (R-CI-001). `version` is the ETag source. */
         CiIssuer: {
             name: string;
-            /**
-             * @description `github` and `generic` answer `422 kind_not_available` in this release.
-             * @enum {string}
-             */
-            kind: "gitlab" | "github" | "generic";
+            /** @enum {string} */
+            kind: "gitlab" | "github" | "bitbucket" | "generic";
             /** @description The expected `iss`, compared exactly. */
             issuer: string;
             description: string;
@@ -11855,7 +11906,6 @@ export interface components {
             publicIssuer: boolean;
             /** @description Omitted: the immutable ID claims of the kind. */
             pinClaims: string[];
-            /** @description Omitted: `false` for `gitlab`. */
             singleUseSubjectTokens: boolean;
             /**
              * Format: int64
@@ -11866,13 +11916,19 @@ export interface components {
             caBundleRef: string | null;
             /** @default false */
             useOutboundProxy: boolean;
-            jobTokenFallback: {
-                /**
-                 * @description `true` answers `422 job_token_fallback_not_available` in this release.
-                 * @default false
-                 */
-                enabled: boolean;
-            };
+            /** @description The recipe a `generic` issuer was made from (R-CI-034), null for a named kind and a generic issuer without one. */
+            recipe: string | null;
+            /** @description The claim path of the confirmed protection, null where the CI system asserts none (R-CI-032); fixed by the profile for a named kind and null there (the profile names it). */
+            protectionClaim: string[] | null;
+            /** @description A `generic` issuer's claim path of the repository ID; null for a named kind. */
+            repositoryClaim: string[] | null;
+            /** @description A `generic` issuer's claim path of the ref; null for a named kind. */
+            refClaim: string[] | null;
+            /** @description A `generic` issuer's claim path of the environment; null for a named kind. */
+            environmentClaim: string[] | null;
+            toleratedAudiences: string[];
+            /** @description The case of R-CI-032 the issuer's profile puts its writes in: null when the CI system confirms protection; `branch` (a write pins repository and branch), `identity` (a write pins the identity), `unnamed` (no write can be pinned). */
+            unconfirmedProtection: string | null;
             /**
              * @description `configuration`: declared in `ci.issuers` and read-only here (Q-CI-16).
              * @enum {string}
@@ -11971,13 +12027,6 @@ export interface components {
             priority: number;
             /** @default true */
             enabled: boolean;
-            /**
-             * @description `job_token` is P2 (R-CI-022).
-             * @default [
-             *       "id_token"
-             *     ]
-             */
-            subjectKinds: "id_token"[];
             match: components["schemas"]["CiCondition"];
             grants: components["schemas"]["CiGrants"];
             /**
@@ -12015,13 +12064,6 @@ export interface components {
             priority: number;
             /** @default true */
             enabled: boolean;
-            /**
-             * @description `job_token` is P2 (R-CI-022).
-             * @default [
-             *       "id_token"
-             *     ]
-             */
-            subjectKinds: "id_token"[];
             match: components["schemas"]["CiCondition"];
             grants: components["schemas"]["CiGrants"];
             /**
@@ -12050,6 +12092,8 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /** @description The note of R-CI-032, derived: the mapping writes and its issuer's CI system confirms no branch protection. `branch`: the repository and branch are pinned, everyone who can push to the branch can publish; `identity`: the token names no repository or branch, every pipeline that may use the pinned identity can publish. null otherwise. */
+            unconfirmedProtection: string | null;
             warnings?: components["schemas"]["CiWarning"][];
         };
         CiMappingList: {
@@ -12058,7 +12102,7 @@ export interface components {
         /** @description A finding of a save or a dry run that does not refuse it (R-CI-010, R-CI-011, R-CI-019). A client matches on `code`; the screen says the warning per code with `names` in its own language (R-UI-214), and `detail` is the English sentence for a reader of the API. */
         CiWarning: {
             /** @enum {string} */
-            code: "unpinned_condition" | "repository_template_unconstrained" | "shared_ownership" | "sub_pattern" | "mutable_user_claim" | "unguarded_template_claim" | "write_without_pipeline_source" | "unprotected_refs_allowed" | "cross_project_read_only" | "scope_policy_grants_not_checked";
+            code: "unpinned_condition" | "repository_template_unconstrained" | "shared_ownership" | "sub_pattern" | "mutable_user_claim" | "unguarded_template_claim" | "write_without_event_condition" | "unprotected_refs_allowed" | "cross_project_read_only" | "scope_policy_grants_not_checked";
             pointer?: string;
             /** @description The claims or the scope items the sentence names: the issuer's pin claims (`unpinned_condition`), the claim (`mutable_user_claim`, `unguarded_template_claim`), the scope items no policy was read for (`scope_policy_grants_not_checked`); absent for the other codes. */
             names?: string[];
@@ -12066,11 +12110,6 @@ export interface components {
         };
         /** @description A claim set, never a token (R-CI-019). */
         CiEvaluateRequest: {
-            /**
-             * @default id_token
-             * @enum {string}
-             */
-            subjectKind: "id_token";
             claims: {
                 [key: string]: unknown;
             };
@@ -12120,27 +12159,29 @@ export interface components {
             tokenId: string;
             issuer: string;
             mappingNames: string[];
-            /** @enum {string} */
-            subjectKind: "id_token" | "job_token";
             jti?: string | null;
-            projectId: string;
-            projectPath?: string | null;
-            namespaceId?: string | null;
-            pipelineId?: string | null;
-            jobId: string;
+            /** @description The normalised identity of R-CI-031: the repository ID; null for a token that names no repository. */
+            repositoryId?: string | null;
+            repositoryPath?: string | null;
+            /** @description The group, organisation, workspace or namespace. */
+            tenantId?: string | null;
+            runId?: string | null;
+            jobId?: string | null;
             ref?: string | null;
             refType?: string | null;
+            /** @description As the protection claim said; null where the CI system asserts none. */
             refProtected?: boolean | null;
-            pipelineSource?: string | null;
+            event?: string | null;
             environment?: string | null;
             sha?: string | null;
-            userId?: string | null;
-            userLogin?: string | null;
+            actorId?: string | null;
+            actorLogin?: string | null;
+            workflow?: string | null;
             /** @description The allowlisted claim snapshot. */
             claims: {
                 [key: string]: unknown;
             };
-            /** @description The frozen use-time bundle (version 3): per contributing mapping its tier, the IDs of its groups, its grant version, its rendered inline grants and its caps. */
+            /** @description The frozen use-time bundle (version 4): per contributing mapping its tier, the IDs of its groups, its grant version, its rendered inline grants and its caps. */
             grants: {
                 [key: string]: unknown;
             };
@@ -12194,8 +12235,8 @@ export interface components {
         };
         CiRevokeRequest: {
             issuer: string;
-            projectId?: string;
-            pipelineId?: string;
+            repositoryId?: string;
+            runId?: string;
             jobId?: string;
             mapping?: string;
         };
@@ -12257,12 +12298,91 @@ export interface components {
             /** @description Equals the `X-Request-Id` response header. */
             requestId: string;
         };
-        /** @description What an Owner of a project sees of an issuer (Q-CI-26). */
+        /** @description A claim path (R-CI-031): one member is a top-level claim, more members a path through nested objects; never split at dots. */
+        CiClaimPath: string[];
+        CiProfile: {
+            /** @description The kind of a named kind, the recipe's name of a recipe. */
+            id: string;
+            /** @enum {string} */
+            kind: "gitlab" | "github" | "bitbucket" | "generic";
+            title: string;
+            hosts: {
+                /** @description gitlab.com, self-managed, github.com, enterprise-cloud, ghe.com, enterprise-server, bitbucket.org, … */
+                id: string;
+                /** @description The issuer URL; `{<param>}` stands where the value goes. */
+                template: string;
+                /** @description host, slug, subdomain, workspace, organization, tenant; absent for a fixed URL. */
+                param?: string;
+                /** @description Public by construction: `publicIssuer: false` is refused (R-CI-001). */
+                public?: boolean;
+            }[];
+            /** @description The claim of each role; an absent role is one the system's token does not carry. */
+            roles: {
+                tenantId?: components["schemas"]["CiClaimPath"];
+                repositoryId?: components["schemas"]["CiClaimPath"];
+                repositoryPath?: components["schemas"]["CiClaimPath"];
+                ref?: components["schemas"]["CiClaimPath"];
+                refType?: components["schemas"]["CiClaimPath"];
+                protection?: components["schemas"]["CiClaimPath"];
+                environment?: components["schemas"]["CiClaimPath"];
+                runId?: components["schemas"]["CiClaimPath"];
+                jobId?: components["schemas"]["CiClaimPath"];
+                actorId?: components["schemas"]["CiClaimPath"];
+                actorLogin?: components["schemas"]["CiClaimPath"];
+                event?: components["schemas"]["CiClaimPath"];
+                workflow?: components["schemas"]["CiClaimPath"];
+                sha?: components["schemas"]["CiClaimPath"];
+                /** @description The claims a write pins where the token names no repository or branch (R-CI-032). */
+                identity?: components["schemas"]["CiClaimPath"][];
+                fork?: string[];
+                mutable?: string[];
+                extra?: string[];
+            };
+            pinClaims: string[];
+            requiredClaims: string[];
+            singleUseSubjectTokens: boolean;
+            publicIssuer: boolean;
+            toleratedAudiences: string[];
+            /**
+             * @description `full`: the ref claim writes `refs/heads/<branch>`.
+             * @enum {string}
+             */
+            refFormat: "bare" | "full";
+            /** @description The case of R-CI-032 of the profile's writes; null where the system confirms protection. */
+            unconfirmedProtection: string | null;
+            /**
+             * @description The snippet kind of R-CI-027; absent for a recipe.
+             * @enum {string}
+             */
+            snippet?: "gitlab-ci" | "github-actions" | "bitbucket-pipelines";
+            suggestions: {
+                claim: string;
+                help: string;
+            }[];
+            fixture: {
+                /** @description `recorded <date> on <system and version>` or `documented <url>` (Q-CI-88). */
+                source: string;
+                /** @description The claims of the token; the claim tester offers them as a sample. */
+                claims: {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        CiProfileList: {
+            items: components["schemas"]["CiProfile"][];
+        };
+        /** @description What an Owner of a project sees of an issuer (Q-CI-26), with what a mapping of it needs (R-CI-031). */
         CiIssuerChoice: {
             name: string;
             kind: string;
             issuer: string;
             publicIssuer: boolean;
+            recipe?: string | null;
+            pinClaims: string[];
+            protectionClaim?: string[] | null;
+            repositoryClaim?: string[] | null;
+            refClaim?: string[] | null;
+            environmentClaim?: string[] | null;
         };
         CiIssuerChoiceList: {
             items: components["schemas"]["CiIssuerChoice"][];
@@ -17928,21 +18048,24 @@ export interface components {
             state: components["schemas"]["SignatureBadgeState"];
             signatures: components["schemas"]["SignatureEntry"][];
         };
-        /** @description The verified claims of the CI job that uploaded, as the token's issuance recorded them (R-SIG-010); never an e-mail address. */
+        /** @description The normalised identity of the CI job that uploaded (R-CI-031), as the token's issuance recorded it (R-SIG-010); never an e-mail address. */
         SignatureOriginCI: {
             issuer?: string;
-            projectPath?: string;
-            projectId?: string;
-            namespacePath?: string;
-            pipelineId?: string;
+            /** @description The issuer's kind: gitlab, github, bitbucket or generic. */
+            kind?: string;
+            repositoryPath?: string;
+            repositoryId?: string;
+            tenantId?: string;
+            runId?: string;
             jobId?: string;
             ref?: string;
             refType?: string;
             refProtected?: boolean;
-            pipelineSource?: string;
+            event?: string;
             environment?: string;
             sha?: string;
-            userLogin?: string;
+            actorLogin?: string;
+            workflow?: string;
         };
         /**
          * @description Where the artifact came from (R-SIG-010, R-SIG-035): `uploaded` by a principal (`principalKind` `user`, `service_account`,
@@ -29098,6 +29221,63 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
+    testCiIssuer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CiIssuerInput"];
+            };
+        };
+        responses: {
+            /** @description The issuer answers; the keys it publishes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiKeyStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listCiProfiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The profiles, named kinds first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiProfileList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+        };
+    };
     getCiIssuer: {
         parameters: {
             query?: never;
@@ -29497,8 +29677,8 @@ export interface operations {
             path: {
                 /** @description The CI issuer name (`^[a-z0-9][a-z0-9._-]{1,63}$`), immutable. */
                 issuer: string;
-                /** @description The CI system of the snippet; `gitlab-ci` in this release. */
-                kind: "gitlab-ci";
+                /** @description The CI system of the snippet, offered only for an issuer of its kind: `gitlab-ci` (gitlab), `github-actions` (github), `bitbucket-pipelines` (bitbucket); another answers `422 kind_not_available` (R-CI-027). */
+                kind: "gitlab-ci" | "github-actions" | "bitbucket-pipelines";
             };
             cookie?: never;
         };
@@ -29528,13 +29708,13 @@ export interface operations {
             query?: {
                 /** @description The CI issuer name. */
                 issuer?: string;
-                /** @description The GitLab project ID. */
-                projectId?: string;
-                /** @description The project path at the time of the exchange. */
-                projectPath?: string;
-                /** @description The GitLab pipeline ID. */
-                pipelineId?: string;
-                /** @description The GitLab job ID. */
+                /** @description The repository ID of the normalised identity (R-CI-031): GitLab's project ID, GitHub's repository ID, Bitbucket's repository UUID. */
+                repositoryId?: string;
+                /** @description The repository path at the time of the exchange. */
+                repositoryPath?: string;
+                /** @description The run: GitLab's pipeline ID, GitHub's run ID, Bitbucket's pipeline run UUID. */
+                runId?: string;
+                /** @description The job ID. */
                 jobId?: string;
                 /** @description A mapping name that contributed. */
                 mapping?: string;
@@ -29988,8 +30168,8 @@ export interface operations {
                 projectKey: string;
                 /** @description The CI issuer name. */
                 issuer: string;
-                /** @description The CI system of the snippet; `gitlab-ci` in this release. */
-                kind: "gitlab-ci";
+                /** @description The CI system of the snippet, offered only for an issuer of its kind: `gitlab-ci` (gitlab), `github-actions` (github), `bitbucket-pipelines` (bitbucket); another answers `422 kind_not_available` (R-CI-027). */
+                kind: "gitlab-ci" | "github-actions" | "bitbucket-pipelines";
             };
             cookie?: never;
         };
@@ -35827,8 +36007,9 @@ export interface operations {
                      *             "at": "2026-11-21T09:12:44Z",
                      *             "ci": {
                      *               "issuer": "gitlab",
-                     *               "projectPath": "web/ui",
-                     *               "pipelineId": "8812",
+                     *               "kind": "gitlab",
+                     *               "repositoryPath": "web/ui",
+                     *               "runId": "8812",
                      *               "ref": "main",
                      *               "refProtected": true
                      *             }

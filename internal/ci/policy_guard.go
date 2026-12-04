@@ -65,7 +65,7 @@ func (PolicyGuard) CheckPolicyTx(ctx context.Context, tx meta.Tx, policyID, proj
 			}
 			issuers[m.IssuerID] = is
 		}
-		facts := claims.IssuerFacts{Kind: is.Kind, PublicIssuer: is.PublicIssuer, PinClaims: is.PinClaims, RequiredClaims: is.RequiredClaims, Project: m.Project}
+		facts := is.Facts(m.Project)
 		err := claims.WriteRuleViolation(facts, claims.SaveInput{Name: m.Name, Match: m.Match, Grants: m.Grants, Options: m.Options, PolicyActions: acts[i]})
 		var ce *claims.Error
 		switch {

@@ -199,7 +199,9 @@ func mergeIssuer(cur Issuer, after record) Issuer {
 	next.ExclusiveAudience, next.AllowMissingTyp, next.ClockSkewSeconds = after.ExclusiveAudience, after.AllowMissingTyp, after.ClockSkewSeconds
 	next.RequiredClaims, next.PublicIssuer, next.PinClaims = after.RequiredClaims, after.PublicIssuer, after.PinClaims
 	next.SingleUseSubjectTokens, next.MaxTTLSeconds = after.SingleUseSubjectTokens, after.MaxTTLSeconds
-	next.UseOutboundProxy, next.JobTokenFallback = after.UseOutboundProxy, after.JobTokenFallback
+	next.UseOutboundProxy = after.UseOutboundProxy
+	next.Recipe, next.ToleratedAudiences = after.Recipe, after.ToleratedAudiences
+	next.ProtectionClaim, next.RepositoryClaim, next.RefClaim, next.EnvironmentClaim = after.ProtectionClaim, after.RepositoryClaim, after.RefClaim, after.EnvironmentClaim
 	return next
 }
 
@@ -214,14 +216,23 @@ func (w ciReplayWriter) validIssuer(next Issuer) bool {
 		return s
 	}
 	flag := func(v bool) *bool { return &v }
-	skew, fallback := next.ClockSkewSeconds, next.JobTokenFallback
+	// A role claim the record names none of is an empty reference, so the recipe's does not fill in (R-CI-031).
+	role := func(r claims.ClaimRef) claims.ClaimRef {
+		if r == nil && next.Kind == KindGeneric {
+			return claims.ClaimRef{}
+		}
+		return r
+	}
+	skew := next.ClockSkewSeconds
 	_, fields := buildIssuer(IssuerInput{
 		Name: next.Name, Kind: next.Kind, Issuer: next.Issuer, Description: next.Description, Enabled: flag(next.Enabled),
 		DiscoveryURL: next.DiscoveryURL, JWKSURI: next.JWKSURI, AllowedAudiences: list(next.AllowedAudiences),
 		ExclusiveAudience: flag(next.ExclusiveAudience), AllowedAlgorithms: list(next.AllowedAlgorithms), AllowedTyp: list(next.AllowedTyp),
 		AllowMissingTyp: flag(next.AllowMissingTyp), ClockSkewSeconds: &skew, RequiredClaims: list(next.RequiredClaims),
 		PublicIssuer: flag(next.PublicIssuer), PinClaims: list(next.PinClaims), SingleUseSubjectTokens: flag(next.SingleUseSubjectTokens),
-		MaxTTLSeconds: next.MaxTTLSeconds, CABundleRef: next.CABundleRef, UseOutboundProxy: flag(next.UseOutboundProxy), JobTokenFallback: &fallback,
+		MaxTTLSeconds: next.MaxTTLSeconds, CABundleRef: next.CABundleRef, UseOutboundProxy: flag(next.UseOutboundProxy),
+		Recipe: next.Recipe, ProtectionClaim: role(next.ProtectionClaim), RepositoryClaim: role(next.RepositoryClaim),
+		RefClaim: role(next.RefClaim), EnvironmentClaim: role(next.EnvironmentClaim), ToleratedAudiences: list(next.ToleratedAudiences),
 	}, w.issuers.limits())
 	return len(fields) == 0
 }
@@ -262,7 +273,12 @@ func (issuerNarrower) Narrows(current, after issuerJournalState) bool {
 	// None: must be equal.
 	case c.Enabled != a.Enabled, !equalPtr(c.DiscoveryURL, a.DiscoveryURL), !equalPtr(c.JWKSURI, a.JWKSURI),
 		!equalPtr(c.CABundleRef, a.CABundleRef), c.UseOutboundProxy != a.UseOutboundProxy, c.PublicIssuer != a.PublicIssuer,
-		!sameSet(c.PinClaims, a.PinClaims):
+		!sameSet(c.PinClaims, a.PinClaims), c.Recipe != a.Recipe, !slices.Equal(c.ProtectionClaim, a.ProtectionClaim),
+		!slices.Equal(c.RepositoryClaim, a.RepositoryClaim), !slices.Equal(c.RefClaim, a.RefClaim),
+		!slices.Equal(c.EnvironmentClaim, a.EnvironmentClaim):
+		return false
+	// after tolerates no audience current does not.
+	case !subset(a.ToleratedAudiences, c.ToleratedAudiences):
 		return false
 	// after is a non-empty subset.
 	case !narrowedSet(c.AllowedAudiences, a.AllowedAudiences), !narrowedSet(c.AllowedAlgorithms, a.AllowedAlgorithms),
@@ -273,7 +289,7 @@ func (issuerNarrower) Narrows(current, after issuerJournalState) bool {
 		return false
 	// after is true; after is false.
 	case c.ExclusiveAudience && !a.ExclusiveAudience, c.SingleUseSubjectTokens && !a.SingleUseSubjectTokens,
-		!c.AllowMissingTyp && a.AllowMissingTyp, !c.JobTokenFallback.Enabled && a.JobTokenFallback.Enabled:
+		!c.AllowMissingTyp && a.AllowMissingTyp:
 		return false
 	// after is not larger, and not below zero: a negative skew moves the restore cut-off of R-CI-018 before restored_at.
 	case a.ClockSkewSeconds > c.ClockSkewSeconds, a.ClockSkewSeconds < 0, !ttlNotLarger(c.MaxTTLSeconds, a.MaxTTLSeconds):
@@ -386,10 +402,10 @@ func (w ciReplayWriter) updateMapping(ctx context.Context, tx meta.Tx, qs *q.Que
 // writeMapping sets the grants, the lifetime bound and the options of the mapping to the journaled after-state, as a
 // PUT does: the policies' principal lists in step (a pure removal only removes entries), the grants of the tokens
 // already issued ended as a narrowing ends them (endGrants, R-CI-017), the issuer's mappings_version, the change
-// areas. Priority, enabled, subject kinds, condition, name and description stay.
+// areas. Priority, enabled, condition, name and description stay.
 func (w ciReplayWriter) writeMapping(ctx context.Context, tx meta.Tx, qs *q.Queries, m Mapping, after mappingRecord, rg resolvedGrants) error {
 	rows, err := qs.CiMappingUpdate(ctx, q.CiMappingUpdateParams{
-		ID: m.ID, Priority: int32(m.Priority), Enabled: m.Enabled, SubjectKinds: m.SubjectKinds, //nolint:gosec // a stored priority, 1 to 1000000
+		ID: m.ID, Priority: int32(m.Priority), Enabled: m.Enabled, //nolint:gosec // a stored priority, 1 to 1000000
 		Match: conditionJSON(m.Match), Grants: storedGrants(after.Grants, rg.groupIDs), MaxTtlSecs: derefInt(after.MaxTTLSeconds),
 		Options: optionsJSON(after.Options), Description: m.Description,
 	})
@@ -417,7 +433,7 @@ var errMappingVanished = errors.New("ci: the mapping vanished under its issuer's
 func (w ciReplayWriter) validMapping(ctx context.Context, qs *q.Queries, m Mapping, after mappingRecord) (bool, resolvedGrants, error) {
 	enabled, opts := m.Enabled, after.Options
 	in := MappingInput{
-		Name: m.Name, Description: m.Description, Priority: m.Priority, Enabled: &enabled, SubjectKinds: m.SubjectKinds,
+		Name: m.Name, Description: m.Description, Priority: m.Priority, Enabled: &enabled,
 		Match: m.Match, Grants: after.Grants, MaxTTLSeconds: after.MaxTTLSeconds, Options: &opts,
 	}
 	if len(w.mappings.shapeFields(in)) > 0 {
@@ -501,7 +517,7 @@ func (w ciReplayWriter) disableOne(ctx context.Context, tx meta.Tx, qs *q.Querie
 		return err
 	}
 	rows, err := qs.CiMappingUpdate(ctx, q.CiMappingUpdateParams{
-		ID: m.ID, Priority: int32(m.Priority), Enabled: false, SubjectKinds: m.SubjectKinds, //nolint:gosec // a stored priority, 1 to 1000000
+		ID: m.ID, Priority: int32(m.Priority), Enabled: false, //nolint:gosec // a stored priority, 1 to 1000000
 		Match: conditionJSON(m.Match), Grants: storedGrants(m.Grants, m.GroupIDs), MaxTtlSecs: derefInt(m.MaxTTLSeconds),
 		Options: optionsJSON(m.Options), Description: m.Description,
 	})
@@ -532,7 +548,7 @@ func readMappingState(raw json.RawMessage) mappingJournalState {
 }
 
 // mappingNarrower is the comparator narrows(current, after) of R-CI-020 for a mapping: grants a pure removal, the
-// lifetime bound not larger, the options in the restricting direction; enabled, priority, subject kinds and the
+// lifetime bound not larger, the options in the restricting direction; enabled, priority and the
 // condition equal, because each decides which mapping is a tier's first match; the identifying fields (id, name, CI
 // issuer, tier) equal; description and the record's version ignored.
 type mappingNarrower struct{}
@@ -548,7 +564,7 @@ func (mappingNarrower) Narrows(current, after mappingJournalState) bool {
 	switch {
 	case c.ID != a.ID, c.Name != a.Name, c.Issuer != a.Issuer, c.Tier != a.Tier, c.Project != a.Project:
 		return false
-	case c.Enabled != a.Enabled, c.Priority != a.Priority, !sameSet(c.SubjectKinds, a.SubjectKinds), !sameNode(c.Match, a.Match):
+	case c.Enabled != a.Enabled, c.Priority != a.Priority, !sameNode(c.Match, a.Match):
 		return false
 	case !ttlNotLarger(c.MaxTTLSeconds, a.MaxTTLSeconds), !optionsNarrow(c.Options, a.Options):
 		return false

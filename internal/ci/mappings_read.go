@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -51,6 +52,9 @@ func readMappings(ctx context.Context, qs *q.Queries, rows []q.CiMappingListRow)
 	for i := range out {
 		var names []string
 		for _, b := range byPrincipal[out[i].PrincipalID] {
+			for _, a := range b.Actions {
+				out[i].policyActions = append(out[i].policyActions, claims.Action(a))
+			}
 			// A project's mapping shows the project's own policies only: it manages no other (Q-CI-26).
 			if out[i].Project == "" {
 				names = append(names, b.Policy)
@@ -62,6 +66,42 @@ func readMappings(ctx context.Context, qs *q.Queries, rows []q.CiMappingListRow)
 		out[i].Grants.Policies = names
 	}
 	return out, fillGroupNames(ctx, qs, out)
+}
+
+// fillUnconfirmed sets the note of R-CI-032 on mappings read for the management API: the case of the mapping's issuer
+// when the mapping writes inline, through its policies or through its groups. It reads the issuers once each and the
+// groups' actions only of a mapping on an issuer without a protection claim that lists groups.
+func fillUnconfirmed(ctx context.Context, qs *q.Queries, ms []Mapping) error {
+	issuers := map[string]Issuer{}
+	for i := range ms {
+		is, ok := issuers[ms[i].IssuerID]
+		if !ok {
+			found, exists, err := loadByID(ctx, qs, ms[i].IssuerID)
+			if err != nil {
+				return err
+			}
+			if !exists {
+				continue
+			}
+			is, issuers[ms[i].IssuerID] = found, found
+		}
+		facts := is.Facts(ms[i].Project)
+		if facts.Roles.Unconfirmed() == claims.Confirmed {
+			continue
+		}
+		actions := ms[i].policyActions
+		if len(ms[i].GroupIDs) > 0 {
+			acts, err := qs.CiGroupActions(ctx, ms[i].GroupIDs)
+			if err != nil {
+				return err
+			}
+			for _, a := range acts {
+				actions = append(actions, claims.Action(a))
+			}
+		}
+		ms[i].Unconfirmed = claims.Unconfirmed(facts, claims.SaveInput{Match: ms[i].Match, Grants: ms[i].Grants, PolicyActions: actions})
+	}
+	return nil
 }
 
 // fillGroupNames sets Grants.Groups to the names of the groups of GroupIDs that exist and drops the others from
@@ -98,7 +138,6 @@ func listRows[R ~struct {
 	ID, IssuerID, Issuer, PrincipalID, Tier, ProjectID, DelegationID, Name string
 	Priority                                                               int32
 	Enabled                                                                bool
-	SubjectKinds                                                           []string
 	Match, Grants                                                          json.RawMessage
 	MaxTtlSecs                                                             int64
 	Options                                                                json.RawMessage
@@ -139,8 +178,10 @@ func (s *MappingService) List(ctx context.Context, issuer string) ([]Mapping, er
 		if err != nil {
 			return err
 		}
-		out, err = readMappings(ctx, qs, listRows(rows))
-		return err
+		if out, err = readMappings(ctx, qs, listRows(rows)); err != nil {
+			return err
+		}
+		return fillUnconfirmed(ctx, qs, out)
 	})
 	return out, err
 }
@@ -171,6 +212,9 @@ func (s *MappingService) get(ctx context.Context, issuer, tier, name string) (Ma
 		if err != nil {
 			return err
 		}
+		if err := fillUnconfirmed(ctx, qs, ms); err != nil {
+			return err
+		}
 		out = ms[0]
 		return nil
 	})
@@ -192,8 +236,10 @@ func (s *MappingService) ListIn(ctx context.Context, project string) ([]Mapping,
 		if err != nil {
 			return err
 		}
-		out, err = readMappings(ctx, qs, listRows(rows))
-		return err
+		if out, err = readMappings(ctx, qs, listRows(rows)); err != nil {
+			return err
+		}
+		return fillUnconfirmed(ctx, qs, out)
 	})
 	return out, err
 }

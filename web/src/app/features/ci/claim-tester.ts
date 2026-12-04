@@ -1,11 +1,12 @@
 import { Component, DestroyRef, LOCALE_ID, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { CiApi, CiEvaluateResult, CiIssuerChoice, CiLeafResult, CiMapping } from '../../api/ci-api';
+import { CiApi, CiEvaluateResult, CiIssuerChoice, CiLeafResult, CiMapping, CiProfile } from '../../api/ci-api';
 import { ApiError } from '../../api/problem';
 import { formatDuration } from '../../shared/access/duration';
 import { SelectField, SelectOption } from '../../shared/access/fields';
 import { asApiError } from '../../shared/paged-resource';
 import { CiWarnings, ciRoutes } from './ci-common';
-import { claimsSatisfying, newId, parseClaimsInput, sampleClaims, summarizeGrants, tierLabel } from './ci-model';
+import { claimsSatisfying, newId, parseClaimsInput, summarizeGrants, tierLabel } from './ci-model';
+import { IssuerProfileInput, profileOf, sampleClaimsOf } from './ci-profiles';
 import { ErrorNotice } from '../../shared/error-notice';
 import { TechnicalDetails } from '../../shared/technical-details';
 import { PageHeader } from '../../shared/ui/page-header';
@@ -152,7 +153,7 @@ export function ciFailureText(failure: string): string {
       }
       <div class="row-actions">
         <button class="btn btn-confirm" type="button" [disabled]="busy()" [quaderBusy]="busy()" (click)="evaluate()" i18n="@@ci.test.evaluate">Evaluate</button>
-        <button class="btn btn-default" type="button" (click)="insertSample()" i18n="@@ci.test.sample">Insert sample GitLab claims</button>
+        <button class="btn btn-default" type="button" (click)="insertSample()" i18n="@@ci.test.sample-claims">Insert sample claims</button>
       </div>
     </section>
 
@@ -387,6 +388,9 @@ export class ClaimTester {
   private choices: readonly CiIssuerChoice[] = [];
   private issuerUrl = '';
   private audience = '';
+  /** The CI system of the chosen issuer, whose token the sample is (R-CI-031). */
+  private issuerProfile: IssuerProfileInput | null = null;
+  private profiles: readonly CiProfile[] = [];
 
   /** Which view edits the claims; the JSON text is the one source and the form view writes into it on every change. */
   protected readonly view = signal<'json' | 'form'>('json');
@@ -438,6 +442,7 @@ export class ClaimTester {
   protected async prepare(): Promise<void> {
     const project = this.project();
     try {
+      this.profiles = await this.api.profiles().catch(() => []);
       if (project) {
         try {
           this.choices = await this.api.projectIssuers(project);
@@ -450,10 +455,12 @@ export class ClaimTester {
         ]);
         const chosen = this.choices.find((c) => c.name === this.issuerName());
         this.issuerUrl = chosen?.issuer ?? '';
+        this.issuerProfile = chosen ?? null;
         this.audience = document.location.origin;
       } else if (this.issuer()) {
         const i = (await this.api.getIssuer(this.issuer()!)).value;
         this.issuerUrl = i.issuer;
+        this.issuerProfile = i;
         this.audience = i.allowedAudiences[0] ?? '';
       }
       if (this.mapping() && this.issuerName() && this.text() === '') {
@@ -469,7 +476,9 @@ export class ClaimTester {
   }
 
   private sample(): Record<string, unknown> {
-    return sampleClaims(this.issuerUrl, this.audience, Math.floor(Date.now() / 1000));
+    const now = Math.floor(Date.now() / 1000);
+    const p = this.issuerProfile ? profileOf(this.profiles, this.issuerProfile.kind, this.issuerProfile.recipe) : null;
+    return sampleClaimsOf(p, this.issuerUrl, this.audience, now) ?? { iss: this.issuerUrl, aud: this.audience, iat: now, nbf: now, exp: now + 300 };
   }
 
   protected insertSample(): void {
@@ -568,7 +577,7 @@ export class ClaimTester {
     this.result.set(null);
     try {
       // The request holds the claims and nothing else: not the token, not its signature.
-      this.result.set(await this.api.evaluate(this.issuerName(), { subjectKind: 'id_token', claims: parsed.claims }, this.project()));
+      this.result.set(await this.api.evaluate(this.issuerName(), { claims: parsed.claims }, this.project()));
     } catch (e) {
       this.error.set(asApiError(e));
     } finally {

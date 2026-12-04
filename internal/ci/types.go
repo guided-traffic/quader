@@ -6,6 +6,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/ci/claims"
+	"github.com/guided-traffic/quader/internal/ci/profile"
 	"github.com/guided-traffic/quader/internal/ci/reason"
 	"github.com/guided-traffic/quader/internal/ci/subject"
 )
@@ -13,12 +14,12 @@ import (
 // Reason is a reason name of the exchange or a management `code` (internal/ci/reason).
 type Reason = reason.Reason
 
-// Kinds of CI issuer (R-CI-001). github and generic are P1 (R-CI-025, R-CI-026): a create with them
-// answers 422 kind_not_available.
+// Kinds of CI issuer (R-CI-001, R-CI-031): the named kinds and generic, whose recipe names the CI system.
 const (
-	KindGitLab  = "gitlab"
-	KindGitHub  = "github"
-	KindGeneric = "generic"
+	KindGitLab    = profile.KindGitLab
+	KindGitHub    = profile.KindGitHub
+	KindBitbucket = profile.KindBitbucket
+	KindGeneric   = profile.KindGeneric
 )
 
 // Sources of a CI issuer (R-CI-001, Q-CI-16).
@@ -35,19 +36,6 @@ const TierSystem = "system"
 // another project's.
 func ProjectTier(key string) string { return "project:" + key }
 
-// The subject kinds of a mapping (R-CI-009); job_token is P2 (R-CI-022).
-const (
-	SubjectIDToken  = "id_token"
-	SubjectJobToken = "job_token"
-)
-
-// JobTokenFallback is the job_token_fallback setting of an issuer (R-CI-022, P2). The MVP stores it
-// and refuses enabled: true with 422 job_token_fallback_not_available, so the column keeps room for
-// the fallback without a migration.
-type JobTokenFallback struct {
-	Enabled bool `json:"enabled"`
-}
-
 // Issuer is a CI issuer as the API and the services read it (R-CI-001, R-CI-002). Durations are
 // integer seconds on the wire (ClockSkewSeconds, MaxTTLSeconds); the store keeps intervals.
 type Issuer struct {
@@ -63,20 +51,30 @@ type Issuer struct {
 	DiscoveryURL *string
 	JWKSURI      *string
 
-	AllowedAudiences         []string
-	ExclusiveAudience        bool
-	AllowedAlgorithms        []string
-	AllowedTyp               []string
-	AllowMissingTyp          bool
-	ClockSkewSeconds         int
-	RequiredClaims           []string
-	PublicIssuer             bool
-	PinClaims                []string
-	SingleUseSubjectTokens   bool
-	MaxTTLSeconds            *int64
-	CABundleRef              *string
-	UseOutboundProxy         bool
-	JobTokenFallback         JobTokenFallback
+	AllowedAudiences       []string
+	ExclusiveAudience      bool
+	AllowedAlgorithms      []string
+	AllowedTyp             []string
+	AllowMissingTyp        bool
+	ClockSkewSeconds       int
+	RequiredClaims         []string
+	PublicIssuer           bool
+	PinClaims              []string
+	SingleUseSubjectTokens bool
+	MaxTTLSeconds          *int64
+	CABundleRef            *string
+	UseOutboundProxy       bool
+	// Recipe is the recipe a generic issuer was made from (R-CI-034), "" for a named kind and for a generic issuer
+	// made without one.
+	Recipe string
+	// ProtectionClaim, RepositoryClaim, RefClaim and EnvironmentClaim are the role claims a generic issuer names
+	// (R-CI-031); a named kind's profile fixes them and they are nil there.
+	ProtectionClaim  claims.ClaimRef
+	RepositoryClaim  claims.ClaimRef
+	RefClaim         claims.ClaimRef
+	EnvironmentClaim claims.ClaimRef
+	// ToleratedAudiences are globs of audiences that may stand beside Quader's own in aud (R-CI-031).
+	ToleratedAudiences       []string
 	Source                   string
 	RemovedFromConfiguration bool
 
@@ -98,6 +96,22 @@ func (i Issuer) Settings() subject.Settings {
 		Issuer: i.Issuer, AllowedAudiences: i.AllowedAudiences, ExclusiveAudience: i.ExclusiveAudience,
 		AllowedAlgorithms: i.AllowedAlgorithms, AllowedTyp: i.AllowedTyp, AllowMissingTyp: i.AllowMissingTyp,
 		ClockSkew: time.Duration(i.ClockSkewSeconds) * time.Second, RequiredClaims: i.RequiredClaims,
+		ToleratedAudiences: i.ToleratedAudiences,
+	}
+}
+
+// Profile is the profile the issuer evaluates with (R-CI-031): its named kind's, or its recipe's with the role claims
+// it names.
+func (i Issuer) Profile() profile.Profile {
+	return profile.Of(i.Kind, i.Recipe, i.ProtectionClaim, i.RepositoryClaim, i.RefClaim, i.EnvironmentClaim)
+}
+
+// Facts are the settings the save-time rules of a mapping read (R-CI-005, R-CI-010, R-CI-011, R-CI-032); project is
+// the key of the mapping's project, "" for the system tier.
+func (i Issuer) Facts(project string) claims.IssuerFacts {
+	return claims.IssuerFacts{
+		Kind: i.Kind, Roles: i.Profile().Roles, PublicIssuer: i.PublicIssuer, PinClaims: i.PinClaims, RequiredClaims: i.RequiredClaims,
+		Project: project,
 	}
 }
 
@@ -128,7 +142,14 @@ type IssuerInput struct {
 	MaxTTLSeconds          *int64
 	CABundleRef            *string
 	UseOutboundProxy       *bool
-	JobTokenFallback       *JobTokenFallback
+	// Recipe names the recipe of a generic issuer (R-CI-034); its values fill what the input leaves out.
+	Recipe string
+	// The role claims of a generic issuer (R-CI-031): nil takes the recipe's, an empty reference names none.
+	ProtectionClaim    claims.ClaimRef
+	RepositoryClaim    claims.ClaimRef
+	RefClaim           claims.ClaimRef
+	EnvironmentClaim   claims.ClaimRef
+	ToleratedAudiences []string
 }
 
 // DeclaredIssuer is an issuer of ci.issuers in the system configuration (R-CI-001, Q-CI-16): the
@@ -189,13 +210,12 @@ type Mapping struct {
 	Name string
 	Tier string
 	// Project is the project key of a project-tier mapping and ProjectID its ID, "" otherwise.
-	Project      string
-	ProjectID    string
-	Priority     int
-	Enabled      bool
-	SubjectKinds []string
-	Match        claims.Node
-	Grants       claims.Spec
+	Project   string
+	ProjectID string
+	Priority  int
+	Enabled   bool
+	Match     claims.Node
+	Grants    claims.Spec
 	// GroupIDs are the principal IDs of the groups of Grants.Groups, in the same order; the token's bundle
 	// carries them (R-AUTHZ-002: a group created again under a listed name is another principal).
 	GroupIDs      []string
@@ -209,6 +229,11 @@ type Mapping struct {
 	CreatedBy    string
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+	// Unconfirmed is the note of R-CI-032: the case of an issuer without a protection claim when the mapping writes,
+	// claims.Confirmed otherwise. Derived on every read of the management API, never stored.
+	Unconfirmed claims.UnconfirmedCase
+	// policyActions are the actions the policies that list the mapping give it, read with the bindings.
+	policyActions []claims.Action
 }
 
 // PrincipalName is the name of the mapping's principal: "<issuer>/<name>" for a mapping of the system
@@ -230,19 +255,18 @@ func (m Mapping) ShortName() string {
 type MappingOptions = claims.Options
 
 // MappingInput is the request body of POST and PUT of a mapping (R-CI-019). A nil optional field
-// takes its default (enabled true, subjectKinds ["id_token"], options deny and false); the name of a
+// takes its default (enabled true, options deny and false); the name of a
 // PUT must equal the stored one.
 type MappingInput struct {
 	// Issuer names the issuer of a project mapping's create (Q-CI-26); the issuer routes carry it in the
 	// path and leave it empty.
-	Issuer       string
-	Name         string
-	Description  string
-	Priority     int
-	Enabled      *bool
-	SubjectKinds []string
-	Match        claims.Node
-	Grants       claims.Spec
+	Issuer      string
+	Name        string
+	Description string
+	Priority    int
+	Enabled     *bool
+	Match       claims.Node
+	Grants      claims.Spec
 	// GroupIDs are the principal IDs of the groups of Grants.Groups, in the same order; the token's bundle
 	// carries them (R-AUTHZ-002: a group created again under a listed name is another principal).
 	GroupIDs      []string
@@ -262,6 +286,10 @@ type IssuerChoice struct {
 	Kind         string
 	Issuer       string
 	PublicIssuer bool
+	// Recipe, PinClaims and the role claims are what a mapping of the issuer needs (R-CI-031).
+	Recipe                                                       string
+	PinClaims                                                    []string
+	ProtectionClaim, RepositoryClaim, RefClaim, EnvironmentClaim claims.ClaimRef
 }
 
 // MappingSet is the mapping set of one issuer as a replica evaluates it: the enabled and the

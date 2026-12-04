@@ -89,11 +89,13 @@ func (q *Queries) CiIssuanceDeployed(ctx context.Context, arg CiIssuanceDeployed
 
 const ciIssuanceGet = `-- name: CiIssuanceGet :many
 SELECT s.token_id::text AS token_id, i.name AS issuer, s.issuer_id::text AS issuer_id, s.mapping_ids::text[] AS mapping_ids,
-       s.mapping_names, s.subject_kind, COALESCE(s.jti, '')::text AS jti, s.project_id, COALESCE(s.project_path, '')::text AS project_path,
-       COALESCE(s.namespace_id, '')::text AS namespace_id, COALESCE(s.pipeline_id, '')::text AS pipeline_id, s.job_id,
+       s.mapping_names, COALESCE(s.jti, '')::text AS jti, COALESCE(s.repository_id, '')::text AS repository_id,
+       COALESCE(s.repository_path, '')::text AS repository_path, COALESCE(s.tenant_id, '')::text AS tenant_id,
+       COALESCE(s.run_id, '')::text AS run_id, COALESCE(s.job_id, '')::text AS job_id,
        COALESCE(s.ref, '')::text AS ref, COALESCE(s.ref_type, '')::text AS ref_type, COALESCE(s.ref_protected::text, '')::text AS ref_protected,
-       COALESCE(s.pipeline_source, '')::text AS pipeline_source, COALESCE(s.environment, '')::text AS environment,
-       COALESCE(s.sha, '')::text AS sha, COALESCE(s.user_id, '')::text AS user_id, COALESCE(s.user_login, '')::text AS user_login,
+       COALESCE(s.event, '')::text AS event, COALESCE(s.environment, '')::text AS environment,
+       COALESCE(s.sha, '')::text AS sha, COALESCE(s.actor_id, '')::text AS actor_id, COALESCE(s.actor_login, '')::text AS actor_login,
+       COALESCE(s.workflow, '')::text AS workflow,
        s.claims, s.grants, COALESCE(s.requested_scope, '')::text AS requested_scope, s.granted_scope, s.cross_project,
        (extract(epoch FROM s.issued_at) * 1000000)::bigint AS issued_us, (extract(epoch FROM s.expires_at) * 1000000)::bigint AS expires_us,
        COALESCE(host(s.client_ip), '')::text AS client_ip, COALESCE(s.user_agent, '')::text AS user_agent,
@@ -114,21 +116,21 @@ type CiIssuanceGetRow struct {
 	IssuerID       string
 	MappingIds     []string
 	MappingNames   []string
-	SubjectKind    string
 	Jti            string
-	ProjectID      string
-	ProjectPath    string
-	NamespaceID    string
-	PipelineID     string
+	RepositoryID   string
+	RepositoryPath string
+	TenantID       string
+	RunID          string
 	JobID          string
 	Ref            string
 	RefType        string
 	RefProtected   string
-	PipelineSource string
+	Event          string
 	Environment    string
 	Sha            string
-	UserID         string
-	UserLogin      string
+	ActorID        string
+	ActorLogin     string
+	Workflow       string
 	Claims         json.RawMessage
 	Grants         json.RawMessage
 	RequestedScope string
@@ -158,21 +160,21 @@ func (q *Queries) CiIssuanceGet(ctx context.Context, tokenID string) ([]CiIssuan
 			&i.IssuerID,
 			&i.MappingIds,
 			&i.MappingNames,
-			&i.SubjectKind,
 			&i.Jti,
-			&i.ProjectID,
-			&i.ProjectPath,
-			&i.NamespaceID,
-			&i.PipelineID,
+			&i.RepositoryID,
+			&i.RepositoryPath,
+			&i.TenantID,
+			&i.RunID,
 			&i.JobID,
 			&i.Ref,
 			&i.RefType,
 			&i.RefProtected,
-			&i.PipelineSource,
+			&i.Event,
 			&i.Environment,
 			&i.Sha,
-			&i.UserID,
-			&i.UserLogin,
+			&i.ActorID,
+			&i.ActorLogin,
+			&i.Workflow,
 			&i.Claims,
 			&i.Grants,
 			&i.RequestedScope,
@@ -198,11 +200,13 @@ func (q *Queries) CiIssuanceGet(ctx context.Context, tokenID string) ([]CiIssuan
 const ciIssuanceList = `-- name: CiIssuanceList :many
 
 SELECT s.token_id::text AS token_id, i.name AS issuer, s.issuer_id::text AS issuer_id, s.mapping_ids::text[] AS mapping_ids,
-       s.mapping_names, s.subject_kind, COALESCE(s.jti, '')::text AS jti, s.project_id, COALESCE(s.project_path, '')::text AS project_path,
-       COALESCE(s.namespace_id, '')::text AS namespace_id, COALESCE(s.pipeline_id, '')::text AS pipeline_id, s.job_id,
+       s.mapping_names, COALESCE(s.jti, '')::text AS jti, COALESCE(s.repository_id, '')::text AS repository_id,
+       COALESCE(s.repository_path, '')::text AS repository_path, COALESCE(s.tenant_id, '')::text AS tenant_id,
+       COALESCE(s.run_id, '')::text AS run_id, COALESCE(s.job_id, '')::text AS job_id,
        COALESCE(s.ref, '')::text AS ref, COALESCE(s.ref_type, '')::text AS ref_type, COALESCE(s.ref_protected::text, '')::text AS ref_protected,
-       COALESCE(s.pipeline_source, '')::text AS pipeline_source, COALESCE(s.environment, '')::text AS environment,
-       COALESCE(s.sha, '')::text AS sha, COALESCE(s.user_id, '')::text AS user_id, COALESCE(s.user_login, '')::text AS user_login,
+       COALESCE(s.event, '')::text AS event, COALESCE(s.environment, '')::text AS environment,
+       COALESCE(s.sha, '')::text AS sha, COALESCE(s.actor_id, '')::text AS actor_id, COALESCE(s.actor_login, '')::text AS actor_login,
+       COALESCE(s.workflow, '')::text AS workflow,
        s.claims, s.grants, COALESCE(s.requested_scope, '')::text AS requested_scope, s.granted_scope, s.cross_project,
        (extract(epoch FROM s.issued_at) * 1000000)::bigint AS issued_us, (extract(epoch FROM s.expires_at) * 1000000)::bigint AS expires_us,
        COALESCE(host(s.client_ip), '')::text AS client_ip, COALESCE(s.user_agent, '')::text AS user_agent,
@@ -215,9 +219,9 @@ SELECT s.token_id::text AS token_id, i.name AS issuer, s.issuer_id::text AS issu
                                   WHEN s.expires_at <= now() THEN 'expired'
                                   ELSE 'active' END AS state) st
  WHERE ($1::text = '' OR s.issuer_id = (SELECT x.id FROM ci_issuers x WHERE x.name = $1::text))
-   AND ($2::text = '' OR s.project_id = $2::text)
-   AND ($3::text = '' OR s.project_path = $3::text)
-   AND ($4::text = '' OR s.pipeline_id = $4::text)
+   AND ($2::text = '' OR s.repository_id = $2::text)
+   AND ($3::text = '' OR s.repository_path = $3::text)
+   AND ($4::text = '' OR s.run_id = $4::text)
    AND ($5::text = '' OR s.job_id = $5::text)
    AND ($6::text = '' OR $6::text = ANY(s.mapping_names))
    AND ($7::text = ''
@@ -231,18 +235,18 @@ SELECT s.token_id::text AS token_id, i.name AS issuer, s.issuer_id::text AS issu
 `
 
 type CiIssuanceListParams struct {
-	Issuer      string
-	ProjectID   string
-	ProjectPath string
-	PipelineID  string
-	JobID       string
-	Mapping     string
-	Active      string
-	FromUs      int64
-	ToUs        int64
-	AfterUs     int64
-	AfterID     string
-	MaxRows     int32
+	Issuer         string
+	RepositoryID   string
+	RepositoryPath string
+	RunID          string
+	JobID          string
+	Mapping        string
+	Active         string
+	FromUs         int64
+	ToUs           int64
+	AfterUs        int64
+	AfterID        string
+	MaxRows        int32
 }
 
 type CiIssuanceListRow struct {
@@ -251,21 +255,21 @@ type CiIssuanceListRow struct {
 	IssuerID       string
 	MappingIds     []string
 	MappingNames   []string
-	SubjectKind    string
 	Jti            string
-	ProjectID      string
-	ProjectPath    string
-	NamespaceID    string
-	PipelineID     string
+	RepositoryID   string
+	RepositoryPath string
+	TenantID       string
+	RunID          string
 	JobID          string
 	Ref            string
 	RefType        string
 	RefProtected   string
-	PipelineSource string
+	Event          string
 	Environment    string
 	Sha            string
-	UserID         string
-	UserLogin      string
+	ActorID        string
+	ActorLogin     string
+	Workflow       string
 	Claims         json.RawMessage
 	Grants         json.RawMessage
 	RequestedScope string
@@ -296,9 +300,9 @@ type CiIssuanceListRow struct {
 func (q *Queries) CiIssuanceList(ctx context.Context, arg CiIssuanceListParams) ([]CiIssuanceListRow, error) {
 	rows, err := q.db.Query(ctx, ciIssuanceList,
 		arg.Issuer,
-		arg.ProjectID,
-		arg.ProjectPath,
-		arg.PipelineID,
+		arg.RepositoryID,
+		arg.RepositoryPath,
+		arg.RunID,
 		arg.JobID,
 		arg.Mapping,
 		arg.Active,
@@ -321,21 +325,21 @@ func (q *Queries) CiIssuanceList(ctx context.Context, arg CiIssuanceListParams) 
 			&i.IssuerID,
 			&i.MappingIds,
 			&i.MappingNames,
-			&i.SubjectKind,
 			&i.Jti,
-			&i.ProjectID,
-			&i.ProjectPath,
-			&i.NamespaceID,
-			&i.PipelineID,
+			&i.RepositoryID,
+			&i.RepositoryPath,
+			&i.TenantID,
+			&i.RunID,
 			&i.JobID,
 			&i.Ref,
 			&i.RefType,
 			&i.RefProtected,
-			&i.PipelineSource,
+			&i.Event,
 			&i.Environment,
 			&i.Sha,
-			&i.UserID,
-			&i.UserLogin,
+			&i.ActorID,
+			&i.ActorLogin,
+			&i.Workflow,
 			&i.Claims,
 			&i.Grants,
 			&i.RequestedScope,
@@ -360,11 +364,13 @@ func (q *Queries) CiIssuanceList(ctx context.Context, arg CiIssuanceListParams) 
 
 const ciIssuanceListForProject = `-- name: CiIssuanceListForProject :many
 SELECT s.token_id::text AS token_id, i.name AS issuer, s.issuer_id::text AS issuer_id, s.mapping_ids::text[] AS mapping_ids,
-       s.mapping_names, s.subject_kind, COALESCE(s.jti, '')::text AS jti, s.project_id, COALESCE(s.project_path, '')::text AS project_path,
-       COALESCE(s.namespace_id, '')::text AS namespace_id, COALESCE(s.pipeline_id, '')::text AS pipeline_id, s.job_id,
+       s.mapping_names, COALESCE(s.jti, '')::text AS jti, COALESCE(s.repository_id, '')::text AS repository_id,
+       COALESCE(s.repository_path, '')::text AS repository_path, COALESCE(s.tenant_id, '')::text AS tenant_id,
+       COALESCE(s.run_id, '')::text AS run_id, COALESCE(s.job_id, '')::text AS job_id,
        COALESCE(s.ref, '')::text AS ref, COALESCE(s.ref_type, '')::text AS ref_type, COALESCE(s.ref_protected::text, '')::text AS ref_protected,
-       COALESCE(s.pipeline_source, '')::text AS pipeline_source, COALESCE(s.environment, '')::text AS environment,
-       COALESCE(s.sha, '')::text AS sha, COALESCE(s.user_id, '')::text AS user_id, COALESCE(s.user_login, '')::text AS user_login,
+       COALESCE(s.event, '')::text AS event, COALESCE(s.environment, '')::text AS environment,
+       COALESCE(s.sha, '')::text AS sha, COALESCE(s.actor_id, '')::text AS actor_id, COALESCE(s.actor_login, '')::text AS actor_login,
+       COALESCE(s.workflow, '')::text AS workflow,
        s.claims, s.grants, COALESCE(s.requested_scope, '')::text AS requested_scope, s.granted_scope, s.cross_project,
        (extract(epoch FROM s.issued_at) * 1000000)::bigint AS issued_us, (extract(epoch FROM s.expires_at) * 1000000)::bigint AS expires_us,
        COALESCE(host(s.client_ip), '')::text AS client_ip, COALESCE(s.user_agent, '')::text AS user_agent,
@@ -403,21 +409,21 @@ type CiIssuanceListForProjectRow struct {
 	IssuerID       string
 	MappingIds     []string
 	MappingNames   []string
-	SubjectKind    string
 	Jti            string
-	ProjectID      string
-	ProjectPath    string
-	NamespaceID    string
-	PipelineID     string
+	RepositoryID   string
+	RepositoryPath string
+	TenantID       string
+	RunID          string
 	JobID          string
 	Ref            string
 	RefType        string
 	RefProtected   string
-	PipelineSource string
+	Event          string
 	Environment    string
 	Sha            string
-	UserID         string
-	UserLogin      string
+	ActorID        string
+	ActorLogin     string
+	Workflow       string
 	Claims         json.RawMessage
 	Grants         json.RawMessage
 	RequestedScope string
@@ -457,21 +463,21 @@ func (q *Queries) CiIssuanceListForProject(ctx context.Context, arg CiIssuanceLi
 			&i.IssuerID,
 			&i.MappingIds,
 			&i.MappingNames,
-			&i.SubjectKind,
 			&i.Jti,
-			&i.ProjectID,
-			&i.ProjectPath,
-			&i.NamespaceID,
-			&i.PipelineID,
+			&i.RepositoryID,
+			&i.RepositoryPath,
+			&i.TenantID,
+			&i.RunID,
 			&i.JobID,
 			&i.Ref,
 			&i.RefType,
 			&i.RefProtected,
-			&i.PipelineSource,
+			&i.Event,
 			&i.Environment,
 			&i.Sha,
-			&i.UserID,
-			&i.UserLogin,
+			&i.ActorID,
+			&i.ActorLogin,
+			&i.Workflow,
 			&i.Claims,
 			&i.Grants,
 			&i.RequestedScope,
@@ -598,8 +604,8 @@ SELECT s.token_id::text AS token_id, t.secret_sha256
   JOIN api_token t ON t.id = s.token_id
  WHERE i.name = $1::text
    AND t.revoked_at IS NULL AND t.expires_at > now()
-   AND ($2::text = '' OR s.project_id = $2::text)
-   AND ($3::text = '' OR s.pipeline_id = $3::text)
+   AND ($2::text = '' OR s.repository_id = $2::text)
+   AND ($3::text = '' OR s.run_id = $3::text)
    AND ($4::text = '' OR s.job_id = $4::text)
    AND ($5::text = '' OR $5::text = ANY(s.mapping_names))
  ORDER BY t.id
@@ -607,11 +613,11 @@ SELECT s.token_id::text AS token_id, t.secret_sha256
 `
 
 type CiIssuanceTokensToRevokeParams struct {
-	Issuer     string
-	ProjectID  string
-	PipelineID string
-	JobID      string
-	Mapping    string
+	Issuer       string
+	RepositoryID string
+	RunID        string
+	JobID        string
+	Mapping      string
 }
 
 type CiIssuanceTokensToRevokeRow struct {
@@ -624,8 +630,8 @@ type CiIssuanceTokensToRevokeRow struct {
 func (q *Queries) CiIssuanceTokensToRevoke(ctx context.Context, arg CiIssuanceTokensToRevokeParams) ([]CiIssuanceTokensToRevokeRow, error) {
 	rows, err := q.db.Query(ctx, ciIssuanceTokensToRevoke,
 		arg.Issuer,
-		arg.ProjectID,
-		arg.PipelineID,
+		arg.RepositoryID,
+		arg.RunID,
 		arg.JobID,
 		arg.Mapping,
 	)
@@ -767,37 +773,37 @@ func (q *Queries) CiMappingsLive(ctx context.Context, ids []string) ([]CiMapping
 	return items, nil
 }
 
-const ciOwnershipInsertProjectOwner = `-- name: CiOwnershipInsertProjectOwner :many
-INSERT INTO package_owner (id, domain, format, package_name, owner_kind, ci_issuer_id, ci_project_id, display, reason, added_by)
+const ciOwnershipInsertRepositoryOwner = `-- name: CiOwnershipInsertRepositoryOwner :many
+INSERT INTO package_owner (id, domain, format, package_name, owner_kind, ci_issuer_id, ci_repository_id, display, reason, added_by)
 VALUES ($1::text::uuid, $2::text, $3::text, $4::text,
-        'ci_project', $5::text::uuid, $6::text, $7::text,
+        'ci_repository', $5::text::uuid, $6::text, $7::text,
         $8::text, NULLIF($9::text, '')::uuid)
 ON CONFLICT DO NOTHING
 RETURNING (extract(epoch FROM added_at) * 1000000)::bigint AS added_us
 `
 
-type CiOwnershipInsertProjectOwnerParams struct {
-	ID          string
-	Domain      string
-	Format      string
-	PackageName string
-	CiIssuerID  string
-	CiProjectID string
-	Display     string
-	Reason      string
-	AddedBy     string
+type CiOwnershipInsertRepositoryOwnerParams struct {
+	ID             string
+	Domain         string
+	Format         string
+	PackageName    string
+	CiIssuerID     string
+	CiRepositoryID string
+	Display        string
+	Reason         string
+	AddedBy        string
 }
 
-// A CI project owner (R-CI-015): by issuer ID and GitLab project ID, project_path as the display value. No row back
-// means the project owns the name already (package_owner_unique).
-func (q *Queries) CiOwnershipInsertProjectOwner(ctx context.Context, arg CiOwnershipInsertProjectOwnerParams) ([]int64, error) {
-	rows, err := q.db.Query(ctx, ciOwnershipInsertProjectOwner,
+// A CI repository owner (R-CI-015): by issuer ID and the repository ID of the normalised identity, the repository path as
+// the display value. No row back means the repository owns the name already (package_owner_unique).
+func (q *Queries) CiOwnershipInsertRepositoryOwner(ctx context.Context, arg CiOwnershipInsertRepositoryOwnerParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, ciOwnershipInsertRepositoryOwner,
 		arg.ID,
 		arg.Domain,
 		arg.Format,
 		arg.PackageName,
 		arg.CiIssuerID,
-		arg.CiProjectID,
+		arg.CiRepositoryID,
 		arg.Display,
 		arg.Reason,
 		arg.AddedBy,
@@ -820,31 +826,31 @@ func (q *Queries) CiOwnershipInsertProjectOwner(ctx context.Context, arg CiOwner
 	return items, nil
 }
 
-const ciOwnershipOwnedByProject = `-- name: CiOwnershipOwnedByProject :many
+const ciOwnershipOwnedByRepository = `-- name: CiOwnershipOwnedByRepository :many
 SELECT o.domain, o.format, o.package_name, COALESCE(rp.key, '')::text AS repository_project_key, COALESCE(r.key, '')::text AS repository_key, s.state, o.reason,
        (extract(epoch FROM o.added_at) * 1000000)::bigint AS added_us
   FROM package_owner o
   JOIN package_ownership s ON s.domain = o.domain AND s.format = o.format AND s.package_name = o.package_name
   LEFT JOIN repositories r ON r.id = (CASE WHEN o.domain ~ '^repo:[0-9]+$' THEN substr(o.domain, 6)::bigint END)
   LEFT JOIN project rp ON rp.id = r.project_id
- WHERE o.owner_kind = 'ci_project' AND o.ci_issuer_id = $1::text::uuid AND o.ci_project_id = $2::text
+ WHERE o.owner_kind = 'ci_repository' AND o.ci_issuer_id = $1::text::uuid AND o.ci_repository_id = $2::text
    AND ($3::text = '' OR o.domain = $3::text)
    AND (o.domain, o.format, o.package_name) > ($4::text, $5::text, $6::text)
  ORDER BY o.domain, o.format, o.package_name
  LIMIT $7::int
 `
 
-type CiOwnershipOwnedByProjectParams struct {
-	CiIssuerID  string
-	CiProjectID string
-	Domain      string
-	AfterDomain string
-	AfterFormat string
-	AfterName   string
-	MaxRows     int32
+type CiOwnershipOwnedByRepositoryParams struct {
+	CiIssuerID     string
+	CiRepositoryID string
+	Domain         string
+	AfterDomain    string
+	AfterFormat    string
+	AfterName      string
+	MaxRows        int32
 }
 
-type CiOwnershipOwnedByProjectRow struct {
+type CiOwnershipOwnedByRepositoryRow struct {
 	Domain               string
 	Format               string
 	PackageName          string
@@ -855,11 +861,11 @@ type CiOwnershipOwnedByProjectRow struct {
 	AddedUs              int64
 }
 
-// The names a CI project owns, in key order after the cursor (R-AUTHZ-019 GET /package-owners?owner=ci:…:project:…).
-func (q *Queries) CiOwnershipOwnedByProject(ctx context.Context, arg CiOwnershipOwnedByProjectParams) ([]CiOwnershipOwnedByProjectRow, error) {
-	rows, err := q.db.Query(ctx, ciOwnershipOwnedByProject,
+// The names a CI repository owns, in key order after the cursor (R-AUTHZ-019 GET /package-owners?owner=ci:…:repo:…).
+func (q *Queries) CiOwnershipOwnedByRepository(ctx context.Context, arg CiOwnershipOwnedByRepositoryParams) ([]CiOwnershipOwnedByRepositoryRow, error) {
+	rows, err := q.db.Query(ctx, ciOwnershipOwnedByRepository,
 		arg.CiIssuerID,
-		arg.CiProjectID,
+		arg.CiRepositoryID,
 		arg.Domain,
 		arg.AfterDomain,
 		arg.AfterFormat,
@@ -870,9 +876,9 @@ func (q *Queries) CiOwnershipOwnedByProject(ctx context.Context, arg CiOwnership
 		return nil, err
 	}
 	defer rows.Close()
-	items := []CiOwnershipOwnedByProjectRow{}
+	items := []CiOwnershipOwnedByRepositoryRow{}
 	for rows.Next() {
-		var i CiOwnershipOwnedByProjectRow
+		var i CiOwnershipOwnedByRepositoryRow
 		if err := rows.Scan(
 			&i.Domain,
 			&i.Format,
@@ -896,20 +902,20 @@ func (q *Queries) CiOwnershipOwnedByProject(ctx context.Context, arg CiOwnership
 const ciOwnershipUpdateDisplay = `-- name: CiOwnershipUpdateDisplay :execrows
 UPDATE package_owner SET display = $1::text
  WHERE domain = $2::text AND format = $3::text AND package_name = $4::text
-   AND owner_kind = 'ci_project' AND ci_issuer_id = $5::text::uuid AND ci_project_id = $6::text
+   AND owner_kind = 'ci_repository' AND ci_issuer_id = $5::text::uuid AND ci_repository_id = $6::text
    AND display <> $1::text
 `
 
 type CiOwnershipUpdateDisplayParams struct {
-	Display     string
-	Domain      string
-	Format      string
-	PackageName string
-	CiIssuerID  string
-	CiProjectID string
+	Display        string
+	Domain         string
+	Format         string
+	PackageName    string
+	CiIssuerID     string
+	CiRepositoryID string
 }
 
-// project_path is the display value of a CI project owner, updated on every publish (R-CI-015, R-AUTHZ-018 rule 7).
+// The repository path is the display value of a CI repository owner, updated on every publish (R-CI-015, R-AUTHZ-018 rule 7).
 func (q *Queries) CiOwnershipUpdateDisplay(ctx context.Context, arg CiOwnershipUpdateDisplayParams) (int64, error) {
 	result, err := q.db.Exec(ctx, ciOwnershipUpdateDisplay,
 		arg.Display,
@@ -917,7 +923,7 @@ func (q *Queries) CiOwnershipUpdateDisplay(ctx context.Context, arg CiOwnershipU
 		arg.Format,
 		arg.PackageName,
 		arg.CiIssuerID,
-		arg.CiProjectID,
+		arg.CiRepositoryID,
 	)
 	if err != nil {
 		return 0, err

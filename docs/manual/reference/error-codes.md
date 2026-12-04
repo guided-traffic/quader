@@ -49,7 +49,6 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `invalid_ttl` | **Invalid lifetime.** Give ttlSeconds (at least 60, or 0 for a non-expiring service-account token) or expiresAt, not both, and at least 60 seconds ahead. |
 | `invalid_version_range` | **Invalid version range.** The format refuses the version range of an exposure rule, or the range is longer than 256 characters. |
 | `issuer_mismatch` | **Issuer mismatch.** The issuer value of the discovery document is not exactly the configured issuer, or the ci\_issuer of an exchange names another issuer than the token's iss. |
-| `job_token_fallback_not_available` | **Job-token fallback not available.** The CI\_JOB\_TOKEN fallback is not built in this release. |
 | `kind_not_available` | **Issuer kind not available.** The kinds github and generic are not available in this release. |
 | `malformed_request` | **Malformed request.** The request cannot be parsed: unparsable JSON, wrong types, an unknown or duplicate field, or an unknown query parameter. |
 | `mapping_limit_reached` | **Mapping limit reached.** The issuer holds ci.mappings.max\_per\_issuer mappings, or the project's tier holds ci.mappings.max\_per\_project mappings of the issuer. |
@@ -89,6 +88,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `template_invalid` | **Template invalid.** The template has a syntax error, an unknown filter or source, or a bad argument. |
 | `template_unanchored` | **Template unanchored.** A template in repositories needs literal text next to every substitution, so a claim value alone cannot select a repository. |
 | `ttl_exceeds_maximum` | **Lifetime exceeds the maximum.** The requested lifetime is above the maximum for the token type; Quader does not clamp it. |
+| `unconfirmed_write_unpinned` | **Unconfirmed write unpinned.** The CI system confirms no branch protection: a write mapping pins the repository and the exact branch (and the environment where the system has one), or, where the token names no repository or branch, its identity, each with equals. |
 | `unknown_format` | **Unknown format.** The format is not in the format catalog; GET /api/v1/formats lists the formats. |
 | `unknown_group` | **Unknown group.** A mapping names a group that does not exist. |
 | `unknown_policy` | **Unknown policy.** A mapping names a permission policy that does not exist. |
@@ -97,7 +97,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `unknown_repository` | **Unknown repository.** A key selector names a repository that does not exist. |
 | `unknown_role` | **Unknown role.** The role is not one of admin, security-admin, auditor, repository-admin, webhook-admin. |
 | `unpinned_write` | **Unpinned write.** A write granted through a policy or a group needs a pin on an immutable ID claim; an inline grant with ownership bind\_project is the exception on a private issuer. |
-| `unprotected_write` | **Unprotected write.** A mapping that grants deploy, overwrite or delete needs ref\_protected equals true in its top-level all, or options.allowUnprotectedRefs. |
+| `unprotected_write` | **Unprotected write.** A mapping that grants deploy, overwrite or delete needs the issuer's protection claim (ref\_protected for GitLab and GitHub) equals true in its top-level all, or options.allowUnprotectedRefs. |
 | `unsupported_class` | **Unsupported class.** The class is unknown, or the format does not support it. |
 | `unsupported_layout` | **Unsupported layout.** A repository has the one layout of its format; it cannot be set to another. |
 | `username_invalid` | **Invalid username.** The username does not match the name rule or is reserved. |

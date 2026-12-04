@@ -1591,7 +1591,7 @@ R-CI-020). This requirement fixes how the evaluator treats a CI token:
 - **No `manage`.** CI tokens never hold `manage` (R-CI-013). A policy entry that gives a CI mapping
   `manage` is rejected with 422 `action_not_allowed`.
 - **Project identity.** The issuance record's issuer and `project_id` give the token the owner
-  identity `ci:<issuer>:project:<project_id>` (R-CI-015), which package ownership uses
+  identity `ci:<issuer>:repo:<repository id>` (R-CI-015), which package ownership uses
   (R-AUTHZ-018). The token carries them, the frozen inline grants, the caps and the mappings in its cache entry
   (`api_token.ci_context`, read with the token for authentication), so the evaluator queries nothing for them
   (R-AUTHZ-015, [ci-federation.md](ci-federation.md) Q-CI-17).
@@ -1985,7 +1985,7 @@ Owner identities:
 | `group:<name>` | Every subject whose principal set contains the group |
 | `sa:<name>`, `sa:<projectKey>/<name>` | That service account; a project's account owns names only in its project's repositories (R-AUTHZ-026) |
 | `ci:<issuer>/<mapping>`, `ci:<issuer>/<projectKey>/<mapping>` | Every CI token issued through that mapping |
-| `ci:<issuer>:project:<project_id>` | Every CI token whose issuance record names that issuer and GitLab project ID (R-CI-015) |
+| `ci:<issuer>:repo:<repository id>` | Every CI token whose issuance record names that issuer and repository ID (R-CI-015, R-CI-031) |
 
 A subject's owner identities are its principal set plus, for a CI token, its project identity.
 
@@ -2070,24 +2070,25 @@ CREATE TABLE package_owner (
   domain        text NOT NULL,
   format        text NOT NULL,
   package_name  text NOT NULL,
-  owner_kind    text NOT NULL CHECK (owner_kind IN ('principal', 'ci_project')),
+  owner_kind    text NOT NULL CHECK (owner_kind IN ('principal', 'ci_repository')),
   principal_id  uuid NULL REFERENCES principal (id) ON DELETE CASCADE,  -- user, group, sa, ci_mapping
-  ci_issuer_id  uuid NULL,                                            -- ci_project only; the foreign key to
+  ci_issuer_id  uuid NULL,                                            -- ci_repository only; the foreign key to
                                                                       -- ci_issuers (ON DELETE CASCADE) is added
                                                                       -- NOT VALID and validated in M4 (Q-ARCH-191)
-  ci_project_id text NULL CHECK (length(ci_project_id) <= 64),         -- ci_project only
-  display       text NOT NULL,            -- name, or project_path of the latest publish
+  ci_repository_id text NULL CHECK (length(ci_repository_id) <= 256),  -- ci_repository only: the repository of the
+                                                                      -- normalised identity (ci-federation.md R-CI-031)
+  display       text NOT NULL,            -- name, or the repository path of the latest publish
   reason        text NOT NULL CHECK (reason IN ('first-publish', 'added', 'pre-assigned')),
   added_by      uuid NULL REFERENCES principal (id) ON DELETE SET NULL,
   added_at      timestamptz NOT NULL DEFAULT now(),
   FOREIGN KEY (domain, format, package_name)
     REFERENCES package_ownership (domain, format, package_name) ON DELETE CASCADE,
   CHECK ((owner_kind = 'principal')  = (principal_id IS NOT NULL)),
-  CHECK ((owner_kind = 'ci_project') = (ci_issuer_id IS NOT NULL AND ci_project_id IS NOT NULL))
+  CHECK ((owner_kind = 'ci_repository') = (ci_issuer_id IS NOT NULL AND ci_repository_id IS NOT NULL))
 );
 CREATE UNIQUE INDEX package_owner_unique ON package_owner
   (domain, format, package_name,
-   coalesce(principal_id::text, ci_issuer_id::text || ':' || ci_project_id));
+   coalesce(principal_id::text, ci_issuer_id::text || ':' || ci_repository_id));
 CREATE INDEX package_owner_principal ON package_owner (principal_id) WHERE principal_id IS NOT NULL;
 CREATE INDEX package_owner_added_by  ON package_owner (added_by) WHERE added_by IS NOT NULL;
 ```
@@ -2162,7 +2163,7 @@ an encoded `/` in that segment.
   versions this claims it with the reason `added`, without versions with `pre-assigned`.
 - The owner identities that can be added are those of R-AUTHZ-018's table: `user:`, `group:`,
   `sa:` (with or without a project), `ci:<issuer>/<mapping>` and `ci:<issuer>/<projectKey>/<mapping>`, and from M4
-  `ci:<issuer>:project:<id>` (R-CI-015); a service account of another project than the repository's is 422
+  `ci:<issuer>:repo:<id>` (R-CI-015); a service account of another project than the repository's is 422
   `principal_outside_project` (R-AUTHZ-026); every other
   reference is 422 `unknown_principal` (Q-AUTHZ-157), and `anonymous` or `authenticated` is 422 `principal_not_allowed`
   (Q-AUTHZ-279).
@@ -3352,7 +3353,7 @@ restore from a scheduled backup an MVP path. For this page:
 | `repository.moved` | Repository ID; the source and the target project, IDs and keys | When the restored database holds the repository in the source project, disable it (`disabled: true`, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-004) and report it `suspended`; `already in effect` when it is in the target project; otherwise `subject unknown` |
 | `repository.disabled` | Repository ID; its qualified name for display | Disable the repository (`disabled: true`); `already in effect` when the restored database holds it disabled or being deleted; `subject unknown` when it holds no repository of the ID. Enabling a repository narrows nothing and is not journaled ([Q-AUTHZ-238](#q-authz-238--disabling-a-repository-is-journaled-as-repositorydisabled-with-a-handler-of-its-own)) |
 | `repository.deleted` | As for `repository.disabled`; both phases of a deletion (R-REPO-013) carry it | As for `repository.disabled`: the repository is disabled, never deleted, so replay deletes no content and an administrator deletes it again ([Q-AUTHZ-239](#q-authz-239--a-deleted-repository-is-journaled-and-replayed-as-disabled)) |
-| `authz.ownership.removed` | Domain, format, normalized package name; the removed owner (principal ID, or CI issuer ID and GitLab project ID) | Remove that owner |
+| `authz.ownership.removed` | Domain, format, normalized package name; the removed owner (principal ID, or CI issuer ID and CI repository ID) | Remove that owner |
 | `authz.ownership.released` | As for `.removed`, for the last owner | Remove that owner; the name's state is left as below |
 | `authz.settings.changed` | Repository ID; the changed access settings, before and after | Update rule of R-HA-054 with the settings comparator below |
 
@@ -4895,7 +4896,7 @@ before the CI issuers of M4 exist, and what the list by owner shows to a caller 
 
 **Choice:** (b). Further: 409 is `already_exists`, the code of a create of an existing resource (R-API-004); the permission
 is decided before the owner reference is resolved, so a refused caller learns nothing about principals; `anonymous`,
-`authenticated` and, until M4, `ci:<issuer>:project:<id>` are 422 `unknown_principal`; releasing the last owner sets the state
+`authenticated` and, until M4, `ci:<issuer>:repo:<id>` are 422 `unknown_principal`; releasing the last owner sets the state
 `released`; the list by owner shows the entries that name the identity itself, all of them to a holder of `policies:read` and
 only those of readable repositories to the identity or a member of the group. Adding and removing need recent authentication
 through a session (R-API-007), because adding an owner widens who may publish a name as a policy entry does; an added owner

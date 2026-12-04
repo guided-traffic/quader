@@ -455,7 +455,7 @@ export function originWords(o: SignatureOrigin): string {
   const name = o.principalName ?? '';
   if (!o.ci && !o.principalKind && !name) return $localize`:@@sig.origin.uploaded:Uploaded`;
   if (o.ci) {
-    const parts = [o.ci.projectPath, o.ci.ref, o.ci.pipelineId ? $localize`:@@sig.origin.pipeline:pipeline ${o.ci.pipelineId}:id:` : undefined]
+    const parts = [o.ci.repositoryPath, o.ci.ref, o.ci.runId ? $localize`:@@sig.origin.run:run ${o.ci.runId}:id:` : undefined]
       .filter((p): p is string => !!p)
       .join(' · ');
     return $localize`:@@sig.origin.ci:Uploaded by CI job ${parts}:job:`;

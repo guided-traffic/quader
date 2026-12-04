@@ -22,7 +22,7 @@ import (
 // the events.
 
 // issuanceListSpec is what the list accepts besides limit and cursor (R-API-011).
-var issuanceListSpec = ListSpec{Filters: []string{"issuer", "projectId", "projectPath", "pipelineId", "jobId", "mapping", "active", "from", "to"}}
+var issuanceListSpec = ListSpec{Filters: []string{"issuer", "repositoryId", "repositoryPath", "runId", "jobId", "mapping", "active", "from", "to"}}
 
 func (s *Server) ciIssuanceService() (ci.Issuances, error) {
 	if s.o.CI.Issuances == nil {
@@ -78,7 +78,7 @@ func (s *Server) RevokeCiIssuances(w http.ResponseWriter, r *http.Request) {
 	var done ci.Revoked
 	if err == nil {
 		done, err = s.o.CI.Revoker.RevokeMatching(r.Context(), caller(r), ci.RevokeFilter{
-			Issuer: body.Issuer, ProjectID: ciOptional(body.ProjectId), PipelineID: ciOptional(body.PipelineId), JobID: ciOptional(body.JobId),
+			Issuer: body.Issuer, RepositoryID: ciOptional(body.RepositoryId), RunID: ciOptional(body.RunId), JobID: ciOptional(body.JobId),
 			Mapping: ciOptional(body.Mapping),
 		})
 	}
@@ -97,8 +97,8 @@ func (s *Server) issuanceQuery(r *http.Request, spec ListSpec) (ListQuery, ci.Is
 		return lq, ci.IssuanceFilter{}, err
 	}
 	f := ci.IssuanceFilter{
-		Issuer: lq.First("issuer"), ProjectID: lq.First("projectId"), ProjectPath: lq.First("projectPath"),
-		PipelineID: lq.First("pipelineId"), JobID: lq.First("jobId"), Mapping: lq.First("mapping"), Limit: lq.FetchLimit(),
+		Issuer: lq.First("issuer"), RepositoryID: lq.First("repositoryId"), RepositoryPath: lq.First("repositoryPath"),
+		RunID: lq.First("runId"), JobID: lq.First("jobId"), Mapping: lq.First("mapping"), Limit: lq.FetchLimit(),
 	}
 	switch lq.First("active") {
 	case "":
@@ -131,13 +131,13 @@ func (s *Server) issuanceQuery(r *http.Request, spec ListSpec) (ListQuery, ci.Is
 func issuanceBody(is ci.Issuance) gen.CiIssuance {
 	out := gen.CiIssuance{
 		TokenId: parseUUID(is.TokenID), Issuer: is.Issuer, MappingNames: orEmpty(is.MappingNames),
-		SubjectKind: gen.CiIssuanceSubjectKind(is.SubjectKind), ProjectId: is.ProjectID, JobId: is.JobID,
+		RepositoryId: nonEmpty(is.RepositoryID), JobId: nonEmpty(is.JobID),
 		Claims: is.Claims, GrantedScope: is.GrantedScope, CrossProject: is.CrossProject,
 		IssuedAt: is.IssuedAt, ExpiresAt: is.ExpiresAt, RevokedAt: is.RevokedAt, Active: is.Active(), State: gen.CiIssuanceState(is.State),
-		Jti: nonEmpty(is.JTI), ProjectPath: nonEmpty(is.ProjectPath), NamespaceId: nonEmpty(is.NamespaceID),
-		PipelineId: nonEmpty(is.PipelineID), Ref: nonEmpty(is.Ref), RefType: nonEmpty(is.RefType), RefProtected: is.RefProtected,
-		PipelineSource: nonEmpty(is.PipelineSource), Environment: nonEmpty(is.Environment), Sha: nonEmpty(is.SHA),
-		UserId: nonEmpty(is.UserID), UserLogin: nonEmpty(is.UserLogin), RequestedScope: nonEmpty(is.RequestedScope),
+		Jti: nonEmpty(is.JTI), RepositoryPath: nonEmpty(is.RepositoryPath), TenantId: nonEmpty(is.TenantID),
+		RunId: nonEmpty(is.RunID), Ref: nonEmpty(is.Ref), RefType: nonEmpty(is.RefType), RefProtected: is.RefProtected,
+		Event: nonEmpty(is.Event), Environment: nonEmpty(is.Environment), Sha: nonEmpty(is.SHA),
+		ActorId: nonEmpty(is.ActorID), ActorLogin: nonEmpty(is.ActorLogin), Workflow: nonEmpty(is.Workflow), RequestedScope: nonEmpty(is.RequestedScope),
 		ClientIp: nonEmpty(is.ClientIP), UserAgent: nonEmpty(is.UserAgent),
 	}
 	if out.Claims == nil {

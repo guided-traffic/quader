@@ -640,17 +640,18 @@ export function seedSignatures(): void {
       `INSERT INTO artifact_origins (item_id, principal_kind, principal_name, ci, uploaded_at)
        SELECT i.id, 'ci', 'ci-mapping:portal-cli-release', ${jsonb({
          issuer: 'gitlab-internal',
-         project_path: 'acme/customer-portal/portal-cli',
-         project_id: '4712',
-         namespace_path: 'acme/customer-portal',
-         pipeline_id: '1882231',
+         kind: 'gitlab',
+         repository_path: 'acme/customer-portal/portal-cli',
+         repository_id: '4712',
+         tenant_id: '311',
+         run_id: '1882231',
          job_id: '4471029',
          ref: 'main',
          ref_type: 'branch',
          ref_protected: true,
-         pipeline_source: 'push',
+         event: 'push',
          sha: '9c1f2e7a4b3d5c6e8f90a1b2c3d4e5f60718293a',
-         user_login: 'priya',
+         actor_login: 'priya',
        })}, now() - interval '3 hours'
          FROM items i WHERE i.repo_id = ${repoId(mainProject, signedFile.repo)} AND i.path = ${lit(filePath)} AND i.trashed_at IS NULL
        ON CONFLICT (item_id) DO UPDATE SET principal_kind = EXCLUDED.principal_kind, principal_name = EXCLUDED.principal_name, ci = EXCLUDED.ci,

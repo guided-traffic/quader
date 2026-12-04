@@ -10,7 +10,7 @@ import (
 )
 
 // CI is the ci section (R-CI-001, R-CI-003, R-CI-007, R-CI-009, R-CI-016, R-CI-018, R-CI-020,
-// R-CI-021, R-CI-022): the GitLab CI OIDC federation's limits, lifetimes, retention and the issuers
+// R-CI-021, R-CI-031): the CI OIDC federation's limits, lifetimes, retention and the issuers
 // the configuration declares. The defaults are the specification's (proposed). The behaviour is
 // docs/developer/ci-federation.md's.
 type CI struct {
@@ -20,9 +20,6 @@ type CI struct {
 	Token       CIToken       `yaml:"token"`
 	Replay      CIReplay      `yaml:"replay"`
 	Issuances   CIIssuances   `yaml:"issuances"`
-	// JobTokenFallback is the P2 fallback of R-CI-022: the key exists so that a configuration that
-	// enables it is refused by name, not read as an unknown key.
-	JobTokenFallback CIJobTokenFallback `yaml:"job_token_fallback"`
 
 	Issuers []CIIssuer `yaml:"issuers" default:"[]" doc:"CI issuers declared here (R-CI-001, Q-CI-16): quader migrate applies them by name with source configuration, in one transaction, and disables the configuration issuers no longer listed; the API and the UI show them read-only. Each entry carries the fields of the issuer API in snake_case with the same validation and defaults; name, kind and issuer are required."`
 }
@@ -82,19 +79,14 @@ type CIIssuances struct {
 	Retention time.Duration `yaml:"retention" default:"8760h" validate:"min=24h,max=87600h" doc:"Issuance records whose token expired longer ago than this are deleted by the task ci-issuance-retention. Go durations have no day unit."`
 }
 
-// CIJobTokenFallback is the key of R-CI-022 (P2).
-type CIJobTokenFallback struct {
-	Enabled bool `yaml:"enabled" default:"false" doc:"The CI_JOB_TOKEN fallback is not built (R-CI-022, Q-CI-5); true stops the start."`
-}
-
 // CIIssuer is one entry of ci.issuers (R-CI-001, Q-CI-16): the issuer fields of the API in snake_case.
 // An element of a list is decoded as it is written, so a key left out is the zero value and the
 // pointer fields tell "false" and "0" from "not set"; the defaults of R-CI-001 are applied by quader
 // migrate when it stores the issuer.
 type CIIssuer struct {
 	Name                   string   `yaml:"name" json:"name" doc:"The issuer's handle in the API, the audit trail and the metrics: ^[a-z0-9][a-z0-9._-]{1,63}$, unique; required, never changes."`
-	Kind                   string   `yaml:"kind" json:"kind" doc:"gitlab, the only kind; required, never changes."`
-	Issuer                 string   `yaml:"issuer" json:"issuer" doc:"The iss of the instance's ID tokens, compared exactly, without trailing-slash or case normalization; an https URL, unique; required, never changes. For GitLab the instance's base URL."`
+	Kind                   string   `yaml:"kind" json:"kind" doc:"gitlab, github, bitbucket or generic (R-CI-031); required, never changes. A generic issuer names its CI system with recipe."`
+	Issuer                 string   `yaml:"issuer" json:"issuer" doc:"The iss of the CI system's ID tokens, compared exactly, without trailing-slash or case normalization; an https URL, unique; required, never changes. For GitLab the instance's base URL, for GitHub https://token.actions.githubusercontent.com (or the enterprise's), for Bitbucket the workspace's OIDC URL."`
 	Description            string   `yaml:"description" json:"description,omitempty" doc:"Free text, at most 1024 characters."`
 	Enabled                *bool    `yaml:"enabled" json:"enabled,omitempty" doc:"Default true. A disabled issuer refuses every exchange; disabling revokes the unexpired tokens issued through it."`
 	DiscoveryURL           *string  `yaml:"discovery_url" json:"discovery_url,omitempty" doc:"Default <issuer>/.well-known/openid-configuration. The document's issuer must equal issuer exactly."`
@@ -105,19 +97,25 @@ type CIIssuer struct {
 	AllowedTyp             []string `yaml:"allowed_typ" json:"allowed_typ,omitempty" doc:"Default [JWT]: the typ header values accepted, compared case-insensitively."`
 	AllowMissingTyp        *bool    `yaml:"allow_missing_typ" json:"allow_missing_typ,omitempty" doc:"Default true: a token without a typ header is accepted."`
 	ClockSkewSeconds       *int     `yaml:"clock_skew_seconds" json:"clock_skew_seconds,omitempty" doc:"Default 60, 0 to 300: the leeway for exp, nbf and iat."`
-	RequiredClaims         []string `yaml:"required_claims" json:"required_claims,omitempty" doc:"Default the GitLab preset: iss, aud, exp, iat, jti, sub, project_id, namespace_id, project_path, namespace_path, ref, ref_type, ref_protected, pipeline_source, pipeline_id, job_id, user_id, user_login. Each must be present and not null."`
-	PublicIssuer           *bool    `yaml:"public_issuer" json:"public_issuer,omitempty" doc:"Default true: every mapping must pin an ID claim. False only where only trusted people can create groups and projects on the instance: there a read-only mapping may match by path alone, and a path freed by a rename or deletion matches whoever takes it. Never false for https://gitlab.com."`
-	PinClaims              []string `yaml:"pin_claims" json:"pin_claims,omitempty" doc:"Default project_id, namespace_id, job_project_id, job_namespace_id: the immutable ID claims a pin may use; only a subset of the default."`
-	SingleUseSubjectTokens *bool    `yaml:"single_use_subject_tokens" json:"single_use_subject_tokens,omitempty" doc:"Default false: true refuses a second exchange of the same ID token. Off for GitLab, whose job has one ID token for its whole run."`
+	RequiredClaims         []string `yaml:"required_claims" json:"required_claims,omitempty" doc:"Default the profile's (GET /api/v1/ci/profiles; GitLab: iss, aud, exp, iat, jti, sub, project_id, namespace_id, project_path, namespace_path, ref, ref_type, ref_protected, pipeline_source, pipeline_id, job_id, user_id, user_login). Each must be present and not null; a generic issuer requires at least iss, aud, exp and sub."`
+	PublicIssuer           *bool    `yaml:"public_issuer" json:"public_issuer,omitempty" doc:"Default the profile's (true for the named kinds): every mapping must pin an ID claim. False only where only trusted people can create groups and projects on the instance: there a read-only mapping may match by path alone, and a path freed by a rename or deletion matches whoever takes it. Never false for https://gitlab.com, https://token.actions.githubusercontent.com, https://codeberg.org/api/actions or https://agent.buildkite.com."`
+	PinClaims              []string `yaml:"pin_claims" json:"pin_claims,omitempty" doc:"Default the profile's immutable ID claims (GitLab: project_id, namespace_id, job_project_id, job_namespace_id): the claims a pin may use; for a named kind only a subset of the default."`
+	SingleUseSubjectTokens *bool    `yaml:"single_use_subject_tokens" json:"single_use_subject_tokens,omitempty" doc:"Default the profile's: true refuses a second exchange of the same ID token. Off for GitLab, whose job has one ID token for its whole run; on for GitHub, whose job requests one per use."`
 	MaxTTLSeconds          *int64   `yaml:"max_ttl_seconds" json:"max_ttl_seconds,omitempty" doc:"Default none: an upper bound of this issuer's CI tokens in seconds, from ci.token.min_ttl to ci.token.max_ttl."`
 	CABundleRef            *string  `yaml:"ca_bundle_ref" json:"ca_bundle_ref,omitempty" doc:"A PEM bundle for an instance behind a private CA, beside the system roots: file:/path or env:NAME; never key material."`
 	UseOutboundProxy       *bool    `yaml:"use_outbound_proxy" json:"use_outbound_proxy,omitempty" doc:"Default false: fetch the discovery document and the keys through the installation's outbound proxy."`
+	Recipe                 string   `yaml:"recipe" json:"recipe,omitempty" doc:"Only for kind generic: the recipe that fills the defaults (forgejo, jenkins, circleci, buildkite, entra, kubernetes; R-CI-034)."`
+	ProtectionClaim        []string `yaml:"protection_claim" json:"protection_claim,omitempty" doc:"Only for kind generic: the claim path that is true when the CI system confirms the ref is protected. Left out: the recipe's; [] names none, and writes then pin repository and branch (R-CI-032)."`
+	RepositoryClaim        []string `yaml:"repository_claim" json:"repository_claim,omitempty" doc:"Only for kind generic: the claim path of the repository's immutable ID. Left out: the recipe's."`
+	RefClaim               []string `yaml:"ref_claim" json:"ref_claim,omitempty" doc:"Only for kind generic: the claim path of the branch. Left out: the recipe's."`
+	EnvironmentClaim       []string `yaml:"environment_claim" json:"environment_claim,omitempty" doc:"Only for kind generic: the claim path of the deployment environment. Left out: the recipe's."`
+	ToleratedAudiences     []string `yaml:"tolerated_audiences" json:"tolerated_audiences,omitempty" doc:"Globs of audiences that may stand beside Quader's own in aud without making a token non-exclusive, never alone. Default the profile's (Bitbucket: its workspace audience)."`
 }
 
 var ciNamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{1,63}$`)
 
-// CI issuer kinds a configuration entry may declare; github and generic are P1 (R-CI-025, R-CI-026).
-const ciKindGitLab = "gitlab"
+// ciKinds are the CI issuer kinds a configuration entry may declare (R-CI-001, R-CI-031).
+func ciKinds() []string { return []string{"gitlab", "github", "bitbucket", "generic"} }
 
 // validateCI checks the ci section: the lifetime ceiling against auth.tokens.cit.max_ttl (R-CI-016),
 // the refresh bounds, the exempt networks, the retired key and the declared issuers.
@@ -158,9 +156,6 @@ func (c *Config) validateCI(r *Report) {
 			r.Add(fmt.Sprintf("ci.exchange.rate_limit.exempt_cidrs[%d]", i), "%q is neither an address nor a CIDR", cidr)
 		}
 	}
-	if ci.JobTokenFallback.Enabled {
-		r.Add("ci.job_token_fallback.enabled", "the CI_JOB_TOKEN fallback is not built in this release (R-CI-022, Q-CI-5); remove the key or set it to false")
-	}
 	ci.validateIssuers(r)
 }
 
@@ -174,12 +169,11 @@ func (c CI) validateIssuers(r *Report) {
 			r.Add(key+".name", "%q is also the name of ci.issuers[%d]", is.Name, j)
 		}
 		names[is.Name] = i
-		switch is.Kind {
-		case ciKindGitLab:
-		case "github", "generic":
-			r.Add(key+".kind", "%q is not available in this release (R-CI-025, R-CI-026); the kind is gitlab", is.Kind)
-		default:
-			r.Add(key+".kind", "%q is not a CI issuer kind; the kind is gitlab", is.Kind)
+		if !slices.Contains(ciKinds(), is.Kind) {
+			r.Add(key+".kind", "%q is not a CI issuer kind; the kinds are %s", is.Kind, strings.Join(ciKinds(), ", "))
+		}
+		if is.Kind != "generic" && (is.Recipe != "" || is.ProtectionClaim != nil || is.RepositoryClaim != nil || is.RefClaim != nil || is.EnvironmentClaim != nil) {
+			r.Add(key+".recipe", "recipe and the role claims belong to kind generic; the profile of %q fixes them (R-CI-031)", is.Kind)
 		}
 		if !strings.HasPrefix(is.Issuer, "https://") {
 			r.Add(key+".issuer", "%q must be an https URL (R-CI-001)", is.Issuer)

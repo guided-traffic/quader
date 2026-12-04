@@ -234,7 +234,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `ci`
 
 <details>
-<summary>48 keys</summary>
+<summary>53 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
@@ -258,18 +258,23 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `ci.issuers[].description` | string | Free text, at most 1024 characters. |
 | `ci.issuers[].discovery_url` | string | Default \<issuer\>/.well-known/openid-configuration. The document's issuer must equal issuer exactly. |
 | `ci.issuers[].enabled` | boolean | Default true. A disabled issuer refuses every exchange; disabling revokes the unexpired tokens issued through it. |
+| `ci.issuers[].environment_claim` | list | Only for kind generic: the claim path of the deployment environment. Left out: the recipe's. |
 | `ci.issuers[].exclusive_audience` | boolean | Default true: every element of aud must be an allowed audience, so a token also addressed to another service is refused. |
-| `ci.issuers[].issuer` | string | The iss of the instance's ID tokens, compared exactly, without trailing-slash or case normalization; an https URL, unique; required, never changes. For GitLab the instance's base URL. |
+| `ci.issuers[].issuer` | string | The iss of the CI system's ID tokens, compared exactly, without trailing-slash or case normalization; an https URL, unique; required, never changes. For GitLab the instance's base URL, for GitHub https://token.actions.githubusercontent.com (or the enterprise's), for Bitbucket the workspace's OIDC URL. |
 | `ci.issuers[].jwks_uri` | string | Default the jwks\_uri of the discovery document: where the signing keys are fetched; https only. |
-| `ci.issuers[].kind` | string | gitlab, the only kind; required, never changes. |
+| `ci.issuers[].kind` | string | gitlab, github, bitbucket or generic; required, never changes. A generic issuer names its CI system with recipe. |
 | `ci.issuers[].max_ttl_seconds` | integer | Default none: an upper bound of this issuer's CI tokens in seconds, from ci.token.min\_ttl to ci.token.max\_ttl. |
 | `ci.issuers[].name` | string | The issuer's handle in the API, the audit trail and the metrics: ^\[a-z0-9\]\[a-z0-9.\_-\]{1,63}$, unique; required, never changes. |
-| `ci.issuers[].pin_claims` | list | Default project\_id, namespace\_id, job\_project\_id, job\_namespace\_id: the immutable ID claims a pin may use; only a subset of the default. |
-| `ci.issuers[].public_issuer` | boolean | Default true: every mapping must pin an ID claim. False only where only trusted people can create groups and projects on the instance: there a read-only mapping may match by path alone, and a path freed by a rename or deletion matches whoever takes it. Never false for https://gitlab.com. |
-| `ci.issuers[].required_claims` | list | Default the GitLab preset: iss, aud, exp, iat, jti, sub, project\_id, namespace\_id, project\_path, namespace\_path, ref, ref\_type, ref\_protected, pipeline\_source, pipeline\_id, job\_id, user\_id, user\_login. Each must be present and not null. |
-| `ci.issuers[].single_use_subject_tokens` | boolean | Default false: true refuses a second exchange of the same ID token. Off for GitLab, whose job has one ID token for its whole run. |
+| `ci.issuers[].pin_claims` | list | Default the profile's immutable ID claims (GitLab: project\_id, namespace\_id, job\_project\_id, job\_namespace\_id): the claims a pin may use; for a named kind only a subset of the default. |
+| `ci.issuers[].protection_claim` | list | Only for kind generic: the claim path that is true when the CI system confirms the ref is protected. Left out: the recipe's; \[\] names none, and writes then pin repository and branch. |
+| `ci.issuers[].public_issuer` | boolean | Default the profile's (true for the named kinds): every mapping must pin an ID claim. False only where only trusted people can create groups and projects on the instance: there a read-only mapping may match by path alone, and a path freed by a rename or deletion matches whoever takes it. Never false for https://gitlab.com, https://token.actions.githubusercontent.com, https://codeberg.org/api/actions or https://agent.buildkite.com. |
+| `ci.issuers[].recipe` | string | Only for kind generic: the recipe that fills the defaults (forgejo, jenkins, circleci, buildkite, entra, kubernetes). |
+| `ci.issuers[].ref_claim` | list | Only for kind generic: the claim path of the branch. Left out: the recipe's. |
+| `ci.issuers[].repository_claim` | list | Only for kind generic: the claim path of the repository's immutable ID. Left out: the recipe's. |
+| `ci.issuers[].required_claims` | list | Default the profile's (GET /api/v1/ci/profiles; GitLab: iss, aud, exp, iat, jti, sub, project\_id, namespace\_id, project\_path, namespace\_path, ref, ref\_type, ref\_protected, pipeline\_source, pipeline\_id, job\_id, user\_id, user\_login). Each must be present and not null; a generic issuer requires at least iss, aud, exp and sub. |
+| `ci.issuers[].single_use_subject_tokens` | boolean | Default the profile's: true refuses a second exchange of the same ID token. Off for GitLab, whose job has one ID token for its whole run; on for GitHub, whose job requests one per use. |
+| `ci.issuers[].tolerated_audiences` | list | Globs of audiences that may stand beside Quader's own in aud without making a token non-exclusive, never alone. Default the profile's (Bitbucket: its workspace audience). |
 | `ci.issuers[].use_outbound_proxy` | boolean | Default false: fetch the discovery document and the keys through the installation's outbound proxy. |
-| `ci.job_token_fallback.enabled` `QUADER_CI_JOB_TOKEN_FALLBACK_ENABLED` | boolean; default `false` | The CI\_JOB\_TOKEN fallback is not built; true stops the start. |
 | `ci.mappings.cache_safety_ttl` `QUADER_CI_MAPPINGS_CACHE_SAFETY_TTL` | duration, 10s to 24h; default `10m` | SafetyTTL of the in-process copy of the issuers and their mappings. |
 | `ci.mappings.max_per_issuer` `QUADER_CI_MAPPINGS_MAX_PER_ISSUER` | integer, 1 to 100000; default `1000` | Most mappings of one CI issuer. |
 | `ci.mappings.max_per_project` `QUADER_CI_MAPPINGS_MAX_PER_PROJECT` | integer, 1 to 100000; default `100` | Most mappings of one project's tier on one CI issuer, at most max\_per\_issuer: no project fills the issuer's limit alone. |

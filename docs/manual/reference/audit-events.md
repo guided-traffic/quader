@@ -14,7 +14,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `auth`
 
 <details>
-<summary>17 events</summary>
+<summary>16 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
@@ -31,7 +31,6 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `ci.exchange.repeated` | after the request | `claims`, `count`, `crossProject`, `exchangeCount`, `grantedScope`, `iss`, `issuer`, `jti`, `kid`, `mappings`, `reason`, `repeatOf`, `requestedScope`, `tokenId`, `ttlSeconds` |
 | `ci.exchange.replayed` | after the request | `claims`, `count`, `crossProject`, `exchangeCount`, `grantedScope`, `iss`, `issuer`, `jti`, `kid`, `mappings`, `reason`, `repeatOf`, `requestedScope`, `tokenId`, `ttlSeconds` |
 | `ci.exchange.succeeded` | with the change | `claims`, `count`, `crossProject`, `exchangeCount`, `grantedScope`, `iss`, `issuer`, `jti`, `kid`, `mappings`, `reason`, `repeatOf`, `requestedScope`, `tokenId`, `ttlSeconds` |
-| `ci.job_token.lookup` | after the request | `gitlabStatus`, `issuer`, `latencyMs`, `outcome` |
 | `ci.keys.refresh_failed` | with the change | `changed`, `errorClass`, `host`, `httpStatus`, `issuer`, `kids`, `trigger` |
 | `ci.keys.refreshed` | with the change | `changed`, `errorClass`, `host`, `httpStatus`, `issuer`, `kids`, `trigger` |
 | `npm.trusted_publishing.exchange` | with the change | `issuer`, `mapping`, `package` |

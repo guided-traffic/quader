@@ -38,16 +38,15 @@ func (s *Server) ciMappingService() (ci.Mappings, error) {
 // ciMappingIn is the request body of a create and a replace (CiMappingInput). The members a GET shows and
 // the client may send back are accepted and ignored (R-CI-019).
 type ciMappingIn struct {
-	Name         string          `json:"name"`
-	Description  *string         `json:"description"`
-	Priority     int             `json:"priority"`
-	Enabled      *bool           `json:"enabled"`
-	SubjectKinds *[]string       `json:"subjectKinds"`
-	Match        json.RawMessage `json:"match"`
-	Grants       claims.Spec     `json:"grants"`
-	MaxTTL       *int64          `json:"maxTtlSeconds"`
-	Options      *claims.Options `json:"options"`
-	Issuer       *string         `json:"issuer"`
+	Name        string          `json:"name"`
+	Description *string         `json:"description"`
+	Priority    int             `json:"priority"`
+	Enabled     *bool           `json:"enabled"`
+	Match       json.RawMessage `json:"match"`
+	Grants      claims.Spec     `json:"grants"`
+	MaxTTL      *int64          `json:"maxTtlSeconds"`
+	Options     *claims.Options `json:"options"`
+	Issuer      *string         `json:"issuer"`
 
 	// The members a read shows and a client may send back; they are ignored.
 	ReadOnlyTier      json.RawMessage `json:"tier"`
@@ -57,6 +56,7 @@ type ciMappingIn struct {
 	ReadOnlyCreatedAt json.RawMessage `json:"createdAt"`
 	ReadOnlyUpdatedAt json.RawMessage `json:"updatedAt"`
 	ReadOnlyWarnings  json.RawMessage `json:"warnings"`
+	ReadOnlyNote      json.RawMessage `json:"unconfirmedProtection"`
 }
 
 // decodeMapping reads and checks the shape of a mapping body: the condition goes through the parser of the
@@ -69,9 +69,6 @@ func (s *Server) decodeMapping(w http.ResponseWriter, r *http.Request) (ci.Mappi
 	in := ci.MappingInput{
 		Issuer: derefStr(body.Issuer), Name: body.Name, Description: derefStr(body.Description), Priority: body.Priority,
 		Enabled: body.Enabled, Grants: body.Grants, MaxTTLSeconds: body.MaxTTL, Options: body.Options,
-	}
-	if body.SubjectKinds != nil {
-		in.SubjectKinds = *body.SubjectKinds
 	}
 	if len(body.Match) == 0 || string(body.Match) == "null" {
 		return ci.MappingInput{}, errs.E(errs.Invalid, errs.CodeValidation, "The member match is required.",
@@ -172,7 +169,6 @@ type ciMappingOut struct {
 	Description   string            `json:"description"`
 	Priority      int               `json:"priority"`
 	Enabled       bool              `json:"enabled"`
-	SubjectKinds  []string          `json:"subjectKinds"`
 	Match         claims.Node       `json:"match"`
 	Grants        ciGrantsOut       `json:"grants"`
 	MaxTTLSeconds *int64            `json:"maxTtlSeconds"`
@@ -185,15 +181,21 @@ type ciMappingOut struct {
 	CreatedAt     time.Time         `json:"createdAt"`
 	UpdatedAt     time.Time         `json:"updatedAt"`
 	Warnings      *[]claims.Warning `json:"warnings,omitempty"`
+	// Unconfirmed is the note of R-CI-032: branch, identity or null.
+	Unconfirmed *string `json:"unconfirmedProtection"`
 }
 
 func mappingOut(m ci.Mapping, warnings []claims.Warning, saved bool) ciMappingOut {
 	out := ciMappingOut{
-		Name: m.Name, Description: m.Description, Priority: m.Priority, Enabled: m.Enabled, SubjectKinds: orEmpty(m.SubjectKinds),
+		Name: m.Name, Description: m.Description, Priority: m.Priority, Enabled: m.Enabled,
 		Match: m.Match, Grants: grantsOut(m.Grants), MaxTTLSeconds: m.MaxTTLSeconds,
 		Options: ciOptionsOut{CrossProjectSource: m.Options.CrossProjectSource, AllowUnprotectedRefs: m.Options.AllowUnprotectedRefs},
 		Tier:    m.Tier, Project: m.Project, Issuer: m.Issuer, Version: m.Version, CreatedBy: m.CreatedBy,
 		CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
+	}
+	if m.Unconfirmed != claims.Confirmed {
+		v := string(m.Unconfirmed)
+		out.Unconfirmed = &v
 	}
 	if saved {
 		if warnings == nil {
@@ -319,10 +321,9 @@ func (s *Server) DeleteCiMapping(w http.ResponseWriter, r *http.Request, issuer,
 
 // ciEvaluateIn is the request body of the dry run (CiEvaluateRequest).
 type ciEvaluateIn struct {
-	SubjectKind *string         `json:"subjectKind"`
-	Claims      json.RawMessage `json:"claims"`
-	Scope       *string         `json:"scope"`
-	Now         *int64          `json:"now"`
+	Claims json.RawMessage `json:"claims"`
+	Scope  *string         `json:"scope"`
+	Now    *int64          `json:"now"`
 }
 
 // decodeEvaluate reads the claim set of a dry run. The claims keep their JSON numbers (jws.DecodeObject), so
@@ -341,7 +342,7 @@ func (s *Server) decodeEvaluate(w http.ResponseWriter, r *http.Request) (ci.Eval
 		return ci.EvaluateRequest{}, errs.E(errs.Invalid, errs.CodeValidation, "The claims are not a JSON object.",
 			errs.WithFields(errs.FieldError{Pointer: "/claims", Code: "invalid_value", Detail: "The claim set is a JSON object without duplicate member names."}))
 	}
-	return ci.EvaluateRequest{SubjectKind: derefStr(body.SubjectKind), Claims: cl, Scope: derefStr(body.Scope), Now: body.Now}, nil
+	return ci.EvaluateRequest{Claims: cl, Scope: derefStr(body.Scope), Now: body.Now}, nil
 }
 
 type ciTraceOut struct {

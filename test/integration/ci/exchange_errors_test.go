@@ -7,9 +7,7 @@ package ci
 // token (checkNoSecrets, the cleanup of every xenv); expose_reason false; the 404 of a switched-off exchange and
 // the 405 of another method (R-CI-007).
 //
-// Not reached here, and why (Q-CI-43): job_token_rejected, job_not_running and gitlab_unreachable belong to the
-// job-token fallback, which is P2 and answers unsupported_subject_token_type (R-CI-022, Q-CI-5);
-// configuration_changed is the second mismatch inside one transaction, which the lock protocol of R-CI-007 and
+// Not reached here, and why (Q-CI-43): configuration_changed is the second mismatch inside one transaction, which the lock protocol of R-CI-007 and
 // R-CI-009 rules out against a consistent database (TestConfigurationChangedIsTheSecondMismatch in internal/ci
 // proves the answer with a store that disagrees with itself).
 

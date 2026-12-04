@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
@@ -93,8 +94,18 @@ func TestR_CI_001_RefusalsOfTheSettings(t *testing.T) {
 		{"an http key URL", func(in *IssuerInput) { in.JWKSURI = str("http://gitlab.example.com/k") }, "/jwksUri invalid_url"},
 		{"a path claim in pin_claims", func(in *IssuerInput) { in.PinClaims = []string{"project_path"} }, "/pinClaims pin_claim_not_immutable"},
 		{"gitlab.com as a private issuer", func(in *IssuerInput) { in.Issuer = "https://gitlab.com"; in.PublicIssuer = &off }, "/publicIssuer public_issuer_required"},
-		{"kind github", func(in *IssuerInput) { in.Kind = KindGitHub }, "/kind kind_not_available"},
-		{"kind generic", func(in *IssuerInput) { in.Kind = KindGeneric }, "/kind kind_not_available"},
+		// R-CI-031: a named kind's profile fixes the recipe and the role claims; a generic issuer names a known recipe.
+		{"a recipe on a named kind", func(in *IssuerInput) { in.Recipe = "jenkins" }, "/recipe invalid_recipe"},
+		{"a role claim on a named kind", func(in *IssuerInput) { in.ProtectionClaim = claims.ClaimRef{"protected"} }, "/protectionClaim role_claim_fixed"},
+		{"an unknown recipe", func(in *IssuerInput) { in.Kind, in.Recipe = KindGeneric, "drone" }, "/recipe invalid_recipe"},
+		// R-CI-026: a public generic issuer pins on something, and requires at least iss, aud, exp and sub.
+		{"a public generic issuer without pin claims", func(in *IssuerInput) { in.Kind = KindGeneric }, "/pinClaims invalid_claims"},
+		{"a generic issuer that does not require sub", func(in *IssuerInput) {
+			in.Kind, in.Recipe, in.RequiredClaims = KindGeneric, "buildkite", []string{"iss", "aud", "exp"}
+		}, "/requiredClaims invalid_claims"},
+		{"a role claim path with an empty member", func(in *IssuerInput) { in.Kind, in.RefClaim = KindGeneric, claims.ClaimRef{"a", ""} }, "/refClaim invalid_claims"},
+		// R-CI-031: a tolerated audience is a glob of the condition syntax.
+		{"a tolerated audience that is no glob", func(in *IssuerInput) { in.ToleratedAudiences = []string{"a**"} }, "/toleratedAudiences invalid_audiences"},
 		{"a display name as the kind", func(in *IssuerInput) { in.Kind = "GitHub" }, "/kind invalid_kind"},
 		{"an invalid name", func(in *IssuerInput) { in.Name = "Gitlab Main" }, "/name invalid_name"},
 		{"a clock skew above 300", func(in *IssuerInput) { in.ClockSkewSeconds = &five }, "/clockSkewSeconds invalid_clock_skew"},
@@ -102,7 +113,6 @@ func TestR_CI_001_RefusalsOfTheSettings(t *testing.T) {
 		{"a max TTL of zero", func(in *IssuerInput) { in.MaxTTLSeconds = &zero }, "/maxTtlSeconds invalid_max_ttl"},
 		// R-CI-016, Q-CI-47: a bound below ci.token.min_ttl would refuse every exchange of the issuer.
 		{"a max TTL below ci.token.min_ttl", func(in *IssuerInput) { in.MaxTTLSeconds = &belowFloor }, "/maxTtlSeconds invalid_max_ttl"},
-		{"the job-token fallback", func(in *IssuerInput) { in.JobTokenFallback = &JobTokenFallback{Enabled: true} }, "/jobTokenFallback/enabled job_token_fallback_not_available"},
 		{"a bundle variable outside the prefix", func(in *IssuerInput) { in.CABundleRef = str("env:GITLAB_CA") }, "/caBundleRef invalid_ca_bundle_ref"},
 		{"a relative bundle path", func(in *IssuerInput) { in.CABundleRef = str("file:ca.crt") }, "/caBundleRef invalid_ca_bundle_ref"},
 		{"an empty audience", func(in *IssuerInput) { in.AllowedAudiences = []string{""} }, "/allowedAudiences invalid_audiences"},
@@ -137,17 +147,17 @@ func TestR_CI_001_AllowedPinClaimsAndBundles(t *testing.T) {
 }
 
 func TestR_CI_002_AValidationErrorCarriesANamedRuleAsItsCode(t *testing.T) {
-	err := validationError([]errs.FieldError{field("/kind", "kind_not_available", "x")})
+	err := validationError([]errs.FieldError{field("/pinClaims", "pin_claim_not_immutable", "x")})
 	e, ok := errs.As(err)
-	if !ok || e.Code != "kind_not_available" || e.Status() != 422 || len(e.Fields) != 1 {
+	if !ok || e.Code != "pin_claim_not_immutable" || e.Status() != 422 || len(e.Fields) != 1 {
 		t.Fatalf("one field with a management code: %+v", e)
 	}
 	err = validationError([]errs.FieldError{field("/kind", "invalid_kind", "x")})
 	if e, _ := errs.As(err); e.Code != errs.CodeValidation || e.Status() != 422 {
 		t.Errorf("a field code that is no management code: %+v", e)
 	}
-	err = validationError([]errs.FieldError{field("/name", "invalid_name", "y"), field("/kind", "kind_not_available", "x")})
-	if e, _ := errs.As(err); e.Code != "kind_not_available" || len(e.Fields) != 2 {
+	err = validationError([]errs.FieldError{field("/name", "invalid_name", "y"), field("/pinClaims", "pin_claim_not_immutable", "x")})
+	if e, _ := errs.As(err); e.Code != "pin_claim_not_immutable" || len(e.Fields) != 2 {
 		t.Errorf("a named rule among several fields is the code, all stay in errors[]: %+v", e)
 	}
 	err = validationError([]errs.FieldError{field("/name", "invalid_name", "y"), field("/kind", "invalid_kind", "x")})
@@ -277,5 +287,38 @@ func TestR_CI_001_ADeclaredNameKeepsItsIdentity(t *testing.T) {
 				t.Errorf("%v does not name %q", err, w)
 			}
 		}
+	}
+}
+
+// R-CI-031, R-CI-025, R-CI-033, R-CI-034: an issuer left at its defaults takes them from its kind's profile, or a generic
+// issuer from its recipe; the role claims a named kind's profile fixes stay unset on the issuer.
+func TestR_CI_031_AnIssuerTakesItsProfilesDefaults(t *testing.T) {
+	build := func(in IssuerInput) Issuer {
+		t.Helper()
+		is, fields := buildIssuer(in, limits())
+		if len(fields) > 0 {
+			t.Fatal(codes(fields))
+		}
+		return is
+	}
+	gh := build(IssuerInput{Name: "gh", Kind: KindGitHub, Issuer: "https://token.actions.githubusercontent.com"})
+	if !gh.SingleUseSubjectTokens || !gh.PublicIssuer || !slices.Equal(gh.PinClaims, []string{"repository_id", "repository_owner_id", "enterprise_id"}) ||
+		gh.ProtectionClaim != nil || gh.Profile().Roles.Protection.String() != "ref_protected" {
+		t.Errorf("github: %+v", gh)
+	}
+	bb := build(IssuerInput{Name: "bb", Kind: KindBitbucket, Issuer: "https://api.bitbucket.org/2.0/workspaces/acme/pipelines-config/identity/oidc"})
+	if bb.SingleUseSubjectTokens || !bb.ExclusiveAudience || !slices.Equal(bb.ToleratedAudiences, []string{"ari:cloud:bitbucket::workspace/*"}) ||
+		bb.Profile().Roles.Unconfirmed() != claims.UnconfirmedBranch {
+		t.Errorf("bitbucket: %+v", bb)
+	}
+	off := false
+	k8s := build(IssuerInput{Name: "k8s", Kind: KindGeneric, Recipe: "kubernetes", Issuer: "https://kubernetes.default.svc.cluster.local", PublicIssuer: &off})
+	if k8s.Recipe != "kubernetes" || k8s.RepositoryClaim.String() != "kubernetes.io.serviceaccount.uid" || k8s.ProtectionClaim != nil ||
+		k8s.SingleUseSubjectTokens || k8s.Profile().Roles.Unconfirmed() != claims.UnconfirmedIdentity {
+		t.Errorf("kubernetes: %+v", k8s)
+	}
+	fj := build(IssuerInput{Name: "fj", Kind: KindGeneric, Recipe: "forgejo", Issuer: "https://forgejo.example.com/api/actions", ProtectionClaim: claims.ClaimRef{}})
+	if fj.ProtectionClaim != nil || fj.Profile().Roles.Unconfirmed() != claims.UnconfirmedBranch {
+		t.Errorf("an empty protection claim names none: %+v", fj.ProtectionClaim)
 	}
 }

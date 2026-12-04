@@ -59,6 +59,7 @@ sections:
       - { id: sign-in-and-identity, kind: task }
       - { id: tokens, kind: task }
       - { id: gitlab-ci, kind: task }
+      - { id: ci-systems, kind: reference }
       - { id: repositories, kind: task }
       - { id: remote-repositories, kind: task }
       - { id: remote-downloads, kind: task }

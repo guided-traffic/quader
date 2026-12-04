@@ -27,9 +27,9 @@ func (e *env) seedMapping(issuer, name string) {
 // tokens.
 func (e *env) seedIssuance(issuer string) {
 	e.t.Helper()
-	e.exec(`INSERT INTO ci_token_issuances (token_id, issuer_id, mapping_ids, mapping_names, subject_kind, project_id, job_id, claims, grants,
+	e.exec(`INSERT INTO ci_token_issuances (token_id, issuer_id, mapping_ids, mapping_names, repository_id, job_id, claims, grants,
 	                                        granted_scope, issued_at, expires_at)
-	        SELECT gen_random_uuid(), i.id, '{}', '{}', 'id_token', '7', '9', '{}'::jsonb, '{}'::jsonb, 'read', now(), now() + interval '1 hour'
+	        SELECT gen_random_uuid(), i.id, '{}', '{}', '7', '9', '{}'::jsonb, '{}'::jsonb, 'read', now(), now() + interval '1 hour'
 	          FROM ci_issuers i WHERE i.name = $1`, issuer)
 }
 
@@ -276,9 +276,8 @@ func TestR_CI_002_TheCreateRefusals(t *testing.T) {
 			map[string]any{"issuer": "https://gitlab.com", "publicIssuer": false}, 422, "public_issuer_required", "/publicIssuer public_issuer_required",
 		},
 		"R-CI-002 the kind is a closed enum":            {map[string]any{"kind": "GitHub"}, 422, "", "/kind invalid_kind"},
-		"R-CI-002 github is not available":              {map[string]any{"kind": "github"}, 422, "kind_not_available", "/kind kind_not_available"},
-		"R-CI-002 generic is not available":             {map[string]any{"kind": "generic"}, 422, "kind_not_available", "/kind kind_not_available"},
-		"R-CI-001 the fallback is not built":            {map[string]any{"jobTokenFallback": map[string]any{"enabled": true}}, 422, "job_token_fallback_not_available", "/jobTokenFallback/enabled job_token_fallback_not_available"},
+		"R-CI-031 a named kind takes no recipe":         {map[string]any{"recipe": "jenkins"}, 422, "", "/recipe invalid_recipe"},
+		"R-CI-031 the withdrawn fallback is unknown":    {map[string]any{"jobTokenFallback": map[string]any{"enabled": true}}, 400, "", ""},
 		"R-CI-001 a bundle variable outside the prefix": {map[string]any{"caBundleRef": "env:GITLAB_CA"}, 422, "", "/caBundleRef invalid_ca_bundle_ref"},
 		"R-CI-001 an unknown member":                    {map[string]any{"colour": "red"}, 400, "", ""},
 	} {
@@ -420,8 +419,11 @@ func TestR_CI_019_AProjectOwnerListsTheIssuersReadOnly(t *testing.T) {
 		t.Fatalf("items = %v", items)
 	}
 	item := items[0].(map[string]any)
-	if len(item) != 4 || item["name"] != "gitlab-main" || item["kind"] != "gitlab" || item["issuer"] != d.stub.Issuer() || item["publicIssuer"] != false {
-		t.Errorf("a project Owner sees %v: name, kind, issuer and publicIssuer only", item)
+	// What a mapping of the issuer needs besides (R-CI-031): the pin claims; a generic issuer's recipe and role claims, which a
+	// named kind leaves out. Never the trust settings, the keys or the description.
+	if len(item) != 5 || item["name"] != "gitlab-main" || item["kind"] != "gitlab" || item["issuer"] != d.stub.Issuer() || item["publicIssuer"] != false ||
+		fmt.Sprint(item["pinClaims"]) != "[project_id namespace_id job_project_id job_namespace_id]" {
+		t.Errorf("a project Owner sees %v: name, kind, issuer, publicIssuer and pinClaims only", item)
 	}
 	if n := e.as(a, e.bobPAT, "GET", "/api/v1/projects/data/ci/issuers", nil); n.Status != 404 {
 		t.Errorf("another project's route answered %d", n.Status)

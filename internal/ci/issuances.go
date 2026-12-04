@@ -61,7 +61,7 @@ func (s *IssuanceStore) List(ctx context.Context, f IssuanceFilter) (IssuancePag
 	err = s.o.DB.Read(ctx, func(db q.DBTX) error {
 		var err error
 		rows, err = q.New(db).CiIssuanceList(ctx, q.CiIssuanceListParams{
-			Issuer: f.Issuer, ProjectID: f.ProjectID, ProjectPath: f.ProjectPath, PipelineID: f.PipelineID, JobID: f.JobID,
+			Issuer: f.Issuer, RepositoryID: f.RepositoryID, RepositoryPath: f.RepositoryPath, RunID: f.RunID, JobID: f.JobID,
 			Mapping: f.Mapping, Active: activeArg(f.Active), FromUs: microsOf(f.From), ToUs: microsOf(f.To),
 			AfterUs: after.us, AfterID: after.id, MaxRows: limitArg(f.Limit),
 		})
@@ -163,7 +163,7 @@ func (s *IssuanceStore) ListForProject(ctx context.Context, project string, f Is
 // identity (project, pipeline, job, ref, sha, environment, source) stays; who ran it and on what is the system
 // administrators' business. A function, not a package variable, so no caller can change the list (R-ARCH-032).
 func projectHiddenClaims() []string {
-	return []string{"user_id", "user_login", "jti", "runner_id", "runner_environment"}
+	return []string{"user_id", "user_login", "user_email", "actor", "actor_id", "jti", "runner_id", "runner_environment"}
 }
 
 // onlyProject narrows a record to the contributions of one tier (Q-CI-26, Q-CI-52). The mapping names and IDs, the
@@ -174,7 +174,7 @@ func projectHiddenClaims() []string {
 func onlyProject(is Issuance, tier string) Issuance {
 	var keep claims.Frozen
 	keep.Version, keep.Issuer, keep.IssuerID = is.Grants.Version, is.Grants.Issuer, is.Grants.IssuerID
-	keep.ProjectID, keep.ProjectPath, keep.CrossProject = is.Grants.ProjectID, is.Grants.ProjectPath, is.Grants.CrossProject
+	keep.RepositoryID, keep.RepositoryPath, keep.CrossProject = is.Grants.RepositoryID, is.Grants.RepositoryPath, is.Grants.CrossProject
 	is.MappingIDs, is.MappingNames = nil, nil
 	for _, m := range is.Grants.Contributions {
 		if m.Tier != tier {
@@ -186,7 +186,7 @@ func onlyProject(is Issuance, tier string) Issuance {
 	}
 	is.Grants = keep
 	is.GrantedScope, is.RequestedScope = "", ""
-	is.JTI, is.UserID, is.UserLogin, is.ClientIP, is.UserAgent = "", "", "", "", ""
+	is.JTI, is.ActorID, is.ActorLogin, is.ClientIP, is.UserAgent = "", "", "", "", ""
 	narrowed := make(map[string]any, len(is.Claims))
 	for name, v := range is.Claims {
 		if !slices.Contains(projectHiddenClaims(), name) {
@@ -323,10 +323,11 @@ func ActiveTokens(ctx context.Context, db Database) (map[string]int64, error) {
 func issuanceOf(r q.CiIssuanceListRow) Issuance {
 	is := Issuance{
 		TokenID: r.TokenID, Issuer: r.Issuer, IssuerID: r.IssuerID, MappingIDs: r.MappingIds, MappingNames: r.MappingNames,
-		SubjectKind: r.SubjectKind, JTI: r.Jti, ProjectID: r.ProjectID, ProjectPath: r.ProjectPath, NamespaceID: r.NamespaceID,
-		PipelineID: r.PipelineID, JobID: r.JobID, Ref: r.Ref, RefType: r.RefType, PipelineSource: r.PipelineSource,
-		Environment: r.Environment, SHA: r.Sha, UserID: r.UserID, UserLogin: r.UserLogin, RequestedScope: r.RequestedScope,
-		GrantedScope: r.GrantedScope, CrossProject: r.CrossProject, IssuedAt: time.UnixMicro(r.IssuedUs).UTC(),
+		JTI: r.Jti, RepositoryID: r.RepositoryID, RepositoryPath: r.RepositoryPath, TenantID: r.TenantID,
+		RunID: r.RunID, JobID: r.JobID, Ref: r.Ref, RefType: r.RefType, Event: r.Event,
+		Environment: r.Environment, SHA: r.Sha, ActorID: r.ActorID, ActorLogin: r.ActorLogin, Workflow: r.Workflow,
+		RequestedScope: r.RequestedScope,
+		GrantedScope:   r.GrantedScope, CrossProject: r.CrossProject, IssuedAt: time.UnixMicro(r.IssuedUs).UTC(),
 		ExpiresAt: time.UnixMicro(r.ExpiresUs).UTC(), ClientIP: r.ClientIp, UserAgent: r.UserAgent, State: r.State,
 	}
 	switch r.RefProtected {

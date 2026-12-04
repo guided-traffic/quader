@@ -1,0 +1,28 @@
+{
+  "source": "documented https://forgejo.org/docs/latest/user/actions/security-openid-connect/ (the example payload and the table of further claims; Forgejo v15 with its runner), read 2026-12-04; not yet recorded, without jti",
+  "claims": {
+    "actor": "jdoe",
+    "actor_id": "7",
+    "aud": "https://packages.example.com",
+    "base_ref": "",
+    "event_name": "push",
+    "exp": 1793653994,
+    "iat": 1793650394,
+    "iss": "https://forgejo.example.com/api/actions",
+    "nbf": 1793650394,
+    "ref": "refs/heads/main",
+    "ref_protected": "true",
+    "ref_type": "branch",
+    "repository": "acme/invoice-api",
+    "repository_id": "42",
+    "repository_owner": "acme",
+    "repository_owner_id": "3",
+    "run_attempt": "1",
+    "run_id": "118",
+    "run_number": "27",
+    "sha": "e3911b2166e3ccbfad6a8d0b3cdb8e1ee65a4e95",
+    "sub": "repo:acme/invoice-api:ref:refs/heads/main",
+    "workflow": "publish.yml",
+    "workflow_ref": "acme/invoice-api/.forgejo/workflows/publish.yml@refs/heads/main"
+  }
+}

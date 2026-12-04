@@ -536,7 +536,7 @@ func TestR_AUTHZ_019_OwnerOperations(t *testing.T) {
 		if _, err := add(w.b, w.dave, "npm-internal", "@web/shared", "group:team-mobile"); codeOf(err) != errs.CodeAlreadyExists || statusOf(err) != 409 {
 			t.Fatalf("second add %v", err)
 		}
-		for _, ref := range []string{"user:nobody", "ci:gitlab-internal:project:4712", "nonsense"} {
+		for _, ref := range []string{"user:nobody", "ci:gitlab-internal:repo:4712", "nonsense"} {
 			_, err := add(w.b, w.dave, "npm-internal", "@web/shared", ref)
 			if ee, ok := errs.As(err); !ok || ee.Status() != 422 || len(ee.Fields) != 1 || ee.Fields[0].Code != errs.CodeUnknownPrincipal {
 				t.Fatalf("%s: %v", ref, err)

@@ -274,9 +274,9 @@ describe('The words of the signatures (R-SIG-009, R-SIG-010, R-SIG-035)', () => 
     expect(certificateWords({ certificateNotBefore: '2025-01-01T00:00:00Z', certificateNotAfter: '2028-01-01T00:00:00Z' }, now, date)).toBe('valid until 2028-01-01');
   });
 
-  it('R-SIG-010 the origin of a pipeline names its project, ref and pipeline', () => {
-    expect(originWords({ kind: 'uploaded', principalKind: 'ci', principalName: 'ci:portal', ci: { projectPath: 'platform/portal', ref: 'main', pipelineId: '88231' } })).toBe(
-      'Uploaded by CI job platform/portal · main · pipeline 88231',
+  it('R-SIG-010 the origin of a pipeline names its repository, ref and run', () => {
+    expect(originWords({ kind: 'uploaded', principalKind: 'ci', principalName: 'ci:portal', ci: { repositoryPath: 'platform/portal', ref: 'main', runId: '88231' } })).toBe(
+      'Uploaded by CI job platform/portal · main · run 88231',
     );
     expect(originWords({ kind: 'fetched', upstreamUrl: 'https://registry.npmjs.org/', at: '2026-11-21T08:00:00Z' })).toBe('Fetched from https://registry.npmjs.org/');
     expect(knownKindsSentence([])).toBe('This format has no signatures.');

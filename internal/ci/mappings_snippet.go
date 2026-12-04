@@ -4,25 +4,35 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 
+	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
-// The CI snippet (R-API-035, R-UI-035; R-CI-027 is the broader P1 requirement): a `.gitlab-ci.yml` fragment
-// for one mapping, built from the reference pipeline of R-CI-028 and the examples of the specification: the
-// `id_tokens:` block with the issuer's first allowed audience, the exchange, the client configuration for
-// npm or NuGet for the repositories the mapping's grants name, and the revocation as the last step. It holds
-// no secret: a token never appears in it, only the variables of the job.
+// The CI snippet (R-API-035, R-UI-035, R-CI-027): for one mapping a `.gitlab-ci.yml` fragment (built from the
+// reference pipeline of R-CI-028), a GitHub Actions workflow or a `bitbucket-pipelines.yml` fragment: the request of
+// the ID token with the issuer's first allowed audience, the exchange, the client configuration for npm or NuGet for
+// the repositories the mapping's grants name, and the revocation as the last step. Each kind is offered for the issuers
+// of its profile only; a recipe's job side is a manual page. It holds no secret: a token never appears in it, only the
+// variables of the job.
 
 // Snippet kinds and formats.
 const (
-	SnippetGitLabCI = "gitlab-ci"
-	FormatNPM       = "npm"
-	FormatNuGet     = "nuget"
+	SnippetGitLabCI           = "gitlab-ci"
+	SnippetGitHubActions      = "github-actions"
+	SnippetBitbucketPipelines = "bitbucket-pipelines"
+	FormatNPM                 = "npm"
+	FormatNuGet               = "nuget"
 )
+
+// SnippetKinds are the snippet kinds of R-CI-027.
+func SnippetKinds() []string {
+	return []string{SnippetGitLabCI, SnippetGitHubActions, SnippetBitbucketPipelines}
+}
 
 // The protocol addresses of a repository carry its project (R-ARCH-005): /api/<format>/<project>/<key>/.
 const (
@@ -49,8 +59,8 @@ func (s *MappingService) Snippet(ctx context.Context, issuer string, req Snippet
 		format = FormatNPM
 	}
 	var bad []errs.FieldError
-	if req.Kind != SnippetGitLabCI {
-		bad = append(bad, field("/kind", "invalid_value", "The snippet kinds of this release are gitlab-ci."))
+	if !slices.Contains(SnippetKinds(), req.Kind) {
+		bad = append(bad, field("/kind", "invalid_value", "The snippet kinds are gitlab-ci, github-actions and bitbucket-pipelines."))
 	}
 	if format != FormatNPM && format != FormatNuGet {
 		bad = append(bad, field("/format", "invalid_value", "The formats are npm and nuget."))
@@ -70,10 +80,11 @@ func (s *MappingService) Snippet(ctx context.Context, issuer string, req Snippet
 		return "", err
 	}
 	var audience string
+	var is Issuer
 	var formats map[qname.Repo]string
 	err = s.o.DB.Read(ctx, func(db q.DBTX) error {
 		qs := q.New(db)
-		rows, err := qs.CiIssuerAudiences(ctx, issuer)
+		rows, err := qs.CiIssuerByName(ctx, issuer)
 		if err != nil {
 			return err
 		}
@@ -97,20 +108,29 @@ func (s *MappingService) Snippet(ctx context.Context, issuer string, req Snippet
 		if len(rows) == 0 {
 			return notFound(issuer)
 		}
-		if rows[0].Kind != KindGitLab {
-			return mappingViolation([]errs.FieldError{field("/kind", "kind_not_available", "The snippet of this release is for GitLab issuers.")})
+		is = toIssuer(q.CiIssuerByIDRow(rows[0]))
+		if is.Profile().Snippet != req.Kind {
+			return mappingViolation([]errs.FieldError{field("/kind", "kind_not_available", "The snippet "+req.Kind+" is not offered for this issuer: each CI system has its own, and a generic issuer's job side is a page of the manual.")})
 		}
-		if len(rows[0].AllowedAudiences) > 0 {
-			audience = rows[0].AllowedAudiences[0]
+		if len(is.AllowedAudiences) > 0 {
+			audience = is.AllowedAudiences[0]
 		}
 		return nil
 	})
 	if err != nil {
 		return "", err
 	}
-	return renderSnippet(snippetInput{
+	in := snippetInput{
 		BaseURL: strings.TrimRight(s.o.BaseURL, "/"), Audience: audience, Issuer: issuer, Mapping: m, Format: format, Formats: formats,
-	}), nil
+		Roles: is.Profile().Roles,
+	}
+	switch req.Kind {
+	case SnippetGitHubActions:
+		return renderGitHubSnippet(in), nil
+	case SnippetBitbucketPipelines:
+		return renderBitbucketSnippet(in), nil
+	}
+	return renderSnippet(in), nil
 }
 
 type snippetInput struct {
@@ -122,6 +142,8 @@ type snippetInput struct {
 	// Formats is the format of each literal repository of the mapping that exists; the snippet configures the
 	// repositories of the client's format only.
 	Formats map[qname.Repo]string
+	// Roles are the issuer profile's (R-CI-031): the protection claim the job's rules test.
+	Roles claims.Roles
 }
 
 // literalRepositories are the repositories the mapping's inline grants name literally, in the order of the
@@ -152,17 +174,8 @@ func literalRepositories(m Mapping) (keys []qname.Repo, writes map[qname.Repo]bo
 }
 
 func renderSnippet(in snippetInput) string {
-	host := in.BaseURL
-	if u, err := url.Parse(in.BaseURL); err == nil && u.Host != "" {
-		host = u.Host
-	}
-	all, writes := literalRepositories(in.Mapping)
-	var keys []qname.Repo
-	for _, k := range all {
-		if in.Formats[k] == in.Format {
-			keys = append(keys, k)
-		}
-	}
+	host := in.host()
+	keys, writes := in.keys()
 	var b strings.Builder
 	w := func(format string, args ...any) { fmt.Fprintf(&b, format+"\n", args...) }
 
@@ -216,8 +229,28 @@ func publishTarget(keys []qname.Repo, writes map[qname.Repo]bool) (qname.Repo, b
 	return placeholderRepo, false
 }
 
-func jobRules(m Mapping, w func(string, ...any)) {
-	if m.Match.RequiresProtectedRef() {
+// keys are the literal repositories of the mapping in the client's format, and which of them a grant writes to.
+func (in snippetInput) keys() ([]qname.Repo, map[qname.Repo]bool) {
+	all, writes := literalRepositories(in.Mapping)
+	var keys []qname.Repo
+	for _, k := range all {
+		if in.Formats[k] == in.Format {
+			keys = append(keys, k)
+		}
+	}
+	return keys, writes
+}
+
+// host is the host of the base URL, as the npm auth lines name it.
+func (in snippetInput) host() string {
+	if u, err := url.Parse(in.BaseURL); err == nil && u.Host != "" {
+		return u.Host
+	}
+	return in.BaseURL
+}
+
+func jobRules(in snippetInput, w func(string, ...any)) {
+	if in.Mapping.Match.RequiresTrue(in.Roles.Protection) {
 		w("  rules:")
 		w("    - if: $CI_COMMIT_REF_PROTECTED == \"true\"   # the mapping requires a protected ref")
 	}
@@ -229,7 +262,7 @@ func writeNPMJob(w func(string, ...any), in snippetInput, host string, keys []qn
 	w("  stage: publish")
 	w("  image: node:24-bookworm   # example")
 	w("  extends: .quader")
-	jobRules(in.Mapping, w)
+	jobRules(in, w)
 	w("  script:")
 	w("    # npm expands ${QUADER_TOKEN} at run time; the token is never written to disk.")
 	w("    - |")
@@ -258,7 +291,7 @@ func writeNuGetJob(w func(string, ...any), in snippetInput, host string, keys []
 	w("  stage: publish")
 	w("  image: mcr.microsoft.com/dotnet/sdk:10.0   # example")
 	w("  extends: .quader")
-	jobRules(in.Mapping, w)
+	jobRules(in, w)
 	w("  script:")
 	w("    # nuget.config reads %%QUADER_TOKEN%% for restores; put this file in the repository root (developers use their personal access token in QUADER_TOKEN):")
 	w("    #")

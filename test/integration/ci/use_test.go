@@ -115,7 +115,7 @@ func (m ciMapping) contribution(groups []string, inline ...claims.InlineGrant) c
 
 // bundle is the frozen bundle of a token for a GitLab project.
 func (e *ciEnv) bundle(projectID, projectPath string, cs ...claims.FrozenMapping) claims.Frozen {
-	f := claims.Frozen{Version: claims.FrozenVersion, Issuer: ciIssuerName, IssuerID: e.issuerID, ProjectID: projectID, ProjectPath: projectPath}
+	f := claims.Frozen{Version: claims.FrozenVersion, Issuer: ciIssuerName, IssuerID: e.issuerID, RepositoryID: projectID, RepositoryPath: projectPath}
 	for _, c := range cs {
 		f.Add(c)
 	}
@@ -154,16 +154,16 @@ func (e *ciEnv) issueScoped(r *testenv.Replica, f claims.Frozen, j job, ttl time
 		var err error
 		out, err = svc.IssueCITx(e.t.Context(), tx, token.CITRequest{
 			OwnerID: owner.principalID, Description: "CI exchange " + ciIssuerName + " job " + j.job, Frozen: f, Scope: sc, TTL: ttl,
-			Claims: map[string]any{"project_id": f.ProjectID, "project_path": f.ProjectPath, "job_id": j.job, "pipeline_id": j.pipeline},
+			Claims: map[string]any{"project_id": f.RepositoryID, "project_path": f.RepositoryPath, "job_id": j.job, "pipeline_id": j.pipeline},
 		})
 		if err != nil {
 			return err
 		}
 		ptx, _ := postgres.Unwrap(tx)
 		return q.New(ptx).CiExchangeInsertIssuance(e.t.Context(), q.CiExchangeInsertIssuanceParams{
-			TokenID: out.ID, IssuerID: e.issuerID, MappingIds: f.MappingIDs, MappingNames: names, SubjectKind: "id_token",
-			ProjectID: f.ProjectID, ProjectPath: f.ProjectPath, PipelineID: j.pipeline, JobID: j.job, Ref: "main", RefProtected: "true",
-			Claims: `{"project_id":"` + f.ProjectID + `"}`, Grants: string(grants), GrantedScope: "read:it/npm-internal",
+			TokenID: out.ID, IssuerID: e.issuerID, MappingIds: f.MappingIDs, MappingNames: names,
+			RepositoryID: f.RepositoryID, RepositoryPath: f.RepositoryPath, RunID: j.pipeline, JobID: j.job, Ref: "main", RefProtected: "true",
+			Claims: `{"project_id":"` + f.RepositoryID + `"}`, Grants: string(grants), GrantedScope: "read:it/npm-internal",
 			ExpiresUs: out.ExpiresAt.UnixMicro(), ClientIp: "192.0.2.7", UserAgent: "curl/8",
 		})
 	})

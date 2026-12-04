@@ -12,7 +12,8 @@
 SELECT i.id::text AS id, i.name, i.kind, i.issuer, COALESCE(i.discovery_url, '')::text AS discovery_url, COALESCE(i.jwks_uri, '')::text AS jwks_uri, i.allowed_audiences, i.exclusive_audience,
        i.allowed_algorithms, i.allowed_typ, i.allow_missing_typ, extract(epoch FROM i.clock_skew)::bigint AS clock_skew_secs,
        i.required_claims, i.public_issuer, i.pin_claims, i.single_use_subject_tokens,
-       COALESCE(extract(epoch FROM i.max_ttl), 0)::bigint AS max_ttl_secs, COALESCE(i.ca_bundle_ref, '')::text AS ca_bundle_ref, i.use_outbound_proxy, i.job_token_fallback,
+       COALESCE(extract(epoch FROM i.max_ttl), 0)::bigint AS max_ttl_secs, COALESCE(i.ca_bundle_ref, '')::text AS ca_bundle_ref, i.use_outbound_proxy, COALESCE(i.recipe, '')::text AS recipe,
+       i.protection_claim, i.repository_claim, i.ref_claim, i.environment_claim, i.tolerated_audiences,
        i.enabled, i.description, i.source, i.removed_from_configuration, i.version, i.mappings_version,
        (extract(epoch FROM i.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM i.updated_at) * 1000000)::bigint AS updated_us,
@@ -29,7 +30,8 @@ SELECT i.id::text AS id, i.name, i.kind, i.issuer, COALESCE(i.discovery_url, '')
 SELECT i.id::text AS id, i.name, i.kind, i.issuer, COALESCE(i.discovery_url, '')::text AS discovery_url, COALESCE(i.jwks_uri, '')::text AS jwks_uri, i.allowed_audiences, i.exclusive_audience,
        i.allowed_algorithms, i.allowed_typ, i.allow_missing_typ, extract(epoch FROM i.clock_skew)::bigint AS clock_skew_secs,
        i.required_claims, i.public_issuer, i.pin_claims, i.single_use_subject_tokens,
-       COALESCE(extract(epoch FROM i.max_ttl), 0)::bigint AS max_ttl_secs, COALESCE(i.ca_bundle_ref, '')::text AS ca_bundle_ref, i.use_outbound_proxy, i.job_token_fallback,
+       COALESCE(extract(epoch FROM i.max_ttl), 0)::bigint AS max_ttl_secs, COALESCE(i.ca_bundle_ref, '')::text AS ca_bundle_ref, i.use_outbound_proxy, COALESCE(i.recipe, '')::text AS recipe,
+       i.protection_claim, i.repository_claim, i.ref_claim, i.environment_claim, i.tolerated_audiences,
        i.enabled, i.description, i.source, i.removed_from_configuration, i.version, i.mappings_version,
        (extract(epoch FROM i.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM i.updated_at) * 1000000)::bigint AS updated_us
@@ -42,7 +44,8 @@ SELECT i.id::text AS id, i.name, i.kind, i.issuer, COALESCE(i.discovery_url, '')
 SELECT i.id::text AS id, i.name, i.kind, i.issuer, COALESCE(i.discovery_url, '')::text AS discovery_url, COALESCE(i.jwks_uri, '')::text AS jwks_uri, i.allowed_audiences, i.exclusive_audience,
        i.allowed_algorithms, i.allowed_typ, i.allow_missing_typ, extract(epoch FROM i.clock_skew)::bigint AS clock_skew_secs,
        i.required_claims, i.public_issuer, i.pin_claims, i.single_use_subject_tokens,
-       COALESCE(extract(epoch FROM i.max_ttl), 0)::bigint AS max_ttl_secs, COALESCE(i.ca_bundle_ref, '')::text AS ca_bundle_ref, i.use_outbound_proxy, i.job_token_fallback,
+       COALESCE(extract(epoch FROM i.max_ttl), 0)::bigint AS max_ttl_secs, COALESCE(i.ca_bundle_ref, '')::text AS ca_bundle_ref, i.use_outbound_proxy, COALESCE(i.recipe, '')::text AS recipe,
+       i.protection_claim, i.repository_claim, i.ref_claim, i.environment_claim, i.tolerated_audiences,
        i.enabled, i.description, i.source, i.removed_from_configuration, i.version, i.mappings_version,
        (extract(epoch FROM i.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM i.updated_at) * 1000000)::bigint AS updated_us
@@ -59,7 +62,8 @@ SELECT id::text AS id, version, mappings_version, source, removed_from_configura
 SELECT i.id::text AS id, i.name, i.kind, i.issuer, COALESCE(i.discovery_url, '')::text AS discovery_url, COALESCE(i.jwks_uri, '')::text AS jwks_uri, i.allowed_audiences, i.exclusive_audience,
        i.allowed_algorithms, i.allowed_typ, i.allow_missing_typ, extract(epoch FROM i.clock_skew)::bigint AS clock_skew_secs,
        i.required_claims, i.public_issuer, i.pin_claims, i.single_use_subject_tokens,
-       COALESCE(extract(epoch FROM i.max_ttl), 0)::bigint AS max_ttl_secs, COALESCE(i.ca_bundle_ref, '')::text AS ca_bundle_ref, i.use_outbound_proxy, i.job_token_fallback,
+       COALESCE(extract(epoch FROM i.max_ttl), 0)::bigint AS max_ttl_secs, COALESCE(i.ca_bundle_ref, '')::text AS ca_bundle_ref, i.use_outbound_proxy, COALESCE(i.recipe, '')::text AS recipe,
+       i.protection_claim, i.repository_claim, i.ref_claim, i.environment_claim, i.tolerated_audiences,
        i.enabled, i.description, i.source, i.removed_from_configuration, i.version, i.mappings_version,
        (extract(epoch FROM i.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM i.updated_at) * 1000000)::bigint AS updated_us
@@ -72,7 +76,8 @@ SELECT i.id::text AS id, i.name, i.kind, i.issuer, COALESCE(i.discovery_url, '')
 SELECT i.id::text AS id, i.name, i.kind, i.issuer, COALESCE(i.discovery_url, '')::text AS discovery_url, COALESCE(i.jwks_uri, '')::text AS jwks_uri, i.allowed_audiences, i.exclusive_audience,
        i.allowed_algorithms, i.allowed_typ, i.allow_missing_typ, extract(epoch FROM i.clock_skew)::bigint AS clock_skew_secs,
        i.required_claims, i.public_issuer, i.pin_claims, i.single_use_subject_tokens,
-       COALESCE(extract(epoch FROM i.max_ttl), 0)::bigint AS max_ttl_secs, COALESCE(i.ca_bundle_ref, '')::text AS ca_bundle_ref, i.use_outbound_proxy, i.job_token_fallback,
+       COALESCE(extract(epoch FROM i.max_ttl), 0)::bigint AS max_ttl_secs, COALESCE(i.ca_bundle_ref, '')::text AS ca_bundle_ref, i.use_outbound_proxy, COALESCE(i.recipe, '')::text AS recipe,
+       i.protection_claim, i.repository_claim, i.ref_claim, i.environment_claim, i.tolerated_audiences,
        i.enabled, i.description, i.source, i.removed_from_configuration, i.version, i.mappings_version,
        (extract(epoch FROM i.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM i.updated_at) * 1000000)::bigint AS updated_us
@@ -93,7 +98,10 @@ UPDATE ci_issuers
        pin_claims = sqlc.arg(pin_claims)::text[], single_use_subject_tokens = sqlc.arg(single_use_subject_tokens)::boolean,
        max_ttl = CASE WHEN sqlc.arg(max_ttl_secs)::bigint > 0 THEN make_interval(secs => sqlc.arg(max_ttl_secs)::bigint::float8) END,
        ca_bundle_ref = NULLIF(sqlc.arg(ca_bundle_ref)::text, ''), use_outbound_proxy = sqlc.arg(use_outbound_proxy)::boolean,
-       job_token_fallback = sqlc.arg(job_token_fallback)::text::jsonb, enabled = sqlc.arg(enabled)::boolean,
+       recipe = NULLIF(sqlc.arg(recipe)::text, ''), protection_claim = sqlc.narg(protection_claim)::text[],
+       repository_claim = sqlc.narg(repository_claim)::text[], ref_claim = sqlc.narg(ref_claim)::text[],
+       environment_claim = sqlc.narg(environment_claim)::text[], tolerated_audiences = sqlc.arg(tolerated_audiences)::text[],
+       enabled = sqlc.arg(enabled)::boolean,
        description = sqlc.arg(description)::text, removed_from_configuration = sqlc.arg(removed_from_configuration)::boolean,
        version = version + 1, updated_at = now()
  WHERE id = sqlc.arg(id)::text::uuid
@@ -111,15 +119,17 @@ SELECT 1::int AS one FROM ci_token_issuances WHERE issuer_id = sqlc.arg(id)::tex
 -- No row back means the name or the issuer URL exists (409).
 INSERT INTO ci_issuers (id, name, kind, issuer, discovery_url, jwks_uri, allowed_audiences, exclusive_audience, allowed_algorithms,
                         allowed_typ, allow_missing_typ, clock_skew, required_claims, public_issuer, pin_claims,
-                        single_use_subject_tokens, max_ttl, ca_bundle_ref, use_outbound_proxy, job_token_fallback, enabled,
-                        description, source)
+                        single_use_subject_tokens, max_ttl, ca_bundle_ref, use_outbound_proxy, recipe, protection_claim,
+                        repository_claim, ref_claim, environment_claim, tolerated_audiences, enabled, description, source)
 VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(name)::text, sqlc.arg(kind)::text, sqlc.arg(issuer)::text,
         NULLIF(sqlc.arg(discovery_url)::text, ''), NULLIF(sqlc.arg(jwks_uri)::text, ''), sqlc.arg(allowed_audiences)::text[], sqlc.arg(exclusive_audience)::boolean,
         sqlc.arg(allowed_algorithms)::text[], sqlc.arg(allowed_typ)::text[], sqlc.arg(allow_missing_typ)::boolean,
         make_interval(secs => sqlc.arg(clock_skew_secs)::bigint::float8), sqlc.arg(required_claims)::text[], sqlc.arg(public_issuer)::boolean,
         sqlc.arg(pin_claims)::text[], sqlc.arg(single_use_subject_tokens)::boolean,
         CASE WHEN sqlc.arg(max_ttl_secs)::bigint > 0 THEN make_interval(secs => sqlc.arg(max_ttl_secs)::bigint::float8) END,
-        NULLIF(sqlc.arg(ca_bundle_ref)::text, ''), sqlc.arg(use_outbound_proxy)::boolean, sqlc.arg(job_token_fallback)::text::jsonb,
+        NULLIF(sqlc.arg(ca_bundle_ref)::text, ''), sqlc.arg(use_outbound_proxy)::boolean, NULLIF(sqlc.arg(recipe)::text, ''),
+        sqlc.narg(protection_claim)::text[], sqlc.narg(repository_claim)::text[], sqlc.narg(ref_claim)::text[],
+        sqlc.narg(environment_claim)::text[], sqlc.arg(tolerated_audiences)::text[],
         sqlc.arg(enabled)::boolean, sqlc.arg(description)::text, sqlc.arg(source)::text)
 ON CONFLICT DO NOTHING
 RETURNING id::text AS id, version;

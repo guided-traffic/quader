@@ -228,18 +228,18 @@ const (
 	CodeNoUsableKeys         = "no_usable_keys"
 	CodeAlgorithmsNotOffered = "algorithms_not_offered"
 	// The save-time rules of a mapping (R-CI-010, R-CI-011, R-CI-013, R-CI-014).
-	CodeConditionInvalid     = "condition_invalid"
-	CodeCatchAllCondition    = "catch_all_condition"
-	CodeUnprotectedWrite     = "unprotected_write"
-	CodeUnpinnedWrite        = "unpinned_write"
-	CodeEmptyGrant           = "empty_grant"
-	CodeTemplateInvalid      = "template_invalid"
-	CodeTemplateUnanchored   = "template_unanchored"
-	CodeUnknownPolicy        = "unknown_policy"
-	CodeUnknownGroup         = "unknown_group"
-	CodeMappingLimitReached  = "mapping_limit_reached"
-	CodePriorityTaken        = "priority_taken"
-	CodeJobTokenFallbackNone = "job_token_fallback_not_available"
+	CodeConditionInvalid         = "condition_invalid"
+	CodeCatchAllCondition        = "catch_all_condition"
+	CodeUnprotectedWrite         = "unprotected_write"
+	CodeUnpinnedWrite            = "unpinned_write"
+	CodeEmptyGrant               = "empty_grant"
+	CodeTemplateInvalid          = "template_invalid"
+	CodeTemplateUnanchored       = "template_unanchored"
+	CodeUnknownPolicy            = "unknown_policy"
+	CodeUnknownGroup             = "unknown_group"
+	CodeMappingLimitReached      = "mapping_limit_reached"
+	CodePriorityTaken            = "priority_taken"
+	CodeUnconfirmedWriteUnpinned = "unconfirmed_write_unpinned"
 	// CodeGroupsNotAllowedInProject: a project Owner's mapping lists groups, which are
 	// global grants (Q-CI-26). CodePolicyOutsideProject: it names a policy that is not the project's.
 	CodeGroupsNotAllowedInProject = "groups_not_allowed_in_project"
@@ -988,7 +988,7 @@ var registry = []CodeInfo{
 	{CodeAlgorithmsNotOffered, Invalid, "Algorithms not offered", "The issuer's id_token_signing_alg_values_supported does not intersect allowed_algorithms."},
 	{CodeConditionInvalid, Invalid, "Condition invalid", "The condition exceeds depth 4, 64 leaves, 256 values in an in list, 512 characters of a regular expression, 1,024 characters of a literal or a glob, 256 characters of a claim name or path member, 16 path members or 64 KiB in all, or a leaf has no or several operators, an invalid glob or a regular expression that does not compile."},
 	{CodeCatchAllCondition, Invalid, "Catch-all condition", "A condition needs at least one leaf; a mapping that matches every token is refused."},
-	{CodeUnprotectedWrite, Invalid, "Unprotected write", "A mapping that grants deploy, overwrite or delete needs ref_protected equals true in its top-level all, or options.allowUnprotectedRefs."},
+	{CodeUnprotectedWrite, Invalid, "Unprotected write", "A mapping that grants deploy, overwrite or delete needs the issuer's protection claim (ref_protected for GitLab and GitHub) equals true in its top-level all, or options.allowUnprotectedRefs."},
 	{CodeUnpinnedWrite, Invalid, "Unpinned write", "A write granted through a policy or a group needs a pin on an immutable ID claim; an inline grant with ownership bind_project is the exception on a private issuer."},
 	{CodeEmptyGrant, Invalid, "Empty grant", "A mapping needs at least one policy, group or inline grant."},
 	{CodeTemplateInvalid, Invalid, "Template invalid", "The template has a syntax error, an unknown filter or source, or a bad argument."},
@@ -997,7 +997,7 @@ var registry = []CodeInfo{
 	{CodeUnknownGroup, Invalid, "Unknown group", "A mapping names a group that does not exist."},
 	{CodeMappingLimitReached, Invalid, "Mapping limit reached", "The issuer holds ci.mappings.max_per_issuer mappings, or the project's tier holds ci.mappings.max_per_project mappings of the issuer."},
 	{CodePriorityTaken, Conflict, "Priority taken", "Another mapping of the same tier has this priority; priorities are unique per tier."},
-	{CodeJobTokenFallbackNone, Invalid, "Job-token fallback not available", "The CI_JOB_TOKEN fallback is not built in this release."},
+	{CodeUnconfirmedWriteUnpinned, Invalid, "Unconfirmed write unpinned", "The CI system confirms no branch protection: a write mapping pins the repository and the exact branch (and the environment where the system has one), or, where the token names no repository or branch, its identity, each with equals (R-CI-032)."},
 	{CodeGroupsNotAllowedInProject, Invalid, "Groups not allowed in a project mapping", "A project Owner's mapping grants through the project's own policies and inline grants over its repositories; groups are global grants."},
 	{CodePolicyOutsideProject, Invalid, "Policy outside the project", "A project Owner's mapping may name only policies of its own project."},
 	{CodeMappingsUnpinned, Conflict, "Mappings unpinned", "The issuer change would leave mappings that pin none of the issuer's pin_claims where the pin rules require one (pin_required on a public issuer, unpinned_write on a private one); the problem lists them in mappings. Pin them, or delete them, first."},

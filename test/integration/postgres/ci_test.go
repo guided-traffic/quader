@@ -99,7 +99,10 @@ func TestCIMigration(t *testing.T) {
 		wantState(t, admin, "23505", plain("", ""), ciIssuerB, "gitlab-b", "gitlab", "https://gitlab.a.example", []string{"x"})
 		wantState(t, admin, "23514", plain("", ""), ciIssuerB, "gitlab-b", "gitlab", "http://gitlab.b.example", []string{"x"})
 		wantState(t, admin, "23514", plain("", ""), ciIssuerB, "GitLab", "gitlab", "https://gitlab.b.example", []string{"x"})
-		wantState(t, admin, "23514", plain("", ""), ciIssuerB, "gitlab-b", "bitbucket", "https://gitlab.b.example", []string{"x"})
+		wantState(t, admin, "23514", plain("", ""), ciIssuerB, "gitlab-b", "jenkins", "https://gitlab.b.example", []string{"x"})
+		// R-CI-031: a recipe and role claims belong to a generic issuer only; the profile of a named kind fixes its roles.
+		wantState(t, admin, "23514", plain(", recipe", ", 'jenkins'"), ciIssuerB, "gitlab-b", "gitlab", "https://gitlab.b.example", []string{"x"})
+		wantState(t, admin, "23514", plain(", repository_claim", ", ARRAY['sub']"), ciIssuerB, "gitlab-b", "github", "https://gitlab.b.example", []string{"x"})
 		wantState(t, admin, "23514", plain("", ""), ciIssuerB, "gitlab-b", "gitlab", "https://gitlab.b.example", []string{})
 		wantState(t, admin, "23514", plain(", clock_skew", ", interval '301 seconds'"), ciIssuerB, "gitlab-b", "gitlab", "https://gitlab.b.example", []string{"x"})
 		wantState(t, admin, "23514", plain(", source", ", 'wizard'"), ciIssuerB, "gitlab-b", "gitlab", "https://gitlab.b.example", []string{"x"})
@@ -199,8 +202,8 @@ func TestCIMigration(t *testing.T) {
 		mustExec(t, admin, "INSERT INTO quader.api_token (id, type, secret_sha256, hint, principal_id, description, scope, created_via, expires_at) "+
 			"VALUES ($1, 'cit', decode(repeat('ab', 32), 'hex'), 'qdr_cit_…abcd', $2, 'CI exchange', '{\"inherit\":true}', 'ci-exchange', now() + interval '1 hour')", ciToken, ciPrinc)
 		err = qs.CiExchangeInsertIssuance(ctx, q.CiExchangeInsertIssuanceParams{
-			TokenID: ciToken, IssuerID: ciIssuerA, MappingIds: []string{ciMapping}, MappingNames: []string{"release"}, SubjectKind: "id_token",
-			ProjectID: "4242", JobID: "9001", Claims: `{"project_id":"4242"}`, Grants: `{"issuer":"gitlab-a"}`, GrantedScope: "read",
+			TokenID: ciToken, IssuerID: ciIssuerA, MappingIds: []string{ciMapping}, MappingNames: []string{"release"},
+			RepositoryID: "4242", JobID: "9001", Claims: `{"project_id":"4242"}`, Grants: `{"issuer":"gitlab-a"}`, GrantedScope: "read",
 			ExpiresUs: scalar[int64](t, admin, "SELECT (extract(epoch FROM now() + interval '1 hour') * 1000000)::bigint"),
 		})
 		if err != nil {
@@ -262,18 +265,18 @@ func TestCIMigration(t *testing.T) {
 		if _, err := qs.OwnershipInsertClaim(ctx, q.OwnershipInsertClaimParams{Domain: "repo:1", Format: "npm", PackageName: "@acme/x", ClaimEvent: ciMapping}); err != nil {
 			t.Fatalf("OwnershipInsertClaim: %v", err)
 		}
-		own := q.CiOwnershipInsertProjectOwnerParams{
+		own := q.CiOwnershipInsertRepositoryOwnerParams{
 			ID: "cc000000-0000-0000-0000-0000000000f1", Domain: "repo:1", Format: "npm", PackageName: "@acme/x", CiIssuerID: ciIssuerA,
-			CiProjectID: "4242", Display: "acme/x", Reason: "first-publish",
+			CiRepositoryID: "4242", Display: "acme/x", Reason: "first-publish",
 		}
-		if added, err := qs.CiOwnershipInsertProjectOwner(ctx, own); err != nil || len(added) != 1 {
-			t.Fatalf("CiOwnershipInsertProjectOwner: %v %v", added, err)
+		if added, err := qs.CiOwnershipInsertRepositoryOwner(ctx, own); err != nil || len(added) != 1 {
+			t.Fatalf("CiOwnershipInsertRepositoryOwner: %v %v", added, err)
 		}
-		if n, err := qs.CiOwnershipUpdateDisplay(ctx, q.CiOwnershipUpdateDisplayParams{Display: "acme/y", Domain: "repo:1", Format: "npm", PackageName: "@acme/x", CiIssuerID: ciIssuerA, CiProjectID: "4242"}); err != nil || n != 1 {
+		if n, err := qs.CiOwnershipUpdateDisplay(ctx, q.CiOwnershipUpdateDisplayParams{Display: "acme/y", Domain: "repo:1", Format: "npm", PackageName: "@acme/x", CiIssuerID: ciIssuerA, CiRepositoryID: "4242"}); err != nil || n != 1 {
 			t.Fatalf("CiOwnershipUpdateDisplay: %d %v", n, err)
 		}
-		if owned, err := qs.CiOwnershipOwnedByProject(ctx, q.CiOwnershipOwnedByProjectParams{CiIssuerID: ciIssuerA, CiProjectID: "4242", MaxRows: 10}); err != nil || len(owned) != 1 {
-			t.Fatalf("CiOwnershipOwnedByProject: %v %v", owned, err)
+		if owned, err := qs.CiOwnershipOwnedByRepository(ctx, q.CiOwnershipOwnedByRepositoryParams{CiIssuerID: ciIssuerA, CiRepositoryID: "4242", MaxRows: 10}); err != nil || len(owned) != 1 {
+			t.Fatalf("CiOwnershipOwnedByRepository: %v %v", owned, err)
 		}
 		if ows, err := qs.OwnershipOwners(ctx, q.OwnershipOwnersParams{Domain: "repo:1", Format: "npm", PackageName: "@acme/x"}); err != nil || len(ows) != 1 || ows[0].CiIssuerName != "gitlab-a" {
 			t.Fatalf("OwnershipOwners of a CI project: %v %v", ows, err)

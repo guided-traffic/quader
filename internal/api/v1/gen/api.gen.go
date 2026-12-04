@@ -820,21 +820,6 @@ func (e ChildKind) Valid() bool {
 	}
 }
 
-// Defines values for CiEvaluateRequestSubjectKind.
-const (
-	CiEvaluateRequestSubjectKindIdToken CiEvaluateRequestSubjectKind = "id_token"
-)
-
-// Valid indicates whether the value is a known member of the CiEvaluateRequestSubjectKind enum.
-func (e CiEvaluateRequestSubjectKind) Valid() bool {
-	switch e {
-	case CiEvaluateRequestSubjectKindIdToken:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for CiExchangeErrorError.
 const (
 	InvalidRequest         CiExchangeErrorError = "invalid_request"
@@ -1015,24 +1000,6 @@ func (e CiIssuanceState) Valid() bool {
 	}
 }
 
-// Defines values for CiIssuanceSubjectKind.
-const (
-	CiIssuanceSubjectKindIdToken  CiIssuanceSubjectKind = "id_token"
-	CiIssuanceSubjectKindJobToken CiIssuanceSubjectKind = "job_token"
-)
-
-// Valid indicates whether the value is a known member of the CiIssuanceSubjectKind enum.
-func (e CiIssuanceSubjectKind) Valid() bool {
-	switch e {
-	case CiIssuanceSubjectKindIdToken:
-		return true
-	case CiIssuanceSubjectKindJobToken:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for CiIssuerAllowedAlgorithms.
 const (
 	CiIssuerAllowedAlgorithmsES256 CiIssuerAllowedAlgorithms = "ES256"
@@ -1074,14 +1041,17 @@ func (e CiIssuerAllowedAlgorithms) Valid() bool {
 
 // Defines values for CiIssuerKind.
 const (
-	CiIssuerKindGeneric CiIssuerKind = "generic"
-	CiIssuerKindGithub  CiIssuerKind = "github"
-	CiIssuerKindGitlab  CiIssuerKind = "gitlab"
+	CiIssuerKindBitbucket CiIssuerKind = "bitbucket"
+	CiIssuerKindGeneric   CiIssuerKind = "generic"
+	CiIssuerKindGithub    CiIssuerKind = "github"
+	CiIssuerKindGitlab    CiIssuerKind = "gitlab"
 )
 
 // Valid indicates whether the value is a known member of the CiIssuerKind enum.
 func (e CiIssuerKind) Valid() bool {
 	switch e {
+	case CiIssuerKindBitbucket:
+		return true
 	case CiIssuerKindGeneric:
 		return true
 	case CiIssuerKindGithub:
@@ -1152,14 +1122,17 @@ func (e CiIssuerCreateAllowedAlgorithms) Valid() bool {
 
 // Defines values for CiIssuerCreateKind.
 const (
-	CiIssuerCreateKindGeneric CiIssuerCreateKind = "generic"
-	CiIssuerCreateKindGithub  CiIssuerCreateKind = "github"
-	CiIssuerCreateKindGitlab  CiIssuerCreateKind = "gitlab"
+	CiIssuerCreateKindBitbucket CiIssuerCreateKind = "bitbucket"
+	CiIssuerCreateKindGeneric   CiIssuerCreateKind = "generic"
+	CiIssuerCreateKindGithub    CiIssuerCreateKind = "github"
+	CiIssuerCreateKindGitlab    CiIssuerCreateKind = "gitlab"
 )
 
 // Valid indicates whether the value is a known member of the CiIssuerCreateKind enum.
 func (e CiIssuerCreateKind) Valid() bool {
 	switch e {
+	case CiIssuerCreateKindBitbucket:
+		return true
 	case CiIssuerCreateKindGeneric:
 		return true
 	case CiIssuerCreateKindGithub:
@@ -1212,14 +1185,17 @@ func (e CiIssuerInputAllowedAlgorithms) Valid() bool {
 
 // Defines values for CiIssuerInputKind.
 const (
-	CiIssuerInputKindGeneric CiIssuerInputKind = "generic"
-	CiIssuerInputKindGithub  CiIssuerInputKind = "github"
-	CiIssuerInputKindGitlab  CiIssuerInputKind = "gitlab"
+	CiIssuerInputKindBitbucket CiIssuerInputKind = "bitbucket"
+	CiIssuerInputKindGeneric   CiIssuerInputKind = "generic"
+	CiIssuerInputKindGithub    CiIssuerInputKind = "github"
+	CiIssuerInputKindGitlab    CiIssuerInputKind = "gitlab"
 )
 
 // Valid indicates whether the value is a known member of the CiIssuerInputKind enum.
 func (e CiIssuerInputKind) Valid() bool {
 	switch e {
+	case CiIssuerInputKindBitbucket:
+		return true
 	case CiIssuerInputKindGeneric:
 		return true
 	case CiIssuerInputKindGithub:
@@ -1249,21 +1225,6 @@ func (e CiMappingOptionsCrossProjectSource) Valid() bool {
 	}
 }
 
-// Defines values for CiMappingSubjectKinds.
-const (
-	CiMappingSubjectKindsIdToken CiMappingSubjectKinds = "id_token"
-)
-
-// Valid indicates whether the value is a known member of the CiMappingSubjectKinds enum.
-func (e CiMappingSubjectKinds) Valid() bool {
-	switch e {
-	case CiMappingSubjectKindsIdToken:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for CiMappingInputOptionsCrossProjectSource.
 const (
 	CiMappingInputOptionsCrossProjectSourceDeny     CiMappingInputOptionsCrossProjectSource = "deny"
@@ -1282,15 +1243,63 @@ func (e CiMappingInputOptionsCrossProjectSource) Valid() bool {
 	}
 }
 
-// Defines values for CiMappingInputSubjectKinds.
+// Defines values for CiProfileKind.
 const (
-	CiMappingInputSubjectKindsIdToken CiMappingInputSubjectKinds = "id_token"
+	CiProfileKindBitbucket CiProfileKind = "bitbucket"
+	CiProfileKindGeneric   CiProfileKind = "generic"
+	CiProfileKindGithub    CiProfileKind = "github"
+	CiProfileKindGitlab    CiProfileKind = "gitlab"
 )
 
-// Valid indicates whether the value is a known member of the CiMappingInputSubjectKinds enum.
-func (e CiMappingInputSubjectKinds) Valid() bool {
+// Valid indicates whether the value is a known member of the CiProfileKind enum.
+func (e CiProfileKind) Valid() bool {
 	switch e {
-	case CiMappingInputSubjectKindsIdToken:
+	case CiProfileKindBitbucket:
+		return true
+	case CiProfileKindGeneric:
+		return true
+	case CiProfileKindGithub:
+		return true
+	case CiProfileKindGitlab:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CiProfileRefFormat.
+const (
+	CiProfileRefFormatBare CiProfileRefFormat = "bare"
+	CiProfileRefFormatFull CiProfileRefFormat = "full"
+)
+
+// Valid indicates whether the value is a known member of the CiProfileRefFormat enum.
+func (e CiProfileRefFormat) Valid() bool {
+	switch e {
+	case CiProfileRefFormatBare:
+		return true
+	case CiProfileRefFormatFull:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CiProfileSnippet.
+const (
+	BitbucketPipelines CiProfileSnippet = "bitbucket-pipelines"
+	GithubActions      CiProfileSnippet = "github-actions"
+	GitlabCi           CiProfileSnippet = "gitlab-ci"
+)
+
+// Valid indicates whether the value is a known member of the CiProfileSnippet enum.
+func (e CiProfileSnippet) Valid() bool {
+	switch e {
+	case BitbucketPipelines:
+		return true
+	case GithubActions:
+		return true
+	case GitlabCi:
 		return true
 	default:
 		return false
@@ -1308,7 +1317,7 @@ const (
 	UnguardedTemplateClaim          CiWarningCode = "unguarded_template_claim"
 	UnpinnedCondition               CiWarningCode = "unpinned_condition"
 	UnprotectedRefsAllowed          CiWarningCode = "unprotected_refs_allowed"
-	WriteWithoutPipelineSource      CiWarningCode = "write_without_pipeline_source"
+	WriteWithoutEventCondition      CiWarningCode = "write_without_event_condition"
 )
 
 // Valid indicates whether the value is a known member of the CiWarningCode enum.
@@ -1332,7 +1341,7 @@ func (e CiWarningCode) Valid() bool {
 		return true
 	case UnprotectedRefsAllowed:
 		return true
-	case WriteWithoutPipelineSource:
+	case WriteWithoutEventCondition:
 		return true
 	default:
 		return false
@@ -12038,6 +12047,9 @@ type ChildrenPage struct {
 	NextCursor *string `json:"nextCursor"`
 }
 
+// CiClaimPath A claim path (R-CI-031): one member is a top-level claim, more members a path through nested objects; never split at dots.
+type CiClaimPath = []string
+
 // CiCondition A node of a condition tree (R-CI-010): a combinator (exactly one of `all`, `any`, `not`) or a leaf (`claim` or `path`
 // with exactly one operator). At most depth 4, 64 leaves, 256 values in an `in` list.
 type CiCondition struct {
@@ -12073,12 +12085,8 @@ type CiEvaluateRequest struct {
 	Now *int64 `json:"now,omitempty"`
 
 	// Scope The `scope` request parameter of the exchange to narrow with.
-	Scope       *string                       `json:"scope,omitempty"`
-	SubjectKind *CiEvaluateRequestSubjectKind `json:"subjectKind,omitempty"`
+	Scope *string `json:"scope,omitempty"`
 }
-
-// CiEvaluateRequestSubjectKind defines model for CiEvaluateRequest.SubjectKind.
-type CiEvaluateRequestSubjectKind string
 
 // CiEvaluateResult defines model for CiEvaluateResult.
 type CiEvaluateResult struct {
@@ -12197,60 +12205,63 @@ type CiInlineGrantOwnership string
 // CiIssuance The record of one exchange (R-CI-020). It holds no token, no hash and no claim outside the allowlist.
 type CiIssuance struct {
 	// Active True exactly when `state` is `active`; the filter `active` selects on the same value.
-	Active bool `json:"active"`
+	Active     bool    `json:"active"`
+	ActorId    *string `json:"actorId,omitempty"`
+	ActorLogin *string `json:"actorLogin,omitempty"`
 
 	// Claims The allowlisted claim snapshot.
 	Claims       map[string]interface{} `json:"claims"`
 	ClientIp     *string                `json:"clientIp,omitempty"`
 	CrossProject bool                   `json:"crossProject"`
 	Environment  *string                `json:"environment,omitempty"`
+	Event        *string                `json:"event,omitempty"`
 	ExpiresAt    time.Time              `json:"expiresAt"`
 
 	// GrantedScope The scope the token was issued with. Empty in an Owner's view, whose kept contributions show their own inline grants (Q-CI-52).
 	GrantedScope string `json:"grantedScope"`
 
-	// Grants The frozen use-time bundle (version 3): per contributing mapping its tier, the IDs of its groups, its grant version, its rendered inline grants and its caps.
+	// Grants The frozen use-time bundle (version 4): per contributing mapping its tier, the IDs of its groups, its grant version, its rendered inline grants and its caps.
 	Grants map[string]interface{} `json:"grants"`
 
 	// Groups The groups the bundle lists, each once in the bundle's order, with the name each has now (R-CI-020): the bundle holds their principal IDs (R-AUTHZ-002). Empty in an Owner's view, whose project mappings list no group.
-	Groups         []CiIssuanceGroup `json:"groups"`
-	IssuedAt       time.Time         `json:"issuedAt"`
-	Issuer         string            `json:"issuer"`
-	JobId          string            `json:"jobId"`
-	Jti            *string           `json:"jti,omitempty"`
-	MappingNames   []string          `json:"mappingNames"`
-	NamespaceId    *string           `json:"namespaceId,omitempty"`
-	PipelineId     *string           `json:"pipelineId,omitempty"`
-	PipelineSource *string           `json:"pipelineSource,omitempty"`
-	ProjectId      string            `json:"projectId"`
-	ProjectPath    *string           `json:"projectPath,omitempty"`
-	Ref            *string           `json:"ref,omitempty"`
-	RefProtected   *bool             `json:"refProtected,omitempty"`
-	RefType        *string           `json:"refType,omitempty"`
-	RequestedScope *string           `json:"requestedScope,omitempty"`
+	Groups       []CiIssuanceGroup `json:"groups"`
+	IssuedAt     time.Time         `json:"issuedAt"`
+	Issuer       string            `json:"issuer"`
+	JobId        *string           `json:"jobId,omitempty"`
+	Jti          *string           `json:"jti,omitempty"`
+	MappingNames []string          `json:"mappingNames"`
+	Ref          *string           `json:"ref,omitempty"`
+
+	// RefProtected As the protection claim said; null where the CI system asserts none.
+	RefProtected *bool   `json:"refProtected,omitempty"`
+	RefType      *string `json:"refType,omitempty"`
+
+	// RepositoryId The normalised identity of R-CI-031: the repository ID; null for a token that names no repository.
+	RepositoryId   *string `json:"repositoryId,omitempty"`
+	RepositoryPath *string `json:"repositoryPath,omitempty"`
+	RequestedScope *string `json:"requestedScope,omitempty"`
 
 	// RevokedAt Set when the token row carries a revocation; absent when the token row is gone.
 	RevokedAt *time.Time `json:"revokedAt,omitempty"`
+	RunId     *string    `json:"runId,omitempty"`
 	Sha       *string    `json:"sha,omitempty"`
 
 	// State Why the token is or is not usable (Q-CI-52). `active`: unrevoked and unexpired. `revoked`: the token was
 	// revoked (`revokedAt`). `expired`: the expiry has passed. `removed`: the token row is gone before its expiry
 	// because it went with the principal of a deleted mapping; no revocation time is known.
-	State       CiIssuanceState       `json:"state"`
-	SubjectKind CiIssuanceSubjectKind `json:"subjectKind"`
-	TokenId     openapi_types.UUID    `json:"tokenId"`
-	UserAgent   *string               `json:"userAgent,omitempty"`
-	UserId      *string               `json:"userId,omitempty"`
-	UserLogin   *string               `json:"userLogin,omitempty"`
+	State CiIssuanceState `json:"state"`
+
+	// TenantId The group, organisation, workspace or namespace.
+	TenantId  *string            `json:"tenantId,omitempty"`
+	TokenId   openapi_types.UUID `json:"tokenId"`
+	UserAgent *string            `json:"userAgent,omitempty"`
+	Workflow  *string            `json:"workflow,omitempty"`
 }
 
 // CiIssuanceState Why the token is or is not usable (Q-CI-52). `active`: unrevoked and unexpired. `revoked`: the token was
 // revoked (`revokedAt`). `expired`: the expiry has passed. `removed`: the token row is gone before its expiry
 // because it went with the principal of a deleted mapping; no revocation time is known.
 type CiIssuanceState string
-
-// CiIssuanceSubjectKind defines model for CiIssuance.SubjectKind.
-type CiIssuanceSubjectKind string
 
 // CiIssuanceDetail An issuance record and its usage summary from the audit store.
 type CiIssuanceDetail struct {
@@ -12294,62 +12305,79 @@ type CiIssuer struct {
 	Description      string    `json:"description"`
 
 	// DiscoveryUrl `null`: `<issuer>/.well-known/openid-configuration`.
-	DiscoveryUrl      *string `json:"discoveryUrl"`
-	Enabled           bool    `json:"enabled"`
-	ExclusiveAudience bool    `json:"exclusiveAudience"`
+	DiscoveryUrl *string `json:"discoveryUrl"`
+	Enabled      bool    `json:"enabled"`
+
+	// EnvironmentClaim A `generic` issuer's claim path of the environment; null for a named kind.
+	EnvironmentClaim  *[]string `json:"environmentClaim"`
+	ExclusiveAudience bool      `json:"exclusiveAudience"`
 
 	// Issuer The expected `iss`, compared exactly.
-	Issuer           string `json:"issuer"`
-	JobTokenFallback struct {
-		// Enabled `true` answers `422 job_token_fallback_not_available` in this release.
-		Enabled *bool `json:"enabled,omitempty"`
-	} `json:"jobTokenFallback"`
+	Issuer string `json:"issuer"`
 
 	// JwksUri `null`: the `jwks_uri` of the discovery document.
-	JwksUri *string       `json:"jwksUri"`
-	Keys    *CiKeySummary `json:"keys,omitempty"`
-
-	// Kind `github` and `generic` answer `422 kind_not_available` in this release.
-	Kind         CiIssuerKind `json:"kind"`
-	MappingCount *int         `json:"mappingCount,omitempty"`
+	JwksUri      *string       `json:"jwksUri"`
+	Keys         *CiKeySummary `json:"keys,omitempty"`
+	Kind         CiIssuerKind  `json:"kind"`
+	MappingCount *int          `json:"mappingCount,omitempty"`
 
 	// MaxTtlSeconds Between `ci.token.min_ttl` (30 s by default) and `ci.token.max_ttl`; below the floor answers `422 invalid_max_ttl` (R-CI-016, Q-CI-47).
 	MaxTtlSeconds *int64 `json:"maxTtlSeconds"`
 	Name          string `json:"name"`
 
 	// PinClaims Omitted: the immutable ID claims of the kind.
-	PinClaims                []string `json:"pinClaims"`
-	PublicIssuer             bool     `json:"publicIssuer"`
-	RemovedFromConfiguration bool     `json:"removedFromConfiguration"`
+	PinClaims []string `json:"pinClaims"`
+
+	// ProtectionClaim The claim path of the confirmed protection, null where the CI system asserts none (R-CI-032); fixed by the profile for a named kind and null there (the profile names it).
+	ProtectionClaim *[]string `json:"protectionClaim"`
+	PublicIssuer    bool      `json:"publicIssuer"`
+
+	// Recipe The recipe a `generic` issuer was made from (R-CI-034), null for a named kind and a generic issuer without one.
+	Recipe *string `json:"recipe"`
+
+	// RefClaim A `generic` issuer's claim path of the ref; null for a named kind.
+	RefClaim                 *[]string `json:"refClaim"`
+	RemovedFromConfiguration bool      `json:"removedFromConfiguration"`
+
+	// RepositoryClaim A `generic` issuer's claim path of the repository ID; null for a named kind.
+	RepositoryClaim *[]string `json:"repositoryClaim"`
 
 	// RequiredClaims Omitted: the preset of the kind.
-	RequiredClaims []string `json:"requiredClaims"`
-
-	// SingleUseSubjectTokens Omitted: `false` for `gitlab`.
-	SingleUseSubjectTokens bool `json:"singleUseSubjectTokens"`
+	RequiredClaims         []string `json:"requiredClaims"`
+	SingleUseSubjectTokens bool     `json:"singleUseSubjectTokens"`
 
 	// Source `configuration`: declared in `ci.issuers` and read-only here (Q-CI-16).
-	Source           CiIssuerSource `json:"source"`
-	UpdatedAt        time.Time      `json:"updatedAt"`
-	UseOutboundProxy bool           `json:"useOutboundProxy"`
-	Version          int64          `json:"version"`
+	Source             CiIssuerSource `json:"source"`
+	ToleratedAudiences []string       `json:"toleratedAudiences"`
+
+	// UnconfirmedProtection The case of R-CI-032 the issuer's profile puts its writes in: null when the CI system confirms protection; `branch` (a write pins repository and branch), `identity` (a write pins the identity), `unnamed` (no write can be pinned).
+	UnconfirmedProtection *string   `json:"unconfirmedProtection"`
+	UpdatedAt             time.Time `json:"updatedAt"`
+	UseOutboundProxy      bool      `json:"useOutboundProxy"`
+	Version               int64     `json:"version"`
 }
 
 // CiIssuerAllowedAlgorithms defines model for CiIssuer.AllowedAlgorithms.
 type CiIssuerAllowedAlgorithms string
 
-// CiIssuerKind `github` and `generic` answer `422 kind_not_available` in this release.
+// CiIssuerKind defines model for CiIssuer.Kind.
 type CiIssuerKind string
 
 // CiIssuerSource `configuration`: declared in `ci.issuers` and read-only here (Q-CI-16).
 type CiIssuerSource string
 
-// CiIssuerChoice What an Owner of a project sees of an issuer (Q-CI-26).
+// CiIssuerChoice What an Owner of a project sees of an issuer (Q-CI-26), with what a mapping of it needs (R-CI-031).
 type CiIssuerChoice struct {
-	Issuer       string `json:"issuer"`
-	Kind         string `json:"kind"`
-	Name         string `json:"name"`
-	PublicIssuer bool   `json:"publicIssuer"`
+	EnvironmentClaim *[]string `json:"environmentClaim,omitempty"`
+	Issuer           string    `json:"issuer"`
+	Kind             string    `json:"kind"`
+	Name             string    `json:"name"`
+	PinClaims        []string  `json:"pinClaims"`
+	ProtectionClaim  *[]string `json:"protectionClaim,omitempty"`
+	PublicIssuer     bool      `json:"publicIssuer"`
+	Recipe           *string   `json:"recipe,omitempty"`
+	RefClaim         *[]string `json:"refClaim,omitempty"`
+	RepositoryClaim  *[]string `json:"repositoryClaim,omitempty"`
 }
 
 // CiIssuerChoiceList defines model for CiIssuerChoiceList.
@@ -12373,22 +12401,21 @@ type CiIssuerCreate struct {
 	Description      *string    `json:"description,omitempty"`
 
 	// DiscoveryUrl `null`: `<issuer>/.well-known/openid-configuration`.
-	DiscoveryUrl      *string `json:"discoveryUrl,omitempty"`
-	Enabled           *bool   `json:"enabled,omitempty"`
-	ExclusiveAudience *bool   `json:"exclusiveAudience,omitempty"`
+	DiscoveryUrl *string `json:"discoveryUrl,omitempty"`
+	Enabled      *bool   `json:"enabled,omitempty"`
+
+	// EnvironmentClaim Only for `generic`: the claim path of the deployment environment (R-CI-031).
+	EnvironmentClaim  *[]string `json:"environmentClaim,omitempty"`
+	ExclusiveAudience *bool     `json:"exclusiveAudience,omitempty"`
 
 	// Issuer The expected `iss`, compared exactly.
-	Issuer           string `json:"issuer"`
-	JobTokenFallback *struct {
-		// Enabled `true` answers `422 job_token_fallback_not_available` in this release.
-		Enabled *bool `json:"enabled,omitempty"`
-	} `json:"jobTokenFallback,omitempty"`
+	Issuer string `json:"issuer"`
 
 	// JwksUri `null`: the `jwks_uri` of the discovery document.
 	JwksUri *string       `json:"jwksUri,omitempty"`
 	Keys    *CiKeySummary `json:"keys,omitempty"`
 
-	// Kind `github` and `generic` answer `422 kind_not_available` in this release.
+	// Kind A named kind (R-CI-025, R-CI-033) or `generic` with a recipe (R-CI-026, R-CI-034).
 	Kind         CiIssuerCreateKind `json:"kind"`
 	MappingCount *int               `json:"mappingCount,omitempty"`
 
@@ -12397,18 +12424,34 @@ type CiIssuerCreate struct {
 	Name          string `json:"name"`
 
 	// PinClaims Omitted: the immutable ID claims of the kind.
-	PinClaims                *[]string `json:"pinClaims,omitempty"`
-	PublicIssuer             *bool     `json:"publicIssuer,omitempty"`
+	PinClaims *[]string `json:"pinClaims,omitempty"`
+
+	// ProtectionClaim Only for `generic`: the claim path that is true when the CI system confirms the ref is protected (R-CI-011); absent or null takes the recipe's, `[]` names none (R-CI-032).
+	ProtectionClaim *[]string `json:"protectionClaim,omitempty"`
+	PublicIssuer    *bool     `json:"publicIssuer,omitempty"`
+
+	// Recipe Only for `generic`: the recipe of R-CI-034 (`forgejo`, `jenkins`, `circleci`, `buildkite`, `entra`, `kubernetes`) whose values fill what the body leaves out.
+	Recipe *string `json:"recipe,omitempty"`
+
+	// RefClaim Only for `generic`: the claim path of the branch or ref (R-CI-031).
+	RefClaim                 *[]string `json:"refClaim,omitempty"`
 	RemovedFromConfiguration *bool     `json:"removedFromConfiguration,omitempty"`
+
+	// RepositoryClaim Only for `generic`: the claim path of the repository's immutable ID (R-CI-031).
+	RepositoryClaim *[]string `json:"repositoryClaim,omitempty"`
 
 	// RequiredClaims Omitted: the preset of the kind.
 	RequiredClaims *[]string `json:"requiredClaims,omitempty"`
 
-	// SingleUseSubjectTokens Omitted: `false` for `gitlab`.
-	SingleUseSubjectTokens *bool      `json:"singleUseSubjectTokens,omitempty"`
-	Source                 *string    `json:"source,omitempty"`
-	UpdatedAt              *time.Time `json:"updatedAt,omitempty"`
-	UseOutboundProxy       *bool      `json:"useOutboundProxy,omitempty"`
+	// SingleUseSubjectTokens Omitted: the profile's (`false` for `gitlab`, `bitbucket` and a token without `jti`, `true` for `github`).
+	SingleUseSubjectTokens *bool   `json:"singleUseSubjectTokens,omitempty"`
+	Source                 *string `json:"source,omitempty"`
+
+	// ToleratedAudiences Globs of audiences that may stand beside Quader's own in `aud` without making a token non-exclusive, never alone (R-CI-031). Omitted: the profile's (Bitbucket's workspace audience).
+	ToleratedAudiences    *[]string  `json:"toleratedAudiences,omitempty"`
+	UnconfirmedProtection *string    `json:"unconfirmedProtection,omitempty"`
+	UpdatedAt             *time.Time `json:"updatedAt,omitempty"`
+	UseOutboundProxy      *bool      `json:"useOutboundProxy,omitempty"`
 
 	// Validate Fetch the discovery document and the key set before the issuer is stored (R-CI-002).
 	Validate *bool  `json:"validate,omitempty"`
@@ -12418,7 +12461,7 @@ type CiIssuerCreate struct {
 // CiIssuerCreateAllowedAlgorithms defines model for CiIssuerCreate.AllowedAlgorithms.
 type CiIssuerCreateAllowedAlgorithms string
 
-// CiIssuerCreateKind `github` and `generic` answer `422 kind_not_available` in this release.
+// CiIssuerCreateKind A named kind (R-CI-025, R-CI-033) or `generic` with a recipe (R-CI-026, R-CI-034).
 type CiIssuerCreateKind string
 
 // CiIssuerInput The full representation of an issuer that a client writes (R-CI-002). An omitted optional member takes its default;
@@ -12438,22 +12481,21 @@ type CiIssuerInput struct {
 	Description      *string    `json:"description,omitempty"`
 
 	// DiscoveryUrl `null`: `<issuer>/.well-known/openid-configuration`.
-	DiscoveryUrl      *string `json:"discoveryUrl,omitempty"`
-	Enabled           *bool   `json:"enabled,omitempty"`
-	ExclusiveAudience *bool   `json:"exclusiveAudience,omitempty"`
+	DiscoveryUrl *string `json:"discoveryUrl,omitempty"`
+	Enabled      *bool   `json:"enabled,omitempty"`
+
+	// EnvironmentClaim Only for `generic`: the claim path of the deployment environment (R-CI-031).
+	EnvironmentClaim  *[]string `json:"environmentClaim,omitempty"`
+	ExclusiveAudience *bool     `json:"exclusiveAudience,omitempty"`
 
 	// Issuer The expected `iss`, compared exactly.
-	Issuer           string `json:"issuer"`
-	JobTokenFallback *struct {
-		// Enabled `true` answers `422 job_token_fallback_not_available` in this release.
-		Enabled *bool `json:"enabled,omitempty"`
-	} `json:"jobTokenFallback,omitempty"`
+	Issuer string `json:"issuer"`
 
 	// JwksUri `null`: the `jwks_uri` of the discovery document.
 	JwksUri *string       `json:"jwksUri,omitempty"`
 	Keys    *CiKeySummary `json:"keys,omitempty"`
 
-	// Kind `github` and `generic` answer `422 kind_not_available` in this release.
+	// Kind A named kind (R-CI-025, R-CI-033) or `generic` with a recipe (R-CI-026, R-CI-034).
 	Kind         CiIssuerInputKind `json:"kind"`
 	MappingCount *int              `json:"mappingCount,omitempty"`
 
@@ -12462,25 +12504,41 @@ type CiIssuerInput struct {
 	Name          string `json:"name"`
 
 	// PinClaims Omitted: the immutable ID claims of the kind.
-	PinClaims                *[]string `json:"pinClaims,omitempty"`
-	PublicIssuer             *bool     `json:"publicIssuer,omitempty"`
+	PinClaims *[]string `json:"pinClaims,omitempty"`
+
+	// ProtectionClaim Only for `generic`: the claim path that is true when the CI system confirms the ref is protected (R-CI-011); absent or null takes the recipe's, `[]` names none (R-CI-032).
+	ProtectionClaim *[]string `json:"protectionClaim,omitempty"`
+	PublicIssuer    *bool     `json:"publicIssuer,omitempty"`
+
+	// Recipe Only for `generic`: the recipe of R-CI-034 (`forgejo`, `jenkins`, `circleci`, `buildkite`, `entra`, `kubernetes`) whose values fill what the body leaves out.
+	Recipe *string `json:"recipe,omitempty"`
+
+	// RefClaim Only for `generic`: the claim path of the branch or ref (R-CI-031).
+	RefClaim                 *[]string `json:"refClaim,omitempty"`
 	RemovedFromConfiguration *bool     `json:"removedFromConfiguration,omitempty"`
+
+	// RepositoryClaim Only for `generic`: the claim path of the repository's immutable ID (R-CI-031).
+	RepositoryClaim *[]string `json:"repositoryClaim,omitempty"`
 
 	// RequiredClaims Omitted: the preset of the kind.
 	RequiredClaims *[]string `json:"requiredClaims,omitempty"`
 
-	// SingleUseSubjectTokens Omitted: `false` for `gitlab`.
-	SingleUseSubjectTokens *bool      `json:"singleUseSubjectTokens,omitempty"`
-	Source                 *string    `json:"source,omitempty"`
-	UpdatedAt              *time.Time `json:"updatedAt,omitempty"`
-	UseOutboundProxy       *bool      `json:"useOutboundProxy,omitempty"`
-	Version                *int64     `json:"version,omitempty"`
+	// SingleUseSubjectTokens Omitted: the profile's (`false` for `gitlab`, `bitbucket` and a token without `jti`, `true` for `github`).
+	SingleUseSubjectTokens *bool   `json:"singleUseSubjectTokens,omitempty"`
+	Source                 *string `json:"source,omitempty"`
+
+	// ToleratedAudiences Globs of audiences that may stand beside Quader's own in `aud` without making a token non-exclusive, never alone (R-CI-031). Omitted: the profile's (Bitbucket's workspace audience).
+	ToleratedAudiences    *[]string  `json:"toleratedAudiences,omitempty"`
+	UnconfirmedProtection *string    `json:"unconfirmedProtection,omitempty"`
+	UpdatedAt             *time.Time `json:"updatedAt,omitempty"`
+	UseOutboundProxy      *bool      `json:"useOutboundProxy,omitempty"`
+	Version               *int64     `json:"version,omitempty"`
 }
 
 // CiIssuerInputAllowedAlgorithms defines model for CiIssuerInput.AllowedAlgorithms.
 type CiIssuerInputAllowedAlgorithms string
 
-// CiIssuerInputKind `github` and `generic` answer `422 kind_not_available` in this release.
+// CiIssuerInputKind A named kind (R-CI-025, R-CI-033) or `generic` with a recipe (R-CI-026, R-CI-034).
 type CiIssuerInputKind string
 
 // CiIssuerList defines model for CiIssuerList.
@@ -12558,21 +12616,18 @@ type CiMapping struct {
 	// Project The project key of a project mapping.
 	Project *string `json:"project,omitempty"`
 
-	// SubjectKinds `job_token` is P2 (R-CI-022).
-	SubjectKinds []CiMappingSubjectKinds `json:"subjectKinds"`
-
 	// Tier `system` or `project:<key>`; `delegation:<id>` from P1.
-	Tier      string       `json:"tier"`
-	UpdatedAt time.Time    `json:"updatedAt"`
-	Version   int64        `json:"version"`
-	Warnings  *[]CiWarning `json:"warnings,omitempty"`
+	Tier string `json:"tier"`
+
+	// UnconfirmedProtection The note of R-CI-032, derived: the mapping writes and its issuer's CI system confirms no branch protection. `branch`: the repository and branch are pinned, everyone who can push to the branch can publish; `identity`: the token names no repository or branch, every pipeline that may use the pinned identity can publish. null otherwise.
+	UnconfirmedProtection *string      `json:"unconfirmedProtection"`
+	UpdatedAt             time.Time    `json:"updatedAt"`
+	Version               int64        `json:"version"`
+	Warnings              *[]CiWarning `json:"warnings,omitempty"`
 }
 
 // CiMappingOptionsCrossProjectSource defines model for CiMapping.Options.CrossProjectSource.
 type CiMappingOptionsCrossProjectSource string
-
-// CiMappingSubjectKinds defines model for CiMapping.SubjectKinds.
-type CiMappingSubjectKinds string
 
 // CiMappingInput The full representation of a mapping that a client writes (R-CI-019). The read-only members of `CiMapping` are accepted and ignored.
 type CiMappingInput struct {
@@ -12600,22 +12655,16 @@ type CiMappingInput struct {
 	} `json:"options,omitempty"`
 
 	// Priority Unique within the issuer's tier.
-	Priority int     `json:"priority"`
-	Project  *string `json:"project,omitempty"`
-
-	// SubjectKinds `job_token` is P2 (R-CI-022).
-	SubjectKinds *[]CiMappingInputSubjectKinds `json:"subjectKinds,omitempty"`
-	Tier         *string                       `json:"tier,omitempty"`
-	UpdatedAt    *time.Time                    `json:"updatedAt,omitempty"`
-	Version      *int64                        `json:"version,omitempty"`
-	Warnings     *[]CiWarning                  `json:"warnings,omitempty"`
+	Priority  int          `json:"priority"`
+	Project   *string      `json:"project,omitempty"`
+	Tier      *string      `json:"tier,omitempty"`
+	UpdatedAt *time.Time   `json:"updatedAt,omitempty"`
+	Version   *int64       `json:"version,omitempty"`
+	Warnings  *[]CiWarning `json:"warnings,omitempty"`
 }
 
 // CiMappingInputOptionsCrossProjectSource defines model for CiMappingInput.Options.CrossProjectSource.
 type CiMappingInputOptionsCrossProjectSource string
-
-// CiMappingInputSubjectKinds defines model for CiMappingInput.SubjectKinds.
-type CiMappingInputSubjectKinds string
 
 // CiMappingList defines model for CiMappingList.
 type CiMappingList struct {
@@ -12628,13 +12677,125 @@ type CiPatternSet struct {
 	Include *[]string `json:"include,omitempty"`
 }
 
+// CiProfile defines model for CiProfile.
+type CiProfile struct {
+	Fixture struct {
+		// Claims The claims of the token; the claim tester offers them as a sample.
+		Claims map[string]interface{} `json:"claims"`
+
+		// Source `recorded <date> on <system and version>` or `documented <url>` (Q-CI-88).
+		Source string `json:"source"`
+	} `json:"fixture"`
+	Hosts []struct {
+		// Id gitlab.com, self-managed, github.com, enterprise-cloud, ghe.com, enterprise-server, bitbucket.org, …
+		Id string `json:"id"`
+
+		// Param host, slug, subdomain, workspace, organization, tenant; absent for a fixed URL.
+		Param *string `json:"param,omitempty"`
+
+		// Public Public by construction: `publicIssuer: false` is refused (R-CI-001).
+		Public *bool `json:"public,omitempty"`
+
+		// Template The issuer URL; `{<param>}` stands where the value goes.
+		Template string `json:"template"`
+	} `json:"hosts"`
+
+	// Id The kind of a named kind, the recipe's name of a recipe.
+	Id           string        `json:"id"`
+	Kind         CiProfileKind `json:"kind"`
+	PinClaims    []string      `json:"pinClaims"`
+	PublicIssuer bool          `json:"publicIssuer"`
+
+	// RefFormat `full`: the ref claim writes `refs/heads/<branch>`.
+	RefFormat      CiProfileRefFormat `json:"refFormat"`
+	RequiredClaims []string           `json:"requiredClaims"`
+
+	// Roles The claim of each role; an absent role is one the system's token does not carry.
+	Roles struct {
+		// ActorId A claim path (R-CI-031): one member is a top-level claim, more members a path through nested objects; never split at dots.
+		ActorId *CiClaimPath `json:"actorId,omitempty"`
+
+		// ActorLogin A claim path (R-CI-031): one member is a top-level claim, more members a path through nested objects; never split at dots.
+		ActorLogin *CiClaimPath `json:"actorLogin,omitempty"`
+
+		// Environment A claim path (R-CI-031): one member is a top-level claim, more members a path through nested objects; never split at dots.
+		Environment *CiClaimPath `json:"environment,omitempty"`
+
+		// Event A claim path (R-CI-031): one member is a top-level claim, more members a path through nested objects; never split at dots.
+		Event *CiClaimPath `json:"event,omitempty"`
+		Extra *[]string    `json:"extra,omitempty"`
+		Fork  *[]string    `json:"fork,omitempty"`
+
+		// Identity The claims a write pins where the token names no repository or branch (R-CI-032).
+		Identity *[]CiClaimPath `json:"identity,omitempty"`
+
+		// JobId A claim path (R-CI-031): one member is a top-level claim, more members a path through nested objects; never split at dots.
+		JobId   *CiClaimPath `json:"jobId,omitempty"`
+		Mutable *[]string    `json:"mutable,omitempty"`
+
+		// Protection A claim path (R-CI-031): one member is a top-level claim, more members a path through nested objects; never split at dots.
+		Protection *CiClaimPath `json:"protection,omitempty"`
+
+		// Ref A claim path (R-CI-031): one member is a top-level claim, more members a path through nested objects; never split at dots.
+		Ref *CiClaimPath `json:"ref,omitempty"`
+
+		// RefType A claim path (R-CI-031): one member is a top-level claim, more members a path through nested objects; never split at dots.
+		RefType *CiClaimPath `json:"refType,omitempty"`
+
+		// RepositoryId A claim path (R-CI-031): one member is a top-level claim, more members a path through nested objects; never split at dots.
+		RepositoryId *CiClaimPath `json:"repositoryId,omitempty"`
+
+		// RepositoryPath A claim path (R-CI-031): one member is a top-level claim, more members a path through nested objects; never split at dots.
+		RepositoryPath *CiClaimPath `json:"repositoryPath,omitempty"`
+
+		// RunId A claim path (R-CI-031): one member is a top-level claim, more members a path through nested objects; never split at dots.
+		RunId *CiClaimPath `json:"runId,omitempty"`
+
+		// Sha A claim path (R-CI-031): one member is a top-level claim, more members a path through nested objects; never split at dots.
+		Sha *CiClaimPath `json:"sha,omitempty"`
+
+		// TenantId A claim path (R-CI-031): one member is a top-level claim, more members a path through nested objects; never split at dots.
+		TenantId *CiClaimPath `json:"tenantId,omitempty"`
+
+		// Workflow A claim path (R-CI-031): one member is a top-level claim, more members a path through nested objects; never split at dots.
+		Workflow *CiClaimPath `json:"workflow,omitempty"`
+	} `json:"roles"`
+	SingleUseSubjectTokens bool `json:"singleUseSubjectTokens"`
+
+	// Snippet The snippet kind of R-CI-027; absent for a recipe.
+	Snippet     *CiProfileSnippet `json:"snippet,omitempty"`
+	Suggestions []struct {
+		Claim string `json:"claim"`
+		Help  string `json:"help"`
+	} `json:"suggestions"`
+	Title              string   `json:"title"`
+	ToleratedAudiences []string `json:"toleratedAudiences"`
+
+	// UnconfirmedProtection The case of R-CI-032 of the profile's writes; null where the system confirms protection.
+	UnconfirmedProtection *string `json:"unconfirmedProtection"`
+}
+
+// CiProfileKind defines model for CiProfile.Kind.
+type CiProfileKind string
+
+// CiProfileRefFormat `full`: the ref claim writes `refs/heads/<branch>`.
+type CiProfileRefFormat string
+
+// CiProfileSnippet The snippet kind of R-CI-027; absent for a recipe.
+type CiProfileSnippet string
+
+// CiProfileList defines model for CiProfileList.
+type CiProfileList struct {
+	Items []CiProfile `json:"items"`
+}
+
 // CiRevokeRequest defines model for CiRevokeRequest.
 type CiRevokeRequest struct {
-	Issuer     string  `json:"issuer"`
-	JobId      *string `json:"jobId,omitempty"`
-	Mapping    *string `json:"mapping,omitempty"`
-	PipelineId *string `json:"pipelineId,omitempty"`
-	ProjectId  *string `json:"projectId,omitempty"`
+	Issuer       string  `json:"issuer"`
+	JobId        *string `json:"jobId,omitempty"`
+	Mapping      *string `json:"mapping,omitempty"`
+	RepositoryId *string `json:"repositoryId,omitempty"`
+	RunId        *string `json:"runId,omitempty"`
 }
 
 // CiRevokeResult defines model for CiRevokeResult.
@@ -19772,7 +19933,7 @@ type SignatureLogEntry struct {
 type SignatureOrigin struct {
 	At *time.Time `json:"at,omitempty"`
 
-	// Ci The verified claims of the CI job that uploaded, as the token's issuance recorded them (R-SIG-010); never an e-mail address.
+	// Ci The normalised identity of the CI job that uploaded (R-CI-031), as the token's issuance recorded it (R-SIG-010); never an e-mail address.
 	Ci            *SignatureOriginCI  `json:"ci,omitempty"`
 	Kind          SignatureOriginKind `json:"kind"`
 	PrincipalKind *string             `json:"principalKind,omitempty"`
@@ -19783,21 +19944,25 @@ type SignatureOrigin struct {
 // SignatureOriginKind defines model for SignatureOrigin.Kind.
 type SignatureOriginKind string
 
-// SignatureOriginCI The verified claims of the CI job that uploaded, as the token's issuance recorded them (R-SIG-010); never an e-mail address.
+// SignatureOriginCI The normalised identity of the CI job that uploaded (R-CI-031), as the token's issuance recorded it (R-SIG-010); never an e-mail address.
 type SignatureOriginCI struct {
-	Environment    *string `json:"environment,omitempty"`
-	Issuer         *string `json:"issuer,omitempty"`
-	JobId          *string `json:"jobId,omitempty"`
-	NamespacePath  *string `json:"namespacePath,omitempty"`
-	PipelineId     *string `json:"pipelineId,omitempty"`
-	PipelineSource *string `json:"pipelineSource,omitempty"`
-	ProjectId      *string `json:"projectId,omitempty"`
-	ProjectPath    *string `json:"projectPath,omitempty"`
+	ActorLogin  *string `json:"actorLogin,omitempty"`
+	Environment *string `json:"environment,omitempty"`
+	Event       *string `json:"event,omitempty"`
+	Issuer      *string `json:"issuer,omitempty"`
+	JobId       *string `json:"jobId,omitempty"`
+
+	// Kind The issuer's kind: gitlab, github, bitbucket or generic.
+	Kind           *string `json:"kind,omitempty"`
 	Ref            *string `json:"ref,omitempty"`
 	RefProtected   *bool   `json:"refProtected,omitempty"`
 	RefType        *string `json:"refType,omitempty"`
+	RepositoryId   *string `json:"repositoryId,omitempty"`
+	RepositoryPath *string `json:"repositoryPath,omitempty"`
+	RunId          *string `json:"runId,omitempty"`
 	Sha            *string `json:"sha,omitempty"`
-	UserLogin      *string `json:"userLogin,omitempty"`
+	TenantId       *string `json:"tenantId,omitempty"`
+	Workflow       *string `json:"workflow,omitempty"`
 }
 
 // SignatureReceipt What Quader's receipt attestation says, decoded from the statement in its bundle (R-SIG-051, R-SIG-055): the facts of the
@@ -24113,16 +24278,16 @@ type ListCiIssuancesParams struct {
 	// Issuer The CI issuer name.
 	Issuer *string `form:"issuer,omitempty" json:"issuer,omitempty"`
 
-	// ProjectId The GitLab project ID.
-	ProjectId *string `form:"projectId,omitempty" json:"projectId,omitempty"`
+	// RepositoryId The repository ID of the normalised identity (R-CI-031): GitLab's project ID, GitHub's repository ID, Bitbucket's repository UUID.
+	RepositoryId *string `form:"repositoryId,omitempty" json:"repositoryId,omitempty"`
 
-	// ProjectPath The project path at the time of the exchange.
-	ProjectPath *string `form:"projectPath,omitempty" json:"projectPath,omitempty"`
+	// RepositoryPath The repository path at the time of the exchange.
+	RepositoryPath *string `form:"repositoryPath,omitempty" json:"repositoryPath,omitempty"`
 
-	// PipelineId The GitLab pipeline ID.
-	PipelineId *string `form:"pipelineId,omitempty" json:"pipelineId,omitempty"`
+	// RunId The run: GitLab's pipeline ID, GitHub's run ID, Bitbucket's pipeline run UUID.
+	RunId *string `form:"runId,omitempty" json:"runId,omitempty"`
 
-	// JobId The GitLab job ID.
+	// JobId The job ID.
 	JobId *string `form:"jobId,omitempty" json:"jobId,omitempty"`
 
 	// Mapping A mapping name that contributed.
@@ -26693,6 +26858,9 @@ type ReplaceCiMappingJSONRequestBody = CiMappingInput
 // ReplaceCiIssuerJSONRequestBody defines body for ReplaceCiIssuer for application/json ContentType.
 type ReplaceCiIssuerJSONRequestBody = CiIssuerInput
 
+// TestCiIssuerJSONRequestBody defines body for TestCiIssuer for application/json ContentType.
+type TestCiIssuerJSONRequestBody = CiIssuerInput
+
 // UpdateDownloadLinkSettingsApplicationMergePatchPlusJSONRequestBody defines body for UpdateDownloadLinkSettings for application/merge-patch+json ContentType.
 type UpdateDownloadLinkSettingsApplicationMergePatchPlusJSONRequestBody = DownloadLinkSettingsPatch
 
@@ -28052,6 +28220,12 @@ type ServerInterface interface {
 	// RefreshCiIssuerKeys Fetch the discovery document and keys of a CI issuer now
 	// (POST /api/v1/ci/issuers/{name}/keys/refresh)
 	RefreshCiIssuerKeys(w http.ResponseWriter, r *http.Request, name string)
+	// TestCiIssuer Test the connection of an unsaved CI issuer
+	// (POST /api/v1/ci/issuers:test)
+	TestCiIssuer(w http.ResponseWriter, r *http.Request)
+	// ListCiProfiles List the profiles of the CI systems
+	// (GET /api/v1/ci/profiles)
+	ListCiProfiles(w http.ResponseWriter, r *http.Request)
 	// GetDownloadLinkSettings Read the switch of the signed links, its details and each connection's state
 	// (GET /api/v1/download-links/settings)
 	GetDownloadLinkSettings(w http.ResponseWriter, r *http.Request)
@@ -31316,41 +31490,41 @@ func (siw *ServerInterfaceWrapper) ListCiIssuances(w http.ResponseWriter, r *htt
 		return
 	}
 
-	// ------------- Optional query parameter "projectId" -------------
+	// ------------- Optional query parameter "repositoryId" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "projectId", r.URL.Query(), &params.ProjectId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "repositoryId", r.URL.Query(), &params.RepositoryId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "projectId"})
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "repositoryId"})
 		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repositoryId", Err: err})
 		}
 		return
 	}
 
-	// ------------- Optional query parameter "projectPath" -------------
+	// ------------- Optional query parameter "repositoryPath" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "projectPath", r.URL.Query(), &params.ProjectPath, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "repositoryPath", r.URL.Query(), &params.RepositoryPath, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "projectPath"})
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "repositoryPath"})
 		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectPath", Err: err})
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repositoryPath", Err: err})
 		}
 		return
 	}
 
-	// ------------- Optional query parameter "pipelineId" -------------
+	// ------------- Optional query parameter "runId" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "pipelineId", r.URL.Query(), &params.PipelineId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "runId", r.URL.Query(), &params.RunId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "pipelineId"})
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "runId"})
 		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pipelineId", Err: err})
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
 		}
 		return
 	}
@@ -32010,6 +32184,34 @@ func (siw *ServerInterfaceWrapper) RefreshCiIssuerKeys(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RefreshCiIssuerKeys(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TestCiIssuer operation middleware
+func (siw *ServerInterfaceWrapper) TestCiIssuer(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TestCiIssuer(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCiProfiles operation middleware
+func (siw *ServerInterfaceWrapper) ListCiProfiles(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCiProfiles(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -51667,6 +51869,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/move", wrapper.MoveRepository)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/ci/issuers", wrapper.ListCiIssuers)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/ci/issuers", wrapper.CreateCiIssuer)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/ci/issuers:test", wrapper.TestCiIssuer)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/ci/profiles", wrapper.ListCiProfiles)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/ci/issuers/{name}", wrapper.DeleteCiIssuer)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/ci/issuers/{name}", wrapper.GetCiIssuer)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/ci/issuers/{name}", wrapper.ReplaceCiIssuer)

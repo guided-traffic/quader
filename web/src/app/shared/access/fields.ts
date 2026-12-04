@@ -66,7 +66,7 @@ function revealRule(): { readonly touched: () => void; readonly reveal: Signal<b
         <textarea
           class="area-input"
           [class]="'field-w-' + width()"
-          rows="3"
+          [rows]="rows()"
           [id]="id"
           [name]="name()"
           [value]="value()"
@@ -158,6 +158,12 @@ export class TextField {
   /** A secret value: no spellcheck, no autocomplete (R-UI-043). */
   readonly secret = input(false);
   readonly autocomplete = input<string | null>('off');
+  /**
+   * A textarea of one entry per line grows with its lines (R-UI-215: no scroll region of its own); otherwise it keeps three rows and
+   * scrolls a long text.
+   */
+  readonly grow = input(false);
+  protected readonly rows = computed(() => (this.grow() ? Math.max(3, this.value().split('\n').length) : 3));
 
   protected readonly id = `quader-field-${nextFieldId++}`;
   protected readonly rule = revealRule();

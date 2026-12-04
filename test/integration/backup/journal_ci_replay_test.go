@@ -94,7 +94,7 @@ func (c ciServices) replaceMapping(t *testing.T, issuer, name string, f func(*ci
 	}
 	enabled, opts := m.Enabled, m.Options
 	in := ci.MappingInput{
-		Name: m.Name, Description: m.Description, Priority: m.Priority, Enabled: &enabled, SubjectKinds: m.SubjectKinds,
+		Name: m.Name, Description: m.Description, Priority: m.Priority, Enabled: &enabled,
 		Match: m.Match, Grants: m.Grants, MaxTTLSeconds: m.MaxTTLSeconds, Options: &opts,
 	}
 	f(&in)
@@ -185,8 +185,8 @@ func TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase(t *testin
 	token := src.text(`INSERT INTO api_token (id, type, secret_sha256, hint, principal_id, description, scope, created_via, expires_at)
 		VALUES (gen_random_uuid(), 'cit', decode(md5(random()::text) || md5(random()::text), 'hex'), 'qdr_cit_…abcd', $1::uuid, 'CI exchange', '{"inherit":true}', 'ci-exchange', now() + interval '1 hour')
 		RETURNING id::text`, mD.PrincipalID)
-	src.exec(`INSERT INTO ci_token_issuances (token_id, issuer_id, mapping_ids, mapping_names, subject_kind, project_id, job_id, claims, grants, granted_scope, issued_at, expires_at)
-		VALUES ($1::uuid, $2::uuid, ARRAY[$3::uuid], ARRAY['d-read'], 'id_token', '4242', '9001', '{}', '{}', 'read', now(), now() + interval '1 hour')`, token, isD.ID, mD.ID)
+	src.exec(`INSERT INTO ci_token_issuances (token_id, issuer_id, mapping_ids, mapping_names, repository_id, job_id, claims, grants, granted_scope, issued_at, expires_at)
+		VALUES ($1::uuid, $2::uuid, ARRAY[$3::uuid], ARRAY['d-read'], '4242', '9001', '{}', '{}', 'read', now(), now() + interval '1 hour')`, token, isD.ID, mD.ID)
 	svc.issuer(t, "gitlab-e")
 	svc.mapping(t, "gitlab-e", ci.MappingInput{Name: "e-first", Priority: 10, Grants: readGrant("web/npm-internal"), Match: node(t, `{"all": [{"claim": "namespace_id", "equals": "1"}]}`)})
 	svc.mapping(t, "gitlab-e", ci.MappingInput{Name: "e-second", Priority: 20, Grants: readGrant("web/npm-internal"), Match: node(t, `{"all": [{"claim": "namespace_id", "equals": "2"}]}`)})
@@ -242,7 +242,7 @@ func TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase(t *testin
 				system = append(system, m)
 			}
 		}
-		return ci.Select(ci.MappingSet{Mappings: system}, ci.SubjectIDToken, mrPipeline)
+		return ci.Select(ci.MappingSet{Mappings: system}, ci.Issuer{Kind: ci.KindGitLab}.Profile().Roles, mrPipeline)
 	}
 	if sel := selectA(); sel.Failure != "" || sel.Mappings()[0].Name != "acme-mr-readonly" {
 		t.Fatalf("at t a merge request pipeline matches acme-mr-readonly: %+v", sel)
@@ -470,7 +470,7 @@ func TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase(t *testin
 func mappingRecordOf(m ci.Mapping) map[string]any {
 	r := map[string]any{
 		"id": m.ID, "name": m.Name, "issuer": m.Issuer, "tier": m.Tier, "description": m.Description, "priority": m.Priority,
-		"enabled": m.Enabled, "subjectKinds": m.SubjectKinds, "match": m.Match, "grants": m.Grants, "maxTtlSeconds": m.MaxTTLSeconds,
+		"enabled": m.Enabled, "match": m.Match, "grants": m.Grants, "maxTtlSeconds": m.MaxTTLSeconds,
 		"options": m.Options, "version": m.Version,
 	}
 	if m.Project != "" {
@@ -487,7 +487,8 @@ func issuerRecordOf(is ci.Issuer) map[string]any {
 		"allowedAlgorithms": is.AllowedAlgorithms, "allowedTyp": is.AllowedTyp, "allowMissingTyp": is.AllowMissingTyp,
 		"clockSkewSeconds": is.ClockSkewSeconds, "requiredClaims": is.RequiredClaims, "publicIssuer": is.PublicIssuer, "pinClaims": is.PinClaims,
 		"singleUseSubjectTokens": is.SingleUseSubjectTokens, "maxTtlSeconds": is.MaxTTLSeconds, "caBundleRef": is.CABundleRef,
-		"useOutboundProxy": is.UseOutboundProxy, "jobTokenFallback": is.JobTokenFallback, "source": is.Source,
+		"useOutboundProxy": is.UseOutboundProxy, "protectionClaim": is.ProtectionClaim, "repositoryClaim": is.RepositoryClaim,
+		"refClaim": is.RefClaim, "environmentClaim": is.EnvironmentClaim, "toleratedAudiences": is.ToleratedAudiences, "source": is.Source,
 		"removedFromConfiguration": is.RemovedFromConfiguration, "version": is.Version,
 	}
 }

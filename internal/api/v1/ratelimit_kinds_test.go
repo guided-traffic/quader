@@ -35,7 +35,7 @@ func TestR_API_016_EveryCredentialKindLandsInItsClass(t *testing.T) {
 		Credential: httpserver.Credential{Method: httpserver.MethodBearer, TokenID: "cit1", TokenType: httpserver.TokenCIT},
 	}
 	ci.CI = &claims.Frozen{}
-	ci.CI.IssuerID, ci.CI.ProjectID = "iss", "4711"
+	ci.CI.IssuerID, ci.CI.RepositoryID = "iss", "4711"
 	bastion := BastionPrincipal(bastionmain.Recognition{Bastion: "edge", BastionID: "b-1", TokenID: "bst1", Route: true})
 	link := httpserver.Principal{Kind: httpserver.KindLink, Name: "hint", Credential: httpserver.Credential{Method: httpserver.MethodLink}}
 	anon := httpserver.AnonymousPrincipal()

@@ -343,7 +343,7 @@ func TestM2Migrations(t *testing.T) {
 		wantState(t, admin, "23514", "INSERT INTO quader.package_ownership (domain, format, package_name, state) VALUES ($1, 'npm', 'y', 'owned')", domain)
 		mustExec(t, admin, "INSERT INTO quader.package_ownership (domain, format, package_name, state) VALUES ('domain:acme', 'npm', 'z', 'released')")
 
-		ownerSQL := `INSERT INTO quader.package_owner (id, domain, format, package_name, owner_kind, principal_id, ci_issuer_id, ci_project_id, display, reason)
+		ownerSQL := `INSERT INTO quader.package_owner (id, domain, format, package_name, owner_kind, principal_id, ci_issuer_id, ci_repository_id, display, reason)
 			VALUES (gen_random_uuid(), $1, 'npm', '@acme/ui', $2, $3, $4, $5, 'x', 'first-publish')`
 		mustExec(t, admin, ownerSQL, domain, "principal", m2Alice, nil, nil)
 		// Two replicas inserting the same owner of the same name: exactly one succeeds.
@@ -351,17 +351,17 @@ func TestM2Migrations(t *testing.T) {
 		mustExec(t, admin, ownerSQL, domain, "principal", m2Bob, nil, nil)
 		issuer := "cccccccc-0000-0000-0000-000000000001"
 		// The foreign key of 00026 (R-AUTHZ-018, R-CI-015): a project owner names an existing issuer.
-		wantState(t, admin, "23503", ownerSQL, domain, "ci_project", nil, issuer, "4711")
+		wantState(t, admin, "23503", ownerSQL, domain, "ci_repository", nil, issuer, "4711")
 		mustExec(t, admin, `INSERT INTO quader.ci_issuers (id, name, kind, issuer, allowed_audiences, required_claims, pin_claims, single_use_subject_tokens)
 			VALUES ($1, 'gitlab-owner-test', 'gitlab', 'https://gitlab.owner-test.example', ARRAY['https://t.example'], ARRAY['jti'], ARRAY['project_id'], false)`, issuer)
-		mustExec(t, admin, ownerSQL, domain, "ci_project", nil, issuer, "4711")
-		wantState(t, admin, "23505", ownerSQL, domain, "ci_project", nil, issuer, "4711")
-		mustExec(t, admin, ownerSQL, domain, "ci_project", nil, issuer, "4712")
+		mustExec(t, admin, ownerSQL, domain, "ci_repository", nil, issuer, "4711")
+		wantState(t, admin, "23505", ownerSQL, domain, "ci_repository", nil, issuer, "4711")
+		mustExec(t, admin, ownerSQL, domain, "ci_repository", nil, issuer, "4712")
 		// The kind decides which columns are set.
 		wantState(t, admin, "23514", ownerSQL, domain, "principal", nil, nil, nil)
 		wantState(t, admin, "23514", ownerSQL, domain, "principal", m2Alice, issuer, "1")
-		wantState(t, admin, "23514", ownerSQL, domain, "ci_project", nil, issuer, nil)
-		wantState(t, admin, "23514", ownerSQL, domain, "ci_project", nil, issuer, strings.Repeat("9", 65))
+		wantState(t, admin, "23514", ownerSQL, domain, "ci_repository", nil, issuer, nil)
+		wantState(t, admin, "23514", ownerSQL, domain, "ci_repository", nil, issuer, strings.Repeat("9", 257))
 		wantState(t, admin, "23514", `INSERT INTO quader.package_owner (id, domain, format, package_name, owner_kind, principal_id, display, reason)
 			VALUES (gen_random_uuid(), $1, 'npm', '@acme/ui', 'principal', $2, 'x', 'guess')`, domain, m2Bob)
 		// An owner needs the ownership row.

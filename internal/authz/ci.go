@@ -47,26 +47,27 @@ import (
 // (mayAdminister); it has no user identity and no auto-join group (R-AUTHZ-002). A CI subject without a bundle
 // holds nothing: the validator refuses such a token, so the case is a defect and fails closed.
 
-// CIProject is the project identity of a CI token: the owner identity "ci:<issuer>:project:<id>" of
-// package ownership (R-CI-015, R-AUTHZ-018). Issuer is the issuer's name, IssuerID its immutable ID;
-// the ownership store keeps the ID, the API shows the name. ProjectPath is the display value.
-type CIProject struct {
-	Issuer      string
-	IssuerID    string
-	ProjectID   string
-	ProjectPath string
+// CIRepository is the repository identity of a CI token: the owner identity "ci:<issuer>:repo:<id>" of
+// package ownership (R-CI-015, R-AUTHZ-018), the repository of the normalised identity (R-CI-031). Issuer is the
+// issuer's name, IssuerID its immutable ID; the ownership store keeps the ID, the API shows the name. RepositoryPath
+// is the display value.
+type CIRepository struct {
+	Issuer         string
+	IssuerID       string
+	RepositoryID   string
+	RepositoryPath string
 }
 
-// Ref is the reference of the owner identity, "ci:<issuer>:project:<project_id>".
-func (p CIProject) Ref() string { return "ci:" + p.Issuer + ":project:" + p.ProjectID }
+// Ref is the reference of the owner identity, "ci:<issuer>:repo:<repository id>".
+func (p CIRepository) Ref() string { return "ci:" + p.Issuer + ":repo:" + p.RepositoryID }
 
-// CIProject returns the project identity of a CI subject; ok is false for every other subject and
-// for a CI token without a project claim.
-func (s Subject) CIProject() (CIProject, bool) {
-	if s.CI == nil || s.CI.ProjectID == "" || s.CI.IssuerID == "" {
-		return CIProject{}, false
+// CIRepository returns the repository identity of a CI subject; ok is false for every other subject and
+// for a CI token whose identity names no repository.
+func (s Subject) CIRepository() (CIRepository, bool) {
+	if s.CI == nil || s.CI.RepositoryID == "" || s.CI.IssuerID == "" {
+		return CIRepository{}, false
 	}
-	return CIProject{Issuer: s.CI.Issuer, IssuerID: s.CI.IssuerID, ProjectID: s.CI.ProjectID, ProjectPath: s.CI.ProjectPath}, true
+	return CIRepository{Issuer: s.CI.Issuer, IssuerID: s.CI.IssuerID, RepositoryID: s.CI.RepositoryID, RepositoryPath: s.CI.RepositoryPath}, true
 }
 
 // ciContribution is one contributing mapping of a CI subject resolved against the index of the request.

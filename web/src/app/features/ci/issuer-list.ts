@@ -29,7 +29,7 @@ import { PageHeader } from '../../shared/ui/page-header';
     </quader-page-header>
     <quader-needs capability="ci:write" />
     <p i18n="@@ci.issuers.hint">
-      A CI issuer is a GitLab instance whose jobs may exchange their ID token for a short-lived Quader token. Mappings decide what a job receives.
+      A CI issuer is a CI system (GitLab, GitHub Actions, Bitbucket Pipelines or another) whose jobs may exchange their ID token for a short-lived Quader token. Mappings decide what a job receives.
     </p>
 
     @if (error(); as e) {

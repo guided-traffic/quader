@@ -17,23 +17,23 @@ export function describeCiProblem(code: string | null): string | null {
     case 'algorithms_not_offered':
       return $localize`:@@problem.ci.algorithms-not-offered:The issuer does not offer any of the allowed signing algorithms.`;
     case 'pin_claim_not_immutable':
-      return $localize`:@@problem.ci.pin-claim-not-immutable:A pin claim must be an immutable ID, such as project_id or namespace_id, never a name or a path.`;
+      return $localize`:@@problem.ci.pin-claim-immutable:A pin claim must be an immutable ID of the CI system, such as GitLab's project_id or GitHub's repository_id, never a name or a path.`;
     case 'public_issuer_required':
       return $localize`:@@problem.ci.public-issuer-required:This issuer URL is public by construction, so it cannot be marked as a private issuer.`;
     case 'kind_not_available':
-      return $localize`:@@problem.ci.kind-not-available:This kind of issuer is not available yet. Only GitLab issuers can be created.`;
+      return $localize`:@@problem.ci.snippet-kind-not-available:This CI snippet is not offered for this issuer: each CI system has its own, and the manual describes the job of another CI system.`;
     case 'issuer_managed_by_configuration':
       return $localize`:@@problem.ci.issuer-managed-by-configuration:This issuer is declared in config.ci.issuers of the Helm configuration and can only be changed there.`;
-    case 'job_token_fallback_not_available':
-      return $localize`:@@problem.ci.job-token-fallback-not-available:The job token fallback is not available.`;
+    case 'unconfirmed_write_unpinned':
+      return $localize`:@@problem.ci.unconfirmed-write-unpinned:This CI system does not confirm that a branch is protected. A mapping that can publish, overwrite or delete must pin the repository and the exact branch with equals (and the environment where there is one), or, where the token names no repository, its identity.`;
     case 'pin_required':
-      return $localize`:@@problem.ci.pin-required:The issuer is public, so the condition must pin the project or the namespace: add an equals or in condition on an immutable ID such as project_id or namespace_id.`;
+      return $localize`:@@problem.ci.pin-required-any:The issuer is public, so the condition must pin a repository or a group: add an equals or in condition on one of the issuer's pin claims.`;
     case 'catch_all_condition':
       return $localize`:@@problem.ci.catch-all-condition:This condition matches every job of the issuer. Narrow it down to a project, a namespace or a ref.`;
     case 'unprotected_write':
-      return $localize`:@@problem.ci.unprotected-write:A mapping that can publish, overwrite or delete must require protected refs: add the condition ref_protected = true, or allow unprotected refs in the options.`;
+      return $localize`:@@problem.ci.unprotected-write-any:A mapping that can publish, overwrite or delete must require protected refs: add the condition that the issuer's protection claim (ref_protected) is true, or allow unprotected refs in the options.`;
     case 'unpinned_write':
-      return $localize`:@@problem.ci.unpinned-write:A mapping that can publish, overwrite or delete must pin the project or the namespace with an equals or in condition.`;
+      return $localize`:@@problem.ci.unpinned-write-any:A mapping that can publish, overwrite or delete must pin a repository or a group with an equals or in condition.`;
     case 'empty_grant':
       return $localize`:@@problem.ci.empty-grant:The mapping grants nothing. Add a policy, a group or an inline grant.`;
     case 'template_invalid':

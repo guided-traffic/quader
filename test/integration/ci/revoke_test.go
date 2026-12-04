@@ -68,7 +68,7 @@ func TestR_CI_017_ARevocationThroughOneReplicaIsRefusedOnTheOthersWithin2s(t *te
 			t.Run("R-CI-020 the bulk revoke", func(t *testing.T) {
 				tok, other := use(rel, job{"700", "1"}), use(rel, job{"701", "2"})
 				start := time.Now()
-				r := e.do(a, "POST", "/api/v1/ci/issuances/revoke", map[string]any{"issuer": ciIssuerName, "pipelineId": "700"})
+				r := e.do(a, "POST", "/api/v1/ci/issuances/revoke", map[string]any{"issuer": ciIssuerName, "runId": "700"})
 				wantStatus(t, r, 200, "")
 				if n := r.JSON(t)["revoked"]; n != float64(1) {
 					t.Fatalf("revoked %v", n)

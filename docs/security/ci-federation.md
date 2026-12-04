@@ -2,13 +2,29 @@
 
 Status: the issuer record, its read-only configuration form and the signing-key store (work package W1 of
 [ci-federation.md](../developer/ci-federation.md)), the identity mappings with their save-time rules (work package W3), the token exchange (work
-package W4) and the use time of a CI token (work package W5) are built, for GitLab. Specified and not built: the other CI systems and
-the rule for writes where a CI system asserts no protection (R-CI-031 to R-CI-034), and the read of every job of an issuer
-(R-CI-039); their gaps are H-2572 to H-2574 below. This page answers three questions: what does Quader trust when it
+package W4) and the use time of a CI token (work package W5) are built; the other CI systems and the rule for writes where a CI system
+asserts no protection (R-CI-031 to R-CI-034) are built by package P1. Specified and not built: the read of every job of an issuer
+(R-CI-039). Their gaps are H-2572 to H-2574 below. This page answers three questions: what does Quader trust when it
 trusts a CI issuer, and what can reach or change that trust; what an anonymous caller of the exchange can cause; and what decides what a
 verified job receives.
 
 ## What trust in an issuer means
+
+A token is checked the same way for every CI system; what differs is which claims Quader reads as what, the profile of the issuer's kind
+or recipe ([R-CI-031](../spec/ci-federation.md#r-ci-031--provider-profiles-and-the-normalised-job-identity),
+[internal/ci/profile](../../internal/ci/profile/table.go)). The profile decides what a write has to pin:
+
+| CI system | The token vouches for | A write pins |
+|---|---|---|
+| GitLab, GitHub, Forgejo | the repository, the ref and whether the provider protects it (`ref_protected`) | `ref_protected = true` (R-CI-011) |
+| Bitbucket, CircleCI, Buildkite, Jenkins | the repository and the branch, not their protection | the repository ID and the exact branch (R-CI-032, H-2572) |
+| Azure DevOps via Entra, Kubernetes service accounts | an identity (a service principal, a namespace and service account), no repository or branch | the identity's IDs (R-CI-032, H-2573) |
+| a generic issuer without a recipe that names no repository and ref claim | neither | no write can be saved (`unconfirmed_write_unpinned`) |
+
+A CI system's own job token (`CI_JOB_TOKEN`, `GITHUB_TOKEN`, `System.AccessToken`) is never accepted
+([Q-CI-71](../spec/ci-federation.md#q-ci-71--a-pipeline-signs-in-with-its-jobs-oidc-id-token-only)): it has no audience, so any service a job
+hands it to could replay it. Bitbucket's workspace audience may stand beside Quader's in `aud`, never alone
+([Q-CI-78](../spec/ci-federation.md#q-ci-78--bitbuckets-workspace-audience-is-tolerated-never-accepted-alone)).
 
 A CI issuer ([R-CI-001](../spec/ci-federation.md)) is a name, an issuer URL and the keys that URL publishes. Quader accepts a token as
 that issuer's when the `iss` claim equals the stored URL byte for byte and the signature verifies with one of the stored keys. Nothing
@@ -21,7 +37,7 @@ or its TLS, can sign for it; the specification keeps that case as
 |---|---|---|
 | a system administrator (`ci:write`, recent authentication) | create, replace and delete issuers; force a key refresh | the operation declarations; [issuers_write.go](../../internal/ci/issuers_write.go) |
 | an auditor or security administrator (`ci:read`) | read issuers and their key status | the declarations |
-| an Owner of a project | list the issuers read-only: name, kind, issuer URL, public flag | [ci_project_api.go](../../internal/api/v1/ci_project_api.go) (`requireProject`) |
+| an Owner of a project | list the issuers read-only: name, kind, recipe, issuer URL, public flag, pin claims and role claims | [ci_project_api.go](../../internal/api/v1/ci_project_api.go) (`requireProject`) |
 | `quader migrate` | create, replace and disable the issuers of `ci.issuers` (source `configuration`) | [issuers_declared.go](../../internal/ci/issuers_declared.go) |
 | a CI token | nothing: the management API refuses it ([Q-CI-18](../spec/ci-federation.md)) | `ciGate` |
 
@@ -284,7 +300,7 @@ can neither change an owner nor create a token nor read the issuance records.
 
 An inline grant that writes carries `ownership: bind_project` unless it says `none`. A write such a grant allows is checked for
 ownership in every local repository, also one whose `packageOwnership` is `off`, and its first publish claims the name for the owner
-`ci:<issuer>:project:<project_id>`, stored by issuer ID and project ID ([R-CI-015](../spec/ci-federation.md),
+`ci:<issuer>:repo:<repository id>`, stored by issuer ID and project ID ([R-CI-015](../spec/ci-federation.md),
 [Q-CI-40](../spec/ci-federation.md)); the check and the claim run in the publish's transaction under the claim row's lock
 ([ownership_ci.go](../../internal/authz/ownership_ci.go)). The token's owner identities are its project, its mappings and the groups they
 list, the groups by principal ID; a mapping is matched by its principal name when the index does not know its ID. Another GitLab
@@ -430,8 +446,7 @@ Component: the rule of [R-CI-032](../spec/ci-federation.md#r-ci-032--writes-wher
 decision of 2026-12-04 ([Q-CI-73](../spec/ci-federation.md#q-ci-73--a-write-where-the-ci-system-asserts-no-protection-pins-repository-and-branch)).
 Subject: a write mapping on an issuer whose `protection_claim` is null (Bitbucket, CircleCI, Buildkite, Jenkins). The token says which
 repository and branch a job ran on, not that the branch is protected, so the pinned repository ID and branch are all Quader checks.
-Dormant: R-CI-032 is not built (package P1), and the issuers of such systems cannot be created before it; live once such a write
-mapping exists. What makes it real: anyone who can push the pinned branch at the provider, or open a pipeline on it, publishes through
+Live once such a write mapping exists (built by package P1). What makes it real: anyone who can push the pinned branch at the provider, or open a pipeline on it, publishes through
 the mapping. What bounds it: the pins (one repository by its immutable ID, one exact branch, the environment where the system has one),
 the note saved with the mapping and shown in the mapping list and the CI view, and the provider's own branch rules.
 
@@ -440,8 +455,7 @@ the note saved with the mapping and shown in the mapping list and the CI view, a
 Component: the second row of [R-CI-032](../spec/ci-federation.md#r-ci-032--writes-where-the-ci-system-asserts-no-protection), the
 owner's decision of 2026-12-04 ([Q-CI-86](../spec/ci-federation.md#q-ci-86--a-write-where-the-token-names-no-repository-or-branch-pins-the-identity)).
 Subject: a write mapping on an Azure DevOps (Entra) or Kubernetes service-account issuer. The token names a service connection, or a
-namespace and service account, never a repository or a branch. Dormant: R-CI-032 and R-CI-034 are not built (package P1); live once
-such a write mapping exists. What makes it real: anyone who can run a pipeline under that service connection, or a pod in that namespace
+namespace and service account, never a repository or a branch. Live once such a write mapping exists (built by package P1). What makes it real: anyone who can run a pipeline under that service connection, or a pod in that namespace
 with that service account, publishes through the mapping. What bounds it: the pin on the identity's ID, the note shown with the mapping,
 and the provider's own checks on who may use the connection or create pods in the namespace.
 

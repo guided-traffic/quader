@@ -40,6 +40,10 @@ type Config struct {
 	// PlainURL is the base of the plain-HTTP listener as a client reaches it; empty means the
 	// address it was started on.
 	PlainURL string
+	// Path is a path below the base that the issuer URL ends in, "" for none: an issuer of another CI system whose URL
+	// has one (Bitbucket's /2.0/workspaces/<ws>/pipelines-config/identity/oidc, GitHub Enterprise Server's
+	// /_services/token). The double serves the discovery document and the key set below it (R-CI-031).
+	Path string
 	// Audience is the default "aud" of a minted token (DefaultAudience when empty).
 	Audience string
 	// NoDefaultKey starts without a key: the JWKS is empty until AddKey.
@@ -114,11 +118,11 @@ func (s *Server) now() time.Time {
 // issuer's issuer. It is known once the server has been started, or PublicURL was set.
 func (s *Server) Issuer() string {
 	if s.cfg.PublicURL != "" {
-		return strings.TrimSuffix(s.cfg.PublicURL, "/")
+		return strings.TrimSuffix(s.cfg.PublicURL, "/") + s.cfg.Path
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.base
+	return s.base + s.cfg.Path
 }
 
 // DiscoveryURL is the CI issuer's discovery_url.
@@ -247,12 +251,16 @@ func (s *Server) hostBase(r *http.Request, plain bool) string {
 	if plain {
 		return s.Issuer()
 	}
-	return "https://" + r.Host
+	return "https://" + r.Host + s.cfg.Path
 }
 
 func (s *Server) serve(w http.ResponseWriter, r *http.Request, plain bool) {
 	target := ""
-	switch r.URL.Path {
+	path, below := strings.CutPrefix(r.URL.Path, s.cfg.Path)
+	if !below {
+		path = ""
+	}
+	switch path {
 	case DiscoveryPath:
 		target = TargetDiscovery
 	case JWKSPath:

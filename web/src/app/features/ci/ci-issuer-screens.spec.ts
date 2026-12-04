@@ -323,9 +323,9 @@ describe('The issued CI tokens (R-UI-035, R-CI-020)', () => {
   const second = sampleIssuance({
     tokenId: '22222222-2222-4222-8222-222222222222',
     jobId: '555',
-    pipelineId: '900',
-    projectId: '7',
-    projectPath: 'team-b/other',
+    runId: '900',
+    repositoryId: '7',
+    repositoryPath: 'team-b/other',
     mappingNames: ['team-b-read'],
   });
 
@@ -427,9 +427,9 @@ describe('The issued CI tokens (R-UI-035, R-CI-020)', () => {
     expect(ci(get).issuances.filter((i) => i.active)).toHaveLength(0);
   });
 
-  it('R-CI-020 a filter the revoke does not understand (project path, issued from or until, state) disables the bulk revoke and says why', async () => {
+  it('R-CI-020 a filter the revoke does not understand (repository path, issued from or until, state) disables the bulk revoke and says why', async () => {
     const { root, fixture } = await renderScreen(IssuancesPage, {});
-    for (const [label, value] of [['Project path', 'team-a/app'], ['Issued from', '2026-11-02'], ['Issued until', '2026-11-03']] as const) {
+    for (const [label, value] of [['Repository path', 'team-a/app'], ['Issued from', '2026-11-02'], ['Issued until', '2026-11-03']] as const) {
       await openFilters(fixture, root);
       typeInto(filterDrawer()!, 'Issuer', 'gitlab-com');
       typeInto(filterDrawer()!, 'Job ID', '98765');
@@ -486,5 +486,59 @@ describe('The claim tester route is reachable from the issuer (R-UI-036)', () =>
     const { root } = await renderScreen(ClaimTester, { inputs: { issuer: 'gitlab-com' } });
     expect(text(root)).toContain('Claim tester');
     expect(root.querySelector('#ci-t-result')).toBeNull();
+  });
+});
+
+describe('The CI system of a new issuer (R-UI-035, R-CI-031)', () => {
+  it('R-UI-035 the CI system and its host fill the URL, the defaults stand in the fields and the title names the system', async () => {
+    const { root, fixture, get } = await renderScreen(IssuerCreate);
+    await sleep(fixture, 30);
+    expect(text(root.querySelector('h1')!)).toBe('New GitLab issuer');
+    expect(root.querySelector<HTMLInputElement>('input[name="issuer"]')!.value).toBe('https://gitlab.com');
+    buttonByText(root, 'GitHub Actions').click();
+    await settle(fixture);
+    expect(text(root.querySelector('h1')!)).toBe('New GitHub issuer');
+    expect(root.querySelector<HTMLInputElement>('input[name="issuer"]')!.value).toBe('https://token.actions.githubusercontent.com');
+    expect(root.querySelector<HTMLTextAreaElement>('textarea[name="pinClaims"]')!.value).toBe('repository_id\nrepository_owner_id\nenterprise_id');
+    buttonByText(root, 'Enterprise Server').click();
+    await settle(fixture);
+    typeInto(root, 'Host name', 'github.example.com');
+    await settle(fixture);
+    expect(root.querySelector<HTMLInputElement>('input[name="issuer"]')!.value).toBe('https://github.example.com/_services/token');
+    buttonByText(root, 'Bitbucket Pipelines').click();
+    await settle(fixture);
+    typeInto(root, 'Workspace', 'acme');
+    await settle(fixture);
+    expect(root.querySelector<HTMLInputElement>('input[name="issuer"]')!.value).toBe('https://api.bitbucket.org/2.0/workspaces/acme/pipelines-config/identity/oidc');
+    typeInto(root, 'Name', 'bitbucket-acme');
+    buttonByText(root, 'Test connection').click();
+    await sleep(fixture, 60);
+    expect(text(root.querySelector('[data-testid="ci-test-ok"]')!)).toContain('publishes 1 key');
+    expect(ci(get).calls).toEqual(['testIssuer https://api.bitbucket.org/2.0/workspaces/acme/pipelines-config/identity/oidc']);
+    await expectAccessible(root);
+  });
+
+  it('R-CI-034 another CI system takes a recipe, which fills the claims of its roles', async () => {
+    const { root, fixture } = await renderScreen(IssuerCreate);
+    await sleep(fixture, 30);
+    buttonByText(root, 'Other CI system').click();
+    await settle(fixture);
+    expect(text(root.querySelector('h1')!)).toBe('New issuer of another CI system');
+    const recipe = root.querySelector<HTMLSelectElement>('select[name="recipe"]')!;
+    recipe.value = 'kubernetes';
+    recipe.dispatchEvent(new Event('change'));
+    await settle(fixture);
+    expect(root.querySelector<HTMLTextAreaElement>('textarea[name="repositoryClaim"]')!.value).toBe('kubernetes.io\nserviceaccount\nuid');
+    expect(root.querySelector<HTMLTextAreaElement>('textarea[name="protectionClaim"]')!.value).toBe('');
+  });
+
+  it('R-CI-032 a mapping that writes where the CI system confirms no protection carries its note in the list', async () => {
+    const { root } = await renderScreen(MappingList, {
+      inputs: { issuer: 'gitlab-com' },
+      setup: (g) => (ci(g).mappings[0] = { ...ci(g).mappings[0]!, unconfirmedProtection: 'branch' }),
+    });
+    expect(text(root.querySelector('[data-testid="ci-unconfirmed-note"]')!)).toContain(
+      'The CI system does not confirm that this branch is protected: everyone who can push to it can publish.',
+    );
   });
 });

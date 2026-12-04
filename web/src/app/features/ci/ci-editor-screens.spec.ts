@@ -78,7 +78,7 @@ describe('The mapping editor (R-UI-035, R-CI-009 to R-CI-013)', () => {
     expect(root.querySelector<HTMLTextAreaElement>('textarea[name="repositories-0"]')!.value).toBe('npm-internal');
     expect(root.querySelector<HTMLInputElement>('input[name="maxTtlSeconds"]')!.value).toBe('1800');
     expect(text(root)).toContain('Reads as: namespace_id in [4711] and ref_protected = true');
-    // The claim names of GitLab are offered as suggestions.
+    // The claim names of the issuer's CI system are offered as suggestions (R-CI-031).
     const options = [...root.querySelectorAll('datalist#ci-claims option')].map((o) => (o as HTMLOptionElement).value);
     for (const claim of ['project_id', 'namespace_id', 'project_path', 'namespace_path', 'ref', 'ref_type', 'ref_protected', 'environment', 'pipeline_source', 'user_login']) {
       expect(options).toContain(claim);
@@ -202,7 +202,7 @@ describe('The mapping editor (R-UI-035, R-CI-009 to R-CI-013)', () => {
     buttonByText(root, 'Create mapping').click();
     await sleep(fixture, 100);
     const state = (navigate.mock.calls[0]![1] as { state: { warnings: { code: string }[] } }).state;
-    expect(state.warnings.map((w) => w.code)).toEqual(expect.arrayContaining(['unprotected_refs_allowed', 'write_without_pipeline_source']));
+    expect(state.warnings.map((w) => w.code)).toEqual(expect.arrayContaining(['unprotected_refs_allowed', 'write_without_event_condition']));
   });
 
   it('R-CI-010 R-UI-214 the warnings of a replace are shown in the screen\'s words, not the server\'s detail', async () => {
@@ -550,7 +550,7 @@ describe('The claim tester (R-UI-036, R-CI-019)', () => {
     const sent = ci(get).evaluations;
     expect(sent).toHaveLength(1);
     expect(sent[0]!.project).toBeNull();
-    expect(Object.keys(sent[0]!.request).sort()).toEqual(['claims', 'subjectKind']);
+    expect(Object.keys(sent[0]!.request).sort()).toEqual(['claims']);
     expect(sent[0]!.request.claims).toEqual(claims);
     const wire = JSON.stringify(sent[0]);
     expect(wire).not.toContain(SIGNATURE);
@@ -636,9 +636,9 @@ describe('The claim tester (R-UI-036, R-CI-019)', () => {
     expect(text(root)).toContain('Fix the JSON first');
   });
 
-  it('R-UI-036 "Insert sample GitLab claims" fills a realistic payload with the issuer and audience of the issuer', async () => {
+  it('R-UI-036 "Insert sample claims" fills a realistic payload with the issuer and audience of the issuer', async () => {
     const { root, fixture } = await renderScreen(ClaimTester, { inputs: { issuer: 'gitlab-com' } });
-    buttonByText(root, 'Insert sample GitLab claims').click();
+    buttonByText(root, 'Insert sample claims').click();
     await settle(fixture);
     const claims = JSON.parse(claimsArea(root).value) as Record<string, unknown>;
     expect(claims['iss']).toBe('https://gitlab.example.com');
@@ -660,7 +660,7 @@ describe('The claim tester (R-UI-036, R-CI-019)', () => {
         ];
       },
     });
-    buttonByText(root, 'Insert sample GitLab claims').click();
+    buttonByText(root, 'Insert sample claims').click();
     await settle(fixture);
     buttonByText(root, 'Evaluate').click();
     await sleep(fixture, 100);
@@ -678,7 +678,7 @@ describe('The claim tester (R-UI-036, R-CI-019)', () => {
 
   it('R-UI-036 changing ref_protected to false switches the result to no match and marks that condition', async () => {
     const { root, fixture } = await renderScreen(ClaimTester, { inputs: { issuer: 'gitlab-com' } });
-    buttonByText(root, 'Insert sample GitLab claims').click();
+    buttonByText(root, 'Insert sample claims').click();
     await settle(fixture);
     const claims = JSON.parse(claimsArea(root).value) as Record<string, unknown>;
     type(claimsArea(root), JSON.stringify({ ...claims, ref_protected: 'false' }, null, 2));
@@ -705,7 +705,7 @@ describe('The claim tester (R-UI-036, R-CI-019)', () => {
       ...(await evaluate(...args)),
       warnings: [{ code: 'scope_policy_grants_not_checked', pointer: '/scope', names: ['delete:it/npm-internal'], detail: 'the API sentence' }],
     });
-    buttonByText(root, 'Insert sample GitLab claims').click();
+    buttonByText(root, 'Insert sample claims').click();
     await settle(fixture);
     buttonByText(root, 'Evaluate').click();
     await sleep(fixture, 100);

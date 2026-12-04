@@ -93,7 +93,7 @@ func unpinnedMappings(ctx context.Context, qs *q.Queries, next Issuer) ([]string
 	if err != nil {
 		return nil, err
 	}
-	facts := claims.IssuerFacts{Kind: next.Kind, PublicIssuer: next.PublicIssuer, PinClaims: next.PinClaims, RequiredClaims: next.RequiredClaims}
+	facts := next.Facts("")
 	var out []string
 	for i, m := range ms {
 		if claims.PinViolation(facts, claims.SaveInput{Name: m.Name, Match: m.Match, Grants: m.Grants, PolicyActions: acts[i]}) != nil {

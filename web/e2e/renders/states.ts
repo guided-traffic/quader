@@ -1,5 +1,5 @@
 import { Locator, Page, Route, expect } from '@playwright/test';
-import { cachedSources, ciIssuer, exposureRule, instancePolicy, mainProject, projectMapping, projectPolicy, systemMapping } from './seed';
+import { bitbucketIssuer, bitbucketMapping, cachedSources, ciIssuer, exposureRule, instancePolicy, mainProject, projectMapping, projectPolicy, systemMapping } from './seed';
 
 /**
  * The states of the pages and the shell that need the real page behind them (WP3 of the render guard's plan, R-UI-173, R-UI-175):
@@ -499,11 +499,46 @@ export async function* issuerPublicHelp(page: Page): AsyncGenerator<string> {
   await expect(page.locator('.cdk-overlay-container quader-tooltip')).toHaveCount(0);
 }
 
+/**
+ * A new issuer of each kind of CI system (R-UI-035, R-CI-031): GitHub Actions with its hosts and a connection test the browser
+ * answers with two keys; Bitbucket Pipelines with its workspace filled into the issuer URL; Other CI system with its recipe and the
+ * advanced settings opened, where the claims of its roles stand. Nothing is saved.
+ */
+export async function* issuerSystems(page: Page): AsyncGenerator<string> {
+  const form = page.locator('main quader-ci-issuer-form');
+  const test = '**/api/v1/ci/issuers:test';
+  await form.locator('[data-testid="ci-kind-github"]').click();
+  await expect(form.locator('[role="group"][aria-labelledby="ci-form-host-label"]')).toBeVisible();
+  await page.route(test, (route) =>
+    route.fulfill({
+      json: {
+        issuer: 'https://token.actions.githubusercontent.com',
+        jwksUri: 'https://token.actions.githubusercontent.com/.well-known/jwks',
+        keys: [
+          { kid: 'cc413527-173f-5a05-976e-9c52b1d7b431', kty: 'RSA', alg: 'RS256', ignored: false },
+          { kid: '38826b17-6a30-5f9b-b169-8beb8202f723', kty: 'RSA', alg: 'RS256', ignored: false },
+        ],
+      },
+    }),
+  );
+  await form.locator('[data-testid="ci-test-connection"]').click();
+  await expect(form.locator('[data-testid="ci-test-ok"]')).toBeVisible();
+  yield 'github';
+  await page.unroute(test);
+  await form.locator('[data-testid="ci-kind-bitbucket"]').click();
+  await form.locator('input[name="hostValue"]').fill('acme');
+  yield 'bitbucket';
+  await form.locator('[data-testid="ci-kind-generic"]').click();
+  await openEverySection(page, page.locator('main'));
+  yield 'generic';
+}
+
 /** The addresses of the seed's editors that have a page of their own (seed.ts, `seedPoliciesAndMappings`). */
 export const editorPaths = {
   policy: `${P}/policies/${projectPolicy}`,
   instancePolicy: `/ui/admin/permissions/${instancePolicy}`,
   systemMapping: `/ui/admin/ci/${ciIssuer}/mappings/${systemMapping}`,
+  bitbucketMapping: `/ui/admin/ci/${bitbucketIssuer}/mappings/${bitbucketMapping}`,
   projectMapping: `${P}/ci/mappings/${projectMapping}?issuer=${ciIssuer}`,
   rule: `/ui/admin/endpoints/default/rules/${exposureRule}`,
 } as const;

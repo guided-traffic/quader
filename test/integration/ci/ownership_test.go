@@ -63,7 +63,7 @@ func TestR_CI_015_APackageIsBoundToTheProjectThatFirstPublishesIt(t *testing.T) 
 		got := e.do(a, "GET", ownersPath("npm-internal", "@acme-billing/client"), nil)
 		wantStatus(t, got, 200, "")
 		refs, displays := ownerRefs(t, got.JSON(t))
-		if len(refs) != 1 || refs[0] != "ci:gitlab-main:project:101" || displays[0] != "acme/billing/client" {
+		if len(refs) != 1 || refs[0] != "ci:gitlab-main:repo:101" || displays[0] != "acme/billing/client" {
 			t.Fatalf("owners %v %v", refs, displays)
 		}
 		if n := e.events("ci.package_ownership.claimed"); n != 1 {
@@ -123,18 +123,18 @@ func TestR_CI_015_APackageIsBoundToTheProjectThatFirstPublishesIt(t *testing.T) 
 		mustStatus(t, "the lead imports @acme-billing/legacy", e.publish(a, "npm-internal", leadTok, "@acme-billing/legacy", "0.9.0"), 201)
 		e.exec(`DELETE FROM package_ownership WHERE package_name = '@acme-billing/legacy'`) // versions from before ownership
 		wantOwned(t, "A publishes the ownerless name", e.publish(a, "npm-internal", projectA.secret, "@acme-billing/legacy", "1.0.0"))
-		added := e.do(a, "POST", ownersPath("npm-internal", "@acme-billing/legacy"), map[string]any{"owner": "ci:gitlab-main:project:101"})
+		added := e.do(a, "POST", ownersPath("npm-internal", "@acme-billing/legacy"), map[string]any{"owner": "ci:gitlab-main:repo:101"})
 		wantStatus(t, added, 201, "")
-		if got := added.JSON(t); got["owner"] != "ci:gitlab-main:project:101" || got["reason"] != "added" {
+		if got := added.JSON(t); got["owner"] != "ci:gitlab-main:repo:101" || got["reason"] != "added" {
 			t.Errorf("added %v", got)
 		}
 		mustStatus(t, "A publishes after the owner was added", e.publish(b, "npm-internal", projectA.secret, "@acme-billing/legacy", "1.0.0"), 201)
-		listed := e.do(a, "GET", "/api/v1/package-owners?owner=ci:gitlab-main:project:101", nil)
+		listed := e.do(a, "GET", "/api/v1/package-owners?owner=ci:gitlab-main:repo:101", nil)
 		wantStatus(t, listed, 200, "")
 		if items := listed.JSON(t)["items"].([]any); len(items) < 2 {
 			t.Errorf("names the project owns: %s", listed.Body)
 		}
-		wantStatus(t, e.do(a, "POST", ownersPath("npm-internal", "@acme-billing/legacy"), map[string]any{"owner": "ci:gitlab-nowhere:project:101"}), 422, "")
+		wantStatus(t, e.do(a, "POST", ownersPath("npm-internal", "@acme-billing/legacy"), map[string]any{"owner": "ci:gitlab-nowhere:repo:101"}), 422, "")
 	})
 }
 

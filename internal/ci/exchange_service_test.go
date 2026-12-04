@@ -162,7 +162,7 @@ type testExchange struct {
 func testMapping(version int64, priority int) Mapping {
 	return Mapping{
 		ID: "m-1", IssuerID: "i-1", Issuer: "gitlab-test", PrincipalID: "p-1", Ref: "ci:gitlab-test/read", Name: "read", Tier: TierSystem,
-		Priority: priority, Enabled: true, SubjectKinds: []string{SubjectIDToken}, Version: version, GrantVersion: 1,
+		Priority: priority, Enabled: true, Version: version, GrantVersion: 1,
 		Match:  mustNode(`{"claim": "project_id", "equals": "7"}`),
 		Grants: claims.Spec{Inline: []claims.InlineGrant{{Repositories: []string{"npm-internal"}, Packages: &claims.PatternSet{Include: []string{"*"}}, Actions: []claims.Action{claims.Read}}}},
 	}

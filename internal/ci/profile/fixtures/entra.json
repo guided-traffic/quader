@@ -1,0 +1,20 @@
+{
+  "source": "documented https://learn.microsoft.com/en-us/entra/identity-platform/access-token-claims-reference (a v2.0 access token of a service principal for Quader's app registration), read 2026-12-04; not yet recorded, uti instead of jti",
+  "claims": {
+    "aio": "opaque",
+    "aud": "https://packages.example.com",
+    "azp": "8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+    "azpacr": "2",
+    "exp": 1793653994,
+    "iat": 1793650394,
+    "idtyp": "app",
+    "iss": "https://login.microsoftonline.com/72f988bf-86f1-41af-91ab-2d7cd011db47/v2.0",
+    "nbf": 1793650394,
+    "oid": "5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+    "rh": "opaque",
+    "sub": "5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+    "tid": "72f988bf-86f1-41af-91ab-2d7cd011db47",
+    "uti": "AbCdEfGhIjKlMnOpQrStUv",
+    "ver": "2.0"
+  }
+}

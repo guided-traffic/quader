@@ -1475,13 +1475,13 @@
         <target>Der Aussteller bietet keinen der erlaubten Signaturalgorithmen an.</target>
       </segment>
     </unit>
-    <unit id="problem.ci.pin-claim-not-immutable">
+    <unit id="problem.ci.pin-claim-immutable">
       <notes>
         <note category="location">src/app/core/http/problem-messages-ci.ts:20</note>
       </notes>
       <segment>
-        <source>A pin claim must be an immutable ID, such as project_id or namespace_id, never a name or a path.</source>
-        <target>Ein Pin-Claim muss eine unveränderliche ID sein, etwa project_id oder namespace_id, nie ein Name oder Pfad.</target>
+        <source>A pin claim must be an immutable ID of the CI system, such as GitLab&apos;s project_id or GitHub&apos;s repository_id, never a name or a path.</source>
+        <target>Ein Pin-Claim muss eine unveränderliche ID des CI-Systems sein, etwa project_id bei GitLab oder repository_id bei GitHub, niemals ein Name oder ein Pfad.</target>
       </segment>
     </unit>
     <unit id="problem.ci.public-issuer-required">
@@ -1493,13 +1493,13 @@
         <target>Diese Aussteller-URL ist von Natur aus öffentlich und kann daher nicht als privater Aussteller markiert werden.</target>
       </segment>
     </unit>
-    <unit id="problem.ci.kind-not-available">
+    <unit id="problem.ci.snippet-kind-not-available">
       <notes>
         <note category="location">src/app/core/http/problem-messages-ci.ts:24</note>
       </notes>
       <segment>
-        <source>This kind of issuer is not available yet. Only GitLab issuers can be created.</source>
-        <target>Diese Art von Aussteller ist noch nicht verfügbar. Es können nur GitLab-Aussteller angelegt werden.</target>
+        <source>This CI snippet is not offered for this issuer: each CI system has its own, and the manual describes the job of another CI system.</source>
+        <target>Dieses CI-Snippet wird für diesen Aussteller nicht angeboten: Jedes CI-System hat sein eigenes, und das Handbuch beschreibt den Job eines anderen CI-Systems.</target>
       </segment>
     </unit>
     <unit id="problem.ci.issuer-managed-by-configuration">
@@ -1511,22 +1511,22 @@
         <target>Dieser Aussteller ist in config.ci.issuers der Helm-Konfiguration deklariert und kann nur dort geändert werden.</target>
       </segment>
     </unit>
-    <unit id="problem.ci.job-token-fallback-not-available">
+    <unit id="problem.ci.unconfirmed-write-unpinned">
       <notes>
         <note category="location">src/app/core/http/problem-messages-ci.ts:28</note>
       </notes>
       <segment>
-        <source>The job token fallback is not available.</source>
-        <target>Der Job-Token-Fallback ist nicht verfügbar.</target>
+        <source>This CI system does not confirm that a branch is protected. A mapping that can publish, overwrite or delete must pin the repository and the exact branch with equals (and the environment where there is one), or, where the token names no repository, its identity.</source>
+        <target>Dieses CI-System bestätigt nicht, dass ein Branch geschützt ist. Eine Zuordnung, die veröffentlichen, überschreiben oder löschen kann, muss das Repository und den genauen Branch mit equals festlegen (und die Umgebung, wo es eine gibt), oder, wo das Token kein Repository nennt, seine Identität.</target>
       </segment>
     </unit>
-    <unit id="problem.ci.pin-required">
+    <unit id="problem.ci.pin-required-any">
       <notes>
         <note category="location">src/app/core/http/problem-messages-ci.ts:30</note>
       </notes>
       <segment>
-        <source>The issuer is public, so the condition must pin the project or the namespace: add an equals or in condition on an immutable ID such as project_id or namespace_id.</source>
-        <target>Der Aussteller ist öffentlich, daher muss die Bedingung das Projekt oder den Namespace festlegen: Fügen Sie eine Gleich- oder In-Bedingung auf eine unveränderliche ID wie project_id oder namespace_id hinzu.</target>
+        <source>The issuer is public, so the condition must pin a repository or a group: add an equals or in condition on one of the issuer&apos;s pin claims.</source>
+        <target>Der Aussteller ist öffentlich, daher muss die Bedingung ein Repository oder eine Gruppe festlegen: Fügen Sie eine equals- oder in-Bedingung auf einen der Pin-Claims des Ausstellers hinzu.</target>
       </segment>
     </unit>
     <unit id="problem.ci.catch-all-condition">
@@ -1538,22 +1538,22 @@
         <target>Diese Bedingung trifft auf jeden Job des Ausstellers zu. Schränken Sie sie auf ein Projekt, einen Namespace oder einen Ref ein.</target>
       </segment>
     </unit>
-    <unit id="problem.ci.unprotected-write">
+    <unit id="problem.ci.unprotected-write-any">
       <notes>
         <note category="location">src/app/core/http/problem-messages-ci.ts:34</note>
       </notes>
       <segment>
-        <source>A mapping that can publish, overwrite or delete must require protected refs: add the condition ref_protected = true, or allow unprotected refs in the options.</source>
-        <target>Eine Zuordnung, die veröffentlichen, überschreiben oder löschen darf, muss geschützte Refs verlangen: Fügen Sie die Bedingung ref_protected = true hinzu oder erlauben Sie ungeschützte Refs in den Optionen.</target>
+        <source>A mapping that can publish, overwrite or delete must require protected refs: add the condition that the issuer&apos;s protection claim (ref_protected) is true, or allow unprotected refs in the options.</source>
+        <target>Eine Zuordnung, die veröffentlichen, überschreiben oder löschen kann, muss geschützte Refs verlangen: Fügen Sie die Bedingung hinzu, dass der Schutz-Claim des Ausstellers (ref_protected) true ist, oder erlauben Sie ungeschützte Refs in den Optionen.</target>
       </segment>
     </unit>
-    <unit id="problem.ci.unpinned-write">
+    <unit id="problem.ci.unpinned-write-any">
       <notes>
         <note category="location">src/app/core/http/problem-messages-ci.ts:36</note>
       </notes>
       <segment>
-        <source>A mapping that can publish, overwrite or delete must pin the project or the namespace with an equals or in condition.</source>
-        <target>Eine Zuordnung, die veröffentlichen, überschreiben oder löschen darf, muss das Projekt oder den Namespace mit einer Gleich- oder In-Bedingung festlegen.</target>
+        <source>A mapping that can publish, overwrite or delete must pin a repository or a group with an equals or in condition.</source>
+        <target>Eine Zuordnung, die veröffentlichen, überschreiben oder löschen kann, muss ein Repository oder eine Gruppe mit einer equals- oder in-Bedingung festlegen.</target>
       </segment>
     </unit>
     <unit id="problem.ci.empty-grant">
@@ -4037,18 +4037,9 @@
         <target>CI-Aussteller geändert</target>
       </segment>
     </unit>
-    <unit id="audit.action.ci.job_token.lookup">
-      <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:139</note>
-      </notes>
-      <segment>
-        <source>CI job token checked with GitLab</source>
-        <target>CI-Job-Token bei GitLab geprüft</target>
-      </segment>
-    </unit>
     <unit id="audit.action.ci.keys.refresh_failed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:141</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:139</note>
       </notes>
       <segment>
         <source>CI signing keys not refreshed</source>
@@ -4057,7 +4048,7 @@
     </unit>
     <unit id="audit.action.ci.keys.refreshed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:143</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:141</note>
       </notes>
       <segment>
         <source>CI signing keys refreshed</source>
@@ -4066,7 +4057,7 @@
     </unit>
     <unit id="audit.action.ci.mapping.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:145</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:143</note>
       </notes>
       <segment>
         <source>CI mapping created</source>
@@ -4075,7 +4066,7 @@
     </unit>
     <unit id="audit.action.ci.mapping.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:147</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:145</note>
       </notes>
       <segment>
         <source>CI mapping deleted</source>
@@ -4084,7 +4075,7 @@
     </unit>
     <unit id="audit.action.ci.mapping.disabled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:149</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:147</note>
       </notes>
       <segment>
         <source>CI mapping disabled</source>
@@ -4093,7 +4084,7 @@
     </unit>
     <unit id="audit.action.ci.mapping.enabled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:151</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:149</note>
       </notes>
       <segment>
         <source>CI mapping enabled</source>
@@ -4102,7 +4093,7 @@
     </unit>
     <unit id="audit.action.ci.mapping.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:153</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:151</note>
       </notes>
       <segment>
         <source>CI mapping changed</source>
@@ -4111,7 +4102,7 @@
     </unit>
     <unit id="audit.action.ci.package_ownership.claimed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:155</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:153</note>
       </notes>
       <segment>
         <source>Package name claimed by a CI job</source>
@@ -4120,7 +4111,7 @@
     </unit>
     <unit id="audit.action.ci.package_ownership.conflict">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:157</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:155</note>
       </notes>
       <segment>
         <source>CI job refused: the package has another owner</source>
@@ -4129,7 +4120,7 @@
     </unit>
     <unit id="audit.action.ci.token.revoked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:159</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:157</note>
       </notes>
       <segment>
         <source>CI token revoked</source>
@@ -4138,7 +4129,7 @@
     </unit>
     <unit id="audit.action.deb.coordinates.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:161</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:159</note>
       </notes>
       <segment>
         <source>Debian package coordinates changed</source>
@@ -4147,7 +4138,7 @@
     </unit>
     <unit id="audit.action.deb.coordinates.removed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:163</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:161</note>
       </notes>
       <segment>
         <source>Debian package coordinates removed</source>
@@ -4156,7 +4147,7 @@
     </unit>
     <unit id="audit.action.deb.package.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:165</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:163</note>
       </notes>
       <segment>
         <source>Debian package deleted</source>
@@ -4165,7 +4156,7 @@
     </unit>
     <unit id="audit.action.deb.reinstate">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:167</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:165</note>
       </notes>
       <segment>
         <source>Withheld Debian package reinstated</source>
@@ -4174,7 +4165,7 @@
     </unit>
     <unit id="audit.action.deb.signing_key.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:169</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:167</note>
       </notes>
       <segment>
         <source>Debian signing key created</source>
@@ -4183,7 +4174,7 @@
     </unit>
     <unit id="audit.action.deb.signing_key.promoted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:171</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:169</note>
       </notes>
       <segment>
         <source>Debian signing key promoted to primary</source>
@@ -4192,7 +4183,7 @@
     </unit>
     <unit id="audit.action.deb.signing_key.reinstated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:173</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:171</note>
       </notes>
       <segment>
         <source>Debian signing key reinstated</source>
@@ -4201,7 +4192,7 @@
     </unit>
     <unit id="audit.action.deb.signing_key.retired">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:175</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:173</note>
       </notes>
       <segment>
         <source>Debian signing key retired</source>
@@ -4210,7 +4201,7 @@
     </unit>
     <unit id="audit.action.deb.upstream_signature_invalid">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:177</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:175</note>
       </notes>
       <segment>
         <source>Invalid signature of a Debian upstream</source>
@@ -4219,7 +4210,7 @@
     </unit>
     <unit id="audit.action.endpoint.exposure.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:179</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:177</note>
       </notes>
       <segment>
         <source>Exposure rule created</source>
@@ -4228,7 +4219,7 @@
     </unit>
     <unit id="audit.action.endpoint.exposure.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:181</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:179</note>
       </notes>
       <segment>
         <source>Exposure rule deleted</source>
@@ -4237,7 +4228,7 @@
     </unit>
     <unit id="audit.action.endpoint.exposure.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:183</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:181</note>
       </notes>
       <segment>
         <source>Exposure rule changed</source>
@@ -4246,7 +4237,7 @@
     </unit>
     <unit id="audit.action.file.link.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:185</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:183</note>
       </notes>
       <segment>
         <source>Link to a file created</source>
@@ -4255,7 +4246,7 @@
     </unit>
     <unit id="audit.action.file.link.revoked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:187</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:185</note>
       </notes>
       <segment>
         <source>Link to a file revoked</source>
@@ -4264,7 +4255,7 @@
     </unit>
     <unit id="audit.action.group.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:189</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:187</note>
       </notes>
       <segment>
         <source>Group created</source>
@@ -4273,7 +4264,7 @@
     </unit>
     <unit id="audit.action.group.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:191</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:189</note>
       </notes>
       <segment>
         <source>Group deleted</source>
@@ -4282,7 +4273,7 @@
     </unit>
     <unit id="audit.action.group.external_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:193</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:191</note>
       </notes>
       <segment>
         <source>Group&apos;s switch Members are external changed</source>
@@ -4291,7 +4282,7 @@
     </unit>
     <unit id="audit.action.group.members.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:195</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:193</note>
       </notes>
       <segment>
         <source>Group members changed</source>
@@ -4300,7 +4291,7 @@
     </unit>
     <unit id="audit.action.group.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:197</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:195</note>
       </notes>
       <segment>
         <source>Group changed</source>
@@ -4309,7 +4300,7 @@
     </unit>
     <unit id="audit.action.limits.assignment.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:199</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:197</note>
       </notes>
       <segment>
         <source>Download limit rule created</source>
@@ -4318,7 +4309,7 @@
     </unit>
     <unit id="audit.action.limits.assignment.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:201</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:199</note>
       </notes>
       <segment>
         <source>Download limit rule deleted</source>
@@ -4327,7 +4318,7 @@
     </unit>
     <unit id="audit.action.limits.assignment.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:203</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:201</note>
       </notes>
       <segment>
         <source>Download limit rule changed</source>
@@ -4336,7 +4327,7 @@
     </unit>
     <unit id="audit.action.limits.block.lifted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:205</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:203</note>
       </notes>
       <segment>
         <source>Download block lifted</source>
@@ -4345,7 +4336,7 @@
     </unit>
     <unit id="audit.action.limits.block.started">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:207</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:205</note>
       </notes>
       <segment>
         <source>Caller blocked after refused requests</source>
@@ -4354,7 +4345,7 @@
     </unit>
     <unit id="audit.action.limits.ceiling.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:209</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:207</note>
       </notes>
       <segment>
         <source>Repository ceiling changed</source>
@@ -4363,7 +4354,7 @@
     </unit>
     <unit id="audit.action.limits.mode.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:211</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:209</note>
       </notes>
       <segment>
         <source>Download limits switched between Audit and Enforce</source>
@@ -4372,7 +4363,7 @@
     </unit>
     <unit id="audit.action.limits.profile.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:213</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:211</note>
       </notes>
       <segment>
         <source>Limit profile created</source>
@@ -4381,7 +4372,7 @@
     </unit>
     <unit id="audit.action.limits.profile.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:215</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:213</note>
       </notes>
       <segment>
         <source>Limit profile deleted</source>
@@ -4390,7 +4381,7 @@
     </unit>
     <unit id="audit.action.limits.profile.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:217</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:215</note>
       </notes>
       <segment>
         <source>Limit profile changed</source>
@@ -4399,7 +4390,7 @@
     </unit>
     <unit id="audit.action.limits.project_maximum.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:219</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:217</note>
       </notes>
       <segment>
         <source>Project maximum for download limits changed</source>
@@ -4408,7 +4399,7 @@
     </unit>
     <unit id="audit.action.limits.settings.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:221</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:219</note>
       </notes>
       <segment>
         <source>Download limit settings changed</source>
@@ -4417,7 +4408,7 @@
     </unit>
     <unit id="audit.action.limits.usage.set_aside">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:223</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:221</note>
       </notes>
       <segment>
         <source>Usage row discarded, the database refused it</source>
@@ -4426,7 +4417,7 @@
     </unit>
     <unit id="audit.action.malware.cleared">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:225</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:223</note>
       </notes>
       <segment>
         <source>Malware find cleared by a rescan</source>
@@ -4435,7 +4426,7 @@
     </unit>
     <unit id="audit.action.malware.database.failed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:227</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:225</note>
       </notes>
       <segment>
         <source>Malware signature update failed</source>
@@ -4444,7 +4435,7 @@
     </unit>
     <unit id="audit.action.malware.database.imported">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:229</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:227</note>
       </notes>
       <segment>
         <source>Malware signatures imported</source>
@@ -4453,7 +4444,7 @@
     </unit>
     <unit id="audit.action.malware.download_blocked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:231</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:229</note>
       </notes>
       <segment>
         <source>Download blocked by the malware scan</source>
@@ -4462,7 +4453,7 @@
     </unit>
     <unit id="audit.action.malware.found">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:233</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:231</note>
       </notes>
       <segment>
         <source>Malware found in a file</source>
@@ -4471,7 +4462,7 @@
     </unit>
     <unit id="audit.action.malware.release.granted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:235</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:233</note>
       </notes>
       <segment>
         <source>File released despite the malware scan</source>
@@ -4480,7 +4471,7 @@
     </unit>
     <unit id="audit.action.malware.release.withdrawn">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:237</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:235</note>
       </notes>
       <segment>
         <source>File&apos;s release despite the malware scan withdrawn</source>
@@ -4489,7 +4480,7 @@
     </unit>
     <unit id="audit.action.malware.settings.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:239</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:237</note>
       </notes>
       <segment>
         <source>Malware scan setting changed</source>
@@ -4498,7 +4489,7 @@
     </unit>
     <unit id="audit.action.mirror.bound_reached">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:241</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:239</note>
       </notes>
       <segment>
         <source>Mirror reached its limit</source>
@@ -4507,7 +4498,7 @@
     </unit>
     <unit id="audit.action.mirror.pass_completed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:243</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:241</note>
       </notes>
       <segment>
         <source>Mirror pass ended</source>
@@ -4516,7 +4507,7 @@
     </unit>
     <unit id="audit.action.mirror.pass_failed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:245</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:243</note>
       </notes>
       <segment>
         <source>Mirror pass failed</source>
@@ -4525,7 +4516,7 @@
     </unit>
     <unit id="audit.action.mirror.pass_requested">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:247</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:245</note>
       </notes>
       <segment>
         <source>Mirror pass requested</source>
@@ -4534,7 +4525,7 @@
     </unit>
     <unit id="audit.action.mirror.rate_limited">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:249</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:247</note>
       </notes>
       <segment>
         <source>Mirror rate-limited by the upstream</source>
@@ -4543,7 +4534,7 @@
     </unit>
     <unit id="audit.action.npm.deprecate">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:251</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:249</note>
       </notes>
       <segment>
         <source>npm deprecation changed</source>
@@ -4552,7 +4543,7 @@
     </unit>
     <unit id="audit.action.npm.dist_tag.delete">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:253</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:251</note>
       </notes>
       <segment>
         <source>npm dist-tag removed</source>
@@ -4561,7 +4552,7 @@
     </unit>
     <unit id="audit.action.npm.dist_tag.set">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:255</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:253</note>
       </notes>
       <segment>
         <source>npm dist-tag set</source>
@@ -4570,7 +4561,7 @@
     </unit>
     <unit id="audit.action.npm.publish">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:257</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:255</note>
       </notes>
       <segment>
         <source>npm package published</source>
@@ -4579,7 +4570,7 @@
     </unit>
     <unit id="audit.action.npm.publish.manifest_mismatch">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:259</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:257</note>
       </notes>
       <segment>
         <source>npm publish refused: the manifest does not match</source>
@@ -4588,7 +4579,7 @@
     </unit>
     <unit id="audit.action.npm.reinstate">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:261</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:259</note>
       </notes>
       <segment>
         <source>Withheld npm version reinstated</source>
@@ -4597,7 +4588,7 @@
     </unit>
     <unit id="audit.action.npm.remote.version_removed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:263</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:261</note>
       </notes>
       <segment>
         <source>npm version removed upstream</source>
@@ -4606,7 +4597,7 @@
     </unit>
     <unit id="audit.action.npm.trusted_publishing.exchange">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:265</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:263</note>
       </notes>
       <segment>
         <source>npm trusted publishing token exchange</source>
@@ -4615,7 +4606,7 @@
     </unit>
     <unit id="audit.action.npm.unpublish">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:267</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:265</note>
       </notes>
       <segment>
         <source>npm version unpublished</source>
@@ -4624,7 +4615,7 @@
     </unit>
     <unit id="audit.action.oci.manifest.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:269</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:267</note>
       </notes>
       <segment>
         <source>Image manifest deleted</source>
@@ -4633,7 +4624,7 @@
     </unit>
     <unit id="audit.action.oci.reinstate">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:271</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:269</note>
       </notes>
       <segment>
         <source>Withheld image manifest reinstated</source>
@@ -4642,7 +4633,7 @@
     </unit>
     <unit id="audit.action.package.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:273</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:271</note>
       </notes>
       <segment>
         <source>Package version deleted</source>
@@ -4651,7 +4642,7 @@
     </unit>
     <unit id="audit.action.package.metadata_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:275</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:273</note>
       </notes>
       <segment>
         <source>Package metadata changed</source>
@@ -4660,7 +4651,7 @@
     </unit>
     <unit id="audit.action.package.published">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:277</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:275</note>
       </notes>
       <segment>
         <source>Package version published</source>
@@ -4669,7 +4660,7 @@
     </unit>
     <unit id="audit.action.proxy.egress_denied">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:279</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:277</note>
       </notes>
       <segment>
         <source>Upstream address blocked by the egress rules</source>
@@ -4678,7 +4669,7 @@
     </unit>
     <unit id="audit.action.proxy.integrity_mismatch">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:281</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:279</note>
       </notes>
       <segment>
         <source>Upstream file failed its integrity check</source>
@@ -4687,7 +4678,7 @@
     </unit>
     <unit id="audit.action.proxy.tls_untrusted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:283</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:281</note>
       </notes>
       <segment>
         <source>Upstream certificate not trusted</source>
@@ -4696,7 +4687,7 @@
     </unit>
     <unit id="audit.action.proxy.upstream_digest_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:285</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:283</note>
       </notes>
       <segment>
         <source>Upstream changed a cached file&apos;s digest</source>
@@ -4705,7 +4696,7 @@
     </unit>
     <unit id="audit.action.proxy.upstream_gone">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:287</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:285</note>
       </notes>
       <segment>
         <source>Upstream no longer has a file</source>
@@ -4714,7 +4705,7 @@
     </unit>
     <unit id="audit.action.remote.delivery.refused">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:289</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:287</note>
       </notes>
       <segment>
         <source>Download refused by a rule of a remote repository</source>
@@ -4723,7 +4714,7 @@
     </unit>
     <unit id="audit.action.remote.download.cancelled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:291</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:289</note>
       </notes>
       <segment>
         <source>Download into the cache cancelled</source>
@@ -4732,7 +4723,7 @@
     </unit>
     <unit id="audit.action.remote.download.retried">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:293</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:291</note>
       </notes>
       <segment>
         <source>Download into the cache started again</source>
@@ -4741,7 +4732,7 @@
     </unit>
     <unit id="audit.action.remote.download.started">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:295</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:293</note>
       </notes>
       <segment>
         <source>Download into the cache started</source>
@@ -4750,7 +4741,7 @@
     </unit>
     <unit id="audit.action.remote.examination.discarded">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:297</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:295</note>
       </notes>
       <segment>
         <source>Version fetched for examination discarded</source>
@@ -4759,7 +4750,7 @@
     </unit>
     <unit id="audit.action.remote.request.allowed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:299</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:297</note>
       </notes>
       <segment>
         <source>Request for a package allowed</source>
@@ -4768,7 +4759,7 @@
     </unit>
     <unit id="audit.action.remote.request.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:301</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:299</note>
       </notes>
       <segment>
         <source>Package requested in a remote repository</source>
@@ -4777,7 +4768,7 @@
     </unit>
     <unit id="audit.action.remote.request.declined">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:303</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:301</note>
       </notes>
       <segment>
         <source>Request for a package declined</source>
@@ -4786,7 +4777,7 @@
     </unit>
     <unit id="audit.action.remote.request.withdrawn">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:305</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:303</note>
       </notes>
       <segment>
         <source>Request for a package withdrawn</source>
@@ -4795,7 +4786,7 @@
     </unit>
     <unit id="audit.action.remote.sync.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:307</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:305</note>
       </notes>
       <segment>
         <source>Download kept in sync set up</source>
@@ -4804,7 +4795,7 @@
     </unit>
     <unit id="audit.action.remote.sync.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:309</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:307</note>
       </notes>
       <segment>
         <source>Download kept in sync removed</source>
@@ -4813,7 +4804,7 @@
     </unit>
     <unit id="audit.action.remote.sync.paused">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:311</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:309</note>
       </notes>
       <segment>
         <source>Download kept in sync paused</source>
@@ -4822,7 +4813,7 @@
     </unit>
     <unit id="audit.action.remote.sync.resumed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:313</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:311</note>
       </notes>
       <segment>
         <source>Download kept in sync resumed</source>
@@ -4831,7 +4822,7 @@
     </unit>
     <unit id="audit.action.remote.rule.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:315</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:313</note>
       </notes>
       <segment>
         <source>Delivery rule of a remote repository added</source>
@@ -4840,7 +4831,7 @@
     </unit>
     <unit id="audit.action.remote.rule.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:317</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:315</note>
       </notes>
       <segment>
         <source>Delivery rule of a remote repository removed</source>
@@ -4849,7 +4840,7 @@
     </unit>
     <unit id="audit.action.remote.rule.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:319</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:317</note>
       </notes>
       <segment>
         <source>Delivery rule of a remote repository changed</source>
@@ -4858,7 +4849,7 @@
     </unit>
     <unit id="audit.action.repository.bastion.added">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:321</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:319</note>
       </notes>
       <segment>
         <source>Repository distributed through a Bastion</source>
@@ -4867,7 +4858,7 @@
     </unit>
     <unit id="audit.action.repository.bastion.removed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:323</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:321</note>
       </notes>
       <segment>
         <source>Repository no longer distributed through a Bastion</source>
@@ -4876,7 +4867,7 @@
     </unit>
     <unit id="audit.action.repository.cache_invalidated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:325</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:323</note>
       </notes>
       <segment>
         <source>Repository cache invalidated</source>
@@ -4885,7 +4876,7 @@
     </unit>
     <unit id="audit.action.repository.claims_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:327</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:325</note>
       </notes>
       <segment>
         <source>Repository&apos;s package claims changed</source>
@@ -4894,7 +4885,7 @@
     </unit>
     <unit id="audit.action.repository.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:329</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:327</note>
       </notes>
       <segment>
         <source>Repository created</source>
@@ -4903,7 +4894,7 @@
     </unit>
     <unit id="audit.action.repository.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:331</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:329</note>
       </notes>
       <segment>
         <source>Repository deleted</source>
@@ -4912,7 +4903,7 @@
     </unit>
     <unit id="audit.action.repository.disabled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:333</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:331</note>
       </notes>
       <segment>
         <source>Repository disabled</source>
@@ -4921,7 +4912,7 @@
     </unit>
     <unit id="audit.action.repository.moved">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:335</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:333</note>
       </notes>
       <segment>
         <source>Repository moved to another project</source>
@@ -4930,7 +4921,7 @@
     </unit>
     <unit id="audit.action.repository.moved_in">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:337</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:335</note>
       </notes>
       <segment>
         <source>Repository moved into this project</source>
@@ -4939,7 +4930,7 @@
     </unit>
     <unit id="audit.action.repository.narrowed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:339</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:337</note>
       </notes>
       <segment>
         <source>Repository settings narrowed</source>
@@ -4948,7 +4939,7 @@
     </unit>
     <unit id="audit.action.repository.remote_package_shadowed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:341</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:339</note>
       </notes>
       <segment>
         <source>Local package shadows a remote one</source>
@@ -4957,7 +4948,7 @@
     </unit>
     <unit id="audit.action.repository.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:343</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:341</note>
       </notes>
       <segment>
         <source>Repository changed</source>
@@ -4966,7 +4957,7 @@
     </unit>
     <unit id="audit.action.repository.upstream_account.credential_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:345</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:343</note>
       </notes>
       <segment>
         <source>Upstream account&apos;s credential changed</source>
@@ -4975,7 +4966,7 @@
     </unit>
     <unit id="audit.action.serviceaccount.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:347</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:345</note>
       </notes>
       <segment>
         <source>Service account created</source>
@@ -4984,7 +4975,7 @@
     </unit>
     <unit id="audit.action.serviceaccount.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:349</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:347</note>
       </notes>
       <segment>
         <source>Service account deleted</source>
@@ -4993,7 +4984,7 @@
     </unit>
     <unit id="audit.action.serviceaccount.disabled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:351</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:349</note>
       </notes>
       <segment>
         <source>Service account disabled</source>
@@ -5002,7 +4993,7 @@
     </unit>
     <unit id="audit.action.serviceaccount.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:353</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:351</note>
       </notes>
       <segment>
         <source>Service account changed</source>
@@ -5011,7 +5002,7 @@
     </unit>
     <unit id="audit.action.technicaltoken.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:355</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:353</note>
       </notes>
       <segment>
         <source>Technical token created</source>
@@ -5020,7 +5011,7 @@
     </unit>
     <unit id="audit.action.technicaltoken.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:357</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:355</note>
       </notes>
       <segment>
         <source>Technical token changed</source>
@@ -5029,7 +5020,7 @@
     </unit>
     <unit id="audit.action.technicaltoken.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:359</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:357</note>
       </notes>
       <segment>
         <source>Technical token deleted</source>
@@ -5038,7 +5029,7 @@
     </unit>
     <unit id="audit.action.settings.visibility.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:361</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:359</note>
       </notes>
       <segment>
         <source>Default visibility changed</source>
@@ -5047,7 +5038,7 @@
     </unit>
     <unit id="audit.action.settings.registry_presets.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:363</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:361</note>
       </notes>
       <segment>
         <source>Registries of this installation changed</source>
@@ -5056,7 +5047,7 @@
     </unit>
     <unit id="audit.action.settings.auth.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:365</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:363</note>
       </notes>
       <segment>
         <source>Authentication settings changed</source>
@@ -5065,7 +5056,7 @@
     </unit>
     <unit id="audit.action.signature.anchor.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:367</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:365</note>
       </notes>
       <segment>
         <source>Trust anchor added</source>
@@ -5074,7 +5065,7 @@
     </unit>
     <unit id="audit.action.signature.anchor.removed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:369</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:367</note>
       </notes>
       <segment>
         <source>Trust anchor removed</source>
@@ -5083,7 +5074,7 @@
     </unit>
     <unit id="audit.action.signature.anchor.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:371</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:369</note>
       </notes>
       <segment>
         <source>Trust anchor changed</source>
@@ -5092,7 +5083,7 @@
     </unit>
     <unit id="audit.action.signature.download_by_writer">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:373</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:371</note>
       </notes>
       <segment>
         <source>Download by a writer: no verified signature</source>
@@ -5101,7 +5092,7 @@
     </unit>
     <unit id="audit.action.signature.download_refused">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:375</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:373</note>
       </notes>
       <segment>
         <source>Download refused: no verified signature</source>
@@ -5110,7 +5101,7 @@
     </unit>
     <unit id="audit.action.signature.invalid">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:377</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:375</note>
       </notes>
       <segment>
         <source>Invalid signature found</source>
@@ -5119,7 +5110,7 @@
     </unit>
     <unit id="audit.action.signature.release.granted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:379</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:377</note>
       </notes>
       <segment>
         <source>Artifact released for a repository&apos;s signature check</source>
@@ -5128,7 +5119,7 @@
     </unit>
     <unit id="audit.action.signature.release.withdrawn">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:381</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:379</note>
       </notes>
       <segment>
         <source>Release for a repository&apos;s signature check withdrawn</source>
@@ -5137,7 +5128,7 @@
     </unit>
     <unit id="audit.action.signature.settings.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:383</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:381</note>
       </notes>
       <segment>
         <source>Project trust anchor setting changed</source>
@@ -5146,7 +5137,7 @@
     </unit>
     <unit id="audit.action.signature.signer.blocked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:385</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:383</note>
       </notes>
       <segment>
         <source>Signer blocked</source>
@@ -5155,7 +5146,7 @@
     </unit>
     <unit id="audit.action.signature.signer.unblocked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:387</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:385</note>
       </notes>
       <segment>
         <source>Signer unblocked</source>
@@ -5164,7 +5155,7 @@
     </unit>
     <unit id="audit.action.signature.trust_root.failed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:389</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:387</note>
       </notes>
       <segment>
         <source>Public Sigstore root update failed</source>
@@ -5173,7 +5164,7 @@
     </unit>
     <unit id="audit.action.signature.trust_root.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:391</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:389</note>
       </notes>
       <segment>
         <source>Public Sigstore root updated</source>
@@ -5182,7 +5173,7 @@
     </unit>
     <unit id="audit.action.signing.failed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:393</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:391</note>
       </notes>
       <segment>
         <source>Signing failed</source>
@@ -5191,7 +5182,7 @@
     </unit>
     <unit id="audit.action.signing.identity.installed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:395</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:393</note>
       </notes>
       <segment>
         <source>Signing identity installed</source>
@@ -5200,7 +5191,7 @@
     </unit>
     <unit id="audit.action.signing.identity.key_created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:397</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:395</note>
       </notes>
       <segment>
         <source>Signing key created</source>
@@ -5209,7 +5200,7 @@
     </unit>
     <unit id="audit.action.signing.identity.refused">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:399</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:397</note>
       </notes>
       <segment>
         <source>Signing identity of the Helm configuration refused</source>
@@ -5218,7 +5209,7 @@
     </unit>
     <unit id="audit.action.signing.identity.removed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:401</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:399</note>
       </notes>
       <segment>
         <source>Signing identity removed</source>
@@ -5227,7 +5218,7 @@
     </unit>
     <unit id="audit.action.signing.identity.retired">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:403</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:401</note>
       </notes>
       <segment>
         <source>Signing identity retired</source>
@@ -5236,7 +5227,7 @@
     </unit>
     <unit id="audit.action.signing.identity.switched">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:405</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:403</note>
       </notes>
       <segment>
         <source>Signing identity switched</source>
@@ -5245,7 +5236,7 @@
     </unit>
     <unit id="audit.action.storage.blob.rechecked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:407</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:405</note>
       </notes>
       <segment>
         <source>Stored content checked again</source>
@@ -5254,7 +5245,7 @@
     </unit>
     <unit id="audit.action.storage.finding.acknowledged">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:409</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:407</note>
       </notes>
       <segment>
         <source>Damaged copy acknowledged</source>
@@ -5263,7 +5254,7 @@
     </unit>
     <unit id="audit.action.storage.download_links.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:411</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:409</note>
       </notes>
       <segment>
         <source>Download link setting changed</source>
@@ -5272,7 +5263,7 @@
     </unit>
     <unit id="audit.action.system.backup.completed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:413</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:411</note>
       </notes>
       <segment>
         <source>Backup completed</source>
@@ -5281,7 +5272,7 @@
     </unit>
     <unit id="audit.action.system.backup.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:415</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:413</note>
       </notes>
       <segment>
         <source>Backup deleted</source>
@@ -5290,7 +5281,7 @@
     </unit>
     <unit id="audit.action.system.backup.failed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:417</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:415</note>
       </notes>
       <segment>
         <source>Backup failed</source>
@@ -5299,7 +5290,7 @@
     </unit>
     <unit id="audit.action.system.backup.target_adopted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:419</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:417</note>
       </notes>
       <segment>
         <source>Backup target taken over</source>
@@ -5308,7 +5299,7 @@
     </unit>
     <unit id="audit.action.system.banner_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:421</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:419</note>
       </notes>
       <segment>
         <source>Banner changed</source>
@@ -5317,7 +5308,7 @@
     </unit>
     <unit id="audit.action.system.time_format_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:423</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:421</note>
       </notes>
       <segment>
         <source>Default time format changed</source>
@@ -5326,7 +5317,7 @@
     </unit>
     <unit id="audit.action.system.deletions_paused">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:425</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:423</note>
       </notes>
       <segment>
         <source>Deletions paused</source>
@@ -5335,7 +5326,7 @@
     </unit>
     <unit id="audit.action.system.deletions_resumed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:427</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:425</note>
       </notes>
       <segment>
         <source>Deletions resumed</source>
@@ -5344,7 +5335,7 @@
     </unit>
     <unit id="audit.action.system.job.cancelled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:429</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:427</note>
       </notes>
       <segment>
         <source>Job cancelled</source>
@@ -5353,7 +5344,7 @@
     </unit>
     <unit id="audit.action.system.maintenance_mode_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:431</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:429</note>
       </notes>
       <segment>
         <source>Maintenance mode changed</source>
@@ -5362,7 +5353,7 @@
     </unit>
     <unit id="audit.action.system.restore.journal_replayed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:433</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:431</note>
       </notes>
       <segment>
         <source>Revocation journal replayed after a restore</source>
@@ -5371,7 +5362,7 @@
     </unit>
     <unit id="audit.action.system.restored">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:435</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:433</note>
       </notes>
       <segment>
         <source>Installation restored</source>
@@ -5380,7 +5371,7 @@
     </unit>
     <unit id="audit.action.system.storage.blob_damaged">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:437</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:435</note>
       </notes>
       <segment>
         <source>Stored content found damaged</source>
@@ -5389,7 +5380,7 @@
     </unit>
     <unit id="audit.action.system.storage.connection_added">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:439</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:437</note>
       </notes>
       <segment>
         <source>Object-store connection seen for the first time</source>
@@ -5398,7 +5389,7 @@
     </unit>
     <unit id="audit.action.system.storage.connection_drained">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:441</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:439</note>
       </notes>
       <segment>
         <source>Object-store connection drained</source>
@@ -5407,7 +5398,7 @@
     </unit>
     <unit id="audit.action.system.storage.connection_forgotten">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:443</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:441</note>
       </notes>
       <segment>
         <source>Object-store connection forgotten</source>
@@ -5416,7 +5407,7 @@
     </unit>
     <unit id="audit.action.system.storage.key_generation_added">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:445</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:443</note>
       </notes>
       <segment>
         <source>New generation of a storage key drawn</source>
@@ -5425,7 +5416,7 @@
     </unit>
     <unit id="audit.action.system.storage.keys_destroyed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:447</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:445</note>
       </notes>
       <segment>
         <source>Storage keys of a retired connection destroyed</source>
@@ -5434,7 +5425,7 @@
     </unit>
     <unit id="audit.action.system.storage.keys_exported">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:449</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:447</note>
       </notes>
       <segment>
         <source>Storage keys exported</source>
@@ -5443,7 +5434,7 @@
     </unit>
     <unit id="audit.action.system.storage.keys_imported">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:451</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:449</note>
       </notes>
       <segment>
         <source>Storage keys imported</source>
@@ -5452,7 +5443,7 @@
     </unit>
     <unit id="audit.action.system.storage.versions_restored">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:453</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:451</note>
       </notes>
       <segment>
         <source>Deleted storage objects restored</source>
@@ -5461,7 +5452,7 @@
     </unit>
     <unit id="audit.action.system.task_triggered">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:455</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:453</note>
       </notes>
       <segment>
         <source>Maintenance task started</source>
@@ -5470,7 +5461,7 @@
     </unit>
     <unit id="audit.action.token.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:457</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:455</note>
       </notes>
       <segment>
         <source>Token created</source>
@@ -5479,7 +5470,7 @@
     </unit>
     <unit id="audit.action.token.expiring">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:459</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:457</note>
       </notes>
       <segment>
         <source>Token about to expire</source>
@@ -5488,7 +5479,7 @@
     </unit>
     <unit id="audit.action.token.rejected">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:461</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:459</note>
       </notes>
       <segment>
         <source>Token rejected</source>
@@ -5497,7 +5488,7 @@
     </unit>
     <unit id="audit.action.token.revoked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:463</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:461</note>
       </notes>
       <segment>
         <source>Token revoked</source>
@@ -5506,7 +5497,7 @@
     </unit>
     <unit id="audit.action.token.rotated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:465</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:463</note>
       </notes>
       <segment>
         <source>Token rotated</source>
@@ -5515,7 +5506,7 @@
     </unit>
     <unit id="audit.action.user.avatar.removed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:467</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:465</note>
       </notes>
       <segment>
         <source>Avatar removed</source>
@@ -5524,7 +5515,7 @@
     </unit>
     <unit id="audit.action.user.avatar.set">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:469</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:467</note>
       </notes>
       <segment>
         <source>Avatar uploaded</source>
@@ -5533,7 +5524,7 @@
     </unit>
     <unit id="audit.action.user.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:471</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:469</note>
       </notes>
       <segment>
         <source>User created</source>
@@ -5542,7 +5533,7 @@
     </unit>
     <unit id="audit.action.user.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:473</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:471</note>
       </notes>
       <segment>
         <source>User deleted</source>
@@ -5551,7 +5542,7 @@
     </unit>
     <unit id="audit.action.user.external_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:475</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:473</note>
       </notes>
       <segment>
         <source>User&apos;s external flag changed</source>
@@ -5560,7 +5551,7 @@
     </unit>
     <unit id="audit.action.user.disabled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:477</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:475</note>
       </notes>
       <segment>
         <source>User disabled</source>
@@ -5569,7 +5560,7 @@
     </unit>
     <unit id="audit.action.user.dormancy_warning">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:479</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:477</note>
       </notes>
       <segment>
         <source>User close to dormancy</source>
@@ -5578,7 +5569,7 @@
     </unit>
     <unit id="audit.action.user.enabled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:481</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:479</note>
       </notes>
       <segment>
         <source>User enabled</source>
@@ -5587,7 +5578,7 @@
     </unit>
     <unit id="audit.action.user.groups.claim_missing">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:483</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:481</note>
       </notes>
       <segment>
         <source>Group claim missing at sign-in</source>
@@ -5596,7 +5587,7 @@
     </unit>
     <unit id="audit.action.user.groups.claim_returned">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:485</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:483</note>
       </notes>
       <segment>
         <source>Group claim back at sign-in</source>
@@ -5605,7 +5596,7 @@
     </unit>
     <unit id="audit.action.user.groups.result_skipped">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:487</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:485</note>
       </notes>
       <segment>
         <source>Invalid group name skipped at sign-in</source>
@@ -5614,7 +5605,7 @@
     </unit>
     <unit id="audit.action.user.groups.synced">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:489</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:487</note>
       </notes>
       <segment>
         <source>Group memberships synchronised</source>
@@ -5623,7 +5614,7 @@
     </unit>
     <unit id="audit.action.user.rename_conflict">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:491</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:489</note>
       </notes>
       <segment>
         <source>User rename conflict</source>
@@ -5632,7 +5623,7 @@
     </unit>
     <unit id="audit.action.user.renamed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:493</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:491</note>
       </notes>
       <segment>
         <source>User renamed</source>
@@ -5641,7 +5632,7 @@
     </unit>
     <unit id="audit.action.user.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:495</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:493</note>
       </notes>
       <segment>
         <source>User changed</source>
@@ -5650,7 +5641,7 @@
     </unit>
     <unit id="audit.action.vulnerability.advisory.kind_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:497</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:495</note>
       </notes>
       <segment>
         <source>Advisory kind changed</source>
@@ -5659,7 +5650,7 @@
     </unit>
     <unit id="audit.action.vulnerability.claimed_name_match">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:499</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:497</note>
       </notes>
       <segment>
         <source>Advisory matches a claimed package name</source>
@@ -5668,7 +5659,7 @@
     </unit>
     <unit id="audit.action.vulnerability.download_blocked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:501</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:499</note>
       </notes>
       <segment>
         <source>Download blocked by a finding</source>
@@ -5677,7 +5668,7 @@
     </unit>
     <unit id="audit.action.vulnerability.finding.reopened">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:503</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:501</note>
       </notes>
       <segment>
         <source>Finding reopened</source>
@@ -5686,7 +5677,7 @@
     </unit>
     <unit id="audit.action.vulnerability.finding.status_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:505</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:503</note>
       </notes>
       <segment>
         <source>Finding status changed</source>
@@ -5695,7 +5686,7 @@
     </unit>
     <unit id="audit.action.vulnerability.source.failed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:507</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:505</note>
       </notes>
       <segment>
         <source>Advisory sync failed</source>
@@ -5704,7 +5695,7 @@
     </unit>
     <unit id="audit.action.vulnerability.source.imported">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:509</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:507</note>
       </notes>
       <segment>
         <source>Advisory data imported</source>
@@ -5713,7 +5704,7 @@
     </unit>
     <unit id="audit.category.auth">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:541</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:539</note>
       </notes>
       <segment>
         <source>Authentication</source>
@@ -5722,7 +5713,7 @@
     </unit>
     <unit id="audit.category.token">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:543</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:541</note>
       </notes>
       <segment>
         <source>Tokens</source>
@@ -5731,7 +5722,7 @@
     </unit>
     <unit id="audit.category.identity">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:545</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:543</note>
       </notes>
       <segment>
         <source>Identities</source>
@@ -5740,7 +5731,7 @@
     </unit>
     <unit id="audit.category.authz">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:547</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:545</note>
       </notes>
       <segment>
         <source>Authorization</source>
@@ -5749,7 +5740,7 @@
     </unit>
     <unit id="audit.category.repository">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:549</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:547</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -5758,7 +5749,7 @@
     </unit>
     <unit id="audit.category.content">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:551</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:549</note>
       </notes>
       <segment>
         <source>Content</source>
@@ -5767,7 +5758,7 @@
     </unit>
     <unit id="audit.category.system">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:553</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:551</note>
       </notes>
       <segment>
         <source>System</source>
@@ -5776,7 +5767,7 @@
     </unit>
     <unit id="audit.category.config">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:555</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:553</note>
       </notes>
       <segment>
         <source>Configuration</source>
@@ -5785,7 +5776,7 @@
     </unit>
     <unit id="audit.category.webhook">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:557</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:555</note>
       </notes>
       <segment>
         <source>Webhooks</source>
@@ -5794,7 +5785,7 @@
     </unit>
     <unit id="audit.outcome.success">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:566</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:564</note>
       </notes>
       <segment>
         <source>Success</source>
@@ -5803,7 +5794,7 @@
     </unit>
     <unit id="audit.outcome.failure">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:568</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:566</note>
       </notes>
       <segment>
         <source>Failure</source>
@@ -5812,7 +5803,7 @@
     </unit>
     <unit id="audit.outcome.denied">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:570</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:568</note>
       </notes>
       <segment>
         <source>Denied</source>
@@ -5821,7 +5812,7 @@
     </unit>
     <unit id="audit.outcome.warning">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:572</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:570</note>
       </notes>
       <segment>
         <source>Warning</source>
@@ -9918,22 +9909,22 @@
         <target>Eine schreibende Berechtigung hat das Eigentum Keines: Jedes Projekt, auf das die Zuordnung zutrifft, kann Versionen der Namen veröffentlichen, die sie beansprucht.</target>
       </segment>
     </unit>
-    <unit id="ci.warning.sub-pattern">
+    <unit id="ci.warning.sub-pattern-any">
       <notes>
         <note category="location">src/app/features/ci/ci-common.ts:19</note>
       </notes>
       <segment>
-        <source>A glob or a regular expression on the claim sub: a project can change the parts of sub. Test the separate claims instead (project_id, ref_type, ref).</source>
-        <target>Ein Glob oder ein regulärer Ausdruck auf dem Claim sub: Ein Projekt kann die Teile von sub ändern. Prüfen Sie stattdessen die einzelnen Claims (project_id, ref_type, ref).</target>
+        <source>A glob or a regular expression on the claim sub: a repository can change the parts of sub. Test the separate claims instead (the repository ID, the ref type, the ref).</source>
+        <target>Ein Glob oder ein regulärer Ausdruck auf den Claim sub: Ein Repository kann die Teile von sub ändern. Prüfen Sie stattdessen die einzelnen Claims (die Repository-ID, den Ref-Typ, den Ref).</target>
       </segment>
     </unit>
-    <unit id="ci.warning.mutable-user-claim">
+    <unit id="ci.warning.mutable-claim">
       <notes>
         <note category="location">src/app/features/ci/ci-common.ts:21</note>
       </notes>
       <segment>
-        <source>A condition on <ph id="0" equiv="claim" disp="names"/>: users of GitLab can change it.</source>
-        <target>Eine Bedingung auf <ph id="0" equiv="claim" disp="names"/>: Benutzer von GitLab können sie ändern.</target>
+        <source>A condition on <ph id="0" equiv="claim" disp="names"/>: users of the CI system can change it.</source>
+        <target>Eine Bedingung auf <ph id="0" equiv="claim" disp="names"/>: Benutzer des CI-Systems können ihn ändern.</target>
       </segment>
     </unit>
     <unit id="ci.warning.unguarded-claim">
@@ -9945,13 +9936,13 @@
         <target>Die Vorlage verwendet den Claim <ph id="0" equiv="claim" disp="names"/>, den der CI-Aussteller nicht verlangt und keine present-Bedingung auf oberster Ebene absichert; ein Token ohne ihn lässt den Austausch scheitern.</target>
       </segment>
     </unit>
-    <unit id="ci.warning.no-pipeline-source">
+    <unit id="ci.warning.no-event">
       <notes>
         <note category="location">src/app/features/ci/ci-common.ts:25</note>
       </notes>
       <segment>
-        <source>The mapping writes without a condition on pipeline_source. Allow push, web and schedule; merge requests, external pull requests and triggers should not write.</source>
-        <target>Die Zuordnung schreibt ohne eine Bedingung auf pipeline_source. Erlauben Sie push, web und schedule; Merge Requests, externe Pull Requests und Trigger sollten nicht schreiben.</target>
+        <source>The mapping writes without a condition on <ph id="0" equiv="claim" disp="names"/>. Allow the events that may write, such as a push or a schedule; a merge or pull request should not write.</source>
+        <target>Die Zuordnung schreibt ohne eine Bedingung auf <ph id="0" equiv="claim" disp="names"/>. Erlauben Sie die Ereignisse, die schreiben dürfen, etwa einen Push oder einen Zeitplan; ein Merge- oder Pull-Request sollte nicht schreiben.</target>
       </segment>
     </unit>
     <unit id="ci.warning.unprotected-refs">
@@ -10125,9 +10116,27 @@
         <target>Das Abrufen der Schlüssel ist fehlgeschlagen.</target>
       </segment>
     </unit>
+    <unit id="ci.note.unconfirmed-identity">
+      <notes>
+        <note category="location">src/app/features/ci/ci-common.ts:104</note>
+      </notes>
+      <segment>
+        <source>The CI system names no repository or branch: every pipeline that may use this identity can publish.</source>
+        <target>Das CI-System nennt kein Repository und keinen Branch: Jede Pipeline, die diese Identität verwenden darf, kann veröffentlichen.</target>
+      </segment>
+    </unit>
+    <unit id="ci.note.unconfirmed-branch">
+      <notes>
+        <note category="location">src/app/features/ci/ci-common.ts:105</note>
+      </notes>
+      <segment>
+        <source>The CI system does not confirm that this branch is protected: everyone who can push to it can publish.</source>
+        <target>Das CI-System bestätigt nicht, dass dieser Branch geschützt ist: Jeder, der auf ihn pushen kann, kann veröffentlichen.</target>
+      </segment>
+    </unit>
     <unit id="ci.warnings.title">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:155</note>
+        <note category="location">src/app/features/ci/ci-common.ts:194</note>
       </notes>
       <segment>
         <source>Saved, with warnings</source>
@@ -10136,7 +10145,7 @@
     </unit>
     <unit id="ci.summary.and">
       <notes>
-        <note category="location">src/app/features/ci/ci-model.ts:156</note>
+        <note category="location">src/app/features/ci/ci-model.ts:125</note>
       </notes>
       <segment>
         <source>and</source>
@@ -10145,7 +10154,7 @@
     </unit>
     <unit id="ci.summary.or">
       <notes>
-        <note category="location">src/app/features/ci/ci-model.ts:157</note>
+        <note category="location">src/app/features/ci/ci-model.ts:126</note>
       </notes>
       <segment>
         <source>or</source>
@@ -10154,7 +10163,7 @@
     </unit>
     <unit id="ci.summary.not">
       <notes>
-        <note category="location">src/app/features/ci/ci-model.ts:158</note>
+        <note category="location">src/app/features/ci/ci-model.ts:127</note>
       </notes>
       <segment>
         <source>not</source>
@@ -10163,7 +10172,7 @@
     </unit>
     <unit id="ci.summary.glob">
       <notes>
-        <note category="location">src/app/features/ci/ci-model.ts:159</note>
+        <note category="location">src/app/features/ci/ci-model.ts:128</note>
       </notes>
       <segment>
         <source>matches glob</source>
@@ -10172,7 +10181,7 @@
     </unit>
     <unit id="ci.summary.regex">
       <notes>
-        <note category="location">src/app/features/ci/ci-model.ts:160</note>
+        <note category="location">src/app/features/ci/ci-model.ts:129</note>
       </notes>
       <segment>
         <source>matches</source>
@@ -10181,7 +10190,7 @@
     </unit>
     <unit id="ci.summary.present">
       <notes>
-        <note category="location">src/app/features/ci/ci-model.ts:161</note>
+        <note category="location">src/app/features/ci/ci-model.ts:130</note>
       </notes>
       <segment>
         <source>is present</source>
@@ -10190,7 +10199,7 @@
     </unit>
     <unit id="ci.summary.absent">
       <notes>
-        <note category="location">src/app/features/ci/ci-model.ts:162</note>
+        <note category="location">src/app/features/ci/ci-model.ts:131</note>
       </notes>
       <segment>
         <source>is absent</source>
@@ -10199,7 +10208,7 @@
     </unit>
     <unit id="ci.summary.ignore-case">
       <notes>
-        <note category="location">src/app/features/ci/ci-model.ts:163</note>
+        <note category="location">src/app/features/ci/ci-model.ts:132</note>
       </notes>
       <segment>
         <source>(ignoring case)</source>
@@ -10208,7 +10217,7 @@
     </unit>
     <unit id="ci.grant.policy">
       <notes>
-        <note category="location">src/app/features/ci/ci-model.ts:168</note>
+        <note category="location">src/app/features/ci/ci-model.ts:137</note>
       </notes>
       <segment>
         <source>Policy <ph id="0" equiv="policy" disp="p"/></source>
@@ -10217,7 +10226,7 @@
     </unit>
     <unit id="ci.grant.group">
       <notes>
-        <note category="location">src/app/features/ci/ci-model.ts:169</note>
+        <note category="location">src/app/features/ci/ci-model.ts:138</note>
       </notes>
       <segment>
         <source>Group <ph id="0" equiv="group" disp="group"/></source>
@@ -10226,7 +10235,7 @@
     </unit>
     <unit id="ci.tier.system">
       <notes>
-        <note category="location">src/app/features/ci/ci-model.ts:179</note>
+        <note category="location">src/app/features/ci/ci-model.ts:148</note>
       </notes>
       <segment>
         <source>System</source>
@@ -10235,11 +10244,173 @@
     </unit>
     <unit id="ci.tier.project">
       <notes>
-        <note category="location">src/app/features/ci/ci-model.ts:180</note>
+        <note category="location">src/app/features/ci/ci-model.ts:149</note>
       </notes>
       <segment>
         <source>Project <ph id="0" equiv="project" disp="tier.slice(&apos;project:&apos;.length)"/></source>
         <target>Projekt <ph id="0" equiv="project" disp="tier.slice(&apos;project:&apos;.length)"/></target>
+      </segment>
+    </unit>
+    <unit id="ci.system.other">
+      <notes>
+        <note category="location">src/app/features/ci/ci-system-names.ts:16</note>
+      </notes>
+      <segment>
+        <source>Other CI system</source>
+        <target>Anderes CI-System</target>
+      </segment>
+    </unit>
+    <unit id="ci.create.heading-gitlab">
+      <notes>
+        <note category="location">src/app/features/ci/ci-system-names.ts:24</note>
+      </notes>
+      <segment>
+        <source>New GitLab issuer</source>
+        <target>Neuer GitLab-Aussteller</target>
+      </segment>
+    </unit>
+    <unit id="ci.create.heading-github">
+      <notes>
+        <note category="location">src/app/features/ci/ci-system-names.ts:26</note>
+      </notes>
+      <segment>
+        <source>New GitHub issuer</source>
+        <target>Neuer GitHub-Aussteller</target>
+      </segment>
+    </unit>
+    <unit id="ci.create.heading-bitbucket">
+      <notes>
+        <note category="location">src/app/features/ci/ci-system-names.ts:28</note>
+      </notes>
+      <segment>
+        <source>New Bitbucket issuer</source>
+        <target>Neuer Bitbucket-Aussteller</target>
+      </segment>
+    </unit>
+    <unit id="ci.create.heading-generic">
+      <notes>
+        <note category="location">src/app/features/ci/ci-system-names.ts:30</note>
+      </notes>
+      <segment>
+        <source>New issuer of another CI system</source>
+        <target>Neuer Aussteller eines anderen CI-Systems</target>
+      </segment>
+    </unit>
+    <unit id="ci.recipe.entra">
+      <notes>
+        <note category="location">src/app/features/ci/ci-system-names.ts:46</note>
+      </notes>
+      <segment>
+        <source>Azure DevOps through Microsoft Entra</source>
+        <target>Azure DevOps über Microsoft Entra</target>
+      </segment>
+    </unit>
+    <unit id="ci.recipe.kubernetes">
+      <notes>
+        <note category="location">src/app/features/ci/ci-system-names.ts:48</note>
+      </notes>
+      <segment>
+        <source>Kubernetes service accounts (Tekton, Argo Workflows)</source>
+        <target>Kubernetes-Servicekonten (Tekton, Argo Workflows)</target>
+      </segment>
+    </unit>
+    <unit id="ci.host.self-managed">
+      <notes>
+        <note category="location">src/app/features/ci/ci-system-names.ts:58</note>
+      </notes>
+      <segment>
+        <source>Your own instance</source>
+        <target>Eigene Instanz</target>
+      </segment>
+    </unit>
+    <unit id="ci.host.enterprise-cloud">
+      <notes>
+        <note category="location">src/app/features/ci/ci-system-names.ts:60</note>
+      </notes>
+      <segment>
+        <source>Enterprise Cloud with its own issuer</source>
+        <target>Enterprise Cloud mit eigenem Aussteller</target>
+      </segment>
+    </unit>
+    <unit id="ci.host.ghe">
+      <notes>
+        <note category="location">src/app/features/ci/ci-system-names.ts:62</note>
+      </notes>
+      <segment>
+        <source>Enterprise Cloud with data residency (GHE.com)</source>
+        <target>Enterprise Cloud mit Datenresidenz (GHE.com)</target>
+      </segment>
+    </unit>
+    <unit id="ci.host.enterprise-server">
+      <notes>
+        <note category="location">src/app/features/ci/ci-system-names.ts:64</note>
+      </notes>
+      <segment>
+        <source>Enterprise Server</source>
+        <target>Enterprise Server</target>
+      </segment>
+    </unit>
+    <unit id="ci.host.cluster">
+      <notes>
+        <note category="location">src/app/features/ci/ci-system-names.ts:66</note>
+      </notes>
+      <segment>
+        <source>Your cluster</source>
+        <target>Ihr Cluster</target>
+      </segment>
+    </unit>
+    <unit id="ci.param.host">
+      <notes>
+        <note category="location">src/app/features/ci/ci-system-names.ts:76</note>
+      </notes>
+      <segment>
+        <source>Host name</source>
+        <target>Hostname</target>
+      </segment>
+    </unit>
+    <unit id="ci.param.slug">
+      <notes>
+        <note category="location">src/app/features/ci/ci-system-names.ts:78</note>
+      </notes>
+      <segment>
+        <source>Enterprise slug</source>
+        <target>Enterprise-Slug</target>
+      </segment>
+    </unit>
+    <unit id="ci.param.subdomain">
+      <notes>
+        <note category="location">src/app/features/ci/ci-system-names.ts:80</note>
+      </notes>
+      <segment>
+        <source>Subdomain</source>
+        <target>Subdomain</target>
+      </segment>
+    </unit>
+    <unit id="ci.param.workspace">
+      <notes>
+        <note category="location">src/app/features/ci/ci-system-names.ts:82</note>
+      </notes>
+      <segment>
+        <source>Workspace</source>
+        <target>Workspace</target>
+      </segment>
+    </unit>
+    <unit id="ci.param.organization">
+      <notes>
+        <note category="location">src/app/features/ci/ci-system-names.ts:84</note>
+      </notes>
+      <segment>
+        <source>Organization ID</source>
+        <target>Organisations-ID</target>
+      </segment>
+    </unit>
+    <unit id="ci.param.tenant">
+      <notes>
+        <note category="location">src/app/features/ci/ci-system-names.ts:86</note>
+      </notes>
+      <segment>
+        <source>Tenant ID</source>
+        <target>Mandanten-ID</target>
       </segment>
     </unit>
     <unit id="route.ci.new.title">
@@ -10334,7 +10505,7 @@
     </unit>
     <unit id="ci.failure.no-mapping">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:44</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:45</note>
       </notes>
       <segment>
         <source>No mapping of the issuer matches these claims.</source>
@@ -10343,7 +10514,7 @@
     </unit>
     <unit id="ci.failure.cross-project">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:46</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:47</note>
       </notes>
       <segment>
         <source>The pipeline runs for another project (a fork or a merge request from one), and the mappings that match refuse such a pipeline.</source>
@@ -10352,7 +10523,7 @@
     </unit>
     <unit id="ci.failure.render">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:48</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:49</note>
       </notes>
       <segment>
         <source>A template of the grants could not be filled from these claims.</source>
@@ -10361,7 +10532,7 @@
     </unit>
     <unit id="ci.failure.scope-malformed">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:50</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:51</note>
       </notes>
       <segment>
         <source>The scope cannot be read.</source>
@@ -10370,7 +10541,7 @@
     </unit>
     <unit id="ci.failure.scope-not-granted">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:52</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:53</note>
       </notes>
       <segment>
         <source>The scope asks for more than the matching mappings grant.</source>
@@ -10379,7 +10550,7 @@
     </unit>
     <unit id="ci.failure.claim-missing">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:54</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:55</note>
       </notes>
       <segment>
         <source>A claim the issuer requires is missing.</source>
@@ -10388,7 +10559,7 @@
     </unit>
     <unit id="ci.failure.expired">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:56</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:57</note>
       </notes>
       <segment>
         <source>The token has expired at the time given.</source>
@@ -10397,7 +10568,7 @@
     </unit>
     <unit id="ci.failure.not-yet-valid">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:59</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:60</note>
       </notes>
       <segment>
         <source>The token is not valid yet at the time given.</source>
@@ -10406,7 +10577,7 @@
     </unit>
     <unit id="ci.failure.expires-soon">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:61</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:62</note>
       </notes>
       <segment>
         <source>The token expires too soon for the shortest lifetime of a CI token.</source>
@@ -10415,7 +10586,7 @@
     </unit>
     <unit id="ci.failure.ttl">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:63</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:64</note>
       </notes>
       <segment>
         <source>The lifetime asked for is below the shortest a CI token may have.</source>
@@ -10424,7 +10595,7 @@
     </unit>
     <unit id="ci.failure.other">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:65</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:66</note>
       </notes>
       <segment>
         <source>The exchange would be refused.</source>
@@ -10433,7 +10604,7 @@
     </unit>
     <unit id="ci.test.heading">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:82</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:83</note>
       </notes>
       <segment>
         <source>Claim tester</source>
@@ -10442,7 +10613,7 @@
     </unit>
     <unit id="ci.test.hint">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:90,93</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:91,94</note>
       </notes>
       <segment>
         <source> Check which mapping a job would match. This is a dry run: it issues no token and records nothing. Only the claims are sent to the server, never a token. </source>
@@ -10451,7 +10622,7 @@
     </unit>
     <unit id="ci.test.issuer">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:94</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:95</note>
       </notes>
       <segment>
         <source>Issuer</source>
@@ -10460,7 +10631,7 @@
     </unit>
     <unit id="ci.test.input">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:101,102</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:102,103</note>
       </notes>
       <segment>
         <source>Claims</source>
@@ -10469,7 +10640,7 @@
     </unit>
     <unit id="ci.test.view">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:102</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:103</note>
       </notes>
       <segment>
         <source>View</source>
@@ -10478,7 +10649,7 @@
     </unit>
     <unit id="ci.test.view-json">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:103,104</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:104,105</note>
       </notes>
       <segment>
         <source>JSON</source>
@@ -10487,7 +10658,7 @@
     </unit>
     <unit id="ci.test.view-form">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:104,106</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:105,107</note>
       </notes>
       <segment>
         <source>Form</source>
@@ -10496,7 +10667,7 @@
     </unit>
     <unit id="ci.test.label">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:107,109</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:108,110</note>
       </notes>
       <segment>
         <source>Claims as JSON, or paste an ID token</source>
@@ -10505,7 +10676,7 @@
     </unit>
     <unit id="ci.test.form-hint">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:121,123</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:122,124</note>
       </notes>
       <segment>
         <source> The top-level claims, one per row. A value keeps the type it has (a number stays a number, an object stays an object); a new claim is text. </source>
@@ -10514,7 +10685,7 @@
     </unit>
     <unit id="ci.test.remove-claim">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:132,134</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:133,135</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -10523,7 +10694,7 @@
     </unit>
     <unit id="ci.test.add-claim">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:136,138</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:137,139</note>
       </notes>
       <segment>
         <source>Add claim</source>
@@ -10532,7 +10703,7 @@
     </unit>
     <unit id="ci.test.token-decoded">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:144,147</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:145,148</note>
       </notes>
       <segment>
         <source>The pasted token was decoded in your browser and discarded. Only its claims are used, and the signature was not checked.</source>
@@ -10541,7 +10712,7 @@
     </unit>
     <unit id="ci.test.token-valid">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:150,153</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:151,154</note>
       </notes>
       <segment>
         <source>The token&apos;s expiry lies in the future, so it is still a valid credential until then. It is not kept here, but remove it from wherever you copied it from, and revoke the job if it was not a test.</source>
@@ -10550,25 +10721,25 @@
     </unit>
     <unit id="ci.test.evaluate">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:154,155</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:155,156</note>
       </notes>
       <segment>
         <source>Evaluate</source>
         <target>Auswerten</target>
       </segment>
     </unit>
-    <unit id="ci.test.sample">
+    <unit id="ci.test.sample-claims">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:155,157</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:156,158</note>
       </notes>
       <segment>
-        <source>Insert sample GitLab claims</source>
-        <target>Beispiel-Claims von GitLab einfügen</target>
+        <source>Insert sample claims</source>
+        <target>Beispiel-Claims einfügen</target>
       </segment>
     </unit>
     <unit id="ci.test.result">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:165,166</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:166,167</note>
       </notes>
       <segment>
         <source>Result</source>
@@ -10577,7 +10748,7 @@
     </unit>
     <unit id="ci.test.no-match">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:169,171</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:170,172</note>
       </notes>
       <segment>
         <source>No mapping matches; the exchange would fail.</source>
@@ -10586,7 +10757,7 @@
     </unit>
     <unit id="ci.test.would-fail">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:174,176</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:175,177</note>
       </notes>
       <segment>
         <source>A mapping matches, but the exchange would still fail.</source>
@@ -10595,7 +10766,7 @@
     </unit>
     <unit id="ci.test.match">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:179</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:180</note>
       </notes>
       <segment>
         <source>Matched:</source>
@@ -10604,7 +10775,7 @@
     </unit>
     <unit id="ci.test.cross">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:187,190</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:188,191</note>
       </notes>
       <segment>
         <source>The claims describe a pipeline of another project than the one it runs for (a fork or a merge request from one).</source>
@@ -10613,7 +10784,7 @@
     </unit>
     <unit id="ci.test.candidates">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:190,191</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:191,192</note>
       </notes>
       <segment>
         <source>Mappings looked at</source>
@@ -10622,7 +10793,7 @@
     </unit>
     <unit id="ci.test.matched">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:197,198</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:198,199</note>
       </notes>
       <segment>
         <source>Matched</source>
@@ -10631,7 +10802,7 @@
     </unit>
     <unit id="ci.test.not-contributing">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:199,200</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:200,201</note>
       </notes>
       <segment>
         <source>but gives nothing: another project&apos;s pipeline is refused by this mapping</source>
@@ -10640,7 +10811,7 @@
     </unit>
     <unit id="ci.test.not-matched">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:202,203</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:203,204</note>
       </notes>
       <segment>
         <source>Did not match</source>
@@ -10649,7 +10820,7 @@
     </unit>
     <unit id="ci.test.selected-mapping">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:205,207</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:206,208</note>
       </notes>
       <segment>
         <source>The mapping you came from</source>
@@ -10658,7 +10829,7 @@
     </unit>
     <unit id="ci.test.col.condition">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:218,219</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:219,220</note>
       </notes>
       <segment>
         <source>Condition</source>
@@ -10667,7 +10838,7 @@
     </unit>
     <unit id="ci.test.col.expected">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:219,220</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:220,221</note>
       </notes>
       <segment>
         <source>Expected</source>
@@ -10676,7 +10847,7 @@
     </unit>
     <unit id="ci.test.col.actual">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:220,221</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:221,222</note>
       </notes>
       <segment>
         <source>Actual</source>
@@ -10685,7 +10856,7 @@
     </unit>
     <unit id="ci.test.col.result">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:221,223</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:222,224</note>
       </notes>
       <segment>
         <source>Result</source>
@@ -10694,7 +10865,7 @@
     </unit>
     <unit id="ci.test.pass">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:232,233</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:233,234</note>
       </notes>
       <segment>
         <source>Passed</source>
@@ -10703,7 +10874,7 @@
     </unit>
     <unit id="ci.test.fail">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:234,235</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:235,236</note>
       </notes>
       <segment>
         <source>Failed</source>
@@ -10712,7 +10883,7 @@
     </unit>
     <unit id="ci.test.grants">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:247,248</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:248,249</note>
       </notes>
       <segment>
         <source>Resulting grants</source>
@@ -10721,7 +10892,7 @@
     </unit>
     <unit id="ci.test.grants-hint">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:248,249</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:249,250</note>
       </notes>
       <segment>
         <source>Templates are resolved with the claims above.</source>
@@ -10730,7 +10901,7 @@
     </unit>
     <unit id="ci.test.token">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:256,257</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:257,258</note>
       </notes>
       <segment>
         <source>The token that would be issued</source>
@@ -10739,7 +10910,7 @@
     </unit>
     <unit id="ci.test.token-type">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:258,259</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:259,260</note>
       </notes>
       <segment>
         <source>Type</source>
@@ -10748,7 +10919,7 @@
     </unit>
     <unit id="ci.test.token-type-text">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:259,260</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:260,261</note>
       </notes>
       <segment>
         <source>(CI token)</source>
@@ -10757,7 +10928,7 @@
     </unit>
     <unit id="ci.test.token-scope">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:260,261</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:261,262</note>
       </notes>
       <segment>
         <source>Scope</source>
@@ -10766,7 +10937,7 @@
     </unit>
     <unit id="ci.test.token-lifetime">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:262,263</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:263,264</note>
       </notes>
       <segment>
         <source>Lifetime</source>
@@ -10775,7 +10946,7 @@
     </unit>
     <unit id="ci.test.warnings">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:266</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:267</note>
       </notes>
       <segment>
         <source>Warnings of the dry run</source>
@@ -10784,7 +10955,7 @@
     </unit>
     <unit id="ci.test.issuers-loading">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:386</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:387</note>
       </notes>
       <segment>
         <source>Loading issuers…</source>
@@ -10793,7 +10964,7 @@
     </unit>
     <unit id="ci.test.issuer-choose">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:448</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:453</note>
       </notes>
       <segment>
         <source>Choose an issuer</source>
@@ -10802,7 +10973,7 @@
     </unit>
     <unit id="ci.test.err.fix-json">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:510</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:519</note>
       </notes>
       <segment>
         <source>Fix the JSON first: the form view shows an object of claims.</source>
@@ -10811,7 +10982,7 @@
     </unit>
     <unit id="ci.test.claim-name">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:539</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:548</note>
       </notes>
       <segment>
         <source>Claim name <ph id="0" equiv="number" disp="i + 1"/></source>
@@ -10820,7 +10991,7 @@
     </unit>
     <unit id="ci.test.claim-value">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:540</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:549</note>
       </notes>
       <segment>
         <source>Claim value <ph id="0" equiv="number" disp="i + 1"/></source>
@@ -10829,7 +11000,7 @@
     </unit>
     <unit id="ci.test.claim-remove">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:541</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:550</note>
       </notes>
       <segment>
         <source>Remove claim <ph id="0" equiv="number" disp="i + 1"/></source>
@@ -10838,7 +11009,7 @@
     </unit>
     <unit id="ci.test.err.empty">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:546</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:555</note>
       </notes>
       <segment>
         <source>Enter the claims as JSON, or paste an ID token.</source>
@@ -10847,7 +11018,7 @@
     </unit>
     <unit id="ci.test.err.not-object">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:548</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:557</note>
       </notes>
       <segment>
         <source>The claims must be a JSON object.</source>
@@ -10856,7 +11027,7 @@
     </unit>
     <unit id="ci.test.err.bad-token">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:550</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:559</note>
       </notes>
       <segment>
         <source>This looks like a token, but its header or payload is not valid.</source>
@@ -10865,7 +11036,7 @@
     </unit>
     <unit id="ci.test.err.not-json">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:552</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:561</note>
       </notes>
       <segment>
         <source>This is neither a JSON object nor an ID token.</source>
@@ -10874,7 +11045,7 @@
     </unit>
     <unit id="ci.test.err.issuer">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:563</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:572</note>
       </notes>
       <segment>
         <source>Choose an issuer first.</source>
@@ -10883,7 +11054,7 @@
     </unit>
     <unit id="ci.test.absent">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:581</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:590</note>
       </notes>
       <segment>
         <source>(absent)</source>
@@ -10892,7 +11063,7 @@
     </unit>
     <unit id="ci.test.leaves-caption">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:582</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:591</note>
       </notes>
       <segment>
         <source>Conditions of <ph id="0" equiv="name" disp="name"/></source>
@@ -11235,22 +11406,22 @@
         <target>Zuordnungen</target>
       </segment>
     </unit>
-    <unit id="ci.issuance.project">
+    <unit id="ci.issuance.repository">
       <notes>
         <note category="location">src/app/features/ci/issuance-list.ts:86,87</note>
       </notes>
       <segment>
-        <source>Project</source>
-        <target>Projekt</target>
+        <source>Repository</source>
+        <target>Repository</target>
       </segment>
     </unit>
-    <unit id="ci.issuance.job">
+    <unit id="ci.issuance.run-job">
       <notes>
         <note category="location">src/app/features/ci/issuance-list.ts:88,89</note>
       </notes>
       <segment>
-        <source>Pipeline and job</source>
-        <target>Pipeline und Job</target>
+        <source>Run and job</source>
+        <target>Lauf und Job</target>
       </segment>
     </unit>
     <unit id="ci.issuance.ref">
@@ -11382,35 +11553,35 @@
         <target>Aussteller</target>
       </segment>
     </unit>
-    <unit id="ci.issuances.f.project-id">
+    <unit id="ci.issuances.f.repository-id">
       <notes>
         <note category="location">src/app/features/ci/issuance-list.ts:203</note>
         <note category="location">src/app/features/ci/issuance-list.ts:341</note>
       </notes>
       <segment>
-        <source>GitLab project ID</source>
-        <target>GitLab-Projekt-ID</target>
+        <source>Repository ID</source>
+        <target>Repository-ID</target>
       </segment>
     </unit>
-    <unit id="ci.issuances.f.project-path">
+    <unit id="ci.issuances.f.repository-path">
       <notes>
         <note category="location">src/app/features/ci/issuance-list.ts:204</note>
         <note category="location">src/app/features/ci/issuance-list.ts:342</note>
         <note category="location">src/app/features/ci/issuance-list.ts:433</note>
       </notes>
       <segment>
-        <source>Project path</source>
-        <target>Projektpfad</target>
+        <source>Repository path</source>
+        <target>Repository-Pfad</target>
       </segment>
     </unit>
-    <unit id="ci.issuances.f.pipeline">
+    <unit id="ci.issuances.f.run">
       <notes>
         <note category="location">src/app/features/ci/issuance-list.ts:205</note>
         <note category="location">src/app/features/ci/issuance-list.ts:343</note>
       </notes>
       <segment>
-        <source>Pipeline ID</source>
-        <target>Pipeline-ID</target>
+        <source>Run ID</source>
+        <target>Lauf-ID</target>
       </segment>
     </unit>
     <unit id="ci.issuances.f.job">
@@ -11601,22 +11772,22 @@
         <target>Zuordnungen</target>
       </segment>
     </unit>
-    <unit id="ci.issuances.col.project">
+    <unit id="ci.issuances.col.repository">
       <notes>
         <note category="location">src/app/features/ci/issuance-list.ts:370</note>
       </notes>
       <segment>
-        <source>Project</source>
-        <target>Projekt</target>
+        <source>Repository</source>
+        <target>Repository</target>
       </segment>
     </unit>
-    <unit id="ci.issuances.col.job">
+    <unit id="ci.issuances.col.run-job">
       <notes>
         <note category="location">src/app/features/ci/issuance-list.ts:371</note>
       </notes>
       <segment>
-        <source>Pipeline / job</source>
-        <target>Pipeline / Job</target>
+        <source>Run / job</source>
+        <target>Lauf / Job</target>
       </segment>
     </unit>
     <unit id="ci.issuances.col.ref">
@@ -11747,7 +11918,7 @@
     </unit>
     <unit id="ci.issuer.heading">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:37,38</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:38,39</note>
       </notes>
       <segment>
         <source>CI issuer</source>
@@ -11756,7 +11927,7 @@
     </unit>
     <unit id="ci.issuer.test">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:38,39</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:39,40</note>
       </notes>
       <segment>
         <source>Test with claims</source>
@@ -11765,7 +11936,7 @@
     </unit>
     <unit id="ci.issuer.tab.settings">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:47</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:48</note>
       </notes>
       <segment>
         <source>Settings</source>
@@ -11774,7 +11945,7 @@
     </unit>
     <unit id="ci.issuer.advanced">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:54,55</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:55,56</note>
       </notes>
       <segment>
         <source>Advanced</source>
@@ -11783,7 +11954,7 @@
     </unit>
     <unit id="ci.issuer.advanced-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:56,58</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:57,59</note>
       </notes>
       <segment>
         <source>Delete this issuer.</source>
@@ -11792,7 +11963,7 @@
     </unit>
     <unit id="ci.issuer.delete-note">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:58,59</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:59,60</note>
       </notes>
       <segment>
         <source>Deleting the issuer revokes the tokens issued through it and deletes its mappings.</source>
@@ -11801,7 +11972,7 @@
     </unit>
     <unit id="ci.issuer.delete">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:68,69</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:69,70</note>
       </notes>
       <segment>
         <source>Delete issuer</source>
@@ -11810,7 +11981,7 @@
     </unit>
     <unit id="ci.issuer.tab.keys">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:74</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:75</note>
       </notes>
       <segment>
         <source>Keys</source>
@@ -11819,7 +11990,7 @@
     </unit>
     <unit id="ci.issuer.keys">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:77,78</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:78,79</note>
       </notes>
       <segment>
         <source>Signing keys</source>
@@ -11828,7 +11999,7 @@
     </unit>
     <unit id="ci.issuer.tab.mappings">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:82</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:83</note>
       </notes>
       <segment>
         <source>Mappings</source>
@@ -11837,7 +12008,7 @@
     </unit>
     <unit id="ci.issuer.mappings">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:85,86</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:86,87</note>
       </notes>
       <segment>
         <source>Mappings</source>
@@ -11846,7 +12017,7 @@
     </unit>
     <unit id="ci.issuer.tab.issuances">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:90</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:91</note>
       </notes>
       <segment>
         <source>Issuances</source>
@@ -11855,7 +12026,7 @@
     </unit>
     <unit id="ci.issuer.issuances">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:93,94</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:94,95</note>
       </notes>
       <segment>
         <source>Issued tokens</source>
@@ -11864,7 +12035,7 @@
     </unit>
     <unit id="ci.issuer.loading">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:100,103</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:101,104</note>
       </notes>
       <segment>
         <source>Loading the issuer.</source>
@@ -11873,7 +12044,7 @@
     </unit>
     <unit id="ci.issuer.delete.helm">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:135</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:140</note>
       </notes>
       <segment>
         <source>Declared in config.ci.issuers of the Helm configuration: remove it there first, then delete it here.</source>
@@ -11882,7 +12053,7 @@
     </unit>
     <unit id="ci.issuer.delete-title">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:176</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:181</note>
       </notes>
       <segment>
         <source>Delete issuer <ph id="0" equiv="name" disp="i.name"/>?</source>
@@ -11891,7 +12062,7 @@
     </unit>
     <unit id="ci.issuer.delete-text">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:178</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:183</note>
       </notes>
       <segment>
         <source>The tokens issued through this issuer are revoked at once and no job of the instance can exchange a token any more.</source>
@@ -11900,7 +12071,7 @@
     </unit>
     <unit id="ci.issuer.delete-mappings-one">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:180</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:185</note>
       </notes>
       <segment>
         <source>Its mapping and its principal are deleted with it.</source>
@@ -11909,7 +12080,7 @@
     </unit>
     <unit id="ci.issuer.delete-mappings">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:182</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:187</note>
       </notes>
       <segment>
         <source>Its <ph id="0" equiv="count" disp="count"/> mappings and their principals are deleted with it.</source>
@@ -11918,7 +12089,7 @@
     </unit>
     <unit id="ci.issuer.delete-confirm">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:185</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:190</note>
       </notes>
       <segment>
         <source>Delete issuer</source>
@@ -11927,27 +12098,18 @@
     </unit>
     <unit id="ci.issuer.deleted">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:192</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:197</note>
       </notes>
       <segment>
         <source>CI issuer deleted.</source>
         <target>CI-Aussteller gelöscht.</target>
       </segment>
     </unit>
-    <unit id="ci.create.heading">
-      <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:207</note>
-      </notes>
-      <segment>
-        <source>New CI issuer</source>
-        <target>Neuer CI-Aussteller</target>
-      </segment>
-    </unit>
     <unit id="ci.form.name">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:36</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:80</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:109,110</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:48</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:97</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:180,181</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -11956,9 +12118,9 @@
     </unit>
     <unit id="ci.form.issuer">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:37</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:82</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:121,123</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:49</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:99</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:191,193</note>
       </notes>
       <segment>
         <source>Issuer URL</source>
@@ -11967,9 +12129,9 @@
     </unit>
     <unit id="ci.form.description">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:38</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:83</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:131</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:50</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:100</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:215</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -11978,8 +12140,8 @@
     </unit>
     <unit id="ci.form.enabled">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:39</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:84</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:51</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:101</note>
       </notes>
       <segment>
         <source>Enabled</source>
@@ -11988,8 +12150,8 @@
     </unit>
     <unit id="ci.form.audiences">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:40</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:85</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:52</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:102</note>
       </notes>
       <segment>
         <source>Accepted audiences</source>
@@ -11998,8 +12160,8 @@
     </unit>
     <unit id="ci.form.exclusive">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:41</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:86</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:53</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:103</note>
       </notes>
       <segment>
         <source>Only these audiences</source>
@@ -12008,9 +12170,9 @@
     </unit>
     <unit id="ci.form.algorithms">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:42</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:87</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:171,172</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:54</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:104</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:255,256</note>
       </notes>
       <segment>
         <source>Signing algorithms</source>
@@ -12019,9 +12181,9 @@
     </unit>
     <unit id="ci.form.public">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:43</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:88</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:252</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:55</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:105</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:371</note>
       </notes>
       <segment>
         <source>Public issuer</source>
@@ -12030,8 +12192,8 @@
     </unit>
     <unit id="ci.form.pin-claims">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:44</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:89</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:56</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:106</note>
       </notes>
       <segment>
         <source>Pin claims</source>
@@ -12040,8 +12202,8 @@
     </unit>
     <unit id="ci.form.required-claims">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:45</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:90</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:57</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:107</note>
       </notes>
       <segment>
         <source>Required claims</source>
@@ -12050,9 +12212,9 @@
     </unit>
     <unit id="ci.form.skew">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:46</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:91</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:181</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:58</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:108</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:272</note>
       </notes>
       <segment>
         <source>Clock skew (seconds)</source>
@@ -12061,9 +12223,9 @@
     </unit>
     <unit id="ci.form.max-ttl">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:47</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:92</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:182</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:59</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:109</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:273</note>
       </notes>
       <segment>
         <source>Maximum token lifetime (seconds)</source>
@@ -12072,9 +12234,9 @@
     </unit>
     <unit id="ci.form.discovery">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:48</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:93</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:168</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:60</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:110</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:252</note>
       </notes>
       <segment>
         <source>Discovery document</source>
@@ -12083,9 +12245,9 @@
     </unit>
     <unit id="ci.form.jwks">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:49</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:94</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:169</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:61</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:111</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:253</note>
       </notes>
       <segment>
         <source>Key set URL</source>
@@ -12094,9 +12256,9 @@
     </unit>
     <unit id="ci.form.ca">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:50</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:95</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:185</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:62</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:112</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:276</note>
       </notes>
       <segment>
         <source>CA bundle</source>
@@ -12105,8 +12267,8 @@
     </unit>
     <unit id="ci.form.proxy">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:51</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:96</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:63</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:113</note>
       </notes>
       <segment>
         <source>Outbound proxy</source>
@@ -12115,62 +12277,153 @@
     </unit>
     <unit id="ci.form.single-use">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:52</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:183,184</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:64</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:274,275</note>
       </notes>
       <segment>
         <source>Reject a second exchange of the same ID token</source>
         <target>Einen zweiten Austausch desselben ID-Tokens ablehnen</target>
       </segment>
     </unit>
+    <unit id="ci.form.tolerated">
+      <notes>
+        <note category="location">src/app/features/ci/issuer-form.ts:65</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:115</note>
+      </notes>
+      <segment>
+        <source>Audiences beside this server&apos;s</source>
+        <target>Audiences neben der eigenen</target>
+      </segment>
+    </unit>
+    <unit id="ci.form.protection-claim">
+      <notes>
+        <note category="location">src/app/features/ci/issuer-form.ts:66</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:118</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:267</note>
+      </notes>
+      <segment>
+        <source>Claim of a protected branch</source>
+        <target>Claim eines geschützten Branches</target>
+      </segment>
+    </unit>
+    <unit id="ci.form.repository-claim">
+      <notes>
+        <note category="location">src/app/features/ci/issuer-form.ts:67</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:119</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:268</note>
+      </notes>
+      <segment>
+        <source>Claim of the repository ID</source>
+        <target>Claim der Repository-ID</target>
+      </segment>
+    </unit>
+    <unit id="ci.form.ref-claim">
+      <notes>
+        <note category="location">src/app/features/ci/issuer-form.ts:68</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:120</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:269</note>
+      </notes>
+      <segment>
+        <source>Claim of the branch</source>
+        <target>Claim des Branches</target>
+      </segment>
+    </unit>
+    <unit id="ci.form.environment-claim">
+      <notes>
+        <note category="location">src/app/features/ci/issuer-form.ts:69</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:121</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:270</note>
+      </notes>
+      <segment>
+        <source>Claim of the environment</source>
+        <target>Claim der Umgebung</target>
+      </segment>
+    </unit>
     <unit id="ci.form.removed">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:71,73</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:88,90</note>
       </notes>
       <segment>
         <source> The issuer is no longer in the Helm configuration. It is disabled and kept, so its mappings and issued tokens stay; you can delete it now. </source>
         <target> Der Aussteller steht nicht mehr in der Helm-Konfiguration. Er ist deaktiviert und bleibt erhalten, damit seine Zuordnungen und ausgestellten Token bestehen; Sie können ihn jetzt löschen. </target>
       </segment>
     </unit>
-    <unit id="ci.form.kind">
+    <unit id="ci.form.system">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:81</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:98</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:132,133</note>
       </notes>
       <segment>
-        <source>Kind</source>
-        <target>Art</target>
+        <source>CI system</source>
+        <target>CI-System</target>
+      </segment>
+    </unit>
+    <unit id="ci.form.recipe">
+      <notes>
+        <note category="location">src/app/features/ci/issuer-form.ts:144,145</note>
+      </notes>
+      <segment>
+        <source>Which CI system</source>
+        <target>Welches CI-System</target>
+      </segment>
+    </unit>
+    <unit id="ci.form.host">
+      <notes>
+        <note category="location">src/app/features/ci/issuer-form.ts:156,157</note>
+      </notes>
+      <segment>
+        <source>Where it runs</source>
+        <target>Wo es läuft</target>
       </segment>
     </unit>
     <unit id="ci.form.name-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:114,116</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:185,188</note>
       </notes>
       <segment>
         <source>Lower-case letters, digits, dot, underscore and hyphen. It cannot be changed later.</source>
         <target>Kleinbuchstaben, Ziffern, Punkt, Unterstrich und Bindestrich. Der Name kann später nicht geändert werden.</target>
       </segment>
     </unit>
-    <unit id="ci.form.kind-note">
+    <unit id="ci.form.issuer-hint-any">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:116,118</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:199,201</note>
       </notes>
       <segment>
-        <source>Kind: GitLab. GitHub Actions and generic OpenID Connect issuers are not available yet.</source>
-        <target>Art: GitLab. GitHub Actions und generische OpenID-Connect-Aussteller sind noch nicht verfügbar.</target>
+        <source>The iss of the CI system&apos;s ID tokens, https only, compared exactly.</source>
+        <target>Der iss der ID-Token des CI-Systems, nur https, genau verglichen.</target>
       </segment>
     </unit>
-    <unit id="ci.form.issuer-hint">
+    <unit id="ci.form.test">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:129,131</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:203,204</note>
       </notes>
       <segment>
-        <source>The base URL of the GitLab instance, https only. It must match the iss claim exactly.</source>
-        <target>Die Basis-URL der GitLab-Instanz, nur https. Sie muss genau mit dem iss-Claim übereinstimmen.</target>
+        <source>Test connection</source>
+        <target>Verbindung testen</target>
+      </segment>
+    </unit>
+    <unit id="ci.form.test-ok">
+      <notes>
+        <note category="location">src/app/features/ci/issuer-form.ts:207,209</note>
+      </notes>
+      <segment>
+        <source>The issuer answers and publishes <ph id="0" equiv="ICU" disp="{r.keys.length, plural, =1 {1&amp;nbsp;key} other {{{ r.keys.length }}&amp;nbsp;keys}}" subFlows="569158238836219083"/>.</source>
+        <target>Der Aussteller antwortet und veröffentlicht <ph id="0" equiv="ICU" disp="{r.keys.length, plural, =1 {1&amp;nbsp;key} other {{{ r.keys.length }}&amp;nbsp;keys}}" subFlows="569158238836219083"/>.</target>
+      </segment>
+    </unit>
+    <unit id="6636408834615590182">
+      <notes>
+        <note category="location">src/app/features/ci/issuer-form.ts:207</note>
+      </notes>
+      <segment>
+        <source>{VAR_PLURAL, plural, =1 {1 key} other {<ph id="0" equiv="INTERPOLATION"/> keys}}</source>
+        <target>{VAR_PLURAL, plural, =1 {1&#xA0;Schlüssel} other {<ph id="0" equiv="INTERPOLATION"/>&#xA0;Schlüssel}}</target>
       </segment>
     </unit>
     <unit id="ci.form.enabled-check">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:132,133</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:216,217</note>
       </notes>
       <segment>
         <source>Enabled (disabling revokes the tokens issued through this issuer)</source>
@@ -12179,7 +12432,7 @@
     </unit>
     <unit id="ci.form.audiences-lines">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:136,138</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:220,222</note>
       </notes>
       <segment>
         <source>Accepted audiences</source>
@@ -12188,43 +12441,43 @@
     </unit>
     <unit id="ci.form.audiences-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:142,144</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:226,228</note>
       </notes>
       <segment>
         <source>One per line. Empty: the base URL of this server and npm:host.</source>
         <target>Eine pro Zeile. Leer: die Basis-URL dieses Servers und npm:Host.</target>
       </segment>
     </unit>
-    <unit id="ci.form.public-check">
+    <unit id="ci.form.public-check-any">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:145,146</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:229,230</note>
       </notes>
       <segment>
-        <source>Public issuer: every mapping must pin a project or namespace ID</source>
-        <target>Öffentlicher Aussteller: jede Zuordnung muss eine Projekt- oder Namespace-ID festlegen</target>
+        <source>Public issuer: every mapping must pin an ID of a repository or a group</source>
+        <target>Öffentlicher Aussteller: Jede Zuordnung muss eine ID eines Repositorys oder einer Gruppe festlegen</target>
       </segment>
     </unit>
     <unit id="ci.form.pin-lines">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:153,155</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:237,239</note>
       </notes>
       <segment>
         <source>Pin claims</source>
         <target>Pin-Claims</target>
       </segment>
     </unit>
-    <unit id="ci.form.pin-hint">
+    <unit id="ci.form.pin-hint-any">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:159,162</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:243,246</note>
       </notes>
       <segment>
-        <source>One per line. Immutable ID claims only. Empty: project_id, namespace_id, job_project_id and job_namespace_id.</source>
-        <target>Eine pro Zeile. Nur unveränderliche ID-Claims. Leer: project_id, namespace_id, job_project_id und job_namespace_id.</target>
+        <source>One per line. Immutable ID claims only.</source>
+        <target>Einer pro Zeile. Nur unveränderliche ID-Claims.</target>
       </segment>
     </unit>
     <unit id="ci.form.advanced">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:164,165</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:248,249</note>
       </notes>
       <segment>
         <source>More settings</source>
@@ -12233,7 +12486,7 @@
     </unit>
     <unit id="ci.form.advanced-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:166,168</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:250,252</note>
       </notes>
       <segment>
         <source>Discovery, algorithms, claims, lifetimes and the connection to the issuer.</source>
@@ -12242,7 +12495,7 @@
     </unit>
     <unit id="ci.form.discovery-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:168,169</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:252,253</note>
       </notes>
       <segment>
         <source>Empty: the issuer URL followed by /.well-known/openid-configuration</source>
@@ -12251,7 +12504,7 @@
     </unit>
     <unit id="ci.form.jwks-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:169,170</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:253,254</note>
       </notes>
       <segment>
         <source>Empty: the jwks_uri of the discovery document</source>
@@ -12260,34 +12513,52 @@
     </unit>
     <unit id="ci.form.exclusive-check">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:179,180</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:263,264</note>
       </notes>
       <segment>
         <source>Accept only tokens whose audience is in the list above</source>
         <target>Nur Token akzeptieren, deren Audience in der Liste oben steht</target>
       </segment>
     </unit>
+    <unit id="ci.form.tolerated-lines">
+      <notes>
+        <note category="location">src/app/features/ci/issuer-form.ts:264</note>
+      </notes>
+      <segment>
+        <source>Audiences beside this server&apos;s</source>
+        <target>Audiences neben der eigenen</target>
+      </segment>
+    </unit>
+    <unit id="ci.form.tolerated-hint">
+      <notes>
+        <note category="location">src/app/features/ci/issuer-form.ts:264,265</note>
+      </notes>
+      <segment>
+        <source>One pattern per line. A token may name them beside this server&apos;s audience, never alone.</source>
+        <target>Ein Muster pro Zeile. Ein Token darf sie neben der Audience dieses Servers nennen, nie allein.</target>
+      </segment>
+    </unit>
     <unit id="ci.form.required-lines">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:180</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:265</note>
       </notes>
       <segment>
         <source>Required claims</source>
         <target>Erforderliche Claims</target>
       </segment>
     </unit>
-    <unit id="ci.form.required-hint">
+    <unit id="ci.form.required-hint-lines">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:180,181</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:265,266</note>
       </notes>
       <segment>
-        <source>One per line. Empty: the preset of the kind.</source>
-        <target>Eine pro Zeile. Leer: die Vorgabe der Art.</target>
+        <source>One per line.</source>
+        <target>Einer pro Zeile.</target>
       </segment>
     </unit>
     <unit id="ci.form.skew-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:181,182</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:272,273</note>
       </notes>
       <segment>
         <source>0 to 300</source>
@@ -12296,7 +12567,7 @@
     </unit>
     <unit id="ci.form.max-ttl-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:182,183</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:273,274</note>
       </notes>
       <segment>
         <source>Empty: only the global maximum applies</source>
@@ -12305,7 +12576,7 @@
     </unit>
     <unit id="ci.form.proxy-check">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:184,185</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:275,276</note>
       </notes>
       <segment>
         <source>Fetch discovery and keys through the outbound proxy</source>
@@ -12314,7 +12585,7 @@
     </unit>
     <unit id="ci.form.ca-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:185,186</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:276,277</note>
       </notes>
       <segment>
         <source>A reference such as file:/path or env:NAME, for an instance behind a private CA</source>
@@ -12323,7 +12594,7 @@
     </unit>
     <unit id="ci.form.validate">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:189,191</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:280,282</note>
       </notes>
       <segment>
         <source>Check the discovery document and the keys before saving</source>
@@ -12332,7 +12603,7 @@
     </unit>
     <unit id="ci.form.create">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:194,195</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:285,286</note>
       </notes>
       <segment>
         <source>Create issuer</source>
@@ -12341,7 +12612,7 @@
     </unit>
     <unit id="ci.form.save-changes">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:196,198</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:287,289</note>
       </notes>
       <segment>
         <source>Save changes</source>
@@ -12350,7 +12621,7 @@
     </unit>
     <unit id="ci.form.source.helm">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:250</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:369</note>
       </notes>
       <segment>
         <source>Helm configuration</source>
@@ -12359,25 +12630,43 @@
     </unit>
     <unit id="ci.form.source.helm-help">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:251</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:370</note>
       </notes>
       <segment>
         <source>Its settings are set in config.ci.issuers of the Helm configuration and changed there. Its mappings are managed here.</source>
         <target>Seine Einstellungen sind in config.ci.issuers der Helm-Konfiguration festgelegt und werden dort geändert. Seine Zuordnungen werden hier verwaltet.</target>
       </segment>
     </unit>
-    <unit id="ci.form.public-help">
+    <unit id="ci.form.public-help-any">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:255</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:374</note>
       </notes>
       <segment>
-        <source>Leave it on unless only trusted people can create groups and projects on this GitLab. Off, a read-only mapping may match by path alone and then also grants to a project that takes over a freed path.</source>
-        <target>Lassen Sie es eingeschaltet, außer wenn nur vertrauenswürdige Personen auf diesem GitLab Gruppen und Projekte anlegen können. Ausgeschaltet darf eine nur lesende Zuordnung allein über den Pfad passen und gilt dann auch für ein Projekt, das einen frei gewordenen Pfad übernimmt.</target>
+        <source>Leave it on unless only trusted people can create groups and repositories on this CI system. Off, a read-only mapping may match by path alone and then also grants to a repository that takes over a freed path.</source>
+        <target>Lassen Sie es eingeschaltet, außer wenn nur vertrauenswürdige Personen auf diesem CI-System Gruppen und Repositories anlegen können. Ausgeschaltet darf eine reine Lese-Zuordnung allein über den Pfad passen und gilt dann auch für ein Repository, das einen freigewordenen Pfad übernimmt.</target>
+      </segment>
+    </unit>
+    <unit id="ci.form.path-hint">
+      <notes>
+        <note category="location">src/app/features/ci/issuer-form.ts:375</note>
+      </notes>
+      <segment>
+        <source>One member of the claim path per line; one line for a top-level claim. Empty: the CI system has no such claim.</source>
+        <target>Ein Glied des Claim-Pfads pro Zeile; eine Zeile für einen Claim der obersten Ebene. Leer: Das CI-System hat keinen solchen Claim.</target>
+      </segment>
+    </unit>
+    <unit id="ci.form.profiles-loading">
+      <notes>
+        <note category="location">src/app/features/ci/issuer-form.ts:376</note>
+      </notes>
+      <segment>
+        <source>Loading the CI systems…</source>
+        <target>CI-Systeme werden geladen …</target>
       </segment>
     </unit>
     <unit id="ci.yes">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:256</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:378</note>
         <note category="location">src/app/features/ci/project-ci.ts:80</note>
       </notes>
       <segment>
@@ -12387,7 +12676,7 @@
     </unit>
     <unit id="ci.no">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:257</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:379</note>
         <note category="location">src/app/features/ci/project-ci.ts:81</note>
       </notes>
       <segment>
@@ -12395,9 +12684,18 @@
         <target>nein</target>
       </segment>
     </unit>
+    <unit id="ci.form.recipe-other">
+      <notes>
+        <note category="location">src/app/features/ci/issuer-form.ts:420</note>
+      </notes>
+      <segment>
+        <source>Another system: name its claims yourself</source>
+        <target>Ein anderes System: Benennen Sie seine Claims selbst</target>
+      </segment>
+    </unit>
     <unit id="ci.form.name-invalid">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:288</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:436</note>
       </notes>
       <segment>
         <source>Use two to 64 characters: lower-case letters, digits, dot, underscore or hyphen, starting with a letter or digit.</source>
@@ -12406,7 +12704,7 @@
     </unit>
     <unit id="ci.form.url-invalid">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:293</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:441</note>
       </notes>
       <segment>
         <source>The issuer URL must be an https URL.</source>
@@ -12415,7 +12713,7 @@
     </unit>
     <unit id="ci.form.draft-restored">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:340</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:591</note>
       </notes>
       <segment>
         <source>Your entries were restored. Save the issuer again.</source>
@@ -12424,7 +12722,7 @@
     </unit>
     <unit id="ci.form.created">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:413</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:681</note>
       </notes>
       <segment>
         <source>CI issuer created.</source>
@@ -12433,7 +12731,7 @@
     </unit>
     <unit id="ci.form.saved">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:433</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:703</note>
       </notes>
       <segment>
         <source>CI issuer saved.</source>
@@ -12625,8 +12923,8 @@
         <note category="location">src/app/features/ci/issuer-list.ts:32,35</note>
       </notes>
       <segment>
-        <source> A CI issuer is a GitLab instance whose jobs may exchange their ID token for a short-lived Quader token. Mappings decide what a job receives. </source>
-        <target> Ein CI-Aussteller ist eine GitLab-Instanz, deren Jobs ihr ID-Token gegen ein kurzlebiges Quader-Token tauschen dürfen. Zuordnungen bestimmen, was ein Job erhält.</target>
+        <source> A CI issuer is a CI system (GitLab, GitHub Actions, Bitbucket Pipelines or another) whose jobs may exchange their ID token for a short-lived Quader token. Mappings decide what a job receives. </source>
+        <target> Ein CI-Aussteller ist ein CI-System (GitLab, GitHub Actions, Bitbucket Pipelines oder ein anderes), dessen Jobs ihr ID-Token gegen ein kurzlebiges Quader-Token tauschen dürfen. Zuordnungen bestimmen, was ein Job erhält. </target>
       </segment>
     </unit>
     <unit id="ci.issuers.loading">
@@ -12822,7 +13120,7 @@
     <unit id="ci.editor.general">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:38,39</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:263</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:276</note>
       </notes>
       <segment>
         <source>General</source>
@@ -12841,8 +13139,8 @@
     <unit id="ci.editor.name">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:56,57</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:161</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:256</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:168</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:269</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -12852,8 +13150,8 @@
     <unit id="ci.editor.description">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:67,69</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:162</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:257</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:169</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:270</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -12863,8 +13161,8 @@
     <unit id="ci.editor.priority">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:76,78</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:163</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:258</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:170</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:271</note>
       </notes>
       <segment>
         <source>Priority</source>
@@ -12883,7 +13181,7 @@
     <unit id="ci.editor.enabled">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:86,87</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:164</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:171</note>
       </notes>
       <segment>
         <source>Enabled</source>
@@ -12893,8 +13191,8 @@
     <unit id="ci.editor.condition">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:91,92</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:165</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:260</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:172</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:273</note>
       </notes>
       <segment>
         <source>Condition</source>
@@ -12906,8 +13204,8 @@
         <note category="location">src/app/features/ci/mapping-editor.html:93,95</note>
       </notes>
       <segment>
-        <source> The mapping applies to a job when this is true of the claims of its ID token. Pin a project or namespace by its ID, which a rename cannot change. </source>
-        <target> Die Zuordnung gilt für einen Job, wenn dies für die Claims seines ID-Tokens zutrifft. Legen Sie ein Projekt oder einen Namespace über seine ID fest, die eine Umbenennung nicht ändern kann.</target>
+        <source> The mapping applies to a job when this is true of the claims of its ID token. Pin a repository or a group by its ID, which a rename cannot change. </source>
+        <target> Die Zuordnung gilt für einen Job, wenn dies für die Claims seines ID-Tokens zutrifft. Legen Sie ein Repository oder eine Gruppe über seine ID fest, die eine Umbenennung nicht ändern kann. </target>
       </segment>
     </unit>
     <unit id="ci.editor.view">
@@ -12973,22 +13271,22 @@
         <target>Eine Bedingung darf höchstens 64 Bedingungen haben.</target>
       </segment>
     </unit>
-    <unit id="ci.editor.unpinned">
+    <unit id="ci.editor.unpinned-claims">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:133,136</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:133,134</note>
       </notes>
       <segment>
-        <source>This issuer is public, so the top level must pin a project or namespace: an equals or in condition on project_id or namespace_id. The server refuses the save otherwise.</source>
-        <target>Dieser Aussteller ist öffentlich, daher muss die oberste Ebene ein Projekt oder einen Namespace festlegen: eine Gleich- oder In-Bedingung auf project_id oder namespace_id. Sonst lehnt der Server das Speichern ab.</target>
+        <source>This issuer is public, so the top level must pin an ID: an equals or in condition on one of <ph id="0" equiv="INTERPOLATION" disp="{{ pinList() }}"/>. The server refuses the save otherwise.</source>
+        <target>Dieser Aussteller ist öffentlich, daher muss die oberste Ebene eine ID festlegen: eine equals- oder in-Bedingung auf einen von <ph id="0" equiv="INTERPOLATION" disp="{{ pinList() }}"/>. Sonst lehnt der Server das Speichern ab.</target>
       </segment>
     </unit>
-    <unit id="ci.editor.unprotected">
+    <unit id="ci.editor.unprotected-claim">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:139,140</note>
       </notes>
       <segment>
-        <source>The grants can publish, overwrite or delete, so the top level must require ref_protected = true. Otherwise anyone who can push a branch can publish.</source>
-        <target>Die Berechtigungen können veröffentlichen, überschreiben oder löschen, daher muss die oberste Ebene ref_protected = true verlangen. Sonst kann jeder, der einen Branch pushen darf, veröffentlichen.</target>
+        <source>The grants can publish, overwrite or delete, so the top level must require <ph id="0" equiv="INTERPOLATION" disp="{{ protectionName() }}"/> = true. Otherwise anyone who can push a branch can publish.</source>
+        <target>Die Berechtigungen können veröffentlichen, überschreiben oder löschen, daher muss die oberste Ebene <ph id="0" equiv="INTERPOLATION" disp="{{ protectionName() }}"/> = true verlangen. Sonst kann jeder veröffentlichen, der einen Branch pushen kann.</target>
       </segment>
     </unit>
     <unit id="ci.editor.add-protected">
@@ -13000,11 +13298,20 @@
         <target>Geschützte Refs verlangen</target>
       </segment>
     </unit>
+    <unit id="ci.editor.write-pins">
+      <notes>
+        <note category="location">src/app/features/ci/mapping-editor.html:150,151</note>
+      </notes>
+      <segment>
+        <source>The grants can publish, overwrite or delete, so the top level must pin these claims with equals: <ph id="0" equiv="INTERPOLATION" disp="{{ missing }}"/>. The server refuses the save otherwise.</source>
+        <target>Die Berechtigungen können veröffentlichen, überschreiben oder löschen, daher muss die oberste Ebene diese Claims mit equals festlegen: <ph id="0" equiv="INTERPOLATION" disp="{{ missing }}"/>. Sonst lehnt der Server das Speichern ab.</target>
+      </segment>
+    </unit>
     <unit id="ci.editor.grants">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:148,149</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:166</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:261</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:157,158</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:173</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:274</note>
       </notes>
       <segment>
         <source>Grants</source>
@@ -13013,7 +13320,7 @@
     </unit>
     <unit id="ci.editor.grants-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:150,152</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:159,161</note>
       </notes>
       <segment>
         <source> A matching job receives the union of its policies, groups and inline grants. Manage is never granted. Policies and groups are evaluated when the token is used; inline grants are frozen when the token is issued. </source>
@@ -13022,7 +13329,7 @@
     </unit>
     <unit id="ci.editor.policies">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:155,156</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:164,165</note>
       </notes>
       <segment>
         <source>Policies</source>
@@ -13031,7 +13338,7 @@
     </unit>
     <unit id="ci.editor.policies-add">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:157,158</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:166,167</note>
       </notes>
       <segment>
         <source>Add a policy</source>
@@ -13040,7 +13347,7 @@
     </unit>
     <unit id="ci.editor.project-policies">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:166,168</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:175,177</note>
       </notes>
       <segment>
         <source>Only the permission policies of this project can be named. Groups are global and not available here.</source>
@@ -13049,7 +13356,7 @@
     </unit>
     <unit id="ci.editor.groups">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:171,172</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:180,181</note>
       </notes>
       <segment>
         <source>Groups</source>
@@ -13058,7 +13365,7 @@
     </unit>
     <unit id="ci.editor.groups-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:180,183</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:189,192</note>
       </notes>
       <segment>
         <source>Type the name of a group.</source>
@@ -13067,7 +13374,7 @@
     </unit>
     <unit id="ci.editor.inline">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:185,186</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:194,195</note>
       </notes>
       <segment>
         <source>Inline grants</source>
@@ -13076,7 +13383,7 @@
     </unit>
     <unit id="ci.editor.inline-project">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:187,189</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:196,198</note>
       </notes>
       <segment>
         <source>Inline grants reach the repositories of this project only; @any means every one of them.</source>
@@ -13085,7 +13392,7 @@
     </unit>
     <unit id="ci.editor.remove-grant">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:194,196</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:203,205</note>
       </notes>
       <segment>
         <source>Remove grant</source>
@@ -13094,7 +13401,7 @@
     </unit>
     <unit id="ci.editor.repositories">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:203,204</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:212,213</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -13103,7 +13410,7 @@
     </unit>
     <unit id="ci.editor.project-repos">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:211</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:220</note>
       </notes>
       <segment>
         <source>Repositories of the project</source>
@@ -13112,7 +13419,7 @@
     </unit>
     <unit id="ci.editor.kind">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:218</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:227</note>
       </notes>
       <segment>
         <source>Applies to</source>
@@ -13121,7 +13428,7 @@
     </unit>
     <unit id="ci.editor.include">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:223</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:232</note>
       </notes>
       <segment>
         <source>Include</source>
@@ -13130,7 +13437,7 @@
     </unit>
     <unit id="ci.editor.exclude">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:230</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:239</note>
       </notes>
       <segment>
         <source>Exclude</source>
@@ -13139,7 +13446,7 @@
     </unit>
     <unit id="ci.editor.actions">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:232,233</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:241,242</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -13148,7 +13455,7 @@
     </unit>
     <unit id="ci.editor.ownership">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:237</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:246</note>
       </notes>
       <segment>
         <source>Ownership of package names</source>
@@ -13157,7 +13464,7 @@
     </unit>
     <unit id="ci.editor.shared-ownership">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:241,244</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:250,253</note>
       </notes>
       <segment>
         <source>Without a binding the mapping owns the names it claims, so every project it matches co-owns them (shared_ownership).</source>
@@ -13166,7 +13473,7 @@
     </unit>
     <unit id="ci.editor.add-grant">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:247,249</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:256,258</note>
       </notes>
       <segment>
         <source>Add inline grant</source>
@@ -13175,8 +13482,8 @@
     </unit>
     <unit id="ci.editor.options">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:252,253</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:262</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:261,262</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:275</note>
       </notes>
       <segment>
         <source>Options and lifetime</source>
@@ -13185,9 +13492,9 @@
     </unit>
     <unit id="ci.editor.max-ttl">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:257,258</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:167</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:259</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:266,267</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:174</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:272</note>
       </notes>
       <segment>
         <source>Maximum token lifetime (seconds)</source>
@@ -13196,7 +13503,7 @@
     </unit>
     <unit id="ci.editor.max-ttl-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:264,266</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:273,275</note>
       </notes>
       <segment>
         <source>Empty: the limit of the issuer and of the installation.</source>
@@ -13205,8 +13512,8 @@
     </unit>
     <unit id="ci.editor.cross">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:268,269</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:169</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:277,278</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:176</note>
       </notes>
       <segment>
         <source>Pipelines from other projects</source>
@@ -13215,8 +13522,8 @@
     </unit>
     <unit id="ci.editor.allow-unprotected">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:277,279</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:172</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:286,288</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:179</note>
       </notes>
       <segment>
         <source> Allow unprotected refs to use write grants </source>
@@ -13225,7 +13532,7 @@
     </unit>
     <unit id="ci.editor.allow-unprotected-warning">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:283,285</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:292,294</note>
       </notes>
       <segment>
         <source> Anyone who can push a branch of a matching project can run a pipeline on it and publish, overwrite or delete with these grants. Protected refs are the guard; use this only where every branch is trusted. The option is recorded in the audit log. </source>
@@ -13234,7 +13541,7 @@
     </unit>
     <unit id="ci.editor.create">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:295,296</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:304,305</note>
       </notes>
       <segment>
         <source>Create mapping</source>
@@ -13243,7 +13550,7 @@
     </unit>
     <unit id="ci.editor.save">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:297,299</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:306,308</note>
       </notes>
       <segment>
         <source>Save mapping</source>
@@ -13252,7 +13559,7 @@
     </unit>
     <unit id="ci.editor.test">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:302,303</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:311,312</note>
       </notes>
       <segment>
         <source>Test with claims</source>
@@ -13261,7 +13568,7 @@
     </unit>
     <unit id="ci.editor.snippet">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:304,307</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:313,316</note>
       </notes>
       <segment>
         <source>CI snippet</source>
@@ -13270,7 +13577,7 @@
     </unit>
     <unit id="ci.editor.test-stored">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:309,313</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:318,322</note>
       </notes>
       <segment>
         <source>Test with claims uses the saved mapping. Save your changes first to test them.</source>
@@ -13279,25 +13586,25 @@
     </unit>
     <unit id="ci.editor.snippet-title">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:316,317</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:325,326</note>
       </notes>
       <segment>
         <source>CI snippet</source>
         <target>CI-Snippet</target>
       </segment>
     </unit>
-    <unit id="ci.editor.snippet-hint">
+    <unit id="ci.editor.snippet-hint-any">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:318,320</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:327,329</note>
       </notes>
       <segment>
-        <source> A .gitlab-ci.yml fragment for this mapping: the ID token with the audience of the issuer, the exchange and the client configuration. It holds no secret. </source>
-        <target> Ein .gitlab-ci.yml-Ausschnitt für diese Zuordnung: das ID-Token mit der Audience des Ausstellers, der Austausch und die Client-Konfiguration. Er enthält kein Geheimnis.</target>
+        <source> The pipeline file of the CI system for this mapping: the ID token with the audience of the issuer, the exchange and the client configuration. It holds no secret. </source>
+        <target> Die Pipeline-Datei des CI-Systems für diese Zuordnung: das ID-Token mit der Audience des Ausstellers, der Tausch und die Client-Konfiguration. Sie enthält kein Geheimnis. </target>
       </segment>
     </unit>
     <unit id="ci.editor.snippet-format">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:320</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:329</note>
       </notes>
       <segment>
         <source>Package client</source>
@@ -13306,7 +13613,7 @@
     </unit>
     <unit id="ci.editor.snippet-copy">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:326,327</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:335,336</note>
       </notes>
       <segment>
         <source>Copy the snippet</source>
@@ -13315,7 +13622,7 @@
     </unit>
     <unit id="ci.editor.snippet-copy-note">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:327,329</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:336,338</note>
       </notes>
       <segment>
         <source>Copy the snippet</source>
@@ -13324,7 +13631,7 @@
     </unit>
     <unit id="ci.editor.snippet-aria">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:329</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:338</note>
       </notes>
       <segment>
         <source>CI snippet</source>
@@ -13333,7 +13640,7 @@
     </unit>
     <unit id="ci.mapping.loading">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:335,337</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:344,346</note>
       </notes>
       <segment>
         <source>Loading the mapping.</source>
@@ -13342,7 +13649,7 @@
     </unit>
     <unit id="ci.editor.policies-loading">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:116</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:119</note>
       </notes>
       <segment>
         <source>Loading policies…</source>
@@ -13351,7 +13658,7 @@
     </unit>
     <unit id="ci.editor.issuers-loading">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:123</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:126</note>
       </notes>
       <segment>
         <source>Loading issuers…</source>
@@ -13360,7 +13667,7 @@
     </unit>
     <unit id="ci.editor.repositories-hint-project">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:128</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:131</note>
       </notes>
       <segment>
         <source>One key or pattern per line. A template needs literal text next to the claim.</source>
@@ -13369,7 +13676,7 @@
     </unit>
     <unit id="ci.editor.repositories-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:129</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:132</note>
       </notes>
       <segment>
         <source>One project/key or pattern per line, or a class such as @any-local. A template needs literal text next to the claim.</source>
@@ -13378,7 +13685,7 @@
     </unit>
     <unit id="ci.editor.kind.packages">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:144</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:151</note>
       </notes>
       <segment>
         <source>Package names</source>
@@ -13387,7 +13694,7 @@
     </unit>
     <unit id="ci.editor.kind.paths">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:145</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:152</note>
       </notes>
       <segment>
         <source>Paths</source>
@@ -13396,7 +13703,7 @@
     </unit>
     <unit id="ci.editor.ownership.default">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:148</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:155</note>
       </notes>
       <segment>
         <source>Default (bind the project when the actions write)</source>
@@ -13405,7 +13712,7 @@
     </unit>
     <unit id="ci.editor.ownership.bind">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:149</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:156</note>
       </notes>
       <segment>
         <source>Bind the package name to the project</source>
@@ -13414,7 +13721,7 @@
     </unit>
     <unit id="ci.editor.ownership.none">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:150</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:157</note>
       </notes>
       <segment>
         <source>None (the mapping owns the names)</source>
@@ -13423,7 +13730,7 @@
     </unit>
     <unit id="ci.editor.cross.deny">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:153</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:160</note>
       </notes>
       <segment>
         <source>Deny (a fork or merge request from another project gets nothing)</source>
@@ -13432,7 +13739,7 @@
     </unit>
     <unit id="ci.editor.cross.read-only">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:154</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:161</note>
       </notes>
       <segment>
         <source>Read only (such a pipeline can read, never write)</source>
@@ -13441,7 +13748,7 @@
     </unit>
     <unit id="ci.editor.include-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:213</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:226</note>
       </notes>
       <segment>
         <source>One pattern per line, for example <ph id="0" equiv="example" disp="&apos;@{{ namespace_path | slug }}/*&apos;"/></source>
@@ -13450,7 +13757,7 @@
     </unit>
     <unit id="ci.editor.grant-label">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:222</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:235</note>
       </notes>
       <segment>
         <source>Inline grant <ph id="0" equiv="number" disp="i + 1"/></source>
@@ -13459,7 +13766,7 @@
     </unit>
     <unit id="ci.editor.name-hint-project">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:227</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:240</note>
       </notes>
       <segment>
         <source>Unique within the project <ph id="0" equiv="project" disp="key"/> and cannot be changed later. Lower-case letters, digits, dot, underscore and hyphen.</source>
@@ -13468,7 +13775,7 @@
     </unit>
     <unit id="ci.editor.name-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:228</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:241</note>
       </notes>
       <segment>
         <source>It cannot be changed later. Lower-case letters, digits, dot, underscore and hyphen.</source>
@@ -13477,7 +13784,7 @@
     </unit>
     <unit id="ci.editor.name-taken">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:298</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:311</note>
       </notes>
       <segment>
         <source>A mapping of this issuer has this name.</source>
@@ -13486,7 +13793,7 @@
     </unit>
     <unit id="ci.editor.draft-restored">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:344</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:359</note>
       </notes>
       <segment>
         <source>Your entries were restored. Save the mapping again.</source>
@@ -13495,7 +13802,7 @@
     </unit>
     <unit id="ci.editor.issuer-choose">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:383</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:398</note>
       </notes>
       <segment>
         <source>Choose an issuer</source>
@@ -13504,7 +13811,7 @@
     </unit>
     <unit id="ci.editor.json-invalid">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:435</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:457</note>
       </notes>
       <segment>
         <source>This is not a JSON object. The condition keeps the last valid version until it is.</source>
@@ -13513,7 +13820,7 @@
     </unit>
     <unit id="ci.editor.created">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:514</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:539</note>
       </notes>
       <segment>
         <source>Mapping created.</source>
@@ -13522,7 +13829,7 @@
     </unit>
     <unit id="ci.editor.saved">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:545</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:570</note>
       </notes>
       <segment>
         <source>Mapping saved.</source>
@@ -13594,7 +13901,7 @@
     </unit>
     <unit id="ci.mappings.edit">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:95</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:98</note>
       </notes>
       <segment>
         <source>Edit</source>
@@ -13603,8 +13910,8 @@
     </unit>
     <unit id="ci.mappings.test">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:97,98</note>
-        <note category="location">src/app/features/ci/mapping-list.ts:103,104</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:100,101</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:106,107</note>
       </notes>
       <segment>
         <source>Test</source>
@@ -13613,7 +13920,7 @@
     </unit>
     <unit id="ci.mappings.delete">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:98,99</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:101,102</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -13622,7 +13929,7 @@
     </unit>
     <unit id="ci.mappings.caption">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:144</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:147</note>
       </notes>
       <segment>
         <source>Mappings in evaluation order</source>
@@ -13631,7 +13938,7 @@
     </unit>
     <unit id="ci.mappings.col.order">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:146</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:149</note>
       </notes>
       <segment>
         <source>Order</source>
@@ -13640,7 +13947,7 @@
     </unit>
     <unit id="ci.mappings.col.name">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:147</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:150</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -13649,7 +13956,7 @@
     </unit>
     <unit id="ci.mappings.col.issuer">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:149</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:152</note>
       </notes>
       <segment>
         <source>Issuer</source>
@@ -13658,7 +13965,7 @@
     </unit>
     <unit id="ci.mappings.col.tier">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:150</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:153</note>
       </notes>
       <segment>
         <source>Tier</source>
@@ -13667,7 +13974,7 @@
     </unit>
     <unit id="ci.mappings.col.tier-help">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:150</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:153</note>
       </notes>
       <segment>
         <source>The system tier is the administrators&apos;. A project&apos;s administrators manage the tier of their project. The tiers are evaluated separately and their matches combined.</source>
@@ -13676,7 +13983,7 @@
     </unit>
     <unit id="ci.mappings.col.priority">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:151</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:154</note>
       </notes>
       <segment>
         <source>Priority</source>
@@ -13685,7 +13992,7 @@
     </unit>
     <unit id="ci.mappings.col.condition">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:152</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:155</note>
       </notes>
       <segment>
         <source>Condition</source>
@@ -13694,7 +14001,7 @@
     </unit>
     <unit id="ci.mappings.col.grants">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:153</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:156</note>
       </notes>
       <segment>
         <source>Grants</source>
@@ -13703,7 +14010,7 @@
     </unit>
     <unit id="ci.mappings.col.ttl">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:154</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:157</note>
       </notes>
       <segment>
         <source>Maximum lifetime</source>
@@ -13712,7 +14019,7 @@
     </unit>
     <unit id="ci.mappings.col.actions">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:155</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:158</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -13721,7 +14028,7 @@
     </unit>
     <unit id="ci.mappings.actions-of">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:167</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:170</note>
       </notes>
       <segment>
         <source>Actions for <ph id="0" equiv="name" disp="m.name"/></source>
@@ -13730,7 +14037,7 @@
     </unit>
     <unit id="ci.mappings.delete-title">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:212</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:215</note>
       </notes>
       <segment>
         <source>Delete mapping <ph id="0" equiv="name" disp="m.name"/>?</source>
@@ -13739,7 +14046,7 @@
     </unit>
     <unit id="ci.mappings.delete-text">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:214</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:217</note>
       </notes>
       <segment>
         <source>The tokens issued through this mapping are revoked at once, and its principal is deleted with the grants that policies gave it. A mapping created later under the same name inherits nothing.</source>
@@ -13748,7 +14055,7 @@
     </unit>
     <unit id="ci.mappings.delete-confirm">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:216</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:219</note>
       </notes>
       <segment>
         <source>Delete mapping</source>
@@ -13757,7 +14064,7 @@
     </unit>
     <unit id="ci.mappings.deleted">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:222</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:225</note>
       </notes>
       <segment>
         <source>Mapping deleted.</source>
@@ -13814,8 +14121,8 @@
         <note category="location">src/app/features/ci/project-ci.ts:27,30</note>
       </notes>
       <segment>
-        <source> Jobs of your GitLab projects exchange their ID token for a short-lived token. The mappings below decide what such a job may do in the repositories of this project. They apply next to the administrators&apos; mappings; yours can never take anything away from theirs. </source>
-        <target> Jobs Ihrer GitLab-Projekte tauschen ihr ID-Token gegen ein kurzlebiges Token. Die folgenden Zuordnungen bestimmen, was ein solcher Job in den Repositories dieses Projekts darf. Sie gelten neben den Zuordnungen der Administratoren; Ihre können deren nie etwas wegnehmen.</target>
+        <source> Jobs of your CI pipelines exchange their ID token for a short-lived token. The mappings below decide what such a job may do in the repositories of this project. They apply next to the administrators&apos; mappings; yours can never take anything away from theirs. </source>
+        <target> Jobs Ihrer CI-Pipelines tauschen ihr ID-Token gegen ein kurzlebiges Token. Die folgenden Zuordnungen bestimmen, was ein solcher Job in den Repositories dieses Projekts darf. Sie gelten neben den Zuordnungen der Administratoren; Ihre können deren nie etwas wegnehmen. </target>
       </segment>
     </unit>
     <unit id="ci.project.issuers">
@@ -75238,13 +75545,13 @@
         <target>Hochgeladen</target>
       </segment>
     </unit>
-    <unit id="sig.origin.pipeline">
+    <unit id="sig.origin.run">
       <notes>
         <note category="location">src/app/views/signatures/signature-words.ts:458</note>
       </notes>
       <segment>
-        <source>pipeline <ph id="0" equiv="id" disp="o.ci.pipelineId"/></source>
-        <target>Pipeline <ph id="0" equiv="id" disp="o.ci.pipelineId"/></target>
+        <source>run <ph id="0" equiv="id" disp="o.ci.runId"/></source>
+        <target>Lauf <ph id="0" equiv="id" disp="o.ci.runId"/></target>
       </segment>
     </unit>
     <unit id="sig.origin.ci">

@@ -540,7 +540,6 @@ type CiIssuer struct {
 	MaxTtl                   pgtype.Interval
 	CaBundleRef              pgtype.Text
 	UseOutboundProxy         bool
-	JobTokenFallback         json.RawMessage
 	Enabled                  bool
 	Description              string
 	Source                   string
@@ -549,6 +548,12 @@ type CiIssuer struct {
 	MappingsVersion          int64
 	CreatedAt                pgtype.Timestamptz
 	UpdatedAt                pgtype.Timestamptz
+	Recipe                   pgtype.Text
+	ProtectionClaim          []string
+	RepositoryClaim          []string
+	RefClaim                 []string
+	EnvironmentClaim         []string
+	ToleratedAudiences       []string
 }
 
 type CiIssuerKey struct {
@@ -572,7 +577,6 @@ type CiMapping struct {
 	Name         string
 	Priority     int32
 	Enabled      bool
-	SubjectKinds []string
 	Match        json.RawMessage
 	Grants       json.RawMessage
 	MaxTtl       pgtype.Interval
@@ -599,21 +603,20 @@ type CiTokenIssuance struct {
 	IssuerID       pgtype.UUID
 	MappingIds     []pgtype.UUID
 	MappingNames   []string
-	SubjectKind    string
 	Jti            pgtype.Text
-	ProjectID      string
-	ProjectPath    pgtype.Text
-	NamespaceID    pgtype.Text
-	PipelineID     pgtype.Text
-	JobID          string
+	RepositoryID   pgtype.Text
+	RepositoryPath pgtype.Text
+	TenantID       pgtype.Text
+	RunID          pgtype.Text
+	JobID          pgtype.Text
 	Ref            pgtype.Text
 	RefType        pgtype.Text
 	RefProtected   pgtype.Bool
-	PipelineSource pgtype.Text
+	Event          pgtype.Text
 	Environment    pgtype.Text
 	Sha            pgtype.Text
-	UserID         pgtype.Text
-	UserLogin      pgtype.Text
+	ActorID        pgtype.Text
+	ActorLogin     pgtype.Text
 	Claims         json.RawMessage
 	Grants         json.RawMessage
 	RequestedScope pgtype.Text
@@ -623,6 +626,7 @@ type CiTokenIssuance struct {
 	ExpiresAt      pgtype.Timestamptz
 	ClientIp       *netip.Addr
 	UserAgent      pgtype.Text
+	Workflow       pgtype.Text
 }
 
 type ClamavVersion struct {
@@ -1385,18 +1389,18 @@ type PackageGradeDue struct {
 }
 
 type PackageOwner struct {
-	ID          pgtype.UUID
-	Domain      string
-	Format      string
-	PackageName string
-	OwnerKind   string
-	PrincipalID pgtype.UUID
-	CiIssuerID  pgtype.UUID
-	CiProjectID pgtype.Text
-	Display     string
-	Reason      string
-	AddedBy     pgtype.UUID
-	AddedAt     pgtype.Timestamptz
+	ID             pgtype.UUID
+	Domain         string
+	Format         string
+	PackageName    string
+	OwnerKind      string
+	PrincipalID    pgtype.UUID
+	CiIssuerID     pgtype.UUID
+	CiRepositoryID pgtype.Text
+	Display        string
+	Reason         string
+	AddedBy        pgtype.UUID
+	AddedAt        pgtype.Timestamptz
 }
 
 type PackageOwnership struct {

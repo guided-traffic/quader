@@ -77,12 +77,12 @@ func TestR_API_017_a_string_over_its_bound_answers_422_at_its_pointer(t *testing
 		}
 	})
 	t.Run("a short bound leaves a wrong value to its handler and refuses one beyond the floor", func(t *testing.T) {
-		mapping := func(kind string) string { return `{"name":"m","subjectKinds":["` + kind + `"]}` }
-		if err := read("POST /api/v1/ci/issuers/{issuer}/mappings", MediaJSON, mapping("job_token_x")); err != nil {
-			t.Fatalf("an unknown kind is its handler's: %v", err)
+		mapping := func(source string) string { return `{"name":"m","options":{"crossProjectSource":"` + source + `"}}` }
+		if err := read("POST /api/v1/ci/issuers/{issuer}/mappings", MediaJSON, mapping("allow_all")); err != nil {
+			t.Fatalf("an unknown value is its handler's: %v", err)
 		}
 		e := asProblem(t, read("POST /api/v1/ci/issuers/{issuer}/mappings", MediaJSON, mapping(long(backstopFloor+1))))
-		if len(e.Fields) != 1 || e.Fields[0].Pointer != "/subjectKinds/0" {
+		if len(e.Fields) != 1 || e.Fields[0].Pointer != "/options/crossProjectSource" {
 			t.Fatalf("%+v", e.Fields)
 		}
 	})

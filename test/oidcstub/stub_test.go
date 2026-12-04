@@ -979,3 +979,29 @@ func TestPortsAreTLSOnlyAndHTTP11(t *testing.T) {
 		t.Fatal("the TLS port answered plain HTTP")
 	}
 }
+
+// R-CI-031: the double stands for an issuer whose URL has a path (Bitbucket's per-workspace issuer) and mints another CI
+// system's claim set: the discovery document and the keys are served below the path, the base claims are the caller's with
+// the issuer, the audience and the times of the double, and a fresh jti only where the base has one.
+func TestDoubleAnIssuerWithAPathMintsAnotherSystemsClaims(t *testing.T) {
+	f := newFixture(t, Config{Path: "/2.0/workspaces/acme/pipelines-config/identity/oidc"})
+	var doc map[string]any
+	f.mustJSON(f.s.DiscoveryURL(), &doc)
+	if doc["issuer"] != f.s.Issuer() || !strings.HasSuffix(f.s.Issuer(), "/identity/oidc") {
+		t.Fatalf("issuer %v, announced %s", doc["issuer"], f.s.Issuer())
+	}
+	if r, _, err := f.get(f.run.URL + DiscoveryPath); err != nil || r.StatusCode != http.StatusNotFound {
+		t.Fatalf("the root serves no issuer: %v %v", r.StatusCode, err)
+	}
+	base := map[string]any{"iss": "x", "aud": "y", "repositoryUuid": "{r}", "branchName": "main"}
+	tok := mustMint(t, f.s, MintOptions{Base: base, Claims: map[string]any{"branchName": "release"}})
+	_, p := verifyJWS(t, tok, f.jwks())
+	if p["iss"] != f.s.Issuer() || p["aud"] != DefaultAudience || p["repositoryUuid"] != "{r}" || p["branchName"] != "release" ||
+		p["project_id"] != nil || p["jti"] != nil {
+		t.Fatalf("%v", p)
+	}
+	base["jti"] = "fixture"
+	if p := parsePayload(t, mustMint(t, f.s, MintOptions{Base: base})); p["jti"] == "fixture" || p["jti"] == nil {
+		t.Fatalf("jti %v", p["jti"])
+	}
+}

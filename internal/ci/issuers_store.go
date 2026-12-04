@@ -8,6 +8,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -64,6 +65,8 @@ func toIssuer(r q.CiIssuerByIDRow) Issuer {
 		ClockSkewSeconds: int(r.ClockSkewSecs), RequiredClaims: r.RequiredClaims, PublicIssuer: r.PublicIssuer,
 		PinClaims: r.PinClaims, SingleUseSubjectTokens: r.SingleUseSubjectTokens,
 		CABundleRef: optional(r.CaBundleRef), UseOutboundProxy: r.UseOutboundProxy,
+		Recipe: r.Recipe, ProtectionClaim: claimRef(r.ProtectionClaim), RepositoryClaim: claimRef(r.RepositoryClaim),
+		RefClaim: claimRef(r.RefClaim), EnvironmentClaim: claimRef(r.EnvironmentClaim), ToleratedAudiences: r.ToleratedAudiences,
 		Source: r.Source, RemovedFromConfiguration: r.RemovedFromConfiguration,
 		Version: r.Version, MappingsVersion: r.MappingsVersion,
 		CreatedAt: time.UnixMicro(r.CreatedUs).UTC(), UpdatedAt: time.UnixMicro(r.UpdatedUs).UTC(),
@@ -72,8 +75,24 @@ func toIssuer(r q.CiIssuerByIDRow) Issuer {
 		v := r.MaxTtlSecs
 		is.MaxTTLSeconds = &v
 	}
-	_ = json.Unmarshal(r.JobTokenFallback, &is.JobTokenFallback)
 	return is
+}
+
+// claimRef reads a stored role claim: NULL is none, so a named kind's issuer and a generic one that names no such role
+// read alike.
+func claimRef(v []string) claims.ClaimRef {
+	if len(v) == 0 {
+		return nil
+	}
+	return claims.ClaimRef(v)
+}
+
+// storedRef writes a role claim: none is NULL.
+func storedRef(r claims.ClaimRef) []string {
+	if len(r) == 0 {
+		return nil
+	}
+	return []string(r)
 }
 
 // toIssuerFromList maps a row of the list: the issuer, its mapping count and the key summary.
@@ -84,7 +103,8 @@ func toIssuerFromList(r q.CiIssuerListRow) Issuer {
 		AllowedTyp: r.AllowedTyp, AllowMissingTyp: r.AllowMissingTyp, ClockSkewSecs: r.ClockSkewSecs,
 		RequiredClaims: r.RequiredClaims, PublicIssuer: r.PublicIssuer, PinClaims: r.PinClaims,
 		SingleUseSubjectTokens: r.SingleUseSubjectTokens, MaxTtlSecs: r.MaxTtlSecs, CaBundleRef: r.CaBundleRef,
-		UseOutboundProxy: r.UseOutboundProxy, JobTokenFallback: r.JobTokenFallback, Enabled: r.Enabled,
+		UseOutboundProxy: r.UseOutboundProxy, Recipe: r.Recipe, ProtectionClaim: r.ProtectionClaim, RepositoryClaim: r.RepositoryClaim,
+		RefClaim: r.RefClaim, EnvironmentClaim: r.EnvironmentClaim, ToleratedAudiences: r.ToleratedAudiences, Enabled: r.Enabled,
 		Description: r.Description, Source: r.Source, RemovedFromConfiguration: r.RemovedFromConfiguration,
 		Version: r.Version, MappingsVersion: r.MappingsVersion, CreatedUs: r.CreatedUs, UpdatedUs: r.UpdatedUs,
 	})
@@ -106,11 +126,6 @@ func toIssuerFromList(r q.CiIssuerListRow) Issuer {
 	return is
 }
 
-func fallbackJSON(f JobTokenFallback) string {
-	b, _ := json.Marshal(f)
-	return string(b)
-}
-
 func insertParams(is Issuer) q.CiIssuerInsertParams {
 	return q.CiIssuerInsertParams{
 		ID: is.ID, Name: is.Name, Kind: is.Kind, Issuer: is.Issuer,
@@ -120,7 +135,9 @@ func insertParams(is Issuer) q.CiIssuerInsertParams {
 		ClockSkewSecs: int64(is.ClockSkewSeconds), RequiredClaims: is.RequiredClaims, PublicIssuer: is.PublicIssuer,
 		PinClaims: is.PinClaims, SingleUseSubjectTokens: is.SingleUseSubjectTokens,
 		MaxTtlSecs: derefInt(is.MaxTTLSeconds), CaBundleRef: derefStr(is.CABundleRef), UseOutboundProxy: is.UseOutboundProxy,
-		JobTokenFallback: fallbackJSON(is.JobTokenFallback), Enabled: is.Enabled, Description: is.Description, Source: is.Source,
+		Recipe: is.Recipe, ProtectionClaim: storedRef(is.ProtectionClaim), RepositoryClaim: storedRef(is.RepositoryClaim),
+		RefClaim: storedRef(is.RefClaim), EnvironmentClaim: storedRef(is.EnvironmentClaim), ToleratedAudiences: orNone(is.ToleratedAudiences),
+		Enabled: is.Enabled, Description: is.Description, Source: is.Source,
 	}
 }
 
@@ -133,9 +150,19 @@ func updateParams(is Issuer) q.CiIssuerUpdateParams {
 		ClockSkewSecs: int64(is.ClockSkewSeconds), RequiredClaims: is.RequiredClaims, PublicIssuer: is.PublicIssuer,
 		PinClaims: is.PinClaims, SingleUseSubjectTokens: is.SingleUseSubjectTokens,
 		MaxTtlSecs: derefInt(is.MaxTTLSeconds), CaBundleRef: derefStr(is.CABundleRef), UseOutboundProxy: is.UseOutboundProxy,
-		JobTokenFallback: fallbackJSON(is.JobTokenFallback), Enabled: is.Enabled, Description: is.Description,
+		Recipe: is.Recipe, ProtectionClaim: storedRef(is.ProtectionClaim), RepositoryClaim: storedRef(is.RepositoryClaim),
+		RefClaim: storedRef(is.RefClaim), EnvironmentClaim: storedRef(is.EnvironmentClaim), ToleratedAudiences: orNone(is.ToleratedAudiences),
+		Enabled: is.Enabled, Description: is.Description,
 		RemovedFromConfiguration: is.RemovedFromConfiguration,
 	}
+}
+
+// orNone is a list that is never nil, for a NOT NULL array column.
+func orNone(v []string) []string {
+	if v == nil {
+		return []string{}
+	}
+	return v
 }
 
 func derefInt(p *int64) int64 {
@@ -158,31 +185,36 @@ func loadByID(ctx context.Context, qs *q.Queries, id string) (Issuer, bool, erro
 // members of the API, with the version, and no secret in it (ca_bundle_ref is a reference). The key
 // summary and the mapping count are not part of the record.
 type record struct {
-	ID                       string           `json:"id"`
-	Name                     string           `json:"name"`
-	Kind                     string           `json:"kind"`
-	Issuer                   string           `json:"issuer"`
-	Description              string           `json:"description"`
-	Enabled                  bool             `json:"enabled"`
-	DiscoveryURL             *string          `json:"discoveryUrl"`
-	JWKSURI                  *string          `json:"jwksUri"`
-	AllowedAudiences         []string         `json:"allowedAudiences"`
-	ExclusiveAudience        bool             `json:"exclusiveAudience"`
-	AllowedAlgorithms        []string         `json:"allowedAlgorithms"`
-	AllowedTyp               []string         `json:"allowedTyp"`
-	AllowMissingTyp          bool             `json:"allowMissingTyp"`
-	ClockSkewSeconds         int              `json:"clockSkewSeconds"`
-	RequiredClaims           []string         `json:"requiredClaims"`
-	PublicIssuer             bool             `json:"publicIssuer"`
-	PinClaims                []string         `json:"pinClaims"`
-	SingleUseSubjectTokens   bool             `json:"singleUseSubjectTokens"`
-	MaxTTLSeconds            *int64           `json:"maxTtlSeconds"`
-	CABundleRef              *string          `json:"caBundleRef"`
-	UseOutboundProxy         bool             `json:"useOutboundProxy"`
-	JobTokenFallback         JobTokenFallback `json:"jobTokenFallback"`
-	Source                   string           `json:"source"`
-	RemovedFromConfiguration bool             `json:"removedFromConfiguration"`
-	Version                  int64            `json:"version"`
+	ID                       string          `json:"id"`
+	Name                     string          `json:"name"`
+	Kind                     string          `json:"kind"`
+	Issuer                   string          `json:"issuer"`
+	Description              string          `json:"description"`
+	Enabled                  bool            `json:"enabled"`
+	DiscoveryURL             *string         `json:"discoveryUrl"`
+	JWKSURI                  *string         `json:"jwksUri"`
+	AllowedAudiences         []string        `json:"allowedAudiences"`
+	ExclusiveAudience        bool            `json:"exclusiveAudience"`
+	AllowedAlgorithms        []string        `json:"allowedAlgorithms"`
+	AllowedTyp               []string        `json:"allowedTyp"`
+	AllowMissingTyp          bool            `json:"allowMissingTyp"`
+	ClockSkewSeconds         int             `json:"clockSkewSeconds"`
+	RequiredClaims           []string        `json:"requiredClaims"`
+	PublicIssuer             bool            `json:"publicIssuer"`
+	PinClaims                []string        `json:"pinClaims"`
+	SingleUseSubjectTokens   bool            `json:"singleUseSubjectTokens"`
+	MaxTTLSeconds            *int64          `json:"maxTtlSeconds"`
+	CABundleRef              *string         `json:"caBundleRef"`
+	UseOutboundProxy         bool            `json:"useOutboundProxy"`
+	Recipe                   string          `json:"recipe,omitempty"`
+	ProtectionClaim          claims.ClaimRef `json:"protectionClaim"`
+	RepositoryClaim          claims.ClaimRef `json:"repositoryClaim"`
+	RefClaim                 claims.ClaimRef `json:"refClaim"`
+	EnvironmentClaim         claims.ClaimRef `json:"environmentClaim"`
+	ToleratedAudiences       []string        `json:"toleratedAudiences"`
+	Source                   string          `json:"source"`
+	RemovedFromConfiguration bool            `json:"removedFromConfiguration"`
+	Version                  int64           `json:"version"`
 }
 
 func recordOf(is Issuer) *record {
@@ -193,7 +225,8 @@ func recordOf(is Issuer) *record {
 		AllowMissingTyp: is.AllowMissingTyp, ClockSkewSeconds: is.ClockSkewSeconds, RequiredClaims: is.RequiredClaims,
 		PublicIssuer: is.PublicIssuer, PinClaims: is.PinClaims, SingleUseSubjectTokens: is.SingleUseSubjectTokens,
 		MaxTTLSeconds: is.MaxTTLSeconds, CABundleRef: is.CABundleRef, UseOutboundProxy: is.UseOutboundProxy,
-		JobTokenFallback: is.JobTokenFallback, Source: is.Source, RemovedFromConfiguration: is.RemovedFromConfiguration,
+		Recipe: is.Recipe, ProtectionClaim: is.ProtectionClaim, RepositoryClaim: is.RepositoryClaim, RefClaim: is.RefClaim,
+		EnvironmentClaim: is.EnvironmentClaim, ToleratedAudiences: orNone(is.ToleratedAudiences), Source: is.Source, RemovedFromConfiguration: is.RemovedFromConfiguration,
 		Version: is.Version,
 	}
 }

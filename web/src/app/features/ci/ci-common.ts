@@ -16,13 +16,13 @@ export function ciWarningText(w: CiWarning): string {
     case 'shared_ownership':
       return $localize`:@@ci.warning.shared-ownership:A grant that writes has the ownership None: every project the mapping matches can publish versions of the names it claims.`;
     case 'sub_pattern':
-      return $localize`:@@ci.warning.sub-pattern:A glob or a regular expression on the claim sub: a project can change the parts of sub. Test the separate claims instead (project_id, ref_type, ref).`;
+      return $localize`:@@ci.warning.sub-pattern-any:A glob or a regular expression on the claim sub: a repository can change the parts of sub. Test the separate claims instead (the repository ID, the ref type, the ref).`;
     case 'mutable_user_claim':
-      return $localize`:@@ci.warning.mutable-user-claim:A condition on ${names}:claim:: users of GitLab can change it.`;
+      return $localize`:@@ci.warning.mutable-claim:A condition on ${names}:claim:: users of the CI system can change it.`;
     case 'unguarded_template_claim':
       return $localize`:@@ci.warning.unguarded-claim:The template uses the claim ${names}:claim:, which the issuer does not require and no top-level present condition guards; a token without it fails the exchange.`;
-    case 'write_without_pipeline_source':
-      return $localize`:@@ci.warning.no-pipeline-source:The mapping writes without a condition on pipeline_source. Allow push, web and schedule; merge requests, external pull requests and triggers should not write.`;
+    case 'write_without_event_condition':
+      return $localize`:@@ci.warning.no-event:The mapping writes without a condition on ${names}:claim:. Allow the events that may write, such as a push or a schedule; a merge or pull request should not write.`;
     case 'unprotected_refs_allowed':
       return $localize`:@@ci.warning.unprotected-refs:The mapping may write from unprotected refs: anyone who can push a branch that matches the condition gets its grants.`;
     case 'cross_project_read_only':
@@ -93,6 +93,45 @@ export function ciKeyErrorFacts(line: string): CiKeyErrorFacts {
   const status = value('status');
   const reason = status ? reasonPhrase(Number(status)) : '';
   return { code, status: status && reason ? `${status} ${reason}` : status, host: value('host') };
+}
+
+/**
+ * The note of R-CI-032 at a mapping that writes on an issuer whose CI system confirms no protection (the owner's D3 and D4): the
+ * mapping list, the CI view and the editor show it where the write is decided.
+ */
+export function unconfirmedNoteText(note: string): string {
+  return note === 'identity'
+    ? $localize`:@@ci.note.unconfirmed-identity:The CI system names no repository or branch: every pipeline that may use this identity can publish.`
+    : $localize`:@@ci.note.unconfirmed-branch:The CI system does not confirm that this branch is protected: everyone who can push to it can publish.`;
+}
+
+@Component({
+  selector: 'quader-ci-unconfirmed-note',
+  template: `
+    <p class="note" role="note" data-testid="ci-unconfirmed-note">
+      <span class="material-icons inline" aria-hidden="true">info</span>
+      <span>{{ text() }}</span>
+    </p>
+  `,
+  styles: `
+    /* The icon stands on the middle of the note's first line (R-UI-175), the sentence wraps beside it. */
+    .note {
+      display: flex;
+      align-items: flex-start;
+      margin-block: var(--quader-space-2);
+      color: var(--quader-text-muted);
+    }
+    .material-icons {
+      flex: none;
+      color: var(--quader-status-info, var(--quader-text-muted));
+    }
+  `,
+})
+export class UnconfirmedNote {
+  readonly note = input.required<string>();
+  protected text(): string {
+    return unconfirmedNoteText(this.note());
+  }
 }
 
 /** The warnings a save or a dry run returned (R-CI-010, R-CI-011, R-CI-019): each with an icon, its sentence and the member it concerns. */

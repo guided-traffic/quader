@@ -157,7 +157,7 @@ export function issuedReceiptEntry(over: Partial<SignatureEntry> = {}): Signatur
     attestation: {
       receivedAt: '2026-11-21T08:42:00Z',
       issuedAt: '2026-11-21T08:42:06Z',
-      origin: { kind: 'uploaded', principalKind: 'ci', principalName: 'portal-release', ci: { projectPath: 'platform/portal', ref: 'main', pipelineId: '88231', refProtected: true } },
+      origin: { kind: 'uploaded', principalKind: 'ci', principalName: 'portal-release', ci: { repositoryPath: 'platform/portal', ref: 'main', runId: '88231', refProtected: true } },
       signatures: [{ role: 'provenance', scheme: 'sigstore-bundle', integrity: 'valid', identity: 'https://gitlab.example.com/platform/portal//.gitlab-ci.yml@refs/heads/main' }],
       signaturesOmitted: 0,
       malware: { state: 'clean', database: 'main-62.daily-27450.bytecode-339', databaseBuiltAt: '2026-11-21T06:10:00Z', scannedAt: '2026-11-21T08:42:04Z', released: false },

@@ -1,0 +1,222 @@
+package claims
+
+import (
+	"slices"
+	"strings"
+)
+
+// ClaimRef names the value a role reads: one member is a top-level claim, more members a path through nested
+// objects (Kubernetes' `kubernetes.io` → `namespace`). Members are never split at dots: a claim name may hold one
+// (CircleCI's `oidc.circleci.com/org-id`).
+type ClaimRef []string
+
+// IsZero reports whether the reference names nothing: the token of the profile carries no such role.
+func (r ClaimRef) IsZero() bool { return len(r) == 0 }
+
+// Top is the top-level claim the reference reads, "" for none.
+func (r ClaimRef) Top() string {
+	if len(r) == 0 {
+		return ""
+	}
+	return r[0]
+}
+
+// String is the reference for a reader: the members joined with dots (display only, never parsed back).
+func (r ClaimRef) String() string { return strings.Join(r, ".") }
+
+// Value is the first normalised value the reference addresses in a claim set, "" and false when it is absent
+// (R-CI-010 "Value normalization").
+func (r ClaimRef) Value(c Claims) (string, bool) {
+	if len(r) == 0 {
+		return "", false
+	}
+	vals, ok := c.Normalized(r[0], r[1:])
+	if !ok || len(vals) == 0 {
+		return "", false
+	}
+	return vals[0], true
+}
+
+// Roles map the claims of one CI system to the things Quader itself reads of a job (R-CI-031): who the tenant is,
+// which repository and ref the code comes from, whether the system confirms the ref's protection, the run, the
+// job, the actor and the event. A mapping condition never reads a role: it names the claims the provider
+// documents. A zero reference is a role the system's token does not carry.
+type Roles struct {
+	TenantID       ClaimRef `json:"tenantId,omitempty"`
+	RepositoryID   ClaimRef `json:"repositoryId,omitempty"`
+	RepositoryPath ClaimRef `json:"repositoryPath,omitempty"`
+	Ref            ClaimRef `json:"ref,omitempty"`
+	RefType        ClaimRef `json:"refType,omitempty"`
+	// Protection is the claim that is the string or boolean true when the CI system confirms the ref is protected
+	// (R-CI-011); zero where the system asserts no protection (R-CI-032).
+	Protection  ClaimRef `json:"protection,omitempty"`
+	Environment ClaimRef `json:"environment,omitempty"`
+	RunID       ClaimRef `json:"runId,omitempty"`
+	JobID       ClaimRef `json:"jobId,omitempty"`
+	ActorID     ClaimRef `json:"actorId,omitempty"`
+	ActorLogin  ClaimRef `json:"actorLogin,omitempty"`
+	Event       ClaimRef `json:"event,omitempty"`
+	Workflow    ClaimRef `json:"workflow,omitempty"`
+	SHA         ClaimRef `json:"sha,omitempty"`
+	// Identity are the claims that name the job's identity where the token names no repository and no branch
+	// (Azure DevOps via Entra, Kubernetes service accounts): a write mapping pins each of them with equals
+	// (R-CI-032, the owner's D4).
+	Identity []ClaimRef `json:"identity,omitempty"`
+	// Fork are the top-level claims that name a project; two that differ mark a cross-project token (R-CI-012).
+	// Empty where the system has no such claim.
+	Fork []string `json:"fork,omitempty"`
+	// Mutable are claims a user of the CI system can change; a condition on one is warned (R-CI-010).
+	Mutable []string `json:"mutable,omitempty"`
+	// Extra are further top-level claims the issuance record keeps beside the roles' (R-CI-020).
+	Extra []string `json:"extra,omitempty"`
+}
+
+// Identity is the normalised identity of one verified job (R-CI-031): the roles' values, computed once per
+// exchange. Quader's own uses read it (the issuance record, the package owner, a signature's origin, the CI view);
+// conditions never do.
+type Identity struct {
+	TenantID       string
+	RepositoryID   string
+	RepositoryPath string
+	Ref            string
+	RefType        string
+	// RefProtected is "true" or "false" as the protection claim says, "" where the profile has none or the token
+	// does not carry it.
+	RefProtected string
+	Environment  string
+	RunID        string
+	JobID        string
+	ActorID      string
+	ActorLogin   string
+	Event        string
+	Workflow     string
+	SHA          string
+}
+
+// Of computes the normalised identity of a claim set.
+func (r Roles) Of(c Claims) Identity {
+	v := func(ref ClaimRef) string { s, _ := ref.Value(c); return s }
+	id := Identity{
+		TenantID: v(r.TenantID), RepositoryID: v(r.RepositoryID), RepositoryPath: v(r.RepositoryPath), Ref: v(r.Ref),
+		RefType: v(r.RefType), Environment: v(r.Environment), RunID: v(r.RunID), JobID: v(r.JobID), ActorID: v(r.ActorID),
+		ActorLogin: v(r.ActorLogin), Event: v(r.Event), Workflow: v(r.Workflow), SHA: v(r.SHA),
+	}
+	if p := v(r.Protection); p == "true" || p == "false" {
+		id.RefProtected = p
+	}
+	return id
+}
+
+// CrossProject classifies a token before mapping evaluation (R-CI-012): true when two of the profile's fork claims
+// are both present and differ. A present fork claim that is not one scalar cannot be compared and classifies the
+// token as cross-project: the default of a cross-project token is deny, so the odd shape fails closed. A profile
+// without fork claims never classifies a token as cross-project.
+func (r Roles) CrossProject(c Claims) bool {
+	var seen []string
+	for _, name := range r.Fork {
+		v, ok := c.lookup(name, nil)
+		if !ok {
+			continue
+		}
+		s, isScalar := scalar(v)
+		if !isScalar {
+			return true
+		}
+		seen = append(seen, s)
+	}
+	for _, s := range seen[min(1, len(seen)):] {
+		if s != seen[0] {
+			return true
+		}
+	}
+	return false
+}
+
+// standardClaims are kept by every issuance record (R-CI-020).
+func standardClaims() []string { return []string{"iss", "aud", "exp", "iat", "nbf", "jti", "sub"} }
+
+// SnapshotNames are the top-level claims the issuance record keeps (R-CI-020): the registered claims, every role's
+// claim, the fork claims and the profile's extra list. A claim outside it is dropped, so the record cannot grow
+// without bound from a hostile token.
+func (r Roles) SnapshotNames() []string {
+	out := standardClaims()
+	add := func(name string) {
+		if name != "" && !slices.Contains(out, name) {
+			out = append(out, name)
+		}
+	}
+	for _, ref := range []ClaimRef{
+		r.TenantID, r.RepositoryID, r.RepositoryPath, r.Ref, r.RefType, r.Protection, r.Environment,
+		r.RunID, r.JobID, r.ActorID, r.ActorLogin, r.Event, r.Workflow, r.SHA,
+	} {
+		add(ref.Top())
+	}
+	for _, ref := range r.Identity {
+		add(ref.Top())
+	}
+	for _, name := range r.Fork {
+		add(name)
+	}
+	for _, name := range r.Extra {
+		add(name)
+	}
+	return out
+}
+
+// Snapshot returns the claim snapshot an issuance record stores (R-CI-020): the claims of SnapshotNames, each value
+// as the token carried it.
+func (r Roles) Snapshot(c Claims) map[string]any {
+	names := r.SnapshotNames()
+	out := make(map[string]any, len(names))
+	for _, name := range names {
+		if v, ok := c[name]; ok {
+			out[name] = v
+		}
+	}
+	return out
+}
+
+// UnconfirmedCase is the case of R-CI-032 an issuer is in for its writes.
+type UnconfirmedCase string
+
+// The cases of R-CI-032.
+const (
+	// Confirmed: the profile names a protection claim, so R-CI-011's unprotected_write applies.
+	Confirmed UnconfirmedCase = ""
+	// UnconfirmedBranch: the token names a repository and a branch but no protection (D3).
+	UnconfirmedBranch UnconfirmedCase = "branch"
+	// UnconfirmedIdentity: the token names no repository or branch, only an identity (D4).
+	UnconfirmedIdentity UnconfirmedCase = "identity"
+	// UnconfirmedUnnamed: the issuer names neither a repository and a ref nor an identity, so no write can be pinned.
+	UnconfirmedUnnamed UnconfirmedCase = "unnamed"
+)
+
+// Unconfirmed is the case of R-CI-032 the roles put an issuer in.
+func (r Roles) Unconfirmed() UnconfirmedCase {
+	switch {
+	case !r.Protection.IsZero():
+		return Confirmed
+	case !r.RepositoryID.IsZero() && !r.Ref.IsZero():
+		return UnconfirmedBranch
+	case len(r.Identity) > 0:
+		return UnconfirmedIdentity
+	}
+	return UnconfirmedUnnamed
+}
+
+// WritePins are the references a write mapping pins with equals on an issuer without a protection claim (R-CI-032):
+// the repository, the ref and the environment where the profile names one (D3), or the identity (D4); nil for the
+// confirmed and the unnamed case.
+func (r Roles) WritePins() []ClaimRef {
+	switch r.Unconfirmed() {
+	case UnconfirmedBranch:
+		out := []ClaimRef{r.RepositoryID, r.Ref}
+		if !r.Environment.IsZero() {
+			out = append(out, r.Environment)
+		}
+		return out
+	case UnconfirmedIdentity:
+		return slices.Clone(r.Identity)
+	}
+	return nil
+}

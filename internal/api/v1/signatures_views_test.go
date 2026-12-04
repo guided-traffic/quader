@@ -115,7 +115,7 @@ func TestR_SIG_034_VersionSignatures(t *testing.T) {
 		other := [32]byte{0xcc}
 		st.origins[71] = signatures.StoredOrigin{
 			PrincipalKind: "ci", PrincipalName: "web-release", UploadedAt: sigT0(),
-			CI: json.RawMessage(`{"issuer":"gitlab","project_path":"web/ui","pipeline_id":8812,"ref":"main","ref_protected":"true","user_email":"x@example.com"}`),
+			CI: json.RawMessage(`{"issuer":"gitlab","repository_path":"web/ui","run_id":8812,"ref":"main","ref_protected":"true","user_email":"x@example.com"}`),
 		}
 		lookup := func(_ context.Context, repo qname.Repo, path string) (items.Item, bool, error) {
 			if repo.Key == "npmjs" {
@@ -134,7 +134,7 @@ func TestR_SIG_034_VersionSignatures(t *testing.T) {
 			t.Fatalf("%+v", out.Repositories[1])
 		}
 		o := out.Repositories[0].Origin
-		if o == nil || o.Kind != "uploaded" || *o.PrincipalKind != "ci" || o.Ci == nil || *o.Ci.ProjectPath != "web/ui" || *o.Ci.PipelineId != "8812" ||
+		if o == nil || o.Kind != "uploaded" || *o.PrincipalKind != "ci" || o.Ci == nil || *o.Ci.RepositoryPath != "web/ui" || *o.Ci.RunId != "8812" ||
 			o.Ci.RefProtected == nil || !*o.Ci.RefProtected {
 			t.Fatalf("%+v %+v", o, o.Ci)
 		}

@@ -204,6 +204,9 @@ type Settings struct {
 	AllowMissingTyp   bool
 	ClockSkew         time.Duration
 	RequiredClaims    []string
+	// ToleratedAudiences are globs of R-CI-010's syntax: an element of aud that matches one may stand beside an
+	// allowed audience without making the token non-exclusive, and never satisfies the check alone (R-CI-031).
+	ToleratedAudiences []string
 }
 
 // Verified is a token that passed every step. Claims are the verified claims, for the claim engine
@@ -332,7 +335,7 @@ func (u Unverified) checkSignature(ctx context.Context, keys KeySource) error {
 }
 
 // checkAudience is step 7 (RFC 8725 §3.9): aud is a string or a non-empty array of strings; one
-// element must be allowed, and with ExclusiveAudience every element.
+// element must be allowed, and with ExclusiveAudience every other element allowed or tolerated (R-CI-031).
 func checkAudience(v any, s Settings) error {
 	var aud []string
 	switch t := v.(type) {
@@ -362,9 +365,17 @@ func checkAudience(v any, s Settings) error {
 	if !some {
 		return fail(reason.AudienceInvalid, "no element of the token's aud is one of the issuer's allowed_audiences")
 	}
+	tolerated := func(a string) bool {
+		for _, g := range s.ToleratedAudiences {
+			if claims.GlobMatch(g, a, false) {
+				return true
+			}
+		}
+		return false
+	}
 	if s.ExclusiveAudience {
 		for _, a := range aud {
-			if !allowed(a) {
+			if !allowed(a) && !tolerated(a) {
 				return fail(reason.AudienceNotExclusive, "the token's aud also names a recipient that is not one of the issuer's allowed_audiences")
 			}
 		}

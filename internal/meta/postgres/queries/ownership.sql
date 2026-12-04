@@ -22,7 +22,7 @@ SELECT state FROM package_ownership
 -- name: OwnershipOwners :many
 SELECT o.id::text AS id, o.owner_kind, COALESCE(o.principal_id::text, '')::text AS principal_id,
        COALESCE(p.kind, '')::text AS principal_kind, COALESCE(p.name, '')::text AS principal_name,
-       COALESCE(o.ci_issuer_id::text, '')::text AS ci_issuer_id, COALESCE(o.ci_project_id, '')::text AS ci_project_id,
+       COALESCE(o.ci_issuer_id::text, '')::text AS ci_issuer_id, COALESCE(o.ci_repository_id, '')::text AS ci_repository_id,
        COALESCE(ci.name, '')::text AS ci_issuer_name,
        o.display, o.reason, (extract(epoch FROM o.added_at) * 1000000)::bigint AS added_us,
        COALESCE(ab.kind, '')::text AS added_by_kind, COALESCE(ab.name, '')::text AS added_by_name

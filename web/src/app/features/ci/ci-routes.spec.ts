@@ -49,8 +49,8 @@ describe('The routes of the CI area (R-UI-035, R-UI-036)', () => {
     });
 
     it('R-UI-035 the list, the new issuer, the issuances and the issuer open', async () => {
-      expect(text(await open(h, '/'))).toContain('A CI issuer is a GitLab instance');
-      expect(text(await open(h, '/new'))).toContain('New CI issuer');
+      expect(text(await open(h, '/'))).toContain('A CI issuer is a CI system');
+      expect(text(await open(h, '/new'))).toContain('New GitLab issuer');
       expect(text(await open(h, '/issuances'))).toContain('Every token a job received');
       const detail = await open(h, '/gitlab-com');
       expect(text(detail)).toContain('team-a-release');

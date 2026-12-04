@@ -535,9 +535,9 @@ uploaded, for an upload from CI the verified claims of the pipeline, and shows i
   );
   ```
 
-  `ci` holds the issuer's name and the allowlisted claims of the issuance record ([ci-federation.md](ci-federation.md) R-CI-020):
-  `project_path`, `project_id`, `namespace_path`, `pipeline_id`, `job_id`, `ref`, `ref_type`, `ref_protected`, `pipeline_source`,
-  `environment`, `sha`, `user_login`; never `user_email`. A remote's fill writes no row: its origin is the remote's upstream and the
+  `ci` holds the issuer's name and kind and the normalised identity of the issuance record ([ci-federation.md](ci-federation.md)
+  R-CI-020, R-CI-031): `repository_path`, `repository_id`, `tenant_id`, `run_id`, `job_id`, `ref`, `ref_type`, `ref_protected`,
+  `event`, `environment`, `sha`, `actor_login`, `workflow`; never an e-mail address. A remote's fill writes no row: its origin is the remote's upstream and the
   fill's time, which the screens read from the item (R-SIG-035).
 - Every file a client sent records it; a file Quader derives from the upload (NuGet's generated `.nuspec`) records none
   ([Q-SIG-52](#q-sig-52--the-origin-is-recorded-at-every-file-a-client-sent)).
@@ -2284,8 +2284,8 @@ with its database, the vulnerability scan's state". Each fact is weighed by whet
     "origin": {
       "kind": "upload",
       "principal": {"kind": "ci_mapping", "name": "gitlab-platform"},
-      "ci": {"issuer": "gitlab", "project_path": "platform/ui", "pipeline_id": "48211", "job_id": "991204",
-             "ref": "main", "ref_type": "branch", "ref_protected": true, "pipeline_source": "push", "sha": "3e9d…"}
+      "ci": {"issuer": "gitlab", "kind": "gitlab", "repository_path": "platform/ui", "run_id": "48211", "job_id": "991204",
+             "ref": "main", "ref_type": "branch", "ref_protected": true, "event": "push", "sha": "3e9d…"}
     },
     "signatures": [
       {"role": "provenance", "scheme": "sigstore-bundle", "integrity": "valid",

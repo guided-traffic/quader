@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -644,11 +645,37 @@ func (n Node) topLeaves() []Node {
 	return out
 }
 
-// RequiresProtectedRef reports whether the top-level `all` (or the root leaf) contains
-// `{"claim": "ref_protected", "equals": true}` (R-CI-011).
-func (n Node) RequiresProtectedRef() bool {
+// reads reports whether a leaf reads exactly the value a reference names: the claim (Claim, or a Path of one
+// member) for a one-member reference, the whole path for a longer one.
+func (n Node) reads(ref ClaimRef) bool {
+	switch {
+	case len(ref) == 0:
+		return false
+	case n.Claim != "" && len(n.Path) == 0:
+		return len(ref) == 1 && n.Claim == ref[0]
+	case n.Claim == "":
+		return slices.Equal(n.Path, ref)
+	}
+	return false
+}
+
+// PinsEquals reports whether the top level of the condition has a leaf with `equals` on exactly the referenced
+// value (R-CI-032): the root leaf, or a child leaf of a root `all`. `in` does not count: the rule pins one
+// repository, one branch, one identity.
+func (n Node) PinsEquals(ref ClaimRef) bool {
 	for _, leaf := range n.topLeaves() {
-		if name, top := leaf.topClaim(); !top || name != "ref_protected" || leaf.Equals == nil {
+		if leaf.Equals != nil && leaf.reads(ref) {
+			return true
+		}
+	}
+	return false
+}
+
+// RequiresTrue reports whether the top-level `all` (or the root leaf) contains `{"claim": <ref>, "equals": true}`:
+// the protected-ref rule of R-CI-011 on the issuer's protection claim.
+func (n Node) RequiresTrue(ref ClaimRef) bool {
+	for _, leaf := range n.topLeaves() {
+		if leaf.Equals == nil || !leaf.reads(ref) {
 			continue
 		}
 		if v, ok := literalValue(leaf.Equals); ok && v == "true" {
@@ -658,12 +685,12 @@ func (n Node) RequiresProtectedRef() bool {
 	return false
 }
 
-// TestsPipelineSource reports whether the condition has a leaf on pipeline_source anywhere
-// (R-CI-011 warning).
-func (n Node) TestsPipelineSource() bool {
+// TestsClaim reports whether the condition has a leaf on the top-level claim anywhere (the event warning of
+// R-CI-011).
+func (n Node) TestsClaim(name string) bool {
 	found := false
 	walkLeaves(n, "", func(leaf Node, _ string) {
-		if leaf.claimName() == "pipeline_source" {
+		if name != "" && leaf.claimName() == name {
 			found = true
 		}
 	})

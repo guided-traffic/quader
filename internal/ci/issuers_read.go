@@ -102,7 +102,10 @@ func (s *Service) Choices(ctx context.Context) ([]IssuerChoice, error) {
 	}
 	out := make([]IssuerChoice, 0, len(set.list))
 	for _, is := range set.list {
-		out = append(out, IssuerChoice{Name: is.Name, Kind: is.Kind, Issuer: is.Issuer, PublicIssuer: is.PublicIssuer})
+		out = append(out, IssuerChoice{
+			Name: is.Name, Kind: is.Kind, Issuer: is.Issuer, PublicIssuer: is.PublicIssuer, Recipe: is.Recipe, PinClaims: is.PinClaims,
+			ProtectionClaim: is.ProtectionClaim, RepositoryClaim: is.RepositoryClaim, RefClaim: is.RefClaim, EnvironmentClaim: is.EnvironmentClaim,
+		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out, nil

@@ -9,6 +9,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/guided-traffic/quader/internal/ci/claims"
+	"github.com/guided-traffic/quader/internal/ci/profile"
 	"github.com/guided-traffic/quader/internal/ci/reason"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -23,20 +25,24 @@ var issuerNamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{1,63}$`)
 // maxDescription bounds the free text of an issuer.
 const maxDescription = 1024
 
-// gitlabPinClaims are the immutable ID claims a gitlab issuer may pin on, and its default (R-CI-001):
-// a path or name claim in pin_claims would satisfy the pinning rule with the claims that rule exists to
-// exclude.
-func gitlabPinClaims() []string {
-	return []string{"project_id", "namespace_id", "job_project_id", "job_namespace_id"}
-}
+// genericMinimumClaims are the claims every generic issuer requires (R-CI-026).
+func genericMinimumClaims() []string { return []string{"iss", "aud", "exp", "sub"} }
 
-// gitlabRequiredClaims is the preset of required_claims of a gitlab issuer (R-CI-006): the claims the
-// table marks as required in the preset.
-func gitlabRequiredClaims() []string {
-	return []string{
-		"iss", "aud", "exp", "iat", "jti", "sub", "project_id", "namespace_id", "project_path", "namespace_path",
-		"ref", "ref_type", "ref_protected", "pipeline_source", "pipeline_id", "job_id", "user_id", "user_login",
+// maxClaimRef bounds a role claim of a generic issuer: the members of a path and the length of one member, as the
+// condition grammar bounds a leaf's path (R-CI-010).
+const maxClaimRef = 16
+
+// presetOf is the profile whose values fill what an input leaves out (R-CI-031): the named kind's, the recipe's of a
+// generic issuer, or the bare generic profile.
+func presetOf(kind, recipe string) profile.Profile {
+	if kind != KindGeneric {
+		p, _ := profile.ByID(kind)
+		return p
 	}
+	if p, ok := profile.ByID(recipe); ok && p.Kind == KindGeneric {
+		return p
+	}
+	return profile.Generic()
 }
 
 // issuerLimits are the installation facts the defaults and bounds of an issuer come from.
@@ -50,18 +56,9 @@ type issuerLimits struct {
 }
 
 // publicByConstruction reports whether an issuer URL is public by construction: anyone can obtain a
-// token from it, so public_issuer false is refused (R-CI-001).
-func publicByConstruction(issuer string) bool {
-	u, err := url.Parse(issuer)
-	if err != nil {
-		return false
-	}
-	switch strings.ToLower(u.Hostname()) {
-	case "gitlab.com", "token.actions.githubusercontent.com":
-		return true
-	}
-	return false
-}
+// token from it, so public_issuer false is refused (R-CI-001). The profiles name these hosts (gitlab.com,
+// github.com, codeberg.org, Buildkite's shared issuer).
+func publicByConstruction(issuer string) bool { return profile.PublicByConstruction(issuer) }
 
 // defaultAudiences are the audiences of an issuer created without any (R-CI-001): the base URL and
 // npm: followed by its host name as new URL(...).hostname yields it, without the port.
@@ -81,8 +78,7 @@ func field(pointer, code, detail string) errs.FieldError {
 // them; any other field error answers validation_failed with errors[].
 func managementCodes() []string {
 	return []string{
-		string(reason.PinClaimNotImmutable), string(reason.PublicIssuerRequired), string(reason.KindNotAvailable),
-		string(reason.JobTokenFallbackNotAvailable),
+		string(reason.PinClaimNotImmutable), string(reason.PublicIssuerRequired),
 	}
 }
 
@@ -108,9 +104,9 @@ func validationError(fields []errs.FieldError) error {
 }
 
 // buildIssuer applies the defaults of R-CI-001 to an input and checks every rule of R-CI-001 and
-// R-CI-002 that needs no database: the name, the closed kind, the https URLs, the algorithms, the
-// bounds, the pin claims, the public issuers and the P2 fallback. A nil optional member takes its
-// default, so a PUT is a full replacement. The result has no ID, version or source.
+// R-CI-002 that needs no database: the name, the closed kind and its recipe, the https URLs, the algorithms, the
+// bounds, the pin claims, the public issuers and the role claims of a generic issuer (R-CI-031). A nil optional member
+// takes its default from the kind's profile, so a PUT is a full replacement. The result has no ID, version or source.
 func buildIssuer(in IssuerInput, lim issuerLimits) (Issuer, []errs.FieldError) {
 	var fe []errs.FieldError
 	is := Issuer{Name: in.Name, Kind: in.Kind, Issuer: in.Issuer, Description: in.Description}
@@ -118,13 +114,7 @@ func buildIssuer(in IssuerInput, lim issuerLimits) (Issuer, []errs.FieldError) {
 	if !issuerNamePattern.MatchString(in.Name) {
 		fe = append(fe, field("/name", "invalid_name", "The name matches ^[a-z0-9][a-z0-9._-]{1,63}$."))
 	}
-	switch in.Kind {
-	case KindGitLab:
-	case KindGitHub, KindGeneric:
-		fe = append(fe, field("/kind", string(reason.KindNotAvailable), "The kinds github and generic are not available in this release."))
-	default:
-		fe = append(fe, field("/kind", "invalid_kind", "The kind is one of the literals gitlab, github and generic."))
-	}
+	fe = append(fe, buildProfile(in, &is)...)
 	if err := checkIssuerURL(in.Issuer); err != "" {
 		fe = append(fe, field("/issuer", "invalid_issuer", err))
 	}
@@ -145,7 +135,7 @@ func buildIssuer(in IssuerInput, lim issuerLimits) (Issuer, []errs.FieldError) {
 	}
 
 	fe = append(fe, buildPolicy(in, lim, &is)...)
-	is.SingleUseSubjectTokens = pick(in.SingleUseSubjectTokens, false)
+	is.SingleUseSubjectTokens = pick(in.SingleUseSubjectTokens, presetOf(is.Kind, is.Recipe).SingleUse)
 
 	if in.MaxTTLSeconds != nil {
 		v := *in.MaxTTLSeconds
@@ -164,12 +154,70 @@ func buildIssuer(in IssuerInput, lim issuerLimits) (Issuer, []errs.FieldError) {
 		is.CABundleRef = &ref
 	}
 	is.UseOutboundProxy = pick(in.UseOutboundProxy, false)
-	if in.JobTokenFallback != nil && in.JobTokenFallback.Enabled {
-		fe = append(fe, field("/jobTokenFallback/enabled", string(reason.JobTokenFallbackNotAvailable),
-			"The CI_JOB_TOKEN fallback is not built in this release."))
-	}
 	is.Enabled = pick(in.Enabled, true)
 	return is, fe
+}
+
+// buildProfile checks the kind and the recipe and fills the role claims and the tolerated audiences (R-CI-031): a
+// named kind takes neither a recipe nor role claims, its profile fixes them; a generic issuer takes a known recipe or
+// none, and a role claim left out is the recipe's.
+func buildProfile(in IssuerInput, is *Issuer) []errs.FieldError {
+	var fe []errs.FieldError
+	refs := []struct {
+		ptr string
+		in  claims.ClaimRef
+		out *claims.ClaimRef
+		def func(claims.Roles) claims.ClaimRef
+	}{
+		{"/protectionClaim", in.ProtectionClaim, &is.ProtectionClaim, func(r claims.Roles) claims.ClaimRef { return r.Protection }},
+		{"/repositoryClaim", in.RepositoryClaim, &is.RepositoryClaim, func(r claims.Roles) claims.ClaimRef { return r.RepositoryID }},
+		{"/refClaim", in.RefClaim, &is.RefClaim, func(r claims.Roles) claims.ClaimRef { return r.Ref }},
+		{"/environmentClaim", in.EnvironmentClaim, &is.EnvironmentClaim, func(r claims.Roles) claims.ClaimRef { return r.Environment }},
+	}
+	switch in.Kind {
+	case KindGitLab, KindGitHub, KindBitbucket:
+		if in.Recipe != "" {
+			fe = append(fe, field("/recipe", "invalid_recipe", "Only a generic issuer takes a recipe; a named kind is its own profile."))
+		}
+		for _, r := range refs {
+			if r.in != nil {
+				fe = append(fe, field(r.ptr, "role_claim_fixed", "The profile of the kind fixes this claim; only a generic issuer names it."))
+			}
+		}
+	case KindGeneric:
+		if in.Recipe != "" && !slices.Contains(profile.Recipes(), in.Recipe) {
+			fe = append(fe, field("/recipe", "invalid_recipe", fmt.Sprintf("The recipes are %s.", strings.Join(profile.Recipes(), ", "))))
+		}
+		is.Recipe = in.Recipe
+		preset := presetOf(KindGeneric, in.Recipe).Roles
+		for _, r := range refs {
+			*r.out = r.def(preset)
+			if r.in == nil {
+				continue
+			}
+			*r.out = nil
+			if len(r.in) > 0 {
+				*r.out = slices.Clone(r.in)
+			}
+			if len(r.in) > maxClaimRef || slices.ContainsFunc(r.in, func(m string) bool { return m == "" || utf8.RuneCountInString(m) > 256 }) {
+				fe = append(fe, field(r.ptr, "invalid_claims", "A claim path has 1 to 16 members of 1 to 256 characters."))
+			}
+		}
+	default:
+		fe = append(fe, field("/kind", "invalid_kind", "The kind is one of the literals gitlab, github, bitbucket and generic."))
+	}
+	if in.ToleratedAudiences == nil {
+		is.ToleratedAudiences = slices.Clone(presetOf(in.Kind, in.Recipe).ToleratedAudiences)
+	} else {
+		is.ToleratedAudiences = dedupe(in.ToleratedAudiences)
+		for _, g := range in.ToleratedAudiences {
+			if g == "" || claims.GlobValid(g) != nil {
+				fe = append(fe, field("/toleratedAudiences", "invalid_audiences", fmt.Sprintf("%q is not a glob of the condition syntax.", g)))
+				break
+			}
+		}
+	}
+	return fe
 }
 
 // buildPolicy applies the defaults and rules of the members that decide which tokens are accepted: the
@@ -223,30 +271,51 @@ func buildPolicy(in IssuerInput, lim issuerLimits, is *Issuer) []errs.FieldError
 			fe = append(fe, field("/clockSkewSeconds", "invalid_clock_skew", "The clock skew is 0 to 300 seconds."))
 		}
 	}
+	preset := presetOf(in.Kind, in.Recipe)
 	if in.RequiredClaims == nil {
-		is.RequiredClaims = gitlabRequiredClaims()
+		is.RequiredClaims = slices.Clone(preset.RequiredClaims)
 	} else {
 		is.RequiredClaims = dedupe(in.RequiredClaims)
 		if slices.Contains(in.RequiredClaims, "") {
 			fe = append(fe, field("/requiredClaims", "invalid_claims", "A claim name is not empty."))
 		}
 	}
-	is.PublicIssuer = pick(in.PublicIssuer, true)
+	if in.Kind == KindGeneric {
+		for _, c := range genericMinimumClaims() {
+			if !slices.Contains(is.RequiredClaims, c) {
+				fe = append(fe, field("/requiredClaims", "invalid_claims", "A generic issuer requires at least iss, aud, exp and sub."))
+				break
+			}
+		}
+	}
+	is.PublicIssuer = pick(in.PublicIssuer, preset.PublicIssuer)
 	if !is.PublicIssuer && publicByConstruction(in.Issuer) {
 		fe = append(fe, field("/publicIssuer", string(reason.PublicIssuerRequired),
 			"This issuer URL is public by construction: anyone can obtain a token from it, so it is a public issuer."))
 	}
 	if in.PinClaims == nil {
-		is.PinClaims = gitlabPinClaims()
+		is.PinClaims = slices.Clone(preset.PinClaims)
 	} else {
 		is.PinClaims = dedupe(in.PinClaims)
-		for _, c := range in.PinClaims {
-			if !slices.Contains(gitlabPinClaims(), c) {
+	}
+	switch {
+	case in.Kind != KindGeneric:
+		// A named kind pins on its immutable ID claims only (R-CI-001): a path or name claim would satisfy the pin rule
+		// with the claims that rule exists to exclude.
+		for _, c := range is.PinClaims {
+			if !slices.Contains(preset.PinClaims, c) {
 				fe = append(fe, field("/pinClaims", string(reason.PinClaimNotImmutable),
-					fmt.Sprintf("%q is not an immutable ID claim; pin_claims names %s.", c, strings.Join(gitlabPinClaims(), ", "))))
+					fmt.Sprintf("%q is not an immutable ID claim; pin_claims names %s.", c, strings.Join(preset.PinClaims, ", "))))
 				break
 			}
 		}
+	case is.PublicIssuer && len(is.PinClaims) == 0:
+		fe = append(fe, field("/pinClaims", "invalid_claims", "A public generic issuer names at least one pin claim (R-CI-026)."))
+	case slices.Contains(is.PinClaims, ""):
+		fe = append(fe, field("/pinClaims", "invalid_claims", "A claim name is not empty."))
+	}
+	if is.PinClaims == nil {
+		is.PinClaims = []string{}
 	}
 	return fe
 }

@@ -33,6 +33,7 @@ import {
   serviceAccount,
   blockedAddress,
   certificateSubject,
+  bitbucketIssuer,
   ciIssuer,
   ciProject,
   genericNotes,
@@ -146,6 +147,7 @@ import {
   everySection,
   findingAndAdvisory,
   issuerPublicHelp,
+  issuerSystems,
   issuerStates,
   legalAlone,
   legalBar,
@@ -4804,6 +4806,11 @@ export const screens: readonly Screen[] = [
   { id: 'admin-ci-test', path: `/ui/admin/ci/${ciIssuer}/test`, kinds: ['admin'] },
   { id: 'admin-ci-mapping', path: editorPaths.systemMapping, kinds: ['admin'] },
   { id: 'admin-ci-mapping-new', path: `/ui/admin/ci/${ciIssuer}/mappings/new`, kinds: ['admin'] },
+  // A new issuer of each CI system (R-UI-035, R-CI-031), and a Bitbucket mapping that writes with the note of R-CI-032 in its editor
+  // and in the issuer's list; in German too.
+  { id: 'admin-ci-new-systems', path: '/ui/admin/ci/new', kinds: ['admin'], walk: issuerSystems, de: true },
+  { id: 'admin-ci-mapping-unconfirmed', path: editorPaths.bitbucketMapping, kinds: ['admin'], de: true },
+  { id: 'admin-ci-issuer-unconfirmed', path: `/ui/admin/ci/${bitbucketIssuer}?tab=mappings`, kinds: ['admin'], de: true },
   { id: 'project-ci-test', path: `${P}/ci/test`, kinds: ['power'] },
   {
     id: 'project-ci-mapping',

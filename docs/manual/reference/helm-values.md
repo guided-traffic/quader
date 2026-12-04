@@ -463,7 +463,7 @@ ci:
     retention_after_expiry: 15m     # at least 1m, the margin for a replica clock behind the database's
   issuers:
     - name: gitlab-main             # example: ^[a-z0-9][a-z0-9._-]{1,63}$
-      kind: gitlab                  # the only kind of this release
+      kind: gitlab                  # gitlab, github, bitbucket, or generic with recipe: (ci-federation.md R-CI-031)
       issuer: https://gitlab.example.com   # example: https, exactly the iss of the ID tokens
       public_issuer: false          # example: only trusted people create groups and projects there; default true
       allowed_audiences: ["https://packages.example.com"]   # without it the base URL and npm:<host name>

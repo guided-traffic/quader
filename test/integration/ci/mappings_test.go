@@ -45,8 +45,8 @@ func TestR_CI_009_TheMappingLifecycle(t *testing.T) {
 	if opts, _ := got["options"].(map[string]any); opts["crossProjectSource"] != "deny" || opts["allowUnprotectedRefs"] != false {
 		t.Errorf("options = %v, want the resolved defaults", got["options"])
 	}
-	if kinds := strs(got["subjectKinds"]); len(kinds) != 1 || kinds[0] != "id_token" {
-		t.Errorf("subjectKinds = %v", kinds)
+	if _, has := got["subjectKinds"]; has || got["unconfirmedProtection"] != nil {
+		t.Errorf("subjectKinds %v, unconfirmedProtection %v", got["subjectKinds"], got["unconfirmedProtection"])
 	}
 	inl := got["grants"].(map[string]any)["inline"].([]any)[0].(map[string]any)
 	if inl["ownership"] != "bind_project" {

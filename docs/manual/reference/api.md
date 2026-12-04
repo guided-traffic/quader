@@ -431,12 +431,14 @@ Projects, the container of repositories and the unit of delegated administration
 GitLab CI OIDC federation: trusted CI issuers and their signing keys, identity mappings, the dry run, the issued CI tokens, and the token exchange at `POST /api/v1/auth/oidc/token`.
 
 <details>
-<summary>27 operations</summary>
+<summary>29 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
 | List CI issuers | `GET` `/api/v1/ci/issuers` | `ci:read` |
 | Create a CI issuer | `POST` `/api/v1/ci/issuers` | `ci:write`; a recent sign-in |
+| Test the connection of an unsaved CI issuer | `POST` `/api/v1/ci/issuers:test` | `ci:write` |
+| List the profiles of the CI systems | `GET` `/api/v1/ci/profiles` | Signed in |
 | Read a CI issuer | `GET` `/api/v1/ci/issuers/{name}` | `ci:read` |
 | Replace a CI issuer | `PUT` `/api/v1/ci/issuers/{name}` | `ci:write`; a recent sign-in |
 | Delete a CI issuer | `DELETE` `/api/v1/ci/issuers/{name}` | `ci:write`; a recent sign-in |

@@ -59,6 +59,7 @@ var rightsWidening = map[string]string{
 
 // rightsNotWidening are the other writes of rightsFamilies, each with the reason it hands nobody anything.
 var rightsNotWidening = map[string]string{
+	"testCiIssuer":                                 "fetches an unsaved issuer's keys and stores nothing",
 	"unbindRole":                                   "takes a role",
 	"removeProjectMember":                          "takes a membership",
 	"deleteProject":                                "takes the project",

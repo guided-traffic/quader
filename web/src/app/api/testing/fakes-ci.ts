@@ -16,6 +16,7 @@ import {
   CiLeafResult,
   CiMapping,
   CiMappingInput,
+  CiProfile,
   CiRevokeRequest,
   CiTraceEntry,
   CiWarning,
@@ -64,7 +65,13 @@ export function sampleIssuer(over: Partial<CiIssuer> = {}): CiIssuer {
     maxTtlSeconds: null,
     caBundleRef: null,
     useOutboundProxy: false,
-    jobTokenFallback: { enabled: false },
+    recipe: null,
+    protectionClaim: null,
+    repositoryClaim: null,
+    refClaim: null,
+    environmentClaim: null,
+    toleratedAudiences: [],
+    unconfirmedProtection: null,
     source: 'api',
     removedFromConfiguration: false,
     mappingCount: 0,
@@ -82,7 +89,7 @@ export function sampleMapping(over: Partial<CiMapping> = {}): CiMapping {
     description: 'Protected tags of team-a publish',
     priority: 100,
     enabled: true,
-    subjectKinds: ['id_token'],
+    unconfirmedProtection: null,
     match: {
       all: [
         { claim: 'namespace_id', in: ['4711'] },
@@ -118,21 +125,20 @@ export function sampleIssuance(over: Partial<CiIssuance> = {}): CiIssuance {
     tokenId: '11111111-1111-4111-8111-111111111111',
     issuer: 'gitlab-com',
     mappingNames: ['team-a-release'],
-    subjectKind: 'id_token',
     jti: 'jti-1',
-    projectId: '4242',
-    projectPath: 'team-a/app',
-    namespaceId: '4711',
-    pipelineId: '555',
+    repositoryId: '4242',
+    repositoryPath: 'team-a/app',
+    tenantId: '4711',
+    runId: '555',
     jobId: '98765',
     ref: 'v1.0.0',
     refType: 'tag',
     refProtected: true,
-    pipelineSource: 'push',
+    event: 'push',
     environment: null,
     sha: 'abc123',
-    userId: '7',
-    userLogin: 'alice',
+    actorId: '7',
+    actorLogin: 'alice',
     claims: { project_path: 'team-a/app', ref: 'v1.0.0' },
     grants: { inline: [{ repositories: ['npm-internal'], actions: ['read', 'deploy'] }] },
     groups: [],
@@ -222,6 +228,128 @@ function render(template: string, claims: Record<string, unknown>): string {
   });
 }
 
+/** A profile as GET /api/v1/ci/profiles answers it (R-CI-031), trimmed to what the screens read. */
+export function sampleProfile(over: Partial<CiProfile> = {}): CiProfile {
+  return {
+    id: 'gitlab',
+    kind: 'gitlab',
+    title: 'GitLab',
+    hosts: [
+      { id: 'gitlab.com', template: 'https://gitlab.com', public: true },
+      { id: 'self-managed', template: 'https://{host}', param: 'host' },
+    ],
+    roles: {
+      tenantId: ['namespace_id'],
+      repositoryId: ['project_id'],
+      repositoryPath: ['project_path'],
+      ref: ['ref'],
+      protection: ['ref_protected'],
+      environment: ['environment'],
+      event: ['pipeline_source'],
+    },
+    pinClaims: ['project_id', 'namespace_id', 'job_project_id', 'job_namespace_id'],
+    requiredClaims: ['iss', 'aud', 'exp', 'sub', 'project_id'],
+    singleUseSubjectTokens: false,
+    publicIssuer: true,
+    toleratedAudiences: [],
+    refFormat: 'bare',
+    unconfirmedProtection: null,
+    snippet: 'gitlab-ci',
+    suggestions: [
+      { claim: 'project_id', help: "The project's immutable ID." },
+      { claim: 'namespace_id', help: "The group's immutable ID." },
+      { claim: 'ref_protected', help: 'true on a protected branch or tag.' },
+      { claim: 'pipeline_source', help: 'What started the pipeline.' },
+    ],
+    fixture: {
+      source: 'recorded 2026-11-02 on GitLab 19.0.1-ee',
+      claims: {
+        sub: 'project_path:team-a/app:ref_type:branch:ref:main',
+        namespace_id: '4711',
+        namespace_path: 'team-a',
+        project_id: '4242',
+        project_path: 'team-a/app',
+        ref: 'main',
+        ref_type: 'branch',
+        ref_protected: 'true',
+        pipeline_source: 'push',
+        environment: 'production',
+        user_login: 'alice',
+        job_id: '98765',
+      },
+    },
+    ...over,
+  };
+}
+
+/** The profiles the fake answers: GitLab, GitHub, Bitbucket and two recipes, enough for every case of the screens. */
+export function sampleProfiles(): CiProfile[] {
+  return [
+    sampleProfile(),
+    sampleProfile({
+      id: 'github',
+      kind: 'github',
+      title: 'GitHub Actions',
+      hosts: [
+        { id: 'github.com', template: 'https://token.actions.githubusercontent.com', public: true },
+        { id: 'enterprise-cloud', template: 'https://token.actions.githubusercontent.com/{slug}', param: 'slug' },
+        { id: 'ghe.com', template: 'https://token.actions.{subdomain}.ghe.com', param: 'subdomain' },
+        { id: 'enterprise-server', template: 'https://{host}/_services/token', param: 'host' },
+      ],
+      roles: { tenantId: ['repository_owner_id'], repositoryId: ['repository_id'], repositoryPath: ['repository'], ref: ['ref'], protection: ['ref_protected'], environment: ['environment'], event: ['event_name'] },
+      pinClaims: ['repository_id', 'repository_owner_id', 'enterprise_id'],
+      singleUseSubjectTokens: true,
+      refFormat: 'full',
+      snippet: 'github-actions',
+      suggestions: [
+        { claim: 'repository_id', help: "The repository's immutable ID." },
+        { claim: 'ref', help: 'The full ref.' },
+        { claim: 'event_name', help: 'What started the workflow.' },
+      ],
+      fixture: { source: 'documented https://docs.github.com/en/actions/reference/security/oidc', claims: { repository_id: '74', repository_owner_id: '65', repository: 'octo-org/octo-repo', ref: 'refs/heads/main', ref_protected: 'true', event_name: 'push' } },
+    }),
+    sampleProfile({
+      id: 'bitbucket',
+      kind: 'bitbucket',
+      title: 'Bitbucket Pipelines',
+      hosts: [{ id: 'bitbucket.org', template: 'https://api.bitbucket.org/2.0/workspaces/{workspace}/pipelines-config/identity/oidc', param: 'workspace' }],
+      roles: { tenantId: ['workspaceUuid'], repositoryId: ['repositoryUuid'], ref: ['branchName'] },
+      pinClaims: ['repositoryUuid', 'workspaceUuid'],
+      toleratedAudiences: ['ari:cloud:bitbucket::workspace/*'],
+      unconfirmedProtection: 'branch',
+      snippet: 'bitbucket-pipelines',
+      suggestions: [{ claim: 'repositoryUuid', help: "The repository's immutable UUID." }, { claim: 'branchName', help: 'The branch.' }],
+      fixture: { source: 'documented https://docs.openfaas.com/openfaas-pro/iam/bitbucket-federation/', claims: { repositoryUuid: '{r}', workspaceUuid: '{w}', branchName: 'main' } },
+    }),
+    sampleProfile({
+      id: 'jenkins',
+      kind: 'generic',
+      title: 'Jenkins',
+      hosts: [{ id: 'self-managed', template: 'https://{host}/oidc', param: 'host' }],
+      roles: { repositoryId: ['sub'], ref: ['branch'] },
+      pinClaims: [],
+      publicIssuer: false,
+      unconfirmedProtection: 'branch',
+      snippet: undefined,
+      suggestions: [{ claim: 'branch', help: 'The branch.' }],
+      fixture: { source: 'documented https://plugins.jenkins.io/oidc-provider/', claims: { sub: 'https://jenkins.example.com/job/app/', branch: 'main' } },
+    }),
+    sampleProfile({
+      id: 'kubernetes',
+      kind: 'generic',
+      title: 'Kubernetes service accounts (Tekton, Argo Workflows)',
+      hosts: [{ id: 'cluster', template: 'https://{host}', param: 'host' }],
+      roles: { tenantId: ['kubernetes.io', 'namespace'], repositoryId: ['kubernetes.io', 'serviceaccount', 'uid'], identity: [['kubernetes.io', 'namespace'], ['kubernetes.io', 'serviceaccount', 'uid']] },
+      pinClaims: [],
+      publicIssuer: false,
+      unconfirmedProtection: 'identity',
+      snippet: undefined,
+      suggestions: [{ claim: 'kubernetes.io', help: 'The namespace and the service account, as a path.' }],
+      fixture: { source: 'documented https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/', claims: { sub: 'system:serviceaccount:ci:publisher', 'kubernetes.io': { namespace: 'ci', serviceaccount: { name: 'publisher', uid: '14ee3fa4' } } } },
+    }),
+  ];
+}
+
 export class FakeCiApi extends CiApi {
   /** Every mutating call, for assertions. */
   readonly calls: string[] = [];
@@ -253,6 +381,9 @@ export class FakeCiApi extends CiApi {
   /** The codes `createIssuer` refuses with while `validate` is on, by issuer URL. */
   discoveryFailures: Record<string, string> = {};
   snippets = new Map<string, string>();
+  profileList: CiProfile[] = sampleProfiles();
+  /** The issuer URLs `testIssuer` refuses, with their code. */
+  testFailures: Record<string, string> = {};
   usage: CiIssuanceDetail['usage'] = { requests: 12, lastUsedAt: '2026-11-02T08:10:00Z', packagesDeployed: ['@team-a/ui@1.0.0'] };
 
   private gate(): void {
@@ -284,10 +415,22 @@ export class FakeCiApi extends CiApi {
     return { value: i, etag: `"${i.version}"` };
   }
 
+  override async profiles(): Promise<readonly CiProfile[]> {
+    this.gate();
+    return this.profileList;
+  }
+
+  override async testIssuer(input: CiIssuerInput): Promise<CiKeyStatus> {
+    this.gate();
+    this.calls.push(`testIssuer ${input.issuer}`);
+    const code = this.testFailures[input.issuer];
+    if (code) throw new ApiError(422, { code, errors: [{ pointer: '/issuer', code }] }, 'req-test');
+    return { issuer: input.name, jwksUri: `${input.issuer}/oauth/discovery/keys`, keys: [{ kid: 'k1', kty: 'RSA', alg: 'RS256', ignored: false }], fetchedAt: '2026-11-02T08:00:00Z' };
+  }
+
   override async createIssuer(input: CiIssuerCreate): Promise<Versioned<CiIssuer>> {
     this.gate();
     this.calls.push(`createIssuer ${input.name}`);
-    if (input.kind !== 'gitlab') throw invalid('/kind', 'kind_not_available');
     if (this.issuers.some((i) => i.name === input.name || i.issuer === input.issuer)) throw problem(409, 'already_exists');
     if (input.validate !== false && this.discoveryFailures[input.issuer]) {
       throw new ApiError(422, { code: this.discoveryFailures[input.issuer]! }, 'req-1');
@@ -356,7 +499,18 @@ export class FakeCiApi extends CiApi {
   override async projectIssuers(project: string): Promise<readonly CiIssuerChoice[]> {
     this.gate();
     if (!this.projectRepositories[project]) throw problem(404, 'not_found');
-    return this.issuers.map((i) => ({ name: i.name, kind: i.kind, issuer: i.issuer, publicIssuer: i.publicIssuer }));
+    return this.issuers.map((i) => ({
+      name: i.name,
+      kind: i.kind,
+      issuer: i.issuer,
+      publicIssuer: i.publicIssuer,
+      recipe: i.recipe ?? null,
+      pinClaims: i.pinClaims,
+      protectionClaim: i.protectionClaim ?? null,
+      repositoryClaim: i.repositoryClaim ?? null,
+      refClaim: i.refClaim ?? null,
+      environmentClaim: i.environmentClaim ?? null,
+    }));
   }
 
   private tierOf(project: string | null): string {
@@ -411,7 +565,7 @@ export class FakeCiApi extends CiApi {
       warnings.push({ code: 'unprotected_refs_allowed', pointer: '/options/allowUnprotectedRefs', detail: 'Any ref can use the write grants.' });
     }
     if (writes && !top.some((n) => n.claim === 'pipeline_source')) {
-      warnings.push({ code: 'write_without_pipeline_source', pointer: '/match', detail: 'Add a pipeline_source condition such as push, web or schedule.' });
+      warnings.push({ code: 'write_without_event_condition', pointer: '/match', names: ['pipeline_source'], detail: 'Add a pipeline_source condition such as push, web or schedule.' });
     }
     if (input.match.all?.length === 0) throw invalid('/match/all', 'condition_invalid');
     if (this.mappings.some((m) => m.tier === this.tierOf(project) && m.priority === input.priority && m.name !== own)) {
@@ -540,9 +694,9 @@ export class FakeCiApi extends CiApi {
         (i) =>
           mine(i) &&
           (!filters.issuer || i.issuer === filters.issuer) &&
-          (!filters.projectId || i.projectId === filters.projectId) &&
-          (!filters.projectPath || i.projectPath === filters.projectPath) &&
-          (!filters.pipelineId || i.pipelineId === filters.pipelineId) &&
+          (!filters.repositoryId || i.repositoryId === filters.repositoryId) &&
+          (!filters.repositoryPath || i.repositoryPath === filters.repositoryPath) &&
+          (!filters.runId || i.runId === filters.runId) &&
           (!filters.jobId || i.jobId === filters.jobId) &&
           (!filters.mapping || i.mappingNames.includes(filters.mapping)) &&
           (filters.active === undefined || i.active === filters.active) &&
@@ -565,14 +719,14 @@ export class FakeCiApi extends CiApi {
   override async revokeIssuances(request: CiRevokeRequest): Promise<number> {
     this.gate();
     this.calls.push(`revoke ${JSON.stringify(request)}`);
-    if (!request.projectId && !request.pipelineId && !request.jobId && !request.mapping) throw invalid('/', 'validation_failed');
+    if (!request.repositoryId && !request.runId && !request.jobId && !request.mapping) throw invalid('/', 'validation_failed');
     let revoked = 0;
     this.issuances = this.issuances.map((i) => {
       const hit =
         i.active &&
         i.issuer === request.issuer &&
-        (!request.projectId || i.projectId === request.projectId) &&
-        (!request.pipelineId || i.pipelineId === request.pipelineId) &&
+        (!request.repositoryId || i.repositoryId === request.repositoryId) &&
+        (!request.runId || i.runId === request.runId) &&
         (!request.jobId || i.jobId === request.jobId) &&
         (!request.mapping || i.mappingNames.includes(request.mapping));
       if (!hit) return i;

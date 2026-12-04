@@ -24,7 +24,7 @@ import { PageHeader } from '../../shared/ui/page-header';
     </quader-page-header>
     <p class="subject" translate="no">{{ project() }}</p>
     <p i18n="@@ci.project.hint">
-      Jobs of your GitLab projects exchange their ID token for a short-lived token. The mappings below decide what such a job may do in the repositories of this project. They apply next to the administrators' mappings; yours can never take anything away from theirs.
+      Jobs of your CI pipelines exchange their ID token for a short-lived token. The mappings below decide what such a job may do in the repositories of this project. They apply next to the administrators' mappings; yours can never take anything away from theirs.
     </p>
 
     @if (error(); as e) {

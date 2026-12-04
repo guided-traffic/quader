@@ -28,7 +28,7 @@ func TestR_CI_017_AMappingsEndRevokesOnlyATokenWithoutAnotherLiveContribution(t 
 	shortShop := contribution("shop", "project:shop", at(10*time.Minute))
 	sys := contribution("release", "system", nil)
 	bundle := func(ms ...claims.FrozenMapping) claims.Frozen {
-		f := claims.Frozen{Version: claims.FrozenVersion, Issuer: "gitlab", IssuerID: "issuer", ProjectID: "1234"}
+		f := claims.Frozen{Version: claims.FrozenVersion, Issuer: "gitlab", IssuerID: "issuer", RepositoryID: "1234"}
 		for _, m := range ms {
 			f.Add(m)
 		}

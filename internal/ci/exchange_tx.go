@@ -162,7 +162,7 @@ func (s *ExchangeService) evaluateFresh(ctx context.Context, tx meta.Tx, qs exch
 	if set.MappingsVersion != row.MappingsVersion || set.IssuerVersion != row.Version {
 		return evaluation{}, configurationChanged()
 	}
-	sel := Select(set, SubjectIDToken, c)
+	sel := Select(set, row.Profile().Roles, c)
 	same, err := s.matchedUnchanged(ctx, qs, sel)
 	if err != nil {
 		return evaluation{}, err
@@ -261,10 +261,10 @@ func (s *ExchangeService) mint(ctx context.Context, tx meta.Tx, qs exchangeQueri
 	if err != nil {
 		return issued{}, err
 	}
-	projectID, _ := v.Claims.First(claims.ClaimProjectID)
-	projectPath, _ := v.Claims.First("project_path")
+	roles := row.Profile().Roles
+	id := roles.Of(v.Claims)
 	f := claims.Frozen{
-		Version: claims.FrozenVersion, Issuer: row.Name, IssuerID: row.ID, ProjectID: projectID, ProjectPath: projectPath,
+		Version: claims.FrozenVersion, Issuer: row.Name, IssuerID: row.ID, RepositoryID: id.RepositoryID, RepositoryPath: id.RepositoryPath,
 		CrossProject: sel.CrossProject, AuthzEpoch: clock.AuthzEpoch,
 	}
 	names := make([]string, 0, len(sel.Contributions))
@@ -299,17 +299,16 @@ func (s *ExchangeService) mint(ctx context.Context, tx meta.Tx, qs exchangeQueri
 		}
 	}
 	ttl := life.TTL
-	snapshot := v.Claims.Snapshot()
+	snapshot := roles.Snapshot(v.Claims)
 	owner := sel.Contributions[life.Owner].Mapping
-	jobID, _ := v.Claims.First("job_id")
 	tok, err := s.o.Tokens.IssueCITx(ctx, tx, token.CITRequest{
-		OwnerID: owner.PrincipalID, Description: description(row.Name, jobID), Frozen: sc.bundle, Scope: sc.stored, TTL: ttl,
+		OwnerID: owner.PrincipalID, Description: description(row.Name, id.JobID), Frozen: sc.bundle, Scope: sc.stored, TTL: ttl,
 		Claims: snapshot, Source: req.Source,
 	})
 	if err != nil {
 		return issued{}, err
 	}
-	if err := s.record(ctx, tx, qs, req, row, v, sc, owner, names, snapshot, tok, ttl); err != nil {
+	if err := s.record(ctx, tx, qs, req, row, v, id, sc, owner, names, snapshot, tok, ttl); err != nil {
 		return issued{}, err
 	}
 	return issued{res: ExchangeResult{
@@ -331,8 +330,8 @@ func description(issuer, jobID string) string {
 }
 
 // record writes the issuance record (R-CI-020) beside the token row and ci.exchange.succeeded, both in the
-// transaction. The record's expiry is the token row's.
-func (s *ExchangeService) record(ctx context.Context, tx meta.Tx, qs exchangeQueries, req ExchangeRequest, row Issuer, v subject.Verified, sc scoped,
+// transaction. The record's expiry is the token row's; its columns are the normalised identity (R-CI-031).
+func (s *ExchangeService) record(ctx context.Context, tx meta.Tx, qs exchangeQueries, req ExchangeRequest, row Issuer, v subject.Verified, id claims.Identity, sc scoped,
 	owner Mapping, names []string, snapshot map[string]any, tok token.CITIssued, ttl time.Duration,
 ) error {
 	claimsJSON, err := json.Marshal(snapshot)
@@ -343,17 +342,12 @@ func (s *ExchangeService) record(ctx context.Context, tx meta.Tx, qs exchangeQue
 	if err != nil {
 		return err
 	}
-	first := func(name string) string { val, _ := v.Claims.First(name); return val }
-	refProtected := first("ref_protected")
-	if refProtected != "true" && refProtected != "false" {
-		refProtected = ""
-	}
 	if err := qs.CiExchangeInsertIssuance(ctx, q.CiExchangeInsertIssuanceParams{
-		TokenID: tok.ID, IssuerID: row.ID, MappingIds: sc.bundle.MappingIDs, MappingNames: names, SubjectKind: SubjectIDToken,
-		Jti: v.JTI, ProjectID: first(claims.ClaimProjectID), ProjectPath: first("project_path"), NamespaceID: first("namespace_id"),
-		PipelineID: first("pipeline_id"), JobID: first("job_id"), Ref: first("ref"), RefType: first("ref_type"), RefProtected: refProtected,
-		PipelineSource: first("pipeline_source"), Environment: first("environment"), Sha: first("sha"), UserID: first("user_id"),
-		UserLogin: first("user_login"), Claims: string(claimsJSON), Grants: string(grants), RequestedScope: req.Scope,
+		TokenID: tok.ID, IssuerID: row.ID, MappingIds: sc.bundle.MappingIDs, MappingNames: names,
+		Jti: v.JTI, RepositoryID: id.RepositoryID, RepositoryPath: id.RepositoryPath, TenantID: id.TenantID,
+		RunID: id.RunID, JobID: id.JobID, Ref: id.Ref, RefType: id.RefType, RefProtected: id.RefProtected,
+		Event: id.Event, Environment: id.Environment, Sha: id.SHA, ActorID: id.ActorID,
+		ActorLogin: id.ActorLogin, Workflow: id.Workflow, Claims: string(claimsJSON), Grants: string(grants), RequestedScope: req.Scope,
 		GrantedScope: sc.granted, CrossProject: sc.bundle.CrossProject, ExpiresUs: tok.ExpiresAt.UnixMicro(),
 		ClientIp: req.Source.ClientAddr, UserAgent: boundedAgent(req.Source.UserAgent),
 	}); err != nil {

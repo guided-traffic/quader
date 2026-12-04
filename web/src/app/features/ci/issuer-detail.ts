@@ -9,6 +9,7 @@ import { Confirm } from '../../shared/confirm-dialog';
 import { asApiError } from '../../shared/paged-resource';
 import { ciRoutes } from './ci-common';
 import { IssuanceList } from './issuance-list';
+import { ciNewIssuerTitle } from './ci-system-names';
 import { IssuerForm } from './issuer-form';
 import { IssuerKeys } from './issuer-keys';
 import { MappingList } from './mapping-list';
@@ -42,7 +43,7 @@ export type IssuerTab = (typeof ISSUER_TABS)[number];
       <quader-error-notice [error]="e" (retry)="load()" />
     }
     @if (current(); as i) {
-      <p class="muted" translate="no">{{ i.issuer }}</p>
+      <p class="muted url" translate="no">{{ i.issuer }}</p>
       <quader-tab-group [selectedIndex]="index()" (selectedIndexChange)="select($event)">
         <quader-tab label="Settings" i18n-label="@@ci.issuer.tab.settings">
           <ng-template quaderTabContent>
@@ -104,6 +105,10 @@ export type IssuerTab = (typeof ISSUER_TABS)[number];
   styles: `
     .settings {
       max-inline-size: var(--quader-settings-measure);
+    }
+    /* An issuer URL is one word as long as a Bitbucket workspace's: it breaks anywhere rather than widen the page at 390 px. */
+    .url {
+      overflow-wrap: anywhere;
     }
   `,
 })
@@ -204,9 +209,9 @@ export class IssuerDetail {
   selector: 'quader-ci-issuer-create',
   imports: [PageHeader, IssuerForm],
   template: `
-    <quader-page-header heading="New CI issuer" i18n-heading="@@ci.create.heading" />
+    <quader-page-header [heading]="heading()" />
     <div class="settings">
-      <quader-ci-issuer-form (saved)="created($event.value.name)" />
+      <quader-ci-issuer-form (saved)="created($event.value.name)" (kindChange)="kind.set($event)" />
     </div>
   `,
   styleUrl: '../../shared/access/access.scss',
@@ -218,6 +223,9 @@ export class IssuerDetail {
 })
 export class IssuerCreate {
   private readonly router = inject(Router);
+  /** The CI system the form is for; the title names it (R-UI-035). */
+  protected readonly kind = signal('gitlab');
+  protected readonly heading = computed(() => ciNewIssuerTitle(this.kind()));
 
   protected created(name: string): void {
     void this.router.navigate(['/admin/ci', name], { queryParams: { tab: 'keys' } });

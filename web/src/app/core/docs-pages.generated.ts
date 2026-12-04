@@ -204,11 +204,13 @@ export interface DocPages {
     | 'issuance-records'
     | 'let-a-gitlab-projects-pipelines-publish'
     | 'limits'
+    | 'other-ci-systems'
     | 'register-a-gitlab-instance'
     | 'revoke-ci-tokens'
     | 'test-a-mapping-with-the-dry-run'
     | 'troubleshoot-refused-exchanges'
     | 'who-does-what';
+  'administer/ci-systems': 'issuers-and-their-pins' | 'where-no-branch-is-confirmed-as-protected';
   'administer/repositories':
     | 'after-a-restore'
     | 'create-a-repository'

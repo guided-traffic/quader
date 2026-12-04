@@ -106,27 +106,27 @@ func (q *Queries) JournalNewestAuditEvent(ctx context.Context) (int64, error) {
 	return newest_us, err
 }
 
-const journalOwnerRemoveCIProject = `-- name: JournalOwnerRemoveCIProject :execrows
+const journalOwnerRemoveCIRepository = `-- name: JournalOwnerRemoveCIRepository :execrows
 DELETE FROM package_owner
  WHERE domain = $1::text AND format = $2::text AND package_name = $3::text
-   AND ci_issuer_id = $4::text::uuid AND ci_project_id = $5::text
+   AND ci_issuer_id = $4::text::uuid AND ci_repository_id = $5::text
 `
 
-type JournalOwnerRemoveCIProjectParams struct {
-	Domain      string
-	Format      string
-	PackageName string
-	CiIssuerID  string
-	CiProjectID string
+type JournalOwnerRemoveCIRepositoryParams struct {
+	Domain         string
+	Format         string
+	PackageName    string
+	CiIssuerID     string
+	CiRepositoryID string
 }
 
-func (q *Queries) JournalOwnerRemoveCIProject(ctx context.Context, arg JournalOwnerRemoveCIProjectParams) (int64, error) {
-	result, err := q.db.Exec(ctx, journalOwnerRemoveCIProject,
+func (q *Queries) JournalOwnerRemoveCIRepository(ctx context.Context, arg JournalOwnerRemoveCIRepositoryParams) (int64, error) {
+	result, err := q.db.Exec(ctx, journalOwnerRemoveCIRepository,
 		arg.Domain,
 		arg.Format,
 		arg.PackageName,
 		arg.CiIssuerID,
-		arg.CiProjectID,
+		arg.CiRepositoryID,
 	)
 	if err != nil {
 		return 0, err

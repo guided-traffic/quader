@@ -199,7 +199,7 @@ func TestR_CI_019_TheDryRunOfTheExampleClaimSet(t *testing.T) {
 	t.Run("the request takes claims, never a token, and a claim set is a JSON object", func(t *testing.T) {
 		wantStatus(t, e.do(a, "POST", evaluatePath, map[string]any{}), 422, "")
 		wantStatus(t, e.do(a, "POST", evaluatePath, map[string]any{"claims": "eyJhbGciOiJSUzI1NiJ9.e30.sig"}), 422, "")
-		wantStatus(t, e.do(a, "POST", evaluatePath, map[string]any{"claims": exampleClaims(), "subjectKind": "job_token"}), 422, "")
+		wantStatus(t, e.do(a, "POST", evaluatePath, map[string]any{"claims": exampleClaims(), "subjectKind": "job_token"}), 400, "")
 		wantStatus(t, e.do(a, "POST", issuersPath+"/nobody/evaluate", map[string]any{"claims": exampleClaims()}), 404, "not_found")
 		if r := e.as(a, e.alicePAT, "POST", evaluatePath, map[string]any{"claims": exampleClaims()}); r.Status != 403 {
 			t.Errorf("a user without a role got %d", r.Status)

@@ -11760,10 +11760,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CI
 
-63 questions on [spec/ci-federation.md](spec/ci-federation.md).
+68 questions on [spec/ci-federation.md](spec/ci-federation.md).
 
 <details>
-<summary>Q-CI: 63 questions</summary>
+<summary>Q-CI: 68 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11828,8 +11828,13 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CI-74](spec/ci-federation.md#q-ci-74--an-administrator-makes-an-issuer-available-to-projects) | An administrator makes an issuer available to projects | Decided by the development agent under the owner's words of 2026-12-04 | (a) A switch `available_to_projects` per issuer, off by default | [ADR-330](#adr-330--every-ci-system-signs-in-with-its-jobs-id-token-and-a-profile-per-system-names-its-claims) |
 | [Q-CI-75](spec/ci-federation.md#q-ci-75--one-instance-wide-ci-view-lists-and-edits-every-mapping) | One instance-wide CI view lists and edits every mapping | Decided by the development agent under the owner's words of 2026-12-04 | (a) The CI view lists every mapping by pipeline and by repository with its effective grants, and edits them in place | [ADR-330](#adr-330--every-ci-system-signs-in-with-its-jobs-id-token-and-a-profile-per-system-names-its-claims) |
 | [Q-CI-76](spec/ci-federation.md#q-ci-76--browsing-uses-a-read-only-login-per-provider-registered-once-by-an-administrator) | Browsing uses a read-only login per provider, registered once by an administrator | Decided by the development agent under the owner's words of 2026-12-04 | (a) Per provider the read-only login the provider offers first, registered once per provider instance by an administrator in the values; a pasted read-only token where a provider has no such login | [ADR-330](#adr-330--every-ci-system-signs-in-with-its-jobs-id-token-and-a-profile-per-system-names-its-claims) |
+| [Q-CI-77](spec/ci-federation.md#q-ci-77--conditions-stay-on-raw-claims-a-profile-adds-a-normalised-identity-beside-them) | Conditions stay on raw claims; a profile adds a normalised identity beside them | Decided by the development agent | (a) Conditions on the provider's claims; a profile maps the claims to roles, and the issuance record, the owner key, a signature's origin, the fork guard, the rule of R-CI-032 and the picker read the roles | — |
+| [Q-CI-78](spec/ci-federation.md#q-ci-78--bitbuckets-workspace-audience-is-tolerated-never-accepted-alone) | Bitbucket's workspace audience is tolerated, never accepted alone | Decided by the development agent | (c) A new issuer field `tolerated_audiences` (globs): such an element may stand beside an allowed audience, never satisfy the check alone | — |
+| [Q-CI-82](spec/ci-federation.md#q-ci-82--a-generic-issuer-records-its-recipe-and-names-its-role-claims-as-paths) | A generic issuer records its recipe and names its role claims as paths | Decided by the development agent | (b) The issuer records its `recipe`; the recipe gives every role, the four fields override theirs, each a claim path (a list of members) | — |
+| [Q-CI-83](spec/ci-federation.md#q-ci-83--the-issuer-double-stands-for-another-ci-system-by-its-path-and-the-claim-set-it-mints) | The issuer double stands for another CI system by its path and the claim set it mints | Decided by the development agent | (b) One double per issuer, `Config.Path` for an issuer URL with a path and `MintOptions.Base` for the claim set, which the test takes from the profile's fixture | — |
 | [Q-CI-86](spec/ci-federation.md#q-ci-86--a-write-where-the-token-names-no-repository-or-branch-pins-the-identity) | A write where the token names no repository or branch pins the identity | Decided by the owner on 2026-12-04 | (b), the owner's decision: the note says that the CI system names no repository or branch and every pipeline that may use that identity can write; the gap gets an H-entry. | [ADR-330](#adr-330--every-ci-system-signs-in-with-its-jobs-id-token-and-a-profile-per-system-names-its-claims) |
 | [Q-CI-87](spec/ci-federation.md#q-ci-87--every-valid-job-of-a-private-issuer-may-read-a-set-of-repositories-named-once) | Every valid job of a private issuer may read a set of repositories named once | Decided by the development agent under the owner's words of 2026-12-04 | (a) A tier `every-job` with one mapping per issuer, condition `{"everyJob": true}`, `read` only, on an issuer that is not public | [ADR-330](#adr-330--every-ci-system-signs-in-with-its-jobs-id-token-and-a-profile-per-system-names-its-claims) |
+| [Q-CI-88](spec/ci-federation.md#q-ci-88--a-profiles-token-is-recorded-where-it-can-be-reached-else-documented-and-marked-so) | A profile's token is recorded where it can be reached, else documented and marked so | Decided by the development agent | (b) Record what can be reached, take the rest from the providers' documentation, each fixture naming its source (`recorded <date> on <system>` or `documented <url>`) | — |
 
 </details>
 

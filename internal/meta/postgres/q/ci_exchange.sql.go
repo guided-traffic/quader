@@ -32,16 +32,16 @@ func (q *Queries) CiExchangeClock(ctx context.Context) (CiExchangeClockRow, erro
 }
 
 const ciExchangeInsertIssuance = `-- name: CiExchangeInsertIssuance :exec
-INSERT INTO ci_token_issuances (token_id, issuer_id, mapping_ids, mapping_names, subject_kind, jti, project_id, project_path,
-                                namespace_id, pipeline_id, job_id, ref, ref_type, ref_protected, pipeline_source, environment,
-                                sha, user_id, user_login, claims, grants, requested_scope, granted_scope, cross_project,
+INSERT INTO ci_token_issuances (token_id, issuer_id, mapping_ids, mapping_names, jti, repository_id, repository_path,
+                                tenant_id, run_id, job_id, ref, ref_type, ref_protected, event, environment,
+                                sha, actor_id, actor_login, workflow, claims, grants, requested_scope, granted_scope, cross_project,
                                 issued_at, expires_at, client_ip, user_agent)
 VALUES ($1::text::uuid, $2::text::uuid, $3::text[]::uuid[], $4::text[],
-        $5::text, NULLIF($6::text, ''), $7::text, NULLIF($8::text, ''),
-        NULLIF($9::text, ''), NULLIF($10::text, ''), $11::text, NULLIF($12::text, ''),
-        NULLIF($13::text, ''), NULLIF($14::text, '')::boolean, NULLIF($15::text, ''),
-        NULLIF($16::text, ''), NULLIF($17::text, ''), NULLIF($18::text, ''),
-        NULLIF($19::text, ''), $20::text::jsonb, $21::text::jsonb,
+        NULLIF($5::text, ''), NULLIF($6::text, ''), NULLIF($7::text, ''),
+        NULLIF($8::text, ''), NULLIF($9::text, ''), NULLIF($10::text, ''), NULLIF($11::text, ''),
+        NULLIF($12::text, ''), NULLIF($13::text, '')::boolean, NULLIF($14::text, ''),
+        NULLIF($15::text, ''), NULLIF($16::text, ''), NULLIF($17::text, ''),
+        NULLIF($18::text, ''), NULLIF($19::text, ''), $20::text::jsonb, $21::text::jsonb,
         NULLIF($22::text, ''), $23::text, $24::boolean, now(),
         to_timestamp($25::bigint / 1000000.0), NULLIF($26::text, '')::inet,
         NULLIF($27::text, ''))
@@ -52,21 +52,21 @@ type CiExchangeInsertIssuanceParams struct {
 	IssuerID       string
 	MappingIds     []string
 	MappingNames   []string
-	SubjectKind    string
 	Jti            string
-	ProjectID      string
-	ProjectPath    string
-	NamespaceID    string
-	PipelineID     string
+	RepositoryID   string
+	RepositoryPath string
+	TenantID       string
+	RunID          string
 	JobID          string
 	Ref            string
 	RefType        string
 	RefProtected   string
-	PipelineSource string
+	Event          string
 	Environment    string
 	Sha            string
-	UserID         string
-	UserLogin      string
+	ActorID        string
+	ActorLogin     string
+	Workflow       string
 	Claims         string
 	Grants         string
 	RequestedScope string
@@ -85,21 +85,21 @@ func (q *Queries) CiExchangeInsertIssuance(ctx context.Context, arg CiExchangeIn
 		arg.IssuerID,
 		arg.MappingIds,
 		arg.MappingNames,
-		arg.SubjectKind,
 		arg.Jti,
-		arg.ProjectID,
-		arg.ProjectPath,
-		arg.NamespaceID,
-		arg.PipelineID,
+		arg.RepositoryID,
+		arg.RepositoryPath,
+		arg.TenantID,
+		arg.RunID,
 		arg.JobID,
 		arg.Ref,
 		arg.RefType,
 		arg.RefProtected,
-		arg.PipelineSource,
+		arg.Event,
 		arg.Environment,
 		arg.Sha,
-		arg.UserID,
-		arg.UserLogin,
+		arg.ActorID,
+		arg.ActorLogin,
+		arg.Workflow,
 		arg.Claims,
 		arg.Grants,
 		arg.RequestedScope,

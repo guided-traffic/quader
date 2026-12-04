@@ -90,7 +90,7 @@
       <section class="card" aria-labelledby="ci-m-condition">
         <h2 id="ci-m-condition" tabindex="-1" i18n="@@ci.editor.condition">Condition</h2>
         <p class="muted" i18n="@@ci.editor.condition-hint">
-          The mapping applies to a job when this is true of the claims of its ID token. Pin a project or namespace by its ID, which a rename cannot change.
+          The mapping applies to a job when this is true of the claims of its ID token. Pin a repository or a group by its ID, which a rename cannot change.
         </p>
         <div class="view-switch segmented" role="group" aria-label="View" i18n-aria-label="@@ci.editor.view">
           <button type="button" class="btn btn-default switch" [attr.aria-pressed]="view() === 'builder'" (click)="showBuilder()" i18n="@@ci.editor.view-builder">Builder</button>
@@ -100,7 +100,7 @@
           <p class="field-error" id="ci-m-match-error">{{ text }}</p>
         }
         @if (view() === 'builder') {
-          <quader-ci-condition-builder [value]="form().match" [readonly]="!writable()" [errorAt]="errorAt" (valueChange)="setMatch($event)" />
+          <quader-ci-condition-builder [value]="form().match" [readonly]="!writable()" [errorAt]="errorAt" [claims]="facts().claims" (valueChange)="setMatch($event)" />
         } @else {
           <label class="block-label" for="ci-m-json" i18n="@@ci.editor.json">Condition as JSON</label>
           <textarea
@@ -130,17 +130,26 @@
         @if (unpinned()) {
           <p class="hint warn" role="note">
             <span class="material-icons" aria-hidden="true">warning</span>
-            <span i18n="@@ci.editor.unpinned">This issuer is public, so the top level must pin a project or namespace: an equals or in condition on project_id or namespace_id. The server refuses the save otherwise.</span>
+            <span i18n="@@ci.editor.unpinned-claims">This issuer is public, so the top level must pin an ID: an equals or in condition on one of {{ pinList() }}. The server refuses the save otherwise.</span>
           </p>
         }
         @if (unprotected()) {
           <p class="hint warn" role="note">
             <span class="material-icons" aria-hidden="true">warning</span>
-            <span i18n="@@ci.editor.unprotected">The grants can publish, overwrite or delete, so the top level must require ref_protected = true. Otherwise anyone who can push a branch can publish.</span>
+            <span i18n="@@ci.editor.unprotected-claim">The grants can publish, overwrite or delete, so the top level must require {{ protectionName() }} = true. Otherwise anyone who can push a branch can publish.</span>
             @if (writable()) {
               <button class="btn btn-default" type="button" (click)="addProtectedRef()" i18n="@@ci.editor.add-protected">Require protected refs</button>
             }
           </p>
+        }
+        @if (unconfirmed(); as note) {
+          <quader-ci-unconfirmed-note [note]="note" />
+          @if (missingPins(); as missing) {
+            <p class="hint warn" role="note" data-testid="ci-write-pins">
+              <span class="material-icons" aria-hidden="true">warning</span>
+              <span i18n="@@ci.editor.write-pins">The grants can publish, overwrite or delete, so the top level must pin these claims with equals: {{ missing }}. The server refuses the save otherwise.</span>
+            </p>
+          }
         }
       </section>
 
@@ -314,8 +323,8 @@
     <div class="collapse-animated" animate.enter="collapse-in" animate.leave="collapse-out">
     <section class="card" id="ci-m-snippet" aria-labelledby="ci-m-snippet-title">
       <h2 id="ci-m-snippet-title" i18n="@@ci.editor.snippet-title">CI snippet</h2>
-      <p class="muted" i18n="@@ci.editor.snippet-hint">
-        A .gitlab-ci.yml fragment for this mapping: the ID token with the audience of the issuer, the exchange and the client configuration. It holds no secret.
+      <p class="muted" i18n="@@ci.editor.snippet-hint-any">
+        The pipeline file of the CI system for this mapping: the ID token with the audience of the issuer, the exchange and the client configuration. It holds no secret.
       </p>
       <quader-select-field i18n-label="@@ci.editor.snippet-format" label="Package client" name="snippetFormat" [options]="formatOptions" [value]="snippetFormat()" (valueChange)="setFormat($event)" />
       @if (snippetError(); as e) {

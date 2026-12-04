@@ -1,4 +1,5 @@
 import { CiCondition, CiGrants, CiInlineGrant, CiMapping, CiMappingInput } from '../../api/ci-api';
+import { ClaimPath, ProfileFacts } from './ci-profiles';
 
 /*
  * The model behind the CI screens (R-UI-035, R-UI-036): the condition tree of R-CI-010 as an editable
@@ -7,40 +8,8 @@ import { CiCondition, CiGrants, CiInlineGrant, CiMapping, CiMappingInput } from 
  * claim input of the tester. Everything here is pure.
  */
 
-/** The claims GitLab puts into an ID token and that a condition can name (R-CI-010, R-CI-011). */
-export const GITLAB_CLAIMS: readonly string[] = [
-  'project_id',
-  'namespace_id',
-  'root_namespace_id',
-  'project_path',
-  'namespace_path',
-  'ref',
-  'ref_type',
-  'ref_path',
-  'ref_protected',
-  'environment',
-  'environment_protected',
-  'environment_action',
-  'deployment_tier',
-  'pipeline_source',
-  'pipeline_id',
-  'job_id',
-  'user_id',
-  'user_login',
-  'user_email',
-  'sha',
-  'runner_environment',
-  'project_visibility',
-  'sub',
-  'aud',
-  'iss',
-];
-
-/** The ID claims of a GitLab ID token: immutable, so a condition on them cannot be bypassed by a rename (R-CI-001). */
-export const PIN_CLAIMS: readonly string[] = ['project_id', 'namespace_id', 'root_namespace_id'];
-
 /** Claims whose value is a boolean in the condition (GitLab sends them as strings; comparison normalizes). */
-const BOOLEAN_CLAIMS: ReadonlySet<string> = new Set(['ref_protected', 'environment_protected']);
+const BOOLEAN_CLAIMS: ReadonlySet<string> = new Set(['ref_protected', 'environment_protected', 'oidc.circleci.com/ssh-rerun']);
 
 export type Operator = 'equals' | 'in' | 'glob' | 'regex' | 'present';
 export const OPERATORS: readonly Operator[] = ['equals', 'in', 'glob', 'regex', 'present'];
@@ -84,8 +53,8 @@ export function newGroup(kind: 'all' | 'any', children: readonly CondNode[] = []
   return { kind, id: newId(), children };
 }
 
-/** The empty condition of a new mapping: an `all` with one empty leaf for the user to fill. */
-export const emptyCondition = (): GroupNode => newGroup('all', [newLeaf('project_id', { operator: 'in' })]);
+/** The empty condition of a new mapping: an `all` with one leaf on the issuer's first pin claim for the user to fill. */
+export const emptyCondition = (claim = ''): GroupNode => newGroup('all', [newLeaf(claim, { operator: 'in' })]);
 
 export function nodeFromCondition(c: CiCondition): CondNode {
   if (c.all) return newGroup('all', c.all.map(nodeFromCondition));
@@ -248,13 +217,13 @@ export function grantFromInline(r: InlineRow): CiInlineGrant {
   };
 }
 
-export function emptyMappingForm(priority: number): MappingForm {
+export function emptyMappingForm(priority: number, firstClaim = ''): MappingForm {
   return {
     name: '',
     description: '',
     priority: String(priority),
     enabled: true,
-    match: emptyCondition(),
+    match: emptyCondition(firstClaim),
     policies: [],
     groups: [],
     inline: [],
@@ -289,7 +258,6 @@ export function inputFromForm(f: MappingForm, project: string | null): CiMapping
     description: f.description.trim(),
     priority: Number.isFinite(priority) ? priority : 0,
     enabled: f.enabled,
-    subjectKinds: ['id_token'],
     match: conditionFromNode(f.match),
     grants: {
       policies: [...f.policies],
@@ -308,33 +276,47 @@ export function writes(f: Pick<MappingForm, 'inline'>): boolean {
   return f.inline.some((r) => r.actions.some((a) => WRITE_ACTIONS.has(a)));
 }
 
-function isProtectedRefLeaf(n: CondNode): boolean {
-  return n.kind === 'leaf' && n.claim === 'ref_protected' && n.operator === 'equals' && n.value.trim() === 'true';
+/** True when a leaf reads exactly the claim path (a one-member path is the claim itself). */
+function readsPath(n: LeafNode, p: ClaimPath): boolean {
+  if (n.path) return n.path.length === p.length && n.path.every((m, i) => m === p[i]);
+  return p.length === 1 && n.claim.trim() === p[0];
 }
 
-/** True when the top-level `all` of the condition holds `ref_protected = true` (R-CI-011). */
-export function requiresProtectedRef(root: CondNode): boolean {
-  return root.kind === 'all' && root.children.some(isProtectedRefLeaf);
+function topLeaves(root: CondNode): LeafNode[] {
+  if (root.kind === 'leaf') return [root];
+  return root.kind === 'all' ? root.children.filter((n): n is LeafNode => n.kind === 'leaf') : [];
+}
+
+/** True when the top-level `all` of the condition holds `<protection claim> = true` (R-CI-011). */
+export function requiresProtectedRef(root: CondNode, protection: ClaimPath | null): boolean {
+  return !!protection && topLeaves(root).some((n) => readsPath(n, protection) && n.operator === 'equals' && n.value.trim() === 'true');
 }
 
 /** True when the top-level `all` pins an ID claim with `equals` or `in` (R-CI-010 pins, R-CI-011 `unpinned_write`). */
-export function pinsProject(root: CondNode): boolean {
-  return (
-    root.kind === 'all' &&
-    root.children.some(
-      (n) => n.kind === 'leaf' && PIN_CLAIMS.includes(n.claim) && (n.operator === 'equals' || n.operator === 'in') && n.value.trim() !== '',
-    )
+export function pinsProject(root: CondNode, pinClaims: readonly string[]): boolean {
+  return topLeaves(root).some(
+    (n) => !n.path && pinClaims.includes(n.claim.trim()) && (n.operator === 'equals' || n.operator === 'in') && n.value.trim() !== '',
   );
 }
 
-/** Whether a write without protected refs would be refused: it is unless the option allows it. */
-export function unprotectedWrite(f: MappingForm): boolean {
-  return writes(f) && !f.allowUnprotectedRefs && !requiresProtectedRef(f.match);
+/** Whether a write without protected refs would be refused: it is unless the option allows it, where the system confirms protection. */
+export function unprotectedWrite(f: MappingForm, facts: ProfileFacts): boolean {
+  return !!facts.protection && writes(f) && !f.allowUnprotectedRefs && !requiresProtectedRef(f.match, facts.protection);
 }
 
-/** The tree with `ref_protected = true` added to its top-level `all` (the tree is wrapped when it is not one). */
-export function withProtectedRef(root: CondNode): CondNode {
-  const leaf = newLeaf('ref_protected', { value: 'true' });
+/**
+ * The claims a write still has to pin with `equals` where the CI system confirms no protection (R-CI-032): the repository, the
+ * branch and the environment, or the identity; empty when the mapping does not write or pins them all.
+ */
+export function missingWritePins(f: MappingForm, facts: ProfileFacts): readonly ClaimPath[] {
+  if (!facts.unconfirmed || !writes(f)) return [];
+  const leaves = topLeaves(f.match);
+  return facts.writePins.filter((p) => !leaves.some((n) => readsPath(n, p) && n.operator === 'equals' && n.value.trim() !== ''));
+}
+
+/** The tree with `<protection claim> = true` added to its top-level `all` (the tree is wrapped when it is not one). */
+export function withProtectedRef(root: CondNode, protection: ClaimPath): CondNode {
+  const leaf = protection.length === 1 ? newLeaf(protection[0], { value: 'true' }) : newLeaf('', { path: [...protection], value: 'true' });
   return root.kind === 'all' ? { ...root, children: [...root.children, leaf] } : newGroup('all', [root, leaf]);
 }
 
@@ -386,29 +368,6 @@ export function leafCount(n: CondNode): number {
 }
 
 /* ---- the claim tester ---- */
-
-/** The claims of a GitLab ID token for the tester (R-UI-036); `iss` and `aud` come from the chosen issuer. */
-export function sampleClaims(issuer: string, audience: string, nowSeconds: number): Record<string, unknown> {
-  return {
-    iss: issuer,
-    aud: audience,
-    sub: 'project_path:team-a/app:ref_type:branch:ref:main',
-    namespace_id: '4711',
-    namespace_path: 'team-a',
-    project_id: '4242',
-    project_path: 'team-a/app',
-    ref: 'main',
-    ref_type: 'branch',
-    ref_protected: 'true',
-    pipeline_source: 'push',
-    environment: 'production',
-    user_login: 'alice',
-    job_id: '98765',
-    iat: nowSeconds,
-    nbf: nowSeconds,
-    exp: nowSeconds + 300,
-  };
-}
 
 /**
  * The sample with the values a mapping's condition asks for: for each `equals`, `in` and positive

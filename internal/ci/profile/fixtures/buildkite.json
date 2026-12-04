@@ -1,0 +1,26 @@
+{
+  "source": "documented https://buildkite.com/docs/agent/v3/cli-oidc (the example payload of acme-inc/super-duper-app), read 2026-12-04; not yet recorded",
+  "claims": {
+    "agent_id": "0184990a-4782-42b5-afc1-16715b10b8ff",
+    "aud": "https://packages.example.com",
+    "build_branch": "main",
+    "build_commit": "9f3182061f1e2cca4702c368cbc039b7dc9d4485",
+    "build_id": "019583d7-3737-4e38-af67-f7cc356bd580",
+    "build_number": 1,
+    "build_source": "ui",
+    "build_tag": "v1.0.0",
+    "exp": 1669015198,
+    "iat": 1669014898,
+    "iss": "https://agent.buildkite.com",
+    "job_id": "0184990a-477b-4fa8-9968-496074483cee",
+    "jti": "0184990a-4550-7000-8000-000000000001",
+    "nbf": 1669014898,
+    "organization_id": "0184990a-477b-4fa8-9968-496074483cec",
+    "organization_slug": "acme-inc",
+    "pipeline_id": "0184990a-4782-42b5-afc1-16715b10b1b0",
+    "pipeline_slug": "super-duper-app",
+    "runner_environment": "buildkite-hosted",
+    "step_key": "build",
+    "sub": "organization:acme-inc:pipeline:super-duper-app:ref:refs/heads/main:commit:9f3182061f1e2cca4702c368cbc039b7dc9d4485:step:build"
+  }
+}

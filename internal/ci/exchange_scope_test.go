@@ -29,7 +29,7 @@ type heldOnly struct{ noIndex }
 // H-418, Q-CI-51: a scope item whose key names no repository is answered exactly as one whose repository exists and
 // is not granted, so a matched job learns nothing of which repositories exist.
 func TestR_CI_007_AnUnknownScopeKeyAnswersAsANotGrantedOne(t *testing.T) {
-	f := claims.Frozen{Version: claims.FrozenVersion, Issuer: "gitlab-test", IssuerID: "i-1", ProjectID: "7"}
+	f := claims.Frozen{Version: claims.FrozenVersion, Issuer: "gitlab-test", IssuerID: "i-1", RepositoryID: "7"}
 	f.Add(claims.Freeze(claims.FrozenMapping{Ref: "ci:gitlab-test/read", ID: "m-1", Tier: TierSystem, GrantVersion: 1},
 		claims.Rendered{Inline: []claims.InlineGrant{{Repositories: []string{"web/npm-internal"}, Actions: []claims.Action{claims.Read}}}}, nil))
 	answer := func(item string) (Reason, string) {

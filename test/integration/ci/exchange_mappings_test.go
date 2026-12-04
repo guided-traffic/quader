@@ -334,7 +334,7 @@ func TestR_CI_020_TheIssuanceRecordOfAnExchange(t *testing.T) {
 			t.Fatalf("%d records\n%s", len(items), r.Body)
 		}
 		rec, _ := json.Marshal(items[0])
-		for _, want := range []string{`"projectId":"1234"`, `"pipelineId":"98765"`, `"ref":"v1.4.0"`, `"acme-release-publish"`, `"read:it/npm-internal deploy:it/npm-internal"`, `"198.51.100.30"`} {
+		for _, want := range []string{`"repositoryId":"1234"`, `"runId":"98765"`, `"ref":"v1.4.0"`, `"acme-release-publish"`, `"read:it/npm-internal deploy:it/npm-internal"`, `"198.51.100.30"`} {
 			if !strings.Contains(string(rec), want) {
 				t.Errorf("the record lacks %s: %s", want, rec)
 			}

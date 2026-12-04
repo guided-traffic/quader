@@ -146,10 +146,18 @@ func (s *Service) Create(ctx context.Context, caller Actor, in IssuerInput, vali
 // is not stored: the issuer does not exist yet.
 func (s *Service) validationFailure(ctx context.Context, is Issuer, err error) error {
 	var fe *FetchError
+	if errors.As(err, &fe) {
+		s.count(is.Name, TriggerAdmin, OutcomeError)
+	}
+	return fetchFailure(ctx, err)
+}
+
+// fetchFailure is the 422 of a failed fetch of an issuer that is not stored (R-CI-002): the failure class as the code.
+func fetchFailure(ctx context.Context, err error) error {
+	var fe *FetchError
 	if !errors.As(err, &fe) {
 		return err
 	}
-	s.count(is.Name, TriggerAdmin, OutcomeError)
 	if fe.Class == classCanceled {
 		return ctx.Err()
 	}

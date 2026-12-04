@@ -15,7 +15,7 @@ package audit
 // and ci.mapping.updated. Their producers (W1, W3, W5) must supply the entry; internal/ci/journal_replay.go
 // replays the issuer and mapping events, internal/auth/token ci.token.revoked. Not journaled: .created and
 // .enabled (they grant or only record, and replay never grants), ci.exchange.*, ci.keys.*,
-// ci.package_ownership.* and ci.job_token.lookup.
+// and ci.package_ownership.*.
 const (
 	EventCIExchangeSucceeded = "ci.exchange.succeeded"
 	EventCIExchangeDenied    = "ci.exchange.denied"
@@ -36,7 +36,6 @@ const (
 	EventCIKeysRefreshFailed = "ci.keys.refresh_failed"
 	EventCIOwnershipClaimed  = "ci.package_ownership.claimed"
 	EventCIOwnershipConflict = "ci.package_ownership.conflict"
-	EventCIJobTokenLookup    = "ci.job_token.lookup" //nolint:gosec // G101: an event name, not a credential
 )
 
 func init() {
@@ -81,14 +80,10 @@ func init() {
 	Register(EventType{Name: EventCIKeysRefreshed, Category: CategoryAuth, Mode: Transactional, Schema: keys})
 	Register(EventType{Name: EventCIKeysRefreshFailed, Category: CategoryAuth, Mode: Transactional, Schema: keys})
 
-	// Package ownership by CI project (R-CI-015): the claim is written with the publish, the conflict through the buffer;
-	// owner is the token's project, owners the names' owners a conflict met.
+	// Package ownership by CI repository (R-CI-015): the claim is written with the publish, the conflict through the buffer;
+	// owner is the token's repository, owners the names' owners a conflict met.
 	ownership := `{"type":"object","properties":{"repository":{"type":"string"},"package":{"type":"string"},"owner":{"type":"string"},` +
 		`"owners":{"type":"array","maxItems":1000,"items":{"type":"string"}},"tokenId":{"type":"string"},"epoch":{"type":"integer"}}}`
 	Register(EventType{Name: EventCIOwnershipClaimed, Category: CategoryAuthz, Mode: Transactional, Schema: ownership})
 	Register(EventType{Name: EventCIOwnershipConflict, Category: CategoryAuthz, Mode: Async, Schema: ownership})
-
-	// The job-token fallback (R-CI-022, P2): registered so the name is reserved; nothing writes it.
-	lookup := `{"type":"object","properties":{"issuer":{"type":"string"},"outcome":{"type":"string"},"gitlabStatus":{"type":"integer"},"latencyMs":{"type":"integer"}}}`
-	Register(EventType{Name: EventCIJobTokenLookup, Category: CategoryAuth, Mode: Async, Schema: lookup})
 }

@@ -24,10 +24,10 @@ describe('The CI service (R-API-035, R-UI-036)', () => {
   it('R-UI-036 the dry run sends the claims and nothing else: no token, no signature', async () => {
     const { api, http } = setup();
     const claims = { project_id: '4242', ref: 'main', ref_protected: 'true' };
-    const pending = api.evaluate('gitlab-com', { subjectKind: 'id_token', claims }, null);
+    const pending = api.evaluate('gitlab-com', { claims }, null);
     const req = http.expectOne('/api/v1/ci/issuers/gitlab-com/evaluate');
     expect(req.request.method).toBe('POST');
-    expect(Object.keys(req.request.body as object).sort()).toEqual(['claims', 'subjectKind']);
+    expect(Object.keys(req.request.body as object).sort()).toEqual(['claims']);
     expect((req.request.body as { claims: unknown }).claims).toEqual(claims);
     expect(req.request.headers.has('Authorization')).toBe(false);
     req.flush({ crossProject: false, trace: [], selected: [] });
@@ -37,7 +37,7 @@ describe('The CI service (R-API-035, R-UI-036)', () => {
 
   it('R-UI-036 a project dry run goes to the project route', async () => {
     const { api, http } = setup();
-    const pending = api.evaluate('gitlab-com', { subjectKind: 'id_token', claims: {} }, 'web');
+    const pending = api.evaluate('gitlab-com', { claims: {} }, 'web');
     http.expectOne('/api/v1/projects/web/ci/issuers/gitlab-com/evaluate').flush({ crossProject: false, trace: [], selected: [] });
     await pending;
   });

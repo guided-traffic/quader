@@ -65,14 +65,15 @@ type saved struct {
 	warnings []claims.Warning
 	grants   resolvedGrants
 	enabled  bool
-	kinds    []string
+	// unconfirmed is the note of R-CI-032 the saved mapping carries.
+	unconfirmed claims.UnconfirmedCase
 }
 
 // check applies every save-time rule to an input inside the transaction: the policies and groups exist
 // and, in a project, are the project's; the rules of claims.Check with the actions the policies and groups
 // give; the repositories of a project's inline grants are the project's.
 func (s *MappingService) check(ctx context.Context, qs *q.Queries, is Issuer, tr tierRef, projectID, principalID string, in MappingInput) (saved, error) {
-	enabled, kinds, opts := withDefaults(in)
+	enabled, opts := withDefaults(in)
 	rg, fields, err := s.resolveGrants(ctx, qs, tr.project, principalID, in.Grants)
 	if err != nil {
 		return saved{}, err
@@ -80,9 +81,9 @@ func (s *MappingService) check(ctx context.Context, qs *q.Queries, is Issuer, tr
 	if err := mappingViolation(fields); err != nil {
 		return saved{}, err
 	}
-	facts := claims.IssuerFacts{Kind: is.Kind, PublicIssuer: is.PublicIssuer, PinClaims: is.PinClaims, RequiredClaims: is.RequiredClaims, Project: tr.project}
+	facts := is.Facts(tr.project)
 	checked, warnings, err := claims.Check(facts, claims.SaveInput{
-		Name: in.Name, Match: in.Match, Grants: in.Grants, Options: opts, SubjectKinds: in.SubjectKinds, PolicyActions: rg.actions,
+		Name: in.Name, Match: in.Match, Grants: in.Grants, Options: opts, PolicyActions: rg.actions,
 	}, claims.DefaultLimits())
 	if err != nil {
 		if fe := fieldOfCheck(err); fe != nil {
@@ -99,7 +100,8 @@ func (s *MappingService) check(ctx context.Context, qs *q.Queries, is Issuer, tr
 			return saved{}, err
 		}
 	}
-	return saved{checked: checked, warnings: warnings, grants: rg, enabled: enabled, kinds: kinds}, nil
+	unconfirmed := claims.Unconfirmed(facts, claims.SaveInput{Match: in.Match, Grants: checked.Grants, PolicyActions: rg.actions})
+	return saved{checked: checked, warnings: warnings, grants: rg, enabled: enabled, unconfirmed: unconfirmed}, nil
 }
 
 // Create creates a system-tier mapping and returns it with the warnings of the save.
@@ -176,7 +178,7 @@ func (s *MappingService) create(ctx context.Context, caller Actor, issuerName st
 		}
 		rows, err := qs.CiMappingInsert(ctx, q.CiMappingInsertParams{
 			ID: id, IssuerID: is.ID, PrincipalID: principalID, Tier: tr.tier, ProjectID: projectID, Name: in.Name,
-			Priority: int32(in.Priority), Enabled: sv.enabled, SubjectKinds: sv.kinds, //nolint:gosec // 1 to 1000000, checked
+			Priority: int32(in.Priority), Enabled: sv.enabled, //nolint:gosec // 1 to 1000000, checked
 			Match: conditionJSON(in.Match), Grants: storedGrants(sv.checked.Grants, sv.grants.groupIDs), MaxTtlSecs: derefInt(in.MaxTTLSeconds),
 			Options: optionsJSON(sv.checked.Options), Description: in.Description, CreatedBy: mappingLabel(caller),
 		})
@@ -205,6 +207,7 @@ func (s *MappingService) create(ctx context.Context, caller Actor, issuerName st
 			return err
 		}
 		out = MappingResult{Mapping: after, Warnings: sv.warnings}
+		out.Mapping.Unconfirmed = sv.unconfirmed
 		return s.o.Recorder.RecordTx(ctx, tx, mappingEvent(audit.EventCIMappingCreated, actor, nil, &after, false))
 	})
 	if err != nil {
@@ -387,7 +390,7 @@ func (s *MappingService) replace(ctx context.Context, caller Actor, issuer, name
 			}
 		}
 		rows, err := qs.CiMappingUpdate(ctx, q.CiMappingUpdateParams{
-			ID: before.ID, Priority: int32(in.Priority), Enabled: sv.enabled, SubjectKinds: sv.kinds, //nolint:gosec // 1 to 1000000, checked
+			ID: before.ID, Priority: int32(in.Priority), Enabled: sv.enabled, //nolint:gosec // 1 to 1000000, checked
 			Match: conditionJSON(in.Match), Grants: storedGrants(sv.checked.Grants, sv.grants.groupIDs), MaxTtlSecs: derefInt(in.MaxTTLSeconds),
 			Options: optionsJSON(sv.checked.Options), Description: in.Description,
 		})
@@ -414,6 +417,7 @@ func (s *MappingService) replace(ctx context.Context, caller Actor, issuer, name
 			after.GrantVersion++
 		}
 		out = MappingResult{Mapping: after, Warnings: sv.warnings}
+		out.Mapping.Unconfirmed = sv.unconfirmed
 		return s.o.Recorder.RecordTx(ctx, tx, mappingEvent(mappingReplaceEvent(before, after), actor, &before, &after, false))
 	})
 	if err != nil {

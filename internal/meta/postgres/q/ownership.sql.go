@@ -267,7 +267,7 @@ func (q *Queries) OwnershipOwnedBy(ctx context.Context, arg OwnershipOwnedByPara
 const ownershipOwners = `-- name: OwnershipOwners :many
 SELECT o.id::text AS id, o.owner_kind, COALESCE(o.principal_id::text, '')::text AS principal_id,
        COALESCE(p.kind, '')::text AS principal_kind, COALESCE(p.name, '')::text AS principal_name,
-       COALESCE(o.ci_issuer_id::text, '')::text AS ci_issuer_id, COALESCE(o.ci_project_id, '')::text AS ci_project_id,
+       COALESCE(o.ci_issuer_id::text, '')::text AS ci_issuer_id, COALESCE(o.ci_repository_id, '')::text AS ci_repository_id,
        COALESCE(ci.name, '')::text AS ci_issuer_name,
        o.display, o.reason, (extract(epoch FROM o.added_at) * 1000000)::bigint AS added_us,
        COALESCE(ab.kind, '')::text AS added_by_kind, COALESCE(ab.name, '')::text AS added_by_name
@@ -287,19 +287,19 @@ type OwnershipOwnersParams struct {
 }
 
 type OwnershipOwnersRow struct {
-	ID            string
-	OwnerKind     string
-	PrincipalID   string
-	PrincipalKind string
-	PrincipalName string
-	CiIssuerID    string
-	CiProjectID   string
-	CiIssuerName  string
-	Display       string
-	Reason        string
-	AddedUs       int64
-	AddedByKind   string
-	AddedByName   string
+	ID             string
+	OwnerKind      string
+	PrincipalID    string
+	PrincipalKind  string
+	PrincipalName  string
+	CiIssuerID     string
+	CiRepositoryID string
+	CiIssuerName   string
+	Display        string
+	Reason         string
+	AddedUs        int64
+	AddedByKind    string
+	AddedByName    string
 }
 
 func (q *Queries) OwnershipOwners(ctx context.Context, arg OwnershipOwnersParams) ([]OwnershipOwnersRow, error) {
@@ -318,7 +318,7 @@ func (q *Queries) OwnershipOwners(ctx context.Context, arg OwnershipOwnersParams
 			&i.PrincipalKind,
 			&i.PrincipalName,
 			&i.CiIssuerID,
-			&i.CiProjectID,
+			&i.CiRepositoryID,
 			&i.CiIssuerName,
 			&i.Display,
 			&i.Reason,

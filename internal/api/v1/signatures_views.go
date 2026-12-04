@@ -312,9 +312,9 @@ func originCIRep(raw json.RawMessage) *gen.SignatureOriginCI {
 		return nil
 	}
 	out := &gen.SignatureOriginCI{
-		Issuer: text("issuer"), ProjectPath: text("project_path"), ProjectId: text("project_id"), NamespacePath: text("namespace_path"),
-		PipelineId: text("pipeline_id"), JobId: text("job_id"), Ref: text("ref"), RefType: text("ref_type"),
-		PipelineSource: text("pipeline_source"), Environment: text("environment"), Sha: text("sha"), UserLogin: text("user_login"),
+		Issuer: text("issuer"), Kind: text("kind"), RepositoryPath: text("repository_path"), RepositoryId: text("repository_id"),
+		TenantId: text("tenant_id"), RunId: text("run_id"), JobId: text("job_id"), Ref: text("ref"), RefType: text("ref_type"),
+		Event: text("event"), Environment: text("environment"), Sha: text("sha"), ActorLogin: text("actor_login"), Workflow: text("workflow"),
 	}
 	switch v := m["ref_protected"].(type) {
 	case bool:

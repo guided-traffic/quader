@@ -6,7 +6,7 @@ import { Versioned } from './repositories-api';
 import { Schema } from './types';
 
 /*
- * GitLab CI identity (R-UI-035, R-UI-036, R-API-035; docs/developer/ci-federation.md). The system routes
+ * CI identity (R-UI-035, R-UI-036, R-API-035; docs/developer/ci-federation.md). The system routes
  * belong to the administrators, the project routes (`/projects/{key}/ci/…`, Q-CI-26) to the
  * administrators of a project. Every method takes the project key of the scope or null for the
  * system tier, so one screen serves both. An issuer, a mapping and a replace carry an `ETag`; the
@@ -32,6 +32,8 @@ export type CiLeafResult = Schema<'CiLeafResult'>;
 export type CiIssuance = Schema<'CiIssuance'>;
 export type CiIssuanceDetail = Schema<'CiIssuanceDetail'>;
 export type CiRevokeRequest = Schema<'CiRevokeRequest'>;
+export type CiProfile = Schema<'CiProfile'>;
+export type CiIssuerKind = CiIssuer['kind'];
 
 /** The issuer name pattern (R-CI-002), checked live in the form; the server decides. */
 export const CI_NAME_PATTERN = /^[a-z0-9][a-z0-9._-]{1,63}$/;
@@ -41,9 +43,9 @@ export type SnippetFormat = 'npm' | 'nuget';
 /** The filters of the issuance list; a project's list understands `issuer`, `jobId` and `active` only. */
 export interface IssuanceFilters {
   readonly issuer?: string;
-  readonly projectId?: string;
-  readonly projectPath?: string;
-  readonly pipelineId?: string;
+  readonly repositoryId?: string;
+  readonly repositoryPath?: string;
+  readonly runId?: string;
   readonly jobId?: string;
   readonly mapping?: string;
   readonly active?: boolean;
@@ -61,6 +63,10 @@ export abstract class CiApi {
   abstract deleteIssuer(name: string, cascade: boolean): Promise<void>;
   abstract keys(name: string): Promise<CiKeyStatus>;
   abstract refreshKeys(name: string): Promise<CiKeyStatus>;
+  /** The connection test of an issuer that is not saved (R-CI-002): its discovery document and keys, or the 422 of a create. */
+  abstract testIssuer(input: CiIssuerInput): Promise<CiKeyStatus>;
+  /** The profiles of the CI systems (R-CI-031): the named kinds and the recipes, read once per page load. */
+  abstract profiles(): Promise<readonly CiProfile[]>;
   /** What a project Owner sees of the issuers (Q-CI-26). */
   abstract projectIssuers(project: string): Promise<readonly CiIssuerChoice[]>;
 
@@ -82,7 +88,7 @@ export abstract class CiApi {
    * The text of the snippet of `mapping` (R-UI-035): the system route for the system tier, the project's
    * route (`getProjectCiSnippet`, readable by the project's administrators) with a project key.
    */
-  abstract snippet(issuer: string, mapping: string, format: SnippetFormat, project: string | null): Promise<string>;
+  abstract snippet(issuer: string, mapping: string, format: SnippetFormat, project: string | null, kind?: string): Promise<string>;
 
   abstract listIssuances(filters: IssuanceFilters, project: string | null): PageFetcher<CiIssuance>;
   abstract getIssuance(tokenId: string): Promise<CiIssuanceDetail>;
@@ -129,6 +135,23 @@ export class HttpCiApi extends CiApi {
     return (await this.client.post<CiKeyStatus>(`/api/v1/ci/issuers/${seg(name)}/keys/refresh`)).body;
   }
 
+  override async testIssuer(input: CiIssuerInput): Promise<CiKeyStatus> {
+    return (await this.client.post<CiKeyStatus>('/api/v1/ci/issuers:test', input)).body;
+  }
+
+  private profileList: Promise<readonly CiProfile[]> | null = null;
+
+  override profiles(): Promise<readonly CiProfile[]> {
+    this.profileList ??= this.client.getJson<{ items: CiProfile[] }>('/api/v1/ci/profiles').then(
+      (r) => r.body.items,
+      (e: unknown) => {
+        this.profileList = null;
+        throw e;
+      },
+    );
+    return this.profileList;
+  }
+
   override async projectIssuers(project: string): Promise<readonly CiIssuerChoice[]> {
     return (await this.client.getJson<{ items: CiIssuerChoice[] }>(`/api/v1/projects/${seg(project)}/ci/issuers`)).body
       .items;
@@ -172,10 +195,10 @@ export class HttpCiApi extends CiApi {
     return (await this.client.post<CiEvaluateResult>(url, request)).body;
   }
 
-  override async snippet(issuer: string, mapping: string, format: SnippetFormat, project: string | null): Promise<string> {
+  override async snippet(issuer: string, mapping: string, format: SnippetFormat, project: string | null, kind = 'gitlab-ci'): Promise<string> {
     const base = project ? `/api/v1/projects/${seg(project)}/ci/issuers` : '/api/v1/ci/issuers';
     return (
-      await this.client.getText(`${base}/${seg(issuer)}/snippets/gitlab-ci`, {
+      await this.client.getText(`${base}/${seg(issuer)}/snippets/${seg(kind)}`, {
         params: { mapping, format },
       })
     ).body;

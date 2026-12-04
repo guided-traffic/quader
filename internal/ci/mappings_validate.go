@@ -22,7 +22,7 @@ func namedMappingCodes() []string {
 	return []string{
 		errs.CodePinRequired, errs.CodeCatchAllCondition, errs.CodeUnprotectedWrite, errs.CodeUnpinnedWrite,
 		errs.CodeActionNotAllowed, errs.CodeEmptyGrant, errs.CodeTemplateInvalid, errs.CodeTemplateUnanchored,
-		errs.CodeConditionInvalid, errs.CodeJobTokenFallbackNone,
+		errs.CodeConditionInvalid, errs.CodeUnconfirmedWriteUnpinned,
 		errs.CodeGroupsNotAllowedInProject, errs.CodePolicyOutsideProject, errs.CodeRepositoryOutsideProject,
 		errs.CodeUnknownPolicy, errs.CodeUnknownGroup, errs.CodeMappingLimitReached,
 	}
@@ -87,16 +87,12 @@ func (s *MappingService) shapeFields(in MappingInput) []errs.FieldError {
 	return fe
 }
 
-// withDefaults fills the defaults of a mapping (R-CI-009): enabled, subjectKinds ["id_token"], options
+// withDefaults fills the defaults of a mapping (R-CI-009): enabled, options
 // deny and false. A PUT is a full replacement, so an omitted member takes its default.
-func withDefaults(in MappingInput) (enabled bool, kinds []string, opts claims.Options) {
+func withDefaults(in MappingInput) (enabled bool, opts claims.Options) {
 	enabled = in.Enabled == nil || *in.Enabled
-	kinds = in.SubjectKinds
-	if len(kinds) == 0 {
-		kinds = []string{SubjectIDToken}
-	}
 	if in.Options != nil {
 		opts = *in.Options
 	}
-	return enabled, kinds, opts
+	return enabled, opts
 }

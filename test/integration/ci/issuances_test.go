@@ -50,7 +50,7 @@ func TestR_CI_020_TheIssuanceRecordsAndTheBulkRevoke(t *testing.T) {
 		r := e.do(a, "GET", issuancesPath+"?jobId=9001", nil)
 		wantStatus(t, r, 200, "")
 		got := items(t, r.JSON(t))
-		if len(got) != 1 || got[0]["tokenId"] != publisher.id || got[0]["active"] != true || got[0]["projectPath"] != "acme/web/frontend" {
+		if len(got) != 1 || got[0]["tokenId"] != publisher.id || got[0]["active"] != true || got[0]["repositoryPath"] != "acme/web/frontend" {
 			t.Fatalf("records %v", got)
 		}
 		if n := e.number(`SELECT count(*) FROM audit_event WHERE action = 'npm.publish' AND repository = 'it/npm-internal' AND token_id = $1::uuid`, publisher.id); n != 1 {
@@ -73,8 +73,8 @@ func TestR_CI_020_TheIssuanceRecordsAndTheBulkRevoke(t *testing.T) {
 	})
 	t.Run("R-CI-020 the filters", func(t *testing.T) {
 		for query, want := range map[string]int{
-			"issuer=" + ciIssuerName: 3, "issuer=gitlab-other": 0, "projectId=4711": 2, "projectPath=acme/mobile/app": 1,
-			"pipelineId=700": 2, "mapping=acme-read": 2, "active=true": 3, "active=false": 0,
+			"issuer=" + ciIssuerName: 3, "issuer=gitlab-other": 0, "repositoryId=4711": 2, "repositoryPath=acme/mobile/app": 1,
+			"runId=700": 2, "mapping=acme-read": 2, "active=true": 3, "active=false": 0,
 			"from=" + url.QueryEscape(time.Now().Add(time.Hour).UTC().Format(time.RFC3339)): 0,
 			"to=" + url.QueryEscape(time.Now().Add(time.Hour).UTC().Format(time.RFC3339)):   3,
 		} {
@@ -114,14 +114,14 @@ func TestR_CI_020_TheIssuanceRecordsAndTheBulkRevoke(t *testing.T) {
 	})
 	t.Run("R-CI-020 the bulk revoke needs an issuer and a filter and answers the number revoked", func(t *testing.T) {
 		wantStatus(t, e.do(a, "POST", issuancesPath+"/revoke", map[string]any{"issuer": ciIssuerName}), 422, "")
-		wantStatus(t, e.do(a, "POST", issuancesPath+"/revoke", map[string]any{"projectId": "4711"}), 422, "")
-		wantStatus(t, e.do(a, "POST", issuancesPath+"/revoke", map[string]any{"issuer": "gitlab-other", "projectId": "4711"}), 404, "")
-		r := e.do(a, "POST", issuancesPath+"/revoke", map[string]any{"issuer": ciIssuerName, "projectId": "4711", "mapping": "acme-read"})
+		wantStatus(t, e.do(a, "POST", issuancesPath+"/revoke", map[string]any{"repositoryId": "4711"}), 422, "")
+		wantStatus(t, e.do(a, "POST", issuancesPath+"/revoke", map[string]any{"issuer": "gitlab-other", "repositoryId": "4711"}), 404, "")
+		r := e.do(a, "POST", issuancesPath+"/revoke", map[string]any{"issuer": ciIssuerName, "repositoryId": "4711", "mapping": "acme-read"})
 		wantStatus(t, r, 200, "")
 		if n := r.JSON(t)["revoked"]; n != float64(1) {
 			t.Fatalf("revoked %v", n)
 		}
-		again := e.do(a, "POST", issuancesPath+"/revoke", map[string]any{"issuer": ciIssuerName, "projectId": "4711", "mapping": "acme-read"})
+		again := e.do(a, "POST", issuancesPath+"/revoke", map[string]any{"issuer": ciIssuerName, "repositoryId": "4711", "mapping": "acme-read"})
 		if n := again.JSON(t)["revoked"]; n != float64(0) {
 			t.Errorf("a repeated revoke revoked %v", n)
 		}
@@ -165,7 +165,7 @@ func TestR_CI_019_AProjectOwnerListsTheTokensOfItsMappings(t *testing.T) {
 	both := e.bundle("4711", "acme/web/frontend", sys.contribution(nil),
 		claims.FrozenMapping{Ref: web.ref(), ID: web.id, Tier: "project:web", Project: &claims.FrozenProject{Key: "web", ID: webID}, GrantVersion: 1})
 	tok := e.issue(a, both, job{"1", "77"}, 10*time.Minute)
-	e.exec(`UPDATE ci_token_issuances SET user_id = '7', user_login = 'alice', jti = 'jti-1', requested_scope = 'read',
+	e.exec(`UPDATE ci_token_issuances SET actor_id = '7', actor_login = 'alice', jti = 'jti-1', requested_scope = 'read',
 	        claims = claims || '{"job_id":"77","user_id":"7","user_login":"alice","jti":"jti-1","runner_id":3,"runner_environment":"self-hosted"}'::jsonb
 	 WHERE token_id = $1::uuid`, tok.id)
 	e.issue(a, e.bundle("4712", "acme/other", sys.contribution(nil)), job{"1", "78"}, 10*time.Minute)
@@ -182,7 +182,7 @@ func TestR_CI_019_AProjectOwnerListsTheTokensOfItsMappings(t *testing.T) {
 		t.Errorf("the record shows another tier's mappings: %v %v", names, contributions)
 	}
 	// Q-CI-52: the scope strings list every tier's items and the person and the client are not the project's business.
-	for _, field := range []string{"requestedScope", "userId", "userLogin", "jti", "clientIp", "userAgent"} {
+	for _, field := range []string{"requestedScope", "actorId", "actorLogin", "jti", "clientIp", "userAgent"} {
 		if v, present := got[0][field]; present && v != nil {
 			t.Errorf("the project's view shows %s = %v", field, v)
 		}

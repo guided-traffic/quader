@@ -477,8 +477,9 @@ func TestR_CI_010_TopLevelFacts(t *testing.T) {
 	for _, c := range cases {
 		t.Run("R-CI-010 top-level facts of "+c.cond, func(t *testing.T) {
 			n := parse(t, c.cond)
-			if n.Pins(pins) != c.pinned || n.RequiresProtectedRef() != c.protectedRef || n.TestsPipelineSource() != c.testsPipeline || strings.Join(n.GuardedClaims(), ",") != c.guarded {
-				t.Fatalf("pins %v protected %v pipeline %v guarded %v", n.Pins(pins), n.RequiresProtectedRef(), n.TestsPipelineSource(), n.GuardedClaims())
+			protected, pipeline := n.RequiresTrue(claims.ClaimRef{"ref_protected"}), n.TestsClaim("pipeline_source")
+			if n.Pins(pins) != c.pinned || protected != c.protectedRef || pipeline != c.testsPipeline || strings.Join(n.GuardedClaims(), ",") != c.guarded {
+				t.Fatalf("pins %v protected %v pipeline %v guarded %v", n.Pins(pins), protected, pipeline, n.GuardedClaims())
 			}
 		})
 	}

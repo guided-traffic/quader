@@ -231,7 +231,7 @@ func (s *ExchangeService) exchange(ctx context.Context, req ExchangeRequest, st 
 	if err != nil {
 		return ExchangeResult{}, s.failure(err)
 	}
-	st.verified, st.snapshot = true, v.Claims.Snapshot()
+	st.verified, st.snapshot = true, is.Profile().Roles.Snapshot(v.Claims)
 	if ee := checkJTI(is, v); ee != nil {
 		return ExchangeResult{}, ee
 	}
@@ -247,7 +247,7 @@ func (s *ExchangeService) exchange(ctx context.Context, req ExchangeRequest, st 
 	}
 	// Steps 4 to 7 on the copy, before the transaction (Q-CI-49): the transaction holds a connection and the issuer
 	// row FOR SHARE only to confirm the versions the copy was read at.
-	sel := Select(set, SubjectIDToken, v.Claims)
+	sel := Select(set, is.Profile().Roles, v.Claims)
 	return s.issue(ctx, req, p, exchangeInput{unverified: u, keys: keys, issuer: is, verified: v, set: set, sel: sel}, st)
 }
 

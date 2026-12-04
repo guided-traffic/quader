@@ -205,17 +205,18 @@ SELECT t.id::text AS id, t.name, p.name AS account
  LIMIT sqlc.arg(row_limit);
 
 -- name: LimitCIProjects :many
--- The CI projects that tokens were issued for (R-LIM-034), with the project path the newest issuance named: by issuer and
--- project ID, or by a text in the path in any case (q_pattern, textfold.Pattern of q, Q-HA-511) or equal to the ID. refs narrows to
--- issuer:project pairs when not empty.
-SELECT DISTINCT ON (i.issuer_id, i.project_id)
-       i.issuer_id::text AS issuer_id, c.name AS issuer, i.project_id, COALESCE(i.project_path, '')::text AS project_path
+-- The CI repositories that tokens were issued for (R-LIM-034; the limits keep the name "CI project" of a subject), with the
+-- repository path the newest issuance named: by issuer and repository ID, or by a text in the path in any case (q_pattern,
+-- textfold.Pattern of q, Q-HA-511) or equal to the ID. refs narrows to issuer:repository pairs when not empty.
+SELECT DISTINCT ON (i.issuer_id, i.repository_id)
+       i.issuer_id::text AS issuer_id, c.name AS issuer, i.repository_id::text AS project_id, COALESCE(i.repository_path, '')::text AS project_path
   FROM ci_token_issuances i
   JOIN ci_issuers c ON c.id = i.issuer_id
- WHERE (cardinality(sqlc.arg(refs)::text[]) = 0 OR i.issuer_id::text || ':' || i.project_id = ANY(sqlc.arg(refs)::text[]))
-   AND (sqlc.arg(q)::text = '' OR COALESCE(i.project_path, '') ~ sqlc.arg(q_pattern)::text
-        OR i.project_id = sqlc.arg(q)::text)
- ORDER BY i.issuer_id, i.project_id, i.issued_at DESC
+ WHERE i.repository_id IS NOT NULL
+   AND (cardinality(sqlc.arg(refs)::text[]) = 0 OR i.issuer_id::text || ':' || i.repository_id = ANY(sqlc.arg(refs)::text[]))
+   AND (sqlc.arg(q)::text = '' OR COALESCE(i.repository_path, '') ~ sqlc.arg(q_pattern)::text
+        OR i.repository_id = sqlc.arg(q)::text)
+ ORDER BY i.issuer_id, i.repository_id, i.issued_at DESC
  LIMIT sqlc.arg(row_limit);
 
 -- name: LimitTokenHints :many

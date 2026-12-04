@@ -34,6 +34,10 @@ type MintOptions struct {
 	Claims map[string]any `json:"claims,omitempty"`
 	// Remove drops claims, after Claims were applied.
 	Remove []string `json:"remove,omitempty"`
+	// Base replaces DefaultClaims, GitLab's job, as the claim set Claims and Remove edit: the claims of another CI
+	// system's token, the fixture of its profile (internal/ci/profile, R-CI-031). The double sets iss, aud, iat, nbf
+	// and exp in it as in the default, and a fresh jti where Base has one.
+	Base map[string]any `json:"base,omitempty"`
 
 	// Alg is the JOSE algorithm: RS256, RS384, RS512, PS256, PS384, PS512, ES256, EdDSA, HS256,
 	// HS384, HS512 or none. Empty means the default of the selected key.
@@ -146,6 +150,22 @@ func DefaultClaims(issuer string, audience any, now time.Time) map[string]any {
 	}
 }
 
+// baseClaims is a copy of another system's claim set with the registered claims of the default: the issuer, the audience,
+// the times and, where the set carries one, a fresh jti.
+func baseClaims(base, def map[string]any) map[string]any {
+	out := make(map[string]any, len(base)+5)
+	for k, v := range base {
+		out[k] = v
+	}
+	for _, k := range []string{"iss", "aud", "iat", "nbf", "exp"} {
+		out[k] = def[k]
+	}
+	if _, ok := base["jti"]; ok {
+		out["jti"] = newUUID()
+	}
+	return out
+}
+
 // hostOf is the issuer without its scheme: GitLab writes ci_config_ref_uri as host[:port]/path.
 func hostOf(issuer string) string {
 	if i := strings.Index(issuer, "://"); i >= 0 {
@@ -178,6 +198,9 @@ func (s *Server) mint(o MintOptions, issuer string) (string, error) {
 		aud = s.cfg.Audience
 	}
 	claims := DefaultClaims(issuer, aud, s.now())
+	if o.Base != nil {
+		claims = baseClaims(o.Base, claims)
+	}
 	for k, v := range o.Claims {
 		claims[k] = v
 	}

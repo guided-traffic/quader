@@ -92,7 +92,7 @@ func CallerOfPrincipal(ctx context.Context, p httpserver.Principal, admin bool) 
 		c.System = p.Name // vuln-scanner-trivy or malware-scanner-clamav: the credential its reads are recorded with (Q-LIM-80)
 	}
 	if p.CI != nil {
-		c.CIIssuerID, c.CIProjectID = p.CI.IssuerID, p.CI.ProjectID
+		c.CIIssuerID, c.CIProjectID = p.CI.IssuerID, p.CI.RepositoryID
 	}
 	if len(p.Groups) > 0 {
 		c.Groups = make([]string, len(p.Groups))

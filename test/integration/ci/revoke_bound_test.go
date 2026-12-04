@@ -19,9 +19,9 @@ func TestR_CI_017_ARevocationReadsOnlyTheUnexpiredRecords(t *testing.T) {
 	e := newCIEnv(t, true, "acme-release")
 	m := e.maps["acme-release"]
 	// A year of records whose tokens expired long ago, all listing the mapping.
-	e.exec(`INSERT INTO ci_token_issuances (token_id, issuer_id, mapping_ids, mapping_names, subject_kind, project_id, job_id,
+	e.exec(`INSERT INTO ci_token_issuances (token_id, issuer_id, mapping_ids, mapping_names, repository_id, job_id,
 	        claims, grants, granted_scope, issued_at, expires_at)
-	        SELECT gen_random_uuid(), $1::uuid, ARRAY[$2::uuid], '{acme-release}', 'id_token', '4711', 'job-' || g, '{}', '{}', '',
+	        SELECT gen_random_uuid(), $1::uuid, ARRAY[$2::uuid], '{acme-release}', '4711', 'job-' || g, '{}', '{}', '',
 	               now() - make_interval(days => g % 360 + 2), now() - make_interval(days => g % 360 + 1)
 	          FROM generate_series(1, $3::int) g`, e.issuerID, m.id, expired)
 	// The other live tokens of the installation: so many that a plan driven by the live tokens costs more than one

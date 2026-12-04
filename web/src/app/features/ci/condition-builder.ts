@@ -1,5 +1,5 @@
 import { Component, computed, input, output } from '@angular/core';
-import { CondNode, GITLAB_CLAIMS, OPERATORS, Operator, depthOf, editAt, newGroup, newLeaf } from './ci-model';
+import { CondNode, OPERATORS, Operator, depthOf, editAt, newGroup, newLeaf } from './ci-model';
 
 /** What every node of the tree shares: the tree, whether it can be edited and the problems the server reported. */
 export interface BuilderContext {
@@ -39,7 +39,7 @@ const OPERATOR_LABELS: Record<Operator, string> = {
 /**
  * One node of a condition tree (R-CI-010) in the mapping editor: a combinator (all, any), a negation or
  * a leaf with a claim name, an operator and its value. It calls itself for its children. Every control
- * has a visible label, the claim names of GitLab are offered as suggestions and any claim may be typed.
+ * has a visible label, the claim names of the issuer's CI system are offered as suggestions and any claim may be typed.
  * The server's problems appear under the node they point at.
  */
 @Component({
@@ -319,7 +319,7 @@ export class ConditionNode {
   imports: [ConditionNode],
   template: `
     <datalist id="ci-claims">
-      @for (c of claims; track c) {
+      @for (c of claims(); track c) {
         <option [value]="c"></option>
       }
     </datalist>
@@ -330,9 +330,9 @@ export class ConditionBuilder {
   readonly value = input.required<CondNode>();
   readonly readonly = input(false);
   readonly errorAt = input<(pointer: string) => string | null>(() => null);
+  /** The claims of the issuer's CI system the leaves suggest (R-CI-031); any claim may be typed. */
+  readonly claims = input<readonly string[]>([]);
   readonly valueChange = output<CondNode>();
-
-  protected readonly claims = GITLAB_CLAIMS;
 
   protected readonly context: BuilderContext = {
     root: () => this.value(),

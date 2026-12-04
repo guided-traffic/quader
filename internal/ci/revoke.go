@@ -279,7 +279,7 @@ func (r *TokenRevoker) RevokeMatching(ctx context.Context, actor Actor, f Revoke
 			return errs.E(errs.NotFound, errs.CodeNotFound, "No CI issuer "+f.Issuer+" exists.")
 		}
 		rows, err := qs.CiIssuanceTokensToRevoke(ctx, q.CiIssuanceTokensToRevokeParams{
-			Issuer: f.Issuer, ProjectID: f.ProjectID, PipelineID: f.PipelineID, JobID: f.JobID, Mapping: f.Mapping,
+			Issuer: f.Issuer, RepositoryID: f.RepositoryID, RunID: f.RunID, JobID: f.JobID, Mapping: f.Mapping,
 		})
 		if err != nil {
 			return err
@@ -300,8 +300,8 @@ func checkRevokeFilter(f RevokeFilter) error {
 	if f.Issuer == "" {
 		fields = append(fields, errs.FieldError{Pointer: "/issuer", Code: "required", Detail: "issuer is required"})
 	}
-	if f.ProjectID == "" && f.PipelineID == "" && f.JobID == "" && f.Mapping == "" {
-		fields = append(fields, errs.FieldError{Pointer: "", Code: "filter_required", Detail: "name at least one of projectId, pipelineId, jobId, mapping"})
+	if f.RepositoryID == "" && f.RunID == "" && f.JobID == "" && f.Mapping == "" {
+		fields = append(fields, errs.FieldError{Pointer: "", Code: "filter_required", Detail: "name at least one of repositoryId, runId, jobId, mapping"})
 	}
 	if len(fields) == 0 {
 		return nil
@@ -312,7 +312,7 @@ func checkRevokeFilter(f RevokeFilter) error {
 // record is the filter as the event shows it: the members that were given.
 func (f RevokeFilter) record() map[string]string {
 	out := map[string]string{"issuer": f.Issuer}
-	for k, v := range map[string]string{"projectId": f.ProjectID, "pipelineId": f.PipelineID, "jobId": f.JobID, "mapping": f.Mapping} {
+	for k, v := range map[string]string{"repositoryId": f.RepositoryID, "runId": f.RunID, "jobId": f.JobID, "mapping": f.Mapping} {
 		if v != "" {
 			out[k] = v
 		}

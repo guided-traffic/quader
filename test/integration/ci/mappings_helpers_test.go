@@ -168,8 +168,8 @@ func (e *env) seedGroup(group, policy, repo string, actions ...string) {
 // seedMappingIssuance writes the record of an exchange through a mapping (R-CI-020).
 func (e *env) seedMappingIssuance(issuer, mapping string) {
 	e.t.Helper()
-	e.exec(`INSERT INTO ci_token_issuances (token_id, issuer_id, mapping_ids, mapping_names, subject_kind, project_id, job_id, claims, grants,
+	e.exec(`INSERT INTO ci_token_issuances (token_id, issuer_id, mapping_ids, mapping_names, repository_id, job_id, claims, grants,
 	                                        granted_scope, issued_at, expires_at)
-	        SELECT gen_random_uuid(), i.id, ARRAY[m.id], ARRAY[m.name], 'id_token', '7', '9', '{}'::jsonb, '{}'::jsonb, 'read', now(), now() + interval '1 hour'
+	        SELECT gen_random_uuid(), i.id, ARRAY[m.id], ARRAY[m.name], '7', '9', '{}'::jsonb, '{}'::jsonb, 'read', now(), now() + interval '1 hour'
 	          FROM ci_issuers i JOIN ci_mappings m ON m.issuer_id = i.id WHERE i.name = $1 AND m.name = $2`, issuer, mapping)
 }

@@ -32,7 +32,7 @@ const laterEpoch = 2
 func frozenOf(projectID string, contributions ...claims.FrozenMapping) *claims.Frozen {
 	f := &claims.Frozen{
 		Version: claims.FrozenVersion, Issuer: "gitlab-internal", IssuerID: ciIssuerUID,
-		ProjectID: projectID, ProjectPath: "acme/p" + projectID, AuthzEpoch: laterEpoch,
+		RepositoryID: projectID, RepositoryPath: "acme/p" + projectID, AuthzEpoch: laterEpoch,
 	}
 	for _, m := range contributions {
 		f.Add(m)
@@ -436,7 +436,7 @@ func TestR_CI_015_TheClaimOfACIPublish(t *testing.T) {
 		return out
 	}
 	t.Run("R-CI-015 a bind_project grant claims for the project only", func(t *testing.T) {
-		if got := claimers(bind, publish("npm-internal", "@acme/client")); !slices.Equal(got, []string{"ci:gitlab-internal:project:101"}) {
+		if got := claimers(bind, publish("npm-internal", "@acme/client")); !slices.Equal(got, []string{"ci:gitlab-internal:repo:101"}) {
 			t.Fatalf("claimers %v", got)
 		}
 	})
@@ -461,8 +461,8 @@ func TestR_CI_015_TheClaimOfACIPublish(t *testing.T) {
 	t.Run("R-CI-015 the owner identities are the project, the mappings and their groups", func(t *testing.T) {
 		k, _, _ := o.keyFor(idx, bind, publish("npm-internal", "@acme/client"))
 		f := o.factsOf(idx, bind, k, publish("npm-internal", "@acme/client"))
-		mine := Owner{Owner: "ci:gitlab-internal:project:101", ciIssuerID: ciIssuerUID, ciProjectID: "101"}
-		theirs := Owner{Owner: "ci:gitlab-internal:project:202", ciIssuerID: ciIssuerUID, ciProjectID: "202"}
+		mine := Owner{Owner: "ci:gitlab-internal:repo:101", ciIssuerID: ciIssuerUID, ciRepositoryID: "101"}
+		theirs := Owner{Owner: "ci:gitlab-internal:repo:202", ciIssuerID: ciIssuerUID, ciRepositoryID: "202"}
 		mapping := Owner{Owner: "ci:gitlab-internal/acme", principalID: "elsewhere"}
 		write := OwnershipWrite{Publish: true}
 		if ok, _, _ := judge(StateClaimed, []Owner{mine}, write, f); !ok {

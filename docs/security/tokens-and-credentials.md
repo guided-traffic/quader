@@ -350,6 +350,8 @@ what it carries ([R-CI-017](../spec/ci-federation.md#r-ci-017--ci-token-identity
 | revocation | five causes, each in its transaction with the change of the area `auth`, so within `auth.revocation_bound` on every replica; `ci.token.revoked` with the cause for each, `token.revoked` as well for one by ID and for the token itself | [ci-federation.md](ci-federation.md#revocation) |
 
 What a CI token may do with its grants, and how it owns package names, is [ci-federation.md](ci-federation.md#what-a-ci-token-can-do).
+A CI system's own job token (`CI_JOB_TOKEN`, `GITHUB_TOKEN`, `System.AccessToken`) is never accepted in exchange for one: it has no
+audience, so any service a job hands it to could replay it ([Q-CI-71](../spec/ci-federation.md#q-ci-71--a-pipeline-signs-in-with-its-jobs-oidc-id-token-only)).
 
 ## Links to a stored file
 

@@ -49,9 +49,9 @@ func TestR_CI_030_TheIssuanceRetentionDeletesOldRecordsInBatches(t *testing.T) {
 	a := e.web("web-a")
 	e.worker("worker-1")
 	ins := func(prefix string, n int, expires string) {
-		e.exec(`INSERT INTO ci_token_issuances (token_id, issuer_id, mapping_ids, mapping_names, subject_kind, project_id, job_id, claims, grants,
+		e.exec(`INSERT INTO ci_token_issuances (token_id, issuer_id, mapping_ids, mapping_names, repository_id, job_id, claims, grants,
 		                                        granted_scope, issued_at, expires_at)
-		        SELECT gen_random_uuid(), $1::uuid, '{}', '{}', 'id_token', '7', $2 || g, '{}'::jsonb, '{}'::jsonb, 'read', now() - interval '400 days',
+		        SELECT gen_random_uuid(), $1::uuid, '{}', '{}', '7', $2 || g, '{}'::jsonb, '{}'::jsonb, 'read', now() - interval '400 days',
 		               `+expires+` FROM generate_series(1, $3::int) g`, e.issuerID, prefix, n)
 	}
 	ins("old-", 1200, "now() - interval '370 days'")

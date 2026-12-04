@@ -62,7 +62,7 @@ func TestR_CI_020_ARevocationOfMoreThan1000TokensWritesSeveralEvents(t *testing.
 // Q-CI-17: the validator decodes ci_context with claims.DecodeFrozen, so another version and an inconsistent bundle
 // are storage faults, never an acceptance without the bundle.
 func TestTheCIContextIsDecodedWithItsVersion(t *testing.T) {
-	good := claims.Frozen{Version: claims.FrozenVersion, Issuer: "gitlab-main", IssuerID: "i", ProjectID: "1"}
+	good := claims.Frozen{Version: claims.FrozenVersion, Issuer: "gitlab-main", IssuerID: "i", RepositoryID: "1"}
 	good.Add(claims.FrozenMapping{Ref: "ci:gitlab-main/acme", ID: "m", Tier: "system", GrantVersion: 1})
 	raw, _ := json.Marshal(good)
 	if f, err := decodeCIContext(raw); err != nil || f.Issuer != "gitlab-main" {
@@ -82,7 +82,7 @@ func TestTheCIContextIsDecodedWithItsVersion(t *testing.T) {
 // description is refused before anything is written.
 func TestAnIssuanceOutsideItsRulesIsRefused(t *testing.T) {
 	s := &Service{o: ServiceOptions{Tokens: config.AuthTokens{CIT: config.AuthTokenCIT{MaxTTL: 6 * time.Hour}}}}
-	good := claims.Frozen{Version: claims.FrozenVersion, Issuer: "gitlab-main", IssuerID: "i", ProjectID: "1"}
+	good := claims.Frozen{Version: claims.FrozenVersion, Issuer: "gitlab-main", IssuerID: "i", RepositoryID: "1"}
 	good.Add(claims.FrozenMapping{Ref: "ci:gitlab-main/acme", ID: "m", Tier: "system", GrantVersion: 1})
 	base := CITRequest{OwnerID: "0190a4c2-0000-7000-8000-000000000001", Description: "CI exchange gitlab-main job 9", Frozen: good, TTL: time.Minute}
 	if err := s.checkCIT(base); err != nil {

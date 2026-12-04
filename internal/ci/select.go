@@ -94,9 +94,9 @@ func tierLess(a, b string) bool {
 	return a < b
 }
 
-// Select evaluates the mapping set for a subject token of the given kind (R-CI-009): the enabled
-// mappings whose subject_kinds include it, per tier in ascending priority, the first match per tier;
-// the cross-project classification and the per-mapping opt-in (R-CI-012); the rendering of the
+// Select evaluates the mapping set for a verified ID token (R-CI-009): the enabled
+// mappings, per tier in ascending priority, the first match per tier;
+// the cross-project classification by the issuer profile's fork claims and the per-mapping opt-in (R-CI-012); the rendering of the
 // matched mappings' grants (R-CI-013, R-CI-014) without falling through on a render failure; the cap
 // `read` for a read_only opt-in. It is the exchange's: the conditions the set holds compiled, evaluated
 // with short-circuit and without a trace (Q-CI-49). [SelectTraced] is the same decision with the trace of
@@ -112,18 +112,18 @@ func tierLess(a, b string) bool {
 // grant_render_failed whatever the projects' tiers give, so a broken administrators' mapping is never
 // silently replaced by what a project grants; a failure of a project's tier drops that tier's contribution
 // (Selection.Dropped) and the selection fails with grant_render_failed only when no tier contributes.
-func Select(set MappingSet, kind string, c claims.Claims) Selection {
-	return selectOn(set, kind, c, false)
+func Select(set MappingSet, roles claims.Roles, c claims.Claims) Selection {
+	return selectOn(set, roles, c, false)
 }
 
 // SelectTraced is [Select] with the trace of the dry run (R-CI-019, R-UI-036): every leaf of every mapping it
 // looked at.
-func SelectTraced(set MappingSet, kind string, c claims.Claims) Selection {
-	return selectOn(set, kind, c, true)
+func SelectTraced(set MappingSet, roles claims.Roles, c claims.Claims) Selection {
+	return selectOn(set, roles, c, true)
 }
 
-func selectOn(set MappingSet, kind string, c claims.Claims, traced bool) Selection {
-	sel := Selection{CrossProject: c.CrossProject()}
+func selectOn(set MappingSet, roles claims.Roles, c claims.Claims, traced bool) Selection {
+	sel := Selection{CrossProject: roles.CrossProject(c)}
 	decided := map[string]bool{}
 	matched := false
 	trace := func(e TraceEntry) {
@@ -132,7 +132,7 @@ func selectOn(set MappingSet, kind string, c claims.Claims, traced bool) Selecti
 		}
 	}
 	for _, m := range set.ordered() {
-		if !m.Enabled || !slices.Contains(m.SubjectKinds, kind) || decided[m.Tier] {
+		if !m.Enabled || decided[m.Tier] {
 			continue
 		}
 		entry := TraceEntry{Tier: m.Tier, Mapping: m.Name}

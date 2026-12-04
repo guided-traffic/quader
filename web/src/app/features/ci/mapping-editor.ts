@@ -1,7 +1,7 @@
 import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Checkbox } from '../../shared/ui/checkbox';
 import { Router, RouterLink } from '@angular/router';
-import { CiApi, CiCondition, CiGrants, CiMapping, CiMappingInput, CiWarning, SnippetFormat } from '../../api/ci-api';
+import { CiApi, CiCondition, CiGrants, CiMapping, CiMappingInput, CiProfile, CiWarning, SnippetFormat } from '../../api/ci-api';
 import { PolicyApi } from '../../api/authz-api';
 import { collectAll } from '../../api/pagination';
 import { ApiError } from '../../api/problem';
@@ -18,7 +18,7 @@ import { asApiError } from '../../shared/paged-resource';
 import { HasUnsavedChanges } from '../../shared/unsaved-guard';
 import { ProjectNeeds, createState } from '../projects/project-access';
 import { Needs } from '../../shared/access/needs';
-import { CiWarnings, changedMembers, ciRoutes, overwriteBody } from './ci-common';
+import { CiWarnings, UnconfirmedNote, changedMembers, ciRoutes, overwriteBody } from './ci-common';
 import {
   INLINE_ACTIONS,
   InlineRow,
@@ -29,6 +29,7 @@ import {
   formFromMapping,
   inputFromForm,
   leafCount,
+  missingWritePins,
   newInlineRow,
   nextPriority,
   nodeFromCondition,
@@ -40,6 +41,7 @@ import {
   writes,
 } from './ci-model';
 import { ConditionBuilder } from './condition-builder';
+import { IssuerProfileInput, factsOf, pathLabel } from './ci-profiles';
 import { NamePicker } from './name-picker';
 import { PageHeader } from '../../shared/ui/page-header';
 import { PrincipalField, choiceFromRef, refOf } from '../../shared/ui/principal-field';
@@ -64,6 +66,7 @@ import { Loading } from '../../shared/ui/loading';
     RouterLink,
     CiWarnings,
     ConditionBuilder,
+    UnconfirmedNote,
     CopyButton,
     ErrorNotice,
     ErrorSummary,
@@ -128,7 +131,11 @@ export class MappingEditor implements HasUnsavedChanges {
       ? $localize`:@@ci.editor.repositories-hint-project:One key or pattern per line. A template needs literal text next to the claim.`
       : $localize`:@@ci.editor.repositories-hint:One project/key or pattern per line, or a class such as @any-local. A template needs literal text next to the claim.`,
   );
-  protected readonly publicIssuer = signal(false);
+  /** The issuer's profile facts (R-CI-031): its claims, its pin claims and the write rule its CI system takes (R-CI-011, R-CI-032). */
+  private readonly issuerFacts = signal<IssuerProfileInput | null>(null);
+  private readonly profiles = signal<readonly CiProfile[]>([]);
+  protected readonly facts = computed(() => factsOf(this.profiles(), this.issuerFacts()));
+  protected readonly publicIssuer = computed(() => this.issuerFacts()?.publicIssuer ?? false);
 
   protected readonly view = signal<'builder' | 'json'>('builder');
   protected readonly jsonText = signal('');
@@ -178,12 +185,18 @@ export class MappingEditor implements HasUnsavedChanges {
   protected readonly writable = computed(() => (this.project() ? this.state() === 'enabled' : this.session.has('ci:write')));
   /** The snippet is read by ci:read or, in a project, by its Owner (`getProjectCiSnippet`). */
   protected readonly canSnippet = computed(
-    () => !this.isNew() && (this.session.has('ci:read') || (this.project() !== null && this.state() === 'enabled')),
+    () =>
+      !this.isNew() && !!this.facts().profile?.snippet && (this.session.has('ci:read') || (this.project() !== null && this.state() === 'enabled')),
   );
 
   protected readonly dirty = computed(() => this.writable() && JSON.stringify(inputFromForm(this.form(), this.project())) !== this.baseline);
-  protected readonly unprotected = computed(() => unprotectedWrite(this.form()));
-  protected readonly unpinned = computed(() => this.publicIssuer() && !pinsProject(this.form().match));
+  protected readonly unprotected = computed(() => unprotectedWrite(this.form(), this.facts()));
+  protected readonly unpinned = computed(() => this.publicIssuer() && !pinsProject(this.form().match, this.facts().pinClaims));
+  /** The note of R-CI-032 a writing mapping carries on an issuer whose CI system confirms no protection, and the pins it still lacks. */
+  protected readonly unconfirmed = computed(() => (writes(this.form()) ? this.facts().unconfirmed : null));
+  protected readonly missingPins = computed(() => missingWritePins(this.form(), this.facts()).map(pathLabel).join(', '));
+  protected readonly pinList = computed(() => this.facts().pinClaims.join(', '));
+  protected readonly protectionName = computed(() => pathLabel(this.facts().protection ?? []));
   protected readonly sharedOwnership = computed(() => this.form().inline.some((r) => r.ownership === 'none' && r.actions.some((a) => a !== 'read' && a !== 'annotate')));
   protected readonly tooDeep = computed(() => depthOf(this.form().match) > 4);
   protected readonly tooMany = computed(() => leafCount(this.form().match) > 64);
@@ -311,7 +324,7 @@ export class MappingEditor implements HasUnsavedChanges {
     this.saveError.set(null);
     const project = this.project();
     try {
-      void this.loadContext();
+      const context = this.loadContext();
       const issuer = this.issuer() ?? '';
       if (this.mapping() !== undefined) {
         const m = await this.api.getMapping(issuer, this.mapping()!, project);
@@ -320,7 +333,9 @@ export class MappingEditor implements HasUnsavedChanges {
       } else {
         this.loaded.set(null);
         const existing = issuer || project ? await this.api.listMappings(issuer, project).catch(() => []) : [];
-        this.form.set(emptyMappingForm(nextPriority(existing)));
+        // The first condition is on the issuer's first pin claim (a default is a value in the field), once the issuer is read.
+        await context;
+        this.form.set(emptyMappingForm(nextPriority(existing), this.facts().pinClaims[0] ?? ''));
       }
       this.baseline = JSON.stringify(inputFromForm(this.form(), project));
       this.jsonText.set(JSON.stringify(conditionFromNode(this.form().match), null, 2));
@@ -383,7 +398,7 @@ export class MappingEditor implements HasUnsavedChanges {
           { value: '', label: $localize`:@@ci.editor.issuer-choose:Choose an issuer` },
           ...list.map((i) => ({ value: i.name, label: i.name })),
         ]);
-        this.publicIssuer.set(list.find((i) => i.name === this.issuerName())?.publicIssuer ?? false);
+        this.issuerFacts.set(list.find((i) => i.name === this.issuerName()) ?? null);
       } catch (e) {
         this.issuerNames.set([]);
         fail(e);
@@ -392,20 +407,27 @@ export class MappingEditor implements HasUnsavedChanges {
     };
     const audience = async (): Promise<void> => {
       try {
-        this.publicIssuer.set((await this.api.getIssuer(this.issuer() ?? '')).value.publicIssuer);
+        this.issuerFacts.set((await this.api.getIssuer(this.issuer() ?? '')).value);
       } catch (e) {
-        this.publicIssuer.set(false);
+        this.issuerFacts.set(null);
         fail(e);
       }
     };
-    await Promise.all(project ? [policies(), repositories(), issuers()] : [policies(), audience()]);
+    const profiles = async (): Promise<void> => {
+      try {
+        this.profiles.set(await this.api.profiles());
+      } catch (e) {
+        fail(e);
+      }
+    };
+    await Promise.all(project ? [policies(), repositories(), issuers(), profiles()] : [policies(), audience(), profiles()]);
     this.contextError.set(failed);
   }
 
   protected chooseIssuer(name: string): void {
     this.issuerChoice.set(name);
     void this.api.projectIssuers(this.project() ?? '').then(
-      (all) => this.publicIssuer.set(all.find((i) => i.name === name)?.publicIssuer ?? false),
+      (all) => this.issuerFacts.set(all.find((i) => i.name === name) ?? null),
       // The audience of the chosen issuer is unknown: the notice says so, and its Retry reads the issuers again (R-UI-216).
       (e: unknown) => this.contextError.set(asApiError(e)),
     );
@@ -437,7 +459,8 @@ export class MappingEditor implements HasUnsavedChanges {
   }
 
   protected addProtectedRef(): void {
-    this.setMatch(withProtectedRef(this.form().match));
+    const claim = this.facts().protection;
+    if (claim) this.setMatch(withProtectedRef(this.form().match, claim));
   }
 
   /* ---- the grants ---- */
@@ -479,7 +502,9 @@ export class MappingEditor implements HasUnsavedChanges {
   private async loadSnippet(): Promise<void> {
     this.snippetError.set(null);
     try {
-      this.snippet.set(await this.api.snippet(this.issuerName(), this.mapping() ?? '', this.snippetFormat(), this.project()));
+      this.snippet.set(
+        await this.api.snippet(this.issuerName(), this.mapping() ?? '', this.snippetFormat(), this.project(), this.facts().profile?.snippet),
+      );
     } catch (e) {
       this.snippet.set(null);
       this.snippetError.set(asApiError(e));

@@ -68,16 +68,16 @@ func TestR_CI_009_TheShapeOfAMapping(t *testing.T) {
 			}
 		})
 	}
-	enabled, kinds, opts := withDefaults(MappingInput{})
-	if !enabled || len(kinds) != 1 || kinds[0] != SubjectIDToken || opts.AllowUnprotectedRefs || opts.CrossProjectSource != "" {
-		t.Errorf("defaults: %v %v %+v", enabled, kinds, opts)
+	enabled, opts := withDefaults(MappingInput{})
+	if !enabled || opts.AllowUnprotectedRefs || opts.CrossProjectSource != "" {
+		t.Errorf("defaults: %v %+v", enabled, opts)
 	}
 }
 
 func sampleMapping(enabled bool) Mapping {
 	return Mapping{
 		ID: "m1", IssuerID: "i1", Issuer: "gitlab-main", Name: "publish", Tier: ProjectTier("web"), Project: "web", Priority: 10,
-		Enabled: enabled, SubjectKinds: []string{SubjectIDToken}, Version: 3,
+		Enabled: enabled, Version: 3,
 		Grants: claims.Spec{Policies: []string{"ci-read"}}, Options: claims.Options{CrossProjectSource: claims.CrossProjectDeny},
 	}
 }

@@ -254,9 +254,10 @@ const (
 // FrozenVersion is the version of the JSON form of [Frozen] that this code writes and reads. Version 2 (Q-CI-47)
 // added the per-contribution expiry (FrozenMapping.ExpiresAt) and the authorization epoch of the exchange
 // (Frozen.AuthzEpoch); version 3 (R-CI-013, R-CI-017) carries the groups of a contribution by principal ID and the
-// grant version of its mapping (FrozenMapping.GrantVersion). A bundle of any other version is a storage fault, never
-// an acceptance: pre-alpha, no reader of an earlier shape is kept.
-const FrozenVersion = 3
+// grant version of its mapping (FrozenMapping.GrantVersion); version 4 (R-CI-031) names the job's repository of the
+// normalised identity instead of a GitLab project. A bundle of any other version is a storage fault, never an
+// acceptance: pre-alpha, no reader of an earlier shape is kept.
+const FrozenVersion = 4
 
 // Frozen is what a CI token carries to its use (R-AUTHZ-014, Q-CI-17): the identity, the mappings that
 // make its principal set and, per contributing mapping, its tier, its groups, its frozen inline
@@ -275,10 +276,11 @@ type Frozen struct {
 	// Issuer is the CI issuer name and IssuerID its ID; both are immutable.
 	Issuer   string `json:"issuer"`
 	IssuerID string `json:"issuerId"`
-	// ProjectID and ProjectPath are the verified GitLab project claims (ProjectPath is a display
-	// value); with the issuer they give the owner identity of R-CI-015. They are not a quader project.
-	ProjectID   string `json:"projectId"`
-	ProjectPath string `json:"projectPath,omitempty"`
+	// RepositoryID and RepositoryPath are the repository of the normalised identity (R-CI-031; RepositoryPath is a
+	// display value); with the issuer they give the owner identity of R-CI-015. They are not a quader repository.
+	// RepositoryID is empty for a token that names no repository.
+	RepositoryID   string `json:"repositoryId,omitempty"`
+	RepositoryPath string `json:"repositoryPath,omitempty"`
 	// Mappings are the references "ci:<issuer>/<mapping>" of the matched mappings that contribute (a
 	// cross-project mapping that denies contributes nothing, R-CI-012), in the order of
 	// Contributions; MappingIDs are their IDs. They are the token's principal set.
@@ -422,10 +424,10 @@ func DecodeFrozen(raw []byte) (*Frozen, error) {
 	return &f, nil
 }
 
-// OwnerRef is the owner identity of the token's project, "ci:<issuer>:project:<project_id>"
+// OwnerRef is the owner identity of the token's repository, "ci:<issuer>:repo:<repository id>"
 // (R-CI-015, R-AUTHZ-018): the issuer by name, as the API refers to it. The ownership store keeps the
 // issuer ID.
-func (f Frozen) OwnerRef() string { return "ci:" + f.Issuer + ":project:" + f.ProjectID }
+func (f Frozen) OwnerRef() string { return "ci:" + f.Issuer + ":repo:" + f.RepositoryID }
 
 // MappingRef is the reference of a mapping principal, "ci:<issuer>/<mapping>" for a mapping of the
 // system tier and "ci:<issuer>/<project>/<mapping>" for one of a project's tier (R-CI-009,

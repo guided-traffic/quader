@@ -14,7 +14,8 @@ const ciIssuerByID = `-- name: CiIssuerByID :many
 SELECT i.id::text AS id, i.name, i.kind, i.issuer, COALESCE(i.discovery_url, '')::text AS discovery_url, COALESCE(i.jwks_uri, '')::text AS jwks_uri, i.allowed_audiences, i.exclusive_audience,
        i.allowed_algorithms, i.allowed_typ, i.allow_missing_typ, extract(epoch FROM i.clock_skew)::bigint AS clock_skew_secs,
        i.required_claims, i.public_issuer, i.pin_claims, i.single_use_subject_tokens,
-       COALESCE(extract(epoch FROM i.max_ttl), 0)::bigint AS max_ttl_secs, COALESCE(i.ca_bundle_ref, '')::text AS ca_bundle_ref, i.use_outbound_proxy, i.job_token_fallback,
+       COALESCE(extract(epoch FROM i.max_ttl), 0)::bigint AS max_ttl_secs, COALESCE(i.ca_bundle_ref, '')::text AS ca_bundle_ref, i.use_outbound_proxy, COALESCE(i.recipe, '')::text AS recipe,
+       i.protection_claim, i.repository_claim, i.ref_claim, i.environment_claim, i.tolerated_audiences,
        i.enabled, i.description, i.source, i.removed_from_configuration, i.version, i.mappings_version,
        (extract(epoch FROM i.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM i.updated_at) * 1000000)::bigint AS updated_us
@@ -42,7 +43,12 @@ type CiIssuerByIDRow struct {
 	MaxTtlSecs               int64
 	CaBundleRef              string
 	UseOutboundProxy         bool
-	JobTokenFallback         json.RawMessage
+	Recipe                   string
+	ProtectionClaim          []string
+	RepositoryClaim          []string
+	RefClaim                 []string
+	EnvironmentClaim         []string
+	ToleratedAudiences       []string
 	Enabled                  bool
 	Description              string
 	Source                   string
@@ -82,7 +88,12 @@ func (q *Queries) CiIssuerByID(ctx context.Context, id string) ([]CiIssuerByIDRo
 			&i.MaxTtlSecs,
 			&i.CaBundleRef,
 			&i.UseOutboundProxy,
-			&i.JobTokenFallback,
+			&i.Recipe,
+			&i.ProtectionClaim,
+			&i.RepositoryClaim,
+			&i.RefClaim,
+			&i.EnvironmentClaim,
+			&i.ToleratedAudiences,
 			&i.Enabled,
 			&i.Description,
 			&i.Source,
@@ -106,7 +117,8 @@ const ciIssuerByIDShare = `-- name: CiIssuerByIDShare :many
 SELECT i.id::text AS id, i.name, i.kind, i.issuer, COALESCE(i.discovery_url, '')::text AS discovery_url, COALESCE(i.jwks_uri, '')::text AS jwks_uri, i.allowed_audiences, i.exclusive_audience,
        i.allowed_algorithms, i.allowed_typ, i.allow_missing_typ, extract(epoch FROM i.clock_skew)::bigint AS clock_skew_secs,
        i.required_claims, i.public_issuer, i.pin_claims, i.single_use_subject_tokens,
-       COALESCE(extract(epoch FROM i.max_ttl), 0)::bigint AS max_ttl_secs, COALESCE(i.ca_bundle_ref, '')::text AS ca_bundle_ref, i.use_outbound_proxy, i.job_token_fallback,
+       COALESCE(extract(epoch FROM i.max_ttl), 0)::bigint AS max_ttl_secs, COALESCE(i.ca_bundle_ref, '')::text AS ca_bundle_ref, i.use_outbound_proxy, COALESCE(i.recipe, '')::text AS recipe,
+       i.protection_claim, i.repository_claim, i.ref_claim, i.environment_claim, i.tolerated_audiences,
        i.enabled, i.description, i.source, i.removed_from_configuration, i.version, i.mappings_version,
        (extract(epoch FROM i.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM i.updated_at) * 1000000)::bigint AS updated_us
@@ -134,7 +146,12 @@ type CiIssuerByIDShareRow struct {
 	MaxTtlSecs               int64
 	CaBundleRef              string
 	UseOutboundProxy         bool
-	JobTokenFallback         json.RawMessage
+	Recipe                   string
+	ProtectionClaim          []string
+	RepositoryClaim          []string
+	RefClaim                 []string
+	EnvironmentClaim         []string
+	ToleratedAudiences       []string
 	Enabled                  bool
 	Description              string
 	Source                   string
@@ -176,7 +193,12 @@ func (q *Queries) CiIssuerByIDShare(ctx context.Context, id string) ([]CiIssuerB
 			&i.MaxTtlSecs,
 			&i.CaBundleRef,
 			&i.UseOutboundProxy,
-			&i.JobTokenFallback,
+			&i.Recipe,
+			&i.ProtectionClaim,
+			&i.RepositoryClaim,
+			&i.RefClaim,
+			&i.EnvironmentClaim,
+			&i.ToleratedAudiences,
 			&i.Enabled,
 			&i.Description,
 			&i.Source,
@@ -200,7 +222,8 @@ const ciIssuerByIssuer = `-- name: CiIssuerByIssuer :many
 SELECT i.id::text AS id, i.name, i.kind, i.issuer, COALESCE(i.discovery_url, '')::text AS discovery_url, COALESCE(i.jwks_uri, '')::text AS jwks_uri, i.allowed_audiences, i.exclusive_audience,
        i.allowed_algorithms, i.allowed_typ, i.allow_missing_typ, extract(epoch FROM i.clock_skew)::bigint AS clock_skew_secs,
        i.required_claims, i.public_issuer, i.pin_claims, i.single_use_subject_tokens,
-       COALESCE(extract(epoch FROM i.max_ttl), 0)::bigint AS max_ttl_secs, COALESCE(i.ca_bundle_ref, '')::text AS ca_bundle_ref, i.use_outbound_proxy, i.job_token_fallback,
+       COALESCE(extract(epoch FROM i.max_ttl), 0)::bigint AS max_ttl_secs, COALESCE(i.ca_bundle_ref, '')::text AS ca_bundle_ref, i.use_outbound_proxy, COALESCE(i.recipe, '')::text AS recipe,
+       i.protection_claim, i.repository_claim, i.ref_claim, i.environment_claim, i.tolerated_audiences,
        i.enabled, i.description, i.source, i.removed_from_configuration, i.version, i.mappings_version,
        (extract(epoch FROM i.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM i.updated_at) * 1000000)::bigint AS updated_us
@@ -228,7 +251,12 @@ type CiIssuerByIssuerRow struct {
 	MaxTtlSecs               int64
 	CaBundleRef              string
 	UseOutboundProxy         bool
-	JobTokenFallback         json.RawMessage
+	Recipe                   string
+	ProtectionClaim          []string
+	RepositoryClaim          []string
+	RefClaim                 []string
+	EnvironmentClaim         []string
+	ToleratedAudiences       []string
 	Enabled                  bool
 	Description              string
 	Source                   string
@@ -270,7 +298,12 @@ func (q *Queries) CiIssuerByIssuer(ctx context.Context, issuer string) ([]CiIssu
 			&i.MaxTtlSecs,
 			&i.CaBundleRef,
 			&i.UseOutboundProxy,
-			&i.JobTokenFallback,
+			&i.Recipe,
+			&i.ProtectionClaim,
+			&i.RepositoryClaim,
+			&i.RefClaim,
+			&i.EnvironmentClaim,
+			&i.ToleratedAudiences,
 			&i.Enabled,
 			&i.Description,
 			&i.Source,
@@ -294,7 +327,8 @@ const ciIssuerByName = `-- name: CiIssuerByName :many
 SELECT i.id::text AS id, i.name, i.kind, i.issuer, COALESCE(i.discovery_url, '')::text AS discovery_url, COALESCE(i.jwks_uri, '')::text AS jwks_uri, i.allowed_audiences, i.exclusive_audience,
        i.allowed_algorithms, i.allowed_typ, i.allow_missing_typ, extract(epoch FROM i.clock_skew)::bigint AS clock_skew_secs,
        i.required_claims, i.public_issuer, i.pin_claims, i.single_use_subject_tokens,
-       COALESCE(extract(epoch FROM i.max_ttl), 0)::bigint AS max_ttl_secs, COALESCE(i.ca_bundle_ref, '')::text AS ca_bundle_ref, i.use_outbound_proxy, i.job_token_fallback,
+       COALESCE(extract(epoch FROM i.max_ttl), 0)::bigint AS max_ttl_secs, COALESCE(i.ca_bundle_ref, '')::text AS ca_bundle_ref, i.use_outbound_proxy, COALESCE(i.recipe, '')::text AS recipe,
+       i.protection_claim, i.repository_claim, i.ref_claim, i.environment_claim, i.tolerated_audiences,
        i.enabled, i.description, i.source, i.removed_from_configuration, i.version, i.mappings_version,
        (extract(epoch FROM i.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM i.updated_at) * 1000000)::bigint AS updated_us
@@ -322,7 +356,12 @@ type CiIssuerByNameRow struct {
 	MaxTtlSecs               int64
 	CaBundleRef              string
 	UseOutboundProxy         bool
-	JobTokenFallback         json.RawMessage
+	Recipe                   string
+	ProtectionClaim          []string
+	RepositoryClaim          []string
+	RefClaim                 []string
+	EnvironmentClaim         []string
+	ToleratedAudiences       []string
 	Enabled                  bool
 	Description              string
 	Source                   string
@@ -362,7 +401,12 @@ func (q *Queries) CiIssuerByName(ctx context.Context, name string) ([]CiIssuerBy
 			&i.MaxTtlSecs,
 			&i.CaBundleRef,
 			&i.UseOutboundProxy,
-			&i.JobTokenFallback,
+			&i.Recipe,
+			&i.ProtectionClaim,
+			&i.RepositoryClaim,
+			&i.RefClaim,
+			&i.EnvironmentClaim,
+			&i.ToleratedAudiences,
 			&i.Enabled,
 			&i.Description,
 			&i.Source,
@@ -459,16 +503,18 @@ func (q *Queries) CiIssuerHasIssuances(ctx context.Context, id string) ([]int32,
 const ciIssuerInsert = `-- name: CiIssuerInsert :many
 INSERT INTO ci_issuers (id, name, kind, issuer, discovery_url, jwks_uri, allowed_audiences, exclusive_audience, allowed_algorithms,
                         allowed_typ, allow_missing_typ, clock_skew, required_claims, public_issuer, pin_claims,
-                        single_use_subject_tokens, max_ttl, ca_bundle_ref, use_outbound_proxy, job_token_fallback, enabled,
-                        description, source)
+                        single_use_subject_tokens, max_ttl, ca_bundle_ref, use_outbound_proxy, recipe, protection_claim,
+                        repository_claim, ref_claim, environment_claim, tolerated_audiences, enabled, description, source)
 VALUES ($1::text::uuid, $2::text, $3::text, $4::text,
         NULLIF($5::text, ''), NULLIF($6::text, ''), $7::text[], $8::boolean,
         $9::text[], $10::text[], $11::boolean,
         make_interval(secs => $12::bigint::float8), $13::text[], $14::boolean,
         $15::text[], $16::boolean,
         CASE WHEN $17::bigint > 0 THEN make_interval(secs => $17::bigint::float8) END,
-        NULLIF($18::text, ''), $19::boolean, $20::text::jsonb,
-        $21::boolean, $22::text, $23::text)
+        NULLIF($18::text, ''), $19::boolean, NULLIF($20::text, ''),
+        $21::text[], $22::text[], $23::text[],
+        $24::text[], $25::text[],
+        $26::boolean, $27::text, $28::text)
 ON CONFLICT DO NOTHING
 RETURNING id::text AS id, version
 `
@@ -493,7 +539,12 @@ type CiIssuerInsertParams struct {
 	MaxTtlSecs             int64
 	CaBundleRef            string
 	UseOutboundProxy       bool
-	JobTokenFallback       string
+	Recipe                 string
+	ProtectionClaim        []string
+	RepositoryClaim        []string
+	RefClaim               []string
+	EnvironmentClaim       []string
+	ToleratedAudiences     []string
 	Enabled                bool
 	Description            string
 	Source                 string
@@ -526,7 +577,12 @@ func (q *Queries) CiIssuerInsert(ctx context.Context, arg CiIssuerInsertParams) 
 		arg.MaxTtlSecs,
 		arg.CaBundleRef,
 		arg.UseOutboundProxy,
-		arg.JobTokenFallback,
+		arg.Recipe,
+		arg.ProtectionClaim,
+		arg.RepositoryClaim,
+		arg.RefClaim,
+		arg.EnvironmentClaim,
+		arg.ToleratedAudiences,
 		arg.Enabled,
 		arg.Description,
 		arg.Source,
@@ -554,7 +610,8 @@ const ciIssuerList = `-- name: CiIssuerList :many
 SELECT i.id::text AS id, i.name, i.kind, i.issuer, COALESCE(i.discovery_url, '')::text AS discovery_url, COALESCE(i.jwks_uri, '')::text AS jwks_uri, i.allowed_audiences, i.exclusive_audience,
        i.allowed_algorithms, i.allowed_typ, i.allow_missing_typ, extract(epoch FROM i.clock_skew)::bigint AS clock_skew_secs,
        i.required_claims, i.public_issuer, i.pin_claims, i.single_use_subject_tokens,
-       COALESCE(extract(epoch FROM i.max_ttl), 0)::bigint AS max_ttl_secs, COALESCE(i.ca_bundle_ref, '')::text AS ca_bundle_ref, i.use_outbound_proxy, i.job_token_fallback,
+       COALESCE(extract(epoch FROM i.max_ttl), 0)::bigint AS max_ttl_secs, COALESCE(i.ca_bundle_ref, '')::text AS ca_bundle_ref, i.use_outbound_proxy, COALESCE(i.recipe, '')::text AS recipe,
+       i.protection_claim, i.repository_claim, i.ref_claim, i.environment_claim, i.tolerated_audiences,
        i.enabled, i.description, i.source, i.removed_from_configuration, i.version, i.mappings_version,
        (extract(epoch FROM i.created_at) * 1000000)::bigint AS created_us,
        (extract(epoch FROM i.updated_at) * 1000000)::bigint AS updated_us,
@@ -588,7 +645,12 @@ type CiIssuerListRow struct {
 	MaxTtlSecs               int64
 	CaBundleRef              string
 	UseOutboundProxy         bool
-	JobTokenFallback         json.RawMessage
+	Recipe                   string
+	ProtectionClaim          []string
+	RepositoryClaim          []string
+	RefClaim                 []string
+	EnvironmentClaim         []string
+	ToleratedAudiences       []string
 	Enabled                  bool
 	Description              string
 	Source                   string
@@ -642,7 +704,12 @@ func (q *Queries) CiIssuerList(ctx context.Context) ([]CiIssuerListRow, error) {
 			&i.MaxTtlSecs,
 			&i.CaBundleRef,
 			&i.UseOutboundProxy,
-			&i.JobTokenFallback,
+			&i.Recipe,
+			&i.ProtectionClaim,
+			&i.RepositoryClaim,
+			&i.RefClaim,
+			&i.EnvironmentClaim,
+			&i.ToleratedAudiences,
 			&i.Enabled,
 			&i.Description,
 			&i.Source,
@@ -746,10 +813,13 @@ UPDATE ci_issuers
        pin_claims = $13::text[], single_use_subject_tokens = $14::boolean,
        max_ttl = CASE WHEN $15::bigint > 0 THEN make_interval(secs => $15::bigint::float8) END,
        ca_bundle_ref = NULLIF($16::text, ''), use_outbound_proxy = $17::boolean,
-       job_token_fallback = $18::text::jsonb, enabled = $19::boolean,
-       description = $20::text, removed_from_configuration = $21::boolean,
+       recipe = NULLIF($18::text, ''), protection_claim = $19::text[],
+       repository_claim = $20::text[], ref_claim = $21::text[],
+       environment_claim = $22::text[], tolerated_audiences = $23::text[],
+       enabled = $24::boolean,
+       description = $25::text, removed_from_configuration = $26::boolean,
        version = version + 1, updated_at = now()
- WHERE id = $22::text::uuid
+ WHERE id = $27::text::uuid
 RETURNING version, (extract(epoch FROM updated_at) * 1000000)::bigint AS updated_us
 `
 
@@ -771,7 +841,12 @@ type CiIssuerUpdateParams struct {
 	MaxTtlSecs               int64
 	CaBundleRef              string
 	UseOutboundProxy         bool
-	JobTokenFallback         string
+	Recipe                   string
+	ProtectionClaim          []string
+	RepositoryClaim          []string
+	RefClaim                 []string
+	EnvironmentClaim         []string
+	ToleratedAudiences       []string
 	Enabled                  bool
 	Description              string
 	RemovedFromConfiguration bool
@@ -804,7 +879,12 @@ func (q *Queries) CiIssuerUpdate(ctx context.Context, arg CiIssuerUpdateParams) 
 		arg.MaxTtlSecs,
 		arg.CaBundleRef,
 		arg.UseOutboundProxy,
-		arg.JobTokenFallback,
+		arg.Recipe,
+		arg.ProtectionClaim,
+		arg.RepositoryClaim,
+		arg.RefClaim,
+		arg.EnvironmentClaim,
+		arg.ToleratedAudiences,
 		arg.Enabled,
 		arg.Description,
 		arg.RemovedFromConfiguration,

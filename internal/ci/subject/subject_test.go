@@ -486,3 +486,34 @@ func TestAJobTokenNeverPassesAsAnIDToken(t *testing.T) {
 		expectReason(t, err, want, raw)
 	}
 }
+
+// R-CI-031, R-CI-033: Bitbucket's workspace audience stands beside Quader's own without making the token non-exclusive, and
+// never satisfies the audience check alone; an audience outside both lists still is not exclusive.
+func TestR_CI_031_AToleratedAudienceStandsBesideQuadersButNeverAlone(t *testing.T) {
+	stub := newStub(t)
+	keys := keysOf(t, stub)
+	s := settings()
+	s.ToleratedAudiences = []string{"ari:cloud:bitbucket::workspace/*"}
+	ari := "ari:cloud:bitbucket::workspace/{4b7d1c3e-5a2f-4e8b-9c1d-2f6a8b0e7d11}"
+	for _, c := range []struct {
+		name string
+		aud  any
+		want reason.Reason
+	}{
+		{"the workspace audience beside quader's is accepted", []string{ari, "https://packages.example.com"}, ""},
+		{"the workspace audience alone is audience_invalid", []string{ari}, reason.AudienceInvalid},
+		{"a third audience beside both is audience_not_exclusive", []string{ari, "https://packages.example.com", "https://vault.example.com"}, reason.AudienceNotExclusive},
+	} {
+		t.Run("R-CI-031 "+c.name, func(t *testing.T) {
+			raw := mint(t, stub, oidcstub.MintOptions{Claims: map[string]any{"aud": c.aud}})
+			_, err := validate(t, raw, s, keys)
+			if c.want == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			expectReason(t, err, c.want, raw)
+		})
+	}
+}

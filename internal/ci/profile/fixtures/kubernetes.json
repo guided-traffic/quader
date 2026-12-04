@@ -1,0 +1,18 @@
+{
+  "source": "documented https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/ (a projected service-account token of a pod), read 2026-12-04; not yet recorded",
+  "claims": {
+    "aud": ["https://packages.example.com"],
+    "exp": 1793653994,
+    "iat": 1793650394,
+    "iss": "https://kubernetes.default.svc.cluster.local",
+    "jti": "ea28ed49-2e11-4280-9ec5-bc3d1d84661a",
+    "kubernetes.io": {
+      "namespace": "ci",
+      "node": {"name": "worker-1", "uid": "646e7c5e-32d6-4d42-9dbd-e504e6cbe6b1"},
+      "pod": {"name": "publish-run-7x2kq-pod", "uid": "5e0bd49b-f040-43b0-99b7-22765a53f7f3"},
+      "serviceaccount": {"name": "publisher", "uid": "14ee3fa4-a7e2-420f-9f9a-dbc4507c3798"}
+    },
+    "nbf": 1793650394,
+    "sub": "system:serviceaccount:ci:publisher"
+  }
+}

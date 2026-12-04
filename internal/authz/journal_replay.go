@@ -359,18 +359,18 @@ var domainPattern = regexp.MustCompile(`^(repo:[0-9]+|domain:.+)$`)
 
 func replayOwnerRemoved(ctx context.Context, qs *q.Queries, o journal.Object) (journal.Result, error) {
 	var e struct {
-		Domain      string `json:"domain"`
-		Format      string `json:"format"`
-		Package     string `json:"package"`
-		PrincipalID string `json:"principalId"`
-		CIIssuerID  string `json:"ciIssuerId"`
-		CIProjectID string `json:"ciProjectId"`
+		Domain         string `json:"domain"`
+		Format         string `json:"format"`
+		Package        string `json:"package"`
+		PrincipalID    string `json:"principalId"`
+		CIIssuerID     string `json:"ciIssuerId"`
+		CIRepositoryID string `json:"ciRepositoryId"`
 	}
 	if !o.Into(&e) || !domainPattern.MatchString(e.Domain) || e.Format == "" || e.Package == "" {
 		return o.Malformed("domain, format or package is invalid"), nil
 	}
 	ci := e.CIIssuerID != ""
-	if ci && (!journal.IsUUID(e.CIIssuerID) || e.CIProjectID == "" || len(e.CIProjectID) > 64) || !ci && !journal.IsUUID(e.PrincipalID) {
+	if ci && (!journal.IsUUID(e.CIIssuerID) || e.CIRepositoryID == "" || len(e.CIRepositoryID) > 256) || !ci && !journal.IsUUID(e.PrincipalID) {
 		return o.Malformed("the owner is not named by ID"), nil
 	}
 	subject := e.Package
@@ -385,8 +385,8 @@ func replayOwnerRemoved(ctx context.Context, qs *q.Queries, o journal.Object) (j
 	// a name left without owners stays claimed and needs manage for every mutating operation (R-AUTHZ-031).
 	var n int64
 	if ci {
-		n, err = qs.JournalOwnerRemoveCIProject(ctx, q.JournalOwnerRemoveCIProjectParams{
-			Domain: e.Domain, Format: e.Format, PackageName: e.Package, CiIssuerID: e.CIIssuerID, CiProjectID: e.CIProjectID,
+		n, err = qs.JournalOwnerRemoveCIRepository(ctx, q.JournalOwnerRemoveCIRepositoryParams{
+			Domain: e.Domain, Format: e.Format, PackageName: e.Package, CiIssuerID: e.CIIssuerID, CiRepositoryID: e.CIRepositoryID,
 		})
 	} else {
 		n, err = qs.JournalOwnerRemovePrincipal(ctx, q.JournalOwnerRemovePrincipalParams{
