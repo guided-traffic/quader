@@ -192,9 +192,10 @@ func TestCIIssuanceIndexes(t *testing.T) {
 		p := plan(t, "ci_issuances.sql", "CiIssuanceUsage", map[string]any{
 			"token_id": planToken, "from_us": window.UnixMicro(), "to_us": window.Add(11 * time.Minute).UnixMicro(),
 		})
-		// No index on audit_event.token_id (Q-CI-53): the window is a range of the partition's primary key, so the
-		// statement reads the events of the token's lifetime and filters them, and never scans a partition.
-		if !strings.Contains(p, "_pkey") || strings.Contains(p, "Seq Scan") {
+		// The window is a range of the partition's primary key (Q-CI-53), and since the audit search's index on token_id
+		// (migration 00197) the planner may take that one: either way the statement reads the events of the token's lifetime
+		// and never scans a partition.
+		if !strings.Contains(p, "_pkey") && !strings.Contains(p, "token_id") || strings.Contains(p, "Seq Scan") {
 			t.Errorf("plan:\n%s", p)
 		}
 	})
