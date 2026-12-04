@@ -1,0 +1,33 @@
+- link "New mapping":
+  - /url: /ui/admin/ci/bitbucket-acme/mappings/new
+- link "Test with claims":
+  - /url: /ui/admin/ci/bitbucket-acme/test
+- paragraph: Evaluated in this order. In a tier the first mapping that matches wins and later ones are not looked at; the matches of the tiers are combined.
+- table "Mappings in evaluation order":
+  - caption: Mappings in evaluation order
+  - rowgroup:
+    - row "Order Name Tier About the column Tier Priority Condition Grants Maximum lifetime Actions":
+      - columnheader "Order"
+      - columnheader "Name"
+      - columnheader "Tier About the column Tier":
+        - text: Tier
+        - button "About the column Tier"
+      - columnheader "Priority"
+      - columnheader "Condition"
+      - columnheader "Grants"
+      - columnheader "Maximum lifetime"
+      - columnheader "Actions"
+  - rowgroup:
+    - 'row "Order 1 portal-cli-main-branch-publishes Tier System Priority 10 Condition repositoryUuid = {<id>} and branchName = main Grants read, deploy: web-frontend/npm-internal · @acme/portal-cli Actions for portal-cli-main-branch-publishes"':
+      - cell "Order 1"
+      - rowheader "portal-cli-main-branch-publishes":
+        - link "portal-cli-main-branch-publishes":
+          - /url: /ui/admin/ci/bitbucket-acme/mappings/portal-cli-main-branch-publishes
+      - cell "Tier System"
+      - cell "Priority 10"
+      - 'cell "Condition repositoryUuid = {<id>} and branchName = main"'
+      - 'cell "Grants read, deploy: web-frontend/npm-internal · @acme/portal-cli"':
+        - text: "Grants read, deploy: web-frontend/npm-internal · @acme/portal-cli"
+        - note: "The CI system does not confirm that this branch is protected: everyone who can push to it can publish."
+      - cell "Actions for portal-cli-main-branch-publishes":
+        - button "Actions for portal-cli-main-branch-publishes"

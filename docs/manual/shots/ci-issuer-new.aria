@@ -1,0 +1,42 @@
+- group "CI system":
+  - text: CI system
+  - button "GitLab"
+  - button "GitHub Actions" [pressed]
+  - button "Bitbucket Pipelines"
+  - button "Other CI system"
+- group "Where it runs":
+  - text: Where it runs
+  - button "github.com" [pressed]
+  - button "Enterprise Cloud with its own issuer"
+  - button "Enterprise Cloud with data residency (GHE.com)"
+  - button "Enterprise Server"
+- text: Name
+- textbox "Name"
+- paragraph: Lower-case letters, digits, dot, underscore and hyphen. It cannot be changed later.
+- text: Issuer URL
+- textbox "Issuer URL": https://token.actions.githubusercontent.com
+- paragraph: The iss of the CI system's ID tokens, https only, compared exactly.
+- button "Test connection"
+- status: The issuer answers and publishes 2 keys.
+- text: Description
+- textbox "Description"
+- checkbox "Enabled (disabling revokes the tokens issued through this issuer)" [checked]
+- text: Enabled (disabling revokes the tokens issued through this issuer)
+- 'checkbox "Available to projects: their Owners may give its pipelines rights"'
+- text: "Available to projects: their Owners may give its pipelines rights"
+- button "About Available to projects"
+- text: Accepted audiences
+- textbox "Accepted audiences"
+- paragraph: "One per line. Empty: the base URL of this server and npm:host."
+- 'checkbox "Public issuer: every mapping must pin an ID of a repository or a group" [checked]'
+- text: "Public issuer: every mapping must pin an ID of a repository or a group"
+- button "About Public issuer"
+- text: Pin claims
+- textbox "Pin claims": repository_id repository_owner_id enterprise_id
+- paragraph: One per line. Immutable ID claims only.
+- heading "More settings" [level=2]:
+  - button "More settings"
+- paragraph: Discovery, algorithms, claims, lifetimes and the connection to the issuer.
+- checkbox "Check the discovery document and the keys before saving" [checked]
+- text: Check the discovery document and the keys before saving
+- button "Create issuer"

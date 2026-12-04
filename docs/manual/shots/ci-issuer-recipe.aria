@@ -1,0 +1,105 @@
+- group "CI system":
+  - text: CI system
+  - button "GitLab"
+  - button "GitHub Actions"
+  - button "Bitbucket Pipelines"
+  - button "Other CI system" [pressed]
+- text: Which CI system
+- combobox "Which CI system":
+  - option "Forgejo, Codeberg" [selected]
+  - option "Jenkins"
+  - option "CircleCI"
+  - option "Buildkite"
+  - option "Azure DevOps through Microsoft Entra"
+  - option "Kubernetes service accounts (Tekton, Argo Workflows)"
+  - 'option "Another system: name its claims yourself"'
+- group "Where it runs":
+  - text: Where it runs
+  - button "codeberg.org" [pressed]
+  - button "Your own instance"
+- text: Name
+- textbox "Name"
+- paragraph: Lower-case letters, digits, dot, underscore and hyphen. It cannot be changed later.
+- text: Issuer URL
+- textbox "Issuer URL": https://codeberg.org/api/actions
+- paragraph: The iss of the CI system's ID tokens, https only, compared exactly.
+- button "Test connection"
+- text: Description
+- textbox "Description"
+- checkbox "Enabled (disabling revokes the tokens issued through this issuer)" [checked]
+- text: Enabled (disabling revokes the tokens issued through this issuer)
+- 'checkbox "Available to projects: their Owners may give its pipelines rights"'
+- text: "Available to projects: their Owners may give its pipelines rights"
+- button "About Available to projects"
+- text: Accepted audiences
+- textbox "Accepted audiences"
+- paragraph: "One per line. Empty: the base URL of this server and npm:host."
+- 'checkbox "Public issuer: every mapping must pin an ID of a repository or a group" [checked]'
+- text: "Public issuer: every mapping must pin an ID of a repository or a group"
+- button "About Public issuer"
+- text: Pin claims
+- textbox "Pin claims": repository_id repository_owner_id
+- paragraph: One per line. Immutable ID claims only.
+- heading "More settings" [level=2]:
+  - button "More settings" [expanded]
+- paragraph: Discovery, algorithms, claims, lifetimes and the connection to the issuer.
+- text: Discovery document
+- textbox "Discovery document"
+- paragraph: "Empty: the issuer URL followed by /.well-known/openid-configuration"
+- text: Key set URL
+- textbox "Key set URL"
+- paragraph: "Empty: the jwks_uri of the discovery document"
+- group "Signing algorithms":
+  - text: Signing algorithms
+  - checkbox "RS256" [checked]
+  - text: RS256
+  - checkbox "RS384"
+  - text: RS384
+  - checkbox "RS512"
+  - text: RS512
+  - checkbox "PS256"
+  - text: PS256
+  - checkbox "PS384"
+  - text: PS384
+  - checkbox "PS512"
+  - text: PS512
+  - checkbox "ES256"
+  - text: ES256
+  - checkbox "ES384"
+  - text: ES384
+  - checkbox "EdDSA"
+  - text: EdDSA
+- checkbox "Accept only tokens whose audience is in the list above" [checked]
+- text: Accept only tokens whose audience is in the list above Audiences beside this server's
+- textbox "Audiences beside this server's"
+- paragraph: One pattern per line. A token may name them beside this server's audience, never alone.
+- text: Required claims
+- textbox "Required claims": iss aud exp iat sub repository_id repository_owner_id ref ref_type event_name
+- paragraph: One per line.
+- text: Claim of a protected branch
+- textbox "Claim of a protected branch": ref_protected
+- paragraph: "One member of the claim path per line; one line for a top-level claim. Empty: the CI system has no such claim."
+- text: Claim of the repository ID
+- textbox "Claim of the repository ID": repository_id
+- paragraph: "One member of the claim path per line; one line for a top-level claim. Empty: the CI system has no such claim."
+- text: Claim of the branch
+- textbox "Claim of the branch": ref
+- paragraph: "One member of the claim path per line; one line for a top-level claim. Empty: the CI system has no such claim."
+- text: Claim of the environment
+- textbox "Claim of the environment"
+- paragraph: "One member of the claim path per line; one line for a top-level claim. Empty: the CI system has no such claim."
+- text: Clock skew (seconds)
+- spinbutton "Clock skew (seconds)": "60"
+- paragraph: 0 to 300
+- text: Maximum token lifetime (seconds)
+- spinbutton "Maximum token lifetime (seconds)"
+- paragraph: "Empty: only the global maximum applies"
+- checkbox "Reject <time> exchange of the same ID token"
+- text: Reject <time> exchange of the same ID token
+- checkbox "Fetch discovery and keys through the outbound proxy"
+- text: Fetch discovery and keys through the outbound proxy CA bundle
+- textbox "CA bundle"
+- paragraph: A reference such as file:/path or env:NAME, for an instance behind a private CA
+- checkbox "Check the discovery document and the keys before saving" [checked]
+- text: Check the discovery document and the keys before saving
+- button "Create issuer"
