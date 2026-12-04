@@ -1853,6 +1853,9 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   development agent: tonight a UI change whose option he already chose lands after the agent's own look at its renders (rule 11's
   preview is shown in the morning, not waited for); a question that follows is decided for the product and listed for the morning
   with its preview; what only he can close (his accounts, cluster, data) stays open and is named.
+- **The owner, the same evening:** "Ja es ist so ziemlich alles gelandet. Ich erwarte dass morgen wirklich alles gelandet ist und du
+  nicht morgen früh noch schnell ne Doku aktualisieren willst.. Du hast jetzt die Nacht um alles sauber zu bekommen." — the plan,
+  the docs and the morning's record land tonight with the code; nothing is left for the morning but showing him.
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
