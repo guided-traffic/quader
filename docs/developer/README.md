@@ -249,6 +249,7 @@ quader/
 ├── web/                      # Angular workspace: angular.json, src/, scripts/ (build-embed, check-budget), .nvmrc
 ├── deploy/
 │   ├── helm/quader/           # the chart: templates/, values.yaml, values.schema.json, ci/ value sets
+│   ├── compose/              # the minimal Docker Compose setup: one of everything on one host, the init that writes the CA and the secrets (README.md)
 │   └── dev/                  # the local profile: kind, HAProxy Ingress, cert-manager, CloudNativePG, valkey-operator, internal-secrets-operator, SeaweedFS, scripts
 ├── test/
 │   ├── integration/          # build tag `integration`: area folders with an env_test.go: api/, apikey/, audit/, authz/, endpoints/, files/,

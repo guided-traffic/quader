@@ -1,0 +1,78 @@
+# Quader's configuration in deploy/compose/compose.yaml, read by every Quader container: the server (role all), the image scanner and its
+# database's loader, and with the profile malware-scan the malware scanner and the signature updater. Each reads its part; a scanner mounts
+# no secret but its own pair. The keys are in docs/manual/reference/configuration.md. Set by compose.yaml instead of here:
+# server.base_url (QUADER_HOSTNAME, QUADER_HTTPS_PORT), server.scan_listen, malware.enabled (the profile malware-scan) and
+# process.scanner_kind of the scanners.
+server:
+  trusted_proxies: []                    # default: the TCP peer is the client
+  tls:
+    certificates:
+      - cert_file: /var/run/secrets/quader/tls/tls.crt   # written by the service init, read again every 10 s
+        key_file: /var/run/secrets/quader/tls/tls.key
+  # The CA of the links between Quader's containers (the scanners and the scan listener) and of PostgreSQL, Valkey and Silo.
+  internal_tls:
+    ca_file: /var/run/secrets/quader/tls/ca.crt
+  # The names the scan listener admits in a client certificate: the units of the role scanner.
+  scan_clients: [vuln-scanner-trivy, malware-scanner-clamav, malware-updater-freshclam]
+database:
+  host: postgres
+  name: quader
+  username_file: /var/run/secrets/quader/database/username
+  password_file: /var/run/secrets/quader/database/password
+  ssl_mode: verify-full                  # default
+  ssl_root_cert_file: /var/run/secrets/quader/tls/ca.crt
+valkey:
+  mode: standalone                       # one Valkey, no Sentinel: no failover
+  address: valkey:6379
+  password_file: /var/run/secrets/quader/valkey/password
+  tls:
+    ca_file: /var/run/secrets/quader/tls/ca.crt
+storage:
+  connections:
+    - bucket: quader-blobs
+      endpoint: https://s3:9000
+      region: us-east-1
+      force_path_style: true
+      ca_file: /var/run/secrets/quader/tls/ca.crt
+      credentials_source: static
+      access_key_id_file: /var/run/secrets/quader/storage/access-key-id
+      secret_access_key_file: /var/run/secrets/quader/storage/secret-access-key
+secrets:
+  # The key ring of the secrets Quader stores in PostgreSQL. Back it up with the database: without it they cannot be read again.
+  encryption_key_files: [/var/run/secrets/quader/encryption/compose-1.key]
+  active_key_id: compose-1
+auth:
+  break_glass:
+    username: admin                      # default
+    password_file: /var/run/secrets/quader/break-glass/password
+    show_on_login_page: true             # no sign-in provider is configured, so the form is the way in
+cache:
+  rendition_bytes: 32MiB                 # default 256MiB; the caches are sized for the small memory limit of the server
+proxy:
+  metadata_cache_bytes: 16MiB            # default 128MiB
+  merged_metadata_cache_bytes: 32MiB     # default 256MiB
+vulnerabilities:
+  images:
+    scanner:
+      url: https://vuln-scanner-trivy:8080
+      server_name: vuln-scanner-trivy
+      client_name: quader                # the server calls the scanner with its own pair
+    registry:
+      url: https://quader:8082           # the scan listener
+      server_name: quader
+      client_name: vuln-scanner-trivy
+malware:
+  enabled: false                         # true with the profile malware-scan (compose.yaml); off, nothing is scanned and nothing waits
+  scanner:
+    url: https://malware-scanner-clamav:8080
+    server_name: malware-scanner-clamav
+    client_name: quader
+  scan_listener:
+    url: https://quader:8082
+    server_name: quader
+    client_name: malware-scanner-clamav
+    updater_client_name: malware-updater-freshclam
+  updater:
+    url: https://malware-updater-freshclam:8080
+    server_name: malware-updater-freshclam
+    client_name: quader

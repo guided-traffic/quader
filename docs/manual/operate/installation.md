@@ -2,6 +2,11 @@
 
 Go from an empty Kubernetes namespace to a running Quader with the Helm chart, the Secrets it reads and a first administrator.
 
+> [!NOTE]
+> To run Quader on one Docker host without Kubernetes and without high availability, use the
+> [Docker Compose setup](https://github.com/guided-traffic/quader/tree/main/deploy/compose): one container of each service, every
+> certificate and password generated at the first start.
+
 ## Prerequisites
 
 The chart deploys none of these; Quader's pods need no persistent volume.

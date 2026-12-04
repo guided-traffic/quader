@@ -552,6 +552,18 @@
       "versioningTemplate": "docker"
     },
     {
+      "description": "The Quader release the Docker Compose setup runs by default (deploy/compose/compose.yaml, QUADER_VERSION); its other images are pinned with digests that a chart test holds to tools/versions.env, and Renovate's docker-compose manager moves them",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^deploy/compose/compose\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?<depName>docker\\.io/guidedtraffic/quader):\\$\\{QUADER_VERSION:-(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)\\}"
+      ],
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "semver"
+    },
+    {
       "description": "Update Go version in go.mod (the toolchain of the build, the Containerfile's GO_VERSION build argument, and the workflows' go-version-file)",
       "customType": "regex",
       "managerFilePatterns": [

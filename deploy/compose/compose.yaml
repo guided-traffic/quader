@@ -1,0 +1,377 @@
+# Quader on one Docker host: one of everything, no high availability (deploy/compose/README.md). One Quader server runs every role
+# (serve --role all) against one PostgreSQL, one Valkey and one S3 store (Silo); the image scanner vuln-scanner-trivy runs beside it. The
+# malware scanner malware-scanner-clamav and its signature updater need about 1 GiB more and run only with the profile malware-scan:
+#
+#   docker compose up -d                                   Quader without the malware scan (shown as off)
+#   COMPOSE_PROFILES=malware-scan docker compose up -d     with it; the line COMPOSE_PROFILES=malware-scan in .env does the same
+#
+# The profile is named in COMPOSE_PROFILES, not with --profile: the server has to know it, and only the variable reaches this file
+# (malware.enabled through env_file below). A start with --profile alone is refused by malware-scan-volumes before ClamAV runs.
+#
+# Every link is TLS, with the certificates of the stack's own CA that the one-shot service init writes at the first start; it also
+# generates every password and key. Nothing is to be filled in before the first start.
+name: quader                                # -p or COMPOSE_PROJECT_NAME picks another
+
+# The release to run: QUADER_VERSION, by default the release this file was last tested with.
+x-quader-image: &quader-image docker.io/guidedtraffic/quader:${QUADER_VERSION:-0.216.1}
+
+# What every Quader container shares: the image's user, a read-only root, no capability, a /tmp of its own and the configuration.
+x-quader: &quader
+  image: *quader-image
+  user: "65532:65532"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  restart: unless-stopped
+  tmpfs:
+    - /tmp:uid=65532,gid=65532,mode=0700
+
+services:
+  # ── One-shot setup ──────────────────────────────────────────────────────────
+  init:
+    image: docker.io/alpine/openssl:3.5.9@sha256:1c361a204e9791bec6202bccbd1065eafaa65cb5a1a9a06ae000238569fba6a2
+    entrypoint: ["/bin/sh", "/init.sh"]
+    command: ["setup"]
+    network_mode: none
+    environment:
+      QUADER_HOSTNAME: ${QUADER_HOSTNAME:-localhost}
+    volumes:
+      - ./init.sh:/init.sh:ro
+      - secrets:/secrets
+      - quader-spool:/data/quader-spool
+      - vuln-scanner-trivy-spool:/data/vuln-scanner-trivy-spool
+      - vuln-scanner-trivy-db:/data/vuln-scanner-trivy-db
+      - postgres-data:/data/postgres
+      - valkey-data:/data/valkey
+      - s3-data:/data/s3
+
+  # ── Backing services ────────────────────────────────────────────────────────
+  postgres:
+    image: docker.io/library/postgres:18.6@sha256:979bccfde35445db618c65107d27d08c6c21339d8dc3ad4c830c6633947be0e4
+    user: "999:999"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    mem_limit: 768m                         # measured: up to 430 MiB it cannot give back (backends, shared_buffers); 256m was OOM-killed
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres/superuser-password
+      # Text is ordered and classified like C, as Quader requires (init-quader.sh creates its database so).
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --encoding=UTF8 --locale-provider=libc --lc-collate=C --lc-ctype=C
+    command:
+      - postgres
+      - -c
+      - ssl=on
+      - -c
+      - ssl_cert_file=/run/secrets/postgres/tls.crt
+      - -c
+      - ssl_key_file=/run/secrets/postgres/tls.key
+      - -c
+      - ssl_min_protocol_version=TLSv1.2
+      - -c
+      - password_encryption=scram-sha-256
+      - -c
+      - hba_file=/etc/postgresql/pg_hba.conf
+      # The write-ahead log at most 256 MB instead of 1 GB: the first advisory sync wrote 0.9 GB of it beside 0.4 GB of data.
+      - -c
+      - max_wal_size=256MB
+    tmpfs:
+      - /var/run/postgresql:uid=999,gid=999
+      - /tmp:uid=999,gid=999
+    volumes:
+      - ./postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      - ./postgres/init-quader.sh:/docker-entrypoint-initdb.d/init-quader.sh:ro
+      - postgres-data:/var/lib/postgresql
+      - {type: volume, source: secrets, target: /run/secrets/postgres, read_only: true, volume: {subpath: postgres}}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "/var/run/postgresql", "-d", "quader", "-U", "postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    depends_on:
+      init: {condition: service_completed_successfully}
+
+  valkey:
+    image: docker.io/valkey/valkey:9.1.3-alpine3.24@sha256:bf09d58e96d6b4524a15396b65b242bbe18beebbcc15a04d8ee75ddac62fae0b
+    user: "999:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    mem_limit: 64m                          # measured: 6 MiB
+    command: ["valkey-server", "/etc/valkey/valkey.conf"]
+    volumes:
+      - ./valkey.conf:/etc/valkey/valkey.conf:ro
+      - valkey-data:/data
+      - {type: volume, source: secrets, target: /run/secrets/valkey, read_only: true, volume: {subpath: valkey}}
+    healthcheck:
+      # A TLS handshake and an answer; the answer before authentication is NOAUTH, which is enough to know Valkey serves.
+      test: ["CMD-SHELL", "valkey-cli --tls --cacert /run/secrets/valkey/ca.crt -h valkey ping 2>&1 | grep -qE 'PONG|NOAUTH'"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    depends_on:
+      init: {condition: service_completed_successfully}
+
+  s3:
+    image: docker.io/pgsty/silo:RELEASE.2026-11-09T00-00-00Z@sha256:08ce1505b5eacefbad1ca07159b242b9ce045a11c2817e3bc257b25f77bbc02d
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    mem_limit: 256m                         # measured: 85 MiB, also while a 256 MiB upload passed
+    command: ["server", "/data", "--address", ":9000", "--certs-dir", "/run/secrets/s3/certs"]
+    environment:
+      MINIO_CONFIG_ENV_FILE: /run/secrets/s3/config.env   # the root credentials, generated by init
+      MINIO_BROWSER: "off"                                # no web console
+    tmpfs:
+      - /tmp:uid=1000,gid=1000
+    volumes:
+      - s3-data:/data
+      - {type: volume, source: secrets, target: /run/secrets/s3, read_only: true, volume: {subpath: s3}}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--cacert", "/run/secrets/s3/ca.crt", "https://s3:9000/minio/health/live"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    depends_on:
+      init: {condition: service_completed_successfully}
+
+  s3-setup:
+    image: docker.io/pgsty/silo:RELEASE.2026-11-09T00-00-00Z@sha256:08ce1505b5eacefbad1ca07159b242b9ce045a11c2817e3bc257b25f77bbc02d
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    entrypoint: ["/bin/sh", "/s3-setup.sh"]
+    tmpfs:
+      - /tmp:uid=1000,gid=1000
+    volumes:
+      - ./s3-setup.sh:/s3-setup.sh:ro
+      - {type: volume, source: secrets, target: /run/secrets/s3, read_only: true, volume: {subpath: s3}}
+    depends_on:
+      s3: {condition: service_healthy}
+
+  # ── Quader ──────────────────────────────────────────────────────────────────
+  # The schema's migrations, before the server starts, as quader, which owns the schema; the server runs as quader_app.
+  migrate:
+    <<: *quader
+    restart: "no"
+    command: ["migrate", "up"]
+    environment:
+      QUADER_DATABASE_USERNAME_FILE: /var/run/secrets/quader-migrate/username
+      QUADER_DATABASE_PASSWORD_FILE: /var/run/secrets/quader-migrate/password
+    volumes:
+      - ./quader.yaml:/etc/quader/quader.yaml:ro
+      - {type: volume, source: secrets, target: /var/run/secrets/quader, read_only: true, volume: {subpath: quader}}
+      - {type: volume, source: secrets, target: /var/run/secrets/quader-migrate, read_only: true, volume: {subpath: migrate}}
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  quader:
+    <<: *quader
+    command: ["serve", "--role", "all"]
+    mem_limit: 512m                         # measured: 90 MiB idle, 334 MiB in the first advisory sync; the caches are cut in quader.yaml
+    stop_grace_period: 60s
+    ports:
+      - "${QUADER_HTTPS_PORT:-8443}:8080"   # the UI, the API and every package protocol, HTTPS only
+    environment:
+      QUADER_SERVER_BASE_URL: https://${QUADER_HOSTNAME:-localhost}:${QUADER_HTTPS_PORT:-8443}
+      QUADER_SERVER_SCAN_LISTEN: ":8082"     # where the scanners read the content they check
+      QUADER_POD_NAME: quader
+      QUADER_RUNTIME_MEMORY_LIMIT_BYTES: "536870912"   # mem_limit
+      QUADER_RUNTIME_TERMINATION_GRACE_PERIOD: 60s     # stop_grace_period
+    # malware.enabled: false, or true when COMPOSE_PROFILES names malware-scan. A change recreates the container.
+    env_file: ./quader${COMPOSE_PROFILES:+.malware-scan}.env
+    volumes:
+      - ./quader.yaml:/etc/quader/quader.yaml:ro
+      - quader-spool:/var/lib/quader/spool
+      - {type: volume, source: secrets, target: /var/run/secrets/quader, read_only: true, volume: {subpath: quader}}
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      valkey: {condition: service_healthy}
+      s3-setup: {condition: service_completed_successfully}
+
+  # ── vuln-scanner-trivy: the image scanning ──────────────────────────────────
+  # The analyser comes from Trivy's own image: this one-shot copies its binary into a volume the scanner mounts read-only.
+  vuln-scanner-trivy-bin:
+    image: docker.io/aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+    entrypoint: ["cp", "/usr/local/bin/trivy", "/opt/trivy/trivy"]
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - vuln-scanner-trivy-bin:/opt/trivy
+
+  vuln-scanner-trivy:
+    <<: *quader
+    command: ["serve", "--role", "scanner"]
+    mem_limit: 1g                           # one analyser at a time (vulnerabilities.images.memory_limit, 512MiB) and the scanner
+    stop_grace_period: 60s
+    environment:
+      QUADER_PROCESS_SCANNER_KIND: trivy
+      QUADER_POD_NAME: vuln-scanner-trivy
+      QUADER_RUNTIME_MEMORY_LIMIT_BYTES: "1073741824"
+      QUADER_RUNTIME_TERMINATION_GRACE_PERIOD: 60s
+    volumes:
+      - ./quader.yaml:/etc/quader/quader.yaml:ro
+      - vuln-scanner-trivy-spool:/var/lib/quader/spool
+      - vuln-scanner-trivy-db:/var/lib/quader/trivy-db:ro
+      - vuln-scanner-trivy-bin:/opt/trivy:ro
+      - {type: volume, source: secrets, target: /var/run/secrets/quader, read_only: true, volume: {subpath: vuln-scanner-trivy}}
+    depends_on:
+      vuln-scanner-trivy-bin: {condition: service_completed_successfully}
+      quader: {condition: service_started}
+
+  # The loader of Trivy's database: it reads the database in use through the scan listener into the volume the scanner reads.
+  vuln-scanner-trivy-database:
+    <<: *quader
+    command: ["serve", "--role", "scanner"]
+    mem_limit: 256m                         # measured: 45 MiB while it unpacked the database
+    stop_grace_period: 60s
+    environment:
+      QUADER_PROCESS_SCANNER_KIND: trivy-db
+      QUADER_POD_NAME: vuln-scanner-trivy
+      QUADER_RUNTIME_MEMORY_LIMIT_BYTES: "268435456"
+      QUADER_RUNTIME_TERMINATION_GRACE_PERIOD: 60s
+    volumes:
+      - ./quader.yaml:/etc/quader/quader.yaml:ro
+      - vuln-scanner-trivy-db:/var/lib/quader/trivy-db
+      - {type: volume, source: secrets, target: /var/run/secrets/quader, read_only: true, volume: {subpath: vuln-scanner-trivy}}
+    depends_on:
+      quader: {condition: service_started}
+
+  # ── malware-scanner-clamav: the malware scanning, profile malware-scan ──────
+  # Its volumes belong to the containers' user before they start; and a start that named the profile with --profile alone is refused
+  # here, because the server would run with the malware scan off beside a running ClamAV.
+  malware-scan-volumes:
+    profiles: [malware-scan]
+    image: docker.io/clamav/clamav-debian:1.5.5_base@sha256:739c5ec70212e2d3e0c7719af2fba8776fb435f9932d7d3a3de2a95fcd6adde7
+    user: "0:0"
+    network_mode: none
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        case ",$$PROFILES," in
+          *,malware-scan,*) ;;
+          *) echo "malware-scan-volumes: start the malware scan with COMPOSE_PROFILES=malware-scan (or that line in .env), not with --profile alone: the Quader server has to know it" >&2; exit 1 ;;
+        esac
+        chown 65532:65532 /v/clamd-run /v/clamd-db /v/clamd-tmp /v/freshclam-db
+    environment:
+      PROFILES: ${COMPOSE_PROFILES:-}
+    volumes:
+      # nocopy: Docker would otherwise copy the image's own /var/lib/clamav into an empty volume.
+      - {type: volume, source: clamd-run, target: /v/clamd-run, volume: {nocopy: true}}
+      - {type: volume, source: clamd-db, target: /v/clamd-db, volume: {nocopy: true}}
+      - {type: volume, source: clamd-tmp, target: /v/clamd-tmp, volume: {nocopy: true}}
+      - {type: volume, source: freshclam-db, target: /v/freshclam-db, volume: {nocopy: true}}
+
+  # The scanner: it reads one blob through the scan listener and hands it to clamd over the Unix socket of clamd-run. Before it is ready it
+  # loads the signature database in use into clamd-db and writes the marker clamd waits for.
+  malware-scanner-clamav:
+    <<: *quader
+    profiles: [malware-scan]
+    command: ["serve", "--role", "scanner"]
+    mem_limit: 512m
+    stop_grace_period: 60s
+    environment:
+      QUADER_PROCESS_SCANNER_KIND: clamav
+      QUADER_POD_NAME: malware-scanner-clamav
+      QUADER_RUNTIME_MEMORY_LIMIT_BYTES: "536870912"
+      QUADER_RUNTIME_TERMINATION_GRACE_PERIOD: 60s
+    tmpfs:
+      - /tmp:uid=65532,gid=65532,mode=0700
+      - /var/lib/quader/spool:uid=65532,gid=65532,mode=0700   # the unpacking reads streams and writes nothing here
+    volumes:
+      - ./quader.yaml:/etc/quader/quader.yaml:ro
+      - {type: volume, source: clamd-run, target: /run/clamd, volume: {nocopy: true}}
+      - {type: volume, source: clamd-db, target: /var/lib/clamav, volume: {nocopy: true}}
+      - {type: volume, source: secrets, target: /var/run/secrets/quader, read_only: true, volume: {subpath: malware-scanner-clamav}}
+    depends_on:
+      malware-scan-volumes: {condition: service_completed_successfully}
+      quader: {condition: service_started}
+
+  malware-scanner-clamav-clamd:
+    profiles: [malware-scan]
+    image: docker.io/clamav/clamav-debian:1.5.5_base@sha256:739c5ec70212e2d3e0c7719af2fba8776fb435f9932d7d3a3de2a95fcd6adde7
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    network_mode: none
+    mem_limit: 1536m                        # clamd holds ClamAV's whole database, about 1 GiB; the chart's least is 1.5Gi
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["until [ -f /var/lib/clamav/.quader-loaded ]; do sleep 1; done; exec clamd --foreground --config-file=/etc/clamd/clamd.conf"]
+    volumes:
+      - ./clamd.conf:/etc/clamd/clamd.conf:ro
+      - {type: volume, source: clamd-run, target: /run/clamd, volume: {nocopy: true}}
+      - {type: volume, source: clamd-db, target: /var/lib/clamav, read_only: true, volume: {nocopy: true}}
+      - {type: volume, source: clamd-tmp, target: /var/tmp/clamd, volume: {nocopy: true}}
+    healthcheck:
+      # The chart's readiness probe: healthy once clamd answers on its socket, and while it waits for the first database.
+      test: ["CMD-SHELL", "[ ! -f /var/lib/clamav/.quader-loaded ] || clamdscan --ping 1 --config-file=/etc/clamd/clamd.conf"]
+      interval: 10s
+      timeout: 10s
+      retries: 6
+    depends_on:
+      malware-scan-volumes: {condition: service_completed_successfully}
+
+  # The signature updater: freshclam fetches ClamAV's signed containers into freshclam-db, the Quader container seeds that directory from
+  # the set in use and lists it for the server, which takes each new set.
+  malware-updater-freshclam:
+    <<: *quader
+    profiles: [malware-scan]
+    command: ["serve", "--role", "scanner"]
+    mem_limit: 256m
+    stop_grace_period: 30s
+    environment:
+      QUADER_PROCESS_SCANNER_KIND: freshclam
+      QUADER_POD_NAME: malware-updater-freshclam
+      QUADER_RUNTIME_MEMORY_LIMIT_BYTES: "268435456"
+      QUADER_RUNTIME_TERMINATION_GRACE_PERIOD: 30s
+    volumes:
+      - ./quader.yaml:/etc/quader/quader.yaml:ro
+      - {type: volume, source: freshclam-db, target: /var/lib/clamav, volume: {nocopy: true}}
+      - {type: volume, source: secrets, target: /var/run/secrets/quader, read_only: true, volume: {subpath: malware-updater-freshclam}}
+    depends_on:
+      malware-scan-volumes: {condition: service_completed_successfully}
+      quader: {condition: service_started}
+
+  malware-updater-freshclam-freshclam:
+    profiles: [malware-scan]
+    image: docker.io/clamav/clamav-debian:1.5.5_base@sha256:739c5ec70212e2d3e0c7719af2fba8776fb435f9932d7d3a3de2a95fcd6adde7
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    mem_limit: 512m                         # TestDatabases no: freshclam does not load what it fetched
+    healthcheck:
+      disable: true                         # the image's own asks a clamd, which runs in malware-scanner-clamav-clamd
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - freshclam --version > /var/lib/clamav/.quader-tool-version; until [ -f /var/lib/clamav/.quader-seeded ]; do sleep 2; done; exec freshclam --foreground --daemon --config-file=/etc/freshclam/freshclam.conf
+    tmpfs:
+      - /tmp:uid=65532,gid=65532,mode=0700
+    volumes:
+      - ./freshclam.conf:/etc/freshclam/freshclam.conf:ro
+      - {type: volume, source: freshclam-db, target: /var/lib/clamav, volume: {nocopy: true}}
+    depends_on:
+      malware-scan-volumes: {condition: service_completed_successfully}
+
+volumes:
+  secrets:                       # the CA, every certificate, password and key (init.sh); back it up with the data
+  postgres-data:
+  valkey-data:
+  s3-data:
+  quader-spool:                  # uploads in flight; nothing to back up
+  vuln-scanner-trivy-spool:
+  vuln-scanner-trivy-db:         # Trivy's database, fetched again when missing
+  vuln-scanner-trivy-bin:
+  clamd-run:
+  clamd-db:
+  clamd-tmp:
+  freshclam-db:

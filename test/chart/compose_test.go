@@ -1,0 +1,89 @@
+//go:build chart
+
+package chart_test
+
+import (
+	"bufio"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"go.yaml.in/yaml/v3"
+)
+
+// The minimal Docker Compose setup, deploy/compose: what it shares with the chart and the pins. Its quader.yaml is loaded by
+// TestTheComposeSetupsConfigurationLoads (internal/config/compose_test.go).
+
+func composeConf(t *testing.T, name string) []string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(repoRoot, "deploy", "compose", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return confLines(string(b))
+}
+
+// TestR_HA_068_TheComposeSetupRunsTheChartsClamdConf: malware-scanner-clamav-clamd of the Compose setup runs deploy/compose/clamd.conf, the
+// chart's clamd.conf with the default values line for line. A change of the chart's clamd.conf fails here until the copy follows.
+func TestR_HA_068_TheComposeSetupRunsTheChartsClamdConf(t *testing.T) {
+	_, docs := render(t, required())
+	chart := confLines(str(find(docs, "ConfigMap", "quader-clamd"), "data", "clamd.conf"))
+	if got := composeConf(t, "clamd.conf"); !slices.Equal(got, chart) {
+		t.Fatalf("deploy/compose/clamd.conf is not the chart's clamd.conf:\ncompose: %q\nchart:   %q", got, chart)
+	}
+}
+
+// TestR_HA_069_TheComposeSetupRunsTheChartsFreshclamConf: malware-updater-freshclam-freshclam of the Compose setup runs
+// deploy/compose/freshclam.conf, the chart's freshclam.conf with the default values line for line.
+func TestR_HA_069_TheComposeSetupRunsTheChartsFreshclamConf(t *testing.T) {
+	_, docs := render(t, required())
+	chart := confLines(str(find(docs, "ConfigMap", "quader-malware-updater-freshclam"), "data", "freshclam.conf"))
+	if got := composeConf(t, "freshclam.conf"); !slices.Equal(got, chart) {
+		t.Fatalf("deploy/compose/freshclam.conf is not the chart's freshclam.conf:\ncompose: %q\nchart:   %q", got, chart)
+	}
+}
+
+// TestTheComposeSetupPinsEachImageOnce: every image of deploy/compose/compose.yaml but Quader's own is a pin of tools/versions.env, tag
+// and digest, so one version of each tool runs here and everywhere else; Quader's is the published image with a release as the default of
+// QUADER_VERSION.
+func TestTheComposeSetupPinsEachImageOnce(t *testing.T) {
+	pins := map[string]string{}
+	f, err := os.Open(filepath.Join(repoRoot, "tools", "versions.env"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		if k, v, ok := strings.Cut(sc.Text(), "="); ok && strings.HasSuffix(k, "_IMAGE") {
+			pins[v] = k
+		}
+	}
+	b, err := os.ReadFile(filepath.Join(repoRoot, "deploy", "compose", "compose.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var c struct {
+		Services map[string]struct {
+			Image string `yaml:"image"`
+		} `yaml:"services"`
+	}
+	if err := yaml.Unmarshal(b, &c); err != nil {
+		t.Fatal(err)
+	}
+	quader := regexp.MustCompile(`^docker\.io/guidedtraffic/quader:\$\{QUADER_VERSION:-[0-9]+\.[0-9]+\.[0-9]+\}$`)
+	if len(c.Services) == 0 {
+		t.Fatal("deploy/compose/compose.yaml names no service")
+	}
+	for name, s := range c.Services {
+		switch {
+		case quader.MatchString(s.Image):
+		case pins[s.Image] != "":
+		default:
+			t.Errorf("service %s runs %q, which is neither Quader's image nor a pin of tools/versions.env", name, s.Image)
+		}
+	}
+}

@@ -96,7 +96,8 @@ Every registry Quader serves today and every one planned. Every format is also s
 ## 🚀 Install with Helm
 
 You need Kubernetes 1.30 or later, PostgreSQL 16 or later, Valkey 9 with Sentinel, an S3-compatible bucket, a cert-manager issuer and
-an OpenID Connect client. The chart creates no Secret: create them first.
+an OpenID Connect client. The chart creates no Secret: create them first. To try Quader on one Docker host instead, without high
+availability, run the [Docker Compose setup](deploy/compose/README.md).
 
 ```shell
 helm repo add quader https://guided-traffic.github.io/quader/
@@ -219,8 +220,9 @@ Valkey and limits: [Set up a Bastion](docs/manual/bastion/set-up-a-bastion.md).
 ## 📚 Documentation
 
 The [manual](docs/manual/README.md) for users and administrators (every installation serves it under `/docs/`), the
-[developer documentation](docs/developer/README.md), the [security architecture](docs/security/README.md) and
-[SECURITY.md](SECURITY.md) for reporting a vulnerability. All parts: [docs/](docs/README.md).
+[Docker Compose setup](deploy/compose/README.md) for one host, the [developer documentation](docs/developer/README.md), the
+[security architecture](docs/security/README.md) and [SECURITY.md](SECURITY.md) for reporting a vulnerability. All parts:
+[docs/](docs/README.md).
 
 ## 📄 License
 
