@@ -160,10 +160,12 @@ func edgeInFlight(t testing.TB, s *basSite) (limit, replicas int) {
 
 // TestBastion_R_BAS_049_EdgeLimit (R-BAS-038): 20,000 requests from one address within about 10 s are partly refused by the
 // ingress (a 429 that is no document of the Bastion, and no request at the Bastion), and the replicas stay below their in-flight
-// limit. The flood keeps twice the Ingress's limit-connections in flight at every edge replica (256 at each of two, from
-// deploy/dev/bastion-chart-volume.yaml: 1,024 connections), so the ingress refuses by the count in flight; a flood that held less
-// than the limit at each replica (300 connections held about 150 at each) was refused only while it outran
-// edgeLimit.requestsPerSecond at each, 2,500 a second (R-BAS-092), which a GitHub runner's flood of 1,650 a second in all did not.
+// limit and healthy: none that was ready before the flood is replaced, restarts or is not ready after it. A restart before the
+// flood (an earlier test of the set, a slow start) is not the flood's and is not counted. The flood keeps twice the Ingress's
+// limit-connections in flight at every edge replica (256 at each of two, from deploy/dev/bastion-chart-volume.yaml: 1,024
+// connections), so the ingress refuses by the count in flight; a flood that held less than the limit at each replica (300
+// connections held about 150 at each) was refused only while it outran edgeLimit.requestsPerSecond at each, 2,500 a second
+// (R-BAS-092), which a GitHub runner's flood of 1,650 a second in all did not.
 func TestBastion_R_BAS_049_EdgeLimit(t *testing.T) {
 	env := basFx(t)
 	site := env.vol
@@ -172,6 +174,8 @@ func TestBastion_R_BAS_049_EdgeLimit(t *testing.T) {
 	limit, replicas := edgeInFlight(t, site)
 	before := requestsReached(t, site)
 	shedBefore := basSum(t, site, "quader_http_requests_shed_total")
+	// the replicas as the flood finds them: their restarts so far are not the flood's
+	podsBefore := basReadyPods(t, site)
 	res := site.flood(t, 20000, 2*limit*replicas, 0, func(int) string { return doc }, func(int) string { return env.full.Token })
 	reached := requestsReached(t, site) - before
 	t.Logf("%d requests on %d connections (the edge admits %d in flight at each of %d replicas) in %s: statuses %v, %d from the ingress, %d from the Bastion %v, without an answer %v; %v requests reached the Bastion",
@@ -185,9 +189,19 @@ func TestBastion_R_BAS_049_EdgeLimit(t *testing.T) {
 	if shed := basSum(t, site, "quader_http_requests_shed_total") - shedBefore; shed != 0 || res.codes[503] != 0 {
 		t.Errorf("the replicas shed %v requests and answered %d 503: the in-flight limit was reached", shed, res.codes[503])
 	}
-	for _, p := range basReadyPods(t, site) {
-		if !p.Ready || p.Restarts != 0 {
-			t.Errorf("replica %s is not healthy after the flood: ready %v restarts %d", p.Name, p.Ready, p.Restarts)
+	// every pod of the release, not only the ready ones: a replica the flood made unready or terminating must be seen
+	podsAfter := map[string]pod{}
+	for _, p := range basPods(t, site) {
+		podsAfter[p.Name] = p
+	}
+	for _, was := range podsBefore {
+		now, ok := podsAfter[was.Name]
+		switch {
+		case !ok || now.UID != was.UID:
+			t.Errorf("replica %s was replaced during the flood (uid %s, now %q)", was.Name, was.UID, now.UID)
+		case now.Restarts != was.Restarts || !now.Ready || now.Deleting:
+			t.Errorf("replica %s is not healthy after the flood: ready %v, terminating %v, restarts %d before the flood and %d after",
+				was.Name, now.Ready, now.Deleting, was.Restarts, now.Restarts)
 		}
 	}
 }
