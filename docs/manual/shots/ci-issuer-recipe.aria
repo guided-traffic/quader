@@ -100,6 +100,10 @@
 - text: Fetch discovery and keys through the outbound proxy CA bundle
 - textbox "CA bundle"
 - paragraph: A reference such as file:/path or env:NAME, for an instance behind a private CA
+- text: Pipeline picker
+- button "About Pipeline picker"
+- combobox "Pipeline picker":
+  - 'option "None: the condition is typed by hand" [selected]'
 - checkbox "Check the discovery document and the keys before saving" [checked]
 - text: Check the discovery document and the keys before saving
 - button "Create issuer"
