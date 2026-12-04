@@ -3470,6 +3470,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ci/issuers/{issuer}/every-job": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The CI issuer name (`^[a-z0-9][a-z0-9._-]{1,63}$`), immutable. */
+                issuer: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read what every job of a CI issuer reads
+         * @description The issuer's every-job mapping (R-CI-039): the one mapping of the tier `every-job`, named `every-job`, whose condition
+         *     `{"everyJob": true}` matches every valid job of the issuer. `404` when the issuer has none: then only jobs that a
+         *     mapping matches receive a token. The `ETag` is the mapping's `version`.
+         */
+        get: operations["getCiEveryJob"];
+        /**
+         * Let every job of a CI issuer read
+         * @description Creates the issuer's every-job mapping and its principal `ci:<issuer>/every-job` where it has none (without
+         *     `If-Match`, `201`) and replaces it where it has one (`If-Match` required: `428` without, `412` for a stale one; an
+         *     `If-Match` sent where there is none answers `412`), Q-API-354. The body is a mapping: `name` is `every-job` (or
+         *     omitted), `match` is `{"everyJob": true}`, and the grants are `read` only, inline, through policies or through groups
+         *     (R-CI-039). `422 every_job_read_only` for any other action, `422 every_job_on_public_issuer` on an issuer with
+         *     `public_issuer: true`, `422 every_job_tier_only` for another condition; the other save rules of a mapping apply
+         *     (R-CI-010, R-CI-013). Every valid job of the issuer then reads what the mapping names, and, being an internal
+         *     subject, every `internal` repository (H-1052, H-2574). A replace that is not a pure widening ends what the issued
+         *     tokens hold of the mapping, as for any mapping (R-CI-017).
+         */
+        put: operations["putCiEveryJob"];
+        post?: never;
+        /**
+         * Stop letting every job of a CI issuer read
+         * @description Deletes the issuer's every-job mapping and its principal and ends what the issued tokens hold of it (R-CI-017,
+         *     R-CI-039); from then on only jobs that a mapping matches receive a token. `If-Match` is optional.
+         */
+        delete: operations["deleteCiEveryJob"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ci/issuers/{issuer}/evaluate": {
         parameters: {
             query?: never;
@@ -11988,7 +12030,8 @@ export interface components {
         };
         /**
          * @description A node of a condition tree (R-CI-010): a combinator (exactly one of `all`, `any`, `not`) or a leaf (`claim` or `path`
-         *     with exactly one operator). At most depth 4, 64 leaves, 256 values in an `in` list.
+         *     with exactly one operator). At most depth 4, 64 leaves, 256 values in an `in` list. `{"everyJob": true}` is the whole
+         *     condition of an issuer's every-job mapping and stands nowhere else (`422 every_job_tier_only`, R-CI-039).
          */
         CiCondition: {
             all?: components["schemas"]["CiCondition"][];
@@ -12006,6 +12049,11 @@ export interface components {
             regex?: string;
             present?: boolean;
             ignoreCase?: boolean;
+            /**
+             * @description The condition of an issuer's every-job mapping, alone: it matches every valid job of the issuer (R-CI-039).
+             * @enum {boolean}
+             */
+            everyJob?: true;
         };
         CiPatternSet: {
             include?: string[];
@@ -12091,7 +12139,7 @@ export interface components {
                 /** @default false */
                 allowUnprotectedRefs: boolean;
             };
-            /** @description `system` or `project:<key>`; `delegation:<id>` from P1. */
+            /** @description `system`, `every-job` (the issuer's every-job mapping, R-CI-039) or `project:<key>`; `delegation:<id>` from P1. */
             tier: string;
             /** @description The project key of a project mapping. */
             project?: string;
@@ -29625,6 +29673,123 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The mapping is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getCiEveryJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The CI issuer name (`^[a-z0-9][a-z0-9._-]{1,63}$`), immutable. */
+                issuer: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The every-job mapping. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiMapping"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    putCiEveryJob: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012). */
+                "If-Match"?: components["parameters"]["IfMatchOptional"];
+            };
+            path: {
+                /** @description The CI issuer name (`^[a-z0-9][a-z0-9._-]{1,63}$`), immutable. */
+                issuer: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CiMappingInput"];
+            };
+        };
+        responses: {
+            /** @description The every-job mapping after the change. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiMapping"];
+                };
+            };
+            /** @description The every-job mapping was created. */
+            201: {
+                headers: {
+                    Location: components["headers"]["Location"];
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiMapping"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deleteCiEveryJob: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012). */
+                "If-Match"?: components["parameters"]["IfMatchOptional"];
+            };
+            path: {
+                /** @description The CI issuer name (`^[a-z0-9][a-z0-9._-]{1,63}$`), immutable. */
+                issuer: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The every-job mapping is deleted. */
             204: {
                 headers: {
                     [name: string]: unknown;

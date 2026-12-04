@@ -145,6 +145,17 @@ type Mappings interface {
 	Replace(ctx context.Context, actor Actor, issuer, name string, expected int64, in MappingInput) (MappingResult, error)
 	// Delete deletes the mapping, revokes its tokens and deletes its principal. expected is optional.
 	Delete(ctx context.Context, actor Actor, issuer, name string, expected int64) error
+	// The every-job mapping (R-CI-039) is the one mapping of the tier "every-job": its condition {"everyJob": true}
+	// matches every job of the issuer, it reads only and it exists only on an issuer that is not public.
+
+	// GetEveryJob returns the issuer's every-job mapping; 404 when it has none.
+	GetEveryJob(ctx context.Context, issuer string) (Mapping, error)
+	// PutEveryJob creates it where the issuer has none (no If-Match) and replaces it where it has one (If-Match
+	// required: ifMatch, with expected the loaded version or errs.AnyRevision for *); created reports a create.
+	PutEveryJob(ctx context.Context, actor Actor, issuer string, ifMatch bool, expected int64, in MappingInput) (MappingResult, bool, error)
+	// DeleteEveryJob deletes it, revokes its tokens and deletes its principal. expected is optional.
+	DeleteEveryJob(ctx context.Context, actor Actor, issuer string, expected int64) error
+
 	// The project forms (Q-CI-26) are the same operations on the tier "project:<key>". The HTTP handler
 	// has already narrowed to a project the caller is an Owner of (requireProject);
 	// the service enforces the bounds of a project mapping on every write: the name is bare and

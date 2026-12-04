@@ -62,8 +62,7 @@ import { Help } from '../../shared/ui/help';
         loadingText="Loading the mappings."
         i18n-loadingText="@@ci.mappings.loading"
         [empty]="mappings().length === 0"
-        i18n-emptyText="@@ci.mappings.empty"
-        emptyText="No mapping yet. Without a mapping no job receives a token."
+        [emptyText]="emptyText()"
       >
         @for (m of mappings(); track m.issuer + '/' + m.name; let n = $index) {
           <tr>
@@ -148,6 +147,12 @@ export class MappingList {
   private readonly locale = inject(LOCALE_ID);
 
   protected readonly mappings = signal<readonly CiMapping[]>([]);
+  /** An issuer's list stands under its every-job section (R-CI-039), which can give a job a token without any mapping. */
+  protected readonly emptyText = computed(() =>
+    this.project()
+      ? $localize`:@@ci.mappings.empty:No mapping yet. Without a mapping no job receives a token.`
+      : $localize`:@@ci.mappings.empty-issuer:No mapping yet. Without one, a job receives a token only where every job of this issuer reads (above).`,
+  );
   protected readonly loaded = signal(false);
   protected readonly loading = signal(false);
   protected readonly error = signal<ApiError | null>(null);
@@ -220,7 +225,8 @@ export class MappingList {
     if (!this.project() && !this.issuer()) return;
     this.loading.set(true);
     try {
-      this.mappings.set(await this.api.listMappings(this.issuer(), this.project()));
+      // The every-job mapping has its own section above the list (R-CI-039); the list holds the mappings a condition selects.
+      this.mappings.set((await this.api.listMappings(this.issuer(), this.project())).filter((m) => m.tier !== 'every-job'));
       this.error.set(null);
       this.loaded.set(true);
     } catch (e) {

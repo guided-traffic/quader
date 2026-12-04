@@ -96,6 +96,40 @@ type Node struct {
 
 	// IgnoreCase folds case (Unicode simple folding) for equals, in, glob and regex.
 	IgnoreCase bool `json:"ignoreCase,omitempty"`
+
+	// EveryJob is the node `{"everyJob": true}` (R-CI-039): it matches every token the issuer signed, and it is valid
+	// only as the whole condition of the issuer's `every-job` mapping (Check refuses it anywhere else with
+	// every_job_tier_only). The node has no other member; an empty condition stays catch_all_condition.
+	EveryJob bool `json:"everyJob,omitempty"`
+}
+
+// IsEveryJob reports whether the node is exactly `{"everyJob": true}`, the condition of an `every-job` mapping.
+func (n Node) IsEveryJob() bool {
+	return n.EveryJob && n.combinators() == 0 && !n.IsLeaf() && len(n.operators()) == 0 && !n.IgnoreCase
+}
+
+// FindEveryJob reports whether a node `{"everyJob": true}` stands anywhere in the condition, with the JSON pointer of the
+// first one in document order ("" for the root).
+func (n Node) FindEveryJob() (string, bool) {
+	if n.EveryJob {
+		return "", true
+	}
+	if n.Not != nil {
+		if p, ok := n.Not.FindEveryJob(); ok {
+			return "/not" + p, true
+		}
+	}
+	for _, l := range []struct {
+		name string
+		list []Node
+	}{{"all", n.All}, {"any", n.Any}} {
+		for i, ch := range l.list {
+			if p, ok := ch.FindEveryJob(); ok {
+				return "/" + l.name + "/" + strconv.Itoa(i) + p, true
+			}
+		}
+	}
+	return "", false
 }
 
 // IsLeaf reports whether the node tests a claim.
@@ -177,7 +211,7 @@ func (n Node) combinators() int {
 }
 
 func (n Node) empty() bool {
-	return n.combinators() == 0 && !n.IsLeaf() && len(n.operators()) == 0 && !n.IgnoreCase
+	return n.combinators() == 0 && !n.IsLeaf() && len(n.operators()) == 0 && !n.IgnoreCase && !n.EveryJob
 }
 
 // conditionInvalid is the refusal of a condition's shape or limits.
@@ -226,7 +260,7 @@ func (n *Node) UnmarshalJSON(b []byte) error {
 // nodeMember reports whether a member may appear in a condition node, in the wire spelling.
 func nodeMember(name string) bool {
 	switch name {
-	case "all", "any", "not", "claim", "path", "equals", "in", "glob", "regex", "present", "ignoreCase":
+	case "all", "any", "not", "claim", "path", "equals", "in", "glob", "regex", "present", "ignoreCase", "everyJob":
 		return true
 	}
 	return false
@@ -254,6 +288,13 @@ func parseNode(v any, ptr string, depth int) (Node, error) {
 		if !nodeMember(k) {
 			return Node{}, conditionInvalid(ptr+"/"+pointerToken(k), "unknown member "+strconv.Quote(k)+" (a node has all, any, not, or claim or path with one of equals, in, glob, regex, present, and ignoreCase)")
 		}
+	}
+	if raw, ok := m["everyJob"]; ok {
+		// R-CI-039: the node of an every-job mapping stands alone and says true; where it may stand is Check's rule.
+		if b, isBool := raw.(bool); !isBool || !b || len(m) != 1 {
+			return Node{}, conditionInvalid(ptr, "the node everyJob is exactly {\"everyJob\": true}, with no other member")
+		}
+		return Node{EveryJob: true}, nil
 	}
 	_, hasAll := m["all"]
 	_, hasAny := m["any"]
@@ -453,8 +494,17 @@ func literalValue(raw json.RawMessage) (string, bool) {
 // that are scalars), so a node built in Go is held to the rules of ParseCondition too. A condition
 // without any leaf is catch_all_condition before any other finding; the pointers are relative to
 // the condition, as ParseCondition's.
+//
+// The node `{"everyJob": true}` is valid as the whole condition and refused anywhere inside one (every_job_tier_only,
+// R-CI-039); whether the mapping may hold it at all is Check's rule of the tier.
 func (n Node) Validate(l Limits) error {
 	l = l.orDefault()
+	if n.IsEveryJob() {
+		return nil
+	}
+	if ptr, ok := n.FindEveryJob(); ok {
+		return refuse(reason.EveryJobTierOnly, ptr, "the node everyJob is the whole condition of an issuer's every-job mapping and stands nowhere else")
+	}
 	if leafCount(n) == 0 {
 		return refuse(reason.CatchAllCondition, "", "the condition has no leaf, so it would match every token")
 	}

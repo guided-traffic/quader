@@ -217,6 +217,7 @@ export interface DocPages {
     | 'configuration-keys'
     | 'how-the-exchange-works'
     | 'issuance-records'
+    | 'let-every-job-of-an-instance-read'
     | 'limits'
     | 'make-a-ci-system-available-to-projects'
     | 'register-a-ci-system'

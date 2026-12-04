@@ -208,6 +208,7 @@ function leaf(c: CiCondition, claims: Record<string, unknown>, pointer: string):
 
 /** The truth of a condition and the leaves it looked at, in order. */
 function truth(c: CiCondition, claims: Record<string, unknown>, pointer: string, leaves: CiLeafResult[]): boolean {
+  if (c.everyJob) return true;
   if (c.all) return c.all.map((x, i) => truth(x, claims, `${pointer}/all/${i}`, leaves)).every(Boolean);
   if (c.any) return c.any.map((x, i) => truth(x, claims, `${pointer}/any/${i}`, leaves)).some(Boolean);
   if (c.not) {
@@ -623,6 +624,61 @@ export class FakeCiApi extends CiApi {
     this.calls.push(`deleteMapping ${project ?? 'system'} ${issuer}/${name}`);
     const m = (await this.getMapping(issuer, name, project)).value;
     this.mappings = this.mappings.filter((x) => x !== m);
+  }
+
+  /** The issuer's every-job mapping (R-CI-039): read only, never on a public issuer, created by a PUT without an `ETag`. */
+  override async getEveryJob(issuer: string): Promise<Versioned<CiMapping> | null> {
+    this.gate();
+    this.issuer(issuer);
+    const m = this.mappings.find((x) => x.issuer === issuer && x.tier === 'every-job');
+    return m ? { value: m, etag: `"${m.version}"` } : null;
+  }
+
+  override async putEveryJob(issuer: string, input: CiMappingInput, etag: string | null): Promise<Versioned<CiMapping>> {
+    this.gate();
+    this.calls.push(`putEveryJob ${issuer}`);
+    const is = this.issuer(issuer);
+    const current = this.mappings.find((x) => x.issuer === issuer && x.tier === 'every-job');
+    if (current && !etag) throw problem(428, 'precondition_required');
+    if (current && etag !== `"${current.version}"`) throw problem(412, 'precondition_failed', { currentEtag: `"${current.version}"` });
+    if (!current && etag) throw problem(412, 'precondition_failed');
+    if (etag) this.ifMatch.push(etag);
+    if (!input.match.everyJob) throw invalid('/match', 'every_job_tier_only');
+    if (is.publicIssuer) throw invalid('/match', 'every_job_on_public_issuer');
+    const g = input.grants;
+    (g.inline ?? []).forEach((row, i) =>
+      row.actions.forEach((a, j) => {
+        if (a !== 'read') throw invalid(`/grants/inline/${i}/actions/${j}`, 'every_job_read_only');
+      }),
+    );
+    (g.policies ?? []).forEach((p, i) => {
+      if (!this.systemPolicies.includes(p)) throw invalid(`/grants/policies/${i}`, 'unknown_policy');
+    });
+    if ((g.policies ?? []).length + (g.groups ?? []).length + (g.inline ?? []).length === 0) throw invalid('/grants', 'empty_grant');
+    const next: CiMapping = sampleMapping({
+      ...(input as Partial<CiMapping>),
+      name: 'every-job',
+      description: input.description ?? '',
+      priority: 1,
+      maxTtlSeconds: input.maxTtlSeconds ?? null,
+      options: { crossProjectSource: 'deny', allowUnprotectedRefs: false, ...input.options },
+      tier: 'every-job',
+      issuer,
+      version: current ? current.version + 1 : 1,
+      warnings: [],
+    });
+    const stored = { ...next, warnings: undefined };
+    this.mappings = current ? this.mappings.map((m) => (m === current ? stored : m)) : [...this.mappings, stored];
+    return { value: next, etag: `"${next.version}"` };
+  }
+
+  override async deleteEveryJob(issuer: string, etag: string): Promise<void> {
+    this.gate();
+    this.calls.push(`deleteEveryJob ${issuer}`);
+    const current = this.mappings.find((x) => x.issuer === issuer && x.tier === 'every-job');
+    if (!current) throw problem(404, 'not_found');
+    if (etag !== `"${current.version}"`) throw problem(412, 'precondition_failed', { currentEtag: `"${current.version}"` });
+    this.mappings = this.mappings.filter((x) => x !== current);
   }
 
   override async evaluate(issuer: string, request: CiEvaluateRequest, project: string | null): Promise<CiEvaluateResult> {

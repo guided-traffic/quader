@@ -1520,9 +1520,36 @@
         <target>Dieses CI-System bestätigt nicht, dass ein Branch geschützt ist. Eine Zuordnung, die veröffentlichen, überschreiben oder löschen kann, muss das Repository und den genauen Branch mit equals festlegen (und die Umgebung, wo es eine gibt), oder, wo das Token kein Repository nennt, seine Identität.</target>
       </segment>
     </unit>
-    <unit id="problem.ci.pin-required-any">
+    <unit id="problem.ci.every-job-on-public-issuer">
       <notes>
         <note category="location">src/app/core/http/problem-messages-ci.ts:30</note>
+      </notes>
+      <segment>
+        <source>This issuer is public: every job of it would be every account of the CI service. Give the jobs of one group, organisation or workspace read with a mapping that pins its ID.</source>
+        <target>Dieser Aussteller ist öffentlich: Jeder Job wäre jedes Konto des CI-Dienstes. Geben Sie den Jobs einer Gruppe, Organisation oder eines Workspace Lesezugriff mit einer Zuordnung, die deren ID festlegt.</target>
+      </segment>
+    </unit>
+    <unit id="problem.ci.every-job-read-only">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:32</note>
+      </notes>
+      <segment>
+        <source>Every job of an issuer can only read. Remove the other actions, and any policy or group that grants more than read.</source>
+        <target>Jeder Job eines Ausstellers kann nur lesen. Entfernen Sie die anderen Aktionen und jede Richtlinie oder Gruppe, die mehr als Lesen gewährt.</target>
+      </segment>
+    </unit>
+    <unit id="problem.ci.every-job-tier-only">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:34</note>
+      </notes>
+      <segment>
+        <source>The condition &quot;every job&quot; belongs to the issuer&apos;s own setting for every job and to no other mapping.</source>
+        <target>Die Bedingung „jeder Job“ gehört zur Einstellung des Ausstellers für jeden Job und zu keiner anderen Zuordnung.</target>
+      </segment>
+    </unit>
+    <unit id="problem.ci.pin-required-any">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:36</note>
       </notes>
       <segment>
         <source>The issuer is public, so the condition must pin a repository or a group: add an equals or in condition on one of the issuer&apos;s pin claims.</source>
@@ -1531,7 +1558,7 @@
     </unit>
     <unit id="problem.ci.catch-all-condition">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:32</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:38</note>
       </notes>
       <segment>
         <source>This condition matches every job of the issuer. Narrow it down to a project, a namespace or a ref.</source>
@@ -1540,7 +1567,7 @@
     </unit>
     <unit id="problem.ci.unprotected-write-any">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:34</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:40</note>
       </notes>
       <segment>
         <source>A mapping that can publish, overwrite or delete must require protected refs: add the condition that the issuer&apos;s protection claim (ref_protected) is true, or allow unprotected refs in the options.</source>
@@ -1549,7 +1576,7 @@
     </unit>
     <unit id="problem.ci.unpinned-write-any">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:36</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:42</note>
       </notes>
       <segment>
         <source>A mapping that can publish, overwrite or delete must pin a repository or a group with an equals or in condition.</source>
@@ -1558,7 +1585,7 @@
     </unit>
     <unit id="problem.ci.empty-grant">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:38</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:44</note>
       </notes>
       <segment>
         <source>The mapping grants nothing. Add a policy, a group or an inline grant.</source>
@@ -1567,7 +1594,7 @@
     </unit>
     <unit id="problem.ci.template-invalid">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:40</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:46</note>
       </notes>
       <segment>
         <source>The template is not valid. Check the braces, the claim name and the filter names.</source>
@@ -1576,7 +1603,7 @@
     </unit>
     <unit id="problem.ci.template-unanchored">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:42</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:48</note>
       </notes>
       <segment>
         <source>A template in a repository pattern needs literal text next to the claim, for example a fixed suffix after it.</source>
@@ -1585,7 +1612,7 @@
     </unit>
     <unit id="problem.ci.condition-invalid">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:44</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:50</note>
       </notes>
       <segment>
         <source>The condition is not valid: an empty list, too deep (4 levels), too many conditions (64), too many values (256), or a pattern that does not compile.</source>
@@ -1594,7 +1621,7 @@
     </unit>
     <unit id="problem.ci.mapping-limit-reached">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:46</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:52</note>
       </notes>
       <segment>
         <source>This issuer has the maximum number of mappings. Delete one first.</source>
@@ -1603,7 +1630,7 @@
     </unit>
     <unit id="problem.ci.priority-taken">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:48</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:54</note>
       </notes>
       <segment>
         <source>Another mapping of this tier has this priority. Priorities are unique within a tier.</source>
@@ -1612,7 +1639,7 @@
     </unit>
     <unit id="problem.ci.unknown-policy">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:50</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:56</note>
       </notes>
       <segment>
         <source>A policy of the list does not exist.</source>
@@ -1621,7 +1648,7 @@
     </unit>
     <unit id="problem.ci.unknown-group">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:52</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:58</note>
       </notes>
       <segment>
         <source>A group of the list does not exist.</source>
@@ -1630,7 +1657,7 @@
     </unit>
     <unit id="problem.ci.groups-not-allowed-in-project">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:54</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:60</note>
       </notes>
       <segment>
         <source>A project&apos;s mapping cannot carry groups. Groups are global grants; use the project&apos;s policies or inline grants.</source>
@@ -1639,7 +1666,7 @@
     </unit>
     <unit id="problem.ci.policy-outside-project">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:56</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:62</note>
       </notes>
       <segment>
         <source>A project&apos;s mapping can carry only the project&apos;s own policies.</source>
@@ -1648,7 +1675,7 @@
     </unit>
     <unit id="problem.ci.issuer-not-available">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:58</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:64</note>
       </notes>
       <segment>
         <source>This CI system is not available to projects. An administrator of Quader makes it available; until then a project&apos;s mapping on it can be deleted, not changed.</source>
@@ -1657,7 +1684,7 @@
     </unit>
     <unit id="problem.ci.egress-denied">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:60</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:66</note>
       </notes>
       <segment>
         <source>The server may not reach this address.</source>
@@ -1666,7 +1693,7 @@
     </unit>
     <unit id="problem.ci.invalid-snippet">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:62</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:68</note>
       </notes>
       <segment>
         <source>No snippet can be made for this mapping and client.</source>
@@ -10152,9 +10179,18 @@
         <target>Gespeichert, mit Warnungen</target>
       </segment>
     </unit>
+    <unit id="ci.summary.every-job">
+      <notes>
+        <note category="location">src/app/features/ci/ci-model.ts:126</note>
+      </notes>
+      <segment>
+        <source>every job of the issuer</source>
+        <target>jeder Job des Ausstellers</target>
+      </segment>
+    </unit>
     <unit id="ci.summary.and">
       <notes>
-        <note category="location">src/app/features/ci/ci-model.ts:125</note>
+        <note category="location">src/app/features/ci/ci-model.ts:127</note>
       </notes>
       <segment>
         <source>and</source>
@@ -10163,7 +10199,7 @@
     </unit>
     <unit id="ci.summary.or">
       <notes>
-        <note category="location">src/app/features/ci/ci-model.ts:126</note>
+        <note category="location">src/app/features/ci/ci-model.ts:128</note>
       </notes>
       <segment>
         <source>or</source>
@@ -10172,7 +10208,7 @@
     </unit>
     <unit id="ci.summary.not">
       <notes>
-        <note category="location">src/app/features/ci/ci-model.ts:127</note>
+        <note category="location">src/app/features/ci/ci-model.ts:129</note>
       </notes>
       <segment>
         <source>not</source>
@@ -10181,7 +10217,7 @@
     </unit>
     <unit id="ci.summary.glob">
       <notes>
-        <note category="location">src/app/features/ci/ci-model.ts:128</note>
+        <note category="location">src/app/features/ci/ci-model.ts:130</note>
       </notes>
       <segment>
         <source>matches glob</source>
@@ -10190,7 +10226,7 @@
     </unit>
     <unit id="ci.summary.regex">
       <notes>
-        <note category="location">src/app/features/ci/ci-model.ts:129</note>
+        <note category="location">src/app/features/ci/ci-model.ts:131</note>
       </notes>
       <segment>
         <source>matches</source>
@@ -10199,7 +10235,7 @@
     </unit>
     <unit id="ci.summary.present">
       <notes>
-        <note category="location">src/app/features/ci/ci-model.ts:130</note>
+        <note category="location">src/app/features/ci/ci-model.ts:132</note>
       </notes>
       <segment>
         <source>is present</source>
@@ -10208,7 +10244,7 @@
     </unit>
     <unit id="ci.summary.absent">
       <notes>
-        <note category="location">src/app/features/ci/ci-model.ts:131</note>
+        <note category="location">src/app/features/ci/ci-model.ts:133</note>
       </notes>
       <segment>
         <source>is absent</source>
@@ -10217,7 +10253,7 @@
     </unit>
     <unit id="ci.summary.ignore-case">
       <notes>
-        <note category="location">src/app/features/ci/ci-model.ts:132</note>
+        <note category="location">src/app/features/ci/ci-model.ts:134</note>
       </notes>
       <segment>
         <source>(ignoring case)</source>
@@ -10226,7 +10262,7 @@
     </unit>
     <unit id="ci.grant.policy">
       <notes>
-        <note category="location">src/app/features/ci/ci-model.ts:137</note>
+        <note category="location">src/app/features/ci/ci-model.ts:139</note>
       </notes>
       <segment>
         <source>Policy <ph id="0" equiv="policy" disp="p"/></source>
@@ -10235,7 +10271,7 @@
     </unit>
     <unit id="ci.grant.group">
       <notes>
-        <note category="location">src/app/features/ci/ci-model.ts:138</note>
+        <note category="location">src/app/features/ci/ci-model.ts:140</note>
       </notes>
       <segment>
         <source>Group <ph id="0" equiv="group" disp="group"/></source>
@@ -10244,16 +10280,25 @@
     </unit>
     <unit id="ci.tier.system">
       <notes>
-        <note category="location">src/app/features/ci/ci-model.ts:148</note>
+        <note category="location">src/app/features/ci/ci-model.ts:150</note>
       </notes>
       <segment>
         <source>System</source>
         <target>System</target>
       </segment>
     </unit>
+    <unit id="ci.tier.every-job">
+      <notes>
+        <note category="location">src/app/features/ci/ci-model.ts:151</note>
+      </notes>
+      <segment>
+        <source>Every job</source>
+        <target>Jeder Job</target>
+      </segment>
+    </unit>
     <unit id="ci.tier.project">
       <notes>
-        <note category="location">src/app/features/ci/ci-model.ts:149</note>
+        <note category="location">src/app/features/ci/ci-model.ts:152</note>
       </notes>
       <segment>
         <source>Project <ph id="0" equiv="project" disp="tier.slice(&apos;project:&apos;.length)"/></source>
@@ -11323,6 +11368,231 @@
         <target>Alle davon</target>
       </segment>
     </unit>
+    <unit id="ci.every-job.heading">
+      <notes>
+        <note category="location">src/app/features/ci/every-job.ts:64,65</note>
+      </notes>
+      <segment>
+        <source>Every job of this issuer</source>
+        <target>Jeder Job dieses Ausstellers</target>
+      </segment>
+    </unit>
+    <unit id="ci.every-job.public">
+      <notes>
+        <note category="location">src/app/features/ci/every-job.ts:67,70</note>
+      </notes>
+      <segment>
+        <source> This issuer is public: every job of it would be every account of the CI service. Give the jobs of one group, organisation or workspace read with a mapping below that pins its ID. </source>
+        <target> Dieser Aussteller ist öffentlich: Jeder Job wäre jedes Konto des CI-Dienstes. Geben Sie den Jobs einer Gruppe, Organisation oder eines Workspace Lesezugriff mit einer Zuordnung unten, die deren ID festlegt.</target>
+      </segment>
+    </unit>
+    <unit id="ci.every-job.loading">
+      <notes>
+        <note category="location">src/app/features/ci/every-job.ts:73,74</note>
+      </notes>
+      <segment>
+        <source>Loading what every job reads.</source>
+        <target>Was jeder Job liest, wird geladen.</target>
+      </segment>
+    </unit>
+    <unit id="ci.every-job.editor-lead">
+      <notes>
+        <note category="location">src/app/features/ci/every-job.ts:76,78</note>
+      </notes>
+      <segment>
+        <source>Every valid job of this issuer receives a token that reads these repositories and what these policies grant.</source>
+        <target>Jeder gültige Job dieses Ausstellers erhält ein Token, das diese Repositories liest und was diese Richtlinien gewähren.</target>
+      </segment>
+    </unit>
+    <unit id="ci.every-job.repositories">
+      <notes>
+        <note category="location">src/app/features/ci/every-job.ts:82,84</note>
+      </notes>
+      <segment>
+        <source>Repositories</source>
+        <target>Repositories</target>
+      </segment>
+    </unit>
+    <unit id="ci.every-job.repositories-hint">
+      <notes>
+        <note category="location">src/app/features/ci/every-job.ts:86,87</note>
+      </notes>
+      <segment>
+        <source>One repository or pattern per line, for example upstream/*.</source>
+        <target>Ein Repository oder Muster pro Zeile, zum Beispiel upstream/*.</target>
+      </segment>
+    </unit>
+    <unit id="ci.every-job.policies">
+      <notes>
+        <note category="location">src/app/features/ci/every-job.ts:91,92</note>
+      </notes>
+      <segment>
+        <source>Policies</source>
+        <target>Richtlinien</target>
+      </segment>
+    </unit>
+    <unit id="ci.every-job.policies-add">
+      <notes>
+        <note category="location">src/app/features/ci/every-job.ts:93,94</note>
+      </notes>
+      <segment>
+        <source>Add a policy</source>
+        <target>Richtlinie hinzufügen</target>
+      </segment>
+    </unit>
+    <unit id="ci.every-job.read-only">
+      <notes>
+        <note category="location">src/app/features/ci/every-job.ts:100,101</note>
+      </notes>
+      <segment>
+        <source>Every job only reads: it is never granted to publish, overwrite or delete.</source>
+        <target>Jeder Job liest nur: Veröffentlichen, Überschreiben oder Löschen wird ihm nie gewährt.</target>
+      </segment>
+    </unit>
+    <unit id="ci.every-job.save">
+      <notes>
+        <note category="location">src/app/features/ci/every-job.ts:105,106</note>
+      </notes>
+      <segment>
+        <source>Save</source>
+        <target>Speichern</target>
+      </segment>
+    </unit>
+    <unit id="ci.every-job.cancel">
+      <notes>
+        <note category="location">src/app/features/ci/every-job.ts:106,108</note>
+      </notes>
+      <segment>
+        <source>Cancel</source>
+        <target>Abbrechen</target>
+      </segment>
+    </unit>
+    <unit id="ci.every-job.on">
+      <notes>
+        <note category="location">src/app/features/ci/every-job.ts:112,113</note>
+      </notes>
+      <segment>
+        <source>Every valid job of this issuer receives a token that reads:</source>
+        <target>Jeder gültige Job dieses Ausstellers erhält ein Token, das liest:</target>
+      </segment>
+    </unit>
+    <unit id="ci.every-job.disabled">
+      <notes>
+        <note category="location">src/app/features/ci/every-job.ts:114,116</note>
+      </notes>
+      <segment>
+        <source>Disabled</source>
+        <target>Deaktiviert</target>
+      </segment>
+    </unit>
+    <unit id="ci.every-job.internal">
+      <notes>
+        <note category="location">src/app/features/ci/every-job.ts:123,126</note>
+      </notes>
+      <segment>
+        <source> Like every CI token, it also reads every repository whose visibility is internal, and a job of a project created later reads the same. </source>
+        <target> Wie jedes CI-Token liest es auch jedes Repository mit der Sichtbarkeit intern, und ein Job eines später angelegten Projekts liest dasselbe.</target>
+      </segment>
+    </unit>
+    <unit id="ci.every-job.edit">
+      <notes>
+        <note category="location">src/app/features/ci/every-job.ts:130,131</note>
+      </notes>
+      <segment>
+        <source>Edit</source>
+        <target>Bearbeiten</target>
+      </segment>
+    </unit>
+    <unit id="ci.every-job.stop">
+      <notes>
+        <note category="location">src/app/features/ci/every-job.ts:131,133</note>
+      </notes>
+      <segment>
+        <source>Stop</source>
+        <target>Beenden</target>
+      </segment>
+    </unit>
+    <unit id="ci.every-job.off">
+      <notes>
+        <note category="location">src/app/features/ci/every-job.ts:135,136</note>
+      </notes>
+      <segment>
+        <source>Only jobs that a mapping matches receive a token.</source>
+        <target>Nur Jobs, auf die eine Zuordnung passt, erhalten ein Token.</target>
+      </segment>
+    </unit>
+    <unit id="ci.every-job.start">
+      <notes>
+        <note category="location">src/app/features/ci/every-job.ts:136,137</note>
+      </notes>
+      <segment>
+        <source>Let every job read</source>
+        <target>Jeden Job lesen lassen</target>
+      </segment>
+    </unit>
+    <unit id="ci.every-job.policies-loading">
+      <notes>
+        <note category="location">src/app/features/ci/every-job.ts:183</note>
+      </notes>
+      <segment>
+        <source>Loading policies…</source>
+        <target>Richtlinien werden geladen …</target>
+      </segment>
+    </unit>
+    <unit id="ci.every-job.created">
+      <notes>
+        <note category="location">src/app/features/ci/every-job.ts:252</note>
+      </notes>
+      <segment>
+        <source>Every job of the issuer reads now.</source>
+        <target>Jeder Job des Ausstellers liest jetzt.</target>
+      </segment>
+    </unit>
+    <unit id="ci.every-job.saved">
+      <notes>
+        <note category="location">src/app/features/ci/every-job.ts:253</note>
+      </notes>
+      <segment>
+        <source>What every job reads is saved.</source>
+        <target>Was jeder Job liest, ist gespeichert.</target>
+      </segment>
+    </unit>
+    <unit id="ci.every-job.stop-title">
+      <notes>
+        <note category="location">src/app/features/ci/every-job.ts:265</note>
+      </notes>
+      <segment>
+        <source>Stop letting every job of <ph id="0" equiv="name" disp="name"/> read?</source>
+        <target>Jeden Job von <ph id="0" equiv="name" disp="name"/> nicht mehr lesen lassen?</target>
+      </segment>
+    </unit>
+    <unit id="ci.every-job.stop-text">
+      <notes>
+        <note category="location">src/app/features/ci/every-job.ts:267</note>
+      </notes>
+      <segment>
+        <source>The tokens already issued lose what it gave them at once. From then on only jobs that a mapping matches receive a token.</source>
+        <target>Die bereits ausgestellten Token verlieren sofort, was sie dadurch erhalten haben. Danach erhalten nur Jobs ein Token, auf die eine Zuordnung passt.</target>
+      </segment>
+    </unit>
+    <unit id="ci.every-job.stop-confirm">
+      <notes>
+        <note category="location">src/app/features/ci/every-job.ts:269</note>
+      </notes>
+      <segment>
+        <source>Stop</source>
+        <target>Beenden</target>
+      </segment>
+    </unit>
+    <unit id="ci.every-job.stopped">
+      <notes>
+        <note category="location">src/app/features/ci/every-job.ts:278</note>
+      </notes>
+      <segment>
+        <source>Only jobs that a mapping matches receive a token now.</source>
+        <target>Nur Jobs, auf die eine Zuordnung passt, erhalten jetzt ein Token.</target>
+      </segment>
+    </unit>
     <unit id="ci.issuance.group-deleted">
       <notes>
         <note category="location">src/app/features/ci/issuance-list.ts:27</note>
@@ -11927,7 +12197,7 @@
     </unit>
     <unit id="ci.issuer.heading">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:38,39</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:39,40</note>
       </notes>
       <segment>
         <source>CI issuer</source>
@@ -11936,7 +12206,7 @@
     </unit>
     <unit id="ci.issuer.test">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:39,40</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:40,41</note>
       </notes>
       <segment>
         <source>Test with claims</source>
@@ -11945,7 +12215,7 @@
     </unit>
     <unit id="ci.issuer.tab.settings">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:48</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:49</note>
       </notes>
       <segment>
         <source>Settings</source>
@@ -11954,7 +12224,7 @@
     </unit>
     <unit id="ci.issuer.advanced">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:55,56</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:56,57</note>
       </notes>
       <segment>
         <source>Advanced</source>
@@ -11963,7 +12233,7 @@
     </unit>
     <unit id="ci.issuer.advanced-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:57,59</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:58,60</note>
       </notes>
       <segment>
         <source>Delete this issuer.</source>
@@ -11972,7 +12242,7 @@
     </unit>
     <unit id="ci.issuer.delete-note">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:59,60</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:60,61</note>
       </notes>
       <segment>
         <source>Deleting the issuer revokes the tokens issued through it and deletes its mappings.</source>
@@ -11981,7 +12251,7 @@
     </unit>
     <unit id="ci.issuer.delete">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:69,70</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:70,71</note>
       </notes>
       <segment>
         <source>Delete issuer</source>
@@ -11990,7 +12260,7 @@
     </unit>
     <unit id="ci.issuer.tab.keys">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:75</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:76</note>
       </notes>
       <segment>
         <source>Keys</source>
@@ -11999,7 +12269,7 @@
     </unit>
     <unit id="ci.issuer.keys">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:78,79</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:79,80</note>
       </notes>
       <segment>
         <source>Signing keys</source>
@@ -12008,7 +12278,7 @@
     </unit>
     <unit id="ci.issuer.tab.mappings">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:83</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:84</note>
       </notes>
       <segment>
         <source>Mappings</source>
@@ -12017,7 +12287,7 @@
     </unit>
     <unit id="ci.issuer.mappings">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:86,87</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:89,90</note>
       </notes>
       <segment>
         <source>Mappings</source>
@@ -12026,7 +12296,7 @@
     </unit>
     <unit id="ci.issuer.tab.issuances">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:91</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:94</note>
       </notes>
       <segment>
         <source>Issuances</source>
@@ -12035,7 +12305,7 @@
     </unit>
     <unit id="ci.issuer.issuances">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:94,95</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:97,98</note>
       </notes>
       <segment>
         <source>Issued tokens</source>
@@ -12044,7 +12314,7 @@
     </unit>
     <unit id="ci.issuer.loading">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:101,104</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:104,107</note>
       </notes>
       <segment>
         <source>Loading the issuer.</source>
@@ -12053,7 +12323,7 @@
     </unit>
     <unit id="ci.issuer.delete.helm">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:140</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:143</note>
       </notes>
       <segment>
         <source>Declared in config.ci.issuers of the Helm configuration: remove it there first, then delete it here.</source>
@@ -12062,7 +12332,7 @@
     </unit>
     <unit id="ci.issuer.delete-title">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:181</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:184</note>
       </notes>
       <segment>
         <source>Delete issuer <ph id="0" equiv="name" disp="i.name"/>?</source>
@@ -12071,7 +12341,7 @@
     </unit>
     <unit id="ci.issuer.delete-text">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:183</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:186</note>
       </notes>
       <segment>
         <source>The tokens issued through this issuer are revoked at once and no job of the instance can exchange a token any more.</source>
@@ -12080,7 +12350,7 @@
     </unit>
     <unit id="ci.issuer.delete-mappings-one">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:185</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:188</note>
       </notes>
       <segment>
         <source>Its mapping and its principal are deleted with it.</source>
@@ -12089,7 +12359,7 @@
     </unit>
     <unit id="ci.issuer.delete-mappings">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:187</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:190</note>
       </notes>
       <segment>
         <source>Its <ph id="0" equiv="count" disp="count"/> mappings and their principals are deleted with it.</source>
@@ -12098,7 +12368,7 @@
     </unit>
     <unit id="ci.issuer.delete-confirm">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:190</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:193</note>
       </notes>
       <segment>
         <source>Delete issuer</source>
@@ -12107,7 +12377,7 @@
     </unit>
     <unit id="ci.issuer.deleted">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:197</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:200</note>
       </notes>
       <segment>
         <source>CI issuer deleted.</source>
@@ -13955,18 +14225,9 @@
         <target>Die Zuordnungen werden geladen.</target>
       </segment>
     </unit>
-    <unit id="ci.mappings.empty">
-      <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:66,68</note>
-      </notes>
-      <segment>
-        <source>No mapping yet. Without a mapping no job receives a token.</source>
-        <target>Noch keine Zuordnung. Ohne Zuordnung erhält kein Job ein Token.</target>
-      </segment>
-    </unit>
     <unit id="ci.mappings.disabled">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:74,75</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:73,74</note>
       </notes>
       <segment>
         <source>Disabled</source>
@@ -13975,8 +14236,8 @@
     </unit>
     <unit id="ci.mappings.suspended">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:78,79</note>
-        <note category="location">src/app/features/ci/mapping-list.ts:161</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:77,78</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:166</note>
       </notes>
       <segment>
         <source>Suspended</source>
@@ -13985,7 +14246,7 @@
     </unit>
     <unit id="ci.mappings.edit">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:109</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:108</note>
       </notes>
       <segment>
         <source>Edit</source>
@@ -13994,8 +14255,8 @@
     </unit>
     <unit id="ci.mappings.test">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:111,112</note>
-        <note category="location">src/app/features/ci/mapping-list.ts:117,118</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:110,111</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:116,117</note>
       </notes>
       <segment>
         <source>Test</source>
@@ -14004,16 +14265,34 @@
     </unit>
     <unit id="ci.mappings.delete">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:112,113</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:111,112</note>
       </notes>
       <segment>
         <source>Delete</source>
         <target>Löschen</target>
       </segment>
     </unit>
+    <unit id="ci.mappings.empty">
+      <notes>
+        <note category="location">src/app/features/ci/mapping-list.ts:153</note>
+      </notes>
+      <segment>
+        <source>No mapping yet. Without a mapping no job receives a token.</source>
+        <target>Noch keine Zuordnung. Ohne Zuordnung erhält kein Job ein Token.</target>
+      </segment>
+    </unit>
+    <unit id="ci.mappings.empty-issuer">
+      <notes>
+        <note category="location">src/app/features/ci/mapping-list.ts:154</note>
+      </notes>
+      <segment>
+        <source>No mapping yet. Without one, a job receives a token only where every job of this issuer reads (above).</source>
+        <target>Noch keine Zuordnung. Ohne Zuordnung erhält ein Job nur dort ein Token, wo jeder Job dieses Ausstellers liest (oben).</target>
+      </segment>
+    </unit>
     <unit id="ci.mappings.caption">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:160</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:165</note>
       </notes>
       <segment>
         <source>Mappings in evaluation order</source>
@@ -14022,7 +14301,7 @@
     </unit>
     <unit id="ci.mappings.suspended-help">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:162</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:167</note>
       </notes>
       <segment>
         <source>The issuer is not available to projects. The mapping is kept but gives no job anything until an administrator makes the issuer available again.</source>
@@ -14031,7 +14310,7 @@
     </unit>
     <unit id="ci.mappings.col.order">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:164</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:169</note>
       </notes>
       <segment>
         <source>Order</source>
@@ -14040,7 +14319,7 @@
     </unit>
     <unit id="ci.mappings.col.name">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:165</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:170</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -14049,7 +14328,7 @@
     </unit>
     <unit id="ci.mappings.col.issuer">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:167</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:172</note>
       </notes>
       <segment>
         <source>Issuer</source>
@@ -14058,7 +14337,7 @@
     </unit>
     <unit id="ci.mappings.col.tier">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:168</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:173</note>
       </notes>
       <segment>
         <source>Tier</source>
@@ -14067,7 +14346,7 @@
     </unit>
     <unit id="ci.mappings.col.tier-help">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:168</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:173</note>
       </notes>
       <segment>
         <source>The system tier is the administrators&apos;. A project&apos;s administrators manage the tier of their project. The tiers are evaluated separately and their matches combined.</source>
@@ -14076,7 +14355,7 @@
     </unit>
     <unit id="ci.mappings.col.priority">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:169</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:174</note>
       </notes>
       <segment>
         <source>Priority</source>
@@ -14085,7 +14364,7 @@
     </unit>
     <unit id="ci.mappings.col.condition">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:170</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:175</note>
       </notes>
       <segment>
         <source>Condition</source>
@@ -14094,7 +14373,7 @@
     </unit>
     <unit id="ci.mappings.col.grants">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:171</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:176</note>
       </notes>
       <segment>
         <source>Grants</source>
@@ -14103,7 +14382,7 @@
     </unit>
     <unit id="ci.mappings.col.ttl">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:172</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:177</note>
       </notes>
       <segment>
         <source>Maximum lifetime</source>
@@ -14112,7 +14391,7 @@
     </unit>
     <unit id="ci.mappings.col.actions">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:173</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:178</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -14121,7 +14400,7 @@
     </unit>
     <unit id="ci.mappings.actions-of">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:185</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:190</note>
       </notes>
       <segment>
         <source>Actions for <ph id="0" equiv="name" disp="m.name"/></source>
@@ -14130,7 +14409,7 @@
     </unit>
     <unit id="ci.mappings.delete-title">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:235</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:241</note>
       </notes>
       <segment>
         <source>Delete mapping <ph id="0" equiv="name" disp="m.name"/>?</source>
@@ -14139,7 +14418,7 @@
     </unit>
     <unit id="ci.mappings.delete-text">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:237</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:243</note>
       </notes>
       <segment>
         <source>The tokens issued through this mapping are revoked at once, and its principal is deleted with the grants that policies gave it. A mapping created later under the same name inherits nothing.</source>
@@ -14148,7 +14427,7 @@
     </unit>
     <unit id="ci.mappings.delete-confirm">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:239</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:245</note>
       </notes>
       <segment>
         <source>Delete mapping</source>
@@ -14157,7 +14436,7 @@
     </unit>
     <unit id="ci.mappings.deleted">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:245</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:251</note>
       </notes>
       <segment>
         <source>Mapping deleted.</source>

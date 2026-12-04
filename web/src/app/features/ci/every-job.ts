@@ -1,0 +1,285 @@
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { PolicyApi } from '../../api/authz-api';
+import { CiApi, CiIssuer, CiMapping, CiMappingInput } from '../../api/ci-api';
+import { collectAll } from '../../api/pagination';
+import { ApiError } from '../../api/problem';
+import { Notifier } from '../../core/notifier';
+import { SessionStore } from '../../core/session-store';
+import { TextField } from '../../shared/access/fields';
+import { Needs } from '../../shared/access/needs';
+import { Confirm } from '../../shared/confirm-dialog';
+import { ErrorNotice } from '../../shared/error-notice';
+import { fieldErrorAt } from '../../shared/field-errors';
+import { asApiError } from '../../shared/paged-resource';
+import { Busy } from '../../shared/ui/busy';
+import { Loading } from '../../shared/ui/loading';
+import { summarizeGrants } from './ci-model';
+import { NamePicker } from './name-picker';
+
+/** The repositories a first every-job mapping reads: the project of the upstream repositories (R-CI-039, the owner's words). */
+export const EVERY_JOB_DEFAULT_REPOSITORIES = 'upstream/*';
+
+/**
+ * The body of the every-job mapping (R-CI-039) from the plain form: the repositories it reads, as the first inline grant over every
+ * package (or the paths that grant already names), and the policies. What the API set beyond the form (its groups, further inline
+ * grants, the description, the lifetime, the options) is kept as stored, so a save from the screen changes only what it shows.
+ */
+export function everyJobInput(current: CiMapping | null, repositories: readonly string[], policies: readonly string[]): CiMappingInput {
+  const stored = current?.grants.inline ?? [];
+  const first = stored[0];
+  const target = first?.paths ? { paths: first.paths } : { packages: first?.packages ?? { include: ['**'] } };
+  const inline = repositories.length > 0 ? [{ repositories: [...repositories], ...target, actions: ['read' as const] }, ...stored.slice(1)] : stored.slice(1);
+  return {
+    name: 'every-job',
+    priority: current?.priority ?? 1,
+    enabled: current?.enabled ?? true,
+    description: current?.description ?? '',
+    maxTtlSeconds: current?.maxTtlSeconds ?? null,
+    match: { everyJob: true },
+    grants: { policies: [...policies], groups: [...(current?.grants.groups ?? [])], inline },
+    ...(current ? { options: current.options } : {}),
+  };
+}
+
+/** The lines of a textarea: one repository or pattern per line, blank lines dropped. */
+function lines(text: string): string[] {
+  return text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l !== '');
+}
+
+/**
+ * What every job of an issuer reads (R-UI-035, R-CI-039): the owner's "jeder valide Gitlab-Job auf Instanz XY berechtigt ist unsere
+ * Upstream Repos zu lesen, ohne dann jedem Repo dieses Recht erneut einzuräumen". One state above the issuer's mappings: off, "only
+ * jobs that a mapping matches"; on, the repositories and policies every job reads and the sentence that a CI token reads every
+ * internal repository too. Offered only on an issuer that is not public; on a public one it says why and points to the mappings below,
+ * where one pins one group. The editor asks for repositories and policies only: every job reads, nothing more, and needs no condition.
+ */
+@Component({
+  selector: 'quader-ci-every-job',
+  imports: [Busy, Loading, ErrorNotice, Needs, NamePicker, TextField],
+  template: `
+    <section class="every-job" aria-labelledby="ci-every-job">
+      <h2 id="ci-every-job" i18n="@@ci.every-job.heading">Every job of this issuer</h2>
+      @if (issuer().publicIssuer) {
+        <p class="muted" data-testid="every-job-public" i18n="@@ci.every-job.public">
+          This issuer is public: every job of it would be every account of the CI service. Give the jobs of one group, organisation or
+          workspace read with a mapping below that pins its ID.
+        </p>
+      } @else if (loadError(); as e) {
+        <quader-error-notice [error]="e" (retry)="load()" />
+      } @else if (!loaded()) {
+        <quader-loading i18n="@@ci.every-job.loading">Loading what every job reads.</quader-loading>
+      } @else if (editing()) {
+        <form class="editor" (submit)="$event.preventDefault(); save()" novalidate>
+          <p class="muted" i18n="@@ci.every-job.editor-lead">Every valid job of this issuer receives a token that reads these repositories and what these policies grant.</p>
+          <quader-text-field
+            width="full"
+            type="textarea"
+            name="every-job-repositories"
+            i18n-label="@@ci.every-job.repositories"
+            label="Repositories"
+            [value]="repositories()"
+            (valueChange)="repositories.set($event)"
+            i18n-hint="@@ci.every-job.repositories-hint"
+            hint="One repository or pattern per line, for example upstream/*."
+            [error]="fieldError('/grants/inline/0/repositories') ?? fieldError('/grants/inline')"
+          />
+          <quader-ci-name-picker
+            i18n-label="@@ci.every-job.policies"
+            label="Policies"
+            i18n-addLabel="@@ci.every-job.policies-add"
+            addLabel="Add a policy"
+            [options]="policyOptions()"
+            [loading]="policiesLoading() ? loadingPolicies : null"
+            [value]="policies()"
+            (valueChange)="policies.set($event)"
+            [error]="fieldError('/grants/policies') ?? fieldError('/grants')"
+          />
+          <p class="muted" i18n="@@ci.every-job.read-only">Every job only reads: it is never granted to publish, overwrite or delete.</p>
+          @if (saveError(); as e) {
+            <quader-error-notice [error]="e" />
+          }
+          <div class="row-actions">
+            <button class="btn btn-confirm" type="submit" [disabled]="busy()" [quaderBusy]="busy()" i18n="@@ci.every-job.save">Save</button>
+            <button class="btn btn-default" type="button" [disabled]="busy()" (click)="cancel()" i18n="@@ci.every-job.cancel">Cancel</button>
+          </div>
+        </form>
+      } @else if (current(); as m) {
+        <p data-testid="every-job-on">
+          <span class="material-icons inline" aria-hidden="true">groups</span>
+          <ng-container i18n="@@ci.every-job.on">Every valid job of this issuer receives a token that reads:</ng-container>
+          @if (!m.enabled) {
+            <span class="badge"><span class="material-icons" aria-hidden="true">block</span><ng-container i18n="@@ci.every-job.disabled">Disabled</ng-container></span>
+          }
+        </p>
+        <ul class="grants" translate="no">
+          @for (line of grantLines(); track $index) {
+            <li>{{ line }}</li>
+          }
+        </ul>
+        <p class="muted" i18n="@@ci.every-job.internal">
+          Like every CI token, it also reads every repository whose visibility is internal, and a job of a project created later reads
+          the same.
+        </p>
+        @if (actionError(); as e) {
+          <quader-error-notice [error]="e" />
+        }
+        <div class="row-actions">
+          <button class="btn btn-default" type="button" [disabled]="!writable()" aria-describedby="needs-ci-every-job" (click)="edit()" i18n="@@ci.every-job.edit">Edit</button>
+          <button class="btn btn-danger" type="button" [disabled]="!writable() || busy()" [quaderBusy]="busy()" aria-describedby="needs-ci-every-job" (click)="remove()" i18n="@@ci.every-job.stop">Stop</button>
+        </div>
+        <quader-needs id="needs-ci-every-job" capability="ci:write" />
+      } @else {
+        <p class="muted" data-testid="every-job-off" i18n="@@ci.every-job.off">Only jobs that a mapping matches receive a token.</p>
+        <button class="btn btn-default" type="button" [disabled]="!writable()" aria-describedby="needs-ci-every-job" (click)="edit()" i18n="@@ci.every-job.start">Let every job read</button>
+        <quader-needs id="needs-ci-every-job" capability="ci:write" />
+      }
+    </section>
+  `,
+  styleUrl: '../../shared/access/access.scss',
+  styles: `
+    .every-job {
+      margin-block-end: var(--quader-space-5);
+    }
+    .editor {
+      max-inline-size: var(--quader-settings-measure);
+    }
+    .grants {
+      margin-block: 0 var(--quader-space-2);
+      padding-inline-start: var(--quader-space-4);
+      overflow-wrap: anywhere;
+    }
+    .row-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--quader-space-2);
+    }
+  `,
+})
+export class EveryJob {
+  /** The issuer; its `publicIssuer` decides whether every job may read at all. */
+  readonly issuer = input.required<CiIssuer>();
+
+  private readonly api = inject(CiApi);
+  private readonly policiesApi = inject(PolicyApi);
+  private readonly confirmer = inject(Confirm);
+  private readonly notifier = inject(Notifier);
+  private readonly session = inject(SessionStore);
+
+  protected readonly current = signal<CiMapping | null>(null);
+  private readonly etag = signal<string | null>(null);
+  protected readonly loaded = signal(false);
+  protected readonly loadError = signal<ApiError | null>(null);
+  protected readonly saveError = signal<ApiError | null>(null);
+  protected readonly actionError = signal<ApiError | null>(null);
+  protected readonly busy = signal(false);
+  protected readonly editing = signal(false);
+  protected readonly repositories = signal('');
+  protected readonly policies = signal<readonly string[]>([]);
+  protected readonly policyOptions = signal<readonly string[] | null>(null);
+  protected readonly policiesLoading = signal(false);
+  protected readonly loadingPolicies = $localize`:@@ci.every-job.policies-loading:Loading policies…`;
+
+  protected readonly writable = computed(() => this.session.has('ci:write'));
+  protected readonly grantLines = computed(() => summarizeGrants(this.current()?.grants ?? {}));
+
+  constructor() {
+    effect(() => {
+      const i = this.issuer();
+      untracked(() => {
+        if (!i.publicIssuer) void this.load();
+      });
+    });
+  }
+
+  protected fieldError(pointer: string): string | null {
+    return fieldErrorAt(this.saveError(), pointer);
+  }
+
+  protected async load(): Promise<void> {
+    try {
+      const found = await this.api.getEveryJob(this.issuer().name);
+      this.current.set(found?.value ?? null);
+      this.etag.set(found?.etag ?? null);
+      this.loadError.set(null);
+      this.loaded.set(true);
+    } catch (e) {
+      this.loadError.set(asApiError(e));
+    }
+  }
+
+  protected edit(): void {
+    const m = this.current();
+    this.repositories.set(m ? (m.grants.inline?.[0]?.repositories ?? []).join('\n') : EVERY_JOB_DEFAULT_REPOSITORIES);
+    this.policies.set(m?.grants.policies ?? []);
+    this.saveError.set(null);
+    this.actionError.set(null);
+    this.editing.set(true);
+    void this.loadPolicies();
+  }
+
+  protected cancel(): void {
+    this.editing.set(false);
+    this.saveError.set(null);
+  }
+
+  private async loadPolicies(): Promise<void> {
+    if (this.policyOptions() !== null) return;
+    this.policiesLoading.set(true);
+    try {
+      this.policyOptions.set((await collectAll(this.policiesApi.list({ sort: 'name' }))).map((p) => p.name));
+    } catch {
+      // Without the list the picker takes typed names; the save names an unknown one (unknown_policy).
+      this.policyOptions.set(null);
+    } finally {
+      this.policiesLoading.set(false);
+    }
+  }
+
+  protected async save(): Promise<void> {
+    const created = this.current() === null;
+    this.busy.set(true);
+    try {
+      const saved = await this.api.putEveryJob(this.issuer().name, everyJobInput(this.current(), lines(this.repositories()), this.policies()), this.etag());
+      this.current.set(saved.value);
+      this.etag.set(saved.etag);
+      this.editing.set(false);
+      this.saveError.set(null);
+      this.notifier.status(
+        created
+          ? $localize`:@@ci.every-job.created:Every job of the issuer reads now.`
+          : $localize`:@@ci.every-job.saved:What every job reads is saved.`,
+      );
+    } catch (e) {
+      this.saveError.set(asApiError(e));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async remove(): Promise<void> {
+    const name = this.issuer().name;
+    const answer = await this.confirmer.ask({
+      title: $localize`:@@ci.every-job.stop-title:Stop letting every job of ${name}:name: read?`,
+      lines: [
+        $localize`:@@ci.every-job.stop-text:The tokens already issued lose what it gave them at once. From then on only jobs that a mapping matches receive a token.`,
+      ],
+      confirmLabel: $localize`:@@ci.every-job.stop-confirm:Stop`,
+    });
+    if (answer === null) return;
+    this.busy.set(true);
+    try {
+      await this.api.deleteEveryJob(name, this.etag() ?? '');
+      this.current.set(null);
+      this.etag.set(null);
+      this.actionError.set(null);
+      this.notifier.status($localize`:@@ci.every-job.stopped:Only jobs that a mapping matches receive a token now.`);
+    } catch (e) {
+      this.actionError.set(asApiError(e));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+}

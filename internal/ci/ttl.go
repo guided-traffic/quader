@@ -85,16 +85,25 @@ type Lifetime struct {
 // administrators' mapping, so no project's mapping decides the token of a job the system tier gives grants to;
 // otherwise the project contribution whose own bound is the longest (none is longest; a tie goes to the first in
 // evaluation order), so the token never outlives its owner's contribution. When the owner's contribution ends while
-// another is live, ownership passes by the same rule over the remaining windows (endContribution, Q-CI-70).
+// another is live, ownership passes by the same rule over the remaining windows (endContribution, Q-CI-70). The
+// every-job mapping is the administrators' too (R-CI-039): it owns the token where the system tier gives nothing, so
+// no project's mapping decides the token of a job that every-job mapping reads for either.
 func tokenOwner(cs []Contribution) int {
-	owner := -1
+	owner, everyJob := -1, -1
 	for i, c := range cs {
-		if c.Mapping.Tier == TierSystem {
+		switch c.Mapping.Tier {
+		case TierSystem:
 			return i
+		case TierEveryJob:
+			everyJob = i
+			continue
 		}
 		if owner < 0 || longer(c.Mapping.MaxTTLSeconds, cs[owner].Mapping.MaxTTLSeconds) {
 			owner = i
 		}
+	}
+	if everyJob >= 0 {
+		return everyJob
 	}
 	return max(owner, 0)
 }

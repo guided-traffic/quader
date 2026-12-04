@@ -1,5 +1,6 @@
 import { Injectable, forwardRef, inject } from '@angular/core';
 import { ApiClient } from './client';
+import { ApiError } from './problem';
 import { PageFetcher } from './pagination';
 import { cleanQuery, seg } from './query';
 import { Versioned } from './repositories-api';
@@ -83,6 +84,11 @@ export abstract class CiApi {
     project: string | null,
   ): Promise<Versioned<CiMapping>>;
   abstract deleteMapping(issuer: string, name: string, project: string | null): Promise<void>;
+  /** The issuer's every-job mapping (R-CI-039): what every job of the issuer reads; null when it has none. */
+  abstract getEveryJob(issuer: string): Promise<Versioned<CiMapping> | null>;
+  /** Creates it without an `ETag` (none exists) and replaces it with the loaded one (Q-API-354). */
+  abstract putEveryJob(issuer: string, input: CiMappingInput, etag: string | null): Promise<Versioned<CiMapping>>;
+  abstract deleteEveryJob(issuer: string, etag: string): Promise<void>;
   abstract evaluate(issuer: string, request: CiEvaluateRequest, project: string | null): Promise<CiEvaluateResult>;
   /**
    * The text of the snippet of `mapping` (R-UI-035): the system route for the system tier, the project's
@@ -188,6 +194,24 @@ export class HttpCiApi extends CiApi {
     await this.client.delete(mappingUrl(issuer, name, project));
   }
 
+  override async getEveryJob(issuer: string): Promise<Versioned<CiMapping> | null> {
+    try {
+      return versioned(await this.client.getJson<CiMapping>(everyJobUrl(issuer)));
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return null;
+      throw e;
+    }
+  }
+
+  override async putEveryJob(issuer: string, input: CiMappingInput, etag: string | null): Promise<Versioned<CiMapping>> {
+    const url = everyJobUrl(issuer);
+    return versioned(etag ? await this.client.put<CiMapping>(url, input, etag) : await this.client.putJson<CiMapping>(url, input));
+  }
+
+  override async deleteEveryJob(issuer: string, etag: string): Promise<void> {
+    await this.client.delete(everyJobUrl(issuer), { etag });
+  }
+
   override async evaluate(issuer: string, request: CiEvaluateRequest, project: string | null): Promise<CiEvaluateResult> {
     const url = project
       ? `/api/v1/projects/${seg(project)}/ci/issuers/${seg(issuer)}/evaluate`
@@ -216,6 +240,10 @@ export class HttpCiApi extends CiApi {
   override async revokeIssuances(request: CiRevokeRequest): Promise<number> {
     return (await this.client.post<{ revoked: number }>('/api/v1/ci/issuances/revoke', request)).body.revoked;
   }
+}
+
+function everyJobUrl(issuer: string): string {
+  return `/api/v1/ci/issuers/${seg(issuer)}/every-job`;
 }
 
 function mappingUrl(issuer: string, name: string, project: string | null): string {

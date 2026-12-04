@@ -67,6 +67,10 @@ type evaluator struct {
 
 func (e *evaluator) eval(n Node, ptr string) verdict {
 	switch {
+	case n.IsEveryJob():
+		return verdict{value: true, pointer: ptr}
+	case n.EveryJob:
+		return verdict{pointer: ptr, detail: "the node everyJob has another member beside it"}
 	case n.combinators() > 1 || (n.combinators() == 1 && n.IsLeaf()):
 		return verdict{pointer: ptr, detail: "the node is both a combinator and a leaf"}
 	case n.IsLeaf():

@@ -11763,10 +11763,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CI
 
-69 questions on [spec/ci-federation.md](spec/ci-federation.md).
+73 questions on [spec/ci-federation.md](spec/ci-federation.md).
 
 <details>
-<summary>Q-CI: 69 questions</summary>
+<summary>Q-CI: 73 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11839,6 +11839,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CI-86](spec/ci-federation.md#q-ci-86--a-write-where-the-token-names-no-repository-or-branch-pins-the-identity) | A write where the token names no repository or branch pins the identity | Decided by the owner on 2026-12-04 | (b), the owner's decision: the note says that the CI system names no repository or branch and every pipeline that may use that identity can write; the gap gets an H-entry. | [ADR-330](#adr-330--every-ci-system-signs-in-with-its-jobs-id-token-and-a-profile-per-system-names-its-claims) |
 | [Q-CI-87](spec/ci-federation.md#q-ci-87--every-valid-job-of-a-private-issuer-may-read-a-set-of-repositories-named-once) | Every valid job of a private issuer may read a set of repositories named once | Decided by the development agent under the owner's words of 2026-12-04 | (a) A tier `every-job` with one mapping per issuer, condition `{"everyJob": true}`, `read` only, on an issuer that is not public | [ADR-330](#adr-330--every-ci-system-signs-in-with-its-jobs-id-token-and-a-profile-per-system-names-its-claims) |
 | [Q-CI-88](spec/ci-federation.md#q-ci-88--a-profiles-token-is-recorded-where-it-can-be-reached-else-documented-and-marked-so) | A profile's token is recorded where it can be reached, else documented and marked so | Decided by the development agent | (b) Record what can be reached, take the rest from the providers' documentation, each fixture naming its source (`recorded <date> on <system>` or `documented <url>`) | — |
+| [Q-CI-89](spec/ci-federation.md#q-ci-89--the-every-job-mapping-is-written-by-one-put-and-its-refusals-reuse-the-mapping-rules) | The every-job mapping is written by one PUT, and its refusals reuse the mapping rules | Decided by the development agent | (a) `PUT` creates without `If-Match` and replaces with it (Q-API-354, as a project's first maximum of R-LIM-033); the issuer switch answers 409 `mappings_unpinned` and a widening policy write 409 `mappings_widened`, both naming `every-job`; `options.allow_unprotected_refs` answers `every_job_read_only` | — |
+| [Q-CI-90](spec/ci-federation.md#q-ci-90--the-every-job-mapping-owns-a-token-before-a-projects-mapping) | The every-job mapping owns a token before a project's mapping | Decided by the development agent | (a) System tier, then every-job, then the longest project contribution | — |
+| [Q-CI-91](spec/ci-federation.md#q-ci-91--the-screen-edits-what-every-job-reads-and-keeps-what-only-the-api-set) | The screen edits what every job reads, and keeps what only the API set | Decided by the development agent | (a) The section asks for repositories (one per line, `upstream/*` filled in for the first one) and policies; it writes the repositories as the first inline grant over every package (`**`), and keeps the groups, further inline grants, the paths of the first, the lifetime and the options as stored | — |
+| [Q-CI-92](spec/ci-federation.md#q-ci-92--withdrawing-an-issuer-from-projects-leaves-its-every-job-mapping) | Withdrawing an issuer from projects leaves its every-job mapping | Decided by the development agent | (a) Untouched: it stays live like a system mapping | — |
 
 </details>
 

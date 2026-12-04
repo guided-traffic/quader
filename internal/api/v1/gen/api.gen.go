@@ -820,6 +820,21 @@ func (e ChildKind) Valid() bool {
 	}
 }
 
+// Defines values for CiConditionEveryJob.
+const (
+	CiConditionEveryJobTrue CiConditionEveryJob = true
+)
+
+// Valid indicates whether the value is a known member of the CiConditionEveryJob enum.
+func (e CiConditionEveryJob) Valid() bool {
+	switch e {
+	case CiConditionEveryJobTrue:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CiExchangeErrorError.
 const (
 	InvalidRequest         CiExchangeErrorError = "invalid_request"
@@ -12051,7 +12066,8 @@ type ChildrenPage struct {
 type CiClaimPath = []string
 
 // CiCondition A node of a condition tree (R-CI-010): a combinator (exactly one of `all`, `any`, `not`) or a leaf (`claim` or `path`
-// with exactly one operator). At most depth 4, 64 leaves, 256 values in an `in` list.
+// with exactly one operator). At most depth 4, 64 leaves, 256 values in an `in` list. `{"everyJob": true}` is the whole
+// condition of an issuer's every-job mapping and stands nowhere else (`422 every_job_tier_only`, R-CI-039).
 type CiCondition struct {
 	All *[]CiCondition `json:"all,omitempty"`
 	Any *[]CiCondition `json:"any,omitempty"`
@@ -12060,15 +12076,19 @@ type CiCondition struct {
 	Claim *string `json:"claim,omitempty"`
 
 	// Equals A string, number or boolean literal; a string has at most 1024 characters (`condition_invalid`).
-	Equals     interface{} `json:"equals,omitempty"`
-	Glob       *string     `json:"glob,omitempty"`
-	IgnoreCase *bool       `json:"ignoreCase,omitempty"`
+	Equals interface{} `json:"equals,omitempty"`
+
+	// EveryJob The condition of an issuer's every-job mapping, alone: it matches every valid job of the issuer (R-CI-039).
+	EveryJob   *CiConditionEveryJob `json:"everyJob,omitempty"`
+	Glob       *string              `json:"glob,omitempty"`
+	IgnoreCase *bool                `json:"ignoreCase,omitempty"`
 
 	// In String, number or boolean literals; a string has at most 1024 characters (`condition_invalid`).
 	In *[]interface{} `json:"in,omitempty"`
 
 	// Not A node of a condition tree (R-CI-010): a combinator (exactly one of `all`, `any`, `not`) or a leaf (`claim` or `path`
-	// with exactly one operator). At most depth 4, 64 leaves, 256 values in an `in` list.
+	// with exactly one operator). At most depth 4, 64 leaves, 256 values in an `in` list. `{"everyJob": true}` is the whole
+	// condition of an issuer's every-job mapping and stands nowhere else (`422 every_job_tier_only`, R-CI-039).
 	Not *CiCondition `json:"not,omitempty"`
 
 	// Path Member names of a nested value; dots are never interpreted.
@@ -12076,6 +12096,9 @@ type CiCondition struct {
 	Present *bool     `json:"present,omitempty"`
 	Regex   *string   `json:"regex,omitempty"`
 }
+
+// CiConditionEveryJob The condition of an issuer's every-job mapping, alone: it matches every valid job of the issuer (R-CI-039).
+type CiConditionEveryJob bool
 
 // CiEvaluateRequest A claim set, never a token (R-CI-019).
 type CiEvaluateRequest struct {
@@ -12608,7 +12631,8 @@ type CiMapping struct {
 	Issuer string   `json:"issuer"`
 
 	// Match A node of a condition tree (R-CI-010): a combinator (exactly one of `all`, `any`, `not`) or a leaf (`claim` or `path`
-	// with exactly one operator). At most depth 4, 64 leaves, 256 values in an `in` list.
+	// with exactly one operator). At most depth 4, 64 leaves, 256 values in an `in` list. `{"everyJob": true}` is the whole
+	// condition of an issuer's every-job mapping and stands nowhere else (`422 every_job_tier_only`, R-CI-039).
 	Match CiCondition `json:"match"`
 
 	// MaxTtlSeconds Between `ci.token.min_ttl` (30 s by default) and `ci.token.max_ttl` (`422 out_of_range` otherwise). It bounds what this mapping gives a token: the token's lifetime when the mapping owns it (a system mapping, or the project mapping that lives longest), otherwise this mapping's contribution only (R-CI-016, Q-CI-47).
@@ -12628,7 +12652,7 @@ type CiMapping struct {
 	// Suspended Derived, present and `true` only on a project mapping whose issuer is not available to projects: it is kept and contributes nothing until the issuer is available again (R-CI-035).
 	Suspended *bool `json:"suspended,omitempty"`
 
-	// Tier `system` or `project:<key>`; `delegation:<id>` from P1.
+	// Tier `system`, `every-job` (the issuer's every-job mapping, R-CI-039) or `project:<key>`; `delegation:<id>` from P1.
 	Tier string `json:"tier"`
 
 	// UnconfirmedProtection The note of R-CI-032, derived: the mapping writes and its issuer's CI system confirms no branch protection. `branch`: the repository and branch are pinned, everyone who can push to the branch can publish; `identity`: the token names no repository or branch, every pipeline that may use the pinned identity can publish. null otherwise.
@@ -12655,7 +12679,8 @@ type CiMappingInput struct {
 	Issuer *string `json:"issuer,omitempty"`
 
 	// Match A node of a condition tree (R-CI-010): a combinator (exactly one of `all`, `any`, `not`) or a leaf (`claim` or `path`
-	// with exactly one operator). At most depth 4, 64 leaves, 256 values in an `in` list.
+	// with exactly one operator). At most depth 4, 64 leaves, 256 values in an `in` list. `{"everyJob": true}` is the whole
+	// condition of an issuer's every-job mapping and stands nowhere else (`422 every_job_tier_only`, R-CI-039).
 	Match CiCondition `json:"match"`
 
 	// MaxTtlSeconds Between `ci.token.min_ttl` (30 s by default) and `ci.token.max_ttl` (`422 out_of_range` otherwise). It bounds what this mapping gives a token: the token's lifetime when the mapping owns it (a system mapping, or the project mapping that lives longest), otherwise this mapping's contribution only (R-CI-016, Q-CI-47).
@@ -24322,6 +24347,18 @@ type ListCiIssuancesParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// DeleteCiEveryJobParams defines parameters for DeleteCiEveryJob.
+type DeleteCiEveryJobParams struct {
+	// IfMatch The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012).
+	IfMatch *IfMatchOptional `json:"If-Match,omitempty"`
+}
+
+// PutCiEveryJobParams defines parameters for PutCiEveryJob.
+type PutCiEveryJobParams struct {
+	// IfMatch The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012).
+	IfMatch *IfMatchOptional `json:"If-Match,omitempty"`
+}
+
 // DeleteCiMappingParams defines parameters for DeleteCiMapping.
 type DeleteCiMappingParams struct {
 	// IfMatch The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012).
@@ -26862,6 +26899,9 @@ type CreateCiIssuerJSONRequestBody = CiIssuerCreate
 // EvaluateCiMappingsJSONRequestBody defines body for EvaluateCiMappings for application/json ContentType.
 type EvaluateCiMappingsJSONRequestBody = CiEvaluateRequest
 
+// PutCiEveryJobJSONRequestBody defines body for PutCiEveryJob for application/json ContentType.
+type PutCiEveryJobJSONRequestBody = CiMappingInput
+
 // CreateCiMappingJSONRequestBody defines body for CreateCiMapping for application/json ContentType.
 type CreateCiMappingJSONRequestBody = CiMappingInput
 
@@ -28200,6 +28240,15 @@ type ServerInterface interface {
 	// EvaluateCiMappings Dry-run the mappings of a CI issuer against a claim set
 	// (POST /api/v1/ci/issuers/{issuer}/evaluate)
 	EvaluateCiMappings(w http.ResponseWriter, r *http.Request, issuer string)
+	// DeleteCiEveryJob Stop letting every job of a CI issuer read
+	// (DELETE /api/v1/ci/issuers/{issuer}/every-job)
+	DeleteCiEveryJob(w http.ResponseWriter, r *http.Request, issuer string, params DeleteCiEveryJobParams)
+	// GetCiEveryJob Read what every job of a CI issuer reads
+	// (GET /api/v1/ci/issuers/{issuer}/every-job)
+	GetCiEveryJob(w http.ResponseWriter, r *http.Request, issuer string)
+	// PutCiEveryJob Let every job of a CI issuer read
+	// (PUT /api/v1/ci/issuers/{issuer}/every-job)
+	PutCiEveryJob(w http.ResponseWriter, r *http.Request, issuer string, params PutCiEveryJobParams)
 	// ListCiMappings List the mappings of a CI issuer
 	// (GET /api/v1/ci/issuers/{issuer}/mappings)
 	ListCiMappings(w http.ResponseWriter, r *http.Request, issuer string)
@@ -31729,6 +31778,132 @@ func (siw *ServerInterfaceWrapper) EvaluateCiMappings(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.EvaluateCiMappings(w, r, issuer)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteCiEveryJob operation middleware
+func (siw *ServerInterfaceWrapper) DeleteCiEveryJob(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "issuer" -------------
+	var issuer string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "issuer", r.PathValue("issuer"), &issuer, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "issuer", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteCiEveryJobParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatchOptional
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteCiEveryJob(w, r, issuer, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCiEveryJob operation middleware
+func (siw *ServerInterfaceWrapper) GetCiEveryJob(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "issuer" -------------
+	var issuer string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "issuer", r.PathValue("issuer"), &issuer, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "issuer", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCiEveryJob(w, r, issuer)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutCiEveryJob operation middleware
+func (siw *ServerInterfaceWrapper) PutCiEveryJob(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "issuer" -------------
+	var issuer string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "issuer", r.PathValue("issuer"), &issuer, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "issuer", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PutCiEveryJobParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatchOptional
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutCiEveryJob(w, r, issuer, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -51894,6 +52069,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/ci/issuers/{issuer}/mappings/{name}", wrapper.DeleteCiMapping)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/ci/issuers/{issuer}/mappings/{name}", wrapper.GetCiMapping)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/ci/issuers/{issuer}/mappings/{name}", wrapper.ReplaceCiMapping)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/ci/issuers/{issuer}/every-job", wrapper.DeleteCiEveryJob)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/ci/issuers/{issuer}/every-job", wrapper.GetCiEveryJob)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/ci/issuers/{issuer}/every-job", wrapper.PutCiEveryJob)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/ci/issuers/{issuer}/evaluate", wrapper.EvaluateCiMappings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/ci/issuers/{issuer}/snippets/{kind}", wrapper.GetCiSnippet)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/ci/issuances", wrapper.ListCiIssuances)

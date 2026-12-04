@@ -22,6 +22,13 @@ type Warning struct {
 	Detail string   `json:"detail"`
 }
 
+// TierEveryJob is the tier of an issuer's every-job mapping (R-CI-039) beside "system" and "project:<key>", and
+// EveryJobName the name of its one mapping, reserved in the system tier: both tiers' principals are "<issuer>/<name>".
+const (
+	TierEveryJob = "every-job"
+	EveryJobName = "every-job"
+)
+
 // IssuerFacts are the settings of the mapping's CI issuer that the save-time rules read.
 type IssuerFacts struct {
 	// Kind is gitlab, github, bitbucket or generic.
@@ -40,6 +47,10 @@ type IssuerFacts struct {
 	// (groups_not_allowed_in_project); the name is bare within the project (R-CI-009).
 	// Whether the policies and repositories are the project's needs the database and is the service's.
 	Project string
+	// EveryJob is set for the issuer's every-job mapping (R-CI-039): its condition is exactly {"everyJob": true}, it
+	// exists only on an issuer that is not public, and it grants `read` only; the pin and write rules have nothing to
+	// judge in it. Unset, the node {"everyJob": true} is refused anywhere in a condition.
+	EveryJob bool
 }
 
 // SaveInput is a mapping as submitted, before any storage.
@@ -90,7 +101,15 @@ const maxPatterns = 256
 // action_not_allowed, the shape and templates of each inline grant), the options, then pin_required,
 // unprotected_write or unconfirmed_write_unpinned, and unpinned_write. Every pointer is relative to the mapping's body ("/match/all/1",
 // "/grants/inline/0/packages/include/1").
+//
+// The every-job mapping (IssuerFacts.EveryJob, R-CI-039) is judged by its own rules in this order: every_job_tier_only
+// (its condition is not exactly {"everyJob": true}), every_job_on_public_issuer, the grants as above, then
+// every_job_read_only for any action but `read`, inline or through its policies and groups. Every other mapping that
+// holds the node {"everyJob": true} anywhere is every_job_tier_only before any other rule.
 func Check(f IssuerFacts, in SaveInput, l Limits) (Checked, []Warning, error) {
+	if err := checkEveryJobTier(f, in.Match); err != nil {
+		return Checked{}, nil, err
+	}
 	if err := in.Match.Validate(l); err != nil {
 		return Checked{}, nil, under("/match", err)
 	}
@@ -102,10 +121,65 @@ func Check(f IssuerFacts, in SaveInput, l Limits) (Checked, []Warning, error) {
 	if out.Options, err = checkOptions(in.Options); err != nil {
 		return Checked{}, nil, err
 	}
+	if f.EveryJob {
+		if err := checkReadOnly(in, out.Grants); err != nil {
+			return Checked{}, nil, err
+		}
+		return out, warnings(f, in, out), nil
+	}
 	if err := checkWriteRules(f, in, out.Grants); err != nil {
 		return Checked{}, nil, err
 	}
 	return out, warnings(f, in, out), nil
+}
+
+// checkEveryJobTier is the rule of the node {"everyJob": true} (R-CI-039): the every-job mapping's whole condition is
+// that node, on an issuer that is not public, and no other mapping holds it anywhere (every_job_tier_only,
+// every_job_on_public_issuer).
+func checkEveryJobTier(f IssuerFacts, match Node) error {
+	if !f.EveryJob {
+		if ptr, ok := match.FindEveryJob(); ok {
+			return refuse(reason.EveryJobTierOnly, "/match"+ptr, "the condition {\"everyJob\": true} belongs to the issuer's every-job mapping (PUT /api/v1/ci/issuers/{issuer}/every-job) and stands in no other mapping")
+		}
+		return nil
+	}
+	if !match.IsEveryJob() {
+		return refuse(reason.EveryJobTierOnly, "/match", "the every-job mapping's condition is exactly {\"everyJob\": true}; a mapping that tests claims belongs to the system tier")
+	}
+	if f.PublicIssuer {
+		return refuse(reason.EveryJobOnPublicIssuer, "/match", "the issuer is public: every job of it would be every account of the CI service; pin one group, organisation or workspace by its ID in a system mapping instead (R-CI-005)")
+	}
+	return nil
+}
+
+// checkReadOnly is every_job_read_only (R-CI-039): the every-job mapping grants `read` and nothing else, inline, through
+// its policies or through its groups (in.PolicyActions), and it never writes, so it allows no unprotected refs.
+func checkReadOnly(in SaveInput, grants Spec) error {
+	for i, g := range grants.Inline {
+		for j, a := range g.Actions {
+			if a != Read {
+				return refuse(reason.EveryJobReadOnly, "/grants/inline/"+strconv.Itoa(i)+"/actions/"+strconv.Itoa(j),
+					"every job of the issuer reads, nothing more: the action "+strconv.Quote(string(a))+" is not granted to it")
+			}
+		}
+	}
+	if err := policiesReadOnly(in.PolicyActions); err != nil {
+		return err
+	}
+	if in.Options.AllowUnprotectedRefs {
+		return refuse(reason.EveryJobReadOnly, "/options/allowUnprotectedRefs", "the every-job mapping never writes, so there is no unprotected ref to allow")
+	}
+	return nil
+}
+
+// policiesReadOnly refuses actions other than `read` that the policies and groups of an every-job mapping give it.
+func policiesReadOnly(actions []Action) error {
+	for _, a := range actions {
+		if a != Read {
+			return refuse(reason.EveryJobReadOnly, "/grants/policies", "a listed policy or group grants "+strconv.Quote(string(a))+": every job of the issuer reads, nothing more")
+		}
+	}
+	return nil
 }
 
 // under prefixes the pointer of an *Error with the member that holds the checked value.
@@ -338,8 +412,16 @@ func checkProtection(f IssuerFacts, in SaveInput) error {
 // public issuer (R-CI-005) and unpinned_write on a private one (R-CI-010). in carries the stored condition, the
 // stored grants (their ownership resolved) and the actions its policies and groups give. An issuer change that
 // switches public_issuer on or removes a claim from pin_claims is refused while a mapping of the issuer would fail
-// one of them (Q-CI-50), so no mapping holds a grant that its save would refuse.
+// one of them (Q-CI-50), so no mapping holds a grant that its save would refuse. The every-job mapping
+// (IssuerFacts.EveryJob) pins nothing by design and never writes: on a public issuer it is every_job_on_public_issuer,
+// on a private one nothing (R-CI-039).
 func PinViolation(f IssuerFacts, in SaveInput) error {
+	if f.EveryJob {
+		if f.PublicIssuer {
+			return refuse(reason.EveryJobOnPublicIssuer, "/match", "every job of a public issuer would be every account of the CI service")
+		}
+		return nil
+	}
 	pinned := pinnedBy(f, in.Match)
 	w := writesOf(in, in.Grants)
 	switch {
@@ -356,7 +438,12 @@ func PinViolation(f IssuerFacts, in SaveInput) error {
 // stored condition, grants and options and the actions the mapping's policies and groups give it after a policy write.
 // A policy write that would make a listed mapping fail one of them is refused (R-CI-013), so no mapping holds a write
 // that its save would refuse; the sibling [PinViolation] judges an issuer change, which moves only the pin settings.
+// For the every-job mapping (IssuerFacts.EveryJob) the rule is every_job_read_only over the actions its policies and
+// groups give it (R-CI-039): a policy write that would give it anything but `read` is refused the same way.
 func WriteRuleViolation(f IssuerFacts, in SaveInput) error {
+	if f.EveryJob {
+		return policiesReadOnly(in.PolicyActions)
+	}
 	return checkWriteRules(f, in, in.Grants)
 }
 
@@ -377,8 +464,9 @@ func warnings(f IssuerFacts, in SaveInput, c Checked) []Warning {
 	add := func(code reason.Reason, ptr, detail string, names ...string) {
 		out = append(out, Warning{Code: code, Pointer: ptr, Detail: detail, Names: names})
 	}
+	// The every-job mapping pins nothing by design (R-CI-039): the warning would say what the mapping is for.
 	pinned := pinnedBy(f, in.Match)
-	if !f.PublicIssuer && !pinned {
+	if !f.PublicIssuer && !pinned && !f.EveryJob {
 		add(reason.WarnUnpinnedCondition, "/match", "the condition pins no immutable ID claim ("+strings.Join(f.PinClaims, ", ")+"); a path claim follows renames and transfers, and a project that inherits a released path matches (H-30)", f.PinClaims...)
 	}
 	walkLeaves(in.Match, "/match", func(leaf Node, ptr string) {

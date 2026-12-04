@@ -240,6 +240,11 @@ const (
 	CodeMappingLimitReached      = "mapping_limit_reached"
 	CodePriorityTaken            = "priority_taken"
 	CodeUnconfirmedWriteUnpinned = "unconfirmed_write_unpinned"
+	// The save rules of an issuer's every-job mapping (R-CI-039): only on an issuer that is not public, read only, and the
+	// node {"everyJob": true} as its whole condition and nowhere else.
+	CodeEveryJobOnPublicIssuer = "every_job_on_public_issuer"
+	CodeEveryJobReadOnly       = "every_job_read_only"
+	CodeEveryJobTierOnly       = "every_job_tier_only"
 	// CodeGroupsNotAllowedInProject: a project Owner's mapping lists groups, which are
 	// global grants (Q-CI-26). CodePolicyOutsideProject: it names a policy that is not the project's.
 	CodeGroupsNotAllowedInProject = "groups_not_allowed_in_project"
@@ -1001,11 +1006,14 @@ var registry = []CodeInfo{
 	{CodeMappingLimitReached, Invalid, "Mapping limit reached", "The issuer holds ci.mappings.max_per_issuer mappings, or the project's tier holds ci.mappings.max_per_project mappings of the issuer."},
 	{CodePriorityTaken, Conflict, "Priority taken", "Another mapping of the same tier has this priority; priorities are unique per tier."},
 	{CodeUnconfirmedWriteUnpinned, Invalid, "Unconfirmed write unpinned", "The CI system confirms no branch protection: a write mapping pins the repository and the exact branch (and the environment where the system has one), or, where the token names no repository or branch, its identity, each with equals (R-CI-032)."},
+	{CodeEveryJobOnPublicIssuer, Invalid, "Every job on a public issuer", "Every job of a public issuer would be every account of the CI service: an every-job mapping exists only on an issuer with public_issuer false. On a public issuer the broadest mapping pins one group, organisation or workspace by its ID."},
+	{CodeEveryJobReadOnly, Invalid, "Every job reads only", "An every-job mapping grants read and nothing else, inline, through its policies or through its groups."},
+	{CodeEveryJobTierOnly, Invalid, "Every job only in its own mapping", "The condition {\"everyJob\": true} is the whole condition of an issuer's every-job mapping and stands nowhere else; that mapping has no other condition."},
 	{CodeGroupsNotAllowedInProject, Invalid, "Groups not allowed in a project mapping", "A project Owner's mapping grants through the project's own policies and inline grants over its repositories; groups are global grants."},
 	{CodePolicyOutsideProject, Invalid, "Policy outside the project", "A project Owner's mapping may name only policies of its own project."},
 	{CodeIssuerNotAvailable, Invalid, "Issuer not available to projects", "A project's mapping can be created or changed only on a CI issuer that an administrator made available to projects."},
-	{CodeMappingsUnpinned, Conflict, "Mappings unpinned", "The issuer change would leave mappings that pin none of the issuer's pin_claims where the pin rules require one (pin_required on a public issuer, unpinned_write on a private one); the problem lists them in mappings. Pin them, or delete them, first."},
-	{CodeMappingsWidened, Conflict, "Mappings widened", "The policy change would give CI mappings that the policy or one of its groups lists deploy, overwrite or delete that their save rules refuse (pin_required, unprotected_write, unpinned_write); the problem names those the caller may read in mappings. Change the mappings first, or leave the policy as it is."},
+	{CodeMappingsUnpinned, Conflict, "Mappings unpinned", "The issuer change would leave mappings that pin none of the issuer's pin_claims where the pin rules require one (pin_required on a public issuer, unpinned_write on a private one), or would make public an issuer that has an every-job mapping; the problem lists them in mappings. Pin them, or delete them, first."},
+	{CodeMappingsWidened, Conflict, "Mappings widened", "The policy change would give CI mappings that the policy or one of its groups lists deploy, overwrite or delete that their save rules refuse (pin_required, unprotected_write, unpinned_write), or an every-job mapping anything but read (every_job_read_only); the problem names those the caller may read in mappings. Change the mappings first, or leave the policy as it is."},
 	// <<< M4 ci
 	//
 	// >>> M4b vulnerabilities

@@ -97,6 +97,14 @@ const (
 	InvalidValue Reason = "invalid_value"
 )
 
+// The save rules of an issuer's every-job mapping (R-CI-039): only on an issuer that is not public, `read` only (inline,
+// through policies and through groups), and the node {"everyJob": true} as its whole condition and nowhere else.
+const (
+	EveryJobOnPublicIssuer Reason = "every_job_on_public_issuer"
+	EveryJobReadOnly       Reason = "every_job_read_only"
+	EveryJobTierOnly       Reason = "every_job_tier_only"
+)
+
 // The warnings a save returns beside its success (R-CI-010, R-CI-011).
 const (
 	WarnUnpinnedCondition              Reason = "unpinned_condition"

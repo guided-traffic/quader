@@ -431,7 +431,7 @@ Projects, the container of repositories and the unit of delegated administration
 GitLab CI OIDC federation: trusted CI issuers and their signing keys, identity mappings, the dry run, the issued CI tokens, and the token exchange at `POST /api/v1/auth/oidc/token`.
 
 <details>
-<summary>29 operations</summary>
+<summary>32 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -449,6 +449,9 @@ GitLab CI OIDC federation: trusted CI issuers and their signing keys, identity m
 | Read a mapping | `GET` `/api/v1/ci/issuers/{issuer}/mappings/{name}` | `ci:read` |
 | Replace a mapping | `PUT` `/api/v1/ci/issuers/{issuer}/mappings/{name}` | `ci:write`; a recent sign-in |
 | Delete a mapping | `DELETE` `/api/v1/ci/issuers/{issuer}/mappings/{name}` | `ci:write`; a recent sign-in |
+| Read what every job of a CI issuer reads | `GET` `/api/v1/ci/issuers/{issuer}/every-job` | `ci:read` |
+| Let every job of a CI issuer read | `PUT` `/api/v1/ci/issuers/{issuer}/every-job` | `ci:write`; a recent sign-in |
+| Stop letting every job of a CI issuer read | `DELETE` `/api/v1/ci/issuers/{issuer}/every-job` | `ci:write`; a recent sign-in |
 | Dry-run the mappings of a CI issuer against a claim set | `POST` `/api/v1/ci/issuers/{issuer}/evaluate` | `ci:read` |
 | Read a ready-to-paste CI snippet | `GET` `/api/v1/ci/issuers/{issuer}/snippets/{kind}` | `ci:read` |
 | List the issued CI tokens | `GET` `/api/v1/ci/issuances` | `tokens:read` |

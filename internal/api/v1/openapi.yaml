@@ -9602,6 +9602,150 @@ paths:
           $ref: "#/components/responses/Internal"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /api/v1/ci/issuers/{issuer}/every-job:
+    parameters:
+      - name: issuer
+        in: path
+        required: true
+        description: The CI issuer name (`^[a-z0-9][a-z0-9._-]{1,63}$`), immutable.
+        schema:
+          type: string
+          pattern: "^[a-z0-9][a-z0-9._-]{1,63}$"
+    get:
+      operationId: getCiEveryJob
+      tags: [ci]
+      summary: Read what every job of a CI issuer reads
+      description: |
+        The issuer's every-job mapping (R-CI-039): the one mapping of the tier `every-job`, named `every-job`, whose condition
+        `{"everyJob": true}` matches every valid job of the issuer. `404` when the issuer has none: then only jobs that a
+        mapping matches receive a token. The `ETag` is the mapping's `version`.
+      x-quader-permission:
+        permission: ci:read
+      responses:
+        "200":
+          description: The every-job mapping.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CiMapping"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    put:
+      operationId: putCiEveryJob
+      tags: [ci]
+      summary: Let every job of a CI issuer read
+      description: |
+        Creates the issuer's every-job mapping and its principal `ci:<issuer>/every-job` where it has none (without
+        `If-Match`, `201`) and replaces it where it has one (`If-Match` required: `428` without, `412` for a stale one; an
+        `If-Match` sent where there is none answers `412`), Q-API-354. The body is a mapping: `name` is `every-job` (or
+        omitted), `match` is `{"everyJob": true}`, and the grants are `read` only, inline, through policies or through groups
+        (R-CI-039). `422 every_job_read_only` for any other action, `422 every_job_on_public_issuer` on an issuer with
+        `public_issuer: true`, `422 every_job_tier_only` for another condition; the other save rules of a mapping apply
+        (R-CI-010, R-CI-013). Every valid job of the issuer then reads what the mapping names, and, being an internal
+        subject, every `internal` repository (H-1052, H-2574). A replace that is not a pure widening ends what the issued
+        tokens hold of the mapping, as for any mapping (R-CI-017).
+      x-quader-recent-auth: true
+      x-quader-permission:
+        permission: ci:write
+      parameters:
+        - $ref: "#/components/parameters/IfMatchOptional"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CiMappingInput"
+      responses:
+        "200":
+          description: The every-job mapping after the change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CiMapping"
+        "201":
+          description: The every-job mapping was created.
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CiMapping"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    delete:
+      operationId: deleteCiEveryJob
+      tags: [ci]
+      summary: Stop letting every job of a CI issuer read
+      description: |
+        Deletes the issuer's every-job mapping and its principal and ends what the issued tokens hold of it (R-CI-017,
+        R-CI-039); from then on only jobs that a mapping matches receive a token. `If-Match` is optional.
+      x-quader-recent-auth: true
+      x-quader-permission:
+        permission: ci:write
+      parameters:
+        - $ref: "#/components/parameters/IfMatchOptional"
+      responses:
+        "204":
+          description: The every-job mapping is deleted.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /api/v1/ci/issuers/{issuer}/evaluate:
     parameters:
       - name: issuer
@@ -28154,7 +28298,8 @@ components:
       type: object
       description: |
         A node of a condition tree (R-CI-010): a combinator (exactly one of `all`, `any`, `not`) or a leaf (`claim` or `path`
-        with exactly one operator). At most depth 4, 64 leaves, 256 values in an `in` list.
+        with exactly one operator). At most depth 4, 64 leaves, 256 values in an `in` list. `{"everyJob": true}` is the whole
+        condition of an issuer's every-job mapping and stands nowhere else (`422 every_job_tier_only`, R-CI-039).
       additionalProperties: false
       properties:
         all: {type: array, items: {$ref: "#/components/schemas/CiCondition"}}
@@ -28168,6 +28313,7 @@ components:
         regex: {type: string, maxLength: 512}
         present: {type: boolean}
         ignoreCase: {type: boolean}
+        everyJob: {type: boolean, enum: [true], description: "The condition of an issuer's every-job mapping, alone: it matches every valid job of the issuer (R-CI-039)."}
     CiPatternSet:
       type: object
       additionalProperties: false
@@ -28243,7 +28389,7 @@ components:
           properties:
             crossProjectSource: {type: string, enum: [deny, read_only], default: deny}
             allowUnprotectedRefs: {type: boolean, default: false}
-        tier: {type: string, description: "`system` or `project:<key>`; `delegation:<id>` from P1."}
+        tier: {type: string, description: "`system`, `every-job` (the issuer's every-job mapping, R-CI-039) or `project:<key>`; `delegation:<id>` from P1."}
         project: {type: string, description: The project key of a project mapping.}
         issuer: {type: string}
         suspended: {type: boolean, description: "Derived, present and `true` only on a project mapping whose issuer is not available to projects: it is kept and contributes nothing until the issuer is available again (R-CI-035)."}

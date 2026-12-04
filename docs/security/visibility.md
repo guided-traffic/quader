@@ -287,6 +287,14 @@ A CI mapping makes every job it matches internal:
 - A mapping with `cross_project_source: read_only` (R-CI-012) gives fork code running in the parent pipeline a token that reads every
   `internal` repository, where it read only the mapping's capped grants before.
 - On a GitLab older than 18.4, a fork's pipeline that matches a mapping without a pin on the parent gets such a token as well.
+- An issuer's every-job mapping ([R-CI-039](../spec/ci-federation.md#r-ci-039--every-job-of-an-issuer-reads), live once one
+  exists) makes every job of the issuer an internal subject: beyond the repositories it names, it reads every `internal` repository of
+  every project. The preset repositories of the project `upstream` are created `internal` and switched off
+  (`PresetLevel` of [wellknown.go](../../internal/wellknown/wellknown.go), Q-REPO-388), so once one is switched on
+  a token from any mapping already reads it; the every-job mapping is what gives every job a token at all, and its
+  explicit grant matters for an upstream repository set to `private`. Stated, not changed: it is the owner's definition of `internal`
+  (2026-11-20). The mapping's own gap is
+  [H-2574](ci-federation.md#h-2574--every-job-of-a-private-issuer-reads-including-jobs-of-projects-created-later).
 
 What bounds it: the token's scope (a technical token issued with a scope naming its repositories reads by `internal` only there); the
 endpoint binding of a token and the exposure rules of an endpoint; a CI token's lifetime; revocation. Through a Bastion, since W-41's B2,

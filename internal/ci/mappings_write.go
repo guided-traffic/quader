@@ -82,6 +82,7 @@ func (s *MappingService) check(ctx context.Context, qs *q.Queries, is Issuer, tr
 		return saved{}, err
 	}
 	facts := is.Facts(tr.project)
+	facts.EveryJob = tr.tier == TierEveryJob
 	checked, warnings, err := claims.Check(facts, claims.SaveInput{
 		Name: in.Name, Match: in.Match, Grants: in.Grants, Options: opts, PolicyActions: rg.actions,
 	}, claims.DefaultLimits())
@@ -121,10 +122,14 @@ func (s *MappingService) CreateIn(ctx context.Context, caller Actor, project str
 }
 
 func (s *MappingService) create(ctx context.Context, caller Actor, issuerName string, tr tierRef, in MappingInput) (MappingResult, error) {
-	if err := mappingViolation(s.shapeFields(in)); err != nil {
+	fields := s.shapeFields(in)
+	if tr.tier == TierSystem && in.Name == EveryJobName {
+		// R-CI-039: the every-job mapping's principal is "<issuer>/every-job", the one a system mapping of the name would have.
+		fields = append(fields, field("/name", "invalid_name", "The name every-job is the issuer's every-job mapping's (PUT /api/v1/ci/issuers/{issuer}/every-job)."))
+	}
+	if err := mappingViolation(fields); err != nil {
 		return MappingResult{}, err
 	}
-	actor := actorOf(caller)
 	var out MappingResult
 	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		qs, err := queriesOf(tx)
@@ -158,6 +163,21 @@ func (s *MappingService) create(ctx context.Context, caller Actor, issuerName st
 		} else if exists {
 			return errs.E(errs.Conflict, errs.CodeAlreadyExists, fmt.Sprintf("A mapping named %q exists on the CI issuer %q.", in.Name, is.Name))
 		}
+		out, err = s.createTx(ctx, tx, qs, caller, is, tr, projectID, in)
+		return err
+	})
+	if err != nil {
+		return MappingResult{}, err
+	}
+	return out, nil
+}
+
+// createTx creates a mapping of the tier in the caller's transaction, which holds the issuer row FOR UPDATE (and the
+// project's row for a project's tier) and has found no mapping of the name in the tier.
+func (s *MappingService) createTx(ctx context.Context, tx meta.Tx, qs *q.Queries, caller Actor, is Issuer, tr tierRef, projectID string, in MappingInput) (MappingResult, error) {
+	actor := actorOf(caller)
+	var out MappingResult
+	err := func() error {
 		n, err := qs.CiMappingCount(ctx, is.ID)
 		if err != nil {
 			return err
@@ -212,7 +232,7 @@ func (s *MappingService) create(ctx context.Context, caller Actor, issuerName st
 		out = MappingResult{Mapping: after, Warnings: sv.warnings}
 		out.Mapping.Unconfirmed = sv.unconfirmed
 		return s.o.Recorder.RecordTx(ctx, tx, mappingEvent(audit.EventCIMappingCreated, actor, nil, &after, false))
-	})
+	}()
 	if err != nil {
 		return MappingResult{}, err
 	}
@@ -330,6 +350,12 @@ func (s *MappingService) lockMapping(ctx context.Context, qs *q.Queries, issuer,
 	if project != "" {
 		tier = ProjectTier(project)
 	}
+	return s.lockMappingOf(ctx, qs, issuer, tier, name, expected)
+}
+
+// lockMappingOf is lockMapping for a tier named in full: the every-job mapping's (R-CI-039) beside the system's and the
+// projects'.
+func (s *MappingService) lockMappingOf(ctx context.Context, qs *q.Queries, issuer, tier, name string, expected int64) (Issuer, Mapping, error) {
 	lock, err := lockIssuer(ctx, qs, issuer, errs.AnyRevision)
 	if err != nil {
 		return Issuer{}, Mapping{}, err
@@ -343,7 +369,7 @@ func (s *MappingService) lockMapping(ctx context.Context, qs *q.Queries, issuer,
 		return Issuer{}, Mapping{}, err
 	}
 	if !ok {
-		return Issuer{}, Mapping{}, mappingNotFound(issuer, name)
+		return Issuer{}, Mapping{}, mappingOfTierNotFound(issuer, tier, name)
 	}
 	if expected != errs.AnyRevision && expected != m.Version {
 		return Issuer{}, Mapping{}, errs.Stale("The CI mapping", m.Version)
@@ -377,7 +403,6 @@ func (s *MappingService) replace(ctx context.Context, caller Actor, issuer, name
 	if err := mappingViolation(uniqueFields(fields)); err != nil {
 		return MappingResult{}, err
 	}
-	actor := actorOf(caller)
 	var out MappingResult
 	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		qs, err := queriesOf(tx)
@@ -388,6 +413,21 @@ func (s *MappingService) replace(ctx context.Context, caller Actor, issuer, name
 		if err != nil {
 			return err
 		}
+		out, err = s.replaceTx(ctx, tx, qs, caller, is, before, in)
+		return err
+	})
+	if err != nil {
+		return MappingResult{}, err
+	}
+	return out, nil
+}
+
+// replaceTx replaces the mapping before in the caller's transaction, which holds the issuer row FOR UPDATE and has
+// read before under it at the version the client expects.
+func (s *MappingService) replaceTx(ctx context.Context, tx meta.Tx, qs *q.Queries, caller Actor, is Issuer, before Mapping, in MappingInput) (MappingResult, error) {
+	actor := actorOf(caller)
+	var out MappingResult
+	err := func() error {
 		tr := tierRef{tier: before.Tier, project: before.Project}
 		if err := availableTo(is, tr); err != nil {
 			return err
@@ -416,7 +456,7 @@ func (s *MappingService) replace(ctx context.Context, caller Actor, issuer, name
 			return err
 		}
 		if len(rows) == 0 {
-			return mappingNotFound(issuer, name)
+			return mappingNotFound(is.Name, before.Name)
 		}
 		if _, _, err := s.applyBindings(ctx, tx, qs, &actor, before.PrincipalID, sv.grants); err != nil {
 			return err
@@ -437,7 +477,7 @@ func (s *MappingService) replace(ctx context.Context, caller Actor, issuer, name
 		out = MappingResult{Mapping: after, Warnings: sv.warnings}
 		out.Mapping.Unconfirmed = sv.unconfirmed
 		return s.o.Recorder.RecordTx(ctx, tx, mappingEvent(mappingReplaceEvent(before, after), actor, &before, &after, false))
-	})
+	}()
 	if err != nil {
 		return MappingResult{}, err
 	}
@@ -468,13 +508,22 @@ func (s *MappingService) DeleteIn(ctx context.Context, caller Actor, project, is
 }
 
 func (s *MappingService) delete(ctx context.Context, caller Actor, issuer, name, project string, expected int64) error {
+	tier := TierSystem
+	if project != "" {
+		tier = ProjectTier(project)
+	}
+	return s.deleteOf(ctx, caller, issuer, tier, name, expected)
+}
+
+// deleteOf deletes the mapping name of the tier, revokes its tokens and deletes its principal.
+func (s *MappingService) deleteOf(ctx context.Context, caller Actor, issuer, tier, name string, expected int64) error {
 	actor := actorOf(caller)
 	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		qs, err := queriesOf(tx)
 		if err != nil {
 			return err
 		}
-		is, before, err := s.lockMapping(ctx, qs, issuer, name, project, expected)
+		is, before, err := s.lockMappingOf(ctx, qs, issuer, tier, name, expected)
 		if err != nil {
 			return err
 		}

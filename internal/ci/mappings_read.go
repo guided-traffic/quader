@@ -89,7 +89,7 @@ func fillUnconfirmed(ctx context.Context, qs *q.Queries, ms []Mapping) error {
 			}
 			is, issuers[ms[i].IssuerID] = found, found
 		}
-		facts := is.Facts(ms[i].Project)
+		facts := is.FactsOf(ms[i])
 		if facts.Roles.Unconfirmed() == claims.Confirmed {
 			continue
 		}
@@ -232,7 +232,7 @@ func (s *MappingService) get(ctx context.Context, issuer, tier, name string) (Ma
 			} else if !ok {
 				return notFound(issuer)
 			}
-			return mappingNotFound(issuer, name)
+			return mappingOfTierNotFound(issuer, tier, name)
 		}
 		ms, err := readMappings(ctx, qs, listRows(rows[:1]))
 		if err != nil {

@@ -1,0 +1,124 @@
+import { describe, expect, it } from 'vitest';
+import { CiApi } from '../../api/ci-api';
+import { FakeCiApi, sampleIssuer, sampleMapping } from '../../api/testing/fakes-ci';
+import { buttonByText, expectAccessible, renderScreen, settle, sleep, text, type } from '../../testing/screen';
+import { everyJobInput } from './every-job';
+import { IssuerDetail } from './issuer-detail';
+
+type Get = <A>(token: abstract new (...args: never[]) => A) => A;
+const ci = (get: Get): FakeCiApi => get(CiApi) as FakeCiApi;
+const overlay = (): HTMLElement => document.querySelector('.cdk-overlay-container') as HTMLElement;
+
+/** An every-job mapping as the API stores it, reading upstream/* and through a group the screen does not edit. */
+function stored(): ReturnType<typeof sampleMapping> {
+  return sampleMapping({
+    name: 'every-job',
+    tier: 'every-job',
+    priority: 1,
+    match: { everyJob: true },
+    grants: {
+      policies: ['ci-read-internal'],
+      groups: ['ci-readers'],
+      inline: [{ repositories: ['upstream/*'], packages: { include: ['**'] }, actions: ['read'], ownership: 'none' }],
+    },
+    version: 3,
+  });
+}
+
+describe('What every job of an issuer reads (R-CI-039, R-UI-035)', () => {
+  it('R-CI-039 off on a private issuer; "Let every job read" offers upstream/* and creates it without an ETag', async () => {
+    const { root, fixture, get } = await renderScreen(IssuerDetail, { inputs: { issuer: 'gitlab-com' } });
+    await settle(fixture);
+    expect(text(root.querySelector('[data-testid="every-job-off"]')!)).toBe('Only jobs that a mapping matches receive a token.');
+    buttonByText(root, 'Let every job read').click();
+    await settle(fixture);
+    const area = root.querySelector('textarea[name="every-job-repositories"]') as HTMLTextAreaElement;
+    expect(area.value).toBe('upstream/*');
+    type(area, 'upstream/*\nmirrors/npm-proxy');
+    await settle(fixture);
+    buttonByText(root, 'Save').click();
+    await sleep(fixture, 100);
+    const api = ci(get);
+    expect(api.calls).toContain('putEveryJob gitlab-com');
+    expect(api.ifMatch).toEqual([]);
+    const saved = api.mappings.find((m) => m.tier === 'every-job')!;
+    expect(saved.match).toEqual({ everyJob: true });
+    expect(saved.grants.inline).toEqual([{ repositories: ['upstream/*', 'mirrors/npm-proxy'], packages: { include: ['**'] }, actions: ['read'] }]);
+    const on = text(root.querySelector('[data-testid="every-job-on"]')!);
+    expect(on).toContain('Every valid job of this issuer receives a token that reads:');
+    expect(text(root)).toContain('read: upstream/*, mirrors/npm-proxy · **');
+    expect(text(root)).toContain('Like every CI token, it also reads every repository whose visibility is internal');
+    await expectAccessible(root);
+  });
+
+  it('R-CI-039 on: the mapping list leaves it out, Edit keeps its groups and replaces with the loaded ETag, Stop deletes it', async () => {
+    const { root, fixture, get } = await renderScreen(IssuerDetail, {
+      inputs: { issuer: 'gitlab-com' },
+      setup: (g) => {
+        ci(g).mappings = [...ci(g).mappings, stored()];
+      },
+    });
+    await settle(fixture);
+    expect(text(root)).toContain('Policy ci-read-internal');
+    expect(text(root)).toContain('Group ci-readers');
+    expect([...root.querySelectorAll('tbody tr th')].map((r) => text(r))).toEqual(['team-a-release']);
+    buttonByText(root, 'Edit').click();
+    await settle(fixture);
+    buttonByText(root, 'Save').click();
+    await sleep(fixture, 100);
+    const api = ci(get);
+    expect(api.ifMatch).toEqual(['"3"']);
+    expect(api.mappings.find((m) => m.tier === 'every-job')!.grants.groups).toEqual(['ci-readers']);
+
+    buttonByText(root, 'Stop').click();
+    await settle(fixture);
+    const ask = overlay().querySelector('quader-confirm-dialog') as HTMLElement;
+    expect(text(ask)).toContain('From then on only jobs that a mapping matches receive a token.');
+    buttonByText(ask, 'Stop').click();
+    await sleep(fixture, 100);
+    expect(api.calls).toContain('deleteEveryJob gitlab-com');
+    expect(root.querySelector('[data-testid="every-job-off"]')).toBeTruthy();
+  });
+
+  it('R-CI-039 a public issuer says why and points to the mappings below, where one pins one group', async () => {
+    const { root, fixture, get } = await renderScreen(IssuerDetail, {
+      inputs: { issuer: 'gitlab-com' },
+      setup: (g) => {
+        ci(g).issuers = [sampleIssuer({ publicIssuer: true, mappingCount: 1 })];
+      },
+    });
+    await settle(fixture);
+    expect(text(root.querySelector('[data-testid="every-job-public"]')!)).toContain('This issuer is public');
+    expect(text(root.querySelector('[data-testid="every-job-public"]')!)).toContain('with a mapping below that pins its ID');
+    expect(root.querySelectorAll('a[href="/admin/ci/gitlab-com/mappings/new"]').length).toBe(1);
+    expect(ci(get).calls.filter((c) => c.includes('EveryJob'))).toEqual([]);
+  });
+
+  it('R-CI-039 a reader sees what every job reads and cannot change it', async () => {
+    const { root, fixture } = await renderScreen(IssuerDetail, {
+      inputs: { issuer: 'gitlab-com' },
+      capabilities: ['ci:read'],
+      setup: (g) => {
+        ci(g).mappings = [...ci(g).mappings, stored()];
+      },
+    });
+    await settle(fixture);
+    expect((buttonByText(root, 'Edit') as HTMLButtonElement).disabled).toBe(true);
+    expect((buttonByText(root, 'Stop') as HTMLButtonElement).disabled).toBe(true);
+    expect(text(root)).toContain('Read only: changing this needs the permission ci:write');
+  });
+
+  it('R-CI-039 the body from the form keeps what only the API set: groups, further grants, paths', () => {
+    const m = stored();
+    const withPaths = { ...m, grants: { ...m.grants, inline: [{ repositories: ['generic-local'], paths: { include: ['tools/**'] }, actions: ['read' as const] }, ...m.grants.inline!] } };
+    const body = everyJobInput(withPaths, ['generic-local', 'upstream/*'], []);
+    expect(body.match).toEqual({ everyJob: true });
+    expect(body.grants.groups).toEqual(['ci-readers']);
+    expect(body.grants.policies).toEqual([]);
+    expect(body.grants.inline).toEqual([
+      { repositories: ['generic-local', 'upstream/*'], paths: { include: ['tools/**'] }, actions: ['read'] },
+      m.grants.inline![0],
+    ]);
+    expect(everyJobInput(null, [], ['ci-read-internal']).grants).toEqual({ policies: ['ci-read-internal'], groups: [], inline: [] });
+  });
+});

@@ -1991,6 +1991,10 @@ export const ciProject = { id: '4711', path: 'acme/customer-portal/web-frontend'
  * system mapping that publishes from one repository's branch and therefore carries the note of R-CI-032.
  */
 export const bitbucketIssuer = 'bitbucket-acme';
+/** A private GitLab instance (public_issuer false), whose every valid job reads the upstream repositories (R-CI-039). */
+export const privateIssuer = 'gitlab-onprem';
+/** The policy the every-job mapping of the private issuer lists beside its repositories. */
+export const everyJobPolicy = 'shared-build-assets-for-every-pipeline';
 export const bitbucketMapping = 'portal-cli-main-branch-publishes';
 /**
  * The policies and the CI mappings whose own pages the renders show (R-AUTHZ-004, R-CI-009): a policy of the main project and one of
@@ -2061,6 +2065,12 @@ SELECT gen_random_uuid(), ${lit(bitbucketIssuer)}, 'bitbucket',
        '{iss,aud,exp,iat,sub,workspaceUuid,repositoryUuid}', '{repositoryUuid,workspaceUuid}', true, false, true,
        '{ari:cloud:bitbucket::workspace/*}', 'The pipelines of the Acme workspace: disabled, its key set is never fetched.'
  WHERE NOT EXISTS (SELECT 1 FROM ci_issuers WHERE name = ${lit(bitbucketIssuer)});
+INSERT INTO ci_issuers (id, name, kind, issuer, allowed_audiences, required_claims, pin_claims, single_use_subject_tokens, enabled, public_issuer,
+                        description)
+SELECT gen_random_uuid(), ${lit(privateIssuer)}, 'gitlab', 'https://gitlab.onprem.renders.invalid', '{quader}', '{project_id}',
+       '{project_id,namespace_id}', false, false, false,
+       'The company''s own GitLab, where only the platform team creates groups: disabled, its key set is never fetched.'
+ WHERE NOT EXISTS (SELECT 1 FROM ci_issuers WHERE name = ${lit(privateIssuer)});
 `;
 }
 
@@ -2352,6 +2362,32 @@ export async function seedPoliciesAndMappings(admin: Api): Promise<void> {
     }),
     [201, 409],
     `CI mapping ${bitbucketMapping}`,
+  );
+  // Every valid job of the private GitLab reads the upstream repositories and what one policy grants (R-CI-039): named once, read
+  // only. A second run finds the mapping and leaves it (428: replacing it would need its ETag).
+  await expectStatus(
+    await admin.post('/api/v1/permission-policies', {
+      name: everyJobPolicy,
+      description: 'The shared build assets of the customer portal, which every pipeline of the company GitLab reads.',
+      resources: { repositories: [`${mainProject}/assets`] },
+      entries: [{ principal: `group:${group}`, actions: ['read'] }],
+    }),
+    [201, 409],
+    `policy ${everyJobPolicy}`,
+  );
+  await expectStatus(
+    await admin.put(`/api/v1/ci/issuers/${privateIssuer}/every-job`, {
+      name: 'every-job',
+      description: 'Every pipeline of the company GitLab builds against the upstream mirrors.',
+      priority: 1,
+      match: { everyJob: true },
+      grants: {
+        policies: [everyJobPolicy],
+        inline: [{ repositories: ['upstream/*', `${mainProject}/npm-*`], packages: { include: ['**'] }, actions: ['read'] }],
+      },
+    }),
+    [201, 428],
+    `every-job mapping of ${privateIssuer}`,
   );
   // The CI token is the system mapping's (R-CI-017): after it.
   psql(ciIssuanceSql());

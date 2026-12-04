@@ -46,6 +46,7 @@ var ifMatchExempt = map[string]string{
 // they declare the optional If-Match parameter and the 428 answer, and the handler requires the header for a replace only.
 var ifMatchOnReplace = map[string]string{
 	"setLimitProjectMaximum": "a project's first maximum is set by PUT (R-LIM-033)",
+	"putCiEveryJob":          "an issuer's every-job mapping is created by PUT (R-CI-039)",
 }
 
 // TestR_API_012_OneMechanismForAMissingIfMatch holds the declaration side of

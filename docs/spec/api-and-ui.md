@@ -3376,6 +3376,7 @@ Owned by [ci-federation.md](ci-federation.md):
 | POST | `/api/v1/ci/issuers/{name}/keys/refresh` | Discovery and key refresh now | `admin` |
 | GET, POST | `/api/v1/ci/issuers/{issuer}/mappings` | List in evaluation order; create | `admin`; delegates (P1) |
 | GET, PUT, DELETE | `/api/v1/ci/issuers/{issuer}/mappings/{name}` | Read, replace, delete | as above |
+| GET, PUT, DELETE | `/api/v1/ci/issuers/{issuer}/every-job` | What every job of the issuer reads: its one every-job mapping (R-CI-039); the `PUT` creates without `If-Match` and replaces with it | `ci:read`, `ci:write`; recent authentication for writes |
 | POST | `/api/v1/ci/issuers/{issuer}/evaluate` | Dry run against a claim set (R-UI-036) | as above |
 | GET | `/api/v1/ci/issuers/{issuer}/snippets/{kind}?mapping=&format=` | Ready-to-paste CI snippet, `text/plain` (R-UI-035) | as above |
 | GET | `/api/v1/projects/{projectKey}/ci/issuers`, `…/ci/issuances` | The issuers read-only and the issuances of a project's mappings (Q-CI-26) | `ci:read` or `tokens:read`, or Owner of the project |
@@ -5983,6 +5984,13 @@ Priority: **MVP** · Covers: UI-049, CIOIDC-024
   Creation validates discovery and keys.
 - Mappings per issuer in evaluation order, with conditions summary (`namespace_path in [4711]`,
   `ref_protected = true`), grants summary and maximum token lifetime.
+- Above the mappings, **Every job of this issuer** ([ci-federation.md](ci-federation.md) R-CI-039, built, package P7): one state.
+  Off, "Only jobs that a mapping matches receive a token." and **Let every job read**; on, the repositories and policies every
+  valid job reads, the sentence that a CI token also reads every `internal` repository, **Edit** and **Stop** (asked first). The
+  editor takes repositories (one per line, `upstream/*` filled in) and policies, never a condition or an action but read; on a
+  public issuer the section says why there is no every job and points to the mappings below, where one pins one group
+  ([Q-CI-91](ci-federation.md#q-ci-91--the-screen-edits-what-every-job-reads-and-keeps-what-only-the-api-set)). The mapping list
+  leaves the every-job mapping out.
 - Mapping editor: conditions with suggestions of the claim names of the issuer's profile (for GitLab `project_id`, `project_path`,
   `namespace_path`, `ref`, `ref_type`, `ref_protected`, `environment`, `pipeline_source`, `user_login`, …); a new mapping's first
   condition is on the issuer's first pin claim; the pin hint names the issuer's own `pinClaims`, the protected-ref hint its protection

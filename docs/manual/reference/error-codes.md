@@ -7,7 +7,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 400 Bad Request
 
 <details>
-<summary>95 codes</summary>
+<summary>98 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -31,6 +31,9 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `discovery_unreachable` | **Discovery unreachable.** The discovery document or the key set of the issuer could not be fetched; the detail names the failure class, never a response body. |
 | `duplicate_principal` | **Duplicate principal.** A policy holds at most one entry per principal. |
 | `empty_grant` | **Empty grant.** A mapping needs at least one policy, group or inline grant. |
+| `every_job_on_public_issuer` | **Every job on a public issuer.** Every job of a public issuer would be every account of the CI service: an every-job mapping exists only on an issuer with public\_issuer false. On a public issuer the broadest mapping pins one group, organisation or workspace by its ID. |
+| `every_job_read_only` | **Every job reads only.** An every-job mapping grants read and nothing else, inline, through its policies or through its groups. |
+| `every_job_tier_only` | **Every job only in its own mapping.** The condition {"everyJob": true} is the whole condition of an issuer's every-job mapping and stands nowhere else; that mapping has no other condition. |
 | `exceeds_ceiling` | **Exceeds the configured ceiling.** A runtime value must not exceed the ceiling set in the Helm configuration. |
 | `flow_expired` | **Login expired.** The login flow is unknown, used or older than ten minutes. Start the login again. |
 | `format_not_exposable` | **Format not exposable.** The repository's format cannot be served on an endpoint with exposure rules yet. |
@@ -246,8 +249,8 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `managed_by_config` | **Managed by the Helm configuration.** The value is set in the Helm configuration and cannot be changed through the API; change it there. |
 | `managed_by_product` | **Managed by the product.** The object, or the member, belongs to the product: the project upstream and its repositories are maintained by Quader. Nothing is created, moved or deleted there, and the project holds no members, policies, service accounts or CI mappings. An administrator switches a well-known repository on and off, sets its level, its address and its account through the operations of /api/v1/upstream-repositories, and the settings that narrow what it serves through its document. In a 422 the code stands at each member the request may not change. |
 | `managed_by_scim` | **Managed by SCIM.** The object is owned by the identity provider and cannot be changed here. |
-| `mappings_unpinned` | **Mappings unpinned.** The issuer change would leave mappings that pin none of the issuer's pin\_claims where the pin rules require one (pin\_required on a public issuer, unpinned\_write on a private one); the problem lists them in mappings. Pin them, or delete them, first. |
-| `mappings_widened` | **Mappings widened.** The policy change would give CI mappings that the policy or one of its groups lists deploy, overwrite or delete that their save rules refuse (pin\_required, unprotected\_write, unpinned\_write); the problem names those the caller may read in mappings. Change the mappings first, or leave the policy as it is. |
+| `mappings_unpinned` | **Mappings unpinned.** The issuer change would leave mappings that pin none of the issuer's pin\_claims where the pin rules require one (pin\_required on a public issuer, unpinned\_write on a private one), or would make public an issuer that has an every-job mapping; the problem lists them in mappings. Pin them, or delete them, first. |
+| `mappings_widened` | **Mappings widened.** The policy change would give CI mappings that the policy or one of its groups lists deploy, overwrite or delete that their save rules refuse (pin\_required, unprotected\_write, unpinned\_write), or an every-job mapping anything but read (every\_job\_read\_only); the problem names those the caller may read in mappings. Change the mappings first, or leave the policy as it is. |
 | `mirror_off` | **Mirror off.** The remote repository runs in mode pullThrough, so it has no mirror to run. Set remote.mode to mirror first. |
 | `mirror_pass_running` | **Mirror pass running.** A pass of the repository's mirror is queued or running; the extension job names it. Wait for it to end, or read its job. |
 | `mirror_pass_too_soon` | **Mirror pass too soon.** The last pass of the mirror ended a short while ago; the extension until names when a pass may be requested again. |

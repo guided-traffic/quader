@@ -34,8 +34,9 @@ protected, how the run started. No secret is stored in the CI system. The job's 
 
 ## How mappings are evaluated
 
-- Mappings sit in tiers: `system`, and one per project. Within a tier the lowest `priority` whose condition holds is the match; the
-  matches of all tiers add up. No match anywhere refuses the exchange.
+- Mappings sit in tiers: `system`, [every job](../administer/ci-systems.md#let-every-job-of-an-instance-read) and one per project.
+  Within a tier the lowest `priority` whose condition holds is the match; the matches of all tiers add up. No match anywhere refuses
+  the exchange.
 - Because the first match decides, a mapping lists everything its jobs need, reading included: narrow rules at low numbers, broad
   ones at high numbers.
 - A mapping grants by **inline grants**, frozen into the token, and by **policies** that name it and, in the `system` tier, **groups**,

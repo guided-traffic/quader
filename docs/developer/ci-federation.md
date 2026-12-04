@@ -8,8 +8,10 @@ Status: built. W1 (issuers and keys, [below](#w1-issuers-and-signing-keys)), W2 
 validation and the shared JWS leaf, [below](#w2-the-claim-engine-and-the-validation)), W3 (the mappings, the dry run and the snippet,
 [below](#w3-the-mappings)), W4 (the token exchange, [below](#w4-the-exchange)), W5 (CI tokens at use time, [below](#w5-use-time)) and W6
 (the admin UI) and W7 ([below](#w7-the-end-to-end-tests-on-kind)) are built. The issuer double the tests exchange against is
-test/oidcstub. Specified and not built: the CI view, provider connections, the picker and the read of every
-job of an issuer (R-CI-035 to R-CI-039, packages P2 to P7); each package adds its section here. The CI systems beside GitLab
+test/oidcstub. Specified and not built: the CI view, provider connections and the picker (R-CI-036 to R-CI-038, packages P3 to P5);
+each package adds its section here. The issuers available to projects (R-CI-035) are built by package P2
+([below](#issuers-available-to-projects-package-p2)), the read of every job of an issuer (R-CI-039) by package P7
+([below](#p7-every-job-of-an-issuer-reads)). The CI systems beside GitLab
 (R-CI-031 to R-CI-034) are built by package P1 ([below](#p1-ci-systems-beside-gitlab)), which also removed the code of the withdrawn
 R-CI-022.
 
@@ -698,6 +700,48 @@ The exchange needs no rule of its own: the switch moves the issuer's `version`, 
 | `TestR_CI_035_AnOwnerReferencesOnlyIssuersAvailableToProjects`, `TestR_CI_035_WithdrawingAnIssuerSuspendsItsProjectMappingsUntilItIsAvailableAgain` ([availability_test.go](../../test/integration/ci/availability_test.go)) | integration, two web replicas | about 3.5 s each; JSON bodies of bytes, three ID tokens |
 | the R-CI-035 case of `TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase` ([journal_ci_replay_test.go](../../test/integration/backup/journal_ci_replay_test.go)) | integration, in process | milliseconds inside the test's 3 s |
 | the issuer list's column, the setting, the suspended mark, the project's empty state and the project row's routes ([ci-issuer-screens.spec.ts](../../web/src/app/features/ci/ci-issuer-screens.spec.ts), [ci-editor-screens.spec.ts](../../web/src/app/features/ci/ci-editor-screens.spec.ts)) | web unit | milliseconds |
+
+## P7: every job of an issuer reads
+
+R-CI-039, Q-CI-87 and Q-CI-89 to Q-CI-91: the owner's "weiter gefasste Freigaben". The every-job mapping is an ordinary mapping of a
+tier of its own, `every-job`, so evaluation, revocation, the journal, the bundle and the audit treat it as any mapping; what is its own
+is the address (one per issuer, named `every-job`), the condition node `{"everyJob": true}` and three save rules. Nothing about it
+depends on the CI system: a further format or CI system adds nothing here.
+
+### Files
+
+| File | Responsibility |
+|---|---|
+| [internal/ci/claims/condition.go](../../internal/ci/claims/condition.go) | `Node.EveryJob`, `IsEveryJob`, `FindEveryJob`; the parser takes `{"everyJob": true}` alone; `Validate` accepts it as the whole condition only |
+| [internal/ci/claims/evaluate.go](../../internal/ci/claims/evaluate.go), [match.go](../../internal/ci/claims/match.go) | the node is true (`opTrue`); with any other member it is false in both, as the fuzz target holds them equal |
+| [internal/ci/claims/check.go](../../internal/ci/claims/check.go) | `TierEveryJob`, `EveryJobName`, `IssuerFacts.EveryJob`; `checkEveryJobTier` (`every_job_tier_only`, `every_job_on_public_issuer`), `checkReadOnly` (`every_job_read_only`); `PinViolation` and `WriteRuleViolation` judge the mapping by its tier |
+| [internal/ci/mappings_every_job.go](../../internal/ci/mappings_every_job.go) | `GetEveryJob`, `PutEveryJob` (creates without `If-Match`, replaces with it), `DeleteEveryJob`; the 404 sentence of the tier |
+| [internal/ci/mappings_write.go](../../internal/ci/mappings_write.go) | `createTx`, `replaceTx`, `lockMappingOf`, `deleteOf`: the writes of any tier inside one transaction; the name `every-job` refused in the system tier |
+| [internal/ci/types.go](../../internal/ci/types.go), [ttl.go](../../internal/ci/ttl.go) | `Issuer.FactsOf(mapping)` (the facts of a saved mapping's tier); `tokenOwner`: system, then every-job, then the longest project contribution (Q-CI-90) |
+| [internal/ci/issuers_trust.go](../../internal/ci/issuers_trust.go), [policy_guard.go](../../internal/ci/policy_guard.go), `CiMappingsOfPolicy` of [ci_mappings.sql](../../internal/meta/postgres/queries/ci_mappings.sql) | the issuer switch to public (409 `mappings_unpinned` naming `every-job`) and the widening policy write (409 `mappings_widened`), the every-job mapping's groups reached like a system mapping's |
+| [internal/api/v1/ci_every_job_api.go](../../internal/api/v1/ci_every_job_api.go) | `GET`, `PUT`, `DELETE /api/v1/ci/issuers/{issuer}/every-job` |
+| [00200_ci_every_job.sql](../../internal/meta/postgres/migrations/00200_ci_every_job.sql) | the tier in the check, the name `every-job` for the tier, the partial unique index `ci_mappings_every_job` |
+| [web/src/app/features/ci/every-job.ts](../../web/src/app/features/ci/every-job.ts) | the section above the issuer's mappings; `everyJobInput` builds the body and keeps what only the API set (Q-CI-91) |
+
+### What the other packages rely on
+
+- The CI view (P3) finds the every-job mapping in `MappingService.List` with `tier = every-job` and heads its issuer's group with it.
+  A grant index, a bundle or a journal entry needs no case of its own: `claims.Frozen.Check` accepts the tier without a project.
+- A save of any tier goes through `check` with `facts.EveryJob` set from the tier; a saved mapping's facts come from
+  `Issuer.FactsOf(m)`, never from `Facts(project)` alone, or the every-job rules are skipped.
+- The issuer's mapping list on the screen leaves the every-job row out; the claim tester names its tier "Every job".
+- P2's availability does not reach it (Q-CI-92): `markSuspended`, `CiMappingsActive`, `CiMappingsLive`, `availableTo` and
+  `suspendProjects` all key on a project's tier (`Project`, `project_id`), which the every-job mapping has none of. A change there that
+  widened the suspension to every tier but `system` would suspend it.
+
+### Tests
+
+| Test | Tier, time, data |
+|---|---|
+| `TestR_CI_039_TheEveryJobNodeMatchesEveryToken`, `TestR_CI_039_TheSaveRulesOfTheEveryJobMapping`, `TestR_CI_039_PolicyAndIssuerChangesMeetTheEveryJobRules` ([every_job_test.go](../../internal/ci/claims/every_job_test.go)) | unit, under 10 ms together; condition literals |
+| `TestR_CI_039_EveryJobNeverShadowsTheSystemTier`, `TestR_CI_039_TheEveryJobMappingOwnsATokenBeforeAProject` ([every_job_test.go](../../internal/ci/every_job_test.go)) | unit, under 10 ms; three mappings built in Go |
+| `TestR_CI_039_EveryJobOfAPrivateIssuerReadsWhatIsNamedOnce`, `TestR_CI_039_AJobTheSystemTierMatchesGetsBothContributions` ([every_job_test.go](../../test/integration/ci/every_job_test.go)) | integration, 6 to 11 s together on the shared stack (load-dependent); one npm repository, one package document of bytes |
+| [every-job.spec.ts](../../web/src/app/features/ci/every-job.spec.ts) | web, under 1 s; the fake API |
 
 ## W7: the end-to-end tests on kind
 

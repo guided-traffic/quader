@@ -12,6 +12,7 @@ import { IssuanceList } from './issuance-list';
 import { ciNewIssuerTitle } from './ci-system-names';
 import { IssuerForm } from './issuer-form';
 import { IssuerKeys } from './issuer-keys';
+import { EveryJob } from './every-job';
 import { MappingList } from './mapping-list';
 import { ErrorNotice } from '../../shared/error-notice';
 import { Disclosure } from '../../shared/ui/disclosure';
@@ -32,7 +33,7 @@ export type IssuerTab = (typeof ISSUER_TABS)[number];
  */
 @Component({
   selector: 'quader-ci-issuer-detail',
-  imports: [Loading, Busy, PageHeader, TabContent, TabGroup, TabPage, RouterLink, ErrorNotice, IssuanceList, IssuerForm, IssuerKeys, MappingList, Disclosure, Unavailable],
+  imports: [Loading, Busy, PageHeader, TabContent, TabGroup, TabPage, RouterLink, ErrorNotice, IssuanceList, IssuerForm, IssuerKeys, EveryJob, MappingList, Disclosure, Unavailable],
   template: `
     <quader-page-header [heading]="issuer()" [name]="true">
       <span meta class="badge" i18n="@@ci.issuer.heading">CI issuer</span>
@@ -82,6 +83,8 @@ export type IssuerTab = (typeof ISSUER_TABS)[number];
         </quader-tab>
         <quader-tab label="Mappings" i18n-label="@@ci.issuer.tab.mappings">
           <ng-template quaderTabContent>
+            <!-- What every job of the issuer reads stands before the mappings: it adds to them and never shadows one (R-CI-039). -->
+            <quader-ci-every-job [issuer]="i" />
             <section aria-labelledby="ci-mappings">
               <h2 id="ci-mappings" i18n="@@ci.issuer.mappings">Mappings</h2>
               <quader-ci-mapping-list [issuer]="i.name" />

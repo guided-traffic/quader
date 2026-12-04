@@ -3,8 +3,8 @@
 Status: the issuer record, its read-only configuration form and the signing-key store (work package W1 of
 [ci-federation.md](../developer/ci-federation.md)), the identity mappings with their save-time rules (work package W3), the token exchange (work
 package W4) and the use time of a CI token (work package W5) are built; the other CI systems and the rule for writes where a CI system
-asserts no protection (R-CI-031 to R-CI-034) are built by package P1. Specified and not built: the read of every job of an issuer
-(R-CI-039). Their gaps are H-2572 to H-2574 below. This page answers three questions: what does Quader trust when it
+asserts no protection (R-CI-031 to R-CI-034) are built by package P1, the read of every job of an issuer (R-CI-039) by package P7. Their
+gaps are H-2572 to H-2574 below. This page answers three questions: what does Quader trust when it
 trusts a CI issuer, and what can reach or change that trust; what an anonymous caller of the exchange can cause; and what decides what a
 verified job receives.
 
@@ -123,8 +123,9 @@ interval. The throttles are per-replica state that can change an answer for at m
 The exchange is anonymous: its caller proves a job identity with a token and nothing else. What that identity receives is decided by
 the mapping set of the issuer alone ([R-CI-009](../spec/ci-federation.md)), so the mappings are the access control of the
 endpoint and the rules on saving them are its configuration checks. A token is evaluated per tier, the first matching mapping of a
-tier decides it, and the tiers add up: the administrators' tier `system` and one tier `project:<projectKey>` per project
-([select.go](../../internal/ci/select.go)). A disabled mapping is not looked at, so disabling a narrow mapping lets its jobs fall
+tier decides it, and the tiers add up: the administrators' tier `system`, the issuer's `every-job` mapping in a tier of its own, and one
+tier `project:<projectKey>` per project ([select.go](../../internal/ci/select.go)). The every-job mapping matches every job of the
+issuer by design, so it stands in no tier where it would be the first match before other mappings: it only adds. A disabled mapping is not looked at, so disabling a narrow mapping lets its jobs fall
 through to the next one of the tier, which can grant more; the event of the disable carries a journal entry for that reason
 ([mappings_store.go](../../internal/ci/mappings_store.go)).
 
@@ -140,7 +141,12 @@ through to the next one of the tier, which can grant more; the event of the disa
 the lookups that need the database ([mappings_write.go](../../internal/ci/mappings_write.go) `check`). Each refuses a mapping that would
 hand an anonymous caller more than its author meant:
 
-- a condition with no leaf (`catch_all_condition`) matches every job of the issuer; on a public issuer (gitlab.com) a condition
+- a condition with no leaf (`catch_all_condition`) matches every job of the issuer. Matching every job is the every-job mapping's
+  alone, through the explicit node `{"everyJob": true}` that no other mapping may hold (`every_job_tier_only`), so an empty condition
+  is still refused; the every-job mapping exists only on an issuer that is not public (`every_job_on_public_issuer`), grants `read`
+  only, also through its policies and groups and after the save (`every_job_read_only`, a widening policy write answers
+  `409 mappings_widened`), and an issuer switch to public is refused while it exists (`409 mappings_unpinned`), so no job of a public
+  issuer is ever "every job" ([R-CI-039](../spec/ci-federation.md#r-ci-039--every-job-of-an-issuer-reads), H-2574); on a public issuer (gitlab.com) a condition
   without an `equals` or `in` leaf on an immutable ID claim (`pin_required`) matches any project of the world that can reach the
   audience ([R-CI-005](../spec/ci-federation.md));
 - a grant of `deploy`, `overwrite` or `delete` needs `ref_protected` at the top of the condition (`unprotected_write`), since on an
@@ -475,6 +481,8 @@ Component: the `every-job` tier of [R-CI-039](../spec/ci-federation.md#r-ci-039-
 ([Q-CI-87](../spec/ci-federation.md#q-ci-87--every-valid-job-of-a-private-issuer-may-read-a-set-of-repositories-named-once)). Subject:
 an `every-job` mapping. Every valid job of the issuer reads what the mapping names, and, being an internal subject, every `internal`
 repository ([H-1052](visibility.md#h-1052--a-technical-token-or-a-ci-token-reads-every-internal-repository-not-only-what-it-was-made-for)).
-Dormant: R-CI-039 is not built (package P7); live once such a mapping exists. What makes it real: anyone who may create a project or
+Live once such a mapping exists (built by package P7: [mappings_every_job.go](../../internal/ci/mappings_every_job.go)). What makes it real: anyone who may create a project or
 run a pipeline on that instance, today or later, reads through it. What bounds it: the mapping is refused on a public issuer, so it
-exists only where an administrator set `public_issuer: false` under its criterion (R-CI-005), and it grants `read` only.
+exists only where an administrator set `public_issuer: false` under its criterion (R-CI-005), and it grants `read` only; the issuer page
+shows it above the mappings with the sentence that a CI token also reads every `internal` repository, and its create, replace and
+delete are audited as any mapping's (`ci.mapping.created`, `.updated`, `.deleted` with the tier `every-job`).

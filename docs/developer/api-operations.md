@@ -331,6 +331,9 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `GET /api/v1/ci/issuers/{issuer}/mappings/{name}` | `getCiMapping` | `ci:read` |
 | `PUT /api/v1/ci/issuers/{issuer}/mappings/{name}` | `replaceCiMapping` | `ci:write` · recent sign-in |
 | `DELETE /api/v1/ci/issuers/{issuer}/mappings/{name}` | `deleteCiMapping` | `ci:write` · recent sign-in |
+| `GET /api/v1/ci/issuers/{issuer}/every-job` | `getCiEveryJob` | `ci:read` |
+| `PUT /api/v1/ci/issuers/{issuer}/every-job` | `putCiEveryJob` | `ci:write` · recent sign-in; creates without `If-Match`, replaces with it |
+| `DELETE /api/v1/ci/issuers/{issuer}/every-job` | `deleteCiEveryJob` | `ci:write` · recent sign-in |
 | `POST /api/v1/ci/issuers/{issuer}/evaluate` | `evaluateCiMappings` | `ci:read` |
 | `GET /api/v1/ci/issuers/{issuer}/snippets/{kind}` | `getCiSnippet` | `ci:read` |
 | `GET /api/v1/ci/issuances` | `listCiIssuances` | `tokens:read` |

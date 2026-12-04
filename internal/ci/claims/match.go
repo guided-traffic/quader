@@ -27,6 +27,8 @@ const (
 	opLiterals
 	opGlob
 	opRegex
+	// opTrue is the node `{"everyJob": true}` of an every-job mapping (R-CI-039): it matches every token.
+	opTrue
 )
 
 type cnode struct {
@@ -51,6 +53,10 @@ func CompileCondition(n Node) Condition { return Condition{root: compileNode(n)}
 
 func compileNode(n Node) cnode {
 	switch {
+	case n.IsEveryJob():
+		return cnode{op: opTrue}
+	case n.EveryJob:
+		return cnode{}
 	case n.combinators() > 1 || (n.combinators() == 1 && n.IsLeaf()):
 		return cnode{}
 	case n.IsLeaf():
@@ -120,6 +126,8 @@ func (n *cnode) eval(cl Claims) bool {
 		return false
 	case opFalse:
 		return false
+	case opTrue:
+		return true
 	}
 	return n.leaf(cl)
 }

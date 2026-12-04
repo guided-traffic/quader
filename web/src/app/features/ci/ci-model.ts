@@ -111,6 +111,7 @@ export function conditionFromNode(n: CondNode): CiCondition {
 /** A readable one-line form of a condition: `namespace_id in [4711] and ref_protected = true`. */
 export function summarizeCondition(c: CiCondition, top = true): string {
   const wrap = (s: string): string => (top ? s : `(${s})`);
+  if (c.everyJob) return EVERY_JOB;
   if (c.all) return wrap(c.all.map((x) => summarizeCondition(x, false)).join(` ${AND} `));
   if (c.any) return wrap(c.any.map((x) => summarizeCondition(x, false)).join(` ${OR} `));
   if (c.not) return `${NOT} ${summarizeCondition(c.not, false)}`;
@@ -122,6 +123,7 @@ export function summarizeCondition(c: CiCondition, top = true): string {
   if (c.present !== undefined) return `${subject} ${c.present ? PRESENT : ABSENT}`;
   return `${subject} = ${String(c.equals)}${fold}`;
 }
+const EVERY_JOB = $localize`:@@ci.summary.every-job:every job of the issuer`;
 const AND = $localize`:@@ci.summary.and:and`;
 const OR = $localize`:@@ci.summary.or:or`;
 const NOT = $localize`:@@ci.summary.not:not`;
@@ -146,6 +148,7 @@ export function summarizeGrants(g: CiGrants): string[] {
 
 export function tierLabel(tier: string): string {
   if (tier === 'system') return $localize`:@@ci.tier.system:System`;
+  if (tier === 'every-job') return $localize`:@@ci.tier.every-job:Every job`;
   if (tier.startsWith('project:')) return $localize`:@@ci.tier.project:Project ${tier.slice('project:'.length)}:project:`;
   return tier;
 }

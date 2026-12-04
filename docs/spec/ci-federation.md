@@ -2,9 +2,10 @@
 
 Status: built in beta phase 5 (2026-11-03) for GitLab: R-CI-001 to R-CI-021 and R-CI-028 to R-CI-030, see the contract page
 [ci-federation.md](../developer/ci-federation.md); GitHub, Bitbucket and every other CI system (R-CI-025, R-CI-026, R-CI-031 to
-R-CI-034) by package P1 and the issuers available to projects (R-CI-035) by package P2. Specified and not built: the CI view
-(R-CI-036), the provider connections and the pipeline picker (R-CI-037, R-CI-038) and the read of every job of an issuer (R-CI-039),
-each marked with the package that builds it; R-CI-023, R-CI-024 and R-CI-027 beyond GitLab stay P1. R-CI-022 is withdrawn by the owner
+R-CI-034) by package P1, the issuers available to projects (R-CI-035) by package P2 and the read of every job of an issuer
+(R-CI-039) by package P7. Specified and not built: the CI view (R-CI-036), the provider connections and the pipeline picker
+(R-CI-037, R-CI-038), each marked with the package that builds it; R-CI-023, R-CI-024 and R-CI-027 beyond GitLab stay P1. R-CI-022
+is withdrawn by the owner
 ([Q-CI-71](#q-ci-71--a-pipeline-signs-in-with-its-jobs-oidc-id-token-only)).
 
 This page specifies how a CI job gets Quader permissions without a stored secret. The job asks its CI system for an OIDC ID
@@ -684,6 +685,11 @@ Priority: **MVP** · Covers: CIOIDC-001, CIOIDC-002, CIOIDC-033
   | `true` (default; always for `https://gitlab.com`) | every mapping (`pin_required`) | every instance where people other than trusted ones can create groups or projects |
   | `false` | a mapping that writes (`unpinned_write`, R-CI-010); a read-only mapping may match by path alone and is saved with the warning `unpinned_condition` (H-30) | an instance where only trusted people can create groups and projects |
 
+- "Every job" of an issuer (R-CI-039) exists only where `public_issuer` is `false`: on a public issuer every job would be every
+  account of the CI service. There the broadest mapping is every job of one tenant, a pin on the tenant claim alone
+  (`namespace_id` for GitLab, `repository_owner_id` or `enterprise_id` for GitHub, `workspaceUuid` for Bitbucket), which this rule
+  already accepts.
+
 **Acceptance criteria**
 
 - With CI issuers `gitlab-com` and `gitlab-internal` configured, a gitlab.com token whose claims
@@ -1029,8 +1035,11 @@ An identity mapping belongs to one CI issuer and consists of:
 Evaluation per exchange:
 
 1. Consider the enabled mappings of the selected CI issuer.
-2. Group them into tiers: `system` (administrator mappings) and one tier `project:<projectKey>` per project that has
-   mappings of the issuer, managed by the project's Owners (Q-CI-26, [Q-AUTHZ-208](authorization.md#q-authz-208--four-project-roles-reader-developer-maintainer-owner)). P1 adds one tier per delegation to a group (R-CI-023).
+2. Group them into tiers: `system` (administrator mappings), `every-job` (the issuer's every-job mapping, at most one, whose
+   condition `{"everyJob": true}` matches every token of the issuer; R-CI-039) and one tier `project:<projectKey>` per project
+   that has mappings of the issuer, managed by the project's Owners (Q-CI-26, [Q-AUTHZ-208](authorization.md#q-authz-208--four-project-roles-reader-developer-maintainer-owner)). P1 adds one tier per delegation to a group (R-CI-023).
+   The `every-job` tier is a tier of its own so that it only adds: in the system tier an always-matching mapping would be the
+   tier's first match and shadow every system mapping after it ([Q-CI-87](#q-ci-87--every-valid-job-of-a-private-issuer-may-read-a-set-of-repositories-named-once)).
 3. Within a tier, evaluate in ascending `priority`. The first mapping whose condition is true is
    that tier's match. Later mappings of the tier are not evaluated.
 4. The token's grants are the union of the tier matches: at most one mapping per tier, so a job that matches the
@@ -1038,7 +1047,8 @@ Evaluation per exchange:
    A project's mapping can neither shadow a system mapping nor another project's, because tiers combine by union, and
    it changes nothing of what another tier gives the token ([Q-CI-47](#q-ci-47--a-project-tier-changes-only-what-its-own-tier-gives-a-token)):
    its render failure (step 6), its `max_ttl_seconds` (R-CI-016) and its disable or delete (R-CI-017) reach its own
-   contribution only. The token belongs to the system tier's contributing mapping; without one, to the project
+   contribution only. The token belongs to the system tier's contributing mapping; without one, to the every-job mapping
+   (R-CI-039, [Q-CI-90](#q-ci-90--the-every-job-mapping-owns-a-token-before-a-projects-mapping)); without either, to the project
    contribution whose `max_ttl_seconds` is the longest (none is longest; a tie goes to the first in evaluation order).
    When the owner's contribution ends, ownership passes to the longest remaining one (R-CI-017,
    [Q-CI-70](#q-ci-70--a-mappings-end-ends-its-contribution-within-the-revocation-bound-and-the-token-passes-to-the-longest-remaining-one)).
@@ -1090,7 +1100,7 @@ CREATE TABLE ci_mappings (
   issuer_id      uuid NOT NULL REFERENCES ci_issuers(id) ON DELETE RESTRICT,
   principal_id   uuid NOT NULL UNIQUE REFERENCES principal(id),  -- kind 'ci_mapping', name '<issuer>/<mapping>'
                                                      -- or '<issuer>/<projectKey>/<mapping>' (project tier)
-  tier           text NOT NULL DEFAULT 'system',      -- 'system', 'project:<projectKey>' or 'delegation:<uuid>' (P1)
+  tier           text NOT NULL DEFAULT 'system',      -- 'system', 'every-job' (R-CI-039), 'project:<projectKey>' or 'delegation:<uuid>' (P1)
   project_id     uuid REFERENCES project(id) ON DELETE RESTRICT,  -- the project of a 'project:<projectKey>' tier
   delegation_id  uuid,                                -- R-CI-023, NULL for the system tier
   name           text NOT NULL CHECK (name ~ '^[a-z0-9][a-z0-9._-]{1,63}$'),
@@ -1111,7 +1121,10 @@ CREATE TABLE ci_mappings (
 );
 ```
 
-`tier` is checked to be `system`, `project:<projectKey>` or `delegation:<uuid>`. A project tier names its project in `project_id`
+`tier` is checked to be `system`, `every-job`, `project:<projectKey>` or `delegation:<uuid>`. The `every-job` tier holds at most one
+mapping per issuer, named `every-job` (a check and the partial unique index `ci_mappings_every_job`, migration
+[00200](../../internal/meta/postgres/migrations/00200_ci_every_job.sql)); the name `every-job` is refused in the system tier
+(422 `invalid_name`), whose principal `<issuer>/every-job` it would take. A project tier names its project in `project_id`
 (a foreign key `ON DELETE RESTRICT`, so a project with mappings cannot be deleted; the project service answers 409
 `project_not_empty` first), and `delegation_id` has no foreign key until R-CI-023 adds its table.
 
@@ -1263,9 +1276,19 @@ Regular expressions are opt-in: they apply only through the `regex` operator, an
 anchors the expression as `^(?:…)$`, limits it to 512 characters, and compiles it when the
 mapping is saved; an invalid expression answers 422.
 
+The node `{"everyJob": true}` (R-CI-039) is no leaf and no combinator: it matches every token of the issuer, and it is valid only
+as the whole condition of the issuer's every-job mapping. An empty condition `{}` stays `catch_all_condition`, so a condition that
+was meant to test claims and came out empty is still refused; matching every job takes the explicit node.
+
 Save-time rules (422 with a `reason` on violation):
 
 - `catch_all_condition`: the condition has no leaf.
+- `every_job_tier_only`: the node `{"everyJob": true}` stands in a mapping of another tier, or anywhere but as the whole
+  condition, or the every-job mapping has another condition (R-CI-039). It is judged before every other rule.
+- `every_job_on_public_issuer`: the every-job mapping on an issuer with `public_issuer: true` (R-CI-005).
+- `every_job_read_only`: the every-job mapping grants an action other than `read`, inline, through a listed policy or through
+  a listed group, or sets `options.allow_unprotected_refs` ([Q-CI-89](#q-ci-89--the-every-job-mapping-is-written-by-one-put-and-its-refusals-reuse-the-mapping-rules)).
+  The pin and write rules below do not apply to it: it pins nothing by design and never writes.
 - `pin_required`: the CI issuer is public and the top-level `all` (or the root leaf) has no
   `equals` or `in` leaf on a `pin_claims` claim (R-CI-005).
 - `unprotected_write`: see R-CI-011.
@@ -1283,7 +1306,7 @@ Warnings (returned in the save response's `warnings` array with their `code`; th
 - `unguarded_template_claim`: a template that references a claim neither in `required_claims` nor
   guarded by `present: true` at the top level;
 - `unpinned_condition`: a mapping of a CI issuer with `public_issuer: false` whose condition has
-  no pin leaf (H-30);
+  no pin leaf (H-30), except the every-job mapping, which pins nothing by design (R-CI-039);
 - `repository_template_unconstrained`: a `repositories` template (R-CI-014) without a `require`
   filter. Every project inside the pin chooses the substituted value through its own path, so it
   can select any existing repository whose key fits the literal part;
@@ -1464,7 +1487,11 @@ three, before caps and `scope` narrowing:
   and they keep holding after the save: a policy create or update that would give a mapping it reaches (through the mapping's own
   entry, or the entry of a group a system mapping lists) `deploy`, `overwrite` or `delete` that a save of the mapping would refuse
   (`pin_required`, `unprotected_write`, `unpinned_write`) answers 409 `mappings_widened`, as an issuer change that would unpin a
-  mapping answers `mappings_unpinned` (R-CI-001). The problem names the mappings in `mappings` to a caller with `ci:read` and a
+  mapping answers `mappings_unpinned` (R-CI-001). The every-job mapping (R-CI-039) is judged the same way by its own rule: a policy
+  write that would give it, through its own entry or a listed group, any action but `read` answers 409 `mappings_widened`
+  (`every_job_read_only`), and switching its issuer to `public_issuer: true` answers 409 `mappings_unpinned` naming `every-job`
+  until it is deleted (Q-CI-50, [Q-CI-89](#q-ci-89--the-every-job-mapping-is-written-by-one-put-and-its-refusals-reuse-the-mapping-rules)).
+  The problem names the mappings in `mappings` to a caller with `ci:read` and a
   project's own mappings to its Owner; anyone else, a project's Owner whose project policy a system mapping lists, is told only that
   a CI mapping of the installation depends on the policy. A group gets its actions only from policy entries, so no write of a group
   itself can widen a mapping.
@@ -3080,7 +3107,15 @@ connected account (R-AUTH-047), and the pick becomes the mapping's pins, so nobo
 ### R-CI-039 · Every job of an issuer reads
 Priority: **P1** · Covers: quader-only
 
-Not built (package P7). The owner's "weiter gefasste Freigaben" (2026-12-04,
+Built (package P7): the node `everyJob` of [condition.go](../../internal/ci/claims/condition.go), its save rules in
+[check.go](../../internal/ci/claims/check.go) (`checkEveryJobTier`, `checkReadOnly`, and `PinViolation` and `WriteRuleViolation`
+for an issuer change and a policy write), the tier and its address in
+[mappings_every_job.go](../../internal/ci/mappings_every_job.go), the token's owner in [ttl.go](../../internal/ci/ttl.go), the
+schema of migration [00200](../../internal/meta/postgres/migrations/00200_ci_every_job.sql) and the section "Every job of this
+issuer" of the issuer page (R-UI-035, [every-job.ts](../../web/src/app/features/ci/every-job.ts)); tested by
+`TestR_CI_039_TheSaveRulesOfTheEveryJobMapping`, `TestR_CI_039_EveryJobNeverShadowsTheSystemTier` and the integration cases
+`TestR_CI_039_EveryJobOfAPrivateIssuerReadsWhatIsNamedOnce` and `TestR_CI_039_AJobTheSystemTierMatchesGetsBothContributions`. The
+owner's "weiter gefasste Freigaben" (2026-12-04,
 [Q-CI-87](#q-ci-87--every-valid-job-of-a-private-issuer-may-read-a-set-of-repositories-named-once)): every valid job of an
 instance reads a set of repositories named once, without a grant per repository.
 
@@ -3092,7 +3127,20 @@ instance reads a set of repositories named once, without a grant per repository.
   while it has one answers 409. On a public issuer the broadest mapping is every job of one tenant, a pin on its tenant claim alone
   (R-CI-005).
 - The node `{"everyJob": true}` anywhere else, or another condition in the tier, answers 422 `every_job_tier_only`.
-- `GET|PUT|DELETE /api/v1/ci/issuers/{issuer}/every-job` (`ci:read`, `ci:write`, `If-Match`). The gap is H-2574 of
+- `GET|PUT|DELETE /api/v1/ci/issuers/{issuer}/every-job` (`ci:read`, `ci:write` with a recent sign-in). The body and the answer are
+  a mapping's (`CiMappingInput`, `CiMapping` with `tier: every-job`). The `PUT` creates without `If-Match` (201) and replaces with
+  it (428 without, 412 for a stale one; an `If-Match` where none exists answers 412), the `DELETE` takes it optionally
+  ([Q-CI-89](#q-ci-89--the-every-job-mapping-is-written-by-one-put-and-its-refusals-reuse-the-mapping-rules)). The issuer's
+  mapping list (`GET …/mappings`) holds it with the other tiers; the dry run traces it as a tier of its own.
+- What it gives a token freezes like any contribution, and its disable, replace and delete end it in the issued tokens within the
+  revocation bound (R-CI-017). The cross-project guard of R-CI-012 applies: a fork pipeline gets nothing from it unless its
+  `options.cross_project_source` is `read_only`.
+- It is the administrators' grant on the issuer, not a project's reference to it: withdrawing the issuer from projects (R-CI-035)
+  neither suspends it nor ends what it gave, and an issuer that was never available to projects may have one
+  ([Q-CI-92](#q-ci-92--withdrawing-an-issuer-from-projects-leaves-its-every-job-mapping)).
+- The issuer page shows it above the mappings as one state: off, "Only jobs that a mapping matches receive a token."; on, what
+  it reads and that a CI token also reads every `internal` repository; on a public issuer, why it is not offered
+  ([Q-CI-91](#q-ci-91--the-screen-edits-what-every-job-reads-and-keeps-what-only-the-api-set)). The gap is H-2574 of
   [security/ci-federation.md](../security/ci-federation.md#what-this-does-not-cover).
 
 **Acceptance criteria**
@@ -5361,7 +5409,7 @@ the options below; it stands until the owner objects.
 
 **Choice:** (a). Never writes ("lesen"), and only on an issuer that is not public: on gitlab.com, github.com or bitbucket.org
 "every job" would be every account on the internet, so there the broadest mapping is every job of one group, organisation or
-workspace, pinned by its ID (R-CI-005). Package P7 builds it.
+workspace, pinned by its ID (R-CI-005). Package P7 built it ([Q-CI-89](#q-ci-89--the-every-job-mapping-is-written-by-one-put-and-its-refusals-reuse-the-mapping-rules) to [Q-CI-91](#q-ci-91--the-screen-edits-what-every-job-reads-and-keeps-what-only-the-api-set)).
 
 **Rationale:** one mapping per issuer gives one line per issuer in the CI view and a fixed principal `ci:<issuer>/every-job` for
 policies. Because every job of the issuer becomes an internal subject, it also reads every `internal` repository (H-1052,
@@ -5486,6 +5534,83 @@ the live discovery document's `claims_supported` (read 2026-12-04).
 **Rationale:** the first real token replaces its fixture: one file and its unit test, which checks that the profile's roles still
 resolve. The development agent would revisit this as soon as an owner or a builder can record a token of a system.
 **Applied:** R-CI-025, R-CI-031, R-CI-033, R-CI-034; `TestR_CI_031_EachProfileResolvesItsRolesFromItsFixture`.
+
+### Q-CI-89 · The every-job mapping is written by one PUT, and its refusals reuse the mapping rules
+
+Status: **Decided by the development agent** (package P7) — selected from the options below; it stands until the owner objects.
+
+Context: R-CI-039 fixes the resource (`GET|PUT|DELETE …/every-job`, one per issuer) and the save codes, not how a first one is
+created, nor how an issuer switch to public or a policy write that widens it answers.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `PUT` creates without `If-Match` and replaces with it (Q-API-354, as a project's first maximum of R-LIM-033); the issuer switch answers 409 `mappings_unpinned` and a widening policy write 409 `mappings_widened`, both naming `every-job`; `options.allow_unprotected_refs` answers `every_job_read_only` (chosen) | One request for the one resource; the two 409 codes clients already handle | A client handles one switch; no new 409 code; the read-only rule holds after the save as the write rules do | The 409 codes' names speak of pins and writes; the detail says every-job |
+| (b) `POST` to create, `PUT` with `If-Match` to replace | Two operations | The shape of the mapping routes | A collection route for a resource that has at most one |
+| (c) New 409 codes for the switch and the policy write | Exact names | Precise | Two more codes for one mapping per issuer; every client learns them |
+
+**Choice:** (a). The name `every-job` is refused in the system tier (422 `invalid_name`): both tiers' principals are
+`<issuer>/<name>`, so a system mapping of that name would take the every-job mapping's principal `ci:<issuer>/every-job`.
+**Rationale:** one resource per issuer is addressed, not collected; the refusals are the mapping rules' own, so the policy guard and
+the issuer's pin check hold the every-job rules after the save without a code path of their own (`WriteRuleViolation`,
+`PinViolation`). The development agent would revisit (c) if a client must tell the every-job refusal apart without reading the
+detail.
+**Applied:** R-CI-010, R-CI-013, R-CI-039; `TestR_CI_039_PolicyAndIssuerChangesMeetTheEveryJobRules`,
+`TestR_CI_039_EveryJobOfAPrivateIssuerReadsWhatIsNamedOnce`.
+
+### Q-CI-90 · The every-job mapping owns a token before a project's mapping
+
+Status: **Decided by the development agent** (package P7) — selected from the options below; it stands until the owner objects.
+
+Context: a token belongs to one contribution, whose `max_ttl_seconds` is the token's (R-CI-016, Q-CI-47): the system tier's, else the
+longest project contribution. A job that no system mapping matches but the every-job mapping and a project's mapping do needs an
+owner.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) System tier, then every-job, then the longest project contribution (chosen) | `tokenOwner` of [ttl.go](../../internal/ci/ttl.go) | Both are the administrators' mappings: no project decides the token of a job the administrators give grants to, as Q-CI-47 holds for the system tier | A project mapping's longer bound no longer lengthens a token the every-job mapping also contributes to |
+| (b) Every-job counts as a project contribution | No new order | Simple | A project Owner's `max_ttl_seconds` would decide the token every job of the issuer reads with |
+
+**Choice:** (a).
+**Rationale:** Q-CI-47's reason for the system tier applies to the every-job tier word for word. The development agent would revisit
+it if the owner wants a project's bound to win.
+**Applied:** R-CI-009 step 4; `TestR_CI_039_TheEveryJobMappingOwnsATokenBeforeAProject`.
+
+### Q-CI-91 · The screen edits what every job reads, and keeps what only the API set
+
+Status: **Decided by the development agent** (package P7) — selected from the options below; it stands until the owner objects.
+
+Context: the owner's rule "simple by default, details on demand" (2026-11-12) and the plan's "the editor's actions are `read` only,
+with no condition builder". The API resource is a whole mapping (groups, several inline grants, paths, a lifetime, options).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The section asks for repositories (one per line, `upstream/*` filled in for the first one) and policies; it writes the repositories as the first inline grant over every package (`**`), and keeps the groups, further inline grants, the paths of the first, the lifetime and the options as stored (chosen) | [every-job.ts](../../web/src/app/features/ci/every-job.ts) | The plain path is two fields; a save from the screen changes only what it shows | Groups and further grants are set through the API only |
+| (b) The full mapping editor without the condition | Everything editable | Power users | The editor's lifetime, options, ownership and actions are nothing a plain administrator needs here |
+
+**Choice:** (a). The issuer's mapping list on the screen leaves the every-job row out, because the section above it shows it, and its
+empty state says that a job may still get a token from every job; the API's list keeps it with the other tiers. On a public issuer the section
+says why there is no every job and points to the mappings below it, where one pins one group.
+**Rationale:** the owner asked for one place to say "every job reads our upstream repositories". The development agent would revisit
+(b) when an administrator needs the lifetime or the groups on the screen.
+**Applied:** R-CI-039, R-UI-035; `web/src/app/features/ci/every-job.spec.ts`.
+
+### Q-CI-92 · Withdrawing an issuer from projects leaves its every-job mapping
+
+Status: **Decided by the development agent** (package P7) — selected from the options below; it stands until the owner objects.
+
+Context: R-CI-035 (package P2) suspends a project's mappings on an issuer that an administrator withdrew from projects
+([Q-CI-79](#q-ci-79--a-withdrawn-issuer-suspends-the-projects-mappings-and-ends-their-tokens)). The every-job mapping also gives jobs of
+every project a token, so the question is whether a withdrawal reaches it.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Untouched: it stays live like a system mapping (chosen) | P2's suspension keys on a project's tier (`project_id`), which the every-job mapping has none of | Availability is the administrators' approval of Owners' references; the every-job mapping is the administrators' own grant on the issuer, as a system mapping is. The owner's words name "every valid job of instance XY", not projects that were approved | A withdrawal does not stop what every job reads: the administrator stops it with **Stop** |
+| (b) Suspended with the project mappings | Every job reads only while the issuer is available | One switch ends every grant that reaches a project's job | Mixes two decisions: an issuer kept from Owners (the default) could never let every job read |
+
+**Choice:** (a).
+**Rationale:** availability is off by default, so (b) would make every job's read depend on a switch about Owners' mappings. The
+development agent would revisit it if the owner wants one switch to stop every grant on an issuer.
+**Applied:** R-CI-035, R-CI-039; the R-CI-035 case of `TestR_CI_039_AJobTheSystemTierMatchesGetsBothContributions`.
 
 ## What this does not cover
 

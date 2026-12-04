@@ -527,6 +527,30 @@ export async function* projectCiChoices(page: Page): AsyncGenerator<string> {
 }
 
 /**
+ * What every job of a private CI issuer reads (R-CI-039, R-UI-035): the section on, as the seed stores it; its editor, opened by its
+ * first button; and off, the state of an issuer without the mapping, whose read the walk answers with 404 in the browser, so the seed's
+ * mapping stays for the other screens. Found by place and test id, never by a word, for the German pass.
+ */
+export async function* everyJobStates(page: Page): AsyncGenerator<string> {
+  const section = page.locator('main quader-ci-every-job');
+  await expect(section.locator('[data-testid="every-job-on"]')).toBeVisible();
+  yield 'on';
+  await section.locator('.row-actions button').first().click();
+  await expect(section.locator('textarea[name="every-job-repositories"]')).toBeVisible();
+  yield 'editor';
+  const read = '**/api/v1/ci/issuers/*/every-job';
+  await page.route(read, (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ status: 404, contentType: 'application/problem+json', json: { status: 404, code: 'not_found', title: 'Not found', detail: 'The CI issuer has no every-job mapping.' } })
+      : route.fallback(),
+  );
+  await page.reload();
+  await expect(section.locator('[data-testid="every-job-off"]')).toBeVisible();
+  yield 'off';
+  await page.unroute(read);
+}
+
+/**
  * The create form of a CI issuer with the help sign of "Public issuer" tapped (R-UI-267, R-CI-005): the switch's criterion, who can
  * create groups and projects on that GitLab, pinned in its bubble, inside the window at every width.
  */

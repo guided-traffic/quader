@@ -36,6 +36,7 @@ import {
   bitbucketIssuer,
   ciIssuer,
   ciProject,
+  privateIssuer,
   genericNotes,
   unlistedFiles,
 } from './seed';
@@ -150,6 +151,7 @@ import {
   issuerSystems,
   issuerStates,
   projectCiChoices,
+  everyJobStates,
   legalAlone,
   legalBar,
   legalDrawers,
@@ -4813,6 +4815,17 @@ export const screens: readonly Screen[] = [
   { id: 'admin-ci-new-systems', path: '/ui/admin/ci/new', kinds: ['admin'], walk: issuerSystems, de: true },
   { id: 'admin-ci-mapping-unconfirmed', path: editorPaths.bitbucketMapping, kinds: ['admin'], de: true },
   { id: 'admin-ci-issuer-unconfirmed', path: `/ui/admin/ci/${bitbucketIssuer}?tab=mappings`, kinds: ['admin'], de: true },
+  // What every job of an issuer reads (R-CI-039, R-UI-035): the private issuer's section on as the seed stores it, its editor, and off
+  // (answered in the browser); a public issuer's section, which says why there is none; in German too.
+  {
+    id: 'admin-ci-issuer-every-job',
+    path: `/ui/admin/ci/${privateIssuer}?tab=mappings`,
+    kinds: ['admin'],
+    walk: everyJobStates,
+    de: true,
+    expected: [{ match: /^GET \/api\/v1\/ci\/issuers\/gitlab-onprem\/every-job answered 404$/, why: 'the state off, which the walk answers in the browser' }],
+  },
+  { id: 'admin-ci-issuer-every-job-public', path: `/ui/admin/ci/${ciIssuer}?tab=mappings`, kinds: ['admin'], de: true },
   { id: 'project-ci-test', path: `${P}/ci/test`, kinds: ['power'] },
   {
     id: 'project-ci-mapping',

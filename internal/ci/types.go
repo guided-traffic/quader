@@ -31,6 +31,14 @@ const (
 // The tier of administrator mappings; P1 adds "delegation:<uuid>" (R-CI-023).
 const TierSystem = "system"
 
+// TierEveryJob is the tier of an issuer's every-job mapping (R-CI-039): at most one mapping, named EveryJobName, whose
+// condition {"everyJob": true} matches every token of the issuer. Tiers combine by union, so it shadows no system
+// mapping; it reads only, and only on an issuer that is not public.
+const (
+	TierEveryJob = claims.TierEveryJob
+	EveryJobName = claims.EveryJobName
+)
+
 // ProjectTier is the tier of the mappings of one project (Q-CI-26): "project:<key>". Tiers combine by
 // union and each is first-match inside, so a project's mapping can neither shadow a system mapping nor
 // another project's.
@@ -117,6 +125,14 @@ func (i Issuer) Facts(project string) claims.IssuerFacts {
 		Kind: i.Kind, Roles: i.Profile().Roles, PublicIssuer: i.PublicIssuer, PinClaims: i.PinClaims, RequiredClaims: i.RequiredClaims,
 		Project: project,
 	}
+}
+
+// FactsOf are the facts of a saved mapping of the issuer: those of its project's tier, and for the every-job mapping
+// the rules of its tier (R-CI-039).
+func (i Issuer) FactsOf(m Mapping) claims.IssuerFacts {
+	f := i.Facts(m.Project)
+	f.EveryJob = m.Tier == TierEveryJob
+	return f
 }
 
 // IssuerInput is the request body of POST and PUT of an issuer (R-CI-002): the full representation.

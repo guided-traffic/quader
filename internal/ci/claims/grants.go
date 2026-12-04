@@ -305,7 +305,7 @@ type FrozenMapping struct {
 	// Ref is "ci:<issuer>/<mapping>" and ID the mapping's ID.
 	Ref string `json:"ref"`
 	ID  string `json:"id"`
-	// Tier is "system" or "project:<key>" (Q-CI-26).
+	// Tier is "system", "every-job" (R-CI-039) or "project:<key>" (Q-CI-26).
 	Tier string `json:"tier"`
 	// Project is the quader project of a project tier, nil for the system tier. The evaluator compiles
 	// Inline only against that project's repositories, so `@any` means "every repository of the
@@ -392,9 +392,9 @@ func (f Frozen) Check() error {
 			return errors.New("claims: frozen contribution " + strconv.Itoa(i) + " without a grant version")
 		}
 		switch key, isProject := strings.CutPrefix(m.Tier, "project:"); {
-		case m.Tier == "system":
+		case m.Tier == "system", m.Tier == TierEveryJob:
 			if m.Project != nil {
-				return errors.New("claims: frozen contribution " + strconv.Itoa(i) + " of the system tier names a project")
+				return errors.New("claims: frozen contribution " + strconv.Itoa(i) + " of the " + m.Tier + " tier names a project")
 			}
 		case isProject:
 			if m.Project == nil || m.Project.Key != key || m.Project.ID == "" {

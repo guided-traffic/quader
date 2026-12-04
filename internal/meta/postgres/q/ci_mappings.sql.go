@@ -1090,7 +1090,7 @@ SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.pri
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
   FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id
  WHERE m.principal_id::text IN (SELECT id FROM named)
-    OR (m.tier = 'system' AND m.grants->'groups' ?| ARRAY(SELECT id FROM named))
+    OR (m.tier IN ('system', 'every-job') AND m.grants->'groups' ?| ARRAY(SELECT id FROM named))
  ORDER BY i.name, (m.tier <> 'system'), m.tier, m.priority
 `
 
@@ -1117,8 +1117,8 @@ type CiMappingsOfPolicyRow struct {
 	UpdatedUs    int64
 }
 
-// The mappings a policy write can widen (R-CI-010, R-CI-011): those whose principal an entry of the policy names, and the system
-// mappings that list a group an entry of the policy names. A project's mapping lists no groups (Q-CI-26).
+// The mappings a policy write can widen (R-CI-010, R-CI-011, R-CI-039): those whose principal an entry of the policy names, and the system
+// and every-job mappings that list a group an entry of the policy names. A project's mapping lists no groups (Q-CI-26).
 func (q *Queries) CiMappingsOfPolicy(ctx context.Context, policyID string) ([]CiMappingsOfPolicyRow, error) {
 	rows, err := q.db.Query(ctx, ciMappingsOfPolicy, policyID)
 	if err != nil {

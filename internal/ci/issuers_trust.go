@@ -66,41 +66,43 @@ func (s *Service) checkPinsTx(ctx context.Context, qs *q.Queries, before, next I
 	if !pinsNarrowed(before, next) {
 		return nil
 	}
-	names, err := unpinnedMappings(ctx, qs, next)
+	names, everyJob, err := unpinnedMappings(ctx, qs, next)
 	if err != nil || len(names) == 0 {
 		return err
 	}
-	return errs.E(errs.Conflict, errs.CodeMappingsUnpinned,
-		fmt.Sprintf("The change would leave %d mappings of the issuer %q unpinned (%s): pin them on one of %s, or delete them, first.",
-			len(names), next.Name, strings.Join(names, ", "), strings.Join(next.PinClaims, ", ")),
-		errs.WithExtension("mappings", names))
+	detail := fmt.Sprintf("The change would leave %d mappings of the issuer %q unpinned (%s): pin them on one of %s, or delete them, first.",
+		len(names), next.Name, strings.Join(names, ", "), strings.Join(next.PinClaims, ", "))
+	if everyJob {
+		// R-CI-039: every job of a public issuer would be every account of the CI service; that mapping cannot be pinned.
+		detail += " The issuer's every-job mapping lets every job of the issuer read and exists only on an issuer that is not public: delete it first."
+	}
+	return errs.E(errs.Conflict, errs.CodeMappingsUnpinned, detail, errs.WithExtension("mappings", names))
 }
 
 // unpinnedMappings lists the mappings of the issuer that fail claims.PinViolation under its settings next, in
-// evaluation order. The principal rows of the mappings and their groups are locked first (CiPrincipalsLock), so a
+// evaluation order, and whether the issuer's every-job mapping is among them (R-CI-039). The principal rows of the mappings and their groups are locked first (CiPrincipalsLock), so a
 // policy write that widens one of them in the meantime is counted here or meets the issuer's new settings in its own
 // check (PolicyGuard).
-func unpinnedMappings(ctx context.Context, qs *q.Queries, next Issuer) ([]string, error) {
+func unpinnedMappings(ctx context.Context, qs *q.Queries, next Issuer) (names []string, everyJob bool, err error) {
 	rows, err := qs.CiMappingsOfIssuerID(ctx, next.ID)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	ms, err := readMappings(ctx, qs, listRows(rows))
 	if err != nil || len(ms) == 0 {
-		return nil, err
+		return nil, false, err
 	}
 	acts, err := mappingActions(ctx, qs, ms, true)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	facts := next.Facts("")
-	var out []string
 	for i, m := range ms {
-		if claims.PinViolation(facts, claims.SaveInput{Name: m.Name, Match: m.Match, Grants: m.Grants, PolicyActions: acts[i]}) != nil {
-			out = append(out, m.Name)
+		if claims.PinViolation(next.FactsOf(m), claims.SaveInput{Name: m.Name, Match: m.Match, Grants: m.Grants, PolicyActions: acts[i]}) != nil {
+			names = append(names, m.Name)
+			everyJob = everyJob || m.Tier == TierEveryJob
 		}
 	}
-	return out, nil
+	return names, everyJob, nil
 }
 
 // mappingActions returns, per mapping of ms, the actions its policies and groups give it now, as the evaluator counts

@@ -230,8 +230,8 @@ SELECT DISTINCT x.action::text AS action FROM (
 SELECT id::text AS id FROM principal WHERE id::text = ANY(sqlc.arg(ids)::text[]) ORDER BY id FOR UPDATE;
 
 -- name: CiMappingsOfPolicy :many
--- The mappings a policy write can widen (R-CI-010, R-CI-011): those whose principal an entry of the policy names, and the system
--- mappings that list a group an entry of the policy names. A project's mapping lists no groups (Q-CI-26).
+-- The mappings a policy write can widen (R-CI-010, R-CI-011, R-CI-039): those whose principal an entry of the policy names, and the system
+-- and every-job mappings that list a group an entry of the policy names. A project's mapping lists no groups (Q-CI-26).
 WITH named AS (
     SELECT e.principal_id::text AS id FROM authz_policy_entry e WHERE e.policy_id = sqlc.arg(policy_id)::text::uuid
     UNION
@@ -244,7 +244,7 @@ SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.pri
        (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
   FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id
  WHERE m.principal_id::text IN (SELECT id FROM named)
-    OR (m.tier = 'system' AND m.grants->'groups' ?| ARRAY(SELECT id FROM named))
+    OR (m.tier IN ('system', 'every-job') AND m.grants->'groups' ?| ARRAY(SELECT id FROM named))
  ORDER BY i.name, (m.tier <> 'system'), m.tier, m.priority;
 
 -- name: CiProjectLock :many
