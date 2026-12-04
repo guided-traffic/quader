@@ -6224,7 +6224,8 @@ export interface paths {
          * @description Open findings per version of the package, counted by severity, over the findings the caller can read (R-VULN-020).
          *     `repository` (repeated) narrows them to the versions and findings of that repository; a virtual repository expands to
          *     its members (R-UI-052). An anonymous caller is decided by the levels as the package reads are (R-VULN-019), and each
-         *     grade's `state` is the public one (Q-VULN-280).
+         *     grade's `state` is the public one (Q-VULN-280). One request decides at most 200,000 stored versions (a version counted once
+         *     per repository); a package stored in more answers `400`.
          */
         get: operations["getPackageVulnerabilities"];
         put?: never;
@@ -16406,7 +16407,7 @@ export interface components {
             dropped: number;
             /** Format: date-time */
             droppedSince?: string;
-            /** @description What the Bastion counted per subject, credential and repository in buckets (R-LIM-045); at most 100,000 rows. */
+            /** @description What the Bastion counted per subject, credential and repository in buckets (R-LIM-045); at most 10,000 rows (Q-BAS-552). */
             usage: {
                 bucketSeconds: number;
                 rows: {

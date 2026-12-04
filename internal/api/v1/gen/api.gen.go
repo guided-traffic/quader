@@ -11391,7 +11391,7 @@ type BastionDownloadsRequest struct {
 		} `json:"throughput"`
 	} `json:"status"`
 
-	// Usage What the Bastion counted per subject, credential and repository in buckets (R-LIM-045); at most 100,000 rows.
+	// Usage What the Bastion counted per subject, credential and repository in buckets (R-LIM-045); at most 10,000 rows (Q-BAS-552).
 	Usage struct {
 		BucketSeconds int `json:"bucketSeconds"`
 		Overflow      []struct {
