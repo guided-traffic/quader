@@ -1728,6 +1728,18 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
 - **Finding, 2026-12-04 (Bastion edge test, landed as a5dce94a8):** every HAProxy Ingress replica in front of a Bastion counts an
   address on its own, so N edge replicas give an address about N times each per-address figure (H-432); the e2e flood now overruns the
   in-flight limit at every replica. Left open: EdgeLimit's replica-health check fails on any restart before the flood, not only during it.
+- **The owner, 2026-12-04: "Bitte erstmal keine neuen Subagents mehr starten."** — no new agent is started until he lifts it; the
+  builders already running (#103b, CI P1, P2, P4) finish and land, and a finished builder may be resumed for a fix of its own work.
+  CI P7, P5, P6 and P3 wait.
+- **Finding, 2026-12-04 (#107c, 445fcee30):** the render walk of an upstream's size (`web/e2e/renders/screens.ts`, `registrySizeWalk`)
+  looked for the exact byte count ending in a plain space and "B", which #107c turned into U+00A0, so `UI layout checks (screens, part
+  5 of 5)` is red on main since 66ae99b12 (runs 47316242891, 47319432900, 47322609559; the other three red parts of the first two runs
+  were the docs shots 2cea39b73 renewed). The fix rides with #103b. Run 47322609559's `integration (shard b)` failed at the Docker Hub
+  login (a timeout of the registry, not the code) and is re-run.
+- **Finding, 2026-12-04 (landing #114):** the merge of the German translations took two older targets of #114's base over #107c's
+  (`general.mode.confirm-1`, `malware.controller.lane.retry`, losing their U+00A0); the count-space lint found it, main's texts are
+  restored, and the landing's merge of translations now keeps the target of every unit the picked commit did not change. #114's own
+  help texts of the column Security and two sentences of the manual were brought under #107c's and the manual's rules before landing.
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
