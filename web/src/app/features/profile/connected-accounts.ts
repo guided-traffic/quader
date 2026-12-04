@@ -86,7 +86,7 @@ const RETURN_TO = '/ui/user-settings/connected-accounts';
             }
           </td>
           <td class="actions">
-            <button class="btn btn-tertiary act" type="button" (click)="disconnect(a)">
+            <button class="btn btn-tertiary" type="button" (click)="disconnect(a)">
               <ng-container i18n="@@ci-accounts.disconnect">Disconnect</ng-container>
               <span class="visually-hidden" translate="no"> {{ a.login }}</span>
             </button>
@@ -96,7 +96,8 @@ const RETURN_TO = '/ui/user-settings/connected-accounts';
     </quader-data-table>
 
     <!-- The connections to connect at, a list like the one above: the provider, its address only where the name does not say it,
-         how the account is connected, and Connect at the row's end, where Disconnect stands above. -->
+         how the account is connected, and Connect at the row's end as Disconnect above, both quiet buttons with their word as the
+         token and session lists' Revoke and End. -->
     <section class="connect" aria-labelledby="connect-heading">
       <h2 id="connect-heading" i18n="@@ci-accounts.connect-heading">Connect an account</h2>
       <quader-data-table
@@ -120,12 +121,12 @@ const RETURN_TO = '/ui/user-settings/connected-accounts';
             </td>
             <td class="actions">
               @if (p.startUrl) {
-                <a class="btn btn-default act" [href]="startHref(p)" data-testid="connect-app">
+                <a class="btn btn-tertiary" [href]="startHref(p)" data-testid="connect-app">
                   <ng-container i18n="@@ci-accounts.connect">Connect</ng-container>
                   <span class="visually-hidden"> {{ label(p).name }}</span>
                 </a>
               } @else {
-                <button class="btn btn-default act" type="button" (click)="paste(p)" data-testid="connect-token">
+                <button class="btn btn-tertiary" type="button" (click)="paste(p)" data-testid="connect-token">
                   <ng-container i18n="@@ci-accounts.connect">Connect</ng-container>
                   <span class="visually-hidden"> {{ label(p).name }}</span>
                 </button>
@@ -152,11 +153,6 @@ const RETURN_TO = '/ui/user-settings/connected-accounts';
       overflow-wrap: anywhere;
       white-space: normal;
     }
-    /* Connect and Disconnect are one width, at the rows' end of both lists. */
-    .act {
-      min-inline-size: 7rem;
-      justify-content: center;
-    }
     .connect {
       margin-block-start: var(--quader-space-8);
     }
@@ -179,7 +175,7 @@ export class ConnectedAccounts {
   protected readonly connectCaption = $localize`:@@ci-accounts.connect-caption:CI providers you can connect an account at`;
   protected readonly connectColumns: readonly TableColumn[] = [
     { id: 'provider', label: $localize`:@@ci-accounts.col.provider:Provider`, width: '11rem' },
-    { id: 'with', label: $localize`:@@ci-accounts.col.with:Connects`, width: '24rem' },
+    { id: 'with', label: $localize`:@@ci-accounts.col.with:Connects through`, width: '24rem' },
     { id: 'actions', label: $localize`:@@ci-accounts.col.connect-actions:Actions`, hideLabel: true, width: '9rem' },
   ];
 
@@ -197,7 +193,7 @@ export class ConnectedAccounts {
   protected readonly label = (x: { kind?: string | null; webUrl?: string | null }): { name: string; host: string | null } =>
     providerLabel(x.kind, x.webUrl);
   protected readonly connectWith = (p: CiProviderChoice): string =>
-    p.startUrl ? $localize`:@@ci-accounts.with-app:Through its app` : $localize`:@@ci-accounts.with-token:With a token you paste`;
+    p.startUrl ? $localize`:@@ci-accounts.with-app:Its app` : $localize`:@@ci-accounts.with-token:A token you paste`;
   protected readonly how = howConnected;
 
   /** What the connect that returned here ended with (`?connect=<outcome>&provider=<name>`). */

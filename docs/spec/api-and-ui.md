@@ -13438,7 +13438,8 @@ shown to a user who can write mappings somewhere (`ci:write` or Owner of a proje
   sign-in's access at the provider where it can) and links the provider's own page where the provider has no revocation call or the
   account was connected with a pasted token.
 - **Connect an account**: a list like the one above, a row per connection the administrator registered (the provider, how the
-  account is connected and what Quader may do) with **Connect** at the row's end, as wide as **Disconnect** above. An app goes
+  account is connected and what Quader may do) with **Connect** at the row's end, a quiet button with its word as **Disconnect** above
+  and the token list's **Revoke**. An app goes
   through the provider and returns to the
   page with the outcome, shown once ([Q-UI-1694](#q-ui-1694--a-connect-returns-to-the-page-with-its-outcome-shown-once)); a connection
   without an app opens a dialog that takes a pasted token in a password field and links the provider's token page.
