@@ -1856,6 +1856,15 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
 - **The owner, the same evening:** "Ja es ist so ziemlich alles gelandet. Ich erwarte dass morgen wirklich alles gelandet ist und du
   nicht morgen früh noch schnell ne Doku aktualisieren willst.. Du hast jetzt die Nacht um alles sauber zu bekommen." — the plan,
   the docs and the morning's record land tonight with the code; nothing is left for the morning but showing him.
+- **The night's queue, 2026-12-05 (a sweep of the plan and `.dev/decisions-*.md` against main):** decided and not built were the
+  "kept / not built" lines of #17–#52 and #56–#106 on their gap sections (only H-2407 had its line), #122 (H-2101, links between
+  collections' docs), #124 (H-2143, a changelog flag in `metadata.docs`), the owed measurement of the mirror pass's read of
+  `storage_usage_deltas` (no index on the repository), and stale docs (the release workflow's text on the npm leg's Valkey outage,
+  the format pages' "catalogue in work"). Three builders since 23:xx. **Decided by the development agent:** (1) the German word for a
+  gate's release is "freigeben/Freigabe" — the screens and the D12 dialog the owner approved use it, so the glossary follows them, not
+  the other way round; (2) "Helm configuration" in the screens stays (his term, about 100 texts); the compose README says that it
+  means `quader.yaml` and `quader.env` there. Next when a slot frees: package B's leftovers (a token name cut at 24 characters where
+  the column has room; the Bastion card judging times by the browser's clock).
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
