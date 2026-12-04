@@ -64,7 +64,7 @@
           - text: Latest
           - button "About the column Latest"
         - columnheader "Vulnerabilities About the column Vulnerabilities":
-          - text: Vulnerabilities
+          - button "Vulnerabilities"
           - button "About the column Vulnerabilities"
         - columnheader "Malware scan About the column Malware scan":
           - text: Malware scan
