@@ -1,5 +1,4 @@
-- heading "Provider connections" [level=1]
-- text: Helm configuration
+- paragraph: Helm configuration
 - paragraph: Apps registered at CI providers, so users can connect their accounts there and pick pipelines in the mapping editor. They are declared in the Helm configuration; register each app's callback URL at its provider.
 - table "Provider connections":
   - caption: Provider connections
