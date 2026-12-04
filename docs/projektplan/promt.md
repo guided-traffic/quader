@@ -1740,6 +1740,11 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   (`general.mode.confirm-1`, `malware.controller.lane.retry`, losing their U+00A0); the count-space lint found it, main's texts are
   restored, and the landing's merge of translations now keeps the target of every unit the picked commit did not change. #114's own
   help texts of the column Security and two sentences of the manual were brought under #107c's and the manual's rules before landing.
+- **The owner on CI P2's preview, 2026-12-04: "CI P2 freigegeben"** — lands after the migrations 00196–00198 before it (#103b, CI P1):
+  an administrator's switch "Available to projects" per CI issuer, off by default; a project's mappings on a withdrawn issuer are kept,
+  marked suspended and give nothing, the rights they put into issued tokens end at once; the project rows of an issuer's Mappings tab
+  open, test and delete through the project's routes. His installation declares no CI issuer in its values (`apps/quader`), so the
+  release needs no values change there; an issuer he created in the UI needs "Available to projects" switched on.
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
