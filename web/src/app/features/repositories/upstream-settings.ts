@@ -445,7 +445,7 @@ export function upstreamAuthLabel(mode: string): string {
             </label>
             <p id="d-remote-downloadOnProbe" class="hint" i18n="@@upstream.download-on-probe.hint">
               A client that asks for one version without downloading it, such as for an image's manifest, starts its download in the
-              background, charged to that client's limits.
+              background while it is within its limits; the download does not count against the client's limits.
             </p>
             @for (e of problems('/remote/downloadOnProbe'); track $index) {
               <p class="field-error">{{ message(e) }}</p>

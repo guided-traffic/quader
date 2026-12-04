@@ -34537,8 +34537,8 @@
         <note category="location">src/app/features/repositories/upstream-settings.ts:447,450</note>
       </notes>
       <segment>
-        <source> A client that asks for one version without downloading it, such as for an image&apos;s manifest, starts its download in the background, charged to that client&apos;s limits. </source>
-        <target>Ein Client, der nach einer Version fragt, ohne sie herunterzuladen, etwa nach dem Manifest eines Images, startet ihren Download im Hintergrund, angerechnet auf die Limits dieses Clients.</target>
+        <source> A client that asks for one version without downloading it, such as for an image&apos;s manifest, starts its download in the background while it is within its limits; the download does not count against the client&apos;s limits. </source>
+        <target>Ein Client, der nach einer Version fragt, ohne sie herunterzuladen, etwa nach dem Manifest eines Images, startet ihren Download im Hintergrund, solange er innerhalb seiner Limits ist; der Download zählt nicht gegen die Limits des Clients.</target>
       </segment>
     </unit>
     <unit id="upstream.offline.hint">

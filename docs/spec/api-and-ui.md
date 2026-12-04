@@ -24515,6 +24515,9 @@ Status: **Decided by the development agent** — selected from the options below
 **Choice:** (a). **Applied in the spec:** R-UI-082, R-UI-083; the manual ([repositories.md](../manual/administer/repositories.md),
 [container-images.md](../manual/formats/container-images.md)) names Docker Hub's counting.
 
+*Revised on 2026-12-04 (#102b, usage-and-limits.md R-LIM-037, Q-LIM-315):* the download is the system's, so the hint says that it starts while the
+client is within its limits and does not count against the client's limits.
+
 ### Q-UI-240 · An Ansible package has a Documentation tab and a Contents tab; the README tab is its first page
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.

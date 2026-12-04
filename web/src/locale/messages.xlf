@@ -30772,7 +30772,7 @@
         <note category="location">src/app/features/repositories/upstream-settings.ts:447,450</note>
       </notes>
       <segment>
-        <source> A client that asks for one version without downloading it, such as for an image&apos;s manifest, starts its download in the background, charged to that client&apos;s limits. </source>
+        <source> A client that asks for one version without downloading it, such as for an image&apos;s manifest, starts its download in the background while it is within its limits; the download does not count against the client&apos;s limits. </source>
       </segment>
     </unit>
     <unit id="upstream.offline.hint">
