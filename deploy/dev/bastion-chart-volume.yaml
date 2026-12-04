@@ -8,8 +8,8 @@ config:
 # The path is pinned to a replica by the ingress (R-BAS-033): a second run finds its tarballs on the replica that holds them.
 cacheVolume:
   routeByPath: true
-# Below one replica's max_in_flight (1,024, the chart's default edgeLimit.connections): the flood of R-BAS-038 sends one path, which the
-# routing pins to one replica, on 300 connections, and the edge refuses its excess before that replica is full.
+# The flood of R-BAS-038 sends one path, which the routing pins to one replica. Each of the edge's two replicas counts on its own,
+# so 256 at each lets 512 in flight through, below that replica's max_in_flight (1,024, the chart's default edgeLimit.connections).
 edgeLimit:
   connections: 256
 secrets:

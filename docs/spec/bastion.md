@@ -2484,7 +2484,8 @@ handshake, and the card warns where a configured per-address figure lies above i
   `edgeLimit.connections` concurrent tracked streams or more than `edgeLimit.requestsPerSecond` new ones in the last second,
   except for the addresses of `limit-whitelist`. There is no burst: a client whose rate is above the per-second value is
   refused while it stays above. The address is the TCP peer's, so behind a load balancer that does not pass the client
-  address on, all callers share one budget (H-432).
+  address on, all callers share one budget (H-432). Each replica of the controller counts in a table of its own (the template renders
+  no `peers`), so an address whose connections the controller's Service spreads over N replicas meets each figure N times over (H-432).
 - **What it counts is HTTP requests, not connections** (read on 2026-11-26 for R-BAS-092,
   [Q-BAS-315](#q-bas-315--the-edge-defaults-hold-the-fastest-normal-command-1000-requests-a-second-and-256-in-flight)): the template of
   v0.16.3 tracks the address with `http-request track-sc1 src` in the backend of an HTTP Ingress, and HAProxy 2.8 (the image's base,
@@ -2492,8 +2493,10 @@ handshake, and the card warns where a configured per-address figure lies above i
   `include/haproxy/stream.h`: `conn_cur` and `conn_rate` count one per tracking), and every request of a kept-alive connection is a
   stream of its own. So `edgeLimit.requestsPerSecond` is HTTP requests of the address in the last second, kept-alive or not, and
   `edgeLimit.connections` its requests in flight at once. HAProxy's own documentation still says "connections" for these counters;
-  the code counts what is tracked. Read, not measured on a running controller (the e2e flood of R-BAS-049 refuses at the edge
-  either way). One `npm ci` of 475 packages over 15 kept-alive connections is 475 counted requests within one second from a warm
+  the code counts what is tracked. Measured on the dev edge on 2026-12-04 (two replicas, the e2e volume Bastion at 256 in flight): a flood
+  on 1,024 kept-alive connections held `conn_cur` at 256 in each replica's table at 500 to 640 requests a second each, and the replicas
+  refused the rest with `429`; a flood on 300 connections held 144 to 153 at each and was refused only once a replica counted more than
+  2,500 a second ([e2e.md](../developer/e2e.md#the-bastion-tests), `TestBastion_R_BAS_049_EdgeLimit`). One `npm ci` of 475 packages over 15 kept-alive connections is 475 counted requests within one second from a warm
   Bastion (measured on 2026-12-04, [developer/bastion.md](../developer/bastion.md#the-busiest-second-and-the-requests-in-flight-of-one-address-measured-2026-12-04)):
   the former default of 100 refused it at the ingress.
 - The defaults, 2,500 requests a second and 1,024 in flight (one replica's `server.max_in_flight`), hold a `dotnet restore` of 1,000
@@ -17901,7 +17904,9 @@ Dormant until a Bastion is installed with `edgeLimit.enabled`; then live on ever
 address of the TCP connection it accepts. Behind a load balancer that does not pass the client address on (no proxy protocol, no
 preserved source address), every caller shares the budget of the balancer's address: the limit then refuses everyone together or
 nobody. Callers behind one NAT share a budget as well. The limit has no burst allowance: a client whose rate is above
-`edgeLimit.requestsPerSecond` streams a second is refused while it stays above. What makes it real: an edge that terminates
+`edgeLimit.requestsPerSecond` streams a second is refused while it stays above. Each controller replica keeps its own count, so where
+the controller's Service spreads an address's connections over N replicas, the address gets about N times each figure (measured on the
+dev edge's two replicas, 2026-12-04). What makes it real: an edge that terminates
 connections behind a balancer without the real address, which the chart cannot detect (NOTES.txt says so); the Bastion's own stage 2
 reads the forwarded address through `server.trusted_proxies` and is not affected. `edgeLimit.enabled: false` closes it.
 

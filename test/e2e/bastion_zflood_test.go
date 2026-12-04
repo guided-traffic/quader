@@ -9,9 +9,12 @@ package e2e
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"io"
 	"net"
 	"net/http"
+	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -42,14 +45,16 @@ type floodResult struct {
 	// problem details or npm's {"error","code"} on the paths the floods use, both with the member code.
 	bastion429  int
 	bastionCode map[string]int
-	took        time.Duration
+	// failed counts the requests without an answer by the first words of their error (a timeout, a reset).
+	failed map[string]int
+	took   time.Duration
 }
 
 // flood sends n GETs of the path with the token on `workers` goroutines and sorts the answers.
 func (s *basSite) flood(t testing.TB, n, workers, ratePerSecond int, path func(i int) string, tokenOf func(i int) string) floodResult {
 	t.Helper()
 	c := s.floodClient(t, workers)
-	res := floodResult{codes: map[int]int{}, bastionCode: map[string]int{}}
+	res := floodResult{codes: map[int]int{}, bastionCode: map[string]int{}, failed: map[string]int{}}
 	var mu sync.Mutex
 	var next atomic.Int64
 	start := time.Now()
@@ -76,16 +81,21 @@ func (s *basSite) flood(t testing.TB, n, workers, ratePerSecond int, path func(i
 				if tk := tokenOf(i); tk != "" {
 					req.Header.Set("Authorization", "Bearer "+tk)
 				}
-				code, body := 0, ""
+				code, body, failure := 0, "", ""
 				if resp, err := c.Do(req); err == nil {
 					code = resp.StatusCode
 					b, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 					body = string(b)
 					resp.Body.Close()
+				} else {
+					failure = failureKind(err)
 				}
 				mu.Lock()
 				res.sent++
 				res.codes[code]++
+				if failure != "" {
+					res.failed[failure]++
+				}
 				if code == 429 {
 					// The Bastion's own answer is known by its code, not by a content type: npm's shape is application/json.
 					if bc := codeOf(body); bc != "" {
@@ -104,6 +114,19 @@ func (s *basSite) flood(t testing.TB, n, workers, ratePerSecond int, path func(i
 	return res
 }
 
+// failureKind is the end of a request's error without the URL, which repeats in every one.
+func failureKind(err error) string {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		err = ue.Err
+	}
+	s := err.Error()
+	if len(s) > 80 {
+		s = s[:80]
+	}
+	return s
+}
+
 func codeOf(body string) string {
 	r := reply{Body: []byte(body)}
 	return r.Code()
@@ -114,23 +137,45 @@ func requestsReached(t testing.TB, s *basSite) float64 {
 	return basSum(t, s, "quader_bastion_requests_total")
 }
 
+// edgeInFlight is what one address may hold in flight at the edge in front of the site: the limit-connections of its Ingress at
+// each ready replica of HAProxy Ingress. Each replica counts in a stick table of its own (the controller renders no peers), and
+// the edge's Service spreads one address's connections over them.
+func edgeInFlight(t testing.TB, s *basSite) (limit, replicas int) {
+	t.Helper()
+	limit, err := strconv.Atoi(strings.TrimSpace(kb(t, "get", "ingress", s.release, "-o",
+		`jsonpath={.metadata.annotations.haproxy-ingress\.github\.io/limit-connections}`)))
+	if err != nil {
+		t.Fatalf("limit-connections of the Ingress %s: %v", s.release, err)
+	}
+	for _, r := range strings.Fields(kubectlOut(t, "-n", edgeNamespace, "get", "deployment", "-l", "app.kubernetes.io/name=haproxy-ingress",
+		"-o", "jsonpath={.items[*].status.readyReplicas}")) {
+		n, _ := strconv.Atoi(r)
+		replicas += n
+	}
+	if limit <= 0 || replicas == 0 {
+		t.Fatalf("the edge admits %d in flight at %d ready replicas", limit, replicas)
+	}
+	return limit, replicas
+}
+
 // TestBastion_R_BAS_049_EdgeLimit (R-BAS-038): 20,000 requests from one address within about 10 s are partly refused by the
 // ingress (a 429 that is no document of the Bastion, and no request at the Bastion), and the replicas stay below their in-flight
-// limit. The flood runs on 300 connections, more than the 256 requests in flight the e2e volume Bastion's edgeLimit.connections admits
-// (deploy/dev/bastion-chart-volume.yaml: the chart's default of 1,024 is a replica's max_in_flight, and the routing pins the flood's
-// one path to one replica), so the ingress refuses whether or not this machine reaches edgeLimit.requestsPerSecond (2,500 a second,
-// R-BAS-092).
+// limit. The flood keeps twice the Ingress's limit-connections in flight at every edge replica (256 at each of two, from
+// deploy/dev/bastion-chart-volume.yaml: 1,024 connections), so the ingress refuses by the count in flight; a flood that held less
+// than the limit at each replica (300 connections held about 150 at each) was refused only while it outran
+// edgeLimit.requestsPerSecond at each, 2,500 a second (R-BAS-092), which a GitHub runner's flood of 1,650 a second in all did not.
 func TestBastion_R_BAS_049_EdgeLimit(t *testing.T) {
 	env := basFx(t)
 	site := env.vol
 	doc := npmDocPath(env.open)
 	site.get(t, env.full.Token, doc).want(t, "the Bastion serves before the flood", 200)
+	limit, replicas := edgeInFlight(t, site)
 	before := requestsReached(t, site)
 	shedBefore := basSum(t, site, "quader_http_requests_shed_total")
-	res := site.flood(t, 20000, 300, 0, func(int) string { return doc }, func(int) string { return env.full.Token })
+	res := site.flood(t, 20000, 2*limit*replicas, 0, func(int) string { return doc }, func(int) string { return env.full.Token })
 	reached := requestsReached(t, site) - before
-	t.Logf("%d requests in %s: statuses %v, %d from the ingress, %d from the Bastion %v; %v requests reached the Bastion",
-		res.sent, res.took.Round(time.Millisecond), res.codes, res.edge429, res.bastion429, res.bastionCode, reached)
+	t.Logf("%d requests on %d connections (the edge admits %d in flight at each of %d replicas) in %s: statuses %v, %d from the ingress, %d from the Bastion %v, without an answer %v; %v requests reached the Bastion",
+		res.sent, 2*limit*replicas, limit, replicas, res.took.Round(time.Millisecond), res.codes, res.edge429, res.bastion429, res.bastionCode, res.failed, reached)
 	if res.edge429 == 0 {
 		t.Errorf("the ingress refused nothing of %d requests in %s", res.sent, res.took.Round(time.Second))
 	}
@@ -147,10 +192,11 @@ func TestBastion_R_BAS_049_EdgeLimit(t *testing.T) {
 	}
 }
 
-// TestBastion_R_BAS_049_FloodingAddress (R-BAS-037): an address that sends 8,000 anonymous requests at up to 900 a second, below
-// the ingress's 2,500 and far above the anonymous 50 a second with a burst of 2,500 (R-BAS-092), collects the 3,000 refusals of a
-// minute that block it (about 5,000 beyond its burst and rate), is blocked on both replicas (the block list is shared through Valkey) and answers 429 address_blocked;
-// another address is unaffected.
+// TestBastion_R_BAS_049_FloodingAddress (R-BAS-037): an address that sends 8,000 anonymous requests at up to 900 a second on 50
+// connections, below the ingress's 2,500 a second and 1,024 in flight at each edge replica and far above the anonymous 50 a second
+// with a burst of 2,500 (R-BAS-092), collects the 3,000 refusals of a minute that block it (about 5,000 beyond its burst and rate),
+// is blocked on both replicas (the block list is shared through Valkey) and answers 429 address_blocked; another address is
+// unaffected.
 func TestBastion_R_BAS_049_FloodingAddress(t *testing.T) {
 	env := basFx(t)
 	site := env.bkt

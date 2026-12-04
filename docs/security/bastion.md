@@ -781,7 +781,7 @@ marked [derived] are calculated from the defaults, not measured.
 - [H-428](../spec/bastion.md#h-428--the-ops-listener-of-a-bastion-serves-its-metrics-without-authentication): the ops listener's
   metrics carry no authentication;
 - [H-432](../spec/bastion.md#h-432--the-edge-limit-counts-per-tcp-peer-address-and-has-no-burst): the edge limit keys on the TCP
-  peer address and has no burst;
+  peer address, counts at each controller replica on its own and has no burst;
 - [H-434](../spec/bastion.md#h-434--a-controller-that-ignores-the-annotations-turns-the-edge-limit-and-routing-off-silently): a
   controller that ignores the Ingress annotations turns the edge limit and routing off silently;
 - [H-436](../spec/bastion.md#h-436--deleting-a-registration-deletes-its-token-rows-so-a-later-use-of-a-deleted-token-is-unknown-and-not-logged):
