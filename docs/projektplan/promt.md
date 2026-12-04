@@ -1766,6 +1766,11 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   second line is muted with room between the lines and the rows; "Konto verbinden" becomes a list like the table above it, one row per
   provider connection with one "Verbinden" button of one width at the row's end; the address stands only where it says something the
   provider's name does not (a self-hosted instance), never "github.com" beside GitHub. The same applies to every screen of P4.
+- **The owner on CI P1's preview, 2026-12-04: "CI P1 freigeben"** — lands now together with CI P2 (approved before, its migration
+  follows P1's): issuers of GitHub Actions, Bitbucket Pipelines and other CI systems beside GitLab, chosen by CI system and host, tested
+  before saving; decision 3's and 4's pin with its note; the job-token path removed. The cramped spacing I found in the issuer form's
+  "More settings" (two check boxes against the next field's title, one-claim fields as four-line text areas) follows as its own fix
+  with a preview, rather than holding the approved package.
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
