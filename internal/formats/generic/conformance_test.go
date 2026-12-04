@@ -44,6 +44,7 @@ func conformance(t testing.TB) formattest.Fixture {
 			formattest.CheckBastion:         "no routes: a Bastion keeps what /files/ answers by the marking of the generic layer (R-BAS-013), whose files carry their content address (R-STOR-012)",
 			formattest.CheckPackageShape: "no routes and no package names: /files/ decides through files.Access and names no package, so only the repository's read " +
 				"shape applies to what a Bastion keeps of it (R-BAS-081)",
+			formattest.CheckAbsent: "no routes: a 404 of /files/ is marked by the generic layer's own lookup of the path (files.Download, R-BAS-013)",
 		},
 	}
 }

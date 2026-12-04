@@ -142,6 +142,40 @@ type Host struct {
 	// says that its status line is out (check 21).
 	decisions []Decision
 	statusOut bool
+	// missed and unknown are the notes of the last request ServeRequest ran, as the production Host writes them for the marking of a
+	// 404 (bastion.md R-BAS-013, Q-BAS-70, check 25): what an authoritative lookup found missing ("package <name>", "path <path>" of a
+	// local repository, "upstream <path>" that the upstream answered 404 for), and whether something made a 404 mean less (a serve-time
+	// refusal, a NotFound of the remote engine that is no upstream 404). A refused decision is noted in decisions.
+	missed  []string
+	unknown bool
+}
+
+// noteMissing records that an authoritative lookup of the running request found what names missing for every subject.
+func (h *Host) noteMissing(what string) {
+	h.mu.Lock()
+	h.missed = append(h.missed, what)
+	h.mu.Unlock()
+}
+
+// noteUnknown records that the running request met something that makes a 404 mean less.
+func (h *Host) noteUnknown() {
+	h.mu.Lock()
+	h.unknown = true
+	h.mu.Unlock()
+}
+
+// Absence returns what the notes of the last request [Host.ServeRequest] ran amount to, as the marking stage reads them for a 404
+// of a reader who may read the whole repository (R-BAS-013): absent when a lookup found something missing and nothing made the 404 mean
+// less (no refused decision, no serve-time refusal, no NotFound of the remote engine that is no upstream 404); missed names what the
+// lookups found missing.
+func (h *Host) Absence() (absent bool, missed []string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	unknown := h.unknown
+	for _, d := range h.decisions {
+		unknown = unknown || !d.Allowed
+	}
+	return len(h.missed) > 0 && !unknown, append([]string(nil), h.missed...)
 }
 
 // Decision is one rights decision a format asked of the Host while a request ran (check 21, bastion.md R-BAS-081): a call of
@@ -479,9 +513,45 @@ func (h *Host) Packages() formats.PackageStore { return packageStore{h} }
 // Remote implements formats.Host.
 func (h *Host) Remote() formats.RemoteFetcher {
 	if h.opts.Remote != nil {
-		return h.opts.Remote
+		return notingRemote{RemoteFetcher: h.opts.Remote, h: h}
 	}
 	return unsupportedRemote{}
+}
+
+// notingRemote notes what an answer of the remote engine means for the marking of a 404, as the production Host's remote wrapper
+// does (R-BAS-013, Q-BAS-70): a NotFound marked absent (the upstream answered 404 or 410) is a lookup that found the item missing, any
+// other NotFound (not cached offline, a gone package, a format's gate) a 404 that proves nothing.
+type notingRemote struct {
+	formats.RemoteFetcher
+	h *Host
+}
+
+func (r notingRemote) note(p formats.Path, err error) {
+	switch {
+	case err == nil:
+	case errs.IsAbsent(err):
+		r.h.noteMissing("upstream " + p.Path)
+	case errs.KindOf(err) == errs.NotFound:
+		r.h.noteUnknown()
+	}
+}
+
+func (r notingRemote) Metadata(ctx context.Context, rq *formats.Request, p formats.Path, variant string) (*formats.RemoteDocument, error) {
+	d, err := r.RemoteFetcher.Metadata(ctx, rq, p, variant)
+	r.note(p, err)
+	return d, err
+}
+
+func (r notingRemote) EnsureCurrent(ctx context.Context, rq *formats.Request, p formats.Path, variant string) (*formats.RemoteDocument, formats.Currency, error) {
+	d, c, err := r.RemoteFetcher.EnsureCurrent(ctx, rq, p, variant)
+	r.note(p, err)
+	return d, c, err
+}
+
+func (r notingRemote) Artifact(ctx context.Context, rq *formats.Request, p formats.Path, d formats.Digests, w http.ResponseWriter) error {
+	err := r.RemoteFetcher.Artifact(ctx, rq, p, d, w)
+	r.note(p, err)
+	return err
 }
 
 // Resolver implements formats.Host.
@@ -842,6 +912,7 @@ func (h *Host) ServeRequest(rq *formats.Request, sameOrigin bool) *Response {
 	h.routes = append(h.routes, rq.Route.Name)
 	h.reads, h.served, h.servedPaths = nil, false, nil
 	h.decisions, h.statusOut = nil, false
+	h.missed, h.unknown = nil, false
 	h.mu.Unlock()
 
 	rec := httptest.NewRecorder()

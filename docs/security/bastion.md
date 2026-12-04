@@ -310,7 +310,8 @@ backstop; a Bastion sends none. The code is
 - **`absent` is never a hidden item.** A negative entry is replayed to full readers only (R-BAS-024). The class `absent` therefore
   needs a `full` shape, a lookup that found the item missing for every subject, and no refusal, pattern refusal, serve-time check or
   remote member that could not tell on the way; every other `404` is `pass` ([Q-BAS-70](../spec/bastion.md#q-bas-70--absent-is-derived-from-the-notes-of-the-cores-lookups-and-only-for-a-full-reader)).
-  The residual risk is [H-441](../spec/bastion.md#h-441--absent-rests-on-the-notes-of-the-cores-lookups-not-on-the-routes).
+  A refused wiki question, a refused path of a listing and a hidden row count as refusals, and kit check 25 holds every format's `absent`
+  `404`s to a lookup of the package the request addresses (R-BAS-024). The residual risk is [H-441](../spec/bastion.md#h-441--absent-rests-on-the-notes-of-the-cores-lookups-not-on-the-routes).
 - **`full` is checked against the decision point.** A full shape never meets a refused read: `TestR_BAS_012_ShapeAgreesWithTheDecisionPoint`
   asks the decision point for every read of its fixture, the wiki of every package included, and `content:metadata-read` alone, a scope
   that narrows, exposure rules and a missing populate right are all `partial`. So are a wiki read and a fill of a frozen mirror that only a
@@ -871,8 +872,8 @@ marked [derived] are calculated from the defaults, not measured.
 - [H-1383](../spec/bastion.md#h-1383--per-package-sharing-rests-on-the-cores-notes-and-kit-check-21): sharing per package rests on the
   core's notes and kit check 21 (dormant while every format passes check 21);
 
-- [H-1390](../spec/bastion.md#h-1390--kit-check-21-runs-over-the-local-class-only): kit check 21 runs over the local class only (live for
-  every remote and virtual repository a Bastion serves);
+- [H-1390](../spec/bastion.md#h-1390--kit-check-21-does-not-serve-a-virtual-read-that-plans-its-members): kit check 21 does not serve OCI's and Debian's planned
+  virtual reads (live for those virtual repositories a Bastion serves; narrowed on 2026-12-04, the remote and merged documents are served);
 - [H-2270](../spec/bastion.md#h-2270--a-replica-learns-another-replicas-writes-to-a-shared-bucket-only-at-its-own-listings): a replica
   learns another replica's writes to a shared bucket only at its own listings, so the bucket's bound is an estimate (live with the bucket
   backend and several replicas; storage, not a pod);

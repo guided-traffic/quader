@@ -1571,6 +1571,13 @@ Names the main installation does not have are answered at the Bastion, because a
   it; the marking of the answer, or the check in the background after a refusal (R-BAS-022), supplies its shape for the next read. Every
   caller's first read of a path costs one request, whether the path has a negative entry, an entry or nothing.
 - A publish of the name at the main installation appears at the Bastion after `negative_period` at the latest (H-384).
+- *Amended on 2026-12-04 (H-441 narrowed):* what a format owes the marking of a `404` is **kit check 25**. The kit's host notes what the
+  production host notes (R-BAS-013) and names what each lookup missed; an `absent` `404` of a request that addresses a package (the package
+  `Classify` places its canonical path in, or one its decisions named) must rest on a lookup of that package, a file of it, its canonical
+  path, or a document the upstream answered `404` for. The check judges every content case of a read route on a repository that holds
+  nothing, every case that expects `404` on its seed, and every `Remote` document on an upstream that holds nothing; a format whose read
+  routes answer no `404` fails it. A refused `WikiReadable`, a refused path of `PathsAllowed` and a hidden row of the read scope note
+  `unknown` at the production host as a refused `Authorize` does, so a `404` after any refusal is `pass`.
 
 ```yaml
 bastion:
@@ -1589,6 +1596,11 @@ Acceptance criteria:
 - A new credential of a full, a partial and a none reader costs the same requests in the same order for a path with a negative entry as for
   an unknown one, on its first read and its second: the forward first, never a check before it (the negative-entry case of
   `TestR_BAS_022_AFirstReadCostsOneRequestWhetherThePathIsCachedOrNot`, `TestR_BAS_024_ACallerWithoutAnAnswerIsForwardedBeforeANegativeEntryIsReplayed`).
+- Unit: the defect `AbsentAfterAnotherLookup` (a package document that looks up another package's row, then answers `404`) fails check 25
+  and no other check, and a fixture without a `404` fails it (`TestR_BAS_024_KitCheck25`); every format's `TestR_ARCH_010_Conformance`
+  runs it, generic skips it with its reason; the refused questions make a `404` `pass` (`TestR_BAS_013_ARefusedQuestionMakesA404MeanLess`).
+  *As built on 2026-12-04* ([checks_absent.go](../../internal/formats/formattest/checks_absent.go)): npm, NuGet, OCI, Debian, Ansible Galaxy
+  and the ClamAV definitions passed without a repair; they answered 64 `404`s, 44 of them `absent`.
 
 ### R-BAS-025 · Concurrency budget towards the main installation and collapsed misses
 Priority: **MVP** · Covers: quader-only
@@ -5303,6 +5315,10 @@ Priority: **P1** · Covers: quader-only
   names; generic skips the check with its reason), serves the case as a reader of the repository, and derives P from the decisions the kit's
   host recorded. When P is set it serves the case again as a reader of only P. Status, body, `ETag`, `Content-Type`, `Content-Encoding`,
   `Vary` and `Cache-Control` must be equal, and no decision may be recorded after the status line.
+- *Amended on 2026-12-04 (H-1390 narrowed):* it does the same, without `OtherPackage`, for every document of the `Remote` fixture on a remote
+  repository whose upstream holds the fixture's documents, and every case of the `Merge` fixture on a virtual repository whose resolver
+  answers the document the format's virtual adapter merges from the case's members. An answer of `400` or more there compares nothing; a
+  `Remote` fixture none of whose documents is served fails.
 - The kit's host records `MayRead`, `PathsAllowed` and `WikiReadable` besides `Authorize`, and the status line; the duties are the row of
   R-BAS-058's table and [developer/formats.md](../developer/formats.md#what-a-bastion-needs-of-a-format).
 
@@ -5310,7 +5326,8 @@ Acceptance criteria:
 
 - Unit (`internal/formats/formattest/testformat`): the defects `ListsAnotherPackage` and `DecidesAfterItsStatusLine` each fail check 21 and no
   other check (`TestR_BAS_086_KitCheck21`); every format's `TestR_ARCH_010_Conformance` runs it, with `Fixture.OtherPackage` for npm, NuGet,
-  OCI, Debian, Ansible Galaxy and the ClamAV definitions.
+  OCI, Debian, Ansible Galaxy and the ClamAV definitions. The defect `DecidesLateOffLocal`, which decides after its status line on a remote's
+  and a virtual repository's document only, fails check 21 alone, once for each class.
 
 *As built on 2026-11-22* ([checks_package.go](../../internal/formats/formattest/checks_package.go), [Q-BAS-261](#q-bas-261--kit-check-21s-reader-of-one-package-has-no-path-pattern)):
 `formattest.CheckPackageShape`. The kit's host records every decision of a request in order (`Host.Decisions()`: `Authorize` allowed or
@@ -5320,7 +5337,9 @@ is the host's `Allow` refusing every other package and every path in no package,
 `Seed`; the check holds the seed to a package row of the name, refuses a case whose status changes with it stored or whose answer belongs to
 it, and fails a format with package names that compares no case. A format with routes or package names cannot skip it; generic skips it with its reason. npm, NuGet, OCI, Debian,
 Ansible Galaxy and the ClamAV definitions passed it as they were: no handler decided after its status line and none drew on another package
-without a package-less decision, so no format was repaired. It runs over the local class only ([H-1390](#h-1390--kit-check-21-runs-over-the-local-class-only)).
+without a package-less decision, so no format was repaired. *As built on 2026-12-04:* `remoteShapes` and `mergeShapes` with the kit's
+`mergeResolver`; every format passed again without a repair. What it still does not serve is
+[H-1390](#h-1390--kit-check-21-does-not-serve-a-virtual-read-that-plans-its-members).
 
 ### R-BAS-087 · The interface version
 Priority: **P1** · Covers: quader-only
@@ -17944,8 +17963,13 @@ Bastion asks the main installation each time. Correctness: `absent` needs a note
 unknown. A route that looks up an optional row (found is not an error), then answers a `404` for a reason of its own that is no
 refusal and no serve-time check, would be marked `absent` for a `full` reader. Verified in this repository: the lookups of
 `formathost` and `files`, and the `404` paths of the npm and NuGet routes that reach `Authorize` or `ServeCheck`. Not verified:
-every `404` of every handler of both formats. What makes it real: a new format route of that shape; kit check 12 does not look
-at `404`s.
+every `404` of every handler of both formats. What makes it real: a new format route of that shape.
+
+Narrowed on 2026-12-04 by kit check 25 (R-BAS-024): an `absent` `404` of a request that addresses a package must rest on a lookup of that
+package, a file of it or a document the upstream answered `404` for, checked for every format over its content cases and `Remote`
+documents; and a refused `WikiReadable`, path of `PathsAllowed` or row of the read scope notes `unknown`. What is left: a `404` the
+fixture's cases do not reach, and a route that finds an optional file of its own package missing and answers `404` for state of that
+package the lookups do not see (a version withheld in the format's own rows).
 
 ### H-442 · A `401` states the subject as `invalid` whether the credential was rejected or none was sent
 
@@ -18421,21 +18445,19 @@ reader of only that package. What holds it: kit check 21 over every content case
 defects.
 
 
-### H-1390 · Kit check 21 runs over the local class only
+### H-1390 · Kit check 21 does not serve a virtual read that plans its members
 
 Stage: R-BAS-086, the format contract that the package of a response rests on (R-BAS-081). Subject: the documents of packages a reader of one
-package may not read, served by a remote or a virtual repository.
+package may not read, served by a virtual repository, and the routes a fixture lists in `NoContent`.
 
-Live since the marking per package (R-BAS-082) and the Bastion's sharing per package (R-BAS-085) are built, for every remote and virtual
-repository a Bastion serves. Check 21
-serves the fixture's content cases on a local host, so it does not run the handlers of the other classes (the remote and virtual handlers
-of npm, NuGet, Debian and Ansible Galaxy, OCI's virtual read) nor the routes a fixture lists in `NoContent` (Debian's indexes and by-hash
-files, the flat directories, a virtual repository's member paths; NuGet's operations not built; Ansible Galaxy's role routes; npm's audit
-and its deferred routes). They were read on 2026-11-22 for a decision after a write (a scan of every handler for a decision after its first
-`WriteHeader`, `Write` or `Serve`) and none was found; Debian's indexes decide a package-less read. What makes it real: a remote or virtual
-handler that renders a document from another package's data, or decides after its status line, without a local twin that a case reaches.
-What would close it: check 21 over the `Remote` and `Merge` fixtures, as check 13 serves them, once the kit's hosts of those classes can
-serve a document whole.
+Live for every virtual repository of OCI and Debian a Bastion serves. Narrowed on 2026-12-04: check 21 serves the `Remote` fixture's
+documents on a remote host whose upstream holds them and the `Merge` fixture's cases on a virtual host whose resolver merges them, so the
+remote handlers of npm, NuGet, OCI, Debian and Ansible Galaxy and the merged documents of npm, NuGet and Ansible Galaxy are compared. What
+it still does not run: a virtual read that plans its members itself (`Resolver.Plan`: OCI's manifests and tag lists, Debian's indexes), a
+remote document the kit's upstream cannot serve whole (one that needs a document the fixture does not hold, such as NuGet's registration page
+and Ansible Galaxy's role versions), and the routes in `NoContent`. They were read on 2026-11-22 for a decision after a write and none was
+found. What makes it real: such a handler that renders a document from another package's data, or decides after its status line. What would
+close it: a kit resolver that answers `Plan` with the case's members, served as their own hosts.
 
 ### H-1480 · The Bastions screen shows what the main installation can sign, not what a Bastion can read
 

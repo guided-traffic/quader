@@ -157,8 +157,8 @@ credential, which the Bastion passes on while anonymous reads are on
   keeps sending conditional requests answered `304` is read in [readflow.go](../../internal/bastion/engine/readflow.go) and
   [forward.go](../../internal/bastion/engine/forward.go) (`onShared`), not asserted.
 - **Decisions before the status line.** Kit check 21 shows it for every content case of the six formats with package names on a local
-  repository; the remote and virtual handlers and the routes in `NoContent` were read by a scan for a decision after a write, not run
-  ([H-1390](../spec/bastion.md#h-1390--kit-check-21-runs-over-the-local-class-only)).
+  repository, for their `Remote` documents and for the merged documents of npm, NuGet and Ansible Galaxy; OCI's and Debian's planned virtual
+  reads and the routes in `NoContent` were read by a scan for a decision after a write, not run ([H-1390](../spec/bastion.md#h-1390--kit-check-21-does-not-serve-a-virtual-read-that-plans-its-members)).
 - **OCI's package equals the image.** Run for the blob route by P3 (`TestR_BAS_081_TheImageTheHandlersAuthorizeIsTheEnforcementPointsImage`:
   an unbound host, a nested name, a bound host, the cache view of a remote repository, each through `registry.Register` with tokens of a real
   signer); the manifest, tags-list and referrers routes and the local, remote and virtual handlers other than the local and remote blob were

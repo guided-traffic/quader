@@ -219,10 +219,14 @@ func (s readScope) CompileRows(repo qname.Repo) (rowfilter.Repo, bool) {
 }
 
 func (s readScope) MayRead(repo qname.Repo, pkg, version string) bool {
+	ok := s.rs.MayRead(repo, pkg, version)
 	if s.notes {
 		bastionmain.NotePackage(s.ctx, pkg)
+		if !ok {
+			bastionmain.NoteUnknown(s.ctx) // a row hidden from the caller: a 404 of the request is never absent (R-BAS-013)
+		}
 	}
-	return s.rs.MayRead(repo, pkg, version)
+	return ok
 }
 
 // DeployTarget implements [formats.Resolver].

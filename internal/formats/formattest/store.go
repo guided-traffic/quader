@@ -528,15 +528,23 @@ func (s packageStore) Package(ctx context.Context, repo formats.RepoRef, name st
 		return formats.PackageRow{}, false, err
 	}
 	s.h.mu.Lock()
-	defer s.h.mu.Unlock()
 	p, ok := s.h.pkgs[name]
+	var row formats.PackageRow
+	if ok {
+		row = formats.PackageRow{
+			Ref:         formats.PackageRef{ID: p.id, Repo: s.h.ref, Name: p.name, RevSeq: p.rev},
+			DisplayName: p.display, Attributes: p.attrs,
+		}
+	}
+	s.h.mu.Unlock()
 	if !ok {
+		// A local repository that holds no such package holds none for any subject (R-BAS-013), as the production Host notes.
+		if repo.Class == formats.Local {
+			s.h.noteMissing("package " + name)
+		}
 		return formats.PackageRow{}, false, nil
 	}
-	return formats.PackageRow{
-		Ref:         formats.PackageRef{ID: p.id, Repo: s.h.ref, Name: p.name, RevSeq: p.rev},
-		DisplayName: p.display, Attributes: p.attrs,
-	}, true, nil
+	return row, true, nil
 }
 
 func (s packageStore) Versions(ctx context.Context, repo formats.RepoRef, name string) ([]formats.VersionRow, formats.RevSeq, error) {
@@ -620,12 +628,21 @@ func (s itemStore) Stat(ctx context.Context, repo formats.RepoRef, p formats.Pat
 		return formats.Item{}, false, err
 	}
 	s.h.mu.Lock()
-	defer s.h.mu.Unlock()
 	rec, ok := s.h.items[p.Path]
-	if !ok || rec.removed {
+	found := ok && !rec.removed
+	var it formats.Item
+	if found {
+		it = s.h.itemOf(rec)
+	}
+	s.h.mu.Unlock()
+	if !found {
+		// A local repository that holds no item at the path holds none for any subject (R-BAS-013), as the production Host notes.
+		if repo.Class == formats.Local {
+			s.h.noteMissing("path " + p.Path)
+		}
 		return formats.Item{}, false, nil
 	}
-	return s.h.itemOf(rec), true, nil
+	return it, true, nil
 }
 
 func (h *Host) itemOf(rec *itemRec) formats.Item {
@@ -638,7 +655,10 @@ func (h *Host) itemOf(rec *itemRec) formats.Item {
 // Check is the option of the same name; without it every item passes.
 func (s itemStore) Check(ctx context.Context, rq *formats.Request, it formats.Item) error {
 	if c := s.h.opts.Check; c != nil {
-		return c(ctx, rq, it)
+		if err := c(ctx, rq, it); err != nil {
+			s.h.noteUnknown() // a refusal is never a negative entry (R-BAS-013)
+			return err
+		}
 	}
 	return nil
 }
@@ -649,6 +669,7 @@ func (s itemStore) Serve(ctx context.Context, rq *formats.Request, w http.Respon
 		return errs.E(errs.Internal, errs.CodeInternal, "The item was not read by this host.")
 	}
 	if err := s.h.f.ServeCheck(ctx, s.h, it.Ref.Repo, it.Ref, mode); err != nil {
+		s.h.noteUnknown() // a serve-time refusal is never a negative entry (R-BAS-013)
 		return err
 	}
 	etag := `"` + hex.EncodeToString(rec.digests.SHA256) + `"`
@@ -962,7 +983,7 @@ func (m *MemRemote) read(b []byte) {
 func (m *MemRemote) doc(p formats.Path) (*formats.RemoteDocument, error) {
 	b, ok := m.Docs[p.Path]
 	if !ok {
-		return nil, errs.E(errs.NotFound, errs.CodeNotFound, "The upstream has no such document.")
+		return nil, errs.E(errs.NotFound, errs.CodeNotFound, "The upstream has no such document.", errs.WithAbsent())
 	}
 	d := digests(b)
 	var dig [32]byte
@@ -980,7 +1001,7 @@ func (m *MemRemote) Metadata(_ context.Context, _ *formats.Request, p formats.Pa
 func (m *MemRemote) Artifact(_ context.Context, _ *formats.Request, p formats.Path, _ formats.Digests, w http.ResponseWriter) error {
 	b, ok := m.Artifacts[p.Path]
 	if !ok {
-		return errs.E(errs.NotFound, errs.CodeNotFound, "The upstream has no such artifact.")
+		return errs.E(errs.NotFound, errs.CodeNotFound, "The upstream has no such artifact.", errs.WithAbsent())
 	}
 	m.read(b)
 	w.Header().Set("Content-Length", strconv.Itoa(len(b)))

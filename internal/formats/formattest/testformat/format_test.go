@@ -86,7 +86,11 @@ func TestR_ARCH_010_Defects(t *testing.T) {
 		},
 		{"R-ARCH-010 a Match that cleans the path itself fails check 2", testformat.CleaningMatch, formattest.CheckTraversal, "resolves to route", nil},
 		{"R-ARCH-010 a package document classified as content fails check 3", testformat.ContentMetadata, formattest.CheckClassify, "says content", nil},
-		{"R-ARCH-010 a rewrite that is not deterministic fails check 4", testformat.NondeterministicRewrite, formattest.CheckRewrite, "not deterministic", nil},
+		{
+			// Check 21 serves the remote document twice, and a document that differs between two renderings differs between two readers.
+			"R-ARCH-010 a rewrite that is not deterministic fails check 4", testformat.NondeterministicRewrite, formattest.CheckRewrite, "not deterministic",
+			[]formattest.Check{formattest.CheckPackageShape},
+		},
 		{"R-ARCH-010 a rewrite that keeps an upstream link fails check 4", testformat.UpstreamLeak, formattest.CheckRewrite, "still links to the upstream", nil},
 		{"R-ARCH-010 a merge in which another member wins a version fails check 5", testformat.MergeLastWins, formattest.CheckMerge, "per-version source rule", nil},
 		{"R-REPO-020 a merge that one unreadable remote member fails whole fails check 5", testformat.MergeFailsWhole, formattest.CheckMerge, "it is left out", nil},
@@ -334,6 +338,9 @@ func TestR_BAS_086_KitCheck21(t *testing.T) {
 	}{
 		{"a package document that lists the other packages while it decides its own alone", testformat.ListsAnotherPackage, `the body differs between a reader of the repository and a reader of "left-pad" alone`},
 		{"a package document that asks a decision after its status line", testformat.DecidesAfterItsStatusLine, `WikiReadable of the package "left-pad" at "left-pad" came after the status line`},
+		// H-1390: the local class decides in time, so only check 21's run over the Remote and Merge fixtures finds the defect.
+		{"a remote's upstream document that asks a decision after its status line", testformat.DecidesLateOffLocal, `remote document "left-pad" (route "tf.doc.get", metadata): WikiReadable`},
+		{"a virtual repository's merged document that asks a decision after its status line", testformat.DecidesLateOffLocal, `merge case "a local and a remote member" (route "tf.doc.get", metadata): WikiReadable`},
 	} {
 		t.Run("R-BAS-086 "+c.name+" fails check 21 and no other check", func(t *testing.T) {
 			rep := formattest.EvaluateChecks(testformat.With(c.defect), base, notInspect...)
@@ -365,6 +372,11 @@ func TestR_BAS_086_KitCheck21(t *testing.T) {
 		{"an OtherPackage that a case reads fails check 21", func(fx *formattest.Fixture) {
 			fx.OtherPackage = &formattest.OtherPackage{Name: "left-pad", Seed: func(h *formattest.Host) error { return testformat.Publish(t.Context(), h, "left-pad", "2.0.0") }}
 		}, `the answer belongs to "left-pad", the fixture's OtherPackage`},
+		{"a Remote fixture none of whose documents a remote repository serves whole fails check 21", func(fx *formattest.Fixture) {
+			remote := *fx.Remote
+			remote.Docs = []formattest.RemoteDoc{{Name: "left-pad", Path: "left-pad", Body: []byte("no document")}}
+			fx.Remote = &remote
+		}, "compared nothing of the remote class"},
 		{"a fixture whose cases decide no single package fails check 21", func(fx *formattest.Fixture) {
 			fx.Content = slices.DeleteFunc(slices.Clone(fx.Content), func(c formattest.ContentCase) bool { return c.Path != "-/all" && c.Path != "-/search" })
 		}, "compared no reader of a package"},
@@ -375,6 +387,32 @@ func TestR_BAS_086_KitCheck21(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestR_BAS_024_KitCheck25: a package document whose 404 rests on the empty lookup of another package's row fails check 25 and no other
+// check (H-441), and a fixture whose read routes answer no 404 fails it as well. That npm, NuGet, OCI, Debian, Ansible Galaxy and the
+// ClamAV definitions pass it, and that generic skips it, is each format's TestR_ARCH_010_Conformance.
+func TestR_BAS_024_KitCheck25(t *testing.T) {
+	notInspect := slices.DeleteFunc(formattest.Checks(), func(c formattest.Check) bool { return c == formattest.CheckInspect })
+	t.Run("R-BAS-024 a 404 marked absent on the lookup of another package fails check 25 and no other check", func(t *testing.T) {
+		rep := formattest.EvaluateChecks(testformat.With(testformat.AbsentAfterAnotherLookup), sharedFixture(), notInspect...)
+		if failed := rep.Failed(); !slices.Equal(failed, []formattest.Check{formattest.CheckAbsent}) {
+			t.Fatalf("failed checks = %v, want check 25 alone:\n%v", failed, rep)
+		}
+		want := `content case "package document" on a repository that holds nothing (route "tf.doc.get"): the 404 is marked absent on the lookup of package left-pad-docs`
+		if got := strings.Join(rep.Result(formattest.CheckAbsent).Failures, "\n"); !strings.Contains(got, want) {
+			t.Fatalf("failures do not say %q:\n%s", want, got)
+		}
+	})
+	t.Run("R-BAS-024 a fixture whose read routes answer no 404 fails check 25", func(t *testing.T) {
+		fx := sharedFixture()
+		fx.Content = slices.DeleteFunc(slices.Clone(fx.Content), func(c formattest.ContentCase) bool { return c.Path != "-/all" })
+		fx.Remote = nil
+		res := formattest.EvaluateChecks(testformat.New(), fx, formattest.CheckAbsent).Result(formattest.CheckAbsent)
+		if got := strings.Join(res.Failures, "\n"); !strings.Contains(got, "judged no marking of a 404") {
+			t.Fatalf("check 25 does not say so:\n%s", got)
+		}
+	})
 }
 
 func FuzzR_ARCH_028_Match(f *testing.F) { formattest.FuzzMatch(f, testformat.New()) }

@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"net/http"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // CheckPackageShape is check 21 (bastion.md R-BAS-086, Q-BAS-250): what a reader of only the package a response belongs to receives
@@ -125,7 +127,7 @@ func (r *run) packageShapes() {
 				continue
 			}
 		}
-		if r.comparePackageReader(c, method, h, other) {
+		if _, ok := r.comparePackageReader("content case", c, method, h, other, true); ok {
 			compared++
 		}
 	}
@@ -133,6 +135,86 @@ func (r *run) packageShapes() {
 		r.failf("%s: no content case's answer was decided for exactly one package, so the check compared no reader of a package with a reader of "+
 			"the repository: give the fixture a case of a package document or a file", CheckPackageShape)
 	}
+	r.remoteShapes()
+	r.mergeShapes()
+}
+
+// remoteShapes is check 21 over the remote class (H-1390): every document of the Remote fixture is served on a Host of the remote class
+// whose upstream holds every document of the fixture at its canonical path (a MemRemote) and compared as a content case is. The document
+// comes from the upstream and not from the repository's rows, so OtherPackage is not stored beside it. A fixture none of whose documents
+// is served whole fails: the check would compare nothing of the class.
+func (r *run) remoteShapes() {
+	fx := r.fx.Remote
+	if fx == nil || r.f.Remote() == nil {
+		return
+	}
+	upstream := map[string][]byte{}
+	for _, d := range fx.Docs {
+		clean, err := repository.CleanPath(d.Path)
+		if err != nil {
+			r.failf("remote document %q: %q is no clean path: %v", d.Name, d.Path, err)
+			return
+		}
+		upstream[clean.Path] = d.Body
+	}
+	served := 0
+	for _, d := range fx.Docs {
+		h := r.classHost(formats.Remote, func(o *HostOptions) { o.RemoteURL, o.Remote = fx.Upstream, &MemRemote{Docs: upstream} })
+		c := ContentCase{Name: d.Name, Path: orPath(d.Request, d.Path)}
+		if ok, _ := r.comparePackageReader("remote document", c, http.MethodGet, h, nil, false); ok {
+			served++
+		}
+	}
+	if len(fx.Docs) > 0 && served == 0 {
+		r.failf("%s: no document of the Remote fixture was served whole by a remote repository whose upstream holds it, so the check compared "+
+			"nothing of the remote class: give the documents the protocol path a client requests them at (RemoteDoc.Request)", CheckPackageShape)
+	}
+}
+
+// mergeShapes is check 21 over the virtual class (H-1390): every case of the Merge fixture is served on a Host of the virtual class whose
+// resolver answers the merged document as the core's merged-metadata cache does, from the case's member documents merged by the format's
+// own virtual adapter, and compared as a content case is. A virtual read that plans its members itself (Resolver.Plan: OCI's manifests
+// and tag lists, Debian's indexes) is not served whole by this resolver; such a case compares nothing and fails nothing.
+func (r *run) mergeShapes() {
+	fx, va := r.fx.Merge, r.f.Virtual()
+	if fx == nil || va == nil {
+		return
+	}
+	for _, mc := range fx.Cases {
+		h := r.classHost(formats.Virtual, func(o *HostOptions) {
+			o.Resolver = mergeResolver{va: va, parts: mc.Parts}
+		})
+		c := ContentCase{Name: mc.Name, Path: orPath(mc.Request, mc.Path)}
+		r.comparePackageReader("merge case", c, http.MethodGet, h, nil, false)
+	}
+}
+
+// classHost is a Host of the class with the fixture's options, edited by edit.
+func (r *run) classHost(class formats.Class, edit func(*HostOptions)) *Host {
+	var o HostOptions
+	if r.fx.Host != nil {
+		o = r.fx.Host()
+	}
+	o.Class = class
+	edit(&o)
+	return NewHost(r.f, o)
+}
+
+// mergeResolver is the resolver of check 21's virtual Host: Metadata answers the document the format's virtual adapter merges from the
+// case's member documents, as the core's merged-metadata cache answers a document it merged (R-REPO-020); the rest is [Resolver]'s.
+type mergeResolver struct {
+	Resolver
+	va    formats.VirtualAdapter
+	parts []formats.MemberDocument
+}
+
+// Metadata implements formats.Resolver.
+func (m mergeResolver) Metadata(ctx context.Context, rq *formats.Request, p formats.Path, _ formats.PathInfo, _ string) (*formats.Merged, error) {
+	out, err := m.va.Merge(ctx, rq, p, m.parts)
+	if err != nil {
+		return nil, err
+	}
+	return &formats.Merged{Bytes: out.Doc, MergeFingerprint: sha256.Sum256(out.Doc)}, nil
 }
 
 // seedOther stores the other package beside a case's seed and holds it to a package row, once per check.
@@ -154,33 +236,38 @@ func (r *run) seedOther(c ContentCase, h *Host, other *OtherPackage, checked *bo
 }
 
 // comparePackageReader serves one case as a reader of the repository and, when its answer belongs to one package, as a reader of
-// that package alone, and reports whether it compared the two.
-func (r *run) comparePackageReader(c ContentCase, method string, h *Host, other *OtherPackage) bool {
+// that package alone. served reports an answer below 400 to the reader of the repository, compared that the two were compared; kind
+// names the case in a failure. With strict the answer must have the case's status (a content case, which check 7 serves as well);
+// without, an answer of 400 or more is a document the class's Host could not serve whole, which compares nothing.
+func (r *run) comparePackageReader(kind string, c ContentCase, method string, h *Host, other *OtherPackage, strict bool) (served, compared bool) {
 	rq, err := h.NewRequest(context.Background(), method, c.Path, bytes.NewReader(c.Body))
 	if err != nil || !keptKind(rq.Route.Kind) {
-		return false // a case that matches no route is check 7's finding; a Volatile answer is never shared
+		return false, false // a case that matches no route is check 7's finding; a Volatile answer is never shared
 	}
-	what := fmt.Sprintf("content case %q (route %q, %s)", c.Name, rq.Route.Name, rq.Route.Kind)
+	what := fmt.Sprintf("%s %q (route %q, %s)", kind, c.Name, rq.Route.Name, rq.Route.Kind)
 	full := h.ServeRequest(rq, false)
-	if want := cmp.Or(c.Status, http.StatusOK); full.Code != want {
+	switch want := cmp.Or(c.Status, http.StatusOK); {
+	case strict && full.Code != want:
 		// Check 7 serves the case without the other package: a status that changes with it is this check's to report.
 		r.failf("%s: status %d with OtherPackage %q stored beside the case's seed, want %d", what, full.Code, otherName(other), want)
-		return false
+		return false, false
+	case full.Code >= http.StatusBadRequest:
+		return false, false
 	}
 	ds := h.Decisions()
 	if d, late := lateDecision(ds); late {
 		r.failf("%s: %s of the package %q at %q came after the status line, so the main installation could not name the package of the "+
 			"answer from it: decide every read before the first byte (R-BAS-081)", what, d.Via, d.Package, d.Path)
-		return false
+		return true, false
 	}
 	p, ok := responsePackage(ds)
 	if !ok {
-		return false // the answer belongs to no package: only a reader of the repository shares it
+		return true, false // the answer belongs to no package: only a reader of the repository shares it
 	}
 	if other != nil && p == other.Name {
 		r.failf("%s: the answer belongs to %q, the fixture's OtherPackage, so nothing showed that it draws on no other package: name another "+
 			"package in OtherPackage", what, p)
-		return false
+		return true, false
 	}
 	prior := h.opts.Allow
 	h.opts.Allow = onlyPackage(p, prior)
@@ -189,7 +276,7 @@ func (r *run) comparePackageReader(c ContentCase, method string, h *Host, other 
 	rq2, err := h.NewRequest(context.Background(), method, c.Path, bytes.NewReader(c.Body))
 	if err != nil {
 		r.failf("%s: the request cannot be built again: %v", what, err)
-		return false
+		return true, false
 	}
 	narrow := h.ServeRequest(rq2, false)
 	if d, late := lateDecision(h.Decisions()); late {
@@ -212,5 +299,5 @@ func (r *run) comparePackageReader(c ContentCase, method string, h *Host, other 
 			}
 		}
 	}
-	return true
+	return true, true
 }

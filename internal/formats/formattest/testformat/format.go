@@ -212,6 +212,13 @@ const (
 	// installation names the package of an answer from the decisions it holds at the status line, so a later decision would not
 	// count. Check 21 (bastion.md R-BAS-081, R-BAS-086).
 	DecidesAfterItsStatusLine Defect = "decides-after-its-status-line"
+	// DecidesLateOffLocal is DecidesAfterItsStatusLine on the document a remote repository fetches from its upstream and the document
+	// a virtual repository merges, and on neither of a local repository: check 21 finds it only by serving those classes (H-1390).
+	DecidesLateOffLocal Defect = "decides-late-off-local"
+	// AbsentAfterAnotherLookup lets the package document route look up the optional package row "<name>-docs" before it renders, and
+	// answer 404 for a package without versions all the same: the lookup notes something missing for every subject, so the main
+	// installation marks the 404 absent on a row the request does not address. Check 25 (bastion.md R-BAS-013, H-441).
+	AbsentAfterAnotherLookup Defect = "absent-after-another-lookup"
 	// DropsChallenge renders a refusal without a credential as 401 without the WWW-Authenticate the error carries: a client is never told
 	// to authenticate. Check 7 (identity-and-authentication.md R-AUTH-002).
 	DropsChallenge Defect = "drops-challenge"
@@ -1002,6 +1009,11 @@ func (f Format) docGet(ctx context.Context, rq *formats.Request, w http.Response
 	if err := rq.Host.Authorize(ctx, rq, t); err != nil {
 		return err
 	}
+	if f.has(string(AbsentAfterAnotherLookup)) {
+		if _, _, err := rq.Host.Packages().Package(ctx, rq.RepoRef(), name+"-docs"); err != nil {
+			return err
+		}
+	}
 	if f.has(string(ReadsOtherRepository)) {
 		other := rq.RepoRef()
 		other.ID, other.Name = other.ID+1000, qname.Repo{Project: other.Name.Project, Key: "other"}
@@ -1012,6 +1024,14 @@ func (f Format) docGet(ctx context.Context, rq *formats.Request, w http.Response
 	doc, found, err := f.document(ctx, rq, name)
 	if err != nil {
 		return err
+	}
+	fetched := false
+	if !found && rq.Repo.Class != formats.Local {
+		// A remote repository without rows of the package answers its upstream's document, a virtual repository the document it merges.
+		if doc, err = f.offLocalDocument(ctx, rq); err != nil {
+			return err
+		}
+		found, fetched = true, true
 	}
 	if !found {
 		return errs.E(errs.NotFound, errs.CodeNotFound, "The package does not exist.")
@@ -1032,10 +1052,31 @@ func (f Format) docGet(ctx context.Context, rq *formats.Request, w http.Response
 	w.Header().Set("Content-Type", "application/json")
 	err = f.writeDocument(w, rq, doc)
 	f.strip(w)
-	if err == nil && f.has(string(DecidesAfterItsStatusLine)) {
+	if err == nil && (f.has(string(DecidesAfterItsStatusLine)) || (fetched && f.has(string(DecidesLateOffLocal)))) {
 		_ = rq.Host.WikiReadable(ctx, rq, f.documentTarget(name, formats.ActionRead))
 	}
 	return err
+}
+
+// offLocalDocument is the package document of a remote repository from its upstream, rewritten, or of a virtual repository as the
+// resolver merged it.
+func (f Format) offLocalDocument(ctx context.Context, rq *formats.Request) ([]byte, error) {
+	if rq.Repo.Class == formats.Virtual {
+		m, err := rq.Host.Resolver().Metadata(ctx, rq, rq.Path, f.Classify(rq.Path), "")
+		if err != nil {
+			return nil, err
+		}
+		return m.Bytes, nil
+	}
+	d, err := rq.Host.Remote().Metadata(ctx, rq, rq.Path, "")
+	if err != nil {
+		return nil, err
+	}
+	b, err := d.Bytes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return f.Remote().Rewrite(ctx, formats.RemoteContext{}, rq.Path, b, rq.Host.Links(rq))
 }
 
 // writeDocument writes a document with its validator, the SHA-256 of its bytes as a strong ETag, and answers an If-None-Match

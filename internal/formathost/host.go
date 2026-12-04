@@ -16,6 +16,7 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/api/edge"
@@ -261,9 +262,11 @@ func (h *Host) WikiReadable(ctx context.Context, rq *formats.Request, t formats.
 	c := coordinate(rq, t)
 	c.Actions = []authz.Action{authz.Read}
 	if !h.o.Decider.WikiReadableOn(rq.Index, rq.Subject, c) {
+		bastionmain.NoteUnknown(ctx) // a refusal is never a negative entry (R-BAS-013)
 		return false
 	}
 	if subject, ok := h.patternSubject(rq, t); ok && !rq.Repo.Admits(subject, false) {
+		bastionmain.NoteUnknown(ctx)
 		return false
 	}
 	return true
@@ -328,7 +331,13 @@ func (h *Host) PathsAllowed(ctx context.Context, rq *formats.Request, a formats.
 	if err != nil {
 		return nil, err
 	}
-	return h.rules(ctx, rq, a, paths, out, classify)
+	if out, err = h.rules(ctx, rq, a, paths, out, classify); err != nil {
+		return nil, err
+	}
+	if slices.Contains(out, false) {
+		bastionmain.NoteUnknown(ctx) // a path refused as Authorize refuses one: a 404 of the request is never absent (R-BAS-013)
+	}
+	return out, nil
 }
 
 // notePaths notes each path of a listing decision as a decision of the response's package, in the package classify places it in,

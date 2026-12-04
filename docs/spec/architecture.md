@@ -3249,8 +3249,10 @@ own tests:
     subject and locator; committing a sample raises no version row whose lead item carries the signature; a format that declares none
     detects nothing over its content cases. It is never skipped.
 
-Checks 19 (the Bastion's facts, [bastion.md](bastion.md) R-BAS-058), 20 (the routes whose clients check a digest) and 21 (the package
-shapes, [bastion.md](bastion.md) R-BAS-086) are specified on their pages. Two more are specified on 2026-11-23
+Checks 19 (the Bastion's facts, [bastion.md](bastion.md) R-BAS-058), 20 (the routes whose clients check a digest), 21 (the package
+shapes, [bastion.md](bastion.md) R-BAS-086, over the local class and the `Remote` and `Merge` fixtures) and 25 (the marking of a `404` as
+`absent`, [bastion.md](bastion.md) R-BAS-024, built in `checks_absent.go`; a format with routes cannot skip it) are specified on their
+pages. Two more are specified on 2026-11-23
 ([remote-curation.md](remote-curation.md) R-CUR-022); 21 was taken, so they are 22 (built, `CheckCatalogue` in
 `internal/formats/formattest/checks_catalogue.go`) and 23 (built, `CheckDelivery` in
 `internal/formats/formattest/checks_delivery.go`, [Q-CUR-42](remote-curation.md#q-cur-42--the-places-the-rules-decide-as-built-kit-check-23-oci-and-debian-in-the-kit)):

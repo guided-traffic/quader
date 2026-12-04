@@ -50,7 +50,7 @@ const CheckMalware Check = 17
 var kitChecks = [...]Check{
 	CheckAmbiguity, CheckTraversal, CheckClassify, CheckRewrite, CheckMerge, CheckInspect, CheckHeaders, CheckSetup,
 	CheckRevision, CheckNames, CheckView, CheckShared, CheckAuthzPaths, CheckWiki, CheckAdmission, CheckMalware, CheckSignatures,
-	CheckBastion, CheckLinks, CheckPackageShape, CheckCatalogue, CheckDelivery, CheckUpstreamDeleted,
+	CheckBastion, CheckLinks, CheckPackageShape, CheckCatalogue, CheckDelivery, CheckUpstreamDeleted, CheckAbsent,
 }
 
 // name is the short name of the check.
@@ -102,6 +102,8 @@ func (c Check) name() string {
 		return "delivery rules"
 	case CheckUpstreamDeleted:
 		return "upstream deleted"
+	case CheckAbsent:
+		return "absent answers"
 	}
 	return "unknown"
 }
@@ -112,7 +114,7 @@ func (c Check) servesDownloads() bool { return c == CheckAdmission || c == Check
 // judgesRoutes reports whether the check judges every route of a format, so that a format with routes cannot skip it.
 func (c Check) judgesRoutes() bool {
 	switch c {
-	case CheckAmbiguity, CheckHeaders, CheckClassify, CheckShared, CheckAuthzPaths, CheckBastion, CheckPackageShape:
+	case CheckAmbiguity, CheckHeaders, CheckClassify, CheckShared, CheckAuthzPaths, CheckBastion, CheckPackageShape, CheckAbsent:
 		return true
 	}
 	return false
@@ -508,6 +510,8 @@ func runCheck(c Check, f formats.Format, fx Fixture) (res Result) {
 		r.delivery()
 	case CheckUpstreamDeleted:
 		r.upstreamDeleted()
+	case CheckAbsent:
+		r.absentAnswers()
 	}
 	return res
 }
