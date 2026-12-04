@@ -672,8 +672,16 @@ describe('Direct reads from the object store on a Bastion card (R-BAS-071)', () 
   const kinds = (el: Element): (string | null)[] => [...el.querySelectorAll('[data-testid="bastion-handover-line"]')].map((p) => p.getAttribute('data-kind'));
 
   it('R-BAS-075 each connection a Bastion can read says what its replicas read: working with the last read, failing with the store\'s answer, or not read yet (H-1480)', async () => {
+    // Every instant once: the fixture and the expected sentences format the same ones, so the test holds at any time of day (an
+    // instant taken again for the expectation crossed midnight between the two reads of the clock and named another day). The
+    // clock starts 15 ms before the local midnight and runs on, so every run crosses it while the screen renders.
+    const today = new Date();
+    vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true, now: new Date(today.getFullYear(), today.getMonth(), today.getDate(), 23, 59, 59, 985) });
+    onTestFinished(() => void vi.useRealTimers());
     const read = inDays(-1 / 24);
     const failed = inDays(-1 / 1440);
+    const readBefore = inDays(-1);
+    const failedBefore = inDays(-2);
     const { root } = await renderScreen(BastionList, {
       setup: (g) => {
         (g(BastionsApi) as FakeBastionsApi).bastions = [
@@ -682,7 +690,7 @@ describe('Direct reads from the object store on a Bastion card (R-BAS-071)', () 
             status: [
               reported('quader-bastion-7d9c-x2k4q', [
                 { connection: 'default', lastRead: read, failure: null },
-                { connection: 'eu-backup', lastRead: inDays(-1), failure: { outcome: 'fallback', at: inDays(-2), status: 503, reason: 'the store answered 503' } },
+                { connection: 'eu-backup', lastRead: readBefore, failure: { outcome: 'fallback', at: failedBefore, status: 503, reason: 'the store answered 503' } },
               ]),
               // The newest failure of any replica wins over an older read of another.
               reported('quader-bastion-7d9c-m8v2j', [
@@ -700,7 +708,7 @@ describe('Direct reads from the object store on a Bastion card (R-BAS-071)', () 
     expect(kinds(why)).toEqual(['working', 'failing', 'untried']);
     expect(allLines(why)).toEqual([
       `Files of default come from the object store. Last read at ${formatTime(read, { part: 'datetime' })}.`,
-      `Files of eu-backup came through the main installation on quader-bastion-7d9c-m8v2j at ${formatTime(failed, { part: 'datetime' })}: the store answered 403. Last read from the object store at ${formatTime(inDays(-1), { part: 'datetime' })}.`,
+      `Files of eu-backup came through the main installation on quader-bastion-7d9c-m8v2j at ${formatTime(failed, { part: 'datetime' })}: the store answered 403. Last read from the object store at ${formatTime(readBefore, { part: 'datetime' })}.`,
       'Files of archive have not been read from the object store yet.',
     ]);
     // Only the failing line warns, and the link to the storage settings follows it.
