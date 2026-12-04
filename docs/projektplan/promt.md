@@ -1586,6 +1586,14 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   when an address is not the format's API root, the verdict staying green as shown (#119); sorting by grade orders the whole list in a
   repository's, a project's, a namespace's and the search's package lists (#106, #106b); the search's packages show "Wo" as
   `project/repository` and stay a table beside the pinned side bar (#131).
+- **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
+  commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
+  deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
+  builder decides test or product with evidence. **Cause found (not the replica):** the fixture's signature row was still due, and the
+  product's own `signature-verify`, queued at a new database's first tick behind the Sigstore root fetch, correctly found the 3-byte
+  object malformed and dropped it between two reads. The test now writes a finished verdict and runs the verify task itself; the same
+  first-tick race fixed in the Debian contents test. Decided with it: no integration stack fetches the Sigstore root (or any other
+  first-tick download) from the internet, except the tests of that refresh.
 - **#102 measured (2026-12-04), and #102b decided by the development agent.** Through a Bastion, `npm ci` of 475 packages holds with
   room; a `dotnet restore` asks every package's versions at once (in flight = package references), so above 256 packages it is refused
   at the edge, and an anonymous restore of 500 already fails at the Internet preset's flood figures (NuGet resends each refusal at once).
@@ -1593,7 +1601,9 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   two-platform first pull. Decided under the owner's rules: (a) "built-in limits sized generously from what real clients do at scale" —
   `edgeLimit.connections` 256 → 1,024, `edgeLimit.requestsPerSecond` 1,000 → 2,500, the Internet preset's anonymous burst and misses per
   minute 1,000 → 2,500; (b) #95's "Quader's own overhead must not drive a client into a limit" — the download ahead is charged to the
-  system, not the caller. Numbers in `docs/developer/bastion.md` and R-LIM-042.
+  system, not the caller. Numbers in `docs/developer/bastion.md` and R-LIM-042. Migration numbers: #102b takes 00195 (it lands first),
+  #103 moves to 00196 and #123 to 00197. Open for the owner, to present on its own: whether the download ahead counts in the remote's
+  ceiling of the caller's class (it now counts in no ceiling).
 - **Finding, 2026-12-04, gating job red: web (Angular) of run 47242379738.** #94's test `bastions.spec.ts` (R-BAS-075) builds a date
   text from the real clock and fails across a day boundary (at 01:24); its earlier failure, put down to load, was the same. The job was
   re-run once for the release; the test is made independent of the time of day by #94's builder.
