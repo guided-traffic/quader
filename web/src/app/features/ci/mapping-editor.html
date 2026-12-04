@@ -238,7 +238,7 @@
             />
             <quader-text-field width="full" i18n-label="@@ci.editor.exclude" label="Exclude" [name]="'exclude-' + i" type="textarea" [value]="row.exclude" (valueChange)="setRow(row.id, { exclude: $event })" [error]="listError(i, 'exclude')" />
             <fieldset class="actions-set">
-              <legend i18n="@@ci.editor.actions">Actions</legend>
+              <legend class="field-label" i18n="@@ci.editor.actions">Actions</legend>
               @for (a of actions; track a) {
                 <quader-checkbox [checked]="row.actions.includes(a)" (checkedChange)="toggleAction(row, a, $event)">{{ a }}</quader-checkbox>
               }

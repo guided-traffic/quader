@@ -163,7 +163,9 @@ export class TextField {
    * scrolls a long text.
    */
   readonly grow = input(false);
-  protected readonly rows = computed(() => (this.grow() ? Math.max(3, this.value().split('\n').length) : 3));
+  /** The rows a growing textarea shows at least: what it usually holds, 1 for a field of one short value such as a claim path. */
+  readonly minRows = input(3);
+  protected readonly rows = computed(() => (this.grow() ? Math.max(this.minRows(), this.value().split('\n').length) : 3));
 
   protected readonly id = `quader-field-${nextFieldId++}`;
   protected readonly rule = revealRule();

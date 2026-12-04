@@ -114,18 +114,24 @@ h3 {
   }
 }
 
+// A group of check boxes keeps the measure of a text field (its margin below) before the next field, as a single check box does;
+// its legend is a field's label (issuer-form.ts does the same).
 .actions-set {
   display: flex;
   flex-wrap: wrap;
   gap: var(--quader-space-1) var(--quader-space-3);
-  margin: var(--quader-space-2) 0;
+  margin: 0 0 var(--quader-space-3);
   padding: 0;
   border: 0;
 
   legend {
+    margin-block-end: var(--quader-space-1);
     padding: 0;
-    font: var(--quader-type-label-large);
   }
+}
+
+quader-checkbox:not(.actions-set quader-checkbox) {
+  margin-block-end: var(--quader-space-3);
 }
 
 .snippet-head {

@@ -258,7 +258,7 @@ function issuerConflictFields(): Record<string, string> {
           <quader-text-field width="full" i18n-label="@@ci.form.discovery" label="Discovery document" name="discoveryUrl" [(value)]="discoveryUrl" [error]="fieldError('/discoveryUrl')" i18n-hint="@@ci.form.discovery-hint" hint="Empty: the issuer URL followed by /.well-known/openid-configuration" />
           <quader-text-field width="full" i18n-label="@@ci.form.jwks" label="Key set URL" name="jwksUri" [(value)]="jwksUri" [error]="fieldError('/jwksUri')" i18n-hint="@@ci.form.jwks-hint" hint="Empty: the jwks_uri of the discovery document" />
           <fieldset class="algorithms">
-            <legend i18n="@@ci.form.algorithms">Signing algorithms</legend>
+            <legend class="field-label" i18n="@@ci.form.algorithms">Signing algorithms</legend>
             @for (a of algorithms; track a) {
               <quader-checkbox [checked]="algorithmSet().includes(a)" (checkedChange)="toggleAlgorithm(a, $event)">{{ a }}</quader-checkbox>
             }
@@ -270,10 +270,10 @@ function issuerConflictFields(): Record<string, string> {
           <quader-text-field width="full" i18n-label="@@ci.form.tolerated-lines" label="Audiences beside this server's" name="toleratedAudiences" type="textarea" [grow]="true" [(value)]="tolerated" [error]="fieldError('/toleratedAudiences')" i18n-hint="@@ci.form.tolerated-hint" hint="One pattern per line. A token may name them beside this server's audience, never alone." />
           <quader-text-field width="full" i18n-label="@@ci.form.required-lines" label="Required claims" name="requiredClaims" type="textarea" [grow]="true" [(value)]="requiredClaims" [error]="fieldError('/requiredClaims')" i18n-hint="@@ci.form.required-hint-lines" hint="One per line." />
           @if (kind() === 'generic') {
-            <quader-text-field width="name" i18n-label="@@ci.form.protection-claim" label="Claim of a protected branch" name="protectionClaim" type="textarea" [grow]="true" [(value)]="protectionClaim" [error]="fieldError('/protectionClaim')" [hint]="pathHint" />
-            <quader-text-field width="name" i18n-label="@@ci.form.repository-claim" label="Claim of the repository ID" name="repositoryClaim" type="textarea" [grow]="true" [(value)]="repositoryClaim" [error]="fieldError('/repositoryClaim')" [hint]="pathHint" />
-            <quader-text-field width="name" i18n-label="@@ci.form.ref-claim" label="Claim of the branch" name="refClaim" type="textarea" [grow]="true" [(value)]="refClaim" [error]="fieldError('/refClaim')" [hint]="pathHint" />
-            <quader-text-field width="name" i18n-label="@@ci.form.environment-claim" label="Claim of the environment" name="environmentClaim" type="textarea" [grow]="true" [(value)]="environmentClaim" [error]="fieldError('/environmentClaim')" [hint]="pathHint" />
+            <quader-text-field width="name" i18n-label="@@ci.form.protection-claim" label="Claim of a protected branch" name="protectionClaim" type="textarea" [grow]="true" [minRows]="1" [(value)]="protectionClaim" [error]="fieldError('/protectionClaim')" [hint]="pathHint" />
+            <quader-text-field width="name" i18n-label="@@ci.form.repository-claim" label="Claim of the repository ID" name="repositoryClaim" type="textarea" [grow]="true" [minRows]="1" [(value)]="repositoryClaim" [error]="fieldError('/repositoryClaim')" [hint]="pathHint" />
+            <quader-text-field width="name" i18n-label="@@ci.form.ref-claim" label="Claim of the branch" name="refClaim" type="textarea" [grow]="true" [minRows]="1" [(value)]="refClaim" [error]="fieldError('/refClaim')" [hint]="pathHint" />
+            <quader-text-field width="name" i18n-label="@@ci.form.environment-claim" label="Claim of the environment" name="environmentClaim" type="textarea" [grow]="true" [minRows]="1" [(value)]="environmentClaim" [error]="fieldError('/environmentClaim')" [hint]="pathHint" />
           }
           <quader-text-field width="duration" i18n-label="@@ci.form.skew" label="Clock skew (seconds)" name="clockSkewSeconds" type="number" [(value)]="clockSkew" [error]="fieldError('/clockSkewSeconds')" i18n-hint="@@ci.form.skew-hint" hint="0 to 300" />
           <quader-text-field width="duration" i18n-label="@@ci.form.max-ttl" label="Maximum token lifetime (seconds)" name="maxTtlSeconds" type="number" [(value)]="maxTtl" [error]="fieldError('/maxTtlSeconds')" i18n-hint="@@ci.form.max-ttl-hint" hint="Empty: only the global maximum applies" />
@@ -317,16 +317,31 @@ function issuerConflictFields(): Record<string, string> {
     .source-note.warn .material-icons {
       color: var(--quader-status-warn);
     }
+    /*
+     * A check box, or a group of them, keeps the measure of a text field (its margin below) before the next field; two check boxes
+     * in a row keep a small one. The boxes inside a group are laid out by the group.
+     */
+    quader-checkbox,
+    .algorithms {
+      margin-block-end: var(--quader-space-3);
+    }
+    quader-checkbox:has(+ quader-checkbox) {
+      margin-block-end: var(--quader-space-1);
+    }
+    .algorithms quader-checkbox {
+      margin-block-end: 0;
+    }
     .algorithms {
       display: flex;
       flex-wrap: wrap;
       gap: var(--quader-space-1) var(--quader-space-3);
-      margin: var(--quader-space-2) 0;
+      margin-block-start: 0;
       border: 0;
       padding: 0;
     }
     .algorithms legend {
-      font-weight: 600;
+      margin-block-end: var(--quader-space-1);
+      padding: 0;
     }
     .presets {
       display: flex;

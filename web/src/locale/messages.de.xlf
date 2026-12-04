@@ -12161,7 +12161,7 @@
       <notes>
         <note category="location">src/app/features/ci/issuer-form.ts:52</note>
         <note category="location">src/app/features/ci/issuer-form.ts:103</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:384</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:399</note>
       </notes>
       <segment>
         <source>Available to projects</source>
@@ -12203,7 +12203,7 @@
       <notes>
         <note category="location">src/app/features/ci/issuer-form.ts:56</note>
         <note category="location">src/app/features/ci/issuer-form.ts:107</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:377</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:392</note>
       </notes>
       <segment>
         <source>Public issuer</source>
@@ -12650,7 +12650,7 @@
     </unit>
     <unit id="ci.form.source.helm">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:375</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:390</note>
       </notes>
       <segment>
         <source>Helm configuration</source>
@@ -12659,7 +12659,7 @@
     </unit>
     <unit id="ci.form.source.helm-help">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:376</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:391</note>
       </notes>
       <segment>
         <source>Its settings are set in config.ci.issuers of the Helm configuration and changed there. Its mappings are managed here.</source>
@@ -12668,7 +12668,7 @@
     </unit>
     <unit id="ci.form.public-help-any">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:380</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:395</note>
       </notes>
       <segment>
         <source>Leave it on unless only trusted people can create groups and repositories on this CI system. Off, a read-only mapping may match by path alone and then also grants to a repository that takes over a freed path.</source>
@@ -12677,7 +12677,7 @@
     </unit>
     <unit id="ci.form.path-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:381</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:396</note>
       </notes>
       <segment>
         <source>One member of the claim path per line; one line for a top-level claim. Empty: the CI system has no such claim.</source>
@@ -12686,7 +12686,7 @@
     </unit>
     <unit id="ci.form.profiles-loading">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:382</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:397</note>
       </notes>
       <segment>
         <source>Loading the CI systems…</source>
@@ -12695,7 +12695,7 @@
     </unit>
     <unit id="ci.form.available-help">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:385</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:400</note>
       </notes>
       <segment>
         <source>On, the Owners of every project can choose this issuer for the mappings of their project. Off, no project is offered it: the mappings projects already have on it are kept but give nothing, and the tokens they gave end at once.</source>
@@ -12704,7 +12704,7 @@
     </unit>
     <unit id="ci.yes">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:386</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:401</note>
         <note category="location">src/app/features/ci/project-ci.ts:81</note>
       </notes>
       <segment>
@@ -12714,7 +12714,7 @@
     </unit>
     <unit id="ci.no">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:387</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:402</note>
         <note category="location">src/app/features/ci/project-ci.ts:82</note>
       </notes>
       <segment>
@@ -12724,7 +12724,7 @@
     </unit>
     <unit id="ci.form.recipe-other">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:429</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:444</note>
       </notes>
       <segment>
         <source>Another system: name its claims yourself</source>
@@ -12733,7 +12733,7 @@
     </unit>
     <unit id="ci.form.name-invalid">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:445</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:460</note>
       </notes>
       <segment>
         <source>Use two to 64 characters: lower-case letters, digits, dot, underscore or hyphen, starting with a letter or digit.</source>
@@ -12742,7 +12742,7 @@
     </unit>
     <unit id="ci.form.url-invalid">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:450</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:465</note>
       </notes>
       <segment>
         <source>The issuer URL must be an https URL.</source>
@@ -12751,7 +12751,7 @@
     </unit>
     <unit id="ci.form.draft-restored">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:601</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:616</note>
       </notes>
       <segment>
         <source>Your entries were restored. Save the issuer again.</source>
@@ -12760,7 +12760,7 @@
     </unit>
     <unit id="ci.form.created">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:693</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:708</note>
       </notes>
       <segment>
         <source>CI issuer created.</source>
@@ -12769,7 +12769,7 @@
     </unit>
     <unit id="ci.form.saved">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:715</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:730</note>
       </notes>
       <segment>
         <source>CI issuer saved.</source>
