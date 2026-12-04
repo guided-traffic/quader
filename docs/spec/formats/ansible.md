@@ -1150,7 +1150,7 @@ The archive a client uploads, an upstream's archive that a fill inspects and the
 | Documentation: search terms / characters per term / entries answered | 8 / 64 / 5,000 | the operations (R-ANS-036) |
 | Documentation: Python source scanned per archive / input of one markup conversion | 256 MiB / 64 KiB | `Inspect` (R-ANS-034), the operations (R-ANS-039) |
 | Documentation: what the generator keeps of an archive (sidecar YAML, Markdown, role READMEs and argument specs, changelogs, the literals of the sources) | 40 MiB, and never more than the archive reader leaves of the 64 MiB one read may hold (R-ARCH-028, `collection.TapBytes`: 64 MiB less `MANIFEST.json`, `FILES.json` and `meta/runtime.yml` at their bounds) | `Inspect` (R-ANS-034) |
-| Documentation: the changelog members a remote's fill keeps | 16 MiB (four members at 4 MiB) | `InspectFill` (R-ANS-053) |
+| Documentation: the changelog members a remote's fill keeps | 16 MiB and 64 KiB (four members at 4 MiB, `changelogs/config.yaml`) | `InspectFill` (R-ANS-053) |
 
 A bound crossed is 422 `invalid_archive` (a failed task for a publish; the exception is the documentation, whose bounds drop the part and warn, R-ANS-034) or 413 `payload_too_large` for sizes declared before reading,
 502 for an upstream's. The crafted-input corpus of the kit (R-ARCH-010) includes: a tar bomb, a path traversal member, a link member,
@@ -2061,11 +2061,15 @@ Priority: **P1** · Covers: quader-only
 A collection's changelog is documentation that comes with the format (the owner's rule of 2026-11-25), shown as a file **Changelog** of
 the tree's group Documentation ([Q-ANS-98](#q-ans-98--the-changelog-is-read-from-the-archive-into-a-table-of-its-own-and-changelogyaml-is-rendered-as-escaped-markdown)).
 
-- **The source**, the first that is there and can be read: `changelogs/changelog.yaml` (antsibull-changelog's), rendered as Markdown, the
-  newest version first, with the release summary, the categories in antsibull-changelog's order and titles (Major Changes, Minor Changes,
-  Breaking Changes / Porting Guide, Deprecated Features, Removed Features (previously deprecated), Security Fixes, Bugfixes, Known Issues,
-  then a category of the collection's own configuration by its key), and the plugins (by type), modules and other objects (roles,
-  playbooks) a release added, by their full names; `trivial` is left out; else `CHANGELOG.md` at the root or in `docs/`, Markdown as it
+- **The source**, the first that is there and can be read: `changelogs/changelog.yaml` (antsibull-changelog's), rendered as Markdown as
+  the collection's own antsibull-changelog writes it, the newest version first: the release summary under `prelude_section_title`, the
+  categories in the order and with the titles of the `sections` of its `changelogs/config.yaml` (as a list of pairs or a mapping;
+  antsibull-changelog's defaults Major Changes, Minor Changes, Breaking Changes / Porting Guide, Deprecated Features, Removed Features
+  (previously deprecated), Security Fixes, Bugfixes, Known Issues where it has none), then a category it does not list by its key (which
+  antsibull-changelog leaves out; Quader loses nothing), and the plugins (by type), modules and other objects (roles, playbooks) a release
+  added, by their full names; `trivial_section_name` (`trivial`) is left out. At most 64 KiB of `changelogs/config.yaml` are read; one
+  that cannot be read gives the defaults. Nothing is translated: the titles are in the language the collection's configuration writes
+  them, the page around them in the reader's (R-UI-008); `docgen.Version` 6 renders the stored changelogs again; else `CHANGELOG.md` at the root or in `docs/`, Markdown as it
   is; else `CHANGELOG.rst` at the root or in `docs/`, shown as text and not rendered (R-ANS-039). These are the places Galaxy's importer
   looks for a changelog (`_check_collection_changelog` of galaxy-importer, read on 2026-11-26); the names are matched without regard to
   case, and of two of one kind the root's is read ([Q-ANS-144](#q-ans-144--a-changelog-in-docs-is-a-changelog-and-the-generator-version-is-4)).
@@ -2088,7 +2092,8 @@ the tree's group Documentation ([Q-ANS-98](#q-ans-98--the-changelog-is-read-from
 
 Acceptance criteria:
 
-- `TestR_ANS_053_TheChangelogIsRenderedByVersionAndCategory`, `TestR_ANS_053_TheChangelogsSourcesAndBounds`,
+- `TestR_ANS_053_TheChangelogIsRenderedByVersionAndCategory`, `TestR_ANS_053_AChangelogIsRenderedWithTheTitlesItsConfigurationWrites`,
+  `TestR_ANS_053_TheChangelogsSourcesAndBounds`,
   `TestR_ANS_053_AChangelogReaderAloneReadsTheChangelogOfAnArchive` (unit, the generator); `TestR_ANS_053_APublishStoresTheChangelog…`,
   `TestR_ANS_053_TheFillOfARemotesArchiveReadsItsChangelog` (unit, the format); `TestR_ANS_053_AChangelogInReStructuredTextIsTextInAPreElement`
   (unit, the operation).
@@ -2097,7 +2102,8 @@ Acceptance criteria:
   version first, read again from the cached archive after its row was lost.
 - Measured once, 2026-11-26, not a test: of the 108 collections of the community package 8.7.0, 104 have a changelog (99 changelog.yaml,
   2 Markdown, 3 reStructuredText); none is cut, the largest changelog.yaml is 240 KB.
-- The renders `ansible-doc-changelog` and `ansible-doc-changelog-md`.
+- The component test of the tab Documentation: in German, a changelog's headings stay as written beside the German page.
+- The renders `ansible-doc-changelog` (a configuration's own category) and `ansible-doc-changelog-md`.
 
 ### R-ANS-060 · A collection is deprecated as a whole
 Priority: **P1** · Covers: quader-only
@@ -3962,16 +3968,21 @@ too long to read. **Applied in the spec:** R-ANS-036, R-ANS-048 (H-2102 closed),
 
 ### Q-ANS-98 · The changelog is read from the archive into a table of its own, and changelog.yaml is rendered as escaped Markdown
 
-Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below. **Confirmed by the owner's rule** of
+2026-12-04, after (c) had been built and was rejected: "ein markdown welches nur in einer Sprache angeboten wird, wird nicht partiel
+übersetzt. Quader bleibt in der eigestellten Sparache, aber das Markdown wird im original angezeigt. Gibt es optionen, das Markdown auch
+in der eigestellten Sprache auszuliefern, tut wird das." The headings are the collection's antsibull-changelog's, with the titles of its
+`changelogs/config.yaml` (H-2142 closed by this rule, not by a translation); the page around the changelog is in the reader's language
+(R-UI-008).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) A table `ansible_changelogs` per version, written at a publish, at a remote's fill and by the reindex, with a row `none` for an archive without; changelog.yaml rendered by the server to Markdown in which every character of an entry is escaped, then served through the README renderer (chosen) | `changelog.go`, migration `ansible_changelogs` | A remote shows it although the upstream's docs-blob has none; one renderer and sanitizer for every Markdown; the record `none` keeps the start-up check from reading an archive twice | The headings are antsibull-changelog's English words, rendered by the server (H-2142) |
+| (a) A table `ansible_changelogs` per version, written at a publish, at a remote's fill and by the reindex, with a row `none` for an archive without; changelog.yaml rendered by the server to Markdown as antsibull-changelog writes it, every character of an entry and of a title escaped, then served through the README renderer (chosen) | `changelog.go`, migration `ansible_changelogs` | A remote shows it although the upstream's docs-blob has none; one renderer and sanitizer for every Markdown; the record `none` keeps the start-up check from reading an archive twice; the changelog reads as its author's tooling wrote it | — |
 | (b) A file of `ansible_doc_files` | No table | — | A remote's files are the upstream's and are replaced when its docs-blob is fetched; the changelog would vanish or have to be merged back |
-| (c) The structure of changelog.yaml as JSON, rendered by the web application | Headings in the reader's language | Translated headings | A second renderer of entries whose markup is reStructuredText; the Markdown and reStructuredText changelogs would still be files |
+| (c) The structure of changelog.yaml as JSON, the headings titled by the web application in the reader's language | — | Headings in the reader's language | Translates part of an author's document, against the owner's rule |
 
-**Choice:** (a). **Rationale:** it is the one form that serves both classes and all three sources through the operations that exist.
-**Revisit** if the owner wants the headings in German. **Applied in the spec:** R-ANS-033, R-ANS-044, R-ANS-053.
+**Choice:** (a). **Rationale:** it is the one form that serves both classes and all three sources through the operations that exist, and
+it shows the author's document whole. **Applied in the spec:** R-ANS-033, R-ANS-044, R-ANS-053, R-UI-008.
 
 ### Q-ANS-99 · The task describe queues the reindex of what an older generator made
 
@@ -4482,13 +4493,6 @@ repositories the reader may read. Live for every entry that refers to `ansible.b
 The upstream's `docs-blob/` carries `doc_strings` `{}` for a role (community.sops 2.2.1, read on 2026-11-26), and a remote's
 documentation is the upstream's (R-ANS-033), so a role of a remote shows its README and no entry points, although the cached archive holds
 the argument specs. Live for every remote role with argument specs; reading them at the fill as the changelog is would close it.
-
-### H-2142 · A changelog's headings are English
-
-The headings of a rendered changelog.yaml (the version, Release Summary, the categories, New Plugins) are antsibull-changelog's English
-titles written by the server into the Markdown (Q-ANS-98), so a reader in German sees them in English beside the translated page. A
-category of the collection's own `changelogs/config.yaml` is titled by its key, not by the title that file gives it (the file is not
-read). Live for every changelog.yaml.
 
 ### H-1970 · A collection document's highest_version counts a pre-release
 

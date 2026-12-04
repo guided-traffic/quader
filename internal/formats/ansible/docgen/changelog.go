@@ -10,13 +10,14 @@ import (
 )
 
 // The changelog of a collection version (R-ANS-053, Q-ANS-98). Its source is the first of: changelogs/changelog.yaml, the changelog of
-// antsibull-changelog, which the generator renders as Markdown by version and category as the documentation site's changelog page shows
-// it; CHANGELOG.md at the root, Markdown as it is; CHANGELOG.rst at the root, reStructuredText, which is kept as text and not rendered (the
-// root's names are matched without regard to case). The Markdown reaches a browser only through the README renderer and its sanitizer
-// (R-ANS-039); the rendered changelog.yaml escapes every character of an entry that Markdown would read, so an entry is text, with its
-// inline literals as code and its http and https links as links. A changelog is cut, never refused: at most [ChangelogSource] bytes of
-// the member are read, and the stored body is at most [ChangelogBody] bytes, cut after the last whole version (or line) that fits, with
-// Truncated set.
+// antsibull-changelog, which the generator renders as Markdown as antsibull-changelog writes it, with the titles and the order of the
+// collection's changelogs/config.yaml, in the language that file writes them; CHANGELOG.md at the root, Markdown as it is; CHANGELOG.rst at
+// the root, reStructuredText, which is kept as text and not rendered (the root's names are matched without regard to case). Nothing of a
+// changelog is translated: it is the author's document (the owner's rule of Q-ANS-98). The Markdown reaches a browser only through the
+// README renderer and its sanitizer (R-ANS-039); the rendered changelog.yaml escapes every character of an entry and of a title that
+// Markdown would read, so they are text, with an entry's inline literals as code and its http and https links as links. A changelog is cut,
+// never refused: at most [ChangelogSource] bytes of the member are read, and the stored body is at most [ChangelogBody] bytes, cut after
+// the last whole version (or line) that fits, with Truncated set.
 
 const (
 	// ChangelogSource is the most bytes of a changelog member read.
@@ -25,6 +26,10 @@ const (
 	ChangelogBody = 512 << 10
 	// maxChangelogNodes bounds the nodes of changelog.yaml; the largest changelog of the community package of 2026 has about 8,000.
 	maxChangelogNodes = 100_000
+	// changelogConfigSource is the most bytes of changelogs/config.yaml read; antsibull-changelog's own is about 1 KiB.
+	changelogConfigSource = 64 << 10
+	// maxChangelogConfigNodes bounds the nodes of changelogs/config.yaml.
+	maxChangelogConfigNodes = 10_000
 )
 
 // changelogSource and changelogBody are the bounds in force: the constants, lowered by a test.
@@ -37,23 +42,26 @@ const (
 )
 
 const (
-	changelogYAML = "changelogs/changelog.yaml"
-	changelogYML  = "changelogs/changelog.yml"
+	changelogYAML       = "changelogs/changelog.yaml"
+	changelogYML        = "changelogs/changelog.yml"
+	changelogConfigFile = "changelogs/config.yaml"
 )
 
-// ChangelogReader is the tap that keeps the changelog members of an archive (collection.Tap). The generator uses one for a local publish;
-// the fill of a remote's archive uses one alone (R-ANS-053), since a remote's other documentation is the upstream's.
+// ChangelogReader is the tap that keeps the changelog members of an archive (collection.Tap) and changelogs/config.yaml, whose titles
+// antsibull-changelog renders. The generator uses one for a local publish; the fill of a remote's archive uses one alone (R-ANS-053), since
+// a remote's other documentation is the upstream's.
 type ChangelogReader struct {
 	bodies map[string][]byte
+	config []byte
 	warns  []rows.DocWarning
 	// held is what the reader keeps or has reserved, at most max; dropped says a changelog member did not fit and was not read.
 	held, max int64
 	dropped   bool
 }
 
-// ChangelogHeld is the most bytes a reader used alone keeps: four changelog members at their bound. An archive names a changelog in a
-// handful of places, but the root's and docs/'s names are matched without regard to case, so it can name hundreds.
-const ChangelogHeld = 4 * (ChangelogSource + 1)
+// ChangelogHeld is the most bytes a reader used alone keeps: four changelog members and the configuration at their bounds. An archive
+// names a changelog in a handful of places, but the root's and docs/'s names are matched without regard to case, so it can name hundreds.
+const ChangelogHeld = 4*(ChangelogSource+1) + changelogConfigSource + 1
 
 // NewChangelogReader returns an empty reader that keeps at most ChangelogHeld bytes.
 func NewChangelogReader() *ChangelogReader { return newChangelogReader(ChangelogHeld) }
@@ -84,7 +92,7 @@ func changelogKind(p string) string {
 	return ""
 }
 
-// Wants implements the tap: a changelog member, at most ChangelogSource bytes and one more to tell a longer one.
+// Wants implements the tap: a changelog member, at most ChangelogSource bytes and one more to tell a longer one, and the configuration.
 func (c *ChangelogReader) Wants(p string, size int64) (int64, bool) {
 	n, ok := c.cap(p)
 	if !ok {
@@ -92,16 +100,19 @@ func (c *ChangelogReader) Wants(p string, size int64) (int64, bool) {
 	}
 	n = min(n, max(size, 0))
 	if c.held+n > c.max {
-		c.dropped = true
+		c.dropped = c.dropped || changelogKind(p) != ""
 		return 0, false
 	}
 	c.held += n
 	return n, true
 }
 
-// cap says whether p is a changelog member and the most bytes of it read.
+// cap says whether p is a changelog member or the configuration and the most bytes of it read.
 func (c *ChangelogReader) cap(p string) (int64, bool) {
-	if changelogKind(p) == "" {
+	switch {
+	case p == changelogConfigFile:
+		return changelogConfigSource + 1, true
+	case changelogKind(p) == "":
 		return 0, false
 	}
 	return int64(changelogSource) + 1, true
@@ -109,7 +120,10 @@ func (c *ChangelogReader) cap(p string) (int64, bool) {
 
 // Take implements the tap.
 func (c *ChangelogReader) Take(p string, body []byte) {
-	if changelogKind(p) != "" {
+	switch {
+	case p == changelogConfigFile:
+		c.config = body
+	case changelogKind(p) != "":
 		c.bodies[p] = body
 	}
 }
@@ -173,7 +187,7 @@ func (c *ChangelogReader) one(p, kind, collection string) *rows.DocChangelog {
 		c.warn(p, CodeYAMLRefused, err.Error())
 		return nil
 	}
-	md, cut, ok := renderChangelog(n, collection)
+	md, cut, ok := renderChangelog(n, collection, readChangelogConfig(c.config))
 	if !ok {
 		c.warn(p, CodeChangelogUnread, "the changelog has no releases")
 		return nil
@@ -201,8 +215,9 @@ func cutLines(s string, max int) (string, bool) {
 	return validPrefix([]byte(s)), true
 }
 
-// The categories of a release, in the order and with the titles of antsibull-changelog's default configuration.
-var changelogSections = [...][2]string{
+// changelogDefaultSections are antsibull-changelog's DEFAULT_SECTIONS: the categories, in order, with their titles, of a collection whose
+// changelogs/config.yaml has no sections.
+var changelogDefaultSections = [][2]string{
 	{"major_changes", "Major Changes"},
 	{"minor_changes", "Minor Changes"},
 	{"breaking_changes", "Breaking Changes / Porting Guide"},
@@ -213,8 +228,68 @@ var changelogSections = [...][2]string{
 	{"known_issues", "Known Issues"},
 }
 
-// renderChangelog renders the releases of changelog.yaml, the newest first; ok is false when there are none.
-func renderChangelog(n *yamlNode, collection string) (md string, truncated, ok bool) {
+// changelogConfig is what antsibull-changelog's rendering takes from changelogs/config.yaml: the key and title of the release summary
+// (prelude_section_name, prelude_section_title), the key of the category it never renders (trivial_section_name) and the categories with
+// their titles, in order (sections, which replace the defaults). A changelog is rendered with the titles the collection's own tooling
+// writes, in the language that tooling writes them (the owner's rule of Q-ANS-98).
+type changelogConfig struct {
+	prelude, preludeTitle, trivial string
+	sections                       [][2]string
+}
+
+// readChangelogConfig reads changelogs/config.yaml; a file that is absent, past its bound or not readable gives antsibull-changelog's
+// defaults, and nothing in it is a reason to refuse the changelog.
+func readChangelogConfig(body []byte) changelogConfig {
+	out := changelogConfig{prelude: "release_summary", preludeTitle: "Release Summary", trivial: "trivial", sections: changelogDefaultSections}
+	if body == nil || len(body) > changelogConfigSource || !utf8.Valid(body) {
+		return out
+	}
+	n, err := parseYAMLWithin(string(body), maxChangelogConfigNodes)
+	if err != nil {
+		return out
+	}
+	for key, to := range map[string]*string{"prelude_section_name": &out.prelude, "prelude_section_title": &out.preludeTitle, "trivial_section_name": &out.trivial} {
+		if s := strings.TrimSpace(text(member(n, key))); s != "" {
+			*to = s
+		}
+	}
+	if s := sectionsOf(member(n, "sections"), out.prelude); len(s) > 0 {
+		out.sections = s
+	}
+	return out
+}
+
+// sectionsOf reads the sections of changelogs/config.yaml as antsibull-changelog accepts them: a list of pairs of a key and a title, or a
+// mapping of key to title; a key twice, the prelude's key, an empty key or title is left out.
+func sectionsOf(n *yamlNode, prelude string) [][2]string {
+	var out [][2]string
+	seen := map[string]bool{prelude: true}
+	add := func(key, title string) {
+		title = strings.TrimSpace(title)
+		if key != "" && title != "" && !seen[key] {
+			seen[key] = true
+			out = append(out, [2]string{key, title})
+		}
+	}
+	switch {
+	case n == nil:
+	case n.Kind == sequenceKind:
+		for _, p := range n.Content {
+			if p.Kind == sequenceKind && len(p.Content) >= 2 {
+				add(text(p.Content[0]), text(p.Content[1]))
+			}
+		}
+	case n.Kind == mappingKind:
+		keys, vals := pairs(n)
+		for i, k := range keys {
+			add(k, text(vals[i]))
+		}
+	}
+	return out
+}
+
+// renderChangelog renders the releases of changelog.yaml, the newest first, with the titles of cfg; ok is false when there are none.
+func renderChangelog(n *yamlNode, collection string, cfg changelogConfig) (md string, truncated, ok bool) {
 	versions, rels := pairs(member(n, "releases"))
 	if len(versions) == 0 {
 		return "", false, false
@@ -226,7 +301,7 @@ func renderChangelog(n *yamlNode, collection string) (md string, truncated, ok b
 	sort.SliceStable(order, func(a, b int) bool { return newer(versions[order[a]], versions[order[b]]) })
 	var b strings.Builder
 	for _, i := range order {
-		sec := release(versions[i], rels[i], collection)
+		sec := release(versions[i], rels[i], collection, cfg)
 		if b.Len()+len(sec) > changelogBody {
 			if b.Len() == 0 {
 				sec, _ = cutLines(sec, changelogBody)
@@ -255,30 +330,32 @@ func newer(a, b string) bool {
 	return a > b
 }
 
-// release renders one release: its heading, the summary, the categories, and the plugins, modules and other objects it added.
-func release(ver string, rel *yamlNode, collection string) string {
+// release renders one release as antsibull-changelog does: its heading, the summary, the categories of the configuration in its order and
+// with its titles, and the plugins, modules and other objects it added. A category the configuration does not list, which
+// antsibull-changelog leaves out, follows by its key, so nothing of the changelog is lost; the one it never renders (trivial) is left out.
+func release(ver string, rel *yamlNode, collection string, cfg changelogConfig) string {
 	var b strings.Builder
 	b.WriteString("## v" + mdText(ver) + "\n\n")
-	changes := member(rel, "changes")
-	if s := text(member(changes, "release_summary")); s != "" {
-		b.WriteString("### Release Summary\n\n" + mdInline(s) + "\n\n")
-	}
-	known := map[string]bool{"release_summary": true, "trivial": true}
-	for _, s := range changelogSections {
-		known[s[0]] = true
-		list(&b, "### "+s[1], textList(member(changes, s[0])))
-	}
-	// The other categories by name, each with the value of its first key, read in one pass: a lookup per key was quadratic in them.
-	keys, vals := pairs(changes)
+	// The categories by name, each with the value of its first key, read in one pass: a lookup per key was quadratic in them.
+	keys, vals := pairs(member(rel, "changes"))
 	first := make(map[string]*yamlNode, len(keys))
 	for i, k := range keys {
 		if _, seen := first[k]; !seen {
 			first[k] = vals[i]
 		}
 	}
+	if s := text(first[cfg.prelude]); s != "" {
+		b.WriteString("### " + mdText(cfg.preludeTitle) + "\n\n" + mdInline(s) + "\n\n")
+	}
+	done := map[string]bool{cfg.prelude: true, cfg.trivial: true}
+	for _, s := range cfg.sections {
+		done[s[0]] = true
+		list(&b, "### "+mdText(s[1]), textList(first[s[0]]))
+	}
 	sort.Strings(keys)
 	for _, k := range keys {
-		if !known[k] {
+		if !done[k] {
+			done[k] = true
 			list(&b, "### "+mdText(title(k)), textList(first[k]))
 		}
 	}

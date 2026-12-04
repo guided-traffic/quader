@@ -28,8 +28,9 @@ import (
 // stored generator is older (R-ANS-044). It is raised with every change of what the generator makes of a source: 2 keeps the configuration
 // of an option, version_added_collection and positional (R-ANS-049, R-ANS-050); 3 merges the collection's fragments, reads a role's
 // argument specs and the changelog (R-ANS-051 to R-ANS-053); 4 reads a changelog in docs/ as well (R-ANS-053, R-ANS-062); 5 warns of a
-// documentation string assigned a value it does not read (docs_not_read, Q-ANS-150).
-const Version = 5
+// documentation string assigned a value it does not read (docs_not_read, Q-ANS-150); 6 renders changelog.yaml with the titles and the
+// order of changelogs/config.yaml (R-ANS-053, Q-ANS-98).
+const Version = 6
 
 // Limits are the bounds the generator reads under (R-ANS-031). A bound crossed drops that part, sets Truncated and adds a warning; it
 // never fails a publish (R-ANS-034).

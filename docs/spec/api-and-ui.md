@@ -4562,6 +4562,16 @@ client.
 - In-page links to `#user-content-…` scroll within the README and never navigate (the document's
   `<base href>` would turn a bare fragment into a navigation to the UI root); code blocks scroll
   horizontally and take focus.
+- **An author's document keeps its language** (the owner, 2026-12-04: "ein markdown welches nur in einer Sprache angeboten wird, wird
+  nicht partiel übersetzt. Quader bleibt in der eigestellten Sparache, aber das Markdown wird im original angezeigt. Gibt es optionen,
+  das Markdown auch in der eigestellten Sprache auszuliefern, tut wird das."). A README, a collection's documentation file, a changelog,
+  release notes, a Debian package's changelog and copyright are shown as the author's tooling wrote them, headings included, and the
+  element is marked `translate="no"`; the page around them (tabs, labels, notes) is in the reader's language. The one text of Quader's own
+  inside a README, the label of an external image the renderer made a link, is Quader's and is written in the reader's language.
+  No format defines a language variant of such a document (read on 2026-12-04): npm's packument has one `readme`, a `.nuspec` one
+  `<readme>`, a collection's `galaxy.yml` one `readme`, a Helm chart one README at its root (as `helm show readme` finds it), an image
+  no document, a Debian package one changelog and one copyright. A Debian archive translates a package's description in its
+  `i18n/Translation-<language>` files; a description is no document of this rule, and Quader does not show those translations.
 - Libraries (pinned once in `go.mod`): [goldmark](https://github.com/yuin/goldmark) for Markdown
   and [bluemonday](https://github.com/microcosm-cc/bluemonday) for sanitizing.
 - External image origins (Q-UI-6) are exact `https` origins (scheme, host, optional port; no

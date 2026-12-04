@@ -370,9 +370,9 @@ func TestR_ANS_053_TheChangelogIsRenderedByVersionAndCategory(t *testing.T) {
 		}
 	}
 	want := []string{
-		`## v1\.10\.0`, "### Release Summary", "### Major Changes", "### Minor Changes", "### Breaking Changes / Porting Guide", "### Bugfixes",
+		`## v1\.10\.0`, "### Release Summary", "### Major Changes", "### Minor Changes", `### Breaking Changes \/ Porting Guide`, "### Bugfixes",
 		"### Custom section", "### New Plugins", "#### Lookup", "### New Roles",
-		`## v1\.2\.0`, "### Deprecated Features", "### Removed Features (previously deprecated)", "### Security Fixes", "### Known Issues",
+		`## v1\.2\.0`, "### Deprecated Features", `### Removed Features \(previously deprecated\)`, "### Security Fixes", "### Known Issues",
 		`## v1\.0\.0`, "### Release Summary", "### New Modules",
 	}
 	if !reflect.DeepEqual(heads, want) {
@@ -389,6 +389,58 @@ func TestR_ANS_053_TheChangelogIsRenderedByVersionAndCategory(t *testing.T) {
 	}
 	if strings.Contains(c.Body, "not shown") || strings.Contains(c.Body, "<script>") {
 		t.Errorf("body:\n%s", c.Body)
+	}
+}
+
+// changelogConfig is a changelogs/config.yaml of antsibull-changelog that titles the release summary, a standard category and one of the
+// collection's own in German, lists them in an order of its own and leaves the other standard categories out.
+const changelogConfig = `prelude_section_title: Überblick
+sections:
+- - bugfixes
+  - Fehlerbehebungen
+- - custom_section
+  - Paketierung
+- - major_changes
+  - Major Changes
+title: Acme Tools
+`
+
+// headingsOf are the headings of a rendered changelog, in order.
+func headingsOf(body string) []string {
+	var out []string
+	for _, l := range strings.Split(body, "\n") {
+		if strings.HasPrefix(l, "#") {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// TestR_ANS_053_AChangelogIsRenderedWithTheTitlesItsConfigurationWrites: changelog.yaml is rendered as the collection's own
+// antsibull-changelog writes it, with the titles and the order of its changelogs/config.yaml in the language that file writes them; a
+// category the configuration does not list follows by its key, so nothing is lost; nothing is translated (the owner's rule of Q-ANS-98).
+// The sections may be a mapping as well; a configuration that cannot be read gives antsibull-changelog's defaults. Unit, a millisecond.
+func TestR_ANS_053_AChangelogIsRenderedWithTheTitlesItsConfigurationWrites(t *testing.T) {
+	c := build(t, docgen.DefaultLimits(), "", map[string]string{"changelogs/changelog.yaml": changelogYAML, "changelogs/config.yaml": changelogConfig}).Changelog
+	if c == nil || c.Format != rows.DocFormatMarkdown {
+		t.Fatalf("changelog = %+v", c)
+	}
+	want := []string{
+		`## v1\.10\.0`, "### Überblick", "### Fehlerbehebungen", "### Paketierung", "### Major Changes",
+		"### Breaking changes", "### Minor changes", "### New Plugins", "#### Lookup", "### New Roles",
+		`## v1\.2\.0`, "### Deprecated features", "### Known issues", "### Removed features", "### Security fixes",
+		`## v1\.0\.0`, "### Überblick", "### New Modules",
+	}
+	if got := headingsOf(c.Body); !reflect.DeepEqual(got, want) {
+		t.Errorf("headings =\n%s", strings.Join(got, "\n"))
+	}
+
+	mapping := "sections:\n  custom_section: Changes to the <b>Packaging</b>\n"
+	for config, heading := range map[string]string{mapping: `### Changes to the \<b\>Packaging\<\/b\>`, "sections: [\n": "### Custom section"} {
+		c := build(t, docgen.DefaultLimits(), "", map[string]string{"changelogs/changelog.yaml": changelogYAML, "changelogs/config.yaml": config}).Changelog
+		if got := headingsOf(c.Body); !slices.Contains(got, heading) || !slices.Contains(got, "### Release Summary") {
+			t.Errorf("config %q: headings =\n%s", config, strings.Join(got, "\n"))
+		}
 	}
 }
 
@@ -474,5 +526,20 @@ func TestR_ANS_053_AChangelogReaderAloneReadsTheChangelogOfAnArchive(t *testing.
 	}
 	if c := r.Changelog("acme.tools"); c == nil || !strings.Contains(c.Body, "acme\\.tools\\.web") {
 		t.Errorf("changelog = %+v", c)
+	}
+	// changelogs/config.yaml is read too, and is no changelog: an archive with it alone has none.
+	seen := r.Seen()
+	if _, ok := r.Wants("changelogs/config.yaml", 64); !ok || r.Seen() != seen {
+		t.Fatal("does not want changelogs/config.yaml, or counts it as a changelog")
+	}
+	r.Take("changelogs/config.yaml", []byte(changelogConfig))
+	if c := r.Changelog("acme.tools"); c == nil || !strings.Contains(c.Body, "### Fehlerbehebungen") {
+		t.Errorf("changelog with the configuration = %+v", c)
+	}
+	alone := docgen.NewChangelogReader()
+	alone.Wants("changelogs/config.yaml", 64)
+	alone.Take("changelogs/config.yaml", []byte(changelogConfig))
+	if alone.Seen() || alone.Changelog("acme.tools") != nil {
+		t.Error("the configuration alone counts as a changelog")
 	}
 }

@@ -1347,7 +1347,34 @@ argument_specs:
         default: true
 `;
 
-/** A changelog of antsibull-changelog (R-ANS-053): five versions, every category, a new module, plugins and a role. */
+/**
+ * The changelog configuration of antsibull-changelog: its standard categories and one of the collection's own, `packaging`, which the
+ * changelog's page titles as written here, in any reader's language (R-ANS-053).
+ */
+const platformChangelogConfig = `changelog_filename_template: ../CHANGELOG.rst
+sections:
+- - major_changes
+  - Major Changes
+- - minor_changes
+  - Minor Changes
+- - breaking_changes
+  - Breaking Changes / Porting Guide
+- - deprecated_features
+  - Deprecated Features
+- - removed_features
+  - Removed Features (previously deprecated)
+- - security_fixes
+  - Security Fixes
+- - bugfixes
+  - Bugfixes
+- - known_issues
+  - Known Issues
+- - packaging
+  - Packaging and Distribution
+title: Acme Platform
+`;
+
+/** A changelog of antsibull-changelog (R-ANS-053): five versions, every category and one of its own, a new module, plugins and a role. */
 const platformChangelog = `ancestor: null
 releases:
   1.0.0:
@@ -1398,6 +1425,8 @@ releases:
       - Every module reads the connection to the platform from one shared fragment.
       removed_features:
       - mount_volume - the option \`\`legacy_mode\`\` is removed.
+      packaging:
+      - The collection is built with ansible-core 2.17 and signed with the platform team's key.
       release_summary: Feature release with a role.
     objects:
       role:
@@ -1412,6 +1441,7 @@ export function collection(namespace: string, name: string, version: string): Bu
   const files: [string, Buffer][] = [
     ['README.md', Buffer.from(`# ${namespace}.${name}\n\nRoles and modules of the platform team, version ${version}.\n`)],
     ['changelogs/changelog.yaml', Buffer.from(platformChangelog)],
+    ['changelogs/config.yaml', Buffer.from(platformChangelogConfig)],
     ['meta/runtime.yml', Buffer.from("requires_ansible: '>=2.15.0'\n")],
     ['plugins/callback/timer.py', Buffer.from(timerCallback)],
     ['plugins/doc_fragments/connection.py', Buffer.from(connectionFragment)],
