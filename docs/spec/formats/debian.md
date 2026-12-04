@@ -4506,6 +4506,10 @@ Quader prevents this for clients that reach Quader directly. A virtual repositor
 `Valid-Until` (Q-DEB-32) and is not affected while a member has one. Live once the format is built; real for clients behind a
 TLS-terminating proxy that an attacker controls.
 
+*Not built, decided on 2026-12-02 by the development agent (decision #38):* no `Valid-Until` on a local repository's releases. It would make
+every client's `apt update` fail once re-signing stalls past it, an internal build broken by Quader's own state (the owner's rule D11 of
+2026-12-02: internal processes must not fail), and TLS to Quader already closes the freeze for the clients that reach it directly.
+
 ### H-625 · Pool files no parsed index names are stored unverified
 
 Under `checksumPolicy: verify-if-available`, a remote stores a package file without a digest to compare when no parsed index names

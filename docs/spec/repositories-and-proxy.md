@@ -11541,6 +11541,10 @@ prefix: an upstream that lists millions of names below `@acme/` makes each pass 
 that upstream only, under the window of R-REPO-054. Live since R-REPO-053 is built (phase 6b). What makes it real: a mirror of an upstream
 that an attacker controls or has compromised, with a broad admitted prefix.
 
+*Kept on 2026-12-02 by the development agent (decision #74):* the requests go only to that upstream, under the window of R-REPO-054, and
+`maxBytes` and the patterns bound what is stored. A bound on the names of a pass would be a new limit that every legitimate large mirror
+would hit.
+
 ### H-1017 · An upstream that counts manifest requests counts the background download's
 
 Component: R-REPO-065 for OCI. Subject: the pull allowance a registry gives the repository's account or address. Docker Hub counts a

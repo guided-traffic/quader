@@ -47,6 +47,9 @@ is fixed (28 bytes per 64 KiB and 68 bytes), so the plaintext size follows exact
 (a public tarball, a known image layer) is confirmed with good probability by its size alone, keyed names notwithstanding. Live on every
 encrypted connection. Padding objects to size classes would narrow it at a price in storage that nobody has chosen; the owner has not been asked.
 
+*Not built, decided on 2026-12-02 by the development agent (decision #30):* no padding. The encryption protects contents; a match of the
+size confirms only an artifact whose size is public anyway, and padding would charge every installation's storage for it.
+
 ### H-1313 · A provider sees when objects are written and read
 
 Component: the object store itself. Subject: the activity of an installation. Writes happen at upload, reads at download (Quader streams every

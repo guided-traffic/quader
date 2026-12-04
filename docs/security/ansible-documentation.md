@@ -86,6 +86,10 @@ one-flight rule, the negative entry, the circuit and the rate limit apply, and `
 budget for large documents. Live for a public remote of an upstream that serves large documents (fortinet.fortios 2.6.0: 6.5 MB); dormant for a repository
 that requires authentication. What makes it real: an anonymous reader walking the versions of a large collection.
 
+*Kept on 2026-12-02 by the development agent (decision #71):* a `docs-blob` fetch is a document fill (`Host.Remote().Metadata`): it counts
+as a document of its caller's budget (the Galaxy row of R-LIM-009), and its upstream request is charged to the caller by R-LIM-006, the same
+bounds as any fetch of that remote.
+
 ### H-2473 · Every request for a remote's `docs-blob/` reads and parses the stored document, and a full answer is up to 42 MB
 
 Stage: `remoteDocSet` and `serveDocs` of the remote class ([handlers_remote_docs.go](../../internal/formats/ansible/handlers_remote_docs.go),
@@ -103,6 +107,9 @@ Stage: `OnFill` of a version document queues `ansible-docs-fill` (R-ANS-042). A 
 (coalesced per version, not per repository), again at a fill an hour after a fetch that failed with `upstream_error`, and a mirror queues one per kept version. The window and the engine's throttle space the requests; nothing caps the
 number of queued jobs or the bytes a repository's documentation may take. Live for a remote that proxies a client resolving many versions of a large collection;
 bounded by the mirror's own retention rule for a mirror.
+
+*Kept on 2026-12-02 by the development agent (decision #71):* the fill jobs are system work coalesced per version, so their number is
+bounded by the versions the upstream lists; a cap per repository would drop the documentation of real versions.
 
 ### H-897 · The displayed documentation is what the publisher's literal says, not what Ansible would load
 

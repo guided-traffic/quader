@@ -128,6 +128,9 @@ Subject: a user on a shared operating-system account or browser profile. Sign-ou
 ([frequent-places.ts](../../web/src/app/core/frequent-places.ts)), so whoever can read the profile's storage reads the qualified names of
 the repositories and the keys of the projects the user opened, and how often. Live. What makes it real: a shared workstation.
 
+*Kept on 2026-12-02 by the development agent (decision #27):* the browser's own history holds the same repository and project names, so
+clearing the store at sign-out would end the feature for every user without closing what a shared profile shows.
+
 ### H-2220 · In a repository read row by row, the rows the reader may not read are walked
 
 Stage: "Used by" and the filter `dependsOn` (R-API-086), for a repository the caller may read only in part (a grant narrowed to package

@@ -7147,6 +7147,11 @@ Quader accepts any successful IdP authentication. It neither requests nor valida
 IdP's policy. An IdP that allows password-only login for the Quader client therefore yields
 password-only access to Quader, including token minting.
 
+*Not built, decided on 2026-12-02 by the development agent (decision #24):* the IdP decides the authentication strength of its Quader
+client, as every enterprise IdP can, and a requirement of `acr` per provider would be a setting nobody asked for. The manual's provider
+setup says to require the second factor for the Quader client at the IdP ([Sign-in and
+identities](../manual/administer/sign-in-and-identity.md#connect-an-openid-connect-provider)).
+
 ### H-19 · Tokens are bearer credentials
 
 Quader tokens are not sender-constrained. That would need DPoP or mutual-TLS binding

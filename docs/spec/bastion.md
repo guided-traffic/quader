@@ -17867,6 +17867,9 @@ Service's random distribution spreads the flood, so each replica blocks on its o
 a Bastion without Valkey; Valkey closes it.
 *Narrowed on 2026-11-28 (R-BAS-137, as H-2449):* a Bastion's own Valkey is a documented setup, each replica's status carries `sharedState`, and the card's **Replicas** line says "limits per replica" or warns when the Valkey is unreachable or refused as the main installation's. Open: without Valkey, and while its Valkey is unavailable or refused, a block and a timeout still hold on the replica that set them only.
 
+*Kept on 2026-12-02 by the development agent (decision #56, as H-2449):* Valkey stays optional for a Bastion (the owner, 2026-11-28), so no
+chart rule requires it.
+
 ### H-390 · The time of an answer tells a caller whether others fetched a package recently
 
 Stage: R-BAS-022 and R-BAS-023. Subject: which packages the other consumers of one Bastion use.
@@ -18065,6 +18068,9 @@ end for any range. A caller who may read a large cached artifact can ask for man
 each time; with the bucket backend that is egress from the bucket. The per-address limits (R-BAS-035) bound the rate, not the volume.
 What makes it real: a reader of a large object and a client that ranges through it; `bastion.cache.max_object_bytes` bounds the object.
 
+*Kept on 2026-12-02 by the development agent (decision #75):* every byte served is verified (Q-BAS-82), which is revisited only if a client
+is found that ranges through large cached objects. Package clients resume a download; they do not seek through it.
+
 ### H-450 · A fill that does not fit the spool is passed through unkept, and a request answered from the spool fails
 
 Stage: R-BAS-021 and R-BAS-030 (the spool of a fill, [Q-BAS-131](#q-bas-131--the-bytes-of-the-fills-in-progress-are-bounded-and-the-chart-sizes-the-volumes-from-the-bound)). Subject: the large artifacts a replica keeps, and
@@ -18142,6 +18148,9 @@ from thousands of addresses against the Bastion's Valkey; the first answer is th
 *Narrowed on 2026-11-28 (R-BAS-136):* the Bastion's Valkey is its own: the main installation's is refused by its mark, so a flood no longer
 loads the Valkey the main installation depends on. The round trips per request are unchanged.
 
+*Kept on 2026-12-02 by the development agent (decision #98):* the Valkey is the Bastion's own (R-BAS-136), the breaker of R-ARCH-031 runs
+the guard from memory when it lags, and the coarse limit at the ingress (R-BAS-038) bounds the rate first.
+
 ### H-456 · A block or a timeout set without Valkey, or while it is unavailable, is forgotten when the replica restarts
 
 Stage: R-BAS-034 and R-BAS-037. Subject: how long a block lasts.
@@ -18150,6 +18159,12 @@ Live on every Bastion without Valkey, and for blocks set while its Valkey is una
 duration and the counters of such a replica are in its memory; a restart (a rollout, a crash, an eviction) empties them, so an address
 blocked at level 4 for 2 hours returns at once and its next block lasts 15 minutes. A block set while Valkey is unavailable is not written
 to Valkey when it returns. What makes it real: an attacker who outlasts one replica's lifetime; Valkey closes it.
+*Narrowed on 2026-11-28 (R-BAS-137, as H-2449):* each replica's status carries `sharedState`, and the card's **Replicas** line says "limits
+per replica" or warns when the Valkey is unreachable or refused as the main installation's, so the setup this needs is visible. Open:
+without Valkey, and for a block set while its Valkey is unavailable or refused, a restart still forgets the block.
+
+*Kept on 2026-12-02 by the development agent (decision #56, as H-2449):* Valkey stays optional for a Bastion (the owner, 2026-11-28), so no
+chart rule requires it.
 
 ### H-458 · The address a registration reports chooses among the listed addresses, and the name is testable
 
@@ -18318,6 +18333,10 @@ another, and APT refuses the index with "Hash Sum mismatch" and keeps its previo
 has the same race between two requests, for the time between them; the Bastion widens it to the period (1 minute by default). What
 makes it real: an `apt update` through a Bastion within a period after such an upstream published. What closes it: revalidating the
 release documents on every request (Q-BAS-174 option (b)).
+
+*Kept on 2026-12-02 by the development agent (decision #83):* Q-BAS-174 revisits its option (b) only when a "Hash Sum mismatch" through a
+Bastion is reported, and none has been. Only upstreams without by-hash and flat repositories are affected, and APT keeps its previous lists
+until its next update.
 
 ### H-1244 · Cold fills of large blobs hold budget slots and spool for the length of their transfer
 
@@ -18515,6 +18534,10 @@ no fixed size: the excess costs storage until the next sweep evicts it, and no p
 twice with two replicas and lists more often, which costs `ListObjectsV2` requests and no eviction. What makes it real: a release without
 routing in which one replica takes most of the cold misses for longer than a sweep interval. What would close it: a counter per area in
 Valkey (option (b) of Q-BAS-302).
+
+*Kept on 2026-12-02 by the development agent (decision #57):* Q-BAS-302 reopens its option (b) only if a measurement shows that the gap
+matters, and none has. A bucket has no fixed size, so the excess costs storage until the next sweep and no pod, and a counter in Valkey
+alone would give the setups with and without Valkey different bounds.
 
 ### H-2271 · A sweep the size asks for costs a listing of the area, at most one a second per replica
 

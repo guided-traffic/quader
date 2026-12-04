@@ -228,6 +228,10 @@ tables, which in this mode are writable by the same login.
 What makes it real: a SQL injection in any path that builds SQL from input (none is known; the code uses parameters and
 `pgx.Identifier`), or a leaked runtime password. The two-role mode removes the DDL right; the chart does not enforce it.
 
+*Kept on 2026-12-02 by the development agent (decision #18):* single-role mode stays allowed, because R-HA-014 serves managed databases that
+provide one role (the CloudNativePG `app` owner), and a required migration login would be a new installation step nobody asked for. The
+warning at start stays, and the manual's [limitations](../manual/operate/limitations.md) name `secrets.databaseMigration` as the remedy.
+
 ### H-72 · The default Valkey user holds every right until ACL users exist
 
 Stage: every connection from a replica to a data node and to a Sentinel ([cluster/valkey_auth.go](../../internal/cluster/valkey_auth.go)).

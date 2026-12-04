@@ -699,6 +699,10 @@ containers of the test and release jobs. The pin makes the change visible in the
 What would close it: excluding digest-only updates from automerge for the images that enter the release (`RUNTIME_BASE_IMAGE`, `SYFT_IMAGE`) and keeping it for the test images. Whether to do that is
 the owner's policy; the automerge policy is unchanged.
 
+*Kept on 2026-12-02 by the development agent (decision #52):* the automerge policy is the owner's organisation standard
+([ADR-130](../decisions.md#adr-130--the-organisations-ci-and-release-standard)): [renovate.json](../../renovate.json) automerges minor,
+patch and digest updates of these images, and even majors of GitHub Actions, on green CI. The pins keep every move in the history.
+
 ### H-1940 · Replicas send the old and the new token of a declared account side by side for up to two minutes
 
 Component: the files of `secrets.upstreamAccounts` in the pods of `api`, `packages` and `worker` (R-HA-073, R-REPO-077). Subject: an

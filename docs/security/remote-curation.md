@@ -249,6 +249,10 @@ share of the fetch slots and the upstream's throttling, not by a budget. On Dock
 up by one bulk of 50 two-platform tags, and every client of the installation's address waits for the window. What makes it real: a
 Maintainer who downloads a large section, or several, of a registry with a pull limit.
 
+*Kept on 2026-12-02 by the development agent (decision #73):* Q-CUR-17 (a) stands, and its revisit condition, bulks that exhaust an
+upstream's quota in practice, has not been met. Charging a bulk to the person (its option (b)) would stop cache-building at a developer's
+hourly limits.
+
 ### H-1726 · A Debian remote addressed directly lists what its rules refuse
 
 Component: the delivery rules for Debian (R-DEB-036, Q-CUR-9). Subject: an APT client that uses a Debian remote directly instead of a
@@ -300,6 +304,9 @@ who used an upstream's quota. Live since the download queue (R4) is built. A bul
 `system` with no person; the person stands in the bulk's and its rows' `started_by`, which go after the queue's retention (7 days for
 done rows, 30 for failed ones), and in the audit event `remote.download.started`, which stays as long as the audit log keeps it. What
 makes it real: a quota of an upstream used up by bulks, looked into after the rows are gone, by someone without the audit log.
+
+*Kept on 2026-12-02 by the development agent (decision #73):* Q-CUR-85 (a) stands, and its revisit condition, an administrator who needs the
+usage overview to name the person, has not been met. The person stays in the rows' `started_by` and in the event `remote.download.started`.
 
 ### H-1842 · A discard leaves what a version shares by its digest
 

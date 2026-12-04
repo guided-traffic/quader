@@ -7,7 +7,7 @@ Connect an OpenID Connect provider, turn its claims into users and groups, keep 
 ## Where the settings live
 
 People sign in through an OpenID Connect provider such as Keycloak, Dex or GitLab; machines use service-account tokens; one local
-local administrator covers recovery.
+administrator covers recovery.
 
 | What | Where | Applies |
 |---|---|---|
@@ -27,7 +27,8 @@ Every key with its default is in the reference ([`auth`](../reference/configurat
 2. At the provider, create a confidential client for the authorization code flow with the redirect URI
    `https://quader.example.com/auth/oidc/<provider-id>/callback` and, for sign-out, `https://quader.example.com/ui/logged-out`.
 3. Make the ID token or the userinfo answer carry the username claim and, for group synchronization, a groups claim.
-4. Configure the provider, then check **Admin area › Settings › Authentication**: each provider shows **discovery document loaded**.
+4. Require a second factor for this client at the provider: Quader checks none.
+5. Configure the provider, then check **Admin area › Settings › Authentication**: each provider shows **discovery document loaded**.
 
 ```yaml
 auth:
@@ -121,7 +122,7 @@ auth:
 | It is back | **Group claim back at sign-in** (`user.groups.claim_returned`) |
 | A rule yields no valid group name | **Invalid group name skipped at sign-in** (`user.groups.result_skipped`), the user gets no group for it |
 
-A membership change at the provider reaches Quader at the user's next sign-in.
+Changes at the provider reach Quader at the user's next sign-in.
 
 ## Administrators from the Helm values
 
@@ -154,7 +155,7 @@ entered. An ended session holds on all replicas within `auth.revocation_bound` (
 
 ## The local administrator
 
-The local administrator (`admin` by default) is an administrator who does not sign in through OIDC, for setup and provider outages.
+The local administrator (`admin` by default) signs in without OIDC, for setup and provider outages.
 
 1. Put a password of 20 characters or more, or an Argon2id hash, in a Kubernetes Secret and name it in `secrets.breakGlass.existingSecret`;
    without it the account is disabled.

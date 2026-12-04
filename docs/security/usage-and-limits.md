@@ -239,6 +239,9 @@ moves bytes; a flood from more addresses than that empties them, and every subje
 shared and survive a replica, not Valkey's loss.
 *Narrowed on 2026-11-28 (R-BAS-137, as H-2449):* a Bastion's own Valkey is a documented setup, each replica's status carries `sharedState`, and the card's **Replicas** line says "limits per replica" or warns when the Valkey is unreachable or refused as the main installation's. Open: without Valkey every budget still holds per replica and a restart still forgets it.
 
+*Kept on 2026-12-02 by the development agent (decision #56, as H-2449):* Valkey stays optional for a Bastion (the owner, 2026-11-28), so no
+chart rule requires it.
+
 ### H-2287 · Many addresses are many anonymous budgets at a Bastion too
 
 Stage: R-BAS-096 (package E9b), the anonymous subject by address. Subject: everything an anonymous caller can read through a Bastion. Live
@@ -246,6 +249,10 @@ since E9b (2026-11-26), as [H-1007](../spec/usage-and-limits.md#h-1007--many-add
 caller with many IPv4 addresses or IPv6 `/64` prefixes gets a budget per prefix. What bounds them together: the anonymous ceiling for what
 reaches the main installation (R-BAS-094), the throughput's anonymous share for what crosses the link (R-BAS-097), and for hits nothing but
 the replicas' `max_in_flight` and the network (the Bastion's own H-382).
+
+*Kept on 2026-12-02 by the development agent (decision #60):* bounding many addresses together is flood defence, which belongs to the coarse
+limit at the ingress (R-BAS-038) and the network in front, as H-1007 does at the main installation; the anonymous ceiling and the
+throughput's anonymous share already bound what reaches the main installation, and the Bastion keeps its smallest footprint.
 
 ### H-2369 · A Bastion charges a caller it does not know yet only after the main installation's answer
 
@@ -258,3 +265,6 @@ the limits' index) is charged by the users' kind rule under `user:<principal ID>
 reported as a user meanwhile. What makes it real: a client that presents a new token for each command (a signed-in registry client takes a
 registry token per pull, R-BAS-052) passes the first request of each command past the request figures; the flood protection per address
 and the main installation's own budget for every forward hold it (two budgets, Q-LIM-306).
+
+*Kept on 2026-12-02 by the development agent (decision #61):* it rests on the owner's two budgets (Q-LIM-306, decided by him on 2026-11-26):
+the main installation's budget holds every forward, the first request of a token the Bastion does not know yet included.

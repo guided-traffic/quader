@@ -405,6 +405,10 @@ progress; the cost is a retryable 400 `unknown_signing_key` for that interval, a
 on the replica. Live for holders of `ci:write` only, which the role `admin` and the role `security-admin` hold; the variable form is
 limited to the `QUADER_CIC_` prefix and gives no such probe.
 
+*Kept on 2026-12-02 by the development agent (decision #22):* only holders of `ci:write` (`admin`, `security-admin`) can probe, and they
+learn only whether a readable PEM file exists at a path. Confining `file:` to one directory would add a mounting rule for every operator;
+the `env:` form is already bounded by its prefix.
+
 ### H-411 · An issuer administrator can probe addresses that the egress policy allows
 
 Creating an issuer with validation, or forcing a refresh, makes Quader request a URL that the administrator chose. The answer is never

@@ -527,6 +527,11 @@ the job replaces it, minutes for a backlog of thousands; a verifier that still t
 anchor of the company) verifies it meanwhile. The certificate's chain is the trust a verifier holds, not Quader's list. What makes it real: a
 retirement of a key that was taken, a large backlog, and verifiers that do not refresh the trusted root.
 
+*Kept on 2026-12-02 by the development agent (decision #46):* the referrer stays until the job replaces it. Whoever holds the retired key
+can sign anything elsewhere, so removing Quader's referrer first buys nothing against them, while it would leave images without a receipt
+and break admission policies meanwhile (the owner's rule D11: internal processes must not fail). The remedy for a taken key is the
+verifier's trusted root.
+
 ### H-1233 · A timestamp of a Sigstore bundle or a Notation signature whose authority names its signer by its key is not read
 
 Component: the RFC 3161 timestamps of the schemes `sigstore-bundle` and `cosign-legacy` (sigstore-go with digitorus/timestamp, and

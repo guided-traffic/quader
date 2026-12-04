@@ -84,6 +84,10 @@ rules or the signature gate refuses still shows its README to a caller who may r
 blocked by a remote's rules or by a finding, whose README text a reader of the repository sees while Helm's pull is refused. The text is
 rendered and sanitized as every README is, so what it shows is the author's text, not executable content.
 
+*Kept on 2026-12-02 by the development agent (decision #17):* delivery rules and gates decide what is delivered, not what is read about
+(Q-CUR-267 of [remote-curation.md](../spec/remote-curation.md)). Whoever decides on the package needs its README, which is sanitized text
+and no artifact a client gets; the wiki's read still holds.
+
 ### H-2119 · A writer whom the registry lets read past the signature gate sees the configuration held
 
 The registry passes a writer through the signature gate so that a signing tool can read what it signs (Q-SIG-211); `/files/`, whose

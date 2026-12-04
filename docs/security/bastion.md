@@ -1040,6 +1040,9 @@ and neither fill protects it. What makes it real: a working set that had been pu
 and is read again on the same replica within the hour. What would close it: the serve comparing the object's own time with its throttle
 (option (b) of Q-BAS-464).
 
+*Kept on 2026-12-02 by the development agent (decision #92):* the cost is a fetch again from the main installation, not a wrong answer, so
+Q-BAS-464 (a) stands.
+
 ### H-2370 · A Bastion token takes a counted document's download out of the count
 
 Stage: R-BAS-059, [Q-BAS-482](../spec/bastion.md#q-bas-482--the-main-installation-honours-the-statement-of-a-head-on-a-documents-route-only)
@@ -1332,6 +1335,12 @@ more than an hour while another replica could. The other replica's sweep deletes
 hour old, which may be documents the lagging replica still names; it answers those not found and fetches them at its next round. Dormant:
 it needs replicas of one Bastion that reach the main installation differently for an hour. What holds: the documents are content-addressed,
 so nothing wrong is served, only nothing.
+*Narrowed on 2026-11-28 (R-BAS-137, as H-2449):* each replica's status carries `sharedState`, and the card's **Replicas** line says "limits
+per replica" or warns when the Valkey is unreachable or refused as the main installation's, so the setup this needs is visible. Open: a
+replica of a bucket without Valkey that lags for more than an hour can still find its documents swept.
+
+*Kept on 2026-12-02 by the development agent (decision #56, as H-2449):* Valkey stays optional for a Bastion (the owner, 2026-11-28), so no
+chart rule requires it. The documents are content-addressed, so the cost is a fetch again, not a wrong answer.
 
 ### H-2321 · A package still public in another repository shows what a narrowed one held until the run
 
@@ -1547,6 +1556,9 @@ capacity and runs several replicas without Valkey errs toward less, never toward
 the first; the second is the cost of counting without a script (the Bastion's Valkey user runs none).
 *Narrowed on 2026-11-28 (R-BAS-137, as H-2449):* a Bastion's own Valkey is a documented setup, each replica's status carries `sharedState`, and the card's **Replicas** line says "limits per replica" or warns when the Valkey is unreachable or refused as the main installation's. Open: without Valkey the ceiling is still a share per replica; the in-flight overshoot of the hour stays with Valkey too.
 
+*Kept on 2026-12-02 by the development agent (decision #56, as H-2449):* Valkey stays optional for a Bastion (the owner, 2026-11-28), so no
+chart rule requires it.
+
 ### H-2360 · Without Valkey the throughput's replicas hold their shares as bastion.replicas says
 
 Stage: R-BAS-097, Q-BAS-456 (package E10, built: `shared.Bytes`). Subject: the bytes a Bastion reads from the main installation and the
@@ -1558,6 +1570,9 @@ to what it already claimed of the same slice in Valkey: during the slice of the 
 What makes it real: an operator who sizes the figure to the link and runs several replicas without Valkey errs toward less, except for the
 slice of a failure. Valkey closes it, as for the anonymous ceiling (H-2356).
 *Narrowed on 2026-11-28 (R-BAS-137, as H-2449):* a Bastion's own Valkey is a documented setup, each replica's status carries `sharedState`, and the card's **Replicas** line says "limits per replica" or warns when the Valkey is unreachable or refused as the main installation's. Open: without Valkey the shares still hold per replica, and the slice of a Valkey failure still allows a share more.
+
+*Kept on 2026-12-02 by the development agent (decision #56, as H-2449):* Valkey stays optional for a Bastion (the owner, 2026-11-28), so no
+chart rule requires it.
 
 ### H-2361 · The throughput's hourly volume is checked when a miss is admitted, not while it reads
 
@@ -1630,6 +1645,9 @@ failed-authentication timeout after 20 failures while the other had not. Configu
 *Narrowed on 2026-11-28 (R-BAS-137):* the setup is visible: each replica's status carries `sharedState`, and the card's **Replicas** line
 says "limits per replica" or warns when the Valkey is unreachable or refused as the main installation's. It stays live for every Bastion
 without Valkey and while its Valkey is unavailable or refused.
+
+*Kept on 2026-12-02 by the development agent (decision #56):* Valkey stays optional for a Bastion (the owner, 2026-11-28), so no chart rule
+requires it. The setup is visible (R-BAS-137, above).
 
 ### H-2451 · The mark refuses a mistaken Valkey, not an operator who means it
 
