@@ -1598,6 +1598,10 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
 - **The owner on #102b's preview, 2026-12-04: "#102b freigeben"** — lands: what Quader downloads ahead (the other platforms of a tag,
   a probe without a download) is the system's work and is not charged to the client; whether it starts is still decided by the client's
   limits; the hint at "start a download when a version is asked for" says the download does not count against the client's limits.
+- **The owner on the sizes preview, 2026-12-04: "Artefaktgrößen freigegeben"** — lands: the upstream registries list shows each
+  registry's cache size, a registry's page shows it in Details, every reader of the project list sees each project's size; every switch
+  in a column stands on one line whatever its word says, the word box as wide as its widest word (render check `switch-apart`); the
+  ClamAV definitions' switch no longer runs into the sentence under it.
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
