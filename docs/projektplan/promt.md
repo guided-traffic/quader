@@ -1771,6 +1771,11 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   before saving; decision 3's and 4's pin with its note; the job-token path removed. The cramped spacing I found in the issuer form's
   "More settings" (two check boxes against the next field's title, one-claim fields as four-line text areas) follows as its own fix
   with a preview, rather than holding the approved package.
+- **The owner on CI P7's preview, 2026-12-04: "CI P7 freigeben"** — every valid job of a non-public issuer reads what an
+  administrator names once (repositories and policies, read only, never shadowing a publishing mapping; on a public issuer the section
+  explains why not and points to a mapping that pins a group). Before landing, as the preview said: the read list in words instead of
+  raw syntax, the public issuer's sentence, and the doubled "Test with claims". Lands after CI P1 and P2; its migration is numbered in
+  landing order.
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
