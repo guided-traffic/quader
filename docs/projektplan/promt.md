@@ -1801,7 +1801,23 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   with every role (as the dev profile runs it), one PostgreSQL, one Valkey and one S3 store, no replicas; ClamAV behind a compose
   profile, off unless asked for, the malware check then shown as off; Trivy on by default (small); certificates and secrets made by an
   init step at the first start (TLS everywhere), nothing to fill in before `docker compose up`; measured footprint in its README.
-  Builds in the next free slot.
+  Builds in the next free slot. **Landed 2026-12-04 (e5d770fa6):** ClamAV is switched on with `COMPOSE_PROFILES=malware-scan`, not
+  `--profile`, because only the variable reaches the server's configuration (a start with `--profile` alone stops before ClamAV
+  starts); measured idle 0.4–0.8 GiB without the malware scan, 1.4–1.8 GiB with it (clamd 965 MiB). Tested on Docker 28.4 arm64 only.
+  Seen and left: the malware settings page says the scan is off "in the Helm configuration", which here is `quader.env`.
+- **Decided by the development agent, 2026-12-04 (CI P3, from the owner's rule "stacked tables align, one group, every page"):** tables
+  of one group also stack together, decided by the widest member; the default of every grouped page, not an opt-in of the CI view
+  (R-UI-277). Re-rendered on every grouped page and shown with CI P3's preview.
+- **Finding closed, 2026-12-04 (fd68776ff):** EdgeLimit's replica-health check counted restarts since a pod's creation and could not see
+  an unready replica (it read only ready pods); it now compares the replicas taken just before the flood with every pod after it.
+  Not yet run on kind; a replica the flood leaves unready would now be a finding of the flood.
+- **Finding closed, 2026-12-04 (c4d624730):** the access-long audit journey's axe failure was the list head's "+N more" button (accessible
+  name "Show all N filters" without its visible words), shown only when an open event narrows the list; named by its words now, the
+  phrase its tooltip, in every list.
+- **Bundle, 2026-12-04 (lands with CI P5):** the initial bundle goes from 807.95 kB to 751.78 kB under the unchanged 800 kB warning: the search field and
+  the legal bar's drawer load on demand (renders byte-identical).
+- **CI P1 follow-up, 2026-12-04:** an Entra issuer must name its audience (the client ID); the form makes the field required for that
+  recipe with a hint, the API refuses it missing (422). Visible, so shown to the owner before it lands.
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
