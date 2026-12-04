@@ -800,7 +800,11 @@ belongs to the installation).
   (through a virtual repository: the remote member). The ceiling is checked at step 9a of R-REPO-025 with the subject's upstream
   figures, charged by the same exchange, and answered as they are (R-LIM-022). A ceiling slows nothing.
 - System work is in neither class and is not charged to a ceiling, the image scanning's reads through `upstream/scanner-trivy`
-  included ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-070).
+  included ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-070). The one exception is a probe's background download
+  (R-LIM-037, *the owner's answer of 2026-12-04 to* [Q-LIM-315](#q-lim-315--a-probes-background-download-is-the-systems-work-the-callers-step-9a-only-decides-whether-it-starts)):
+  its every upstream exchange and uncached byte, an OCI tag's other platforms included, counts in the ceiling of the class of the
+  caller whose probe started it, so the ceiling counts what the remote spends at its upstream; it stays the system's work otherwise
+  and is charged to no budget key.
 - A well-known repository of the project `upstream` ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-066) has its
   ceilings like any remote; they bound every project's callers that reach it, directly or through a virtual repository, together
   ([Q-LIM-62](#q-lim-62--a-request-through-a-virtual-repository-to-a-well-known-member-is-decided-at-the-addressed-repository-and-the-members-ceilings-bound-it)).
@@ -1317,7 +1321,8 @@ Where the counts differ from the first table (derived from them):
 - **OCI downloads every platform of `oci.platforms` ahead** (`linux/amd64` and `linux/arm64` by default, R-OCI-026). Charged to the
   caller, the first pull of an image of 1 GB per platform cost it 2 GB and about 95 upstream requests, and Anonymous' promised ten such
   pulls an hour reached its 20 GB. *Since #102b* (R-LIM-037, [Q-LIM-315](#q-lim-315--a-probes-background-download-is-the-systems-work-the-callers-step-9a-only-decides-whether-it-starts)) the download ahead is the system's: the caller pays for its platform, the
-  first table's 1 GB and 46 requests, and the system for the others (derived). A registry that redirects blobs to a CDN sees about twice
+  first table's 1 GB and 46 requests, and the system for the others (derived); the remote's ceiling of the caller's class, where one is
+  set, counts both (R-LIM-015). A registry that redirects blobs to a CDN sees about twice
   the requests.
 - **Galaxy is about 6 upstream requests a collection, not 4**: twelve collections about 73, so Anonymous holds 41 such installs an hour,
   not 62 (the first tables now say so).
@@ -2225,7 +2230,7 @@ caller pays for what it asked (the rule of #95: Quader's own overhead must not d
 
 | Download ahead | Who decides | Charged to |
 |---|---|---|
-| A probe's background download (R-REPO-065), the other platforms of an OCI index included | step 9a of the probe's caller, as a check that counts nothing | the system (Q-LIM-19), recorded at the remote that downloads |
+| A probe's background download (R-REPO-065), the other platforms of an OCI index included | step 9a of the probe's caller, as a check that counts nothing | the system (Q-LIM-19), recorded at the remote that downloads, and counted in the remote's ceiling of the probe caller's class (R-LIM-015); no budget key |
 | One version a person starts through the management API, the fetch for examination of a person's request (remote-curation.md R-CUR-010, R-CUR-015) | step 9a of the person, which counts its upstream request | the person's budget key and the remote's ceiling of the person's class |
 | A bulk, an allow's download, a mirror pass, the signatures', descriptions' and deprecations' fetches | — | the system |
 
@@ -2234,8 +2239,15 @@ caller pays for what it asked (the rule of #95: Quader's own overhead must not d
   (through a virtual repository: the virtual repository's budget key and the serving member's ceiling, Q-LIM-2, Q-REPO-367). The check
   counts nothing; a caller without room starts nothing and its probe is answered as it would have been; in `audit` the download starts
   and the check is recorded as `would_limit` of the caller. An admitted download counts one in `background_fetches` of the system at the
-  remote (R-LIM-027); its upstream exchanges and uncached bytes are the system's, counted against no figure and no ceiling
-  (`limits.Charge.AdmitProbe`; the queue row carries no ticket).
+  remote (R-LIM-027); its upstream exchanges and uncached bytes are the system's in the usage store and count against no figure of a
+  budget key. Each exchange, the first included, and each uncached byte counts in the remote's ceiling of the probe caller's class
+  (through a virtual repository: the serving member's), in both modes: `limits.Charge.AdmitProbe` gives a ticket of the system that names
+  only that ceiling, the queue row carries it, and the worker's `Engine.Resume` counts the download in it at the flushes. A remote
+  without a ceiling of the class (the default) gives no ticket, and the download counts in nothing but the system's usage.
+- **A ceiling that fills while a download runs** stops neither a probe's nor a person's download: once decided, the download is checked
+  against nothing and counted to its end, past the figure, within the bounds of its queue (1,000 files, `limits.maxArtifactBytes`,
+  R-REPO-065), as a client's download admitted before its budget was used up (H-1006). The next request that needs the upstream finds the
+  window full and is refused at step 9a until it has room.
 - **A person's download** is decided when the operation is called: step 9a counts its upstream request for the person's budget key and
   the ceiling, a refusal queues nothing (`429`), and the charge travels with the queue row as a `limits.Ticket`, which the worker resumes
   with `Engine.Resume`: the counted request is the download's first exchange, every further one and the uncached bytes are counted at
@@ -2246,6 +2258,8 @@ caller pays for what it asked (the rule of #95: Quader's own overhead must not d
   bounds of its queue.
 - *Revised on 2026-12-04 (#102b, [Q-LIM-315](#q-lim-315--a-probes-background-download-is-the-systems-work-the-callers-step-9a-only-decides-whether-it-starts)):* a probe's download was charged to its caller, so an OCI first pull of a two-platform image cost the
   caller both platforms (R-LIM-042's second table, H-2264); it is the system's since.
+- *Revised again on 2026-12-04 by the owner's answer "b" to Q-LIM-315's open question:* the probe's download, which counted in no ceiling,
+  counts in the remote's ceiling of the probe caller's class and still in no budget key (R-LIM-015).
 
 ### R-LIM-038 · Technical tokens in this model
 Priority: **MVP** · Covers: BEYOND-030
@@ -3027,7 +3041,11 @@ Revisit if a subject's reference must not be stored in job arguments.
 [background_test.go](../../internal/limits/background_test.go).
 
 *Revised on 2026-12-04 (#102b, R-LIM-037, [Q-LIM-315](#q-lim-315--a-probes-background-download-is-the-systems-work-the-callers-step-9a-only-decides-whether-it-starts)):* a probe's download is the system's and carries no ticket; the ticket carries a person's
-download (R-CUR-010, R-CUR-015).
+download (R-CUR-010, R-CUR-015). *Revised again the same day by the owner's answer to Q-LIM-315:* a probe's download carries a ticket of
+the system that names only the remote's ceiling of its caller's class (`Ticket.CeilingOnly`), when the remote has one; every exchange of a
+background request is counted once, by the remote engine's `send` through `Charge.Exchange`, which absorbs the first exchange of a
+person's download that its decision counted (the engine had also counted one per fetch, so a person's download was charged about twice
+its exchanges after the first).
 
 ### Q-LIM-55 · The limits are tested once in the integration set; a format adds one case of its client
 
@@ -4150,8 +4168,9 @@ owner objects.
 
 ### Q-LIM-315 · A probe's background download is the system's work; the caller's step 9a only decides whether it starts
 
-Status: **Decided by the development agent on 2026-12-04** (#102b) under the rule of #95 (Quader's own overhead must not drive a client
-into a limit) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-04; revised the same day by the owner's answer "b" (the download counts in the
+remote's ceiling of the caller's class)** (#102b) under the rule of #95 (Quader's own overhead must not drive a client into a limit) —
+selected from the options below.
 
 Context: R-LIM-037 charged a probe's background download to the probe's caller. #102 counted an OCI first pull of an image of two
 platforms through a remote: the download ahead of the platform the client did not pull cost the caller as much as its own, so R-LIM-042's
@@ -4168,6 +4187,19 @@ limits.
 person's. **Applied in the spec:** R-LIM-037, R-LIM-042, H-2263, H-2264; [repositories-and-proxy.md](repositories-and-proxy.md)
 R-REPO-065. Code: `limits.Charge.AdmitProbe`, `formathost.remote.decide`. Tests: `TestR_LIM_037_AProbesBackgroundDownloadIsTheSystems`,
 `TestR_LIM_037_AFirstPullChargesTheCallerItsPlatformAndTheSystemTheOthers`.
+
+*Revised on 2026-12-04 by the owner's answer "b":* (a)'s cost, a download that counts in no ceiling, went to the owner as a question of its
+own: does a probe's download ahead count in the remote's ceiling of the caller's class? Options: (a) as decided, in no ceiling, and an
+administrator divides the upstream's allowance by the platforms of `oci.platforms`; (b) in the ceiling of the caller's class at the remote,
+not in the caller's own budget: the ceiling counts what the remote spends at the upstream, and the caller still pays only for what it asked
+(#95); (c) a ceiling of the system's work per remote, a new figure. Recommended (b). **The owner's answer: "b".** The download's every
+upstream exchange and uncached byte counts in the remote's ceiling of the probe caller's class (through a virtual repository: the serving
+member's, as step 9a decides, Q-LIM-2, Q-REPO-367) and in no budget key; with no ceiling set, the default, nothing changes. A ceiling that
+fills while the download runs does not stop it (R-LIM-037). **Applied in the spec:** R-LIM-015, R-LIM-037, Q-LIM-54, R-LIM-042, H-2263;
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-065. Code: `limits.Charge.AdmitProbe` gives `limits.Ticket.CeilingOnly`,
+the probe's queue row carries it, `limits.Engine.Resume` and the flush count it in the ceiling (`internal/limits/flush.go`). Tests:
+`TestR_LIM_037_AProbesBackgroundDownloadIsTheSystems`, `TestR_LIM_006_EveryExchangeOfABackgroundRequestIsCountedOnce`
+(`internal/proxy`), `TestR_LIM_037_AFirstPullChargesTheCallerItsPlatformAndTheSystemTheOthers`.
 
 ## What this does not cover
 
@@ -4230,10 +4262,11 @@ What makes it real: one or a few anonymous addresses pull distinct images for th
 platform, so about 60 an hour from one address spend an unauthenticated address's 100 pulls per six hours (Q-LIM-298); Docker Hub then
 answers 429, the remote's circuit opens, and every caller gets 503 `upstream_rate_limited` for what is not cached until the circuit
 closes. What closes it for an installation: credentials of a paid Docker Hub account on the remote, or the remote's anonymous ceiling
-set to what the account allows; the default does neither. *Since 2026-12-04 (#102b, [Q-LIM-315](#q-lim-315--a-probes-background-download-is-the-systems-work-the-callers-step-9a-only-decides-whether-it-starts))* a probe's download ahead of a tag's other platforms
-is the system's and counts in no ceiling (R-LIM-037): a first pull of a two-platform image spends a Docker Hub pull per platform, of which
-the ceiling counts the caller's; a ceiling set to the account's allowance therefore admits up to twice the pulls with both default
-platforms, so it is set to the allowance divided by the platforms of `oci.platforms`.
+set to what the account allows; the default does neither. *Since 2026-12-04 (#102b, [Q-LIM-315](#q-lim-315--a-probes-background-download-is-the-systems-work-the-callers-step-9a-only-decides-whether-it-starts), the owner's answer "b")* a probe's download
+ahead of a tag's other platforms is the system's, not the caller's, and counts in the remote's ceiling of the caller's class (R-LIM-015,
+R-LIM-037): a first pull of a two-platform image spends a Docker Hub pull per platform, and the ceiling counts every one, so a ceiling set to
+the account's allowance holds it. What stays: a download decided while the ceiling had room runs to its end and may pass it by the
+platforms it fetches.
 
 ### H-2264 · The upstream cost of an act was counted at the test stubs, not at the public registries
 

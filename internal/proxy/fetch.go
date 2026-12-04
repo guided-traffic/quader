@@ -136,13 +136,12 @@ func (f *fetcher) run(ctx context.Context) flightResult {
 	// Step 9a (R-LIM-022): the fetch is an upstream request of the request that leads it, checked against its budget key and
 	// the remote's ceiling before anything is sent. A refusal is the leader's own: a request that waited for the flight
 	// fetches for itself under its own budget. A background request passes no 9a; its exchanges are the system's (Q-LIM-19),
-	// a probe's background download included, or those of the person who started the download, decided when the API was called
-	// (R-LIM-037).
+	// those of the person who started the download, decided when the API was called, or, for a probe's background download, the
+	// system's counted in the remote's ceiling of the probe caller's class (R-LIM-037, Q-LIM-315). send counts each exchange.
 	f.charge = limits.FromContext(ctx)
 	switch {
 	case rq.background() && rq.Charge != nil:
 		f.charge = rq.Charge
-		f.charge.Exchange()
 	case rq.background():
 		f.charge = e.o.Limits.System(rem.id)
 		defer f.charge.Done()
@@ -389,9 +388,13 @@ func (f *fetcher) request(ctx context.Context) (*http.Request, error) {
 func (f *fetcher) send(ctx context.Context, req *http.Request) (resp *http.Response, cancel context.CancelFunc, idle *atomic.Bool, err error) {
 	// One exchange is one upstream request of the download limits, its handshake, redirects and retry included (R-LIM-006):
 	// step 9a counted the fetch's first; a later one (the GET after a revalidation) and every exchange of a background
-	// request reach the counters at the flush.
+	// request reach the counters at the flush, once each: a person's download is the one whose first exchange its decision
+	// counted (limits.Charge.Exchange, Q-LIM-54).
 	f.exchanges++
-	if f.exchanges > 1 || f.rq.background() {
+	switch {
+	case f.rq.background():
+		f.charge.Exchange()
+	case f.exchanges > 1:
 		f.charge.AddUpstream(1)
 	}
 	// A repository whose credential is exchanged at a single-sign-on realm sends the exchanged token and never the credential (Q-ANS-51).

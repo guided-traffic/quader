@@ -48,7 +48,8 @@ an hour; **Technical** takes twenty parallel CI jobs installing 475 packages eac
 
 > [!WARNING]
 > No profile gives what a public registry refuses. Docker Hub allows an address without an account 100 pulls in six hours, and each first
-> pull through a remote is one. For a busy Docker Hub remote, give it a paid account, or set its ceilings to what the account allows.
+> pull through a remote is one. For a busy Docker Hub remote, give it a paid account, or set its ceilings to what the account allows:
+> they also count the platforms Quader downloads ahead of a pull.
 > An installation that serves the internet lowers **Anonymous**.
 
 ## Audit and Enforce

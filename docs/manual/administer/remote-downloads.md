@@ -55,7 +55,8 @@ the background:
 
 A request for a whole package (`npm install`, `dotnet restore`, `apt-get`) starts nothing. The download starts only while the client
 that asked is within its download limits and runs in the queue with the origin **Probe**. Quader bears it: it is not charged to the
-client, also not for the platforms of an image the client did not pull. Untick **Start the download when a version is asked for** for an upstream that
+client, also not for the platforms of an image the client did not pull. It counts in the remote's ceiling of the client's kind, anonymous
+or signed in, so a ceiling set to an upstream's allowance holds the downloads ahead too. Untick **Start the download when a version is asked for** for an upstream that
 counts every request: Docker Hub counts each manifest download as a pull. Through a virtual repository, the remote member that serves the
 version downloads it, under its own settings.
 

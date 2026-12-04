@@ -10,12 +10,14 @@ import (
 // R-LIM-037). The decision is taken when the management API is called, on the replica that answered it: step 9a for the person at
 // that moment. The download itself is a job of the worker, often on another replica, so what it is charged to travels with the job as
 // a [Ticket], and the worker rebuilds the charge from it with [Engine.Resume] (Q-LIM-54). A probe's background download is the
-// system's work ([Charge.AdmitProbe]): its row carries no ticket.
+// system's work ([Charge.AdmitProbe]), counted in the remote's ceiling of the probe caller's class and in no budget key: its row
+// carries a ticket of the system that names that ceiling, or none when the remote has no ceiling for the class (Q-LIM-315).
 
 // Ticket is the charge of a background download as the job carries it: the asker's subject, place, budget key and mode, the
 // remote's ceiling the uncached bytes count against, and the budget key's effective figures, which the usage rows record. It
 // holds no secret: the subject's reference is a principal ID, a technical token's ID, a CI project or an address prefix
-// (R-LIM-001). The zero Ticket is a download that is charged to nobody (a replica without the limits).
+// (R-LIM-001). The zero Ticket is a download that is charged to nobody (a replica without the limits). A probe's ticket
+// ([Charge.AdmitProbe]) names the system as its subject and only the ceiling: no budget key, no place, no figures.
 type Ticket struct {
 	SubjectKind SubjectKind `json:"subjectKind,omitempty"`
 	SubjectRef  string      `json:"subjectRef,omitempty"`
@@ -34,6 +36,12 @@ type Ticket struct {
 
 // Charged reports whether the ticket names a budget key.
 func (t Ticket) Charged() bool { return t.Key != "" }
+
+// CeilingOnly reports whether the ticket is a probe's: the system's work, counted in a remote's ceiling and in no budget key
+// (R-LIM-037, Q-LIM-315).
+func (t Ticket) CeilingOnly() bool {
+	return t.SubjectKind == KindSystem && t.Key == "" && t.Ceiling != ""
+}
 
 // StartBackground decides a background download charged to this charge's subject (R-LIM-037): step 9a (R-LIM-022) for its
 // subject, place and budget key at the remote repoID at this moment, which counts its upstream request for the budget key and the
@@ -61,23 +69,29 @@ func (c *Charge) StartBackground(ctx context.Context, repoID int64) (t Ticket, o
 // its budget key and the remote's ceiling of its class need room for one upstream request at this moment, checked and not counted
 // ([Engine.checkFetch]). In enforce a refusal starts nothing: the error is the refusal, recorded for the caller. In audit a download
 // that 9a would have refused starts and is recorded as would_limit. An admitted download counts one background download of the
-// system at repoID; its upstream exchanges and bytes are the system's as the worker reads them (the row carries no ticket). ok is
+// system at repoID. Its upstream exchanges and uncached bytes are the system's in the usage store and count in the remote's ceiling
+// of the caller's class (the owner's answer of 2026-12-04 to Q-LIM-315), never in the caller's budget key: the ticket names that
+// ceiling for the worker ([Engine.Resume]). A remote without a ceiling for the class gives the zero ticket, and the download is
+// counted against nothing. Through a virtual repository repoID is the serving member, whose ceiling step 9a reads (Q-LIM-2). ok is
 // false for a request that carries no charge (a replica without the limits).
-func (c *Charge) AdmitProbe(ctx context.Context, repoID int64) (ok bool, err error) {
+func (c *Charge) AdmitProbe(ctx context.Context, repoID int64) (t Ticket, ok bool, err error) {
 	if c == nil || c.e == nil {
-		return false, nil
+		return Ticket{}, false, nil
 	}
 	chk := c.Background(repoID)
 	chk.pendBg.Store(0) // the caller is charged no background download, only its refusal or would_limit
 	err = c.e.checkFetch(ctx, chk, repoID)
 	chk.Done()
 	if err != nil {
-		return true, err
+		return Ticket{}, true, err
 	}
 	sys := c.e.System(repoID)
 	sys.pendBg.Store(1)
 	sys.Done()
-	return true, nil
+	if ceil := c.e.ceilingOf(c, repoID); ceil != "" {
+		t = Ticket{SubjectKind: KindSystem, SubjectRef: System().Ref, Ceiling: ceil}
+	}
+	return t, true, nil
 }
 
 // StartDownload decides a person's download ahead of one version (remote-curation.md R-CUR-010, Q-CUR-17): step 9a of the person's
@@ -133,10 +147,25 @@ func (t Ticket) placeOf() Place {
 // (R-LIM-037, Q-LIM-54): the bytes the download reads from the upstream are uncached bytes of the asker's budget key and of the
 // remote's ceiling, counted at the flush after they were read; its upstream exchanges after the first, which step 9a counted when
 // the download was decided, are upstream requests of the budget key. It counts no second background download, takes no parallel
-// lease, is not paced and is checked against nothing. The remote repository repoID is the one that serves it. Done ends it. A ticket
-// that names no budget key gives nil: the download is charged to nobody.
+// lease, is not paced and is checked against nothing: a figure or a ceiling that fills while it runs does not stop it (as a download
+// admitted before its budget was used up, H-1006); the next request that needs the upstream finds the window full. The remote
+// repository repoID is the one that serves it. Done ends it.
+//
+// A probe's ticket ([Ticket.CeilingOnly]) gives a charge of the system: its exchanges and uncached bytes are recorded under the
+// system as every background request's, and each of them, the first included, counts in the ceiling the ticket names and in no
+// budget key (Q-LIM-315). Any other ticket that names no budget key gives nil: the download is charged to the system alone.
 func (e *Engine) Resume(t Ticket, repoID int64) *Charge {
-	if e == nil || !t.Charged() {
+	if e == nil {
+		return nil
+	}
+	if t.CeilingOnly() {
+		c := e.System(repoID) // the system's charge is neither paced nor leased, and Done ends it
+		c.mu.Lock()
+		c.ceiling = t.Ceiling // under the lock: the charge is in the buffer the flush walks already
+		c.mu.Unlock()
+		return c
+	}
+	if !t.Charged() {
 		return nil
 	}
 	c := &Charge{
@@ -156,7 +185,8 @@ func (e *Engine) Resume(t Ticket, repoID int64) *Charge {
 
 // Exchange counts one upstream exchange of a background download (R-LIM-006, Q-LIM-54): the first was counted by step 9a when
 // the download was decided, every further one is an upstream request of the budget key at the next flush. A charge that is not
-// a resumed background download counts every exchange.
+// a resumed person's download counts every exchange: the system's, and a probe's, whose exchanges count in its ceiling
+// (Q-LIM-315). The remote engine calls it once per exchange of a background request.
 func (c *Charge) Exchange() {
 	if c == nil {
 		return

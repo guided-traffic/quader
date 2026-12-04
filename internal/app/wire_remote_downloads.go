@@ -288,11 +288,18 @@ func (p probeDownloads) AddProbe(ctx context.Context, d formathost.ProbeDownload
 	if err != nil {
 		return false, false, err
 	}
-	// No ticket: a probe's download is the system's work, its exchanges and bytes charged to the system as the worker reads them
-	// (usage-and-limits.md R-LIM-037).
+	// A probe's download is the system's work, its exchanges and bytes recorded under the system as the worker reads them; the
+	// ticket, when the remote has a ceiling of the probe caller's class, makes them count in that ceiling and in no budget key
+	// (usage-and-limits.md R-LIM-037, Q-LIM-315).
+	var ticket json.RawMessage
+	if d.Ticket.CeilingOnly() {
+		if ticket, err = json.Marshal(d.Ticket); err != nil {
+			return false, false, err
+		}
+	}
 	_, err = svc.Add(ctx, nil, queue.NewRow{
 		RepoID: d.RepoID, Name: d.RowName(), Version: d.Version, Origin: remotecuration.OriginProbe,
-		Probe: &queue.Probe{Files: d.Files, Document: d.Document, Digest: d.Digest},
+		Probe: &queue.Probe{Files: d.Files, Document: d.Document, Digest: d.Digest}, Ticket: ticket,
 	})
 	var qe *queue.QueuedError
 	var fe *queue.FullError

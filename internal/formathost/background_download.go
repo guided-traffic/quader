@@ -29,8 +29,9 @@ import (
 // the vulnerability
 // scanning's rule for a miss (R-CUR-014: a download ahead does not ask the delivery rules) and the populate record of
 // system:background-download. A person's download of one version and the examination a person's request starts are charged to that
-// person's budget key with the ticket the API took (usage-and-limits.md R-LIM-037, R-CUR-015); a probe's, a bulk's and an allow's to
-// nobody: system work (Q-LIM-19, Q-LIM-315).
+// person's budget key with the ticket the API took (usage-and-limits.md R-LIM-037, R-CUR-015); a probe's is system work counted in
+// the remote's ceiling of the probe caller's class its ticket names, and in nothing when it names none (Q-LIM-315); a bulk's and an
+// allow's are system work (Q-LIM-19).
 
 // DownloadOptions are what a run needs besides the row: the limits engine that charges it and the byte bound of one download.
 type DownloadOptions struct {

@@ -758,7 +758,7 @@ Priority: **P1** · Covers: RMT-027
   bullet; Q-CUR-27).
 - **Whose budget** ([usage-and-limits.md](usage-and-limits.md) R-LIM-037, Q-LIM-19):
   - one version started by a person, and the examination a request starts (R-CUR-015), are charged to that person (a probe's background download
-    is the system's since 2026-12-04): step 9a decides at the `POST` for the person's budget key and the remote's ceiling of the person's class, and the charge
+    is the system's since 2026-12-04, counted in the remote's ceiling of its caller's class): step 9a decides at the `POST` for the person's budget key and the remote's ceiling of the person's class, and the charge
     travels to the worker as a `limits.Ticket`; a refusal by 9a answers `429` with the limits' problem and queues nothing;
   - every version of a package, a section, and the version an allow starts are system work in the sense of Q-LIM-19: recorded under the
     subject `system` with the person named in the row and the usage store's `startedBy`, charged to no ceiling, and bounded by the

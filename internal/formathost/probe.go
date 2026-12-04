@@ -83,8 +83,9 @@ type ProbeCounter interface {
 	Decision(repo, outcome string)
 }
 
-// ProbeDownload is the row a probe queues: the repository and the probe. It carries no ticket: the download is the system's work
-// (usage-and-limits.md R-LIM-037). A probe that names no version (a HEAD of an OCI blob) is a row named by its file, so that two blobs
+// ProbeDownload is the row a probe queues: the repository, the probe and the ticket of the remote's ceiling of the probe caller's
+// class: the download is the system's work, counted in that ceiling and in no budget key (usage-and-limits.md R-LIM-037,
+// Q-LIM-315). A probe that names no version (a HEAD of an OCI blob) is a row named by its file, so that two blobs
 // of one image are two rows.
 type ProbeDownload struct {
 	RepoID  int64
@@ -94,6 +95,9 @@ type ProbeDownload struct {
 	// Document and Digest are the probe's metadata entry and the hex of what it held (formats.Probe).
 	Document string
 	Digest   string
+	// Ticket names the remote's ceiling of the probe caller's class the download counts in (limits.Charge.AdmitProbe,
+	// usage-and-limits.md Q-LIM-315); the zero ticket for none.
+	Ticket limits.Ticket
 }
 
 // RowName is the name of the row: the package, or the file of a probe without a version.
@@ -387,13 +391,15 @@ func (r *remote) decide(ctx context.Context, rq *formats.Request, p formats.Prob
 	case full:
 		return ProbeQueueFull, nil
 	}
-	if _, err := charge.AdmitProbe(ctx, args.RepoID); err != nil {
+	ticket, _, err := charge.AdmitProbe(ctx, args.RepoID)
+	if err != nil {
 		var be *limits.BudgetError
 		if errors.As(err, &be) {
 			return ProbeLimited, nil
 		}
 		return ProbeFailed, err
 	}
+	args.Ticket = ticket
 	created, full, err := h.o.Downloads.AddProbe(ctx, args)
 	switch {
 	case err != nil:

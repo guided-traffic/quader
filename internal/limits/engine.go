@@ -864,10 +864,7 @@ func (f *Fetch) NotSent(ctx context.Context) {
 // counts nothing.
 func (e *Engine) fetchTake(c *Charge, repoID int64, peek bool) (take cluster.LimitOp, chks []fetchCheck, class CeilingClass, ceilKey string, el float64) {
 	f := c.Figures()
-	class = CeilingSignedIn
-	if c.Subject.Kind == KindAnonymous {
-		class = CeilingAnonymous
-	}
+	class = classOf(c)
 	ceil, hasCeil := e.index().Ceiling(repoID, class)
 	hIdx, el := cluster.WindowIndex(e.now(), hour)
 	take = cluster.LimitOp{Kind: cluster.OpTake, N: 1}
@@ -897,6 +894,22 @@ func (e *Engine) fetchTake(c *Charge, repoID int64, peek bool) (take cluster.Lim
 		ceilKey = ceil.Key()
 	}
 	return take, chks, class, ceilKey, el
+}
+
+// classOf is the class of callers whose ceiling a charge's upstream requests count in (R-LIM-015): anonymous or signed in.
+func classOf(c *Charge) CeilingClass {
+	if c.Subject.Kind == KindAnonymous {
+		return CeilingAnonymous
+	}
+	return CeilingSignedIn
+}
+
+// ceilingOf is the key of the remote repoID's ceiling of the class of c's subject, "" when the remote has none for the class.
+func (e *Engine) ceilingOf(c *Charge, repoID int64) string {
+	if ceil, ok := e.index().Ceiling(repoID, classOf(c)); ok {
+		return ceil.Key()
+	}
+	return ""
 }
 
 // checkFetch is step 9a for the charge c at the remote repository repoID without its count (R-LIM-037: the decision on a probe's

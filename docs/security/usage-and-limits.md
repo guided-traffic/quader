@@ -16,7 +16,7 @@ endpoint's class).
 | They protect | How | They do not |
 |---|---|---|
 | The installation's capacity against one caller | request figures per second and per hour; bytes per second paced, bytes per hour and day refused before a download; parallel transfers (each layer of an image and each package of an install is one), whose waiting holds at most a quarter of an endpoint's request slots so that callers at their figure cannot make a replica shed another caller's requests ([R-LIM-024](../spec/usage-and-limits.md#r-lim-024--parallel-transfers)); per subject and place ([R-LIM-004](../spec/usage-and-limits.md#r-lim-004--the-figures)) | protect a replica's CPU and memory: that is `max_in_flight` and the memory guard of stage 4 ([R-ARCH-005](../spec/architecture.md#r-arch-005--http-listeners-routing-and-middleware-chain)) |
-| The upstream's quota (Docker Hub's pull limit, a partner registry's rate) against all callers of one kind together | the ceilings of a remote for all anonymous and all signed-in callers ([R-LIM-015](../spec/usage-and-limits.md#r-lim-015--the-ceilings-of-a-remote-repository)) and the upstream figures of each caller, checked before an exchange at step 9a of R-REPO-025 | bound mirror passes and other system work, which have their own bounds (R-REPO-052 to R-REPO-055), a probe's background download among it: it starts only while the caller and the ceiling have room, but its own exchanges count in neither (R-LIM-037, H-2263) |
+| The upstream's quota (Docker Hub's pull limit, a partner registry's rate) against all callers of one kind together | the ceilings of a remote for all anonymous and all signed-in callers ([R-LIM-015](../spec/usage-and-limits.md#r-lim-015--the-ceilings-of-a-remote-repository)) and the upstream figures of each caller, checked before an exchange at step 9a of R-REPO-025 | bound mirror passes and other system work, which have their own bounds (R-REPO-052 to R-REPO-055); a probe's background download is the one system work a ceiling counts: it starts only while the caller and the ceiling of its class have room, and its own exchanges and uncached bytes count in that ceiling and not in the caller's budget, also when they carry it past the ceiling once started (R-LIM-015, R-LIM-037, H-2263) |
 | Names that are hidden from a caller | refused requests per hour and the block ([R-LIM-008](../spec/usage-and-limits.md#r-lim-008--a-refused-request), [R-LIM-025](../spec/usage-and-limits.md#r-lim-025--the-block-after-refused-requests)) | decide what a caller may read: the decision point does, before and independently of every figure |
 
 A limit never grants: a rule can only change how much of what the decision point admits a caller gets. A caller over a limit is
@@ -37,8 +37,9 @@ refused with 429 or slowed; it is never given a 403 or a 404 by a limit, so a li
 - A request forwarded by a Bastion with a caller's credential spends that caller's budget; an anonymous one spends the forwarded
   client address, which the main installation reads only from the Bastions it trusts (R-BAS-017).
 - A download ahead of a client (specified on 2026-11-23, not built, [remote-curation.md](remote-curation.md)): one version that a person starts, and the
-  examination a person's request for an allow starts, spend that person's budget as a probe's background download spends its caller's;
-  a bulk of a holder of `manage` is system work and spends no budget
+  examination a person's request for an allow starts, spend that person's budget and the ceiling of the person's class; a probe's
+  background download spends no budget, only the remote's ceiling of its caller's class (R-LIM-037); a bulk of a holder of `manage` is
+  system work and spends no budget
   ([H-1725](remote-curation.md#h-1725--a-holder-of-manage-can-make-quader-fetch-up-to-a-bulks-bound-without-a-ceiling)).
 
 ## Trust in the client address

@@ -2521,7 +2521,8 @@ Priority: **MVP** · Covers: RMT-001, RMT-002, RMT-004, RMT-015
 A remote repository proxies exactly one upstream and caches what clients ask for. In the default mode `pullThrough` it
 fetches the content of a version when a client fetches it, or, when a client only probes the version (names exactly that version
 or file without fetching it, directly or through a virtual repository the remote serves it for, Q-REPO-367), in the background right
-after the probe, as the system's work once that client's upstream budget has room (R-REPO-065,
+after the probe, as the system's work once that client's upstream budget has room, counted in the remote's ceiling of the client's
+class (R-REPO-065,
 [usage-and-limits.md](usage-and-limits.md) R-LIM-037, INV-11); `downloadOnProbe: false` turns the second off. Besides that, it fetches
 ahead only what a person starts through the management API (a version, every version of a package, a sub-section) and what a request
 for an allow starts for examination, each a row of the repository's download queue ([remote-curation.md](remote-curation.md) R-CUR-010, R-CUR-011, R-CUR-015).
@@ -4617,7 +4618,8 @@ whose patterns a remote no longer has), the vulnerability scanning's rule for a 
 nothing; a refused file is counted and the rest goes on. One background download stores at most 1,000 files and at most the
 repository's `limits.maxArtifactBytes` (the system value `proxy.max_artifact_bytes`, 10 GiB by default) in sum; what goes beyond is
 not fetched and the job ends `bounded`. Its upstream exchanges and uncached bytes are the system's, recorded at the remote and counted
-against no figure (R-LIM-037, [Q-LIM-315](usage-and-limits.md#q-lim-315--a-probes-background-download-is-the-systems-work-the-callers-step-9a-only-decides-whether-it-starts)).
+against no figure of a budget key; they count in the remote's ceiling of the probe caller's class, where one is set (R-LIM-015, R-LIM-037,
+[Q-LIM-315](usage-and-limits.md#q-lim-315--a-probes-background-download-is-the-systems-work-the-callers-step-9a-only-decides-whether-it-starts)).
 
 **What a user sees.** The row on the repository's tab **Downloads** with its counters (files, stored, present, refused, bytes), its
 outcome and its failure in the failure's own words ([remote-curation.md](remote-curation.md) R-CUR-011, R-CUR-018). The versions it

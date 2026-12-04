@@ -353,9 +353,24 @@ func (e *renv) usageOf(key, kind, ref string) func(column string) int64 {
 
 // R-LIM-037 (revised on 2026-12-04 after the count of R-LIM-042's second table), R-REPO-065: a first pull of a tag whose index names
 // linux/amd64 and linux/arm64, through a remote whose oci.platforms lists both, charges the caller for what it fetched, its platform,
-// and the system for the download ahead of the other. In-process integration, a few seconds, the stub's image of a few kilobytes.
+// and the system for the download ahead of the other. The remote's ceiling of the caller's class counts both (the owner's answer to
+// Q-LIM-315): a ceiling lowered afterwards below the two together refuses the caller's next upstream request, where the caller's own
+// bytes alone would have left room. In-process integration, a few seconds, the stub's image of a few kilobytes.
 func TestR_LIM_037_AFirstPullChargesTheCallerItsPlatformAndTheSystemTheOthers(t *testing.T) {
 	e, rep := probeEnv(t)
+	ceiling := func(bytes int64) {
+		t.Helper()
+		raw, _ := json.Marshal(map[string]any{
+			"anonymous": map[string]any{"uncachedBytesPerHour": nil, "upstreamRequestsPerHour": nil},
+			"signedIn":  map[string]any{"uncachedBytesPerHour": bytes, "upstreamRequestsPerHour": nil},
+		})
+		path := "/api/v1/projects/" + testenv.DefaultProject + "/repositories/" + rProbe2 + "/limits/ceilings"
+		if a := e.st.Do(rep, http.MethodPut, path, e.admin, raw, "If-Match", "*"); a.Status != http.StatusOK {
+			t.Fatalf("the ceiling: %d %s", a.Status, a.Body)
+		}
+		time.Sleep(1500 * time.Millisecond) // the change area reaches the replica's index
+	}
+	ceiling(1 << 30) // a ceiling of the signed-in callers that refuses nothing of the pull, so that its window counts
 	idx, err := e.stub.Image("library/alpine", "3.20")
 	if err != nil {
 		t.Fatal(err)
@@ -401,4 +416,22 @@ func TestR_LIM_037_AFirstPullChargesTheCallerItsPlatformAndTheSystemTheOthers(t 
 	if n := reader("background_fetches"); n != 0 {
 		t.Errorf("the reader was charged %d background downloads, want none", n)
 	}
+
+	// The ceiling holds the reader's uncached bytes and the system's of the download ahead. Lowered to the reader's and half the
+	// system's, it has no room for the reader's next upstream request; counted without the download ahead it would have.
+	testenv.WaitFor(t, "the probe's row done", 30*time.Second, func() bool {
+		return e.st.Number(`SELECT count(*) FROM remote_download d JOIN repositories r ON r.id = d.repo_id
+			WHERE r.key = $1 AND d.origin = 'probe' AND d.state = 'done'`, rProbe2) == 1
+	})
+	time.Sleep(2 * time.Second) // the usage store's flush of the last bytes
+	own, ahead := reader("uncached_bytes"), system("uncached_bytes")
+	ceiling(own + max(1, ahead/2))
+	if a := e.get(rep, rProbe2, "acme/a/manifests/1.0"); a.Status != http.StatusTooManyRequests {
+		t.Fatalf("the reader's next upstream request answered %d, want the ceiling's 429 (the reader's %d bytes, the system's %d): %s",
+			a.Status, own, ahead, a.Body)
+	}
+	testenv.WaitFor(t, "the ceiling's refusal recorded", 30*time.Second, func() bool {
+		return e.st.Number(`SELECT COALESCE(sum(count), 0) FROM usage_limit_event WHERE granularity = '5m' AND subject_ref = $1
+			AND figure = 'ceiling.signedIn' AND mode = 'enforce'`, e.readerID()) >= 1
+	})
 }

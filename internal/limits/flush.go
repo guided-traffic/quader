@@ -67,12 +67,33 @@ type keyCharge struct {
 	mode     Mode
 }
 
+// ceilingCharge sums the deltas of one ceiling in a flush: the uncached bytes of every charge that names it, and the upstream
+// requests of a probe's background download (Q-LIM-315); a request's upstream request is counted in the ceiling by step 9a.
+type ceilingCharge struct{ uncached, upstream int64 }
+
+// ceilingCharges are the ceilings of a flush by key.
+type ceilingCharges map[string]*ceilingCharge
+
+// add adds deltas to the ceiling key.
+func (m ceilingCharges) add(key string, uncached, upstream int64) {
+	if uncached <= 0 && upstream <= 0 {
+		return
+	}
+	c := m[key]
+	if c == nil {
+		c = &ceilingCharge{}
+		m[key] = c
+	}
+	c.uncached += max(uncached, 0)
+	c.upstream += max(upstream, 0)
+}
+
 // Flush runs one interval of the buffer.
 func (e *Engine) Flush(ctx context.Context) {
 	now := e.now()
 	charges := e.snapshot()
 	keys := map[string]*keyCharge{}
-	ceilings := map[string]int64{}
+	ceilings := ceilingCharges{}
 	var drops, renews []lease
 	paced := map[string]bool{}
 	for _, c := range charges {
@@ -110,9 +131,14 @@ func (e *Engine) Flush(ctx context.Context) {
 			k.uncached += uncached
 			k.upstream += upstream
 			k.refused += refused
-			if ceil != "" && uncached > 0 {
-				ceilings[ceil] += uncached
+			if ceil != "" {
+				ceilings.add(ceil, uncached, 0)
 			}
+		}
+		if subj.Kind == KindSystem && ceil != "" {
+			// A probe's background download (R-LIM-037, Q-LIM-315): the system's work, whose every exchange and uncached byte counts
+			// in the remote's ceiling of the probe caller's class and in no budget key.
+			ceilings.add(ceil, uncached, upstream)
 		}
 		e.m.bytes(subj.Kind, cached, uncached)
 		if e.o.Usage != nil && (requests|refused|cached|uncached|upstream|bg != 0 || len(events) > 0) {
@@ -162,7 +188,7 @@ func upstreamOf(c *Charge) int64 {
 	return c.upstreamCounted.Swap(0)
 }
 
-func (e *Engine) flushCounters(ctx context.Context, now time.Time, keys map[string]*keyCharge, ceilings map[string]int64,
+func (e *Engine) flushCounters(ctx context.Context, now time.Time, keys map[string]*keyCharge, ceilings ceilingCharges,
 	drops, renews []lease, paced map[string]bool,
 ) {
 	var b cluster.LimitBatch
@@ -195,7 +221,12 @@ func (e *Engine) flushCounters(ctx context.Context, now time.Time, keys map[stri
 		}
 	}
 	for key, n := range ceilings {
-		add(ctrUncachedHour, cluster.LimitBucket(key), hour, hIdx, n)
+		if n.uncached > 0 {
+			add(ctrUncachedHour, cluster.LimitBucket(key), hour, hIdx, n.uncached)
+		}
+		if n.upstream > 0 {
+			add(ctrUpstreamHour, cluster.LimitBucket(key), hour, hIdx, n.upstream)
+		}
 	}
 	// A lease is given up and renewed in both places it may be held (R-LIM-019, R-LIM-024, engine.go dropLease): on the
 	// replica's share here, in Valkey by the batch, with the drops earlier flushes could not send.

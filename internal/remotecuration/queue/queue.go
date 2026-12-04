@@ -29,7 +29,8 @@ type Row struct {
 	RequestID string `json:"request_id"`
 	// StartedBy is the principal who started the row, its bulk or its request; "" for a probe's and a client's row.
 	StartedBy string `json:"started_by"`
-	// Ticket is the charge of a person's download as the run resumes it (limits.Ticket, R-CUR-010); null for system work.
+	// Ticket is the charge of a person's download as the run resumes it (limits.Ticket, R-CUR-010), or a probe's ceiling of its
+	// caller's class (usage-and-limits.md Q-LIM-315); null for other system work.
 	Ticket      json.RawMessage         `json:"ticket"`
 	State       remotecuration.State    `json:"state"`
 	Attempts    int                     `json:"attempts"`
@@ -50,7 +51,7 @@ type Row struct {
 	FinishedAt  *time.Time              `json:"finished_at"`
 }
 
-// Charged reports whether the row carries a person's charge.
+// Charged reports whether the row carries a charge: a person's, or a probe's ceiling.
 func (r Row) Charged() bool { return len(r.Ticket) > 0 && string(r.Ticket) != "null" }
 
 // Probe is what a run starts from when a probe or a plan named it (the column probe): the files, and the metadata entry with the

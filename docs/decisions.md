@@ -1202,7 +1202,8 @@ and that the download limits bound it; the charge was fixed beforehand in R-LIM-
 
 **Decision.**
 - INV-11 and R-REPO-024 are rewritten: a remote fetches ahead only the content of a version a client probed, charged to that client
-  (*revised on 2026-12-04, #102b:* the system's, once step 9a of the client has room, usage-and-limits.md R-LIM-037, Q-LIM-315),
+  (*revised on 2026-12-04, #102b:* the system's, once step 9a of the client has room, counted in the remote's ceiling of the client's
+  class by the owner's answer, usage-and-limits.md R-LIM-037, Q-LIM-315),
   unless `remote.downloadOnProbe` is off, and in mode `mirror` what its passes discover
   ([repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-065, Q-REPO-360).
 - The decision is taken on the probe's request after its answer, in a fixed order: the switch and the repository's state, the patterns
@@ -12659,7 +12660,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-LIM-312](spec/usage-and-limits.md#q-lim-312--the-preset-a-registration-reads-is-derived-never-stored-as-custom) | The preset a registration reads is derived, never stored as custom | Decided by the development agent on 2026-11-26 | (a) The registration stores the preset last applied; it reads `custom` while a kind rule names another profile or carries an override, or a flood figure differs from the preset's | — |
 | [Q-LIM-313](spec/usage-and-limits.md#q-lim-313--the-usage-overviews-place-filter-is-installation-or-bastionname) | The usage overview's place filter is installation or bastion:name | Decided by the development agent on 2026-11-26 | (a) `place=installation` reads every place but a Bastion's, `place=bastion:<name>` that registration's place (its key `bastion:<id>`), absent every place; a name that is no registration answers `404` | — |
 | [Q-LIM-314](spec/usage-and-limits.md#q-lim-314--a-bastions-usage-row-that-does-not-read-is-dropped-and-counted-never-refusing-the-batch) | A Bastion's usage row that does not read is dropped and counted, never refusing the batch | Decided by the development agent on 2026-11-26 | (a) A row whose subject key is no subject of R-LIM-001 a Bastion can name (the system's is not), whose credential is longer than 64 bytes, whose rule is no rule ID, whose repository is no qualified name, or that is older than `bastions.downloads.max_age` is dropped; the number is logged with the registration; a repository that no longer exists is recorded without one | — |
-| [Q-LIM-315](spec/usage-and-limits.md#q-lim-315--a-probes-background-download-is-the-systems-work-the-callers-step-9a-only-decides-whether-it-starts) | A probe's background download is the system's work; the caller's step 9a only decides whether it starts | Decided by the development agent on 2026-12-04 | (a) The system pays; step 9a of the caller is checked and counts nothing | [ADR-207](#adr-207--a-probe-starts-the-download-of-its-version-in-the-background-the-format-contract-is-at-version-7) |
+| [Q-LIM-315](spec/usage-and-limits.md#q-lim-315--a-probes-background-download-is-the-systems-work-the-callers-step-9a-only-decides-whether-it-starts) | A probe's background download is the system's work; the caller's step 9a only decides whether it starts | Decided by the development agent on 2026-12-04; revised the same day by the owner's answer "b" (the download counts in the remote's ceiling of the caller's class) | (a) The system pays; step 9a of the caller is checked and counts nothing | [ADR-207](#adr-207--a-probe-starts-the-download-of-its-version-in-the-background-the-format-contract-is-at-version-7) |
 
 </details>
 
