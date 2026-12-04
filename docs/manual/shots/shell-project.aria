@@ -61,23 +61,20 @@
   - table "Packages":
     - caption: Packages
     - rowgroup:
-      - row "Package Latest Versions Vulnerabilities About the column Vulnerabilities Malware scan About the column Malware scan Updated Downloads Actions":
+      - row "Package Latest Versions Security About the column Security Updated Downloads Actions":
         - columnheader "Package":
           - button "Package"
         - columnheader "Latest"
         - columnheader "Versions"
-        - columnheader "Vulnerabilities About the column Vulnerabilities":
-          - button "Vulnerabilities"
-          - button "About the column Vulnerabilities"
-        - columnheader "Malware scan About the column Malware scan":
-          - text: Malware scan
-          - button "About the column Malware scan"
+        - columnheader "Security About the column Security":
+          - button "Security"
+          - button "About the column Security"
         - columnheader "Updated":
           - button "Updated"
         - columnheader "Downloads"
         - columnheader "Actions"
     - rowgroup:
-      - 'row "Show the versions of @acme/admin-console @acme/admin-console @acme/admin-console, published by the seed of the renders Latest 0.4.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 0.4.0: Install"':
+      - 'row "Show the versions of @acme/admin-console @acme/admin-console @acme/admin-console, published by the seed of the renders Latest 0.4.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 0.4.0: Install"':
         - rowheader "Show the versions of @acme/admin-console @acme/admin-console @acme/admin-console, published by the seed of the renders":
           - button "Show the versions of @acme/admin-console"
           - link "@acme/admin-console":
@@ -85,12 +82,10 @@
           - text: "@acme/admin-console, published by the seed of the renders"
         - cell "Latest 0.4.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -100,7 +95,7 @@
           - 'button "0.4.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/build-helpers @acme/build-helpers @acme/build-helpers, published by the seed of the renders Latest 2.3.0 Versions 4 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Malware. Details Updated <time> Downloads 0 2.3.0: Install"':
+      - 'row "Show the versions of @acme/build-helpers @acme/build-helpers @acme/build-helpers, published by the seed of the renders Latest 2.3.0 Versions 4 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Malware. Details Updated <time> Downloads 0 2.3.0: Install"':
         - rowheader "Show the versions of @acme/build-helpers @acme/build-helpers @acme/build-helpers, published by the seed of the renders":
           - button "Show the versions of @acme/build-helpers"
           - link "@acme/build-helpers":
@@ -108,12 +103,10 @@
           - text: "@acme/build-helpers, published by the seed of the renders"
         - cell "Latest 2.3.0"
         - cell "Versions 4"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Malware. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Malware. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Malware. Details"': Malware
         - cell "Updated <time>":
           - text: Updated
@@ -123,7 +116,7 @@
           - 'button "2.3.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/eslint-config @acme/eslint-config Deprecated @acme/eslint-config, published by the seed of the renders Latest 3.2.1 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 3.2.1: Install"':
+      - 'row "Show the versions of @acme/eslint-config @acme/eslint-config Deprecated @acme/eslint-config, published by the seed of the renders Latest 3.2.1 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 3.2.1: Install"':
         - rowheader "Show the versions of @acme/eslint-config @acme/eslint-config Deprecated @acme/eslint-config, published by the seed of the renders":
           - button "Show the versions of @acme/eslint-config"
           - link "@acme/eslint-config":
@@ -131,12 +124,10 @@
           - text: Deprecated @acme/eslint-config, published by the seed of the renders
         - cell "Latest 3.2.1"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -146,7 +137,7 @@
           - 'button "3.2.1: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/icons @acme/icons @acme/icons, published by the seed of the renders Latest 2.0.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 2.0.0: Install"':
+      - 'row "Show the versions of @acme/icons @acme/icons @acme/icons, published by the seed of the renders Latest 2.0.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 2.0.0: Install"':
         - rowheader "Show the versions of @acme/icons @acme/icons @acme/icons, published by the seed of the renders":
           - button "Show the versions of @acme/icons"
           - link "@acme/icons":
@@ -154,12 +145,10 @@
           - text: "@acme/icons, published by the seed of the renders"
         - cell "Latest 2.0.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -169,7 +158,7 @@
           - 'button "2.0.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/portal-shell @acme/portal-shell The shell of the customer portal: the top bar, the navigation, the theme and the routes every page of the portal sits in. Latest 2.3.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 2.3.0: Install"':
+      - 'row "Show the versions of @acme/portal-shell @acme/portal-shell The shell of the customer portal: the top bar, the navigation, the theme and the routes every page of the portal sits in. Latest 2.3.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 2.3.0: Install"':
         - 'rowheader "Show the versions of @acme/portal-shell @acme/portal-shell The shell of the customer portal: the top bar, the navigation, the theme and the routes every page of the portal sits in."':
           - button "Show the versions of @acme/portal-shell"
           - link "@acme/portal-shell":
@@ -177,12 +166,10 @@
           - text: "The shell of the customer portal: the top bar, the navigation, the theme and the routes every page of the portal sits in."
         - cell "Latest 2.3.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -192,7 +179,7 @@
           - 'button "2.3.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/ui-kit @acme/ui-kit @acme/ui-kit, published by the seed of the renders Latest 1.1.0 Versions 2 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.1.0: Install"':
+      - 'row "Show the versions of @acme/ui-kit @acme/ui-kit @acme/ui-kit, published by the seed of the renders Latest 1.1.0 Versions 2 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.1.0: Install"':
         - rowheader "Show the versions of @acme/ui-kit @acme/ui-kit @acme/ui-kit, published by the seed of the renders":
           - button "Show the versions of @acme/ui-kit"
           - link "@acme/ui-kit":
@@ -200,12 +187,10 @@
           - text: "@acme/ui-kit, published by the seed of the renders"
         - cell "Latest 1.1.0"
         - cell "Versions 2"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -215,7 +200,7 @@
           - 'button "1.1.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-01 @acme/widget-01 @acme/widget-01, published by the seed of the renders Latest 1.0.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.0.0: Install"':
+      - 'row "Show the versions of @acme/widget-01 @acme/widget-01 @acme/widget-01, published by the seed of the renders Latest 1.0.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.0.0: Install"':
         - rowheader "Show the versions of @acme/widget-01 @acme/widget-01 @acme/widget-01, published by the seed of the renders":
           - button "Show the versions of @acme/widget-01"
           - link "@acme/widget-01":
@@ -223,12 +208,10 @@
           - text: "@acme/widget-01, published by the seed of the renders"
         - cell "Latest 1.0.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -238,7 +221,7 @@
           - 'button "1.0.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-02 @acme/widget-02 @acme/widget-02, published by the seed of the renders Latest 1.1.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.1.0: Install"':
+      - 'row "Show the versions of @acme/widget-02 @acme/widget-02 @acme/widget-02, published by the seed of the renders Latest 1.1.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.1.0: Install"':
         - rowheader "Show the versions of @acme/widget-02 @acme/widget-02 @acme/widget-02, published by the seed of the renders":
           - button "Show the versions of @acme/widget-02"
           - link "@acme/widget-02":
@@ -246,12 +229,10 @@
           - text: "@acme/widget-02, published by the seed of the renders"
         - cell "Latest 1.1.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -261,7 +242,7 @@
           - 'button "1.1.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-03 @acme/widget-03 @acme/widget-03, published by the seed of the renders Latest 1.2.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.2.0: Install"':
+      - 'row "Show the versions of @acme/widget-03 @acme/widget-03 @acme/widget-03, published by the seed of the renders Latest 1.2.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.2.0: Install"':
         - rowheader "Show the versions of @acme/widget-03 @acme/widget-03 @acme/widget-03, published by the seed of the renders":
           - button "Show the versions of @acme/widget-03"
           - link "@acme/widget-03":
@@ -269,12 +250,10 @@
           - text: "@acme/widget-03, published by the seed of the renders"
         - cell "Latest 1.2.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -284,7 +263,7 @@
           - 'button "1.2.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-04 @acme/widget-04 @acme/widget-04, published by the seed of the renders Latest 1.3.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.3.0: Install"':
+      - 'row "Show the versions of @acme/widget-04 @acme/widget-04 @acme/widget-04, published by the seed of the renders Latest 1.3.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.3.0: Install"':
         - rowheader "Show the versions of @acme/widget-04 @acme/widget-04 @acme/widget-04, published by the seed of the renders":
           - button "Show the versions of @acme/widget-04"
           - link "@acme/widget-04":
@@ -292,12 +271,10 @@
           - text: "@acme/widget-04, published by the seed of the renders"
         - cell "Latest 1.3.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -307,7 +284,7 @@
           - 'button "1.3.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-05 @acme/widget-05 @acme/widget-05, published by the seed of the renders Latest 1.0.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.0.0: Install"':
+      - 'row "Show the versions of @acme/widget-05 @acme/widget-05 @acme/widget-05, published by the seed of the renders Latest 1.0.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.0.0: Install"':
         - rowheader "Show the versions of @acme/widget-05 @acme/widget-05 @acme/widget-05, published by the seed of the renders":
           - button "Show the versions of @acme/widget-05"
           - link "@acme/widget-05":
@@ -315,12 +292,10 @@
           - text: "@acme/widget-05, published by the seed of the renders"
         - cell "Latest 1.0.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -330,7 +305,7 @@
           - 'button "1.0.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-06 @acme/widget-06 @acme/widget-06, published by the seed of the renders Latest 1.1.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.1.0: Install"':
+      - 'row "Show the versions of @acme/widget-06 @acme/widget-06 @acme/widget-06, published by the seed of the renders Latest 1.1.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.1.0: Install"':
         - rowheader "Show the versions of @acme/widget-06 @acme/widget-06 @acme/widget-06, published by the seed of the renders":
           - button "Show the versions of @acme/widget-06"
           - link "@acme/widget-06":
@@ -338,12 +313,10 @@
           - text: "@acme/widget-06, published by the seed of the renders"
         - cell "Latest 1.1.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -353,7 +326,7 @@
           - 'button "1.1.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-07 @acme/widget-07 @acme/widget-07, published by the seed of the renders Latest 1.2.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.2.0: Install"':
+      - 'row "Show the versions of @acme/widget-07 @acme/widget-07 @acme/widget-07, published by the seed of the renders Latest 1.2.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.2.0: Install"':
         - rowheader "Show the versions of @acme/widget-07 @acme/widget-07 @acme/widget-07, published by the seed of the renders":
           - button "Show the versions of @acme/widget-07"
           - link "@acme/widget-07":
@@ -361,12 +334,10 @@
           - text: "@acme/widget-07, published by the seed of the renders"
         - cell "Latest 1.2.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -376,7 +347,7 @@
           - 'button "1.2.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-08 @acme/widget-08 @acme/widget-08, published by the seed of the renders Latest 1.3.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.3.0: Install"':
+      - 'row "Show the versions of @acme/widget-08 @acme/widget-08 @acme/widget-08, published by the seed of the renders Latest 1.3.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.3.0: Install"':
         - rowheader "Show the versions of @acme/widget-08 @acme/widget-08 @acme/widget-08, published by the seed of the renders":
           - button "Show the versions of @acme/widget-08"
           - link "@acme/widget-08":
@@ -384,12 +355,10 @@
           - text: "@acme/widget-08, published by the seed of the renders"
         - cell "Latest 1.3.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -399,7 +368,7 @@
           - 'button "1.3.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-09 @acme/widget-09 @acme/widget-09, published by the seed of the renders Latest 1.0.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.0.0: Install"':
+      - 'row "Show the versions of @acme/widget-09 @acme/widget-09 @acme/widget-09, published by the seed of the renders Latest 1.0.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.0.0: Install"':
         - rowheader "Show the versions of @acme/widget-09 @acme/widget-09 @acme/widget-09, published by the seed of the renders":
           - button "Show the versions of @acme/widget-09"
           - link "@acme/widget-09":
@@ -407,12 +376,10 @@
           - text: "@acme/widget-09, published by the seed of the renders"
         - cell "Latest 1.0.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -422,7 +389,7 @@
           - 'button "1.0.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-10 @acme/widget-10 @acme/widget-10, published by the seed of the renders Latest 1.1.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.1.0: Install"':
+      - 'row "Show the versions of @acme/widget-10 @acme/widget-10 @acme/widget-10, published by the seed of the renders Latest 1.1.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.1.0: Install"':
         - rowheader "Show the versions of @acme/widget-10 @acme/widget-10 @acme/widget-10, published by the seed of the renders":
           - button "Show the versions of @acme/widget-10"
           - link "@acme/widget-10":
@@ -430,12 +397,10 @@
           - text: "@acme/widget-10, published by the seed of the renders"
         - cell "Latest 1.1.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -445,7 +410,7 @@
           - 'button "1.1.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-11 @acme/widget-11 @acme/widget-11, published by the seed of the renders Latest 1.2.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.2.0: Install"':
+      - 'row "Show the versions of @acme/widget-11 @acme/widget-11 @acme/widget-11, published by the seed of the renders Latest 1.2.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.2.0: Install"':
         - rowheader "Show the versions of @acme/widget-11 @acme/widget-11 @acme/widget-11, published by the seed of the renders":
           - button "Show the versions of @acme/widget-11"
           - link "@acme/widget-11":
@@ -453,12 +418,10 @@
           - text: "@acme/widget-11, published by the seed of the renders"
         - cell "Latest 1.2.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -468,7 +431,7 @@
           - 'button "1.2.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-12 @acme/widget-12 @acme/widget-12, published by the seed of the renders Latest 1.3.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.3.0: Install"':
+      - 'row "Show the versions of @acme/widget-12 @acme/widget-12 @acme/widget-12, published by the seed of the renders Latest 1.3.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.3.0: Install"':
         - rowheader "Show the versions of @acme/widget-12 @acme/widget-12 @acme/widget-12, published by the seed of the renders":
           - button "Show the versions of @acme/widget-12"
           - link "@acme/widget-12":
@@ -476,12 +439,10 @@
           - text: "@acme/widget-12, published by the seed of the renders"
         - cell "Latest 1.3.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -491,7 +452,7 @@
           - 'button "1.3.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-13 @acme/widget-13 @acme/widget-13, published by the seed of the renders Latest 1.0.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.0.0: Install"':
+      - 'row "Show the versions of @acme/widget-13 @acme/widget-13 @acme/widget-13, published by the seed of the renders Latest 1.0.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.0.0: Install"':
         - rowheader "Show the versions of @acme/widget-13 @acme/widget-13 @acme/widget-13, published by the seed of the renders":
           - button "Show the versions of @acme/widget-13"
           - link "@acme/widget-13":
@@ -499,12 +460,10 @@
           - text: "@acme/widget-13, published by the seed of the renders"
         - cell "Latest 1.0.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -514,7 +473,7 @@
           - 'button "1.0.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-14 @acme/widget-14 @acme/widget-14, published by the seed of the renders Latest 1.1.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.1.0: Install"':
+      - 'row "Show the versions of @acme/widget-14 @acme/widget-14 @acme/widget-14, published by the seed of the renders Latest 1.1.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.1.0: Install"':
         - rowheader "Show the versions of @acme/widget-14 @acme/widget-14 @acme/widget-14, published by the seed of the renders":
           - button "Show the versions of @acme/widget-14"
           - link "@acme/widget-14":
@@ -522,12 +481,10 @@
           - text: "@acme/widget-14, published by the seed of the renders"
         - cell "Latest 1.1.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -537,7 +494,7 @@
           - 'button "1.1.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-15 @acme/widget-15 @acme/widget-15, published by the seed of the renders Latest 1.2.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.2.0: Install"':
+      - 'row "Show the versions of @acme/widget-15 @acme/widget-15 @acme/widget-15, published by the seed of the renders Latest 1.2.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.2.0: Install"':
         - rowheader "Show the versions of @acme/widget-15 @acme/widget-15 @acme/widget-15, published by the seed of the renders":
           - button "Show the versions of @acme/widget-15"
           - link "@acme/widget-15":
@@ -545,12 +502,10 @@
           - text: "@acme/widget-15, published by the seed of the renders"
         - cell "Latest 1.2.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -560,7 +515,7 @@
           - 'button "1.2.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-16 @acme/widget-16 @acme/widget-16, published by the seed of the renders Latest 1.3.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.3.0: Install"':
+      - 'row "Show the versions of @acme/widget-16 @acme/widget-16 @acme/widget-16, published by the seed of the renders Latest 1.3.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.3.0: Install"':
         - rowheader "Show the versions of @acme/widget-16 @acme/widget-16 @acme/widget-16, published by the seed of the renders":
           - button "Show the versions of @acme/widget-16"
           - link "@acme/widget-16":
@@ -568,12 +523,10 @@
           - text: "@acme/widget-16, published by the seed of the renders"
         - cell "Latest 1.3.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -583,7 +536,7 @@
           - 'button "1.3.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-17 @acme/widget-17 @acme/widget-17, published by the seed of the renders Latest 1.0.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.0.0: Install"':
+      - 'row "Show the versions of @acme/widget-17 @acme/widget-17 @acme/widget-17, published by the seed of the renders Latest 1.0.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.0.0: Install"':
         - rowheader "Show the versions of @acme/widget-17 @acme/widget-17 @acme/widget-17, published by the seed of the renders":
           - button "Show the versions of @acme/widget-17"
           - link "@acme/widget-17":
@@ -591,12 +544,10 @@
           - text: "@acme/widget-17, published by the seed of the renders"
         - cell "Latest 1.0.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -606,7 +557,7 @@
           - 'button "1.0.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-18 @acme/widget-18 @acme/widget-18, published by the seed of the renders Latest 1.1.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.1.0: Install"':
+      - 'row "Show the versions of @acme/widget-18 @acme/widget-18 @acme/widget-18, published by the seed of the renders Latest 1.1.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.1.0: Install"':
         - rowheader "Show the versions of @acme/widget-18 @acme/widget-18 @acme/widget-18, published by the seed of the renders":
           - button "Show the versions of @acme/widget-18"
           - link "@acme/widget-18":
@@ -614,12 +565,10 @@
           - text: "@acme/widget-18, published by the seed of the renders"
         - cell "Latest 1.1.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -629,7 +578,7 @@
           - 'button "1.1.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-19 @acme/widget-19 @acme/widget-19, published by the seed of the renders Latest 1.2.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.2.0: Install"':
+      - 'row "Show the versions of @acme/widget-19 @acme/widget-19 @acme/widget-19, published by the seed of the renders Latest 1.2.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.2.0: Install"':
         - rowheader "Show the versions of @acme/widget-19 @acme/widget-19 @acme/widget-19, published by the seed of the renders":
           - button "Show the versions of @acme/widget-19"
           - link "@acme/widget-19":
@@ -637,12 +586,10 @@
           - text: "@acme/widget-19, published by the seed of the renders"
         - cell "Latest 1.2.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -652,7 +599,7 @@
           - 'button "1.2.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-20 @acme/widget-20 @acme/widget-20, published by the seed of the renders Latest 1.3.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.3.0: Install"':
+      - 'row "Show the versions of @acme/widget-20 @acme/widget-20 @acme/widget-20, published by the seed of the renders Latest 1.3.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.3.0: Install"':
         - rowheader "Show the versions of @acme/widget-20 @acme/widget-20 @acme/widget-20, published by the seed of the renders":
           - button "Show the versions of @acme/widget-20"
           - link "@acme/widget-20":
@@ -660,12 +607,10 @@
           - text: "@acme/widget-20, published by the seed of the renders"
         - cell "Latest 1.3.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -675,7 +620,7 @@
           - 'button "1.3.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-21 @acme/widget-21 @acme/widget-21, published by the seed of the renders Latest 1.0.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.0.0: Install"':
+      - 'row "Show the versions of @acme/widget-21 @acme/widget-21 @acme/widget-21, published by the seed of the renders Latest 1.0.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.0.0: Install"':
         - rowheader "Show the versions of @acme/widget-21 @acme/widget-21 @acme/widget-21, published by the seed of the renders":
           - button "Show the versions of @acme/widget-21"
           - link "@acme/widget-21":
@@ -683,12 +628,10 @@
           - text: "@acme/widget-21, published by the seed of the renders"
         - cell "Latest 1.0.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -698,7 +641,7 @@
           - 'button "1.0.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-22 @acme/widget-22 @acme/widget-22, published by the seed of the renders Latest 1.1.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.1.0: Install"':
+      - 'row "Show the versions of @acme/widget-22 @acme/widget-22 @acme/widget-22, published by the seed of the renders Latest 1.1.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.1.0: Install"':
         - rowheader "Show the versions of @acme/widget-22 @acme/widget-22 @acme/widget-22, published by the seed of the renders":
           - button "Show the versions of @acme/widget-22"
           - link "@acme/widget-22":
@@ -706,12 +649,10 @@
           - text: "@acme/widget-22, published by the seed of the renders"
         - cell "Latest 1.1.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -721,7 +662,7 @@
           - 'button "1.1.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-23 @acme/widget-23 @acme/widget-23, published by the seed of the renders Latest 1.2.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.2.0: Install"':
+      - 'row "Show the versions of @acme/widget-23 @acme/widget-23 @acme/widget-23, published by the seed of the renders Latest 1.2.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.2.0: Install"':
         - rowheader "Show the versions of @acme/widget-23 @acme/widget-23 @acme/widget-23, published by the seed of the renders":
           - button "Show the versions of @acme/widget-23"
           - link "@acme/widget-23":
@@ -729,12 +670,10 @@
           - text: "@acme/widget-23, published by the seed of the renders"
         - cell "Latest 1.2.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -744,7 +683,7 @@
           - 'button "1.2.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-24 @acme/widget-24 @acme/widget-24, published by the seed of the renders Latest 1.3.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.3.0: Install"':
+      - 'row "Show the versions of @acme/widget-24 @acme/widget-24 @acme/widget-24, published by the seed of the renders Latest 1.3.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.3.0: Install"':
         - rowheader "Show the versions of @acme/widget-24 @acme/widget-24 @acme/widget-24, published by the seed of the renders":
           - button "Show the versions of @acme/widget-24"
           - link "@acme/widget-24":
@@ -752,12 +691,10 @@
           - text: "@acme/widget-24, published by the seed of the renders"
         - cell "Latest 1.3.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -767,7 +704,7 @@
           - 'button "1.3.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-25 @acme/widget-25 @acme/widget-25, published by the seed of the renders Latest 1.0.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.0.0: Install"':
+      - 'row "Show the versions of @acme/widget-25 @acme/widget-25 @acme/widget-25, published by the seed of the renders Latest 1.0.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.0.0: Install"':
         - rowheader "Show the versions of @acme/widget-25 @acme/widget-25 @acme/widget-25, published by the seed of the renders":
           - button "Show the versions of @acme/widget-25"
           - link "@acme/widget-25":
@@ -775,12 +712,10 @@
           - text: "@acme/widget-25, published by the seed of the renders"
         - cell "Latest 1.0.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -790,7 +725,7 @@
           - 'button "1.0.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-26 @acme/widget-26 @acme/widget-26, published by the seed of the renders Latest 1.1.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.1.0: Install"':
+      - 'row "Show the versions of @acme/widget-26 @acme/widget-26 @acme/widget-26, published by the seed of the renders Latest 1.1.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.1.0: Install"':
         - rowheader "Show the versions of @acme/widget-26 @acme/widget-26 @acme/widget-26, published by the seed of the renders":
           - button "Show the versions of @acme/widget-26"
           - link "@acme/widget-26":
@@ -798,12 +733,10 @@
           - text: "@acme/widget-26, published by the seed of the renders"
         - cell "Latest 1.1.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -813,7 +746,7 @@
           - 'button "1.1.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-27 @acme/widget-27 @acme/widget-27, published by the seed of the renders Latest 1.2.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.2.0: Install"':
+      - 'row "Show the versions of @acme/widget-27 @acme/widget-27 @acme/widget-27, published by the seed of the renders Latest 1.2.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.2.0: Install"':
         - rowheader "Show the versions of @acme/widget-27 @acme/widget-27 @acme/widget-27, published by the seed of the renders":
           - button "Show the versions of @acme/widget-27"
           - link "@acme/widget-27":
@@ -821,12 +754,10 @@
           - text: "@acme/widget-27, published by the seed of the renders"
         - cell "Latest 1.2.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -836,7 +767,7 @@
           - 'button "1.2.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-28 @acme/widget-28 @acme/widget-28, published by the seed of the renders Latest 1.3.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.3.0: Install"':
+      - 'row "Show the versions of @acme/widget-28 @acme/widget-28 @acme/widget-28, published by the seed of the renders Latest 1.3.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.3.0: Install"':
         - rowheader "Show the versions of @acme/widget-28 @acme/widget-28 @acme/widget-28, published by the seed of the renders":
           - button "Show the versions of @acme/widget-28"
           - link "@acme/widget-28":
@@ -844,12 +775,10 @@
           - text: "@acme/widget-28, published by the seed of the renders"
         - cell "Latest 1.3.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -859,7 +788,7 @@
           - 'button "1.3.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-29 @acme/widget-29 @acme/widget-29, published by the seed of the renders Latest 1.0.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.0.0: Install"':
+      - 'row "Show the versions of @acme/widget-29 @acme/widget-29 @acme/widget-29, published by the seed of the renders Latest 1.0.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.0.0: Install"':
         - rowheader "Show the versions of @acme/widget-29 @acme/widget-29 @acme/widget-29, published by the seed of the renders":
           - button "Show the versions of @acme/widget-29"
           - link "@acme/widget-29":
@@ -867,12 +796,10 @@
           - text: "@acme/widget-29, published by the seed of the renders"
         - cell "Latest 1.0.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -882,7 +809,7 @@
           - 'button "1.0.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-30 @acme/widget-30 @acme/widget-30, published by the seed of the renders Latest 1.1.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.1.0: Install"':
+      - 'row "Show the versions of @acme/widget-30 @acme/widget-30 @acme/widget-30, published by the seed of the renders Latest 1.1.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.1.0: Install"':
         - rowheader "Show the versions of @acme/widget-30 @acme/widget-30 @acme/widget-30, published by the seed of the renders":
           - button "Show the versions of @acme/widget-30"
           - link "@acme/widget-30":
@@ -890,12 +817,10 @@
           - text: "@acme/widget-30, published by the seed of the renders"
         - cell "Latest 1.1.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -905,7 +830,7 @@
           - 'button "1.1.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-31 @acme/widget-31 @acme/widget-31, published by the seed of the renders Latest 1.2.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.2.0: Install"':
+      - 'row "Show the versions of @acme/widget-31 @acme/widget-31 @acme/widget-31, published by the seed of the renders Latest 1.2.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.2.0: Install"':
         - rowheader "Show the versions of @acme/widget-31 @acme/widget-31 @acme/widget-31, published by the seed of the renders":
           - button "Show the versions of @acme/widget-31"
           - link "@acme/widget-31":
@@ -913,12 +838,10 @@
           - text: "@acme/widget-31, published by the seed of the renders"
         - cell "Latest 1.2.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -928,7 +851,7 @@
           - 'button "1.2.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-32 @acme/widget-32 @acme/widget-32, published by the seed of the renders Latest 1.3.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.3.0: Install"':
+      - 'row "Show the versions of @acme/widget-32 @acme/widget-32 @acme/widget-32, published by the seed of the renders Latest 1.3.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.3.0: Install"':
         - rowheader "Show the versions of @acme/widget-32 @acme/widget-32 @acme/widget-32, published by the seed of the renders":
           - button "Show the versions of @acme/widget-32"
           - link "@acme/widget-32":
@@ -936,12 +859,10 @@
           - text: "@acme/widget-32, published by the seed of the renders"
         - cell "Latest 1.3.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -951,7 +872,7 @@
           - 'button "1.3.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-33 @acme/widget-33 @acme/widget-33, published by the seed of the renders Latest 1.0.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.0.0: Install"':
+      - 'row "Show the versions of @acme/widget-33 @acme/widget-33 @acme/widget-33, published by the seed of the renders Latest 1.0.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.0.0: Install"':
         - rowheader "Show the versions of @acme/widget-33 @acme/widget-33 @acme/widget-33, published by the seed of the renders":
           - button "Show the versions of @acme/widget-33"
           - link "@acme/widget-33":
@@ -959,12 +880,10 @@
           - text: "@acme/widget-33, published by the seed of the renders"
         - cell "Latest 1.0.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -974,7 +893,7 @@
           - 'button "1.0.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-34 @acme/widget-34 @acme/widget-34, published by the seed of the renders Latest 1.1.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.1.0: Install"':
+      - 'row "Show the versions of @acme/widget-34 @acme/widget-34 @acme/widget-34, published by the seed of the renders Latest 1.1.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.1.0: Install"':
         - rowheader "Show the versions of @acme/widget-34 @acme/widget-34 @acme/widget-34, published by the seed of the renders":
           - button "Show the versions of @acme/widget-34"
           - link "@acme/widget-34":
@@ -982,12 +901,10 @@
           - text: "@acme/widget-34, published by the seed of the renders"
         - cell "Latest 1.1.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -997,7 +914,7 @@
           - 'button "1.1.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-35 @acme/widget-35 @acme/widget-35, published by the seed of the renders Latest 1.2.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.2.0: Install"':
+      - 'row "Show the versions of @acme/widget-35 @acme/widget-35 @acme/widget-35, published by the seed of the renders Latest 1.2.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.2.0: Install"':
         - rowheader "Show the versions of @acme/widget-35 @acme/widget-35 @acme/widget-35, published by the seed of the renders":
           - button "Show the versions of @acme/widget-35"
           - link "@acme/widget-35":
@@ -1005,12 +922,10 @@
           - text: "@acme/widget-35, published by the seed of the renders"
         - cell "Latest 1.2.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -1020,7 +935,7 @@
           - 'button "1.2.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-36 @acme/widget-36 @acme/widget-36, published by the seed of the renders Latest 1.3.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.3.0: Install"':
+      - 'row "Show the versions of @acme/widget-36 @acme/widget-36 @acme/widget-36, published by the seed of the renders Latest 1.3.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.3.0: Install"':
         - rowheader "Show the versions of @acme/widget-36 @acme/widget-36 @acme/widget-36, published by the seed of the renders":
           - button "Show the versions of @acme/widget-36"
           - link "@acme/widget-36":
@@ -1028,12 +943,10 @@
           - text: "@acme/widget-36, published by the seed of the renders"
         - cell "Latest 1.3.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -1043,7 +956,7 @@
           - 'button "1.3.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-37 @acme/widget-37 @acme/widget-37, published by the seed of the renders Latest 1.0.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.0.0: Install"':
+      - 'row "Show the versions of @acme/widget-37 @acme/widget-37 @acme/widget-37, published by the seed of the renders Latest 1.0.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.0.0: Install"':
         - rowheader "Show the versions of @acme/widget-37 @acme/widget-37 @acme/widget-37, published by the seed of the renders":
           - button "Show the versions of @acme/widget-37"
           - link "@acme/widget-37":
@@ -1051,12 +964,10 @@
           - text: "@acme/widget-37, published by the seed of the renders"
         - cell "Latest 1.0.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -1066,7 +977,7 @@
           - 'button "1.0.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-38 @acme/widget-38 @acme/widget-38, published by the seed of the renders Latest 1.1.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.1.0: Install"':
+      - 'row "Show the versions of @acme/widget-38 @acme/widget-38 @acme/widget-38, published by the seed of the renders Latest 1.1.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.1.0: Install"':
         - rowheader "Show the versions of @acme/widget-38 @acme/widget-38 @acme/widget-38, published by the seed of the renders":
           - button "Show the versions of @acme/widget-38"
           - link "@acme/widget-38":
@@ -1074,12 +985,10 @@
           - text: "@acme/widget-38, published by the seed of the renders"
         - cell "Latest 1.1.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -1089,7 +998,7 @@
           - 'button "1.1.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-39 @acme/widget-39 @acme/widget-39, published by the seed of the renders Latest 1.2.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.2.0: Install"':
+      - 'row "Show the versions of @acme/widget-39 @acme/widget-39 @acme/widget-39, published by the seed of the renders Latest 1.2.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.2.0: Install"':
         - rowheader "Show the versions of @acme/widget-39 @acme/widget-39 @acme/widget-39, published by the seed of the renders":
           - button "Show the versions of @acme/widget-39"
           - link "@acme/widget-39":
@@ -1097,12 +1006,10 @@
           - text: "@acme/widget-39, published by the seed of the renders"
         - cell "Latest 1.2.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -1112,7 +1019,7 @@
           - 'button "1.2.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-40 @acme/widget-40 @acme/widget-40, published by the seed of the renders Latest 1.3.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.3.0: Install"':
+      - 'row "Show the versions of @acme/widget-40 @acme/widget-40 @acme/widget-40, published by the seed of the renders Latest 1.3.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.3.0: Install"':
         - rowheader "Show the versions of @acme/widget-40 @acme/widget-40 @acme/widget-40, published by the seed of the renders":
           - button "Show the versions of @acme/widget-40"
           - link "@acme/widget-40":
@@ -1120,12 +1027,10 @@
           - text: "@acme/widget-40, published by the seed of the renders"
         - cell "Latest 1.3.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -1135,7 +1040,7 @@
           - 'button "1.3.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-41 @acme/widget-41 @acme/widget-41, published by the seed of the renders Latest 1.0.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.0.0: Install"':
+      - 'row "Show the versions of @acme/widget-41 @acme/widget-41 @acme/widget-41, published by the seed of the renders Latest 1.0.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.0.0: Install"':
         - rowheader "Show the versions of @acme/widget-41 @acme/widget-41 @acme/widget-41, published by the seed of the renders":
           - button "Show the versions of @acme/widget-41"
           - link "@acme/widget-41":
@@ -1143,12 +1048,10 @@
           - text: "@acme/widget-41, published by the seed of the renders"
         - cell "Latest 1.0.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -1158,7 +1061,7 @@
           - 'button "1.0.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-42 @acme/widget-42 @acme/widget-42, published by the seed of the renders Latest 1.1.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.1.0: Install"':
+      - 'row "Show the versions of @acme/widget-42 @acme/widget-42 @acme/widget-42, published by the seed of the renders Latest 1.1.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.1.0: Install"':
         - rowheader "Show the versions of @acme/widget-42 @acme/widget-42 @acme/widget-42, published by the seed of the renders":
           - button "Show the versions of @acme/widget-42"
           - link "@acme/widget-42":
@@ -1166,12 +1069,10 @@
           - text: "@acme/widget-42, published by the seed of the renders"
         - cell "Latest 1.1.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -1181,7 +1082,7 @@
           - 'button "1.1.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-43 @acme/widget-43 @acme/widget-43, published by the seed of the renders Latest 1.2.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.2.0: Install"':
+      - 'row "Show the versions of @acme/widget-43 @acme/widget-43 @acme/widget-43, published by the seed of the renders Latest 1.2.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.2.0: Install"':
         - rowheader "Show the versions of @acme/widget-43 @acme/widget-43 @acme/widget-43, published by the seed of the renders":
           - button "Show the versions of @acme/widget-43"
           - link "@acme/widget-43":
@@ -1189,12 +1090,10 @@
           - text: "@acme/widget-43, published by the seed of the renders"
         - cell "Latest 1.2.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
@@ -1204,7 +1103,7 @@
           - 'button "1.2.0: Install"'
       - row:
         - cell
-      - 'row "Show the versions of @acme/widget-44 @acme/widget-44 @acme/widget-44, published by the seed of the renders Latest 1.3.0 Versions 1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> Downloads 0 1.3.0: Install"':
+      - 'row "Show the versions of @acme/widget-44 @acme/widget-44 @acme/widget-44, published by the seed of the renders Latest 1.3.0 Versions 1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> Downloads 0 1.3.0: Install"':
         - rowheader "Show the versions of @acme/widget-44 @acme/widget-44 @acme/widget-44, published by the seed of the renders":
           - button "Show the versions of @acme/widget-44"
           - link "@acme/widget-44":
@@ -1212,12 +1111,10 @@
           - text: "@acme/widget-44, published by the seed of the renders"
         - cell "Latest 1.3.0"
         - cell "Versions 1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated

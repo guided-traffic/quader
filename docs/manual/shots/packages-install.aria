@@ -56,25 +56,22 @@
   - table "Packages":
     - caption: Packages
     - rowgroup:
-      - row "Package Format Latest About the column Latest Vulnerabilities About the column Vulnerabilities Malware scan About the column Malware scan Updated About the column Updated Actions":
+      - row "Package Format Latest About the column Latest Security About the column Security Updated About the column Updated Actions":
         - columnheader "Package":
           - button "Package"
         - columnheader "Format"
         - columnheader "Latest About the column Latest":
           - text: Latest
           - button "About the column Latest"
-        - columnheader "Vulnerabilities About the column Vulnerabilities":
-          - button "Vulnerabilities"
-          - button "About the column Vulnerabilities"
-        - columnheader "Malware scan About the column Malware scan":
-          - text: Malware scan
-          - button "About the column Malware scan"
+        - columnheader "Security About the column Security":
+          - button "Security"
+          - button "About the column Security"
         - columnheader "Updated About the column Updated":
           - button "Updated"
           - button "About the column Updated"
         - columnheader "Actions"
     - rowgroup:
-      - 'row "The packages of the scope @acme @acme/admin-console @acme/admin-console, published by the seed of the renders npm Latest 0.4.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 0.4.0: Install"':
+      - 'row "The packages of the scope @acme @acme/admin-console @acme/admin-console, published by the seed of the renders npm Latest 0.4.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 0.4.0: Install"':
         - rowheader "The packages of the scope @acme @acme/admin-console @acme/admin-console, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -85,19 +82,17 @@
           - text: "@acme/admin-console, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 0.4.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "0.4.0: Install"':
           - 'button "0.4.0: Install" [expanded]'
-      - 'row "The packages of the scope @acme @acme/build-helpers @acme/build-helpers, published by the seed of the renders npm Latest 2.3.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Malware. Details Updated <time> 2.3.0: Install"':
+      - 'row "The packages of the scope @acme @acme/build-helpers @acme/build-helpers, published by the seed of the renders npm Latest 2.3.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Malware. Details Updated <time> 2.3.0: Install"':
         - rowheader "The packages of the scope @acme @acme/build-helpers @acme/build-helpers, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -108,19 +103,17 @@
           - text: "@acme/build-helpers, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 2.3.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Malware. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Malware. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Malware. Details"': Malware
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "2.3.0: Install"':
           - 'button "2.3.0: Install"'
-      - 'row "The packages of the scope @acme @acme/eslint-config Deprecated @acme/eslint-config, published by the seed of the renders npm Latest 3.2.1 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 3.2.1: Install"':
+      - 'row "The packages of the scope @acme @acme/eslint-config Deprecated @acme/eslint-config, published by the seed of the renders npm Latest 3.2.1 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 3.2.1: Install"':
         - rowheader "The packages of the scope @acme @acme/eslint-config Deprecated @acme/eslint-config, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -131,19 +124,17 @@
           - text: Deprecated @acme/eslint-config, published by the seed of the renders
         - cell "npm"
         - cell "Latest 3.2.1"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "3.2.1: Install"':
           - 'button "3.2.1: Install"'
-      - 'row "The packages of the scope @acme @acme/icons @acme/icons, published by the seed of the renders npm Latest 2.0.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 2.0.0: Install"':
+      - 'row "The packages of the scope @acme @acme/icons @acme/icons, published by the seed of the renders npm Latest 2.0.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 2.0.0: Install"':
         - rowheader "The packages of the scope @acme @acme/icons @acme/icons, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -154,19 +145,17 @@
           - text: "@acme/icons, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 2.0.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "2.0.0: Install"':
           - 'button "2.0.0: Install"'
-      - 'row "The packages of the scope @acme @acme/portal @acme/portal, published by the seed of the renders npm Latest 5.0.0-rc.3 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 5.0.0-rc.3: Install"':
+      - 'row "The packages of the scope @acme @acme/portal @acme/portal, published by the seed of the renders npm Latest 5.0.0-rc.3 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 5.0.0-rc.3: Install"':
         - rowheader "The packages of the scope @acme @acme/portal @acme/portal, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -177,19 +166,17 @@
           - text: "@acme/portal, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 5.0.0-rc.3"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "5.0.0-rc.3: Install"':
           - 'button "5.0.0-rc.3: Install"'
-      - 'row "The packages of the scope @acme @acme/portal-shell The shell of the customer portal: the top bar, the navigation, the theme and the routes every page of the portal sits in. Tags npm Latest 2.3.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 2.3.0: Install"':
+      - 'row "The packages of the scope @acme @acme/portal-shell The shell of the customer portal: the top bar, the navigation, the theme and the routes every page of the portal sits in. Tags npm Latest 2.3.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 2.3.0: Install"':
         - 'rowheader "The packages of the scope @acme @acme/portal-shell The shell of the customer portal: the top bar, the navigation, the theme and the routes every page of the portal sits in. Tags"':
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -212,19 +199,17 @@
             - text: "+15"
         - cell "npm"
         - cell "Latest 2.3.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "2.3.0: Install"':
           - 'button "2.3.0: Install"'
-      - 'row "The packages of the scope @acme @acme/ui-kit @acme/ui-kit, published by the seed of the renders npm Latest 1.1.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.1.0: Install"':
+      - 'row "The packages of the scope @acme @acme/ui-kit @acme/ui-kit, published by the seed of the renders npm Latest 1.1.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.1.0: Install"':
         - rowheader "The packages of the scope @acme @acme/ui-kit @acme/ui-kit, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -235,19 +220,17 @@
           - text: "@acme/ui-kit, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.1.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.1.0: Install"':
           - 'button "1.1.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-01 @acme/widget-01, published by the seed of the renders npm Latest 1.0.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.0.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-01 @acme/widget-01, published by the seed of the renders npm Latest 1.0.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.0.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-01 @acme/widget-01, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -258,19 +241,17 @@
           - text: "@acme/widget-01, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.0.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.0.0: Install"':
           - 'button "1.0.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-02 @acme/widget-02, published by the seed of the renders npm Latest 1.1.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.1.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-02 @acme/widget-02, published by the seed of the renders npm Latest 1.1.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.1.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-02 @acme/widget-02, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -281,19 +262,17 @@
           - text: "@acme/widget-02, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.1.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.1.0: Install"':
           - 'button "1.1.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-03 @acme/widget-03, published by the seed of the renders npm Latest 1.2.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.2.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-03 @acme/widget-03, published by the seed of the renders npm Latest 1.2.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.2.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-03 @acme/widget-03, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -304,19 +283,17 @@
           - text: "@acme/widget-03, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.2.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.2.0: Install"':
           - 'button "1.2.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-04 @acme/widget-04, published by the seed of the renders npm Latest 1.3.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.3.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-04 @acme/widget-04, published by the seed of the renders npm Latest 1.3.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.3.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-04 @acme/widget-04, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -327,19 +304,17 @@
           - text: "@acme/widget-04, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.3.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.3.0: Install"':
           - 'button "1.3.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-05 @acme/widget-05, published by the seed of the renders npm Latest 1.0.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.0.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-05 @acme/widget-05, published by the seed of the renders npm Latest 1.0.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.0.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-05 @acme/widget-05, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -350,19 +325,17 @@
           - text: "@acme/widget-05, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.0.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.0.0: Install"':
           - 'button "1.0.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-06 @acme/widget-06, published by the seed of the renders npm Latest 1.1.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.1.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-06 @acme/widget-06, published by the seed of the renders npm Latest 1.1.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.1.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-06 @acme/widget-06, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -373,19 +346,17 @@
           - text: "@acme/widget-06, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.1.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.1.0: Install"':
           - 'button "1.1.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-07 @acme/widget-07, published by the seed of the renders npm Latest 1.2.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.2.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-07 @acme/widget-07, published by the seed of the renders npm Latest 1.2.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.2.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-07 @acme/widget-07, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -396,19 +367,17 @@
           - text: "@acme/widget-07, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.2.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.2.0: Install"':
           - 'button "1.2.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-08 @acme/widget-08, published by the seed of the renders npm Latest 1.3.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.3.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-08 @acme/widget-08, published by the seed of the renders npm Latest 1.3.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.3.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-08 @acme/widget-08, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -419,19 +388,17 @@
           - text: "@acme/widget-08, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.3.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.3.0: Install"':
           - 'button "1.3.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-09 @acme/widget-09, published by the seed of the renders npm Latest 1.0.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.0.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-09 @acme/widget-09, published by the seed of the renders npm Latest 1.0.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.0.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-09 @acme/widget-09, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -442,19 +409,17 @@
           - text: "@acme/widget-09, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.0.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.0.0: Install"':
           - 'button "1.0.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-10 @acme/widget-10, published by the seed of the renders npm Latest 1.1.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.1.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-10 @acme/widget-10, published by the seed of the renders npm Latest 1.1.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.1.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-10 @acme/widget-10, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -465,19 +430,17 @@
           - text: "@acme/widget-10, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.1.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.1.0: Install"':
           - 'button "1.1.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-11 @acme/widget-11, published by the seed of the renders npm Latest 1.2.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.2.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-11 @acme/widget-11, published by the seed of the renders npm Latest 1.2.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.2.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-11 @acme/widget-11, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -488,19 +451,17 @@
           - text: "@acme/widget-11, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.2.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.2.0: Install"':
           - 'button "1.2.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-12 @acme/widget-12, published by the seed of the renders npm Latest 1.3.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.3.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-12 @acme/widget-12, published by the seed of the renders npm Latest 1.3.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.3.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-12 @acme/widget-12, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -511,19 +472,17 @@
           - text: "@acme/widget-12, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.3.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.3.0: Install"':
           - 'button "1.3.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-13 @acme/widget-13, published by the seed of the renders npm Latest 1.0.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.0.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-13 @acme/widget-13, published by the seed of the renders npm Latest 1.0.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.0.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-13 @acme/widget-13, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -534,19 +493,17 @@
           - text: "@acme/widget-13, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.0.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.0.0: Install"':
           - 'button "1.0.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-14 @acme/widget-14, published by the seed of the renders npm Latest 1.1.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.1.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-14 @acme/widget-14, published by the seed of the renders npm Latest 1.1.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.1.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-14 @acme/widget-14, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -557,19 +514,17 @@
           - text: "@acme/widget-14, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.1.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.1.0: Install"':
           - 'button "1.1.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-15 @acme/widget-15, published by the seed of the renders npm Latest 1.2.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.2.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-15 @acme/widget-15, published by the seed of the renders npm Latest 1.2.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.2.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-15 @acme/widget-15, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -580,19 +535,17 @@
           - text: "@acme/widget-15, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.2.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.2.0: Install"':
           - 'button "1.2.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-16 @acme/widget-16, published by the seed of the renders npm Latest 1.3.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.3.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-16 @acme/widget-16, published by the seed of the renders npm Latest 1.3.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.3.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-16 @acme/widget-16, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -603,19 +556,17 @@
           - text: "@acme/widget-16, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.3.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.3.0: Install"':
           - 'button "1.3.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-17 @acme/widget-17, published by the seed of the renders npm Latest 1.0.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.0.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-17 @acme/widget-17, published by the seed of the renders npm Latest 1.0.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.0.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-17 @acme/widget-17, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -626,19 +577,17 @@
           - text: "@acme/widget-17, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.0.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.0.0: Install"':
           - 'button "1.0.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-18 @acme/widget-18, published by the seed of the renders npm Latest 1.1.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.1.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-18 @acme/widget-18, published by the seed of the renders npm Latest 1.1.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.1.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-18 @acme/widget-18, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -649,19 +598,17 @@
           - text: "@acme/widget-18, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.1.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.1.0: Install"':
           - 'button "1.1.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-19 @acme/widget-19, published by the seed of the renders npm Latest 1.2.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.2.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-19 @acme/widget-19, published by the seed of the renders npm Latest 1.2.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.2.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-19 @acme/widget-19, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -672,19 +619,17 @@
           - text: "@acme/widget-19, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.2.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.2.0: Install"':
           - 'button "1.2.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-20 @acme/widget-20, published by the seed of the renders npm Latest 1.3.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.3.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-20 @acme/widget-20, published by the seed of the renders npm Latest 1.3.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.3.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-20 @acme/widget-20, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -695,19 +640,17 @@
           - text: "@acme/widget-20, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.3.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.3.0: Install"':
           - 'button "1.3.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-21 @acme/widget-21, published by the seed of the renders npm Latest 1.0.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.0.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-21 @acme/widget-21, published by the seed of the renders npm Latest 1.0.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.0.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-21 @acme/widget-21, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -718,19 +661,17 @@
           - text: "@acme/widget-21, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.0.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.0.0: Install"':
           - 'button "1.0.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-22 @acme/widget-22, published by the seed of the renders npm Latest 1.1.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.1.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-22 @acme/widget-22, published by the seed of the renders npm Latest 1.1.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.1.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-22 @acme/widget-22, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -741,19 +682,17 @@
           - text: "@acme/widget-22, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.1.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.1.0: Install"':
           - 'button "1.1.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-23 @acme/widget-23, published by the seed of the renders npm Latest 1.2.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.2.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-23 @acme/widget-23, published by the seed of the renders npm Latest 1.2.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.2.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-23 @acme/widget-23, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -764,19 +703,17 @@
           - text: "@acme/widget-23, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.2.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.2.0: Install"':
           - 'button "1.2.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-24 @acme/widget-24, published by the seed of the renders npm Latest 1.3.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.3.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-24 @acme/widget-24, published by the seed of the renders npm Latest 1.3.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.3.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-24 @acme/widget-24, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -787,19 +724,17 @@
           - text: "@acme/widget-24, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.3.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.3.0: Install"':
           - 'button "1.3.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-25 @acme/widget-25, published by the seed of the renders npm Latest 1.0.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.0.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-25 @acme/widget-25, published by the seed of the renders npm Latest 1.0.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.0.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-25 @acme/widget-25, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -810,19 +745,17 @@
           - text: "@acme/widget-25, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.0.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.0.0: Install"':
           - 'button "1.0.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-26 @acme/widget-26, published by the seed of the renders npm Latest 1.1.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.1.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-26 @acme/widget-26, published by the seed of the renders npm Latest 1.1.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.1.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-26 @acme/widget-26, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -833,19 +766,17 @@
           - text: "@acme/widget-26, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.1.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.1.0: Install"':
           - 'button "1.1.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-27 @acme/widget-27, published by the seed of the renders npm Latest 1.2.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.2.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-27 @acme/widget-27, published by the seed of the renders npm Latest 1.2.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.2.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-27 @acme/widget-27, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -856,19 +787,17 @@
           - text: "@acme/widget-27, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.2.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.2.0: Install"':
           - 'button "1.2.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-28 @acme/widget-28, published by the seed of the renders npm Latest 1.3.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.3.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-28 @acme/widget-28, published by the seed of the renders npm Latest 1.3.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.3.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-28 @acme/widget-28, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -879,19 +808,17 @@
           - text: "@acme/widget-28, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.3.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.3.0: Install"':
           - 'button "1.3.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-29 @acme/widget-29, published by the seed of the renders npm Latest 1.0.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.0.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-29 @acme/widget-29, published by the seed of the renders npm Latest 1.0.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.0.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-29 @acme/widget-29, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -902,19 +829,17 @@
           - text: "@acme/widget-29, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.0.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.0.0: Install"':
           - 'button "1.0.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-30 @acme/widget-30, published by the seed of the renders npm Latest 1.1.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.1.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-30 @acme/widget-30, published by the seed of the renders npm Latest 1.1.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.1.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-30 @acme/widget-30, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -925,19 +850,17 @@
           - text: "@acme/widget-30, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.1.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.1.0: Install"':
           - 'button "1.1.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-31 @acme/widget-31, published by the seed of the renders npm Latest 1.2.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.2.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-31 @acme/widget-31, published by the seed of the renders npm Latest 1.2.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.2.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-31 @acme/widget-31, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -948,19 +871,17 @@
           - text: "@acme/widget-31, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.2.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.2.0: Install"':
           - 'button "1.2.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-32 @acme/widget-32, published by the seed of the renders npm Latest 1.3.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.3.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-32 @acme/widget-32, published by the seed of the renders npm Latest 1.3.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.3.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-32 @acme/widget-32, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -971,19 +892,17 @@
           - text: "@acme/widget-32, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.3.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.3.0: Install"':
           - 'button "1.3.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-33 @acme/widget-33, published by the seed of the renders npm Latest 1.0.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.0.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-33 @acme/widget-33, published by the seed of the renders npm Latest 1.0.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.0.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-33 @acme/widget-33, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -994,19 +913,17 @@
           - text: "@acme/widget-33, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.0.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.0.0: Install"':
           - 'button "1.0.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-34 @acme/widget-34, published by the seed of the renders npm Latest 1.1.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.1.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-34 @acme/widget-34, published by the seed of the renders npm Latest 1.1.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.1.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-34 @acme/widget-34, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -1017,19 +934,17 @@
           - text: "@acme/widget-34, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.1.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.1.0: Install"':
           - 'button "1.1.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-35 @acme/widget-35, published by the seed of the renders npm Latest 1.2.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.2.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-35 @acme/widget-35, published by the seed of the renders npm Latest 1.2.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.2.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-35 @acme/widget-35, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -1040,19 +955,17 @@
           - text: "@acme/widget-35, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.2.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.2.0: Install"':
           - 'button "1.2.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-36 @acme/widget-36, published by the seed of the renders npm Latest 1.3.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.3.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-36 @acme/widget-36, published by the seed of the renders npm Latest 1.3.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.3.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-36 @acme/widget-36, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -1063,19 +976,17 @@
           - text: "@acme/widget-36, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.3.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.3.0: Install"':
           - 'button "1.3.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-37 @acme/widget-37, published by the seed of the renders npm Latest 1.0.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.0.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-37 @acme/widget-37, published by the seed of the renders npm Latest 1.0.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.0.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-37 @acme/widget-37, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -1086,19 +997,17 @@
           - text: "@acme/widget-37, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.0.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.0.0: Install"':
           - 'button "1.0.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-38 @acme/widget-38, published by the seed of the renders npm Latest 1.1.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.1.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-38 @acme/widget-38, published by the seed of the renders npm Latest 1.1.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.1.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-38 @acme/widget-38, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -1109,19 +1018,17 @@
           - text: "@acme/widget-38, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.1.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.1.0: Install"':
           - 'button "1.1.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-39 @acme/widget-39, published by the seed of the renders npm Latest 1.2.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.2.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-39 @acme/widget-39, published by the seed of the renders npm Latest 1.2.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.2.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-39 @acme/widget-39, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -1132,19 +1039,17 @@
           - text: "@acme/widget-39, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.2.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.2.0: Install"':
           - 'button "1.2.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-40 @acme/widget-40, published by the seed of the renders npm Latest 1.3.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.3.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-40 @acme/widget-40, published by the seed of the renders npm Latest 1.3.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.3.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-40 @acme/widget-40, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -1155,19 +1060,17 @@
           - text: "@acme/widget-40, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.3.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.3.0: Install"':
           - 'button "1.3.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-41 @acme/widget-41, published by the seed of the renders npm Latest 1.0.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.0.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-41 @acme/widget-41, published by the seed of the renders npm Latest 1.0.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.0.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-41 @acme/widget-41, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -1178,19 +1081,17 @@
           - text: "@acme/widget-41, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.0.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.0.0: Install"':
           - 'button "1.0.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-42 @acme/widget-42, published by the seed of the renders npm Latest 1.1.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.1.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-42 @acme/widget-42, published by the seed of the renders npm Latest 1.1.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.1.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-42 @acme/widget-42, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -1201,19 +1102,17 @@
           - text: "@acme/widget-42, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.1.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
           - time: <time>
         - 'cell "1.1.0: Install"':
           - 'button "1.1.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-43 @acme/widget-43, published by the seed of the renders npm Latest 1.2.0 Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply. Malware scan Malware scan: Unchecked. Details Updated <time> 1.2.0: Install"':
+      - 'row "The packages of the scope @acme @acme/widget-43 @acme/widget-43, published by the seed of the renders npm Latest 1.2.0 Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details Updated <time> 1.2.0: Install"':
         - rowheader "The packages of the scope @acme @acme/widget-43 @acme/widget-43, published by the seed of the renders":
           - link "The packages of the scope @acme":
             - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
@@ -1224,12 +1123,10 @@
           - text: "@acme/widget-43, published by the seed of the renders"
         - cell "npm"
         - cell "Latest 1.2.0"
-        - 'cell "Vulnerabilities Grade N/A · Internal An internal name: public advisories do not apply."':
-          - text: Vulnerabilities
+        - 'cell "Security Grade N/A · Internal An internal name: public advisories do not apply. Malware scan: Unchecked. Details"':
+          - text: Security
           - button "Grade N/A · Internal"
           - text: "An internal name: public advisories do not apply."
-        - 'cell "Malware scan Malware scan: Unchecked. Details"':
-          - text: Malware scan
           - 'button "Malware scan: Unchecked. Details"': Unchecked
         - cell "Updated <time>":
           - text: Updated
