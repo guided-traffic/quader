@@ -1,8 +1,13 @@
 import { DialogRef } from '@angular/cdk/dialog';
-import { Component, inject, signal } from '@angular/core';
+import { Component, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { merge } from 'rxjs';
+import { filter, scan } from 'rxjs/operators';
 import { CiApi, CiMapping, CiMappingInput, CiViewGrant } from '../../api/ci-api';
 import { ApiError } from '../../api/problem';
+import { Confirm } from '../../shared/confirm-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
+import { mayDiscard } from '../../shared/unsaved-guard';
 import { asApiError } from '../../shared/paged-resource';
 import { Busy } from '../../shared/ui/busy';
 import { Checkbox } from '../../shared/ui/checkbox';
@@ -28,11 +33,12 @@ export interface MappingEditorData {
 
 /**
  * The full mapping editor in a dialog of the CI view (R-UI-279): the same editor as the mapping's page, on the page the administrator
- * reads. A save closes it with `true`, and the view reads again.
+ * reads. A save closes it with `true`, and the view reads again. With unsaved changes, Escape, Close and a click beside the dialog ask
+ * first whether to discard them, as leaving the editor's page does (R-UI-021); without, they close at once.
  */
 @Component({
   selector: 'quader-ci-mapping-editor-dialog',
-  imports: [DialogTitle, DialogClose, MappingEditor],
+  imports: [DialogTitle, MappingEditor],
   template: `
     <h2 quaderDialogTitle>
       <span translate="no">{{ title }}</span>
@@ -41,13 +47,44 @@ export interface MappingEditorData {
       <quader-ci-mapping-editor [issuer]="data.issuer" [mapping]="data.name" [project]="data.project" [embedded]="true" (saved)="ref.close(true)" />
     </div>
     <div class="dialog-actions">
-      <button class="btn btn-tertiary" type="button" quaderDialogClose i18n="@@ci.close">Close</button>
+      <button class="btn btn-tertiary" type="button" (click)="close()" i18n="@@ci.close">Close</button>
     </div>
   `,
 })
 export class MappingEditorDialog {
   protected readonly data = inject<MappingEditorData>(DIALOG_DATA);
   protected readonly ref = inject<DialogRef<boolean>>(DialogRef);
+  private readonly confirm = inject(Confirm);
+  private readonly editor = viewChild(MappingEditor);
+  /** A question is open: a second Escape or click does not ask again. */
+  private asking = false;
+  /** How often Escape or a click beside the dialog asked it to close. */
+  private readonly closeAsked = toSignal(
+    merge(this.ref.backdropClick, this.ref.keydownEvents.pipe(filter((e) => e.key === 'Escape' && !e.defaultPrevented))).pipe(
+      scan((n) => n + 1, 0),
+    ),
+    { initialValue: 0 },
+  );
+
+  constructor() {
+    // The dialog closes by its own close() only, which asks before unsaved changes go.
+    this.ref.disableClose = true;
+    effect(() => {
+      if (this.closeAsked() > 0) untracked(() => void this.close());
+    });
+  }
+
+  /** Closes the dialog, after the question whether to discard unsaved changes. */
+  protected async close(): Promise<void> {
+    const editor = this.editor();
+    if (this.asking) return;
+    this.asking = true;
+    try {
+      if (!editor || (await mayDiscard(this.confirm, editor, 'dialog'))) this.ref.close();
+    } finally {
+      this.asking = false;
+    }
+  }
   protected readonly title = this.data.project
     ? `${this.data.issuer}/${this.data.project}/${this.data.name}`
     : `${this.data.issuer}/${this.data.name}`;

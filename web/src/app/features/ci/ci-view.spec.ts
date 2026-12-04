@@ -111,6 +111,45 @@ describe('The CI view by pipeline (R-UI-279, R-CI-036)', () => {
     expect(text(dialog)).toContain('Save mapping');
   });
 
+  it('R-UI-021 the editor dialog asks before unsaved changes go, and closes at once without any', async () => {
+    const { root, fixture } = await renderScreen(PipelineList, { setup: twoMappings });
+    const openEditor = async (): Promise<HTMLElement> => {
+      root.querySelector<HTMLButtonElement>('button[aria-label^="Actions for Every project"]')!.click();
+      await settle(fixture);
+      buttonByText(overlay(), 'Edit').click();
+      await sleep(fixture, 150);
+      return overlay().querySelector('quader-ci-mapping-editor-dialog') as HTMLElement;
+    };
+    const escape = async (): Promise<void> => {
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await sleep(fixture, 100);
+    };
+    // Unchanged: Escape closes at once, no question.
+    await openEditor();
+    await escape();
+    expect(overlay().querySelector('quader-ci-mapping-editor-dialog')).toBeNull();
+    expect(overlay().querySelector('quader-confirm-dialog')).toBeNull();
+    // Changed: Escape and Close ask; Cancel keeps the dialog and the entry, Discard closes it.
+    const dialog = await openEditor();
+    const description = dialog.querySelector<HTMLInputElement>('input[name="description"]')!;
+    description.value = 'changed in the dialog';
+    description.dispatchEvent(new Event('input'));
+    await settle(fixture);
+    await escape();
+    const ask = overlay().querySelector('quader-confirm-dialog') as HTMLElement;
+    expect(text(ask)).toContain('Discard unsaved changes?');
+    expect(text(ask)).toContain('If you close this dialog, they are lost.');
+    buttonByText(ask, 'Cancel').click();
+    await sleep(fixture, 100);
+    expect(overlay().querySelector('quader-ci-mapping-editor-dialog')).toBeTruthy();
+    expect(dialog.querySelector<HTMLInputElement>('input[name="description"]')!.value).toBe('changed in the dialog');
+    buttonByText(dialog.querySelector('.dialog-actions')!, 'Close').click();
+    await sleep(fixture, 100);
+    buttonByText(overlay().querySelector('quader-confirm-dialog')!, 'Discard and close').click();
+    await sleep(fixture, 150);
+    expect(overlay().querySelector('quader-ci-mapping-editor-dialog')).toBeNull();
+  });
+
   it('R-UI-279 a reader sees the rows without the edits; the filters reach the API', async () => {
     const { root, fixture, get } = await renderScreen(PipelineList, { setup: twoMappings, capabilities: ['ci:read'] });
     expect(root.querySelector('button[aria-label^="Actions for"]')).toBeNull();

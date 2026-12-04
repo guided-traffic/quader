@@ -10577,7 +10577,7 @@
     </unit>
     <unit id="ci.close">
       <notes>
-        <note category="location">src/app/features/ci/ci-view-dialogs.ts:44,46</note>
+        <note category="location">src/app/features/ci/ci-view-dialogs.ts:50,52</note>
         <note category="location">src/app/features/ci/issuance-list.ts:123,125</note>
       </notes>
       <segment>
@@ -10587,7 +10587,7 @@
     </unit>
     <unit id="ci.view.actions-title">
       <notes>
-        <note category="location">src/app/features/ci/ci-view-dialogs.ts:71,72</note>
+        <note category="location">src/app/features/ci/ci-view-dialogs.ts:108,109</note>
       </notes>
       <segment>
         <source>Actions of inline grant <ph id="0" equiv="INTERPOLATION" disp="{{ number }}"/></source>
@@ -10596,7 +10596,7 @@
     </unit>
     <unit id="ci.editor.actions">
       <notes>
-        <note category="location">src/app/features/ci/ci-view-dialogs.ts:78,79</note>
+        <note category="location">src/app/features/ci/ci-view-dialogs.ts:115,116</note>
         <note category="location">src/app/features/ci/mapping-editor.html:243,244</note>
       </notes>
       <segment>
@@ -10606,7 +10606,7 @@
     </unit>
     <unit id="ci.cancel">
       <notes>
-        <note category="location">src/app/features/ci/ci-view-dialogs.ts:85,86</note>
+        <note category="location">src/app/features/ci/ci-view-dialogs.ts:122,123</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -10615,7 +10615,7 @@
     </unit>
     <unit id="ci.view.actions-save">
       <notes>
-        <note category="location">src/app/features/ci/ci-view-dialogs.ts:87,90</note>
+        <note category="location">src/app/features/ci/ci-view-dialogs.ts:124,127</note>
       </notes>
       <segment>
         <source> Save actions </source>
@@ -69167,7 +69167,8 @@
     </unit>
     <unit id="unsaved.title">
       <notes>
-        <note category="location">src/app/shared/unsaved-guard.ts:14</note>
+        <note category="location">src/app/shared/unsaved-guard.ts:23</note>
+        <note category="location">src/app/shared/unsaved-guard.ts:28</note>
       </notes>
       <segment>
         <source>Discard unsaved changes?</source>
@@ -69176,7 +69177,7 @@
     </unit>
     <unit id="unsaved.text">
       <notes>
-        <note category="location">src/app/shared/unsaved-guard.ts:16</note>
+        <note category="location">src/app/shared/unsaved-guard.ts:24</note>
       </notes>
       <segment>
         <source>You have changes that are not saved. If you leave this page, they are lost.</source>
@@ -69185,11 +69186,29 @@
     </unit>
     <unit id="unsaved.discard">
       <notes>
-        <note category="location">src/app/shared/unsaved-guard.ts:18</note>
+        <note category="location">src/app/shared/unsaved-guard.ts:25</note>
       </notes>
       <segment>
         <source>Discard and leave</source>
         <target>Verwerfen und verlassen</target>
+      </segment>
+    </unit>
+    <unit id="unsaved.dialog-text">
+      <notes>
+        <note category="location">src/app/shared/unsaved-guard.ts:29</note>
+      </notes>
+      <segment>
+        <source>You have changes that are not saved. If you close this dialog, they are lost.</source>
+        <target>Sie haben Änderungen, die nicht gespeichert sind. Wenn Sie diesen Dialog schließen, gehen sie verloren.</target>
+      </segment>
+    </unit>
+    <unit id="unsaved.discard-dialog">
+      <notes>
+        <note category="location">src/app/shared/unsaved-guard.ts:30</note>
+      </notes>
+      <segment>
+        <source>Discard and close</source>
+        <target>Verwerfen und schließen</target>
       </segment>
     </unit>
     <unit id="upstream-downloads.of">

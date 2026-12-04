@@ -8,14 +8,27 @@ export interface HasUnsavedChanges {
 }
 
 /** Route guard: asks before an editor with unsaved changes is left. */
-export const unsavedChangesGuard: CanDeactivateFn<HasUnsavedChanges> = async (component) => {
-  if (!component.hasUnsavedChanges()) return true;
-  const answer = await inject(Confirm).ask({
-    title: $localize`:@@unsaved.title:Discard unsaved changes?`,
-    lines: [
-      $localize`:@@unsaved.text:You have changes that are not saved. If you leave this page, they are lost.`,
-    ],
-    confirmLabel: $localize`:@@unsaved.discard:Discard and leave`,
-  });
+export const unsavedChangesGuard: CanDeactivateFn<HasUnsavedChanges> = async (component) =>
+  mayDiscard(inject(Confirm), component, 'page');
+
+/**
+ * Whether an editor may go: at once without unsaved changes, else after the question whether to discard them (R-UI-021). `where` says
+ * what goes, the page left by a route or a dialog closed (the CI view's mapping editor, R-UI-279).
+ */
+export async function mayDiscard(confirm: Confirm, editor: HasUnsavedChanges, where: 'page' | 'dialog'): Promise<boolean> {
+  if (!editor.hasUnsavedChanges()) return true;
+  const answer = await confirm.ask(
+    where === 'page'
+      ? {
+          title: $localize`:@@unsaved.title:Discard unsaved changes?`,
+          lines: [$localize`:@@unsaved.text:You have changes that are not saved. If you leave this page, they are lost.`],
+          confirmLabel: $localize`:@@unsaved.discard:Discard and leave`,
+        }
+      : {
+          title: $localize`:@@unsaved.title:Discard unsaved changes?`,
+          lines: [$localize`:@@unsaved.dialog-text:You have changes that are not saved. If you close this dialog, they are lost.`],
+          confirmLabel: $localize`:@@unsaved.discard-dialog:Discard and close`,
+        },
+  );
   return answer !== null;
-};
+}

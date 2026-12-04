@@ -4650,7 +4650,7 @@ export const screens: readonly Screen[] = [
   // The CI view (R-UI-279): its four tabs as they open, then the pipelines' states: a row opened, its menu, the editor and an inline
   // grant's actions as dialogs, and the empty lists.
   { id: 'admin-ci', path: '/ui/admin/ci', kinds: auditors, de: true },
-  { id: 'admin-ci-states', path: '/ui/admin/ci', kinds: admins, walk: ciViewStates, de: true, states: overlays('row-menu', 'editor', 'actions') },
+  { id: 'admin-ci-states', path: '/ui/admin/ci', kinds: admins, walk: ciViewStates, de: true, states: { ...overlays('row-menu', 'editor', 'actions'), discard: { widths: narrowAndWide } } },
   { id: 'admin-ci-issuers', path: '/ui/admin/ci?tab=issuers', kinds: admins },
   { id: 'admin-ci-new', path: '/ui/admin/ci/new', kinds: admins },
   { id: 'admin-ci-issuances', path: '/ui/admin/ci?tab=issuances', kinds: admins, walk: issuances, states: overlays('detail') },

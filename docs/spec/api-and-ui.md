@@ -35696,7 +35696,8 @@ each grant with its actions and its first ten repositories, and links to all of 
 one table per issuer, the issuer's name and its CI system above it, and the tables share their column lines and stack together where
 one of them does not fit (R-UI-277, as every group does); a mapping's name breaks only at its hyphens. The edits are
 one menu button at the row's end (**Edit**, **Disable** or **Enable**, **Delete**, per mapping) and one at each grant's end
-(**Change actions**, **Remove** a repository, **Remove grant**); **Edit** opens the mapping editor as a dialog, **Change actions** a
+(**Change actions**, **Remove** a repository, **Remove grant**); **Edit** opens the mapping editor as a dialog, which asks before
+its unsaved changes go when it is closed by Escape, **Close** or a click beside it (R-UI-021), **Change actions** a
 dialog of the five actions. Each is the mapping's own `PUT` or `DELETE` with the ETag the row was read with: a mapping changed
 meanwhile answers 412, the refusal stands above the list, and the list reads again.
 **Applied in the spec:** R-UI-279.

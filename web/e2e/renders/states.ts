@@ -487,7 +487,7 @@ export async function* issuerStates(page: Page): AsyncGenerator<string> {
 
 /**
  * The CI view (R-UI-279): the pipelines as the seed gives them (seedCiView), the first row opened, its menu at the row's end, the full
- * editor as a dialog, an inline grant's actions in a dialog, and the empty states of both lists, answered empty in the browser. Found by
+ * editor as a dialog, the question before its unsaved changes go, an inline grant's actions in a dialog, and the empty states of both lists, answered empty in the browser. Found by
  * place and test id, never by a word, for the German pass.
  */
 export async function* ciViewStates(page: Page): AsyncGenerator<string> {
@@ -506,7 +506,14 @@ export async function* ciViewStates(page: Page): AsyncGenerator<string> {
   await expect(page.locator('quader-ci-mapping-editor-dialog form')).toBeVisible();
   await still(page);
   yield 'editor';
+  // A changed editor asks before its changes go (R-UI-021): Escape shows the question, its confirm closes both.
+  await page.locator('quader-ci-mapping-editor-dialog input[name="description"]').fill('Changed in the dialog and not saved');
   await page.keyboard.press('Escape');
+  const ask = page.locator('quader-confirm-dialog');
+  await expect(ask).toBeVisible();
+  await still(page);
+  yield 'discard';
+  await ask.locator('.btn-confirm').click();
   await expect(page.locator('quader-ci-mapping-editor-dialog')).toHaveCount(0);
   await list.locator('.collapse-region.open .grant-row button').first().click();
   await expect(menu).toBeVisible();
