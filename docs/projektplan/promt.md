@@ -1759,6 +1759,13 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
 - **The owner, 2026-12-04: "Okay, wir können weiter machen, wieder voll Kraft voraus mit bis zu 4 Agents gleichzeitig"** — the
   pause of new agents (above) is lifted. #114's check fix, CI P1 and CI P4 resume at their step; CI P7 starts in the fourth slot on
   CI P1's commit (the plan's order: P7 after P1), its migration renumbered at landing.
+- **The owner on CI P4's preview (Connected accounts), 2026-12-04, with a picture of the table:** "Hier wird über den Rand der Pille
+  hinaus geschrieben bei Zugriff. Ansonsten finde ich alle Texte sehr gedrungen. Die Button alle unterschiedlich breit. Sieht auch nicht
+  gut aus. Nach github verbinden steht github.com ... also sehr sehr ähnlich. Da muss auch ne andere Lösung her." — reworked before
+  landing (my answers, following his rules): the pill says only the state ("Aktiv"), the time it lasts stands under it as text; a cell's
+  second line is muted with room between the lines and the rows; "Konto verbinden" becomes a list like the table above it, one row per
+  provider connection with one "Verbinden" button of one width at the row's end; the address stands only where it says something the
+  provider's name does not (a self-hosted instance), never "github.com" beside GitHub. The same applies to every screen of P4.
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
