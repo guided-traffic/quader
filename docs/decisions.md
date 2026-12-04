@@ -11765,10 +11765,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CI
 
-70 questions on [spec/ci-federation.md](spec/ci-federation.md).
+74 questions on [spec/ci-federation.md](spec/ci-federation.md).
 
 <details>
-<summary>Q-CI: 70 questions</summary>
+<summary>Q-CI: 74 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
