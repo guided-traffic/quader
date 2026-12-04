@@ -8,6 +8,17 @@
   padding: var(--quader-space-2) 0 var(--quader-space-3) var(--quader-space-6);
 }
 
+// Opened in a row, the cell has no padding of its own (remote-upstream.scss): the package's end keeps the cells' 16 px, so its switch,
+// the rule and Limit versions… end where the content of the row's last column ends, never on the table's edge (the act's text stood
+// on it). The versions' table reaches the row's end again, so its hairlines meet the list's and its columns keep their width.
+:host(.in-row) {
+  padding-inline-end: var(--quader-space-4);
+
+  > quader-data-table {
+    margin-inline-end: calc(-1 * var(--quader-space-4));
+  }
+}
+
 .package-head {
   margin-block-end: var(--quader-space-3);
 

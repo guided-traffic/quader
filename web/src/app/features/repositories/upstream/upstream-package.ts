@@ -63,6 +63,7 @@ export function groupedCount(n: number): string {
   imports: [Loading, DataTable, DeprecationMark, DistTags, ErrorNotice, MalwareMark, NoValue, RouterLink, Switch, TimeAgo, UpstreamDocs, UpstreamPopularity],
   templateUrl: './upstream-package.html',
   styleUrl: './upstream-package.scss',
+  host: { '[class.in-row]': 'inRow()' },
 })
 export class UpstreamPackageView {
   private readonly api = inject(UpstreamCatalogueApi);
