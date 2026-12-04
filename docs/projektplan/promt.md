@@ -1794,6 +1794,14 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   fixture and R-CI-034 follow.
 - **Finding, 2026-12-04 (CI P1, run 47359673455):** the access-long journey of the CI issuer still looked for the title "New CI
   issuer", and the states walk of the admin lists filled the issuances filter's removed `projectId`; P1's builder fixes both.
+- **The owner, 2026-12-04:** "Ein Kollege hat sich für Quader ein einfaches docker-compose Manifest gewünscht, dass Quader auf einem
+  Docker-Host hochfährt. Dieses Compose soll nicht HA sein, der CPU & Speicher Fußabdruck soll so klein wie möglich sein. Keine
+  doppelten Serives, alles in einfacher Ausführung. Ggf. ClamAV Scanner (benötigt 1GB Ram im idle) abschaltbar machen weil das echt
+  sehr groß ist für dieses minimal Setup. Bitte nach deploy/compose pflegen" — my answers, following his rules: one Quader process
+  with every role (as the dev profile runs it), one PostgreSQL, one Valkey and one S3 store, no replicas; ClamAV behind a compose
+  profile, off unless asked for, the malware check then shown as off; Trivy on by default (small); certificates and secrets made by an
+  init step at the first start (TLS everywhere), nothing to fill in before `docker compose up`; measured footprint in its README.
+  Builds in the next free slot.
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
