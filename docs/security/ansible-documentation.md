@@ -82,13 +82,16 @@ The route walks the members by tier and position and serves the first that has d
 
 Stage: the route on a remote repository (R-ANS-035). A caller who may read the repository, and an anonymous caller where the repository is public, can
 request the document of any version the remote's version document names; the engine fetches it from the upstream and stores it. The engine's
-one-flight rule, the negative entry, the circuit and the rate limit apply, and `fetchDocumentation: false` closes the route, but there is no per-caller
-budget for large documents. Live for a public remote of an upstream that serves large documents (fortinet.fortios 2.6.0: 6.5 MB); dormant for a repository
-that requires authentication. What makes it real: an anonymous reader walking the versions of a large collection.
+one-flight rule, the negative entry, the circuit and the rate limit apply, and `fetchDocumentation: false` closes the route. The caller's budget
+(R-LIM-004, per address for an anonymous caller) counts the request as a document and charges it the upstream request and the bytes read as
+uncached bytes (R-LIM-006), as for any fetch of the remote; no bound is kept for documentation of its own. Live for a public remote of an
+upstream that serves large documents (fortinet.fortios 2.6.0: 6.5 MB); dormant for a repository that requires authentication. What makes it
+real: anonymous readers on many addresses walking the versions of a large collection, each address with a budget of its own (H-1007), where
+the remote sets no ceiling for anonymous callers (R-LIM-015).
 
 *Kept on 2026-12-02 by the development agent (decision #71):* a `docs-blob` fetch is a document fill (`Host.Remote().Metadata`): it counts
-as a document of its caller's budget (the Galaxy row of R-LIM-009), and its upstream request is charged to the caller by R-LIM-006, the same
-bounds as any fetch of that remote.
+as a document of its caller's budget (the Galaxy row of R-LIM-009), and its upstream request and the bytes it reads are charged to the caller
+by R-LIM-006, the same bounds as any fetch of that remote.
 
 ### H-2473 · Every request for a remote's `docs-blob/` reads and parses the stored document, and a full answer is up to 42 MB
 

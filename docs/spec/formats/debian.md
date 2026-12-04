@@ -4503,8 +4503,8 @@ A local repository's `Release` files have no `Valid-Until` (R-DEB-011), so a cli
 indefinitely: a party that can keep serving the client the generation it already holds keeps it on old packages (a freeze attack).
 APT keeps its newer list when served an older `Date` (verified), so the attacker cannot roll a client back, only hold it. TLS to
 Quader prevents this for clients that reach Quader directly. A virtual repository carries its member releases' earliest
-`Valid-Until` (Q-DEB-32) and is not affected while a member has one. Live once the format is built; real for clients behind a
-TLS-terminating proxy that an attacker controls.
+`Valid-Until` (Q-DEB-32) and is not affected while a member has one. Live for every local Debian repository (`internal/formats/deb/index`
+writes no `Valid-Until` for one); real for clients behind a TLS-terminating proxy that an attacker controls.
 
 *Not built, decided on 2026-12-02 by the development agent (decision #38):* no `Valid-Until` on a local repository's releases. It would make
 every client's `apt update` fail once re-signing stalls past it, an internal build broken by Quader's own state (the owner's rule D11 of
