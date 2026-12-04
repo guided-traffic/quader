@@ -9149,7 +9149,7 @@ Acceptance criteria:
   `p.context-title`, each the name of its group; no group toggle and no chevron in the home side bar; the entries Projects, Repositories, Guides,
   Security dashboard; without the capability one title. `security-dashboard.spec.ts`: the block of the model, and none without
   the capability. The admin area's and a project's side bars keep their tests.
-- The journey 16 finds **Security dashboard** in the group named **Security audit** and no button of that name.
+- The journey 16 finds **Security dashboard** in the group named **Security audit**, its four entries in order (**Security dashboard**, **Malware**, **Signatures**, **Audit log**), and no button of that name.
 - Render: `sidebar-auditor` as `auditor` (the drawer opened at 390 px), and `security` as `admin` and `auditor`; `sidebar-admin` as
   `admin`, the admin area's block without Projects and Repositories (Q-UI-1040).
 

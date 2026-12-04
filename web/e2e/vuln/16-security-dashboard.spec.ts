@@ -96,12 +96,14 @@ test('R-UI-159 the dashboard searches every project by alias and text in its one
       await expect(page.getByRole('heading', { name: ui('security.heading'), level: 1 })).toBeVisible();
       // A second context title of the side bar, not a folding group (R-UI-168): the block is a group named by its title.
       await expect(nav.getByRole('group', { name: ui('nav.section.security-audit'), exact: true }).getByRole('link', { name: ui('nav.security-dashboard') })).toBeVisible();
-      // Malware and Signatures are entries of their own beside it (Q-UI-1005), the dashboard has no strip of views.
+      // Malware, Signatures and the audit log are entries of their own beside it (Q-UI-1005; the audit log the owner's, #103b), the
+      // dashboard has no strip of views.
       const audit = nav.getByRole('group', { name: ui('nav.section.security-audit'), exact: true });
       // By their accessible names: a link's text holds its icon's ligature ("bug_reportMalware"); the icon is aria-hidden.
       const entries = audit.getByRole('link');
-      await expect(entries).toHaveCount(3);
-      for (const [i, name] of [ui('nav.security-dashboard'), ui('nav.security-malware'), ui('nav.security-signatures')].entries()) await expect(entries.nth(i)).toHaveAccessibleName(name);
+      await expect(entries).toHaveCount(4);
+      for (const [i, name] of [ui('nav.security-dashboard'), ui('nav.security-malware'), ui('nav.security-signatures'), ui('nav.audit')].entries())
+        await expect(entries.nth(i)).toHaveAccessibleName(name);
       await expect(page.locator('main nav.tab-nav')).toHaveCount(0);
       await expect(nav.getByRole('button', { name: ui('nav.section.security-audit') })).toHaveCount(0);
       await expect(page.getByText('The counts and the trend cover every project.')).toBeVisible();
