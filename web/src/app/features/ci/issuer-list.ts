@@ -9,27 +9,27 @@ import { asApiError } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { ErrorNotice } from '../../shared/error-notice';
 import { ciKeyErrorText } from './ci-common';
-import { PageHeader } from '../../shared/ui/page-header';
 
 /**
- * The CI issuers (R-UI-035): name, kind, issuer URL, audiences, the number of mappings, the state of the
+ * The CI issuers (R-UI-035), the tab Issuers of the CI view (R-UI-279): name, kind, issuer URL, audiences, the number of mappings, the state of the
  * signing keys (the last fetch or the error) and the source. An issuer declared in the system
  * configuration says so (Q-CI-16) and cannot be edited here. The list is short and complete, so it
  * has no filter and no paging.
  */
 @Component({
   selector: 'quader-ci-issuer-list',
-  imports: [PageHeader, TimePipe, RouterLink, ErrorNotice, DataTable, Needs],
+  imports: [TimePipe, RouterLink, ErrorNotice, DataTable, Needs],
   template: `
-    <quader-page-header heading="CI identity" i18n-heading="@@ci.issuers.heading">
-      <a actions class="btn btn-default" routerLink="/admin/ci/providers" i18n="@@ci.issuers.providers">Provider connections</a>
-      <a actions class="btn btn-default" routerLink="/admin/ci/issuances" i18n="@@ci.issuers.issuances">Issued tokens</a>
+    <!-- The tab Issuers of the CI view (R-UI-279): the page's heading is the view's. -->
+    <div class="toolbar">
       @if (session.has('ci:write')) {
-        <a actions class="btn btn-confirm" routerLink="/admin/ci/new" i18n="@@ci.issuers.add">New issuer</a>
+        <a class="btn btn-confirm" routerLink="/admin/ci/new" i18n="@@ci.issuers.add">New issuer</a>
+      } @else {
+        <button class="btn btn-confirm" type="button" disabled aria-describedby="needs-ci-issuers" i18n="@@ci.issuers.add">New issuer</button>
       }
-    </quader-page-header>
-    <quader-needs capability="ci:write" />
-    <p i18n="@@ci.issuers.hint">
+    </div>
+    <quader-needs id="needs-ci-issuers" capability="ci:write" />
+    <p class="hint" i18n="@@ci.issuers.hint">
       A CI issuer is a CI system (GitLab, GitHub Actions, Bitbucket Pipelines or another) whose jobs may exchange their ID token for a short-lived Quader token. Mappings decide what a job receives.
     </p>
 

@@ -1217,3 +1217,53 @@ func (q *Queries) CiTokensActive(ctx context.Context) ([]CiTokensActiveRow, erro
 	}
 	return items, nil
 }
+
+const ciViewLastExchanges = `-- name: CiViewLastExchanges :many
+SELECT p.issuer_id::text AS issuer_id, p.repository_id::text AS repository_id, l.issued_us, l.repository_path
+  FROM (SELECT unnest($1::text[]) AS issuer_id, unnest($2::text[]) AS repository_id) p
+ CROSS JOIN LATERAL (
+       SELECT (extract(epoch FROM t.issued_at) * 1000000)::bigint AS issued_us, COALESCE(t.repository_path, '')::text AS repository_path
+         FROM ci_token_issuances t
+        WHERE t.issuer_id = p.issuer_id::uuid AND t.repository_id = p.repository_id
+        ORDER BY t.issued_at DESC
+        LIMIT 1) l
+`
+
+type CiViewLastExchangesParams struct {
+	IssuerIds     []string
+	RepositoryIds []string
+}
+
+type CiViewLastExchangesRow struct {
+	IssuerID       string
+	RepositoryID   string
+	IssuedUs       int64
+	RepositoryPath string
+}
+
+// The newest exchange of each pair of issuer and repository ID, with the repository path it carried: the CI view names a
+// pipeline by it and shows when it last exchanged (R-CI-036). One probe of ci_issuances_repository per pair.
+func (q *Queries) CiViewLastExchanges(ctx context.Context, arg CiViewLastExchangesParams) ([]CiViewLastExchangesRow, error) {
+	rows, err := q.db.Query(ctx, ciViewLastExchanges, arg.IssuerIds, arg.RepositoryIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CiViewLastExchangesRow{}
+	for rows.Next() {
+		var i CiViewLastExchangesRow
+		if err := rows.Scan(
+			&i.IssuerID,
+			&i.RepositoryID,
+			&i.IssuedUs,
+			&i.RepositoryPath,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

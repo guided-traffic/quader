@@ -3547,6 +3547,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ci/view/pipelines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the pipelines of the CI view
+         * @description Every mapping of every issuer, grouped into the pipelines its condition pins (R-CI-036): one row per issuer and the
+         *     repository pin of the mapping's top-level `all` (or its tenant pin), ref and environment, the pins the pin rules read.
+         *     Per row its mappings, each with its route and ETag for the existing `PUT` and `DELETE` with `If-Match`, and the grants
+         *     each gives resolved from the authorization index: the policies that name it, the policies that name its groups and
+         *     its inline grants, each with its actions and the first ten repositories it reaches (`repositoryCount` counts them all;
+         *     an inline grant whose repositories are a template of the job's claims is `templated` and names none). `name` is the
+         *     repository path of the newest exchange of a pinned repository ID, `lastExchangeAt` its time. Sorted by issuer, then
+         *     the every-job mapping before repository pins before tenant pins before none, then by name; a keyset page costs a constant number of statements.
+         */
+        get: operations["listCiViewPipelines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ci/view/repositories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the repositories of the CI view
+         * @description Each repository a pipeline's grants reach, with the first ten pipelines and their actions there (`pipelineCount`
+         *     counts them all), and each repository whose artifacts are `internal`, which every CI token reads (`everyCiToken`,
+         *     H-1052 of the visibility page); those are left out with `writes=true` or `pipeline` (R-CI-036). A virtual repository
+         *     is read only. Sorted by name; a keyset page costs a constant number of statements.
+         */
+        get: operations["listCiViewRepositories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ci/issuers/{name}": {
         parameters: {
             query?: never;
@@ -12456,6 +12506,120 @@ export interface components {
             /** @description The note of R-CI-032, derived: the mapping writes and its issuer's CI system confirms no branch protection. `branch`: the repository and branch are pinned, everyone who can push to the branch can publish; `identity`: the token names no repository or branch, every pipeline that may use the pinned identity can publish. null otherwise. */
             unconfirmedProtection: string | null;
             warnings?: components["schemas"]["CiWarning"][];
+        };
+        /** @description What a pipeline's mappings pin (R-CI-036). */
+        CiViewPin: {
+            /**
+             * @description `repository`: the repository ID or path; `tenant`: the group, organisation or workspace; `none`: neither, every job the condition matches; `every-job`: the issuer's every-job mapping (R-CI-039), first of its issuer's rows.
+             * @enum {string}
+             */
+            kind: "repository" | "tenant" | "none" | "every-job";
+            /** @description The claim the pin reads; empty for `none`. */
+            claim: string;
+            values: string[];
+        };
+        CiViewRepositoryFact: {
+            /** @description `<project>/<key>`. */
+            repository: string;
+            format: string;
+            /** @enum {string} */
+            class: "local" | "remote" | "virtual";
+            /**
+             * @description The visibility level of the artifacts.
+             * @enum {string}
+             */
+            visibility: "private" | "internal" | "public";
+        };
+        /** @description One way a mapping holds actions, resolved from the authorization index (R-CI-036). */
+        CiViewGrant: {
+            /**
+             * @description A policy that names the mapping, a policy that names one of its groups, or an inline grant.
+             * @enum {string}
+             */
+            kind: "policy" | "group" | "inline";
+            /** @description The policy of a policy or group grant. */
+            policy: string | null;
+            /** @description The group of a group grant. */
+            group: string | null;
+            /** @description The inline grant's position in the mapping's `grants.inline`, from 0. */
+            ordinal: number | null;
+            /** @description An inline grant's repositories as written. */
+            selectors: string[];
+            /** @description The actions; never `manage`. */
+            actions: string[];
+            /** @description The grant admits only some packages or paths. */
+            narrowed: boolean;
+            /** @description An inline grant whose repositories are a template of the job's claims: decided per job, so `repositories` is empty. */
+            templated: boolean;
+            repositoryCount: number;
+            repositories: components["schemas"]["CiViewRepositoryFact"][];
+        };
+        CiViewMapping: {
+            mapping: components["schemas"]["CiMapping"];
+            /** @description The mapping's path for `GET`, `PUT` and `DELETE`: the issuer's for the system tier, the project's for a project's tier, the issuer's `every-job` for its every-job mapping. */
+            route: string;
+            /** @description The mapping's ETag for `If-Match`. */
+            etag: string;
+            grants: components["schemas"]["CiViewGrant"][];
+        };
+        /** @description One pipeline of the CI view (R-CI-036). */
+        CiViewPipeline: {
+            /** @description The row's identity across pages and reads; the `pipeline` filter takes it. */
+            key: string;
+            issuer: string;
+            issuerKind: string;
+            recipe: string | null;
+            pin: components["schemas"]["CiViewPin"];
+            /** @description What the mappings pin of the ref; empty when they do not. */
+            ref: string[];
+            environment: string[];
+            /** @description The repository path of the newest exchange of the pinned repository IDs, or the pinned path; null when none is known. */
+            name: string | null;
+            /** @description A grant deploys, overwrites or deletes somewhere. */
+            writes: boolean;
+            /** @description What the grants give together; a virtual repository counts with read only. */
+            actions: string[];
+            /** @description The number of repositories the grants reach. */
+            repositoryCount: number;
+            /** @description A grant's repositories are a template of the job's claims: some of what the pipeline reaches is decided per job. */
+            templated: boolean;
+            /** Format: date-time */
+            lastExchangeAt: string | null;
+            mappings: components["schemas"]["CiViewMapping"][];
+        };
+        CiViewPipelineList: {
+            items: components["schemas"]["CiViewPipeline"][];
+            nextCursor: string | null;
+        };
+        CiViewPipelineReach: {
+            key: string;
+            issuer: string;
+            issuerKind: string;
+            pin: components["schemas"]["CiViewPin"];
+            ref: string[];
+            name: string | null;
+            /** @description `<name>` or `<project>/<name>`. */
+            mappings: string[];
+            actions: string[];
+        };
+        /** @description One repository of the CI view with the pipelines that reach it (R-CI-036). */
+        CiViewRepository: {
+            repository: string;
+            format: string;
+            /** @enum {string} */
+            class: "local" | "remote" | "virtual";
+            /** @enum {string} */
+            visibility: "private" | "internal" | "public";
+            /** @description The artifacts are `internal`: every CI token reads them. */
+            everyCiToken: boolean;
+            /** @description What the pipelines hold there together. */
+            actions: string[];
+            pipelineCount: number;
+            pipelines: components["schemas"]["CiViewPipelineReach"][];
+        };
+        CiViewRepositoryList: {
+            items: components["schemas"]["CiViewRepository"][];
+            nextCursor: string | null;
         };
         CiMappingList: {
             items: components["schemas"]["CiMapping"][];
@@ -30164,6 +30328,92 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
+        };
+    };
+    listCiViewPipelines: {
+        parameters: {
+            query?: {
+                /** @description An issuer's name. */
+                issuer?: string;
+                /** @description A project key: the pipelines with a mapping of the project's tier or a grant on one of its repositories. */
+                project?: string;
+                /** @description `<project>/<key>`: the pipelines that reach the repository. */
+                repository?: string;
+                /** @description A pipeline's `key`: that pipeline. */
+                pipeline?: string;
+                /** @description true: the pipelines that deploy, overwrite or delete somewhere. */
+                writes?: boolean;
+                /** @description Text in the issuer, the name, the pins, the mappings, their policies and groups, or a repository reached; case-insensitive. */
+                q?: string;
+                /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of pipelines. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiViewPipelineList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listCiViewRepositories: {
+        parameters: {
+            query?: {
+                /** @description An issuer's name: its pipelines' grants. */
+                issuer?: string;
+                /** @description A project key: its repositories. */
+                project?: string;
+                /** @description `<project>/<key>`: that repository. */
+                repository?: string;
+                /** @description A pipeline's `key`: the repositories it reaches. */
+                pipeline?: string;
+                /** @description true: the pipelines' writes only. */
+                writes?: boolean;
+                /** @description The repository's name or format; case-insensitive. */
+                q?: string;
+                /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of repositories. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiViewRepositoryList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
         };
     };
     getCiIssuer: {

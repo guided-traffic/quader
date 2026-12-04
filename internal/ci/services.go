@@ -227,6 +227,14 @@ type Revoker interface {
 	RevokeMatching(ctx context.Context, actor Actor, f RevokeFilter) (Revoked, error)
 }
 
+// View answers the two lists of the CI view (R-CI-036), work package P3: the pipelines with their mappings and the grants
+// they give, and the repositories with the pipelines that reach them. It reads in a constant number of statements per page
+// and resolves the grants from the grant index of the replica; it writes nothing.
+type View interface {
+	Pipelines(ctx context.Context, f ViewFilter) (PipelinePage, error)
+	Repositories(ctx context.Context, f ViewFilter) (RepositoryPage, error)
+}
+
 // Issuances reads the issuance records and runs the retention tasks (R-CI-020, R-CI-018, R-CI-030),
 // built by work package W5. The records are written by the exchange transaction (W4), never here.
 type Issuances interface {

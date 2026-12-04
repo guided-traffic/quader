@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { Checkbox } from '../../shared/ui/checkbox';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -94,6 +94,10 @@ export class MappingEditor implements HasUnsavedChanges {
   readonly mapping = input<string | undefined>();
   /** Route parameter `:project`: the project of a project's mapping. */
   readonly project = input<string | null>(null);
+  /** The editor stands in the CI view's dialog (R-UI-279): the dialog names the mapping, so the page's heading is left out. */
+  readonly embedded = input(false);
+  /** A save of a stored mapping went through: the CI view's dialog closes and the view reads again. */
+  readonly saved = output<void>();
 
   private readonly api = inject(CiApi);
   private readonly policiesApi = inject(PolicyApi);
@@ -704,6 +708,7 @@ export class MappingEditor implements HasUnsavedChanges {
       if (result.outcome === 'saved') {
         this.warnings.set(result.current.value.warnings ?? []);
         this.notifier.status($localize`:@@ci.editor.saved:Mapping saved.`);
+        this.saved.emit();
       }
     } catch (e) {
       const error = asApiError(e);

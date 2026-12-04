@@ -215,8 +215,9 @@ type accountGrant struct {
 type Index struct {
 	label   Label
 	started time.Time
-	// repos by qualified name.
+	// repos by qualified name, byID by ID (the grants name a repository by its ID).
 	repos map[qname.Repo]*repoInfo
+	byID  map[int64]*repoInfo
 	// grants maps repository ID, then principal ID, to the compiled grants.
 	grants map[int64]map[string][]grant
 	// bindings maps a principal ID to the system roles bound to it.
@@ -352,6 +353,7 @@ func BuildIndex(s *Snapshot, reg *catalog.Registry, log *slog.Logger) *Index {
 	}
 	b.addProjects(s.Projects, s.ProjectMembers)
 	b.addRepositories(s.Repositories, s.VirtualMembers, s.DeployTargets)
+	b.x.byID = b.byID
 	b.x.ciActive = activeCIMappings(s.CIMappings)
 	b.x.exposure = buildExposure(s.Exposure, b.byID, b.reg, log)
 	b.addDistribution(s.Distribution)

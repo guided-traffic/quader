@@ -60,6 +60,7 @@ export interface DocPages {
     | 'how-it-works'
     | 'how-mappings-are-evaluated'
     | 'let-a-gitlab-projects-pipelines-publish'
+    | 'let-every-job-of-an-instance-read'
     | 'test-a-mapping-with-the-dry-run'
     | 'what-a-mapping-pins';
   'use/ci-jobs':
@@ -217,11 +218,11 @@ export interface DocPages {
     | 'configuration-keys'
     | 'how-the-exchange-works'
     | 'issuance-records'
-    | 'let-every-job-of-an-instance-read'
     | 'limits'
     | 'make-a-ci-system-available-to-projects'
     | 'register-a-ci-system'
     | 'revoke-ci-tokens'
+    | 'see-what-every-pipeline-may-do'
     | 'troubleshoot-refused-exchanges'
     | 'where-no-branch-is-confirmed-as-protected'
     | 'who-does-what';

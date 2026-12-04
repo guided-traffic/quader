@@ -180,6 +180,14 @@ func TestCIIssuanceIndexes(t *testing.T) {
 			t.Errorf("the mapping of an expired record counts: %d", got)
 		}
 	})
+	t.Run("R-CI-036 the CI view's newest exchanges probe ci_issuances_repository once per pinned repository", func(t *testing.T) {
+		p := plan(t, "ci_issuances.sql", "CiViewLastExchanges", map[string]any{
+			"issuer_ids": []string{planIssuerA, planIssuerA, planIssuerB}, "repository_ids": []string{"7", "42", "300"},
+		})
+		if !strings.Contains(p, "ci_issuances_repository") || strings.Contains(p, "Seq Scan on ci_token_issuances") {
+			t.Errorf("plan:\n%s", p)
+		}
+	})
 	t.Run("R-CI-020 the usage of a token reads the window of its life by the primary key of the partition", func(t *testing.T) {
 		mustExec(t, admin, `INSERT INTO audit_event (id, occurred_at, action, category, outcome, actor_type, token_id)
 			SELECT gen_random_uuid(), now() + g * interval '10 seconds', 'npm.install', 'package', 'success', 'ci',

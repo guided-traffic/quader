@@ -721,6 +721,38 @@ func (n Node) PinsEquals(ref ClaimRef) bool {
 	return false
 }
 
+// PinnedValues returns the literals a top-level leaf pins the referenced value to, with `equals` or `in`, sorted: the
+// root leaf, or a child leaf of a root `all`, the leaves the pin rules read (topLeaves). The CI view groups the
+// mappings into pipelines by them (R-CI-036), so a pipeline is what the pin rules call one. nil when no top-level leaf
+// pins the value; where several do, the first in document order.
+func (n Node) PinnedValues(ref ClaimRef) []string {
+	for _, leaf := range n.topLeaves() {
+		if !leaf.reads(ref) {
+			continue
+		}
+		var out []string
+		switch {
+		case leaf.Equals != nil:
+			if v, ok := literalValue(leaf.Equals); ok {
+				out = append(out, v)
+			}
+		case leaf.In != nil:
+			for _, raw := range leaf.In {
+				if v, ok := literalValue(raw); ok {
+					out = append(out, v)
+				}
+			}
+		default:
+			continue
+		}
+		if len(out) > 0 {
+			slices.Sort(out)
+			return slices.Compact(out)
+		}
+	}
+	return nil
+}
+
 // RequiresTrue reports whether the top-level `all` (or the root leaf) contains `{"claim": <ref>, "equals": true}`:
 // the protected-ref rule of R-CI-011 on the issuer's protection claim.
 func (n Node) RequiresTrue(ref ClaimRef) bool {

@@ -4254,7 +4254,7 @@ selected tab live in query parameters; a version of a package is an object with 
 | `/admin/tokens` | Tokens | R-UI-030 |
 | `/admin/usage`, `/admin/usage/{kind}/{id}` | The usage of the instance and one caller's usage | R-UI-183, R-UI-184 |
 | `/admin/limits`, `/admin/limits/profiles`, `/admin/limits/profiles/new`, `/admin/limits/profiles/{key}`, `/admin/limits/projects`, `/admin/limits/blocks` | Download limits: rules, profiles and a profile's editor, the projects' maxima, blocks | R-UI-177, R-UI-178 |
-| `/admin/ci`, `/admin/ci/new`, `/admin/ci/issuances`, `/admin/ci/providers`, `/admin/ci/{issuer}`, `/admin/ci/{issuer}/mappings/new`, `/admin/ci/{issuer}/mappings/{mapping}`, `/admin/ci/{issuer}/test` | CI identity: issuers, a new issuer, the issuances, the provider connections (Q-UI-1693), an issuer and its mappings, the claim tester (Q-UI-99) | R-UI-035, R-UI-036, R-UI-280 |
+| `/admin/ci` (`?tab=pipelines`, `repositories`, `issuers`, `issuances`, `providers`), `/admin/ci/new`, `/admin/ci/{issuer}`, `/admin/ci/{issuer}/mappings/new`, `/admin/ci/{issuer}/mappings/{mapping}`, `/admin/ci/{issuer}/test` | CI identity: the CI view with the pipelines, the repositories, the issuers, the issuances and the provider connections, a new issuer, an issuer and its mappings, the claim tester (Q-UI-99, Q-UI-1690) | R-UI-035, R-UI-036, R-UI-279 |
 | `/admin/bastions` | Bastions: one page with a card per registration ([bastion.md](bastion.md) Q-BAS-95) | [bastion.md](bastion.md) R-BAS-007 |
 | `/admin/bastions/{name}` | No page: the trail's step of a registration's name, which leads to its card on `/admin/bastions` | R-UI-241 |
 | `/admin/bastions/{name}/limits`, `/admin/bastions/{name}/limits/blocks` | A Bastion's download limits: the rules of its place and the blocks its replicas reported | R-UI-241 |
@@ -13405,9 +13405,17 @@ Acceptance criteria:
 ### R-UI-279 · The CI view
 Priority: **P1** · Covers: quader-only
 
-Not built (package P3). The screen of [ci-federation.md](ci-federation.md) R-CI-036 ([Q-CI-75](ci-federation.md#q-ci-75--one-instance-wide-ci-view-lists-and-edits-every-mapping)):
+Built (package P3): [ci-view.ts](../../web/src/app/features/ci/ci-view.ts), [pipeline-list.ts](../../web/src/app/features/ci/pipeline-list.ts),
+[repository-reach-list.ts](../../web/src/app/features/ci/repository-reach-list.ts), [ci-view-dialogs.ts](../../web/src/app/features/ci/ci-view-dialogs.ts);
+the tab **Provider connections** is the list of R-CI-037 ([provider-list.ts](../../web/src/app/features/ci/provider-list.ts), package P4);
+an issuer's `every-job` mapping (R-CI-039) is the first row of its table, **Every job** "and every internal repository", whose **Edit**
+opens the issuer's section Every job and whose other edits go through its own route. The screen of
+[ci-federation.md](ci-federation.md) R-CI-036 ([Q-CI-75](ci-federation.md#q-ci-75--one-instance-wide-ci-view-lists-and-edits-every-mapping),
+[Q-UI-1689](#q-ui-1689--the-ci-view-is-one-table-per-issuer-each-row-closed-until-it-is-opened),
+[Q-UI-1690](#q-ui-1690--the-ci-view-is-the-page-of-ci-identity-and-the-issuers-and-issued-tokens-are-its-tabs),
+[Q-UI-1691](#q-ui-1691--the-repositories-tab-lists-every-internal-repository)):
 `/admin/ci` becomes the CI view with the tabs **Pipelines**, **Repositories**, **Issuers**, **Issuances** and **Provider
-connections** (R-CI-037).
+connections** (R-CI-037); `?tab=` names the open one.
 
 - **Pipelines:** one row per pipeline (issuer, repository or tenant, ref, environment) with its mappings, its effective grants per
   Quader repository, its notes (R-CI-032, `allow_unprotected_refs`, cross-project opt-in) and its last exchange; an `every-job`
@@ -35648,8 +35656,8 @@ connect or a disconnect. **Applied in the spec:** R-UI-280.
 
 Status: **Decided by the development agent** (package P4, 2026-12-04).
 
-Options: a tab of the CI view (R-UI-279, package P3, not built); a page `/admin/ci/providers` linked from the CI identity page. Chosen:
-**the page** now; the CI view takes it as its tab **Provider connections** when P3 is built. **Applied in the spec:** R-UI-280,
+Options: a tab of the CI view (R-UI-279, package P3, not built then); a page `/admin/ci/providers` linked from the CI identity page.
+Chosen: **the page** first; since P3 it is the CI view's tab **Provider connections** (`/admin/ci?tab=providers`, Q-UI-1690). **Applied in the spec:** R-UI-280,
 [ci-federation.md](ci-federation.md) R-CI-037.
 
 ### Q-UI-1694 · A connect returns to the page with its outcome, shown once
@@ -35671,6 +35679,46 @@ from the kind's public host. Chosen: **the last**: "GitHub", "Bitbucket", "Codeb
 self-hosted instance carries its host under its name ("GitLab", gitlab.example.com), from the connection's kind and host
 (`providerLabel` of [ci-account-words.ts](../../web/src/app/shared/ci-account-words.ts)). The administrator's **Provider connections**
 keeps every address as a fact of the configuration. **Applied in the spec:** R-UI-280.
+
+### Q-UI-1689 · The CI view is one table per issuer, each row closed until it is opened
+
+Status: **Decided by the development agent** (CI package P3, 2026-12-04).
+
+Context: a pipeline's grants can be many (a policy of `@any` reaches every repository), and the owner's last critique of a CI screen
+asked for room, no text outside a badge and one kind of row action. Options: every grant in the row; or a closed row that says what
+the grants give together. Chosen: **closed rows**. A row names the pipeline (its pins on a muted second line), its mappings with
+their marks (**Disabled**, **Suspended**, **Unconfirmed** with the sentence of R-CI-032 behind its help sign), what they give together
+with the number of repositories on a muted second line, and the last exchange. Opened, it lists each mapping with its notes and
+each grant with its actions and its first ten repositories, and links to all of them in the tab Repositories. The pipelines stand in
+one table per issuer, the issuer's name and its CI system above it, and the tables share their column lines (R-UI-277). The edits are
+one menu button at the row's end (**Edit**, **Disable** or **Enable**, **Delete**, per mapping) and one at each grant's end
+(**Change actions**, **Remove** a repository, **Remove grant**); **Edit** opens the mapping editor as a dialog, **Change actions** a
+dialog of the five actions. Each is the mapping's own `PUT` or `DELETE` with the ETag the row was read with: a mapping changed
+meanwhile answers 412, the refusal stands above the list, and the list reads again.
+**Applied in the spec:** R-UI-279.
+
+### Q-UI-1690 · The CI view is the page of CI identity, and the issuers and issued tokens are its tabs
+
+Status: **Decided by the development agent** (CI package P3, 2026-12-04).
+
+Context: R-UI-279 makes `/admin/ci` the CI view with the tabs Issuers and Issuances beside Pipelines and Repositories. Options: keep
+the issuer list and `/admin/ci/issuances` as pages and link them; or make them the tabs. Chosen: **tabs**. The issuer list keeps
+**New issuer** in its own toolbar, the issued tokens keep their filters and bulk revoke; the page heading is the view's **CI
+identity**. `/admin/ci/issuances` and `/admin/ci/providers` are gone (pre-alpha, no alias); a link opens `/admin/ci?tab=issuances` or
+`?tab=providers`. A tab chosen by hand opens
+unfiltered; a link from one tab to the other carries its filter in the address (`?repository=`, `?pipeline=`).
+**Applied in the spec:** R-UI-279.
+
+### Q-UI-1691 · The Repositories tab lists every internal repository
+
+Status: **Decided by the development agent** (CI package P3, 2026-12-04).
+
+Context: every CI token reads an `internal` repository whatever its mappings grant (H-1052 of
+[security/visibility.md](../security/visibility.md)). Options: mark only the internal repositories a pipeline's grant reaches; or
+list every internal one. Chosen: **every internal one**, with **Every CI token: read** and a help sign that says why and what to do,
+because "who may read here from a pipeline" is answered wrongly for an internal repository no mapping names. **Writes only** and a
+pipeline's filter leave them out: neither question is about what every token reads.
+**Applied in the spec:** R-UI-279.
 
 ### Q-UI-1696 · The picker is one dialog whose steps open one after another
 

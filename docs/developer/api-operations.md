@@ -353,6 +353,8 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `POST /api/v1/ci/issuers/{issuer}/evaluate` | `evaluateCiMappings` | `ci:read` |
 | `POST /api/v1/ci/issuers/{issuer}/conditions:from-pick` | `ciConditionFromPick` | `ci:read` |
 | `GET /api/v1/ci/issuers/{issuer}/snippets/{kind}` | `getCiSnippet` | `ci:read` |
+| `GET /api/v1/ci/view/pipelines` | `listCiViewPipelines` | `ci:read` |
+| `GET /api/v1/ci/view/repositories` | `listCiViewRepositories` | `ci:read` |
 | `GET /api/v1/ci/issuances` | `listCiIssuances` | `tokens:read` |
 | `GET /api/v1/ci/issuances/{tokenId}` | `getCiIssuance` | `tokens:read` |
 | `POST /api/v1/ci/issuances/revoke` | `revokeCiIssuances` | `tokens:revoke` |

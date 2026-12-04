@@ -78,6 +78,18 @@ Every field with its default: [`ci.issuers`](../reference/configuration.md#ci).
 - An ID token that also names another service is refused: Quader's base URL is the audience, alone. Bitbucket's workspace audience may
   stand beside it, never alone.
 
+## See what every pipeline may do
+
+**Who:** holders of `ci:read`; holders of `ci:write` edit
+
+**CI identity** opens on **Pipelines**: one table per issuer, **Every job** first, a row per pinned repository, group or condition.
+**Repositories** turns it around and marks what every CI token reads.
+
+![CI identity, Pipelines: one table per issuer, a pipeline opened with each grant, its actions and its repositories](../shots/ci-view.light.png)
+
+Open a row for each grant and its repositories. The menu at a row's or a grant's end edits, disables or deletes; a mapping changed
+meanwhile is refused.
+
 ## Make a CI system available to projects
 
 **Who:** `available_to_projects` in the Helm values, or holders of `ci:write` with **Available to projects** in the issuer's settings
@@ -93,27 +105,6 @@ Off by default: a new issuer serves the tier `system` alone. **Projects** in the
 
 Making it available again restores the mappings, not the ended tokens: the jobs exchange again.
 
-## Let every job of an instance read
-
-**Who:** holders of `ci:write`, on an issuer with **Public issuer** off
-
-Every valid job of an instance reads the upstream repositories, named once, without a mapping per project:
-
-1. Open the issuer. Above **Mappings**, **Every job of this issuer** says "Only jobs that a mapping matches receive a token."
-2. **Let every job read**. **Repositories** holds `upstream/*`; add one repository or pattern per line, and policies if you like.
-3. **Save**. Every job of the instance, of projects created later too, now gets a token that reads them.
-
-| What | Rule |
-|---|---|
-| Actions | `read` only, also through its policies and groups (`every_job_read_only`; a policy that would widen it answers `409 mappings_widened`) |
-| Issuer | Only with **Public issuer** off. On gitlab.com every job would be everyone: give one group read by its `namespace_id` instead |
-| Available to projects | Not needed, and withdrawing it leaves every job reading: it is your grant, not a project's mapping |
-| Other mappings | Unchanged: it is a tier of its own, so a job a publishing mapping matches gets both |
-| `internal` repositories | Read as well, as by every CI token |
-
-**Stop** ends what the tokens already issued got from it. The API is `GET`, `PUT` and `DELETE /api/v1/ci/issuers/{issuer}/every-job`;
-the body is a mapping with `"match": {"everyJob": true}`.
-
 ## Where no branch is confirmed as protected
 
 Bitbucket, Jenkins, CircleCI, Buildkite, Azure DevOps and Kubernetes do not say whether a branch is protected. There, a writing
@@ -122,7 +113,7 @@ mapping pins the repository and the exact branch, or the identity where the toke
 
 ## Issuance records
 
-**Issued tokens** holds one record per token: repository, run, job, ref, mapping, grants (a deleted group as "deleted group"),
+**Issuances** holds one record per token: repository, run, job, ref, mapping, grants (a deleted group as "deleted group"),
 claims and state, kept `ci.issuances.retention` (one year) after expiry, never the token. The token's audit events carry its ID.
 
 ## Revoke CI tokens
@@ -130,7 +121,7 @@ claims and state, kept `ci.issuances.retention` (one year) after expiry, never t
 | To end | Do |
 |---|---|
 | A job's own token | Its last step calls `DELETE /api/v1/tokens/current` ([the job](../use/ci-jobs.md#revoke-the-token-as-the-last-step)) |
-| A run's, job's, repository's or mapping's tokens | **Revoke matching tokens** in **Issued tokens** |
+| A run's, job's, repository's or mapping's tokens | **Revoke matching tokens** in **Issuances** |
 | A mapping's grants and its matching | Disable or delete the mapping |
 | A project's grants on one CI system | Make the issuer not available to projects |
 | A CI system's tokens | Disable or delete the issuer |

@@ -8,10 +8,10 @@ Status: built. W1 (issuers and keys, [below](#w1-issuers-and-signing-keys)), W2 
 validation and the shared JWS leaf, [below](#w2-the-claim-engine-and-the-validation)), W3 (the mappings, the dry run and the snippet,
 [below](#w3-the-mappings)), W4 (the token exchange, [below](#w4-the-exchange)), W5 (CI tokens at use time, [below](#w5-use-time)) and W6
 (the admin UI) and W7 ([below](#w7-the-end-to-end-tests-on-kind)) are built. The issuer double the tests exchange against is
-test/oidcstub. Specified and not built: the CI view, provider connections and the picker (R-CI-036 to R-CI-038, packages P3 to P5);
-each package adds its section here. The issuers available to projects (R-CI-035) are built by package P2
-([below](#issuers-available-to-projects-package-p2)), the read of every job of an issuer (R-CI-039) by package P7
-([below](#p7-every-job-of-an-issuer-reads)). The CI systems beside GitLab
+test/oidcstub. Specified and not built: the picker (R-CI-038, package P5); each package adds its section here. The issuers available
+to projects (R-CI-035) are built by package P2 ([below](#issuers-available-to-projects-package-p2)), the CI view (R-CI-036) by package
+P3 ([below](#the-ci-view-package-p3)), the provider connections (R-CI-037) by package P4 and the read of every job of an issuer
+(R-CI-039) by package P7 ([below](#p7-every-job-of-an-issuer-reads)). The CI systems beside GitLab
 (R-CI-031 to R-CI-034) are built by package P1 ([below](#p1-ci-systems-beside-gitlab)), which also removed the code of the withdrawn
 R-CI-022.
 
@@ -725,7 +725,8 @@ depends on the CI system: a further format or CI system adds nothing here.
 
 ### What the other packages rely on
 
-- The CI view (P3) finds the every-job mapping in `MappingService.List` with `tier = every-job` and heads its issuer's group with it.
+- The CI view (P3) finds the every-job mapping among all mappings (`CiMappingListAll`) by `tier = every-job` and heads its issuer's group
+  with it ([below](#the-ci-view-package-p3)).
   A grant index, a bundle or a journal entry needs no case of its own: `claims.Frozen.Check` accepts the tier without a project.
 - A save of any tier goes through `check` with `facts.EveryJob` set from the tier; a saved mapping's facts come from
   `Issuer.FactsOf(m)`, never from `Facts(project)` alone, or the every-job rules are skipped.
@@ -742,6 +743,40 @@ depends on the CI system: a further format or CI system adds nothing here.
 | `TestR_CI_039_EveryJobNeverShadowsTheSystemTier`, `TestR_CI_039_TheEveryJobMappingOwnsATokenBeforeAProject` ([every_job_test.go](../../internal/ci/every_job_test.go)) | unit, under 10 ms; three mappings built in Go |
 | `TestR_CI_039_EveryJobOfAPrivateIssuerReadsWhatIsNamedOnce`, `TestR_CI_039_AJobTheSystemTierMatchesGetsBothContributions` ([every_job_test.go](../../test/integration/ci/every_job_test.go)) | integration, 6 to 11 s together on the shared stack (load-dependent); one npm repository, one package document of bytes |
 | [every-job.spec.ts](../../web/src/app/features/ci/every-job.spec.ts) | web, under 1 s; the fake API |
+
+## The CI view (package P3)
+
+[R-CI-036](../spec/ci-federation.md#r-ci-036--the-ci-view-every-mapping-by-pipeline-and-by-repository-with-its-effective-grants),
+[R-UI-279](../spec/api-and-ui.md#r-ui-279--the-ci-view), [Q-CI-93](../spec/ci-federation.md#q-ci-93--a-pipeline-of-the-ci-view-is-what-the-pin-rules-read-at-the-top-of-a-condition),
+Q-UI-1689 to Q-UI-1691. No migration and no write of its own: an edit is the mapping's `PUT` or `DELETE` with the ETag the row carries.
+
+| What | Where |
+|---|---|
+| the grants of a principal: its policies, its groups' policies and its inline grants per repository, from the installed index; one pass over the index's grants for a page of holders, each distinct inline selector matched once | `GrantsOf`, `RepositoriesAt` of [grants_of.go](../../internal/authz/grants_of.go) |
+| what a condition pins: the top-level `equals` or `in` on a claim, through `topLeaves` as the pin rules read it | `PinnedValues` of [condition.go](../../internal/ci/claims/condition.go) |
+| the grouping into pipelines, the filters, the keyset pages, the turn to repositories; the note of R-CI-032 from the actions the index resolves | `buildPipelines`, `pinOf`, `pipelinePage`, `repositoryRows` of [view.go](../../internal/ci/view.go) |
+| the statements of a page: `CiIssuerList`, `CiMappingListAll` (with `readMappings`: suspension, policy bindings, groups), `CiViewLastExchanges` (one probe of `ci_issuances_repository` per pinned repository ID) | [ci_mappings.sql](../../internal/meta/postgres/queries/ci_mappings.sql), [ci_issuances.sql](../../internal/meta/postgres/queries/ci_issuances.sql) |
+| `GET /api/v1/ci/view/pipelines`, `GET /api/v1/ci/view/repositories` (`ci:read`); the cursor is the sort key (`PipelineSortKey`, `RepositorySortKey`); `CIServices.View`, wired where the decision point is | [ci_view_api.go](../../internal/api/v1/ci_view_api.go), `ciAPI` of [wire_ci.go](../../internal/app/wire_ci.go) |
+| the page and its tabs (`?tab=`, a link's `?repository=` or `?pipeline=`); the issuer list, the issued tokens and the provider connections (P4) as tabs | [ci-view.ts](../../web/src/app/features/ci/ci-view.ts), [issuer-list.ts](../../web/src/app/features/ci/issuer-list.ts), [issuances-page.ts](../../web/src/app/features/ci/issuances-page.ts), [provider-list.ts](../../web/src/app/features/ci/provider-list.ts) |
+| the tab Pipelines: a table per issuer (`group="ci-pipelines"`), closed rows, the row's and the grant's menu, `live()` | [pipeline-list.ts](../../web/src/app/features/ci/pipeline-list.ts) |
+| the tab Repositories | [repository-reach-list.ts](../../web/src/app/features/ci/repository-reach-list.ts) |
+| the editor in a dialog (`MappingEditor` with `embedded`, its `saved` output), the actions of an inline grant | [ci-view-dialogs.ts](../../web/src/app/features/ci/ci-view-dialogs.ts), [mapping-editor.ts](../../web/src/app/features/ci/mapping-editor.ts) |
+| the words of a row and the body of an edit (`mappingInputOf`, `withInlineActions`, `withoutSelector`, `withoutGrant`) | [ci-view-model.ts](../../web/src/app/features/ci/ci-view-model.ts) |
+| the every-job mapping of P7: the pin kind `every-job` first of its issuer (`pinOrder`), its route `…/every-job` (`mappingRoute`), its writes through `putEveryJob` and `deleteEveryJob` (`saveMapping`), its **Edit** to the issuer's section | [view.go](../../internal/ci/view.go), [ci_view_api.go](../../internal/api/v1/ci_view_api.go), [ci-view-dialogs.ts](../../web/src/app/features/ci/ci-view-dialogs.ts), [pipeline-list.ts](../../web/src/app/features/ci/pipeline-list.ts) |
+
+What the view does not answer: the last exchange of a row pinned by path, by tenant or by nothing (no index on those columns); a
+grant whose repositories are a template of the job's claims names its selectors and "decided per job"; packages and paths narrow a
+grant only as the words "some packages or paths".
+
+| Test | Tier | Time, data |
+|---|---|---|
+| `TestR_CI_036_TheGrantsOfAMappingComeFromTheIndex`, `TestR_CI_036_AProjectMappingHoldsItsProjectsGrantsOnly`, `TestR_CI_036_GrantsOfSeveralHoldersAndTheInternalRepositories` ([grants_of_test.go](../../internal/authz/grants_of_test.go)) | unit | milliseconds; the CI fixture's five repositories and four policies |
+| `TestR_CI_036_PinnedValuesReadTheTopLevelAsThePinRulesDo` ([pinned_test.go](../../internal/ci/claims/pinned_test.go)) | unit | milliseconds; condition literals |
+| `TestR_CI_036_MappingsGroupIntoThePipelinesTheyPin`, `TestR_CI_036_ThePipelineListSortsFiltersAndPages`, `TestR_CI_036_TheRepositoryListNamesThePipelinesAndEveryCIToken`, `TestR_CI_036_TheEveryJobMappingHeadsItsIssuersGroup` ([view_test.go](../../internal/ci/view_test.go)) | unit | milliseconds; six or seven mappings, a fake of the index |
+| `TestR_CI_036_TheViewListsEveryGrantOnceByPipelineAndByRepository` ([view_test.go](../../test/integration/ci/view_test.go)) | integration, one web replica | about 5 s; three mappings, two policies, four repositories, one issuance record |
+| `TestR_CI_036_APageOfTheCIViewCostsAConstantNumberOfStatements` ([ci_view_test.go](../../test/integration/querybudget/ci_view_test.go)) | integration, one web replica | about 8 s; 3 then 21 mappings, 4 statements a page either way |
+| the R-CI-036 case of `TestCIIssuanceIndexes` ([ci_issuance_plans_test.go](../../test/integration/postgres/ci_issuance_plans_test.go)) | integration, EXPLAIN | milliseconds inside the test's seeded 200,000 records |
+| [ci-view.spec.ts](../../web/src/app/features/ci/ci-view.spec.ts) | web unit | about 2 s; the fake API |
 
 ## W7: the end-to-end tests on kind
 

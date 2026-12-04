@@ -297,3 +297,15 @@ SELECT o.domain, o.format, o.package_name, COALESCE(rp.key, '')::text AS reposit
    AND (o.domain, o.format, o.package_name) > (sqlc.arg(after_domain)::text, sqlc.arg(after_format)::text, sqlc.arg(after_name)::text)
  ORDER BY o.domain, o.format, o.package_name
  LIMIT sqlc.arg(max_rows)::int;
+
+-- name: CiViewLastExchanges :many
+-- The newest exchange of each pair of issuer and repository ID, with the repository path it carried: the CI view names a
+-- pipeline by it and shows when it last exchanged (R-CI-036). One probe of ci_issuances_repository per pair.
+SELECT p.issuer_id::text AS issuer_id, p.repository_id::text AS repository_id, l.issued_us, l.repository_path
+  FROM (SELECT unnest(sqlc.arg(issuer_ids)::text[]) AS issuer_id, unnest(sqlc.arg(repository_ids)::text[]) AS repository_id) p
+ CROSS JOIN LATERAL (
+       SELECT (extract(epoch FROM t.issued_at) * 1000000)::bigint AS issued_us, COALESCE(t.repository_path, '')::text AS repository_path
+         FROM ci_token_issuances t
+        WHERE t.issuer_id = p.issuer_id::uuid AND t.repository_id = p.repository_id
+        ORDER BY t.issued_at DESC
+        LIMIT 1) l;

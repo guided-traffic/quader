@@ -2,10 +2,9 @@
 
 Status: built in beta phase 5 (2026-11-03) for GitLab: R-CI-001 to R-CI-021 and R-CI-028 to R-CI-030, see the contract page
 [ci-federation.md](../developer/ci-federation.md); GitHub, Bitbucket and every other CI system (R-CI-025, R-CI-026, R-CI-031 to
-R-CI-034) by package P1, the issuers available to projects (R-CI-035) by package P2, the read of every job of an issuer
-(R-CI-039) by package P7, the provider connections (R-CI-037) by package P4 and the pipeline picker (R-CI-038) by package P5.
-Specified and not built: the CI view (R-CI-036), marked with the package that builds it; R-CI-023, R-CI-024 and R-CI-027 beyond
-GitLab stay P1. R-CI-022
+R-CI-034) by package P1, the issuers available to projects (R-CI-035) by package P2, the CI view (R-CI-036) by package P3, the
+provider connections (R-CI-037) by package P4, the pipeline picker (R-CI-038) by package P5 and the read of every job of an issuer
+(R-CI-039) by package P7. R-CI-023, R-CI-024 and R-CI-027 beyond GitLab stay P1. R-CI-022
 is withdrawn by the owner
 ([Q-CI-71](#q-ci-71--a-pipeline-signs-in-with-its-jobs-oidc-id-token-only)).
 
@@ -3062,8 +3061,11 @@ Instanzen können dann in Repos referenziert werden", [Q-CI-74](#q-ci-74--an-adm
 ### R-CI-036 · The CI view: every mapping by pipeline and by repository, with its effective grants
 Priority: **P1** · Covers: quader-only
 
-Not built (package P3). The instance-wide view the owner asked for ("welche Befugnisse in welchen Pipelines freigeschaltet sind",
-[Q-CI-75](#q-ci-75--one-instance-wide-ci-view-lists-and-edits-every-mapping)):
+Built (package P3): [view.go](../../internal/ci/view.go), `GrantsOf` of [grants_of.go](../../internal/authz/grants_of.go),
+`PinnedValues` of [condition.go](../../internal/ci/claims/condition.go), [ci_view_api.go](../../internal/api/v1/ci_view_api.go). An
+issuer's `every-job` mapping (R-CI-039) is the first row of its issuer, "Every job", with its own route. The instance-wide view the owner asked for ("welche
+Befugnisse in welchen Pipelines freigeschaltet sind", [Q-CI-75](#q-ci-75--one-instance-wide-ci-view-lists-and-edits-every-mapping),
+[Q-CI-93](#q-ci-93--a-pipeline-of-the-ci-view-is-what-the-pin-rules-read-at-the-top-of-a-condition)):
 
 - **By pipeline:** one row per issuer and the repository pin of a mapping's top-level `all` (or its tenant pin: "every
   repository of <tenant>"), ref and environment, named by the picker's label (R-CI-038), else the newest issuance's repository
@@ -3071,7 +3073,10 @@ Not built (package P3). The instance-wide view the owner asked for ("welche Befu
   entries and the groups' policies resolved to actions per Quader repository), the notes (R-CI-032, `allow_unprotected_refs`,
   cross-project opt-in) and the last exchange. An `every-job` mapping (R-CI-039) heads its issuer's group.
 - **By repository:** each Quader repository with the pipelines that reach it and their actions; an `internal` repository adds
-  "every CI token: read" (H-1052 of [security/visibility.md](../security/visibility.md)).
+  "every CI token: read" (H-1052 of [security/visibility.md](../security/visibility.md)). A virtual repository counts with read
+  alone (R-AUTHZ-009); `manage` is never a CI token's.
+- The name and the last exchange come from the newest issuance record of a pinned repository ID, one probe of the index
+  `ci_issuances_repository` per pin in one statement; a row pinned by path, by tenant or not at all has no last exchange.
 - Edits in place go through the existing mapping `PUT` with `If-Match`. `GET /api/v1/ci/view/pipelines` and
   `GET /api/v1/ci/view/repositories` (`ci:read`) answer keyset pages; each row carries its mapping's route and ETag. The effective
   grants come from the authorization index, not from a query per row.
@@ -5757,6 +5762,29 @@ every project a token, so the question is whether a withdrawal reaches it.
 **Rationale:** availability is off by default, so (b) would make every job's read depend on a switch about Owners' mappings. The
 development agent would revisit it if the owner wants one switch to stop every grant on an issuer.
 **Applied:** R-CI-035, R-CI-039; the R-CI-035 case of `TestR_CI_039_AJobTheSystemTierMatchesGetsBothContributions`.
+
+### Q-CI-93 · A pipeline of the CI view is what the pin rules read at the top of a condition
+
+Status: **Decided by the development agent** (CI package P3, 2026-12-04).
+
+Context: R-CI-036 groups the mappings into pipelines by "the repository pin of a mapping's top-level `all`". A condition can name a
+repository in many places; which of them makes a pipeline, and what a pipeline's row is called, is this decision.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The top-level pins the pin rules read (chosen) | `equals` or `in` on the profile's repository ID claim, else its path claim, else its tenant claim, at the root or as a child of the root `all` (`topLeaves`, one implementation); the same for the ref and the environment | A pipeline is what the pin rules call pinned (R-CI-005, R-CI-032), so the view and the save rules never disagree | A pin inside `any` or a nested `all` makes no pipeline: such a mapping stands in the row "every job its condition matches" |
+| (b) Every leaf on the repository claim, anywhere | One row per repository a condition mentions | Finds more | A `not` or an `any` would make pipelines that never match as shown |
+
+**Choice:** (a). Mappings of one issuer with the same pin, ref and environment are one row, whatever their tier. A row pinned by
+the repository ID is named by the repository path of its newest exchange and shows its time; a row pinned by path is named by the
+path; a tenant pin is "every repository of" the group, organisation or workspace; no pin is "every job its condition matches".
+
+**Rationale:** one reading of a condition for the save rules and the view keeps "what may this pipeline do" honest. The name and the
+last exchange read the index `ci_issuances_repository` (issuer, repository ID), so they need no migration. The picker's labels
+(R-CI-038) name a row first where they label every pinned repository or tenant (`pickedName`). The development agent would revisit (a) if
+a row pinned by path should show the last exchange too.
+
+**Applied in the spec:** R-CI-036; [api-and-ui.md](api-and-ui.md) R-UI-279.
 
 ## What this does not cover
 

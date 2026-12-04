@@ -6,21 +6,21 @@ import { CopyButton } from '../../shared/copy-button';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
-import { PageHeader } from '../../shared/ui/page-header';
 
 /**
- * The provider connections (R-CI-037, Q-CI-80): the apps registered at CI providers so users can connect their accounts and pick
+ * The provider connections (R-CI-037, Q-CI-80), the tab Provider connections of the CI view (R-UI-279): the apps registered at CI providers so users can connect their accounts and pick
  * pipelines there (R-UI-280). Declared in the Helm configuration (`ci.providers`) and read-only here; each with the callback URL the
  * administrator registers at the provider and how many accounts users connected. The client secret is never shown.
  */
 @Component({
   selector: 'quader-ci-provider-list',
-  imports: [CopyButton, DataTable, ErrorNotice, PageHeader],
+  imports: [CopyButton, DataTable, ErrorNotice],
   template: `
-    <quader-page-header heading="Provider connections" i18n-heading="@@ci.providers.heading">
-      <span meta class="badge"><span class="material-icons" aria-hidden="true">lock</span><ng-container i18n="@@ci.source.configuration">Helm configuration</ng-container></span>
-    </quader-page-header>
-    <p i18n="@@ci.providers.hint">
+    <!-- The tab Provider connections of the CI view (R-UI-279): the page's heading is the view's. -->
+    <p class="source">
+      <span class="badge"><span class="material-icons" aria-hidden="true">lock</span><ng-container i18n="@@ci.source.configuration">Helm configuration</ng-container></span>
+    </p>
+    <p class="hint" i18n="@@ci.providers.hint">
       Apps registered at CI providers, so users can connect their accounts there and pick pipelines in the mapping editor. They are declared
       in the Helm configuration; register each app's callback URL at its provider.
     </p>

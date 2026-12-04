@@ -592,6 +592,84 @@ func (q *Queries) CiMappingList(ctx context.Context, issuer string) ([]CiMapping
 	return items, nil
 }
 
+const ciMappingListAll = `-- name: CiMappingListAll :many
+SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
+       COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled,
+       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.labels, m.description, m.version, m.grant_version,
+       m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
+       (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
+  FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id
+ ORDER BY i.name, (m.tier <> 'system'), m.tier, m.priority
+`
+
+type CiMappingListAllRow struct {
+	ID           string
+	IssuerID     string
+	Issuer       string
+	PrincipalID  string
+	Tier         string
+	ProjectID    string
+	DelegationID string
+	Name         string
+	Priority     int32
+	Enabled      bool
+	Match        json.RawMessage
+	Grants       json.RawMessage
+	MaxTtlSecs   int64
+	Options      json.RawMessage
+	Labels       json.RawMessage
+	Description  string
+	Version      int64
+	GrantVersion int64
+	CreatedBy    string
+	CreatedUs    int64
+	UpdatedUs    int64
+}
+
+// Every mapping of every issuer, by issuer name, then in evaluation order: the CI view groups them into pipelines and
+// resolves their grants in memory (R-CI-036), so a page of the view reads them in one statement.
+func (q *Queries) CiMappingListAll(ctx context.Context) ([]CiMappingListAllRow, error) {
+	rows, err := q.db.Query(ctx, ciMappingListAll)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CiMappingListAllRow{}
+	for rows.Next() {
+		var i CiMappingListAllRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.IssuerID,
+			&i.Issuer,
+			&i.PrincipalID,
+			&i.Tier,
+			&i.ProjectID,
+			&i.DelegationID,
+			&i.Name,
+			&i.Priority,
+			&i.Enabled,
+			&i.Match,
+			&i.Grants,
+			&i.MaxTtlSecs,
+			&i.Options,
+			&i.Labels,
+			&i.Description,
+			&i.Version,
+			&i.GrantVersion,
+			&i.CreatedBy,
+			&i.CreatedUs,
+			&i.UpdatedUs,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const ciMappingListOfProject = `-- name: CiMappingListOfProject :many
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier,
        COALESCE(m.project_id::text, '')::text AS project_id, COALESCE(m.delegation_id::text, '')::text AS delegation_id,

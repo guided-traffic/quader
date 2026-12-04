@@ -1,4 +1,6 @@
-@if (isNew()) {
+@if (embedded()) {
+  <!-- In the CI view's dialog its title names the mapping (R-UI-279). -->
+} @else if (isNew()) {
   <quader-page-header heading="New mapping" i18n-heading="@@ci.editor.heading-new" />
   @if (project()) {
     <p class="subject" translate="no">{{ project() }}</p>

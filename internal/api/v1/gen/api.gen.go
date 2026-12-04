@@ -1396,6 +1396,135 @@ func (e CiProviderKind) Valid() bool {
 	}
 }
 
+// Defines values for CiViewGrantKind.
+const (
+	CiViewGrantKindGroup  CiViewGrantKind = "group"
+	CiViewGrantKindInline CiViewGrantKind = "inline"
+	CiViewGrantKindPolicy CiViewGrantKind = "policy"
+)
+
+// Valid indicates whether the value is a known member of the CiViewGrantKind enum.
+func (e CiViewGrantKind) Valid() bool {
+	switch e {
+	case CiViewGrantKindGroup:
+		return true
+	case CiViewGrantKindInline:
+		return true
+	case CiViewGrantKindPolicy:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CiViewPinKind.
+const (
+	CiViewPinKindEveryJob   CiViewPinKind = "every-job"
+	CiViewPinKindNone       CiViewPinKind = "none"
+	CiViewPinKindRepository CiViewPinKind = "repository"
+	CiViewPinKindTenant     CiViewPinKind = "tenant"
+)
+
+// Valid indicates whether the value is a known member of the CiViewPinKind enum.
+func (e CiViewPinKind) Valid() bool {
+	switch e {
+	case CiViewPinKindEveryJob:
+		return true
+	case CiViewPinKindNone:
+		return true
+	case CiViewPinKindRepository:
+		return true
+	case CiViewPinKindTenant:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CiViewRepositoryClass.
+const (
+	CiViewRepositoryClassLocal   CiViewRepositoryClass = "local"
+	CiViewRepositoryClassRemote  CiViewRepositoryClass = "remote"
+	CiViewRepositoryClassVirtual CiViewRepositoryClass = "virtual"
+)
+
+// Valid indicates whether the value is a known member of the CiViewRepositoryClass enum.
+func (e CiViewRepositoryClass) Valid() bool {
+	switch e {
+	case CiViewRepositoryClassLocal:
+		return true
+	case CiViewRepositoryClassRemote:
+		return true
+	case CiViewRepositoryClassVirtual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CiViewRepositoryVisibility.
+const (
+	CiViewRepositoryVisibilityInternal CiViewRepositoryVisibility = "internal"
+	CiViewRepositoryVisibilityPrivate  CiViewRepositoryVisibility = "private"
+	CiViewRepositoryVisibilityPublic   CiViewRepositoryVisibility = "public"
+)
+
+// Valid indicates whether the value is a known member of the CiViewRepositoryVisibility enum.
+func (e CiViewRepositoryVisibility) Valid() bool {
+	switch e {
+	case CiViewRepositoryVisibilityInternal:
+		return true
+	case CiViewRepositoryVisibilityPrivate:
+		return true
+	case CiViewRepositoryVisibilityPublic:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CiViewRepositoryFactClass.
+const (
+	CiViewRepositoryFactClassLocal   CiViewRepositoryFactClass = "local"
+	CiViewRepositoryFactClassRemote  CiViewRepositoryFactClass = "remote"
+	CiViewRepositoryFactClassVirtual CiViewRepositoryFactClass = "virtual"
+)
+
+// Valid indicates whether the value is a known member of the CiViewRepositoryFactClass enum.
+func (e CiViewRepositoryFactClass) Valid() bool {
+	switch e {
+	case CiViewRepositoryFactClassLocal:
+		return true
+	case CiViewRepositoryFactClassRemote:
+		return true
+	case CiViewRepositoryFactClassVirtual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CiViewRepositoryFactVisibility.
+const (
+	CiViewRepositoryFactVisibilityInternal CiViewRepositoryFactVisibility = "internal"
+	CiViewRepositoryFactVisibilityPrivate  CiViewRepositoryFactVisibility = "private"
+	CiViewRepositoryFactVisibilityPublic   CiViewRepositoryFactVisibility = "public"
+)
+
+// Valid indicates whether the value is a known member of the CiViewRepositoryFactVisibility enum.
+func (e CiViewRepositoryFactVisibility) Valid() bool {
+	switch e {
+	case CiViewRepositoryFactVisibilityInternal:
+		return true
+	case CiViewRepositoryFactVisibilityPrivate:
+		return true
+	case CiViewRepositoryFactVisibilityPublic:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CiWarningCode.
 const (
 	CrossProjectReadOnly            CiWarningCode = "cross_project_read_only"
@@ -13164,6 +13293,164 @@ type CiTraceEntry struct {
 	Tier        string          `json:"tier"`
 }
 
+// CiViewGrant One way a mapping holds actions, resolved from the authorization index (R-CI-036).
+type CiViewGrant struct {
+	// Actions The actions; never `manage`.
+	Actions []string `json:"actions"`
+
+	// Group The group of a group grant.
+	Group *string `json:"group"`
+
+	// Kind A policy that names the mapping, a policy that names one of its groups, or an inline grant.
+	Kind CiViewGrantKind `json:"kind"`
+
+	// Narrowed The grant admits only some packages or paths.
+	Narrowed bool `json:"narrowed"`
+
+	// Ordinal The inline grant's position in the mapping's `grants.inline`, from 0.
+	Ordinal *int `json:"ordinal"`
+
+	// Policy The policy of a policy or group grant.
+	Policy          *string                `json:"policy"`
+	Repositories    []CiViewRepositoryFact `json:"repositories"`
+	RepositoryCount int                    `json:"repositoryCount"`
+
+	// Selectors An inline grant's repositories as written.
+	Selectors []string `json:"selectors"`
+
+	// Templated An inline grant whose repositories are a template of the job's claims: decided per job, so `repositories` is empty.
+	Templated bool `json:"templated"`
+}
+
+// CiViewGrantKind A policy that names the mapping, a policy that names one of its groups, or an inline grant.
+type CiViewGrantKind string
+
+// CiViewMapping defines model for CiViewMapping.
+type CiViewMapping struct {
+	// Etag The mapping's ETag for `If-Match`.
+	Etag   string        `json:"etag"`
+	Grants []CiViewGrant `json:"grants"`
+
+	// Mapping An identity mapping with its resolved defaults (R-CI-009). `warnings` is present on the answer of a save only.
+	Mapping CiMapping `json:"mapping"`
+
+	// Route The mapping's path for `GET`, `PUT` and `DELETE`: the issuer's for the system tier, the project's for a project's tier, the issuer's `every-job` for its every-job mapping.
+	Route string `json:"route"`
+}
+
+// CiViewPin What a pipeline's mappings pin (R-CI-036).
+type CiViewPin struct {
+	// Claim The claim the pin reads; empty for `none`.
+	Claim string `json:"claim"`
+
+	// Kind `repository`: the repository ID or path; `tenant`: the group, organisation or workspace; `none`: neither, every job the condition matches; `every-job`: the issuer's every-job mapping (R-CI-039), first of its issuer's rows.
+	Kind   CiViewPinKind `json:"kind"`
+	Values []string      `json:"values"`
+}
+
+// CiViewPinKind `repository`: the repository ID or path; `tenant`: the group, organisation or workspace; `none`: neither, every job the condition matches; `every-job`: the issuer's every-job mapping (R-CI-039), first of its issuer's rows.
+type CiViewPinKind string
+
+// CiViewPipeline One pipeline of the CI view (R-CI-036).
+type CiViewPipeline struct {
+	// Actions What the grants give together; a virtual repository counts with read only.
+	Actions     []string `json:"actions"`
+	Environment []string `json:"environment"`
+	Issuer      string   `json:"issuer"`
+	IssuerKind  string   `json:"issuerKind"`
+
+	// Key The row's identity across pages and reads; the `pipeline` filter takes it.
+	Key            string          `json:"key"`
+	LastExchangeAt *time.Time      `json:"lastExchangeAt"`
+	Mappings       []CiViewMapping `json:"mappings"`
+
+	// Name The repository path of the newest exchange of the pinned repository IDs, or the pinned path; null when none is known.
+	Name *string `json:"name"`
+
+	// Pin What a pipeline's mappings pin (R-CI-036).
+	Pin    CiViewPin `json:"pin"`
+	Recipe *string   `json:"recipe"`
+
+	// Ref What the mappings pin of the ref; empty when they do not.
+	Ref []string `json:"ref"`
+
+	// RepositoryCount The number of repositories the grants reach.
+	RepositoryCount int `json:"repositoryCount"`
+
+	// Templated A grant's repositories are a template of the job's claims: some of what the pipeline reaches is decided per job.
+	Templated bool `json:"templated"`
+
+	// Writes A grant deploys, overwrites or deletes somewhere.
+	Writes bool `json:"writes"`
+}
+
+// CiViewPipelineList defines model for CiViewPipelineList.
+type CiViewPipelineList struct {
+	Items      []CiViewPipeline `json:"items"`
+	NextCursor *string          `json:"nextCursor"`
+}
+
+// CiViewPipelineReach defines model for CiViewPipelineReach.
+type CiViewPipelineReach struct {
+	Actions    []string `json:"actions"`
+	Issuer     string   `json:"issuer"`
+	IssuerKind string   `json:"issuerKind"`
+	Key        string   `json:"key"`
+
+	// Mappings `<name>` or `<project>/<name>`.
+	Mappings []string `json:"mappings"`
+	Name     *string  `json:"name"`
+
+	// Pin What a pipeline's mappings pin (R-CI-036).
+	Pin CiViewPin `json:"pin"`
+	Ref []string  `json:"ref"`
+}
+
+// CiViewRepository One repository of the CI view with the pipelines that reach it (R-CI-036).
+type CiViewRepository struct {
+	// Actions What the pipelines hold there together.
+	Actions []string              `json:"actions"`
+	Class   CiViewRepositoryClass `json:"class"`
+
+	// EveryCiToken The artifacts are `internal`: every CI token reads them.
+	EveryCiToken  bool                       `json:"everyCiToken"`
+	Format        string                     `json:"format"`
+	PipelineCount int                        `json:"pipelineCount"`
+	Pipelines     []CiViewPipelineReach      `json:"pipelines"`
+	Repository    string                     `json:"repository"`
+	Visibility    CiViewRepositoryVisibility `json:"visibility"`
+}
+
+// CiViewRepositoryClass defines model for CiViewRepository.Class.
+type CiViewRepositoryClass string
+
+// CiViewRepositoryVisibility defines model for CiViewRepository.Visibility.
+type CiViewRepositoryVisibility string
+
+// CiViewRepositoryFact defines model for CiViewRepositoryFact.
+type CiViewRepositoryFact struct {
+	Class  CiViewRepositoryFactClass `json:"class"`
+	Format string                    `json:"format"`
+
+	// Repository `<project>/<key>`.
+	Repository string `json:"repository"`
+
+	// Visibility The visibility level of the artifacts.
+	Visibility CiViewRepositoryFactVisibility `json:"visibility"`
+}
+
+// CiViewRepositoryFactClass defines model for CiViewRepositoryFact.Class.
+type CiViewRepositoryFactClass string
+
+// CiViewRepositoryFactVisibility The visibility level of the artifacts.
+type CiViewRepositoryFactVisibility string
+
+// CiViewRepositoryList defines model for CiViewRepositoryList.
+type CiViewRepositoryList struct {
+	Items      []CiViewRepository `json:"items"`
+	NextCursor *string            `json:"nextCursor"`
+}
+
 // CiWarning A finding of a save or a dry run that does not refuse it (R-CI-010, R-CI-011, R-CI-019). A client matches on `code`; the screen says the warning per code with `names` in its own language (R-UI-214), and `detail` is the English sentence for a reader of the API.
 type CiWarning struct {
 	Code   CiWarningCode `json:"code"`
@@ -24761,6 +25048,60 @@ type ReplaceCiIssuerParams struct {
 	IfMatch IfMatch `json:"If-Match"`
 }
 
+// ListCiViewPipelinesParams defines parameters for ListCiViewPipelines.
+type ListCiViewPipelinesParams struct {
+	// Issuer An issuer's name.
+	Issuer *string `form:"issuer,omitempty" json:"issuer,omitempty"`
+
+	// Project A project key: the pipelines with a mapping of the project's tier or a grant on one of its repositories.
+	Project *string `form:"project,omitempty" json:"project,omitempty"`
+
+	// Repository `<project>/<key>`: the pipelines that reach the repository.
+	Repository *string `form:"repository,omitempty" json:"repository,omitempty"`
+
+	// Pipeline A pipeline's `key`: that pipeline.
+	Pipeline *string `form:"pipeline,omitempty" json:"pipeline,omitempty"`
+
+	// Writes true: the pipelines that deploy, overwrite or delete somewhere.
+	Writes *bool `form:"writes,omitempty" json:"writes,omitempty"`
+
+	// Q Text in the issuer, the name, the pins, the mappings, their policies and groups, or a repository reached; case-insensitive.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListCiViewRepositoriesParams defines parameters for ListCiViewRepositories.
+type ListCiViewRepositoriesParams struct {
+	// Issuer An issuer's name: its pipelines' grants.
+	Issuer *string `form:"issuer,omitempty" json:"issuer,omitempty"`
+
+	// Project A project key: its repositories.
+	Project *string `form:"project,omitempty" json:"project,omitempty"`
+
+	// Repository `<project>/<key>`: that repository.
+	Repository *string `form:"repository,omitempty" json:"repository,omitempty"`
+
+	// Pipeline A pipeline's `key`: the repositories it reaches.
+	Pipeline *string `form:"pipeline,omitempty" json:"pipeline,omitempty"`
+
+	// Writes true: the pipelines' writes only.
+	Writes *bool `form:"writes,omitempty" json:"writes,omitempty"`
+
+	// Q The repository's name or format; case-insensitive.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // UpdateDownloadLinkSettingsParams defines parameters for UpdateDownloadLinkSettings.
 type UpdateDownloadLinkSettingsParams struct {
 	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
@@ -28714,6 +29055,12 @@ type ServerInterface interface {
 	// ListCiProviders List the provider connections
 	// (GET /api/v1/ci/providers)
 	ListCiProviders(w http.ResponseWriter, r *http.Request)
+	// ListCiViewPipelines List the pipelines of the CI view
+	// (GET /api/v1/ci/view/pipelines)
+	ListCiViewPipelines(w http.ResponseWriter, r *http.Request, params ListCiViewPipelinesParams)
+	// ListCiViewRepositories List the repositories of the CI view
+	// (GET /api/v1/ci/view/repositories)
+	ListCiViewRepositories(w http.ResponseWriter, r *http.Request, params ListCiViewRepositoriesParams)
 	// GetDownloadLinkSettings Read the switch of the signed links, its details and each connection's state
 	// (GET /api/v1/download-links/settings)
 	GetDownloadLinkSettings(w http.ResponseWriter, r *http.Request)
@@ -32899,6 +33246,254 @@ func (siw *ServerInterfaceWrapper) ListCiProviders(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListCiProviders(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCiViewPipelines operation middleware
+func (siw *ServerInterfaceWrapper) ListCiViewPipelines(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCiViewPipelinesParams
+
+	// ------------- Optional query parameter "issuer" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "issuer", r.URL.Query(), &params.Issuer, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "issuer"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "issuer", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "project" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "project", r.URL.Query(), &params.Project, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "project"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "repository" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "repository", r.URL.Query(), &params.Repository, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "repository"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repository", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "pipeline" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "pipeline", r.URL.Query(), &params.Pipeline, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "pipeline"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pipeline", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "writes" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "writes", r.URL.Query(), &params.Writes, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "writes"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "writes", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCiViewPipelines(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCiViewRepositories operation middleware
+func (siw *ServerInterfaceWrapper) ListCiViewRepositories(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCiViewRepositoriesParams
+
+	// ------------- Optional query parameter "issuer" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "issuer", r.URL.Query(), &params.Issuer, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "issuer"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "issuer", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "project" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "project", r.URL.Query(), &params.Project, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "project"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "repository" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "repository", r.URL.Query(), &params.Repository, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "repository"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repository", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "pipeline" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "pipeline", r.URL.Query(), &params.Pipeline, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "pipeline"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pipeline", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "writes" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "writes", r.URL.Query(), &params.Writes, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "writes"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "writes", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCiViewRepositories(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -53005,6 +53600,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/ci/issuers", wrapper.CreateCiIssuer)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/ci/issuers:test", wrapper.TestCiIssuer)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/ci/profiles", wrapper.ListCiProfiles)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/ci/view/pipelines", wrapper.ListCiViewPipelines)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/ci/view/repositories", wrapper.ListCiViewRepositories)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/ci/issuers/{name}", wrapper.DeleteCiIssuer)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/ci/issuers/{name}", wrapper.GetCiIssuer)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/ci/issuers/{name}", wrapper.ReplaceCiIssuer)

@@ -38,6 +38,25 @@ export type CiProfile = Schema<'CiProfile'>;
 export type CiPick = Schema<'CiPick'>;
 export type CiPickCondition = Schema<'CiPickCondition'>;
 export type CiIssuerKind = CiIssuer['kind'];
+export type CiViewPipeline = Schema<'CiViewPipeline'>;
+export type CiViewMapping = Schema<'CiViewMapping'>;
+export type CiViewGrant = Schema<'CiViewGrant'>;
+export type CiViewPin = Schema<'CiViewPin'>;
+export type CiViewRepository = Schema<'CiViewRepository'>;
+export type CiViewPipelineReach = Schema<'CiViewPipelineReach'>;
+export type CiViewRepositoryFact = Schema<'CiViewRepositoryFact'>;
+
+/** The filters of the CI view's two lists (R-CI-036): every member is optional. */
+export interface CiViewFilters {
+  readonly issuer?: string;
+  readonly project?: string;
+  /** `<project>/<key>`. */
+  readonly repository?: string;
+  /** A pipeline's `key`. */
+  readonly pipeline?: string;
+  readonly writes?: boolean;
+  readonly q?: string;
+}
 
 /** The issuer name pattern (R-CI-002), checked live in the form; the server decides. */
 export const CI_NAME_PATTERN = /^[a-z0-9][a-z0-9._-]{1,63}$/;
@@ -102,6 +121,10 @@ export abstract class CiApi {
   abstract snippet(issuer: string, mapping: string, format: SnippetFormat, project: string | null, kind?: string): Promise<string>;
 
   abstract listIssuances(filters: IssuanceFilters, project: string | null): PageFetcher<CiIssuance>;
+  /** The CI view by pipeline (R-CI-036): each pipeline with its mappings, their routes and ETags, and the grants they give. */
+  abstract viewPipelines(filters: CiViewFilters): PageFetcher<CiViewPipeline>;
+  /** The CI view by repository (R-CI-036): each repository with the pipelines that reach it. */
+  abstract viewRepositories(filters: CiViewFilters): PageFetcher<CiViewRepository>;
   abstract getIssuance(tokenId: string): Promise<CiIssuanceDetail>;
   /** The number of tokens revoked. */
   abstract revokeIssuances(request: CiRevokeRequest): Promise<number>;
@@ -243,6 +266,14 @@ export class HttpCiApi extends CiApi {
   override listIssuances(filters: IssuanceFilters, project: string | null): PageFetcher<CiIssuance> {
     const url = project ? `/api/v1/projects/${seg(project)}/ci/issuances` : '/api/v1/ci/issuances';
     return this.client.page<CiIssuance>(url, cleanQuery(filters));
+  }
+
+  override viewPipelines(filters: CiViewFilters): PageFetcher<CiViewPipeline> {
+    return this.client.page<CiViewPipeline>('/api/v1/ci/view/pipelines', cleanQuery({ ...filters, writes: filters.writes || undefined }));
+  }
+
+  override viewRepositories(filters: CiViewFilters): PageFetcher<CiViewRepository> {
+    return this.client.page<CiViewRepository>('/api/v1/ci/view/repositories', cleanQuery({ ...filters, writes: filters.writes || undefined }));
   }
 
   override async getIssuance(tokenId: string): Promise<CiIssuanceDetail> {

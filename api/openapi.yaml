@@ -9649,6 +9649,90 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Internal"
+  /api/v1/ci/view/pipelines:
+    get:
+      operationId: listCiViewPipelines
+      tags: [ci]
+      summary: List the pipelines of the CI view
+      description: |
+        Every mapping of every issuer, grouped into the pipelines its condition pins (R-CI-036): one row per issuer and the
+        repository pin of the mapping's top-level `all` (or its tenant pin), ref and environment, the pins the pin rules read.
+        Per row its mappings, each with its route and ETag for the existing `PUT` and `DELETE` with `If-Match`, and the grants
+        each gives resolved from the authorization index: the policies that name it, the policies that name its groups and
+        its inline grants, each with its actions and the first ten repositories it reaches (`repositoryCount` counts them all;
+        an inline grant whose repositories are a template of the job's claims is `templated` and names none). `name` is the
+        repository path of the newest exchange of a pinned repository ID, `lastExchangeAt` its time. Sorted by issuer, then
+        the every-job mapping before repository pins before tenant pins before none, then by name; a keyset page costs a constant number of statements.
+      x-quader-permission:
+        permission: ci:read
+      parameters:
+        - {name: issuer, in: query, description: An issuer's name., schema: {type: string}}
+        - {name: project, in: query, description: "A project key: the pipelines with a mapping of the project's tier or a grant on one of its repositories.", schema: {type: string}}
+        - {name: repository, in: query, description: "`<project>/<key>`: the pipelines that reach the repository.", schema: {type: string}}
+        - {name: pipeline, in: query, description: "A pipeline's `key`: that pipeline.", schema: {type: string}}
+        - {name: writes, in: query, description: "true: the pipelines that deploy, overwrite or delete somewhere.", schema: {type: boolean}}
+        - {name: q, in: query, description: "Text in the issuer, the name, the pins, the mappings, their policies and groups, or a repository reached; case-insensitive.", schema: {type: string}}
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of pipelines.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CiViewPipelineList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/ci/view/repositories:
+    get:
+      operationId: listCiViewRepositories
+      tags: [ci]
+      summary: List the repositories of the CI view
+      description: |
+        Each repository a pipeline's grants reach, with the first ten pipelines and their actions there (`pipelineCount`
+        counts them all), and each repository whose artifacts are `internal`, which every CI token reads (`everyCiToken`,
+        H-1052 of the visibility page); those are left out with `writes=true` or `pipeline` (R-CI-036). A virtual repository
+        is read only. Sorted by name; a keyset page costs a constant number of statements.
+      x-quader-permission:
+        permission: ci:read
+      parameters:
+        - {name: issuer, in: query, description: "An issuer's name: its pipelines' grants.", schema: {type: string}}
+        - {name: project, in: query, description: "A project key: its repositories.", schema: {type: string}}
+        - {name: repository, in: query, description: "`<project>/<key>`: that repository.", schema: {type: string}}
+        - {name: pipeline, in: query, description: "A pipeline's `key`: the repositories it reaches.", schema: {type: string}}
+        - {name: writes, in: query, description: "true: the pipelines' writes only.", schema: {type: boolean}}
+        - {name: q, in: query, description: The repository's name or format; case-insensitive., schema: {type: string}}
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of repositories.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CiViewRepositoryList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /api/v1/ci/issuers/{name}:
     parameters:
       - name: name
@@ -29016,6 +29100,110 @@ components:
         updatedAt: {type: string, format: date-time}
         unconfirmedProtection: {type: [string, "null"], pattern: "^(branch|identity|unnamed)$", description: "The note of R-CI-032, derived: the mapping writes and its issuer's CI system confirms no branch protection. `branch`: the repository and branch are pinned, everyone who can push to the branch can publish; `identity`: the token names no repository or branch, every pipeline that may use the pinned identity can publish. null otherwise."}
         warnings: {type: array, items: {$ref: "#/components/schemas/CiWarning"}}
+    CiViewPin:
+      type: object
+      description: What a pipeline's mappings pin (R-CI-036).
+      additionalProperties: false
+      required: [kind, claim, values]
+      properties:
+        kind: {type: string, enum: [repository, tenant, none, every-job], description: "`repository`: the repository ID or path; `tenant`: the group, organisation or workspace; `none`: neither, every job the condition matches; `every-job`: the issuer's every-job mapping (R-CI-039), first of its issuer's rows."}
+        claim: {type: string, description: The claim the pin reads; empty for `none`.}
+        values: {type: array, items: {type: string}}
+    CiViewRepositoryFact:
+      type: object
+      additionalProperties: false
+      required: [repository, format, class, visibility]
+      properties:
+        repository: {type: string, description: "`<project>/<key>`."}
+        format: {type: string}
+        class: {type: string, enum: [local, remote, virtual]}
+        visibility: {type: string, enum: [private, internal, public], description: The visibility level of the artifacts.}
+    CiViewGrant:
+      type: object
+      description: One way a mapping holds actions, resolved from the authorization index (R-CI-036).
+      additionalProperties: false
+      required: [kind, policy, group, ordinal, selectors, actions, narrowed, templated, repositoryCount, repositories]
+      properties:
+        kind: {type: string, enum: [policy, group, inline], description: "A policy that names the mapping, a policy that names one of its groups, or an inline grant."}
+        policy: {type: [string, "null"], description: The policy of a policy or group grant.}
+        group: {type: [string, "null"], description: The group of a group grant.}
+        ordinal: {type: [integer, "null"], description: "The inline grant's position in the mapping's `grants.inline`, from 0."}
+        selectors: {type: array, items: {type: string}, description: "An inline grant's repositories as written."}
+        actions: {type: array, items: {type: string}, description: "The actions; never `manage`."}
+        narrowed: {type: boolean, description: The grant admits only some packages or paths.}
+        templated: {type: boolean, description: "An inline grant whose repositories are a template of the job's claims: decided per job, so `repositories` is empty."}
+        repositoryCount: {type: integer}
+        repositories: {type: array, maxItems: 10, items: {$ref: "#/components/schemas/CiViewRepositoryFact"}}
+    CiViewMapping:
+      type: object
+      additionalProperties: false
+      required: [mapping, route, etag, grants]
+      properties:
+        mapping: {$ref: "#/components/schemas/CiMapping"}
+        route: {type: string, description: "The mapping's path for `GET`, `PUT` and `DELETE`: the issuer's for the system tier, the project's for a project's tier, the issuer's `every-job` for its every-job mapping."}
+        etag: {type: string, description: "The mapping's ETag for `If-Match`."}
+        grants: {type: array, items: {$ref: "#/components/schemas/CiViewGrant"}}
+    CiViewPipeline:
+      type: object
+      description: One pipeline of the CI view (R-CI-036).
+      additionalProperties: false
+      required: [key, issuer, issuerKind, recipe, pin, ref, environment, name, writes, actions, repositoryCount, templated, lastExchangeAt, mappings]
+      properties:
+        key: {type: string, description: The row's identity across pages and reads; the `pipeline` filter takes it.}
+        issuer: {type: string}
+        issuerKind: {type: string}
+        recipe: {type: [string, "null"]}
+        pin: {$ref: "#/components/schemas/CiViewPin"}
+        ref: {type: array, items: {type: string}, description: What the mappings pin of the ref; empty when they do not.}
+        environment: {type: array, items: {type: string}}
+        name: {type: [string, "null"], description: "The repository path of the newest exchange of the pinned repository IDs, or the pinned path; null when none is known."}
+        writes: {type: boolean, description: "A grant deploys, overwrites or deletes somewhere."}
+        actions: {type: array, items: {type: string}, description: "What the grants give together; a virtual repository counts with read only."}
+        repositoryCount: {type: integer, description: The number of repositories the grants reach.}
+        templated: {type: boolean, description: "A grant's repositories are a template of the job's claims: some of what the pipeline reaches is decided per job."}
+        lastExchangeAt: {type: [string, "null"], format: date-time}
+        mappings: {type: array, items: {$ref: "#/components/schemas/CiViewMapping"}}
+    CiViewPipelineList:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/CiViewPipeline"}}
+        nextCursor: {type: [string, "null"]}
+    CiViewPipelineReach:
+      type: object
+      additionalProperties: false
+      required: [key, issuer, issuerKind, pin, ref, name, mappings, actions]
+      properties:
+        key: {type: string}
+        issuer: {type: string}
+        issuerKind: {type: string}
+        pin: {$ref: "#/components/schemas/CiViewPin"}
+        ref: {type: array, items: {type: string}}
+        name: {type: [string, "null"]}
+        mappings: {type: array, items: {type: string}, description: "`<name>` or `<project>/<name>`."}
+        actions: {type: array, items: {type: string}}
+    CiViewRepository:
+      type: object
+      description: One repository of the CI view with the pipelines that reach it (R-CI-036).
+      additionalProperties: false
+      required: [repository, format, class, visibility, everyCiToken, actions, pipelineCount, pipelines]
+      properties:
+        repository: {type: string}
+        format: {type: string}
+        class: {type: string, enum: [local, remote, virtual]}
+        visibility: {type: string, enum: [private, internal, public]}
+        everyCiToken: {type: boolean, description: "The artifacts are `internal`: every CI token reads them."}
+        actions: {type: array, items: {type: string}, description: What the pipelines hold there together.}
+        pipelineCount: {type: integer}
+        pipelines: {type: array, maxItems: 10, items: {$ref: "#/components/schemas/CiViewPipelineReach"}}
+    CiViewRepositoryList:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/CiViewRepository"}}
+        nextCursor: {type: [string, "null"]}
     CiMappingList:
       type: object
       additionalProperties: false

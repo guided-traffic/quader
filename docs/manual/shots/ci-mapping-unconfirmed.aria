@@ -31,3 +31,14 @@
         - note: "The CI system does not confirm that this branch is protected: everyone who can push to it can publish."
       - cell "Actions for portal-cli-main-branch-publishes":
         - button "Actions for portal-cli-main-branch-publishes"
+    - 'row "Order 2 portal-docs-develop-reads Tier System Priority 20 Condition repositoryUuid = {<id>} and branchName = develop Grants read: web-frontend/assets · design/** Actions for portal-docs-develop-reads"':
+      - cell "Order 2"
+      - rowheader "portal-docs-develop-reads":
+        - link "portal-docs-develop-reads":
+          - /url: /ui/admin/ci/bitbucket-acme/mappings/portal-docs-develop-reads
+      - cell "Tier System"
+      - cell "Priority 20"
+      - 'cell "Condition repositoryUuid = {<id>} and branchName = develop"'
+      - 'cell "Grants read: web-frontend/assets · design/**"'
+      - cell "Actions for portal-docs-develop-reads":
+        - button "Actions for portal-docs-develop-reads"

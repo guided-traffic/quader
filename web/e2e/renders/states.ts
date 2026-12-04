@@ -323,7 +323,7 @@ export async function* adminLists(page: Page): AsyncGenerator<string> {
   yield 'tokens-revoke';
   await cancel(page);
 
-  await page.goto('/ui/admin/ci/issuances');
+  await page.goto('/ui/admin/ci?tab=issuances');
   drawer = await drawerOf(page, page.locator('main quader-list-head'));
   await drawer.locator('input[name="issuer"]').fill(ciIssuer);
   await drawer.locator('input[name="repositoryId"]').fill('4711');
@@ -483,6 +483,49 @@ export async function* issuerStates(page: Page): AsyncGenerator<string> {
   await menuFrom(page, page.locator('main quader-ci-mapping-list td.actions button[aria-haspopup="menu"]').first());
   yield 'mapping-menu';
   await escape(page);
+}
+
+/**
+ * The CI view (R-UI-279): the pipelines as the seed gives them (seedCiView), the first row opened, its menu at the row's end, the full
+ * editor as a dialog, an inline grant's actions in a dialog, and the empty states of both lists, answered empty in the browser. Found by
+ * place and test id, never by a word, for the German pass.
+ */
+export async function* ciViewStates(page: Page): AsyncGenerator<string> {
+  const list = page.locator('main quader-ci-pipeline-list');
+  await expect(list.locator('tbody tr').first()).toBeVisible();
+  yield '';
+  await list.locator('th button[aria-expanded]').first().click();
+  await expect(list.locator('.collapse-region.open .grant-row').first()).toBeVisible();
+  await still(page);
+  yield 'expanded';
+  await list.locator('td.actions button').first().click();
+  const menu = page.locator('.cdk-overlay-container .menu');
+  await expect(menu).toBeVisible();
+  yield 'row-menu';
+  await menu.locator('.menu-item').first().click();
+  await expect(page.locator('quader-ci-mapping-editor-dialog form')).toBeVisible();
+  await still(page);
+  yield 'editor';
+  await page.keyboard.press('Escape');
+  await expect(page.locator('quader-ci-mapping-editor-dialog')).toHaveCount(0);
+  await list.locator('.collapse-region.open .grant-row button').first().click();
+  await expect(menu).toBeVisible();
+  await menu.locator('.menu-item').first().click();
+  await expect(page.locator('quader-ci-inline-actions-dialog')).toBeVisible();
+  await still(page);
+  yield 'actions';
+  await page.keyboard.press('Escape');
+  await expect(page.locator('quader-ci-inline-actions-dialog')).toHaveCount(0);
+  for (const [tab, call, state] of [
+    ['pipelines', '**/api/v1/ci/view/pipelines*', 'empty'],
+    ['repositories', '**/api/v1/ci/view/repositories*', 'repositories-empty'],
+  ] as const) {
+    await page.route(call, (route) => route.fulfill({ json: { items: [], nextCursor: null } }));
+    await page.goto(`/ui/admin/ci?tab=${tab}`);
+    await expect(page.locator('main quader-empty-state')).toBeVisible();
+    yield state;
+    await page.unroute(call);
+  }
 }
 
 /**

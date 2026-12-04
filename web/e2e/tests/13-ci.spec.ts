@@ -119,7 +119,7 @@ test('R-UI-035 R-UI-036 R-CI-019 an administrator registers the issuer, creates 
   await signInLocal(page);
 
   await test.step('the issuer list is empty, and the new issuer is registered with the CA of the double', async () => {
-    await page.goto('/ui/en/admin/ci');
+    await page.goto('/ui/en/admin/ci?tab=issuers');
     await expect(page.getByRole('heading', { name: 'CI identity', level: 1 })).toBeVisible();
     await expect(page.getByText('Not available yet')).toHaveCount(0);
     await accessible(page, 'CI issuers');
@@ -256,7 +256,7 @@ test('R-UI-035 R-UI-036 R-CI-019 an administrator registers the issuer, creates 
         job_id: string;
       }
     ).job_id;
-    await page.goto('/ui/en/admin/ci/issuances');
+    await page.goto('/ui/en/admin/ci?tab=issuances');
     const drawer = await openFilters(page);
     await drawer.getByLabel('Issuer', { exact: true }).fill(issuerName);
     await drawer.getByLabel('Job ID').fill(jobId);

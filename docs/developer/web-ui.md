@@ -2165,12 +2165,12 @@ work packages is [ci-federation.md](ci-federation.md). The manual pages are `doc
 
 | Route | Screen | Shown to |
 |---|---|---|
-| `/admin/ci` | `IssuerList`: name, kind, URL, audiences, mapping count, key status (last fetch or error), source (`configuration` marked) | `ci:read` (navigation: Identity > CI identity) |
+| `/admin/ci` (`?tab=pipelines`, `repositories`, `issuers`) | `CiView` ([section of ci-federation.md](ci-federation.md#the-ci-view-package-p3)): `PipelineList`, `RepositoryReachList`, and `IssuerList` (name, kind, URL, audiences, availability, mapping count, key status, source) | `ci:read`; edits `ci:write` |
 | `/admin/ci/new` | `IssuerCreate` with `IssuerForm` (discovery and key check through `validate`) | `ci:write` |
 | `/admin/ci/:issuer` | `IssuerDetail`: tabs Settings (`IssuerForm`; read-only with the source named for a configuration issuer), Keys (`IssuerKeys`, "Refresh keys"), Mappings (`MappingList`), Issuances (`IssuanceList`); `?tab=` | `ci:read` |
 | `/admin/ci/:issuer/mappings/new`, `/…/mappings/:mapping` | `MappingEditor` | `ci:write` writes, `ci:read` reads |
 | `/admin/ci/:issuer/test` (`?mapping=`) | `ClaimTester` | `ci:read` |
-| `/admin/ci/issuances` | `IssuancesPage` over `IssuanceList` (filters, bulk revoke) | `tokens:read`; revoke `tokens:revoke` |
+| `/admin/ci?tab=issuances` | the CI view's tab Issuances: `IssuancesPage` over `IssuanceList` (filters, bulk revoke) | `tokens:read`; revoke `tokens:revoke` |
 | `/projects/:project/ci`, `…/ci/mappings/new?issuer=`, `…/ci/mappings/:mapping?issuer=`, `…/ci/test?issuer=&mapping=` | `ProjectCi`, and the same `MappingEditor`, `ClaimTester` with `project` set | `ci:read` or the role of the project (an Owner writes) |
 
 How the pieces fit:

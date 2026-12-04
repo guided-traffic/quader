@@ -16,6 +16,17 @@ SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.pri
  WHERE i.name = sqlc.arg(issuer)::text
  ORDER BY (m.tier <> 'system'), m.tier, m.priority;
 
+-- name: CiMappingListAll :many
+-- Every mapping of every issuer, by issuer name, then in evaluation order: the CI view groups them into pipelines and
+-- resolves their grants in memory (R-CI-036), so a page of the view reads them in one statement.
+SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
+       COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled,
+       m.match, m.grants, COALESCE(extract(epoch FROM m.max_ttl), 0)::bigint AS max_ttl_secs, m.options, m.labels, m.description, m.version, m.grant_version,
+       m.created_by, (extract(epoch FROM m.created_at) * 1000000)::bigint AS created_us,
+       (extract(epoch FROM m.updated_at) * 1000000)::bigint AS updated_us
+  FROM ci_mappings m JOIN ci_issuers i ON i.id = m.issuer_id
+ ORDER BY i.name, (m.tier <> 'system'), m.tier, m.priority;
+
 -- name: CiMappingsOfIssuerID :many
 -- The same rows by issuer ID, for the mapping set a replica caches (R-CI-009): the set and the
 -- issuer's versions are read in one transaction by the caller.

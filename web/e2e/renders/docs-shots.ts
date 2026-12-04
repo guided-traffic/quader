@@ -116,7 +116,9 @@ export const docsShots: readonly DocsShot[] = [
   // CI systems (docs/manual/administer/ci-systems.md, use/ci-jobs.md, use/ci-pipelines.md): the issuers and whether projects may use
   // them, a new GitHub issuer with its hosts and a passed connection test, another CI system with its recipe, and a Bitbucket issuer's
   // mappings with the note that the CI system does not confirm a protected branch.
-  { id: 'ci-issuers', screen: 'admin-ci', kind: 'admin', state: '', region: 'main quader-ci-issuer-list', height: 420 },
+  { id: 'ci-issuers', screen: 'admin-ci-issuers', kind: 'admin', state: '', region: 'main quader-ci-issuer-list', height: 420 },
+  // The CI view (docs/manual/administer/ci-systems.md): the pipelines with the first row opened.
+  { id: 'ci-view', screen: 'admin-ci-states', kind: 'admin', state: 'expanded', region: 'main quader-ci-pipeline-list', height: 560 },
   { id: 'ci-issuer-new', screen: 'admin-ci-new-systems', kind: 'admin', state: 'github', region: 'main quader-ci-issuer-form', height: 520 },
   { id: 'ci-issuer-recipe', screen: 'admin-ci-new-systems', kind: 'admin', state: 'generic', region: 'main quader-ci-issuer-form', height: 520 },
   { id: 'ci-mapping-unconfirmed', screen: 'admin-ci-issuer-unconfirmed', kind: 'admin', state: '', region: 'main quader-ci-mapping-list', height: 420 },

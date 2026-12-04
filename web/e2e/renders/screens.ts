@@ -155,6 +155,7 @@ import {
   issuerStates,
   projectCiChoices,
   everyJobStates,
+  ciViewStates,
   legalAlone,
   legalBar,
   legalDrawers,
@@ -4610,7 +4611,7 @@ export const screens: readonly Screen[] = [
   // A user's connected accounts at CI providers, metadata only, and an administrator's Disconnect (R-UI-280).
   { id: 'user-ci-accounts', path: '/ui/admin/users/sam', kinds: admins, walk: userAccounts, de: true },
   // The provider connections of the values, read-only (R-CI-037, Q-UI-1693).
-  { id: 'ci-providers', path: '/ui/admin/ci/providers', kinds: admins, walk: providerConnections, de: true },
+  { id: 'ci-providers', path: '/ui/admin/ci?tab=providers', kinds: admins, walk: providerConnections, de: true },
   // A user a binding of the Helm configuration names: Delete unavailable, the reason tapped (Q-AUTHZ-235, R-UI-270).
   { id: 'admin-user-helm', path: '/ui/admin/users/sam', kinds: ['admin'], walk: helmUser, de: true, states: overlays('delete') },
   { id: 'admin-groups', path: '/ui/admin/groups', kinds: admins, walk: filtersOpen() },
@@ -4646,9 +4647,13 @@ export const screens: readonly Screen[] = [
   { id: 'admin-limits-profile-new', path: '/ui/admin/limits/profiles/new', kinds: admins },
   { id: 'admin-limits-projects', path: '/ui/admin/limits/projects', kinds: auditors },
   { id: 'admin-limits-blocks', path: '/ui/admin/limits/blocks', kinds: auditors },
-  { id: 'admin-ci', path: '/ui/admin/ci', kinds: admins },
+  // The CI view (R-UI-279): its four tabs as they open, then the pipelines' states: a row opened, its menu, the editor and an inline
+  // grant's actions as dialogs, and the empty lists.
+  { id: 'admin-ci', path: '/ui/admin/ci', kinds: auditors, de: true },
+  { id: 'admin-ci-states', path: '/ui/admin/ci', kinds: admins, walk: ciViewStates, de: true, states: overlays('row-menu', 'editor', 'actions') },
+  { id: 'admin-ci-issuers', path: '/ui/admin/ci?tab=issuers', kinds: admins },
   { id: 'admin-ci-new', path: '/ui/admin/ci/new', kinds: admins },
-  { id: 'admin-ci-issuances', path: '/ui/admin/ci/issuances', kinds: admins, walk: issuances, states: overlays('detail') },
+  { id: 'admin-ci-issuances', path: '/ui/admin/ci?tab=issuances', kinds: admins, walk: issuances, states: overlays('detail') },
   // The direct reads from the object store on a registration's card (R-BAS-071), answered in the browser (bastions.ts).
   { id: 'admin-bastions', path: '/ui/admin/bastions', kinds: admins, walk: bastionsHandover, tables: 'quader-bastion-card quader-data-table' },
   { id: 'admin-bastions-read', path: '/ui/admin/bastions', kinds: ['auditor'], walk: bastionsRead, tables: 'quader-bastion-card quader-data-table' },
@@ -4746,7 +4751,7 @@ export const screens: readonly Screen[] = [
   { id: 'upstream-registry-tests', path: '/ui/admin/upstream/docker-hub', kinds: admins, walk: registryTests, de: true },
   { id: 'failure-ci-claim-tester', path: `/ui/admin/ci/${ciIssuer}/test`, kinds: admins, walk: claimTesterFailure, de: true },
   { id: 'failure-ci-issuer-keys', path: `/ui/admin/ci/${ciIssuer}?tab=keys`, kinds: admins, walk: issuerKeysFailure, de: true },
-  { id: 'failure-ci-issuers', path: '/ui/admin/ci', kinds: admins, walk: issuerListFailure, de: true },
+  { id: 'failure-ci-issuers', path: '/ui/admin/ci?tab=issuers', kinds: admins, walk: issuerListFailure, de: true },
   { id: 'failure-system-jobs', path: '/ui/admin/system/jobs', kinds: admins, walk: jobsFailures, de: true },
   { id: 'failure-system-valkey', path: '/ui/admin/system', kinds: admins, walk: valkeyDegraded, de: true },
   // The owner's case of 2026-11-30 (R-UI-004, session-end.ts): the session ends while System status is open, on an installation

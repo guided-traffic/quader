@@ -21,6 +21,11 @@ import {
   CiPickCondition,
   CiRevokeRequest,
   CiTraceEntry,
+  CiViewFilters,
+  CiViewGrant,
+  CiViewPipeline,
+  CiViewRepository,
+  CiViewRepositoryFact,
   CiWarning,
   IssuanceFilters,
   SnippetFormat,
@@ -811,6 +816,39 @@ export class FakeCiApi extends CiApi {
     };
   }
 
+  /** The filters of every read of the CI view, in order. */
+  readonly viewFilters: CiViewFilters[] = [];
+  /** The repositories the view answers; empty derives them from the pipelines' grants. */
+  viewRepositoryRows: CiViewRepository[] | null = null;
+
+  /**
+   * The CI view by pipeline (R-CI-036), derived from the stored mappings so an edit shows on the next read: one pipeline per
+   * mapping, keyed by issuer and name; a policy grant reaches `it/npm-internal`, an inline grant the repositories it names.
+   */
+  override viewPipelines(filters: CiViewFilters): PageFetcher<CiViewPipeline> {
+    return async (cursor, limit): Promise<Page<CiViewPipeline>> => {
+      this.gate();
+      this.viewFilters.push(filters);
+      const all = this.mappings.map((m) => viewPipelineOf(m)).filter((p) => keepsPipeline(p, filters));
+      const start = cursor === null ? 0 : Number.parseInt(cursor, 10);
+      const end = start + limit;
+      return { items: all.slice(start, end), nextCursor: end < all.length ? String(end) : null };
+    };
+  }
+
+  override viewRepositories(filters: CiViewFilters): PageFetcher<CiViewRepository> {
+    return async (cursor, limit): Promise<Page<CiViewRepository>> => {
+      this.gate();
+      this.viewFilters.push(filters);
+      const all = (this.viewRepositoryRows ?? repositoriesOf(this.mappings.map((m) => viewPipelineOf(m)))).filter(
+        (r) => (!filters.q || r.repository.includes(filters.q)) && (!filters.pipeline || r.pipelines.some((p) => p.key === filters.pipeline)),
+      );
+      const start = cursor === null ? 0 : Number.parseInt(cursor, 10);
+      const end = start + limit;
+      return { items: all.slice(start, end), nextCursor: end < all.length ? String(end) : null };
+    };
+  }
+
   override async getIssuance(tokenId: string): Promise<CiIssuanceDetail> {
     this.gate();
     const issuance = this.issuances.find((i) => i.tokenId === tokenId);
@@ -837,6 +875,83 @@ export class FakeCiApi extends CiApi {
     });
     return revoked;
   }
+}
+
+function factOf(repository: string): CiViewRepositoryFact {
+  return { repository: repository.includes('/') ? repository : `it/${repository}`, format: 'npm', class: 'local', visibility: 'private' };
+}
+
+/** A mapping of the fake as the CI view shows it: a pipeline of its own, pinned by the first ID claim it tests. */
+export function viewPipelineOf(m: CiMapping): CiViewPipeline {
+  const grants: CiViewGrant[] = [
+    ...(m.grants.policies ?? []).map(
+      (p): CiViewGrant => ({
+        kind: 'policy', policy: p, group: null, ordinal: null, selectors: [], actions: ['read'], narrowed: false, templated: false,
+        repositoryCount: 1, repositories: [factOf('npm-internal')],
+      }),
+    ),
+    ...(m.grants.inline ?? []).map((g, n): CiViewGrant => {
+      const templated = g.repositories.some((r) => r.includes('{{'));
+      const repos = templated ? [] : g.repositories.map(factOf);
+      return {
+        kind: 'inline', policy: null, group: null, ordinal: n, selectors: [...g.repositories], actions: [...g.actions].sort(),
+        narrowed: !!(g.packages?.include?.length || g.paths?.include?.length), templated, repositoryCount: repos.length, repositories: repos,
+      };
+    }),
+  ];
+  const actions = [...new Set(grants.flatMap((g) => g.actions))].sort();
+  const reached = new Set(grants.flatMap((g) => g.repositories.map((r) => r.repository)));
+  const pinLeaf = 'all' in m.match ? (m.match.all as { claim?: string; in?: unknown[]; equals?: unknown }[]).find((l) => l.claim?.endsWith('_id')) : undefined;
+  const values = pinLeaf ? (pinLeaf.in ?? [pinLeaf.equals]).map(String) : [];
+  const tenant = pinLeaf?.claim === 'namespace_id';
+  return {
+    key: `${m.issuer}|${m.tier}|${m.name}`,
+    issuer: m.issuer,
+    issuerKind: 'gitlab',
+    recipe: null,
+    pin: { kind: pinLeaf ? (tenant ? 'tenant' : 'repository') : 'none', claim: pinLeaf?.claim ?? '', values },
+    ref: [],
+    environment: [],
+    name: tenant || !pinLeaf ? null : `acme/${m.name}`,
+    writes: actions.some((a) => WRITES.has(a)),
+    actions,
+    repositoryCount: reached.size,
+    templated: grants.some((g) => g.templated),
+    lastExchangeAt: m.name === 'team-a-release' ? '2026-11-02T08:00:00Z' : null,
+    mappings: [{ mapping: m, route: m.project ? `/api/v1/projects/${m.project}/ci/mappings/${m.issuer}/${m.name}` : `/api/v1/ci/issuers/${m.issuer}/mappings/${m.name}`, etag: `"${m.version}"`, grants }],
+  };
+}
+
+function keepsPipeline(p: CiViewPipeline, f: CiViewFilters): boolean {
+  const text = [p.issuer, p.name ?? '', ...p.pin.values, ...p.mappings.map((m) => m.mapping.name)].join(' ');
+  return (
+    (!f.issuer || p.issuer === f.issuer) &&
+    (!f.writes || p.writes) &&
+    (!f.pipeline || p.key === f.pipeline) &&
+    (!f.q || text.includes(f.q)) &&
+    (!f.repository || p.mappings.some((m) => m.grants.some((g) => g.repositories.some((r) => r.repository === f.repository))))
+  );
+}
+
+function repositoriesOf(pipelines: readonly CiViewPipeline[]): CiViewRepository[] {
+  const rows = new Map<string, CiViewRepository>();
+  for (const p of pipelines) {
+    const actions = new Map<string, Set<string>>();
+    for (const g of p.mappings.flatMap((m) => m.grants)) {
+      for (const r of g.repositories) {
+        const set = actions.get(r.repository) ?? new Set<string>();
+        g.actions.forEach((a) => set.add(a));
+        actions.set(r.repository, set);
+      }
+    }
+    for (const [repository, set] of actions) {
+      const row = rows.get(repository) ?? { ...factOf(repository), everyCiToken: false, actions: [], pipelineCount: 0, pipelines: [] };
+      const acts = [...set].sort();
+      row.pipelines.push({ key: p.key, issuer: p.issuer, issuerKind: p.issuerKind, pin: p.pin, ref: p.ref, name: p.name ?? p.pin.values.join(', '), mappings: p.mappings.map((m) => m.mapping.name), actions: acts });
+      rows.set(repository, { ...row, actions: [...new Set([...row.actions, ...acts])].sort(), pipelineCount: row.pipelines.length });
+    }
+  }
+  return [...rows.values()].sort((a, b) => a.repository.localeCompare(b.repository));
 }
 
 export function provideCiFakes(): Provider[] {

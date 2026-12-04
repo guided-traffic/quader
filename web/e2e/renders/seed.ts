@@ -2403,6 +2403,126 @@ export async function seedPoliciesAndMappings(admin: Api): Promise<void> {
 }
 
 /**
+ * The CI issuers the CI view adds (R-CI-036, R-UI-279): GitLab.com and GitHub Actions, both public and disabled like the others, so that
+ * the view shows ten pipelines over three kinds of CI system.
+ */
+export const gitlabComIssuer = 'gitlab-com';
+export const githubIssuer = 'github-acme';
+
+function ciViewIssuerSql(): string {
+  return `
+INSERT INTO ci_issuers (id, name, kind, issuer, allowed_audiences, required_claims, pin_claims, single_use_subject_tokens, enabled, public_issuer,
+                        description)
+SELECT gen_random_uuid(), ${lit(gitlabComIssuer)}, 'gitlab', 'https://gitlab.com', '{quader}', '{project_id}', '{project_id,namespace_id}', false, false,
+       true, 'The pipelines of the Acme group on GitLab.com: disabled, its key set is never fetched.'
+ WHERE NOT EXISTS (SELECT 1 FROM ci_issuers WHERE name = ${lit(gitlabComIssuer)});
+INSERT INTO ci_issuers (id, name, kind, issuer, allowed_audiences, required_claims, pin_claims, single_use_subject_tokens, enabled, public_issuer,
+                        description)
+SELECT gen_random_uuid(), ${lit(githubIssuer)}, 'github', 'https://token.actions.githubusercontent.com', '{quader}',
+       '{repository_id}', '{repository_id,repository_owner_id,enterprise_id}', true, false, true,
+       'The workflows of the Acme organization: disabled, its key set is never fetched.'
+ WHERE NOT EXISTS (SELECT 1 FROM ci_issuers WHERE name = ${lit(githubIssuer)});
+`;
+}
+
+/** The newest exchange of each pinned repository of the CI view: it names the pipeline and gives its last exchange (R-CI-036). */
+function ciViewIssuanceSql(): string {
+  const rows: readonly (readonly [string, string, string, string, number])[] = [
+    ['0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1d11', gitlabComIssuer, '5120', 'acme/docs-site', 2],
+    ['0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1d12', gitlabComIssuer, '5301', 'acme/billing/invoice-api', 26],
+    ['0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1d13', githubIssuer, '901234', 'acme/portal-cli', 5],
+    ['0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1d14', githubIssuer, '901777', 'acme/web-components', 50],
+    ['0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1d15', bitbucketIssuer, '{0e9c8b7a-6d5f-4e3d-a2c1-b0a9f8e7d6c5}', 'acme/portal-cli', 3],
+  ];
+  return rows
+    .map(
+      ([id, issuer, repo, path, hours]) => `
+INSERT INTO ci_token_issuances (token_id, issuer_id, mapping_ids, mapping_names, repository_id, repository_path, job_id, claims, grants,
+                                granted_scope, issued_at, expires_at)
+SELECT ${lit(id)}, i.id, '{}', '{}', ${lit(repo)}, ${lit(path)}, '1', '{}', '{}', 'read', now() - interval '${hours} hours',
+       now() - interval '${hours} hours' + interval '15 minutes'
+  FROM ci_issuers i WHERE i.name = ${lit(issuer)}
+ON CONFLICT (token_id) DO UPDATE SET issued_at = EXCLUDED.issued_at, expires_at = EXCLUDED.expires_at;`,
+    )
+    .join('\n');
+}
+
+/**
+ * The mappings of the CI view (R-CI-036, R-UI-279), beside the three of `seedPoliciesAndMappings`: ten pipelines over GitLab, GitHub and
+ * Bitbucket, among them a tenant-wide row of each of GitLab and GitHub, writes and reads, a narrowed grant, the note of R-CI-032 on
+ * Bitbucket, and the internal repositories npm-internal and assets, which every CI token reads. A second run finds them (409).
+ */
+export async function seedCiView(admin: Api): Promise<void> {
+  psql(ciViewIssuerSql());
+  const npm = `${mainProject}/npm-internal`;
+  const assets = `${mainProject}/assets`;
+  const create = async (issuer: string, body: object, what: string): Promise<void> =>
+    expectStatus(await admin.post(`/api/v1/ci/issuers/${issuer}/mappings`, body), [201, 409], `CI mapping ${what}`);
+  await create(gitlabComIssuer, {
+    name: 'docs-site-main-publishes',
+    description: 'The main branch of the documentation site publishes its archive.',
+    priority: 10,
+    match: { all: [{ claim: 'project_id', equals: '5120' }, { claim: 'ref', equals: 'main' }, { claim: 'ref_protected', equals: true }] },
+    grants: { inline: [{ repositories: [assets], paths: { include: ['docs-site/**'] }, actions: ['read', 'deploy'] }] },
+  }, 'docs-site-main-publishes');
+  await create(gitlabComIssuer, {
+    name: 'invoice-api-release-tags',
+    description: 'Protected tags of the invoice API publish its client.',
+    priority: 20,
+    match: { all: [{ claim: 'project_id', equals: '5301' }, { claim: 'ref_type', equals: 'tag' }, { claim: 'ref_protected', equals: true }] },
+    grants: { inline: [{ repositories: [npm], packages: { include: ['@acme-billing/*'] }, actions: ['read', 'deploy', 'overwrite'] }] },
+  }, 'invoice-api-release-tags');
+  await create(gitlabComIssuer, {
+    name: 'acme-group-reads-internal-packages',
+    description: 'Every project of the Acme group reads the internal packages.',
+    priority: 30,
+    match: { all: [{ claim: 'namespace_id', equals: '88' }] },
+    grants: { inline: [{ repositories: [npm], packages: { include: ['*'] }, actions: ['read'] }] },
+  }, 'acme-group-reads-internal-packages');
+  await create(githubIssuer, {
+    name: 'portal-cli-release',
+    description: 'The release environment of the portal CLI publishes it.',
+    priority: 10,
+    match: {
+      all: [
+        { claim: 'repository_id', equals: '901234' },
+        { claim: 'ref', equals: 'refs/heads/main' },
+        { claim: 'environment', equals: 'release' },
+        { claim: 'ref_protected', equals: true },
+      ],
+    },
+    grants: { inline: [{ repositories: [npm], packages: { include: ['@acme/portal-cli'] }, actions: ['read', 'deploy'] }] },
+  }, 'portal-cli-release');
+  await create(githubIssuer, {
+    name: 'web-components-pull-requests',
+    description: 'Every workflow of the web components reads the packages it builds on.',
+    priority: 20,
+    match: { all: [{ claim: 'repository_id', equals: '901777' }] },
+    grants: { inline: [{ repositories: [npm, assets], packages: { include: ['*'] }, actions: ['read'] }] },
+  }, 'web-components-pull-requests');
+  await create(githubIssuer, {
+    name: 'acme-organization-audit-reads',
+    description: 'Every repository of the Acme organization reads everything for the yearly audit.',
+    priority: 30,
+    match: { all: [{ claim: 'repository_owner_id', equals: '4400112' }] },
+    grants: { policies: [instancePolicy] },
+  }, 'acme-organization-audit-reads');
+  await create(bitbucketIssuer, {
+    name: 'portal-docs-develop-reads',
+    description: 'The develop branch of the portal docs reads the design archives.',
+    priority: 20,
+    match: {
+      all: [
+        { claim: 'repositoryUuid', equals: '{5b1e9f0a-2c3d-4e5f-8a9b-0c1d2e3f4a5b}' },
+        { claim: 'branchName', equals: 'develop' },
+      ],
+    },
+    grants: { inline: [{ repositories: [assets], paths: { include: ['design/**'] }, actions: ['read'] }] },
+  }, 'portal-docs-develop-reads');
+  psql(ciViewIssuanceSql());
+}
+
+/**
  * The renders run in Audit (R-LIM-026): an instance starts in Enforce, which would refuse the seed's own heavy requests and every
  * builder's after them; in Audit everything is counted and shown, and Enforce is pictured through the page's routes.
  */

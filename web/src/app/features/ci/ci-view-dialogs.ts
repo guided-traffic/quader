@@ -1,0 +1,132 @@
+import { DialogRef } from '@angular/cdk/dialog';
+import { Component, inject, signal } from '@angular/core';
+import { CiApi, CiMapping, CiMappingInput, CiViewGrant } from '../../api/ci-api';
+import { ApiError } from '../../api/problem';
+import { ErrorNotice } from '../../shared/error-notice';
+import { asApiError } from '../../shared/paged-resource';
+import { Busy } from '../../shared/ui/busy';
+import { Checkbox } from '../../shared/ui/checkbox';
+import { DIALOG_DATA, DialogClose, DialogTitle } from '../../shared/ui/dialog';
+import { INLINE_ACTIONS } from './ci-model';
+import { withInlineActions } from './ci-view-model';
+import { MappingEditor } from './mapping-editor';
+
+/**
+ * Saves a mapping of the CI view through its own route with the ETag the view read: the issuer's every-job mapping (R-CI-039) through
+ * its `every-job` route, every other one through its tier's.
+ */
+export function saveMapping(api: CiApi, m: CiMapping, input: CiMappingInput, etag: string): Promise<unknown> {
+  return m.tier === 'every-job' ? api.putEveryJob(m.issuer, input, etag) : api.replaceMapping(m.issuer, m.name, input, etag, m.project ?? null);
+}
+
+/** What the editor dialog of the CI view opens: one stored mapping by its issuer, name and project. */
+export interface MappingEditorData {
+  readonly issuer: string;
+  readonly name: string;
+  readonly project: string | null;
+}
+
+/**
+ * The full mapping editor in a dialog of the CI view (R-UI-279): the same editor as the mapping's page, on the page the administrator
+ * reads. A save closes it with `true`, and the view reads again.
+ */
+@Component({
+  selector: 'quader-ci-mapping-editor-dialog',
+  imports: [DialogTitle, DialogClose, MappingEditor],
+  template: `
+    <h2 quaderDialogTitle>
+      <span translate="no">{{ title }}</span>
+    </h2>
+    <div class="dialog-body" tabindex="0">
+      <quader-ci-mapping-editor [issuer]="data.issuer" [mapping]="data.name" [project]="data.project" [embedded]="true" (saved)="ref.close(true)" />
+    </div>
+    <div class="dialog-actions">
+      <button class="btn btn-tertiary" type="button" quaderDialogClose i18n="@@ci.close">Close</button>
+    </div>
+  `,
+})
+export class MappingEditorDialog {
+  protected readonly data = inject<MappingEditorData>(DIALOG_DATA);
+  protected readonly ref = inject<DialogRef<boolean>>(DialogRef);
+  protected readonly title = this.data.project
+    ? `${this.data.issuer}/${this.data.project}/${this.data.name}`
+    : `${this.data.issuer}/${this.data.name}`;
+}
+
+/** What the dialog of an inline grant's actions changes: the mapping as the view read it, with its ETag, and the grant. */
+export interface InlineActionsData {
+  readonly mapping: CiMapping;
+  readonly etag: string;
+  readonly grant: CiViewGrant;
+}
+
+/**
+ * The actions of one inline grant, changed in place (R-UI-279): the mapping's own PUT with the ETag the view read, so a mapping another
+ * administrator changed meanwhile answers 412 and nothing is overwritten. The save rules answer as at the editor (R-CI-010, R-CI-011).
+ */
+@Component({
+  selector: 'quader-ci-inline-actions-dialog',
+  imports: [Busy, Checkbox, DialogTitle, DialogClose, ErrorNotice],
+  template: `
+    <h2 quaderDialogTitle i18n="@@ci.view.actions-title">Actions of inline grant {{ number }}</h2>
+    <div class="dialog-body" tabindex="0">
+      <p class="muted" translate="no">{{ data.mapping.issuer }}/{{ data.mapping.name }} · {{ data.grant.selectors.join(', ') }}</p>
+      @if (error(); as e) {
+        <quader-error-notice [error]="e" />
+      }
+      <fieldset class="actions-set">
+        <legend class="visually-hidden" i18n="@@ci.editor.actions">Actions</legend>
+        @for (a of actions; track a) {
+          <quader-checkbox [checked]="chosen().includes(a)" (checkedChange)="toggle(a, $event)"><span translate="no">{{ a }}</span></quader-checkbox>
+        }
+      </fieldset>
+    </div>
+    <div class="dialog-actions">
+      <button class="btn btn-tertiary" type="button" quaderDialogClose i18n="@@ci.cancel">Cancel</button>
+      <button class="btn btn-confirm" type="button" [disabled]="busy() || chosen().length === 0" [quaderBusy]="busy()" (click)="save()" i18n="@@ci.view.actions-save">
+        Save actions
+      </button>
+    </div>
+  `,
+  styles: `
+    .actions-set {
+      display: flex;
+      flex-direction: column;
+      gap: var(--quader-space-1);
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+    p {
+      overflow-wrap: anywhere;
+    }
+  `,
+})
+export class InlineActionsDialog {
+  protected readonly data = inject<InlineActionsData>(DIALOG_DATA);
+  private readonly ref = inject<DialogRef<boolean>>(DialogRef);
+  private readonly api = inject(CiApi);
+
+  protected readonly actions = INLINE_ACTIONS;
+  protected readonly number = (this.data.grant.ordinal ?? 0) + 1;
+  protected readonly chosen = signal<readonly string[]>(this.data.grant.actions);
+  protected readonly busy = signal(false);
+  protected readonly error = signal<ApiError | null>(null);
+
+  protected toggle(action: string, on: boolean): void {
+    this.chosen.update((list) => (on ? INLINE_ACTIONS.filter((a) => a === action || list.includes(a)) : list.filter((a) => a !== action)));
+  }
+
+  protected async save(): Promise<void> {
+    const m = this.data.mapping;
+    this.busy.set(true);
+    try {
+      await saveMapping(this.api, m, withInlineActions(m, this.data.grant.ordinal ?? 0, this.chosen()), this.data.etag);
+      this.ref.close(true);
+    } catch (e) {
+      this.error.set(asApiError(e));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+}

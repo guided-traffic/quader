@@ -12,6 +12,7 @@ import {
   seedGrants,
   seedLimits,
   seedPoliciesAndMappings,
+  seedCiView,
   seedProjectsAndRepositories,
   seedRegistryPresets,
   seedUpstreamRegistries,
@@ -68,6 +69,7 @@ export default async function setup(): Promise<void> {
     await seedLimits(admin);
     // After the CI issuer (seedLimits) and the group and service accounts (seedGrants) their entries and grants name.
     await seedPoliciesAndMappings(admin);
+    await seedCiView(admin);
     await publishAsPowerUser(browser);
     await removeCachedSources(admin);
     await plainUserToken(browser);

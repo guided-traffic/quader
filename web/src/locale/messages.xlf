@@ -9417,6 +9417,248 @@
         <source>Tenant ID</source>
       </segment>
     </unit>
+    <unit id="ci.close">
+      <notes>
+        <note category="location">src/app/features/ci/ci-view-dialogs.ts:44,46</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:123,125</note>
+      </notes>
+      <segment>
+        <source>Close</source>
+      </segment>
+    </unit>
+    <unit id="ci.view.actions-title">
+      <notes>
+        <note category="location">src/app/features/ci/ci-view-dialogs.ts:71,72</note>
+      </notes>
+      <segment>
+        <source>Actions of inline grant <ph id="0" equiv="INTERPOLATION" disp="{{ number }}"/></source>
+      </segment>
+    </unit>
+    <unit id="ci.editor.actions">
+      <notes>
+        <note category="location">src/app/features/ci/ci-view-dialogs.ts:78,79</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:243,244</note>
+      </notes>
+      <segment>
+        <source>Actions</source>
+      </segment>
+    </unit>
+    <unit id="ci.cancel">
+      <notes>
+        <note category="location">src/app/features/ci/ci-view-dialogs.ts:85,86</note>
+      </notes>
+      <segment>
+        <source>Cancel</source>
+      </segment>
+    </unit>
+    <unit id="ci.view.actions-save">
+      <notes>
+        <note category="location">src/app/features/ci/ci-view-dialogs.ts:87,90</note>
+      </notes>
+      <segment>
+        <source> Save actions </source>
+      </segment>
+    </unit>
+    <unit id="ci.view.tenant-gitlab">
+      <notes>
+        <note category="location">src/app/features/ci/ci-view-model.ts:20</note>
+      </notes>
+      <segment>
+        <source>Every project of group <ph id="0" equiv="id" disp="values"/></source>
+      </segment>
+    </unit>
+    <unit id="ci.view.tenant-github">
+      <notes>
+        <note category="location">src/app/features/ci/ci-view-model.ts:22</note>
+      </notes>
+      <segment>
+        <source>Every repository of organization <ph id="0" equiv="id" disp="values"/></source>
+      </segment>
+    </unit>
+    <unit id="ci.view.tenant-bitbucket">
+      <notes>
+        <note category="location">src/app/features/ci/ci-view-model.ts:24</note>
+      </notes>
+      <segment>
+        <source>Every repository of workspace <ph id="0" equiv="id" disp="values"/></source>
+      </segment>
+    </unit>
+    <unit id="ci.view.tenant-other">
+      <notes>
+        <note category="location">src/app/features/ci/ci-view-model.ts:26</note>
+      </notes>
+      <segment>
+        <source>Every repository of tenant <ph id="0" equiv="id" disp="values"/></source>
+      </segment>
+    </unit>
+    <unit id="ci.view.unpinned">
+      <notes>
+        <note category="location">src/app/features/ci/ci-view-model.ts:40</note>
+      </notes>
+      <segment>
+        <source>Every job its condition matches</source>
+      </segment>
+    </unit>
+    <unit id="ci.view.every-job">
+      <notes>
+        <note category="location">src/app/features/ci/ci-view-model.ts:42</note>
+      </notes>
+      <segment>
+        <source>Every job</source>
+      </segment>
+    </unit>
+    <unit id="ci.view.every-job-internal">
+      <notes>
+        <note category="location">src/app/features/ci/ci-view-model.ts:51</note>
+      </notes>
+      <segment>
+        <source>and every internal repository</source>
+      </segment>
+    </unit>
+    <unit id="ci.view.id">
+      <notes>
+        <note category="location">src/app/features/ci/ci-view-model.ts:54</note>
+      </notes>
+      <segment>
+        <source>ID <ph id="0" equiv="id" disp="p.pin.values.join(&apos;, &apos;)"/></source>
+      </segment>
+    </unit>
+    <unit id="ci.view.ref">
+      <notes>
+        <note category="location">src/app/features/ci/ci-view-model.ts:55</note>
+      </notes>
+      <segment>
+        <source>ref <ph id="0" equiv="ref" disp="p.ref.join(&apos;, &apos;)"/></source>
+      </segment>
+    </unit>
+    <unit id="ci.view.environment">
+      <notes>
+        <note category="location">src/app/features/ci/ci-view-model.ts:56</note>
+      </notes>
+      <segment>
+        <source>environment <ph id="0" equiv="environment" disp="p.environment!.join(&apos;, &apos;)"/></source>
+      </segment>
+    </unit>
+    <unit id="ci.view.grant-policy">
+      <notes>
+        <note category="location">src/app/features/ci/ci-view-model.ts:74</note>
+      </notes>
+      <segment>
+        <source>Policy <ph id="0" equiv="policy" disp="g.policy ?? &apos;&apos;"/></source>
+      </segment>
+    </unit>
+    <unit id="ci.view.grant-group">
+      <notes>
+        <note category="location">src/app/features/ci/ci-view-model.ts:76</note>
+      </notes>
+      <segment>
+        <source>Group <ph id="0" equiv="group" disp="g.group ?? &apos;&apos;"/> through <ph id="1" equiv="policy" disp="g.policy ?? &apos;&apos;"/></source>
+      </segment>
+    </unit>
+    <unit id="ci.view.grant-inline">
+      <notes>
+        <note category="location">src/app/features/ci/ci-view-model.ts:78</note>
+      </notes>
+      <segment>
+        <source>Inline grant <ph id="0" equiv="number" disp="(g.ordinal ?? 0) + 1"/></source>
+      </segment>
+    </unit>
+    <unit id="ci.view.per-job">
+      <notes>
+        <note category="location">src/app/features/ci/ci-view-model.ts:84</note>
+      </notes>
+      <segment>
+        <source>decided per job</source>
+      </segment>
+    </unit>
+    <unit id="ci.view.one-repository">
+      <notes>
+        <note category="location">src/app/features/ci/ci-view-model.ts:85</note>
+      </notes>
+      <segment>
+        <source>1 repository</source>
+      </segment>
+    </unit>
+    <unit id="ci.view.repositories">
+      <notes>
+        <note category="location">src/app/features/ci/ci-view-model.ts:85</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="count"/> repositories</source>
+      </segment>
+    </unit>
+    <unit id="ci.view.repositories-and-job">
+      <notes>
+        <note category="location">src/app/features/ci/ci-view-model.ts:86</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="repositories" disp="repos"/> and more per job</source>
+      </segment>
+    </unit>
+    <unit id="ci.issuers.heading">
+      <notes>
+        <note category="location">src/app/features/ci/ci-view.ts:25</note>
+      </notes>
+      <segment>
+        <source>CI identity</source>
+      </segment>
+    </unit>
+    <unit id="ci.view.tab.pipelines">
+      <notes>
+        <note category="location">src/app/features/ci/ci-view.ts:27</note>
+      </notes>
+      <segment>
+        <source>Pipelines</source>
+      </segment>
+    </unit>
+    <unit id="ci.view.hint">
+      <notes>
+        <note category="location">src/app/features/ci/ci-view.ts:30,32</note>
+      </notes>
+      <segment>
+        <source> What the pipelines of every CI system may do: each mapping&apos;s policies, groups and inline grants resolved to the repositories they reach. </source>
+      </segment>
+    </unit>
+    <unit id="ci.view.tab.repositories">
+      <notes>
+        <note category="location">src/app/features/ci/ci-view.ts:35</note>
+      </notes>
+      <segment>
+        <source>Repositories</source>
+      </segment>
+    </unit>
+    <unit id="ci.reach.hint">
+      <notes>
+        <note category="location">src/app/features/ci/ci-view.ts:37,38</note>
+      </notes>
+      <segment>
+        <source>Who may read or write each repository from a pipeline.</source>
+      </segment>
+    </unit>
+    <unit id="ci.view.tab.issuers">
+      <notes>
+        <note category="location">src/app/features/ci/ci-view.ts:41</note>
+      </notes>
+      <segment>
+        <source>Issuers</source>
+      </segment>
+    </unit>
+    <unit id="ci.view.tab.issuances">
+      <notes>
+        <note category="location">src/app/features/ci/ci-view.ts:46</note>
+      </notes>
+      <segment>
+        <source>Issuances</source>
+      </segment>
+    </unit>
+    <unit id="ci.view.tab.providers">
+      <notes>
+        <note category="location">src/app/features/ci/ci-view.ts:51</note>
+      </notes>
+      <segment>
+        <source>Provider connections</source>
+      </segment>
+    </unit>
     <unit id="route.ci.new.title">
       <notes>
         <note category="location">src/app/features/ci/ci.routes.ts:18</note>
@@ -9425,25 +9667,9 @@
         <source>New CI issuer</source>
       </segment>
     </unit>
-    <unit id="route.ci.issuances.title">
-      <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:23</note>
-      </notes>
-      <segment>
-        <source>Issued CI tokens</source>
-      </segment>
-    </unit>
-    <unit id="route.ci.providers.title">
-      <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:28</note>
-      </notes>
-      <segment>
-        <source>Provider connections</source>
-      </segment>
-    </unit>
     <unit id="route.ci.issuer.title">
       <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:33</note>
+        <note category="location">src/app/features/ci/ci.routes.ts:23</note>
       </notes>
       <segment>
         <source>CI issuer</source>
@@ -9451,7 +9677,7 @@
     </unit>
     <unit id="route.ci.test.title">
       <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:38</note>
+        <note category="location">src/app/features/ci/ci.routes.ts:28</note>
       </notes>
       <segment>
         <source>Claim tester</source>
@@ -9459,7 +9685,7 @@
     </unit>
     <unit id="route.ci.mapping.new.title">
       <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:43</note>
+        <note category="location">src/app/features/ci/ci.routes.ts:33</note>
       </notes>
       <segment>
         <source>New mapping</source>
@@ -9467,7 +9693,7 @@
     </unit>
     <unit id="route.ci.mapping.title">
       <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:49</note>
+        <note category="location">src/app/features/ci/ci.routes.ts:39</note>
       </notes>
       <segment>
         <source>Mapping</source>
@@ -9475,7 +9701,7 @@
     </unit>
     <unit id="route.project-ci.title">
       <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:64</note>
+        <note category="location">src/app/features/ci/ci.routes.ts:54</note>
       </notes>
       <segment>
         <source>CI identity</source>
@@ -9483,7 +9709,7 @@
     </unit>
     <unit id="route.project-ci.test.title">
       <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:69</note>
+        <note category="location">src/app/features/ci/ci.routes.ts:59</note>
       </notes>
       <segment>
         <source>Claim tester</source>
@@ -9491,7 +9717,7 @@
     </unit>
     <unit id="route.project-ci.mapping.new.title">
       <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:74</note>
+        <note category="location">src/app/features/ci/ci.routes.ts:64</note>
       </notes>
       <segment>
         <source>New mapping</source>
@@ -9499,7 +9725,7 @@
     </unit>
     <unit id="route.project-ci.mapping.title">
       <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:80</note>
+        <note category="location">src/app/features/ci/ci.routes.ts:70</note>
       </notes>
       <segment>
         <source>Mapping</source>
@@ -10670,14 +10896,6 @@
         <source>Claims at the time of the exchange</source>
       </segment>
     </unit>
-    <unit id="ci.close">
-      <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:123,125</note>
-      </notes>
-      <segment>
-        <source>Close</source>
-      </segment>
-    </unit>
     <unit id="ci.issuances.revoke-matching">
       <notes>
         <note category="location">src/app/features/ci/issuance-list.ts:194,197</note>
@@ -11003,17 +11221,9 @@
         <source><ph id="0" equiv="count" disp="revoked"/> tokens revoked.</source>
       </segment>
     </unit>
-    <unit id="ci.issuances.heading">
-      <notes>
-        <note category="location">src/app/features/ci/issuances-page.ts:10</note>
-      </notes>
-      <segment>
-        <source>Issued CI tokens</source>
-      </segment>
-    </unit>
     <unit id="ci.issuances.hint">
       <notes>
-        <note category="location">src/app/features/ci/issuances-page.ts:12,14</note>
+        <note category="location">src/app/features/ci/issuances-page.ts:10,12</note>
       </notes>
       <segment>
         <source> Every token a job received through the exchange, with the job it was issued to. A record holds no token. Filter to find the tokens of one pipeline or job and revoke them together. </source>
@@ -11942,33 +12152,10 @@
         <source>The keys were fetched again.</source>
       </segment>
     </unit>
-    <unit id="ci.issuers.heading">
-      <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:24</note>
-      </notes>
-      <segment>
-        <source>CI identity</source>
-      </segment>
-    </unit>
-    <unit id="ci.issuers.providers">
-      <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:25,26</note>
-      </notes>
-      <segment>
-        <source>Provider connections</source>
-      </segment>
-    </unit>
-    <unit id="ci.issuers.issuances">
-      <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:26,27</note>
-      </notes>
-      <segment>
-        <source>Issued tokens</source>
-      </segment>
-    </unit>
     <unit id="ci.issuers.add">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:28,30</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:26,28</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:28,31</note>
       </notes>
       <segment>
         <source>New issuer</source>
@@ -12058,7 +12245,7 @@
     <unit id="ci.source.configuration">
       <notes>
         <note category="location">src/app/features/ci/issuer-list.ts:91,92</note>
-        <note category="location">src/app/features/ci/provider-list.ts:21,22</note>
+        <note category="location">src/app/features/ci/provider-list.ts:21,23</note>
       </notes>
       <segment>
         <source>Helm configuration</source>
@@ -12162,7 +12349,7 @@
     </unit>
     <unit id="ci.editor.heading-new">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:2</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:4</note>
       </notes>
       <segment>
         <source>New mapping</source>
@@ -12170,7 +12357,7 @@
     </unit>
     <unit id="ci.editor.heading">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:8,10</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:10,12</note>
       </notes>
       <segment>
         <source>Mapping</source>
@@ -12178,7 +12365,7 @@
     </unit>
     <unit id="ci.editor.legend">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:35,37</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:37,39</note>
       </notes>
       <segment>
         <source>Mapping</source>
@@ -12195,7 +12382,7 @@
     </unit>
     <unit id="ci.editor.issuer">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:44,45</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:46,47</note>
       </notes>
       <segment>
         <source>Issuer</source>
@@ -12233,7 +12420,7 @@
     </unit>
     <unit id="ci.editor.priority-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:84,86</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:86,88</note>
       </notes>
       <segment>
         <source>A lower number is evaluated first. Priorities are unique within a tier.</source>
@@ -12260,7 +12447,7 @@
     </unit>
     <unit id="ci.editor.condition-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:93,95</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:95,97</note>
       </notes>
       <segment>
         <source> The mapping applies to a job when this is true of the claims of its ID token. Pin a repository or a group by its ID, which a rename cannot change. </source>
@@ -12908,6 +13095,7 @@
     <unit id="ci.mappings.disabled">
       <notes>
         <note category="location">src/app/features/ci/mapping-list.ts:73,74</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:150,151</note>
       </notes>
       <segment>
         <source>Disabled</source>
@@ -12917,6 +13105,7 @@
       <notes>
         <note category="location">src/app/features/ci/mapping-list.ts:77,78</note>
         <note category="location">src/app/features/ci/mapping-list.ts:166</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:153,154</note>
       </notes>
       <segment>
         <source>Suspended</source>
@@ -12942,6 +13131,7 @@
     <unit id="ci.mappings.delete">
       <notes>
         <note category="location">src/app/features/ci/mapping-list.ts:111,112</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:198,199</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -13070,6 +13260,7 @@
     <unit id="ci.mappings.delete-title">
       <notes>
         <note category="location">src/app/features/ci/mapping-list.ts:241</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:601</note>
       </notes>
       <segment>
         <source>Delete mapping <ph id="0" equiv="name" disp="m.name"/>?</source>
@@ -13078,6 +13269,7 @@
     <unit id="ci.mappings.delete-text">
       <notes>
         <note category="location">src/app/features/ci/mapping-list.ts:243</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:603</note>
       </notes>
       <segment>
         <source>The tokens issued through this mapping are revoked at once, and its principal is deleted with the grants that policies gave it. A mapping created later under the same name inherits nothing.</source>
@@ -13086,6 +13278,7 @@
     <unit id="ci.mappings.delete-confirm">
       <notes>
         <note category="location">src/app/features/ci/mapping-list.ts:245</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:605</note>
       </notes>
       <segment>
         <source>Delete mapping</source>
@@ -13094,6 +13287,7 @@
     <unit id="ci.mappings.deleted">
       <notes>
         <note category="location">src/app/features/ci/mapping-list.ts:251</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:613</note>
       </notes>
       <segment>
         <source>Mapping deleted.</source>
@@ -13563,14 +13757,6 @@
         <source>On a public issuer anyone can obtain tokens, so a mapping must pin the project or namespace by its ID.</source>
       </segment>
     </unit>
-    <unit id="ci.providers.heading">
-      <notes>
-        <note category="location">src/app/features/ci/provider-list.ts:20</note>
-      </notes>
-      <segment>
-        <source>Provider connections</source>
-      </segment>
-    </unit>
     <unit id="ci.providers.hint">
       <notes>
         <note category="location">src/app/features/ci/provider-list.ts:24,27</note>
@@ -13665,6 +13851,135 @@
       </notes>
       <segment>
         <source>Accounts</source>
+      </segment>
+    </unit>
+    <unit id="ci.reach.loading">
+      <notes>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:60,61</note>
+      </notes>
+      <segment>
+        <source>Loading the repositories.</source>
+      </segment>
+    </unit>
+    <unit id="ci.reach.all-pipelines">
+      <notes>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:84,86</note>
+      </notes>
+      <segment>
+        <source>{VAR_PLURAL, plural, =1 {The pipeline} other {All <ph id="0" equiv="INTERPOLATION"/> pipelines}}</source>
+      </segment>
+    </unit>
+    <unit id="ci.reach.every-token">
+      <notes>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:89</note>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:155</note>
+      </notes>
+      <segment>
+        <source>Every CI token: read</source>
+      </segment>
+    </unit>
+    <unit id="ci.reach.search">
+      <notes>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:151</note>
+      </notes>
+      <segment>
+        <source>Filter repositories</source>
+      </segment>
+    </unit>
+    <unit id="ci.reach.caption">
+      <notes>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:152</note>
+      </notes>
+      <segment>
+        <source>Repositories and the pipelines that reach them</source>
+      </segment>
+    </unit>
+    <unit id="ci.reach.empty-none">
+      <notes>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:153</note>
+      </notes>
+      <segment>
+        <source>No pipeline reaches a repository, and none is internal.</source>
+      </segment>
+    </unit>
+    <unit id="ci.reach.empty">
+      <notes>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:154</note>
+      </notes>
+      <segment>
+        <source>No repository matches.</source>
+      </segment>
+    </unit>
+    <unit id="ci.reach.every-help">
+      <notes>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:156</note>
+      </notes>
+      <segment>
+        <source>The repository is internal: every CI token of every issuer reads it, whatever its mappings grant. Make it private to keep it from the pipelines a policy does not name.</source>
+      </segment>
+    </unit>
+    <unit id="ci.reach.col.repository">
+      <notes>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:159</note>
+      </notes>
+      <segment>
+        <source>Repository</source>
+      </segment>
+    </unit>
+    <unit id="ci.reach.col.pipelines">
+      <notes>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:162</note>
+      </notes>
+      <segment>
+        <source>Pipelines</source>
+      </segment>
+    </unit>
+    <unit id="ci.reach.col.pipelines-help">
+      <notes>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:164</note>
+      </notes>
+      <segment>
+        <source>The pipelines whose mappings give something here, with what each may do.</source>
+      </segment>
+    </unit>
+    <unit id="ci.reach.col.actions">
+      <notes>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:166</note>
+      </notes>
+      <segment>
+        <source>Together</source>
+      </segment>
+    </unit>
+    <unit id="ci.reach.f.pipeline">
+      <notes>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:175</note>
+      </notes>
+      <segment>
+        <source>Pipeline</source>
+      </segment>
+    </unit>
+    <unit id="ci.reach.remote">
+      <notes>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:203</note>
+      </notes>
+      <segment>
+        <source>remote</source>
+      </segment>
+    </unit>
+    <unit id="ci.reach.virtual">
+      <notes>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:205</note>
+      </notes>
+      <segment>
+        <source>virtual</source>
+      </segment>
+    </unit>
+    <unit id="ci.reach.local">
+      <notes>
+        <note category="location">src/app/features/ci/repository-reach-list.ts:207</note>
+      </notes>
+      <segment>
+        <source>local</source>
       </segment>
     </unit>
     <unit id="ep.detail.heading">

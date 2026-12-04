@@ -34,7 +34,7 @@ protected, how the run started. No secret is stored in the CI system. The job's 
 
 ## How mappings are evaluated
 
-- Mappings sit in tiers: `system`, [every job](../administer/ci-systems.md#let-every-job-of-an-instance-read) and one per project.
+- Mappings sit in tiers: `system`, [every job](#let-every-job-of-an-instance-read) and one per project.
   Within a tier the lowest `priority` whose condition holds is the match; the matches of all tiers add up. No match anywhere refuses
   the exchange.
 - Because the first match decides, a mapping lists everything its jobs need, reading included: narrow rules at low numbers, broad
@@ -138,6 +138,27 @@ A read mapping at a higher priority number catches every other pipeline of a gro
 
 A GitLab ID token carries only its immediate `namespace_id`: list every subgroup with projects. A fork's pipeline contributes nothing
 unless **Pipelines from other projects** is `read_only`.
+
+## Let every job of an instance read
+
+**Who:** holders of `ci:write`, on an issuer with **Public issuer** off
+
+Every valid job of an instance reads the upstream repositories, named once, without a mapping per project:
+
+1. Open the issuer. Above **Mappings**, **Every job of this issuer** says "Only jobs that a mapping matches receive a token."
+2. **Let every job read**. **Repositories** holds `upstream/*`; add one repository or pattern per line, and policies if you like.
+3. **Save**. Every job of the instance, of projects created later too, now gets a token that reads them.
+
+| What | Rule |
+|---|---|
+| Actions | `read` only, also through its policies and groups (`every_job_read_only`; a policy that would widen it answers `409 mappings_widened`) |
+| Issuer | Only with **Public issuer** off. On gitlab.com every job would be everyone: give one group read by its `namespace_id` instead |
+| Available to projects | Not needed, and withdrawing it leaves every job reading: it is your grant, not a project's mapping |
+| Other mappings | Unchanged: it is a tier of its own, so a job a publishing mapping matches gets both |
+| `internal` repositories | Read as well, as by every CI token |
+
+**Stop** ends what the tokens already issued got from it. The API is `GET`, `PUT` and `DELETE /api/v1/ci/issuers/{issuer}/every-job`;
+the body is a mapping with `"match": {"everyJob": true}`.
 
 ## Test a mapping with the dry run
 
