@@ -64,7 +64,7 @@ A repository moved to another project gets a new address; the old one answers `4
 read -rs QUADER_TOKEN && export QUADER_TOKEN
 ```
 
-In CI, store it as a masked variable named `QUADER_TOKEN`; in GitLab CI a job can exchange its own token instead ([GitLab CI pipelines](../use/gitlab-ci-pipelines.md)). The snippets keep reading the variable, so a configuration file holds no secret and can be committed. An administrator can rename the variable ([`ui.client_setup.token_env_var`](../reference/configuration.md#ui)); the page always shows the name in use.
+In CI, store it as a masked variable named `QUADER_TOKEN`; a job whose CI system issues ID tokens can exchange its own token instead ([CI jobs](../use/ci-jobs.md)). The snippets keep reading the variable, so a configuration file holds no secret and can be committed. An administrator can rename the variable ([`ui.client_setup.token_env_var`](../reference/configuration.md#ui)); the page always shows the name in use.
 
 **More options** writes a pasted token into the snippets instead. The browser checks its prefix, length and checksum and never sends it to the server.
 

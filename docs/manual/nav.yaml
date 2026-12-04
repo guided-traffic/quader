@@ -22,7 +22,8 @@ sections:
       - { id: status-badges, kind: task }
       - { id: access-tokens, kind: task }
       - { id: usage-and-limits, kind: task }
-      - { id: gitlab-ci-pipelines, kind: concept }
+      - { id: ci-pipelines, kind: task }
+      - { id: ci-jobs, kind: task }
 
   - id: formats
     title: Formats
@@ -58,8 +59,7 @@ sections:
       - { id: permissions, kind: task }
       - { id: sign-in-and-identity, kind: task }
       - { id: tokens, kind: task }
-      - { id: gitlab-ci, kind: task }
-      - { id: ci-systems, kind: reference }
+      - { id: ci-systems, kind: task }
       - { id: repositories, kind: task }
       - { id: remote-repositories, kind: task }
       - { id: remote-downloads, kind: task }

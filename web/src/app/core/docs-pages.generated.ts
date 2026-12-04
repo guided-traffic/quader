@@ -54,11 +54,28 @@ export interface DocPages {
     | 'what-your-client-shows'
     | 'when-a-download-is-refused'
     | 'your-usage-page';
-  'use/gitlab-ci-pipelines':
+  'use/ci-pipelines':
     | 'before-you-start'
+    | 'give-a-group-read-access'
     | 'how-it-works'
-    | 'request-and-exchange-the-id-token'
+    | 'how-mappings-are-evaluated'
+    | 'let-a-gitlab-projects-pipelines-publish'
+    | 'test-a-mapping-with-the-dry-run'
+    | 'what-a-mapping-pins';
+  'use/ci-jobs':
+    | 'azure-devops-via-microsoft-entra'
+    | 'before-you-start'
+    | 'bitbucket-pipelines'
+    | 'buildkite'
+    | 'circleci'
+    | 'forgejo-and-codeberg'
+    | 'github-actions'
+    | 'gitlab-ci'
+    | 'jenkins'
+    | 'kubernetes-service-accounts-tekton-and-argo-workflows'
+    | 'other-ci-systems'
     | 'revoke-the-token-as-the-last-step'
+    | 'the-exchange'
     | 'use-the-token'
     | 'when-the-exchange-is-refused';
   'formats/client-setup':
@@ -196,24 +213,17 @@ export interface DocPages {
     | 'the-tokens-screen'
     | 'token-types'
     | 'tokens-of-users-and-service-accounts';
-  'administer/gitlab-ci':
+  'administer/ci-systems':
     | 'configuration-keys'
-    | 'give-a-group-read-access'
-    | 'how-mappings-are-evaluated'
     | 'how-the-exchange-works'
     | 'issuance-records'
-    | 'let-a-gitlab-projects-pipelines-publish'
     | 'limits'
-    | 'other-ci-systems'
-    | 'register-a-gitlab-instance'
-    | 'revoke-ci-tokens'
-    | 'test-a-mapping-with-the-dry-run'
-    | 'troubleshoot-refused-exchanges'
-    | 'who-does-what';
-  'administer/ci-systems':
-    | 'issuers-and-their-pins'
     | 'make-a-ci-system-available-to-projects'
-    | 'where-no-branch-is-confirmed-as-protected';
+    | 'register-a-ci-system'
+    | 'revoke-ci-tokens'
+    | 'troubleshoot-refused-exchanges'
+    | 'where-no-branch-is-confirmed-as-protected'
+    | 'who-does-what';
   'administer/repositories':
     | 'after-a-restore'
     | 'create-a-repository'

@@ -72,5 +72,5 @@ A project or repository is **Private** (members and grants only), **Internal** (
 | Find a repository or a package | [Search](search.md) |
 | Configure your package manager | [Connecting a package client](../formats/client-setup.md) |
 | Create a token for a tool | [Access tokens](../use/access-tokens.md) |
-| Publish from GitLab CI without a stored token | [GitLab CI pipelines](../use/gitlab-ci-pipelines.md) |
+| Publish from a CI pipeline without a stored token | [CI pipelines](../use/ci-pipelines.md) |
 | Install and run Quader | [How Quader runs](../operate/overview.md) |

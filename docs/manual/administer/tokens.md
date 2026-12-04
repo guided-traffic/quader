@@ -10,7 +10,7 @@ Oversee the tokens of the installation: list and revoke them, give service accou
 |---|---|---|---|
 | Personal access token | `qdr_pat_` | A user | The user alone ([Personal access tokens](../use/access-tokens.md)) |
 | Service-account token | `qdr_sat_` | A service account | An administrator; for an account of a project or repository also its Owners |
-| CI token | `qdr_cit_` | A GitLab CI job | The token exchange, for minutes ([GitLab CI federation](gitlab-ci.md)) |
+| CI token | `qdr_cit_` | A CI job | The token exchange, for minutes ([CI systems](ci-systems.md)) |
 
 A token acts as its owner and its scope only narrows that. Quader keeps its SHA-256, never the value.
 

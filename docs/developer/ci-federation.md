@@ -140,10 +140,13 @@ Order: W2 first (pure), then W1 and W3, then W4, then W5 and W6; W7 throughout.
 
 ### The manual pages
 
-[administer/gitlab-ci.md](../manual/administer/gitlab-ci.md) holds the administrator's and the Owner's side (issuers, how mappings
-are evaluated, a publish and a read mapping, the dry run, issuances, revocation, the common refusal reasons) and
-[use/gitlab-ci-pipelines.md](../manual/use/gitlab-ci-pipelines.md) the pipeline's (`id_tokens:`, the exchange, `scope`, npm and NuGet,
-the closing revocation). The fields of an issuer and the `ci.*` keys are in the generated reference: an issuer field's meaning and
+[administer/ci-systems.md](../manual/administer/ci-systems.md) holds the administrator's side (the exchange, registering a CI system
+by kind and host, availability to projects, issuances, revocation, every refusal reason);
+[use/ci-pipelines.md](../manual/use/ci-pipelines.md) the Owner's (how mappings are evaluated, the save refusals, the claims each CI
+system pins and the notes of R-CI-032, a publish and a read mapping, the dry run); and [use/ci-jobs.md](../manual/use/ci-jobs.md)
+the job's (the exchange script, `scope`, npm and NuGet, the closing revocation, one section per named kind with its job file and one
+per recipe with its issuer values and job side). A new profile or recipe adds its row to the pin table of `use/ci-pipelines.md` and
+its section to `use/ci-jobs.md`. The fields of an issuer and the `ci.*` keys are in the generated reference: an issuer field's meaning and
 default are the `doc` tag of `config.CIIssuer` ([ci.go](../../internal/config/ci.go)), so a change of a field updates that tag and
 `go generate ./internal/config ./internal/manual`. A change of a documented path, code, default or rule updates the pages in the same
 change.

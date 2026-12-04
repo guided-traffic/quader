@@ -2156,8 +2156,8 @@ How the pieces fit:
 ## CI identity
 
 Requirements: [R-UI-035, R-UI-036, R-UI-042](../spec/api-and-ui.md), [R-CI-009 to R-CI-014, R-CI-019, R-CI-020](../spec/ci-federation.md), Q-CI-16, Q-CI-26, Q-UI-99 to Q-UI-103; the contract between the
-work packages is [ci-federation.md](ci-federation.md). The manual page is `docs/manual/administer/gitlab-ci.md` (written by another work package; `HELP_TOPICS` names it, and `helpFor` maps
-the project routes to it as well). Folder `web/src/app/features/ci/`; the service is [ci-api.ts](../../web/src/app/api/ci-api.ts), its fake
+work packages is [ci-federation.md](ci-federation.md). The manual pages are `docs/manual/administer/ci-systems.md`, which `HELP_TOPICS` names for `/admin/ci`, and
+`docs/manual/use/ci-pipelines.md`, which `helpFor` gives the project routes. Folder `web/src/app/features/ci/`; the service is [ci-api.ts](../../web/src/app/api/ci-api.ts), its fake
 [fakes-ci.ts](../../web/src/app/api/testing/fakes-ci.ts).
 
 | Route | Screen | Shown to |

@@ -61,7 +61,7 @@ mint a personal token is not checked against its code path.
 ## Use Quader from GitLab CI
 
 (no stored secret). Register the GitLab instance once, give the pipelines of one project a mapping, and let
-the job exchange its ID token (the steps are those of [GitLab CI pipelines](../manual/use/gitlab-ci-pipelines.md)):
+the job exchange its ID token (the steps are those of [CI jobs](../manual/use/ci-jobs.md#gitlab-ci)):
 
 ```shell
 curl -s -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' -d '{"name":"gitlab-main","kind":"gitlab","issuer":"https://gitlab.example.com"}' \

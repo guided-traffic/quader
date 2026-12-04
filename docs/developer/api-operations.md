@@ -313,7 +313,7 @@ operation in this one table.
 
 **ci**
 
-The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-federation.md), [admin manual](../manual/administer/gitlab-ci.md)). A CI token is refused on every operation of this document except the repository-content operations and `GET` and `DELETE /api/v1/tokens/current` (`403 ci_token_restricted`). The operations under `/api/v1/projects/{projectKey}/ci/` manage the mappings of the tier `project:<projectKey>`, named within the project (`ci:<issuer>/<projectKey>/<mapping>`, Q-AUTHZ-214).
+The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-federation.md), [admin manual](../manual/administer/ci-systems.md)). A CI token is refused on every operation of this document except the repository-content operations and `GET` and `DELETE /api/v1/tokens/current` (`403 ci_token_restricted`). The operations under `/api/v1/projects/{projectKey}/ci/` manage the mappings of the tier `project:<projectKey>`, named within the project (`ci:<issuer>/<projectKey>/<mapping>`, Q-AUTHZ-214).
 
 | Method and path | Operation | Permission |
 |---|---|---|

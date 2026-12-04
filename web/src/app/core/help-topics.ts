@@ -46,7 +46,7 @@ export const HELP_TOPICS: readonly (readonly [route: string, page: DocPage])[] =
   ['/project/policies', 'administer/permissions'],
   ['/project/service-accounts', 'administer/projects'],
   // >>> M4 ci
-  ['/project/ci', 'administer/gitlab-ci'],
+  ['/project/ci', 'use/ci-pipelines'],
   // <<< M4 ci
   ['/projects', 'administer/projects'],
   // The repositories of every project under Your work (R-UI-020, Q-UI-1040).
@@ -94,7 +94,7 @@ export const HELP_TOPICS: readonly (readonly [route: string, page: DocPage])[] =
   ['/security/audit', 'operate/audit-log'],
   ['/admin/tokens', 'administer/tokens'],
   // >>> M4 ci
-  ['/admin/ci', 'administer/gitlab-ci'],
+  ['/admin/ci', 'administer/ci-systems'],
   // <<< M4 ci
   ['/admin/permissions', 'administer/permissions'],
   ['/admin/roles', 'administer/permissions'],

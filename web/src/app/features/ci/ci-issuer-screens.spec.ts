@@ -81,10 +81,10 @@ describe('The CI issuer list (R-UI-035)', () => {
       .map((i) => i.route);
     expect(identity).toContain('/admin/ci');
     TestBed.inject(SessionStore);
-    expect(helpFor('/admin/ci')).toBe('/docs/administer/gitlab-ci');
-    expect(helpFor('/admin/ci/gitlab-com/mappings/x')).toBe('/docs/administer/gitlab-ci');
-    expect(helpFor('/projects/web/ci')).toBe('/docs/administer/gitlab-ci');
-    expect(helpFor('/projects/web/ci/mappings/new?issuer=a')).toBe('/docs/administer/gitlab-ci');
+    expect(helpFor('/admin/ci')).toBe('/docs/administer/ci-systems');
+    expect(helpFor('/admin/ci/gitlab-com/mappings/x')).toBe('/docs/administer/ci-systems');
+    expect(helpFor('/projects/web/ci')).toBe('/docs/use/ci-pipelines');
+    expect(helpFor('/projects/web/ci/mappings/new?issuer=a')).toBe('/docs/use/ci-pipelines');
     expect(helpFor('/projects/web/settings')).toBe('/docs/administer/projects');
   });
 });

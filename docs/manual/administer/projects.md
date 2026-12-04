@@ -64,7 +64,7 @@ creating a project, needs a recent sign-in.
 | Repositories | Create, change and delete repositories of every class; test a remote's upstream; move one to another project it owns |
 | Permission policies | Grant any action to users, groups, the project's service accounts and CI mappings |
 | Service accounts | Create and manage them and their technical tokens ([Tokens](tokens.md#tokens-of-users-and-service-accounts)) |
-| CI mappings | Manage the project's mappings, test them, read their issuances ([GitLab CI federation](gitlab-ci.md)) |
+| CI mappings | Manage the project's mappings, test them, read their issuances ([CI pipelines](../use/ci-pipelines.md)) |
 | **Settings** | Change the display name and description; **Visibility** is shown read-only |
 
 An Owner creates no project, binds no system role and sees no global policy. The system roles act in every project as elsewhere:

@@ -203,7 +203,7 @@ parallel.
   GitLab 19.0.1). Parked by the owner on 2026-11-02, explicitly without confirming that it is built. His first thought:
   each Quader user would have to bring their own GitLab token for it, because a lookup with a credential of Quader's own
   could show a user groups and projects that the user cannot see in GitLab. Until then the beta pins groups by a list of
-  `namespace_id`s or, on a self-managed instance, by a path glob ([gitlab-ci.md](../manual/administer/gitlab-ci.md))
+  `namespace_id`s or, on a self-managed instance, by a path glob ([ci-pipelines.md](../manual/use/ci-pipelines.md#give-a-group-read-access))
 
 ### M11 · HA and deployment breadth
 - ⚪ Worker pools: further splits of the worker role by job queue

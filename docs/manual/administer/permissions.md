@@ -55,7 +55,7 @@ second; one that cannot confirm its copy for `authz.cache.max_staleness` answers
 | User | `user:alice` | A person, or the local administrator |
 | Group | `group:web-devs` | Every member at the moment of the request |
 | Service account | `sa:partner`, `sa:web/partner` | The account and its tokens; the second belongs to project `web` |
-| CI mapping | `ci:gitlab-main/release`, `ci:gitlab-main/web/release` | The CI tokens the mapping contributed to ([GitLab CI federation](gitlab-ci.md)) |
+| CI mapping | `ci:gitlab-main/release`, `ci:gitlab-main/web/release` | The CI tokens the mapping contributed to ([CI pipelines](../use/ci-pipelines.md)) |
 
 Groups and memberships are looked up per request, so a change needs no new token. A policy cannot name `anonymous` or
 `authenticated` (`principal_not_allowed`); a renamed user keeps its rights.
@@ -162,6 +162,6 @@ publish in every repository of `web` without a policy.
 
 ### A CI service account of a project
 
-For GitLab CI, prefer [GitLab CI federation](gitlab-ci.md). Otherwise an Owner of `web` creates `sa:web/ci`, a project policy giving
+For CI jobs, prefer [CI pipelines](../use/ci-pipelines.md). Otherwise an Owner of `web` creates `sa:web/ci`, a project policy giving
 it `read` and `deploy` on `npm-internal` with package include `@web/*`, and `read` on what it installs from. Its token's scope names
 `web/npm-internal` with those actions, so a leaked token reads no **Internal** repository elsewhere.

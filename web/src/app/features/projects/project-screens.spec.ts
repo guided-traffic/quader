@@ -294,7 +294,7 @@ describe('Session helpers and messages of the project screens (R-UI-041, R-UI-04
     expect(helpFor('/projects/web/vulnerabilities')).toBe('/docs/security/vulnerabilities');
     expect(helpFor('/projects/web/policies/npm-read')).toBe('/docs/administer/permissions');
     expect(helpFor('/projects/web/service-accounts')).toBe('/docs/administer/projects');
-    expect(helpFor('/projects/web/ci/mappings/new?issuer=a')).toBe('/docs/administer/gitlab-ci');
+    expect(helpFor('/projects/web/ci/mappings/new?issuer=a')).toBe('/docs/use/ci-pipelines');
   });
 
   it('the fake models a project: the key pattern, an existing key and the last Owner', async () => {

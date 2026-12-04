@@ -631,7 +631,7 @@ Details: [roadmap M4](../coverage/roadmap.md#m4--gitlab-ci-oidc) · spec: [ci-fe
   built (owner, 2026-11-02), with three how-tos: how a project administrator lets the pipelines of a GitLab project write
   to the project's repositories; how a project administrator gives a whole GitLab instance or group read access to the
   whole project or to one repository; how a pipeline gets its Quader token. Documented in
-  [admin/gitlab-ci.md](../manual/administer/gitlab-ci.md) and [user/gitlab-ci-pipelines.md](../manual/use/gitlab-ci-pipelines.md);
+  [administer/ci-systems.md](../manual/administer/ci-systems.md) and [use/ci-jobs.md](../manual/use/ci-jobs.md) (since CI P6);
   W7 removed the "not available yet" notes and the 501 paragraphs, added the section on the screens, checked the labels against
   `web/src/app/features/ci` and the nuget.config of the pipeline against the run (Q-CI-44), and removed the "not released yet"
   wording of the related pages ([ci-federation.md](../developer/ci-federation.md#the-manual-pages))

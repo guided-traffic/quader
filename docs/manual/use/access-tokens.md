@@ -16,7 +16,7 @@ Let a tool such as npm, docker or curl act as you without your password, with on
 |---|---|---|
 | `qdr_pat_` | Personal access token | You |
 | `qdr_sat_` | Service-account token | An administrator or an Owner of the account's project ([Managing tokens](../administer/tokens.md)) |
-| `qdr_cit_` | CI token | A GitLab CI job, by the exchange ([GitLab CI pipelines](gitlab-ci-pipelines.md)) |
+| `qdr_cit_` | CI token | A CI job, by the exchange ([CI jobs](ci-jobs.md)) |
 
 A token is 57 characters: the prefix, 43 random characters and a checksum that catches a typo. Lists show its **hint**, such as
 `qdr_pat_Ab3x`. A container client signed in with a token gets a short-lived `qdr_rgt_` registry token, which ends with it.
@@ -100,4 +100,4 @@ The token operations, such as revoking the token of the request as a job's last 
 | Lifetime | Always expires | Expires, or never where the installation allows |
 | Further endpoints | Refused unless an administrator allows them | Accepted by default |
 
-A GitLab CI job needs neither: it exchanges its ID token for a CI token ([GitLab CI pipelines](gitlab-ci-pipelines.md)).
+A CI job needs neither where its CI system issues ID tokens: it exchanges one for a CI token ([CI jobs](ci-jobs.md)).

@@ -113,6 +113,13 @@ export const docsShots: readonly DocsShot[] = [
     region: 'main section.card[aria-labelledby="ci-m-condition"]',
     height: 530,
   },
+  // CI systems (docs/manual/administer/ci-systems.md, use/ci-jobs.md, use/ci-pipelines.md): the issuers and whether projects may use
+  // them, a new GitHub issuer with its hosts and a passed connection test, another CI system with its recipe, and a Bitbucket issuer's
+  // mappings with the note that the CI system does not confirm a protected branch.
+  { id: 'ci-issuers', screen: 'admin-ci', kind: 'admin', state: '', region: 'main quader-ci-issuer-list', height: 420 },
+  { id: 'ci-issuer-new', screen: 'admin-ci-new-systems', kind: 'admin', state: 'github', region: 'main quader-ci-issuer-form', height: 520 },
+  { id: 'ci-issuer-recipe', screen: 'admin-ci-new-systems', kind: 'admin', state: 'generic', region: 'main quader-ci-issuer-form', height: 520 },
+  { id: 'ci-mapping-unconfirmed', screen: 'admin-ci-issuer-unconfirmed', kind: 'admin', state: '', region: 'main quader-ci-mapping-list', height: 420 },
   // Administer: repositories and content (docs/manual/administer/): the screen each page works on.
   { id: 'virtual-members', screen: 'repository-settings-npm-virtual', kind: 'power', state: '', region: 'main quader-virtual-members' },
   { id: 'remote-upstream-test', screen: 'upstream-oci', kind: 'power', state: 'test-accepted', region: 'main quader-upstream-settings' },
