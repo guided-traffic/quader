@@ -13182,9 +13182,12 @@ schade, einfach verschenkt". A rule for every page; "ähnlicher Inhalt" and "wen
   so the term column is as wide as the section's widest term. A list in a nested fold with its own heading (a signature's Technical
   details) keeps its own column, so terms the reader does not see do not widen the visible lists. Where the terms stand above their
   values (below 36 rem of content) the lists keep that layout. Where: a signature report (the origin, every signature's and receipt's
-  facts), on a file's page and a version's tab Signatures, at the main installation and a Bastion. A signature's Download starts its
+  facts), on a file's page and a version's tab Signatures, at the main installation and a Bastion; a version's tab Details in every
+  format (an image's facts, its chart's, the package details, a definitions file's); a file's Details (its checksums and its
+  downloads). A signature's Download starts its
   label at the section's edge, its button's padding in the gutter. The check `facts-lines` compares the lists of one element and, inside
-  a `.fact-groups`, the lists of its blocks.
+  a `.fact-groups`, the lists of its blocks; a list in a table row of the group (an image's platform opened in its row) is its own, as a
+  fold's is.
 
 *Built on 2026-11-29 (aligned tables):* [table-group.ts](../../web/src/app/shared/ui/table-group.ts), `group`, `measureGrouped` and
 `take` of [data-table.ts](../../web/src/app/shared/ui/data-table.ts), and `group` on the tables of the places above; the check
@@ -13198,14 +13201,19 @@ of the same leading columns that name no group, or two, whatever their widths. T
 went. *Lists of facts in a signature report, built on 2026-12-04:* `.fact-groups` on
 [signature-report.html](../../web/src/app/views/signatures/signature-report.html), its signatures subgrids
 ([signature-report.scss](../../web/src/app/views/signatures/signature-report.scss)); `facts-lines` of
-[layout.ts](../../web/e2e/renders/layout.ts) compares the lists of a `.fact-groups`' blocks.
+[layout.ts](../../web/e2e/renders/layout.ts) compares the lists of a `.fact-groups`' blocks. *A version's Details and a file's Details,
+built on 2026-12-04:* `.fact-groups` around the tab Details of
+[package-version-view.html](../../web/src/app/views/packages/package-version-view.html) and the fold Details of
+[file-view.ts](../../web/src/app/views/files/file-view.ts); `facts-lines` found the image's facts at 101 px beside the package details at
+73 px.
 
 Acceptance criteria:
 
 - Layout fixture ([layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts), `make ui-layout-test`, under a second each):
-  `the owner, 2026-11-29: a list in a block of one fact-groups whose values start apart from the group's is found; a fold's list is its
-  own` and `… the block a subgrid with its facts shares the group's value column and passes`; the renders `files-signatures`,
-  `package-version-signatures` and `bastion-files-file-signatures` pass `facts-lines`.
+  `the owner, 2026-11-29: a list in a block of one fact-groups whose values start apart from the group's is found; a fold's list and a
+  table row's are their own` and `… the block a subgrid with its facts shares the group's value column and passes`; the renders `files-signatures`,
+  `package-version-signatures`, `bastion-files-file-signatures`, the `package-version-*` screens' state Details and `files-file`'s
+  details pass `facts-lines`.
 - Unit ([table-group.spec.ts](../../web/src/app/shared/ui/table-group.spec.ts), milliseconds, no layout): the shared widths with and
   without room for the natural widths, the preferring column, a group that stacks, a hidden column, the groups' reports and leaving,
   the leading columns shared, a shared preferring column and the fall back to each set's lines (`R-UI-277 …`, eleven tests);

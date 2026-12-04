@@ -1977,11 +1977,13 @@ export function layoutFindings(): LayoutFinding[] {
     return null;
   };
   // A `.fact-groups` promises one value column to its lists at any depth, a list in a block of it too (a signature report's signatures,
-  // each a subgrid with its facts), but not to the lists of a fold inside it, whose own heading makes them a section of their own.
+  // each a subgrid with its facts), but not to the lists of a fold inside it, whose own heading makes them a section of their own, nor
+  // to those in a row of a table inside it (an image's platform opened in its row of a version's tab Details), which no grid of the
+  // group reaches through the table.
   const groupLists = (group: Element): Element[] =>
     [...group.querySelectorAll('dl')].filter((dl) => {
-      const fold = dl.closest('quader-disclosure');
-      return dl.parentElement?.closest('.fact-groups') === group && !(fold !== null && group.contains(fold));
+      const own = dl.closest('quader-disclosure, table');
+      return dl.parentElement?.closest('.fact-groups') === group && !(own !== null && group.contains(own));
     });
   const parents = new Set<Element>();
   for (const dl of document.querySelectorAll('dl')) if (dl.parentElement) parents.add(dl.parentElement);

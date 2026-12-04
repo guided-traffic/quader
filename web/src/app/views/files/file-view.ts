@@ -175,19 +175,23 @@ const SIBLING_SUFFIXES = ['.sigstore.json', '.jws.sig', '.cose.sig', '.asc', '.s
         [hint]="detailsHint()"
         (expandedChange)="detailsChange.emit($event)"
       >
-        <h3 i18n="@@files.checksums">Checksums</h3>
-        <dl class="facts">
-          @for (d of digestNames; track d[0]) {
-            @if (it.digests?.[d[0]]; as value) {
-              <dt translate="no">{{ d[1] }}</dt>
-              <dd class="digest">
-                <code translate="no">{{ value }}</code>
-                <quader-copy-button class="on-line" [value]="value" [label]="copyDigestLabel(d[1])" [quiet]="true" />
-              </dd>
+        <!-- The checksums and the lists the page projects (its download statistics) share one term column (the owner's rule of
+             2026-11-29, fact-groups). -->
+        <div class="fact-groups">
+          <h3 i18n="@@files.checksums">Checksums</h3>
+          <dl class="facts">
+            @for (d of digestNames; track d[0]) {
+              @if (it.digests?.[d[0]]; as value) {
+                <dt translate="no">{{ d[1] }}</dt>
+                <dd class="digest">
+                  <code translate="no">{{ value }}</code>
+                  <quader-copy-button class="on-line" [value]="value" [label]="copyDigestLabel(d[1])" [quiet]="true" />
+                </dd>
+              }
             }
-          }
-        </dl>
-        <ng-content select="[fileDetails]" />
+          </dl>
+          <ng-content select="[fileDetails]" />
+        </div>
       </quader-disclosure>
     </section>
   `,

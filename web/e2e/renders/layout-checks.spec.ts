@@ -281,14 +281,16 @@ test.describe('the stacked lists of facts of one panel share their value column 
   });
 
   // A signature report (2026-12-04): the origin's facts, then each signature in a block of its own with its facts and a fold of
-  // technical details. "Origin" put its value at 131 px, the signature's facts theirs at 185 px.
+  // technical details. "Origin" put its value at 131 px, the signature's facts theirs at 185 px. A version's tab Details (2026-12-04)
+  // adds a list in a row of a table, an image's platform opened in its row, which no grid of the group reaches.
   const report = (blockCss: string): string =>
     `<style>.blk { border-block-start: 1px solid; } ${blockCss}</style><div style="container: content / inline-size; inline-size: 900px"><div class="fact-groups">` +
     '<p>Verified · internal</p><dl class="facts"><dt>Herkunft</dt><dd>Hochgeladen</dd></dl>' +
     '<article class="blk"><p>Herausgebersignatur</p><dl class="facts"><dt>Identität</dt><dd>https://gitlab.example.com</dd><dt>Vertrauensanker</dt><dd>Company Sigstore</dd></dl>' +
-    '<quader-disclosure><dl class="facts"><dt>Vom Unterzeichner angegebene Zeit</dt><dd>03.12.2026</dd></dl></quader-disclosure></article></div></div>';
+    '<quader-disclosure><dl class="facts"><dt>Vom Unterzeichner angegebene Zeit</dt><dd>03.12.2026</dd></dl></quader-disclosure></article>' +
+    '<table><tbody><tr><td><dl class="facts"><dt>Einstiegspunkt des Abbilds</dt><dd>/usr/bin/tini</dd></dl></td></tr></tbody></table></div></div>';
 
-  test("the owner, 2026-11-29: a list in a block of one fact-groups whose values start apart from the group's is found; a fold's list is its own", async ({ page }) => {
+  test("the owner, 2026-11-29: a list in a block of one fact-groups whose values start apart from the group's is found; a fold's list and a table row's are their own", async ({ page }) => {
     const found = await check(page, report(''), '', true);
     expect(only(found, 'facts-lines'), describe(found)).toHaveLength(1);
   });

@@ -193,7 +193,8 @@ there (the System page's roles and scanner kinds: name, node, version, state)
 ([R-UI-277](../spec/api-and-ui.md#r-ui-277--tables-stacked-on-one-page-share-the-column-lines-they-agree-on); the render check
 `column-lines` finds two that do not). Lists of facts stacked in one panel (groups under their headings) stand in one
 `.fact-groups`, each `dl.facts` a subgrid of its two columns, so one term column as wide as the widest term serves them all (the
-render check `facts-lines` finds two that do not).
+render check `facts-lines` finds two that do not). A grid collapses no margins: where the panel holds more than lists (a version's tab
+Details), a section's bottom margin before a heading goes, as `package-version-view.scss` does, or the page grows by it.
 
 | Control | Markup | Look |
 |---|---|---|

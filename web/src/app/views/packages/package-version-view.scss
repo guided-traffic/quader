@@ -103,6 +103,23 @@ dl.digests {
   }
 }
 
+// The tab Details is one .fact-groups (its lists share a term column), a grid, in which margins no longer collapse: the room block flow
+// gave stays. A section's bottom margin and its last line's give way to the next heading's, and the heading above the keywords, whose
+// first line keeps 4 px above it, keeps only the rest of its 8 px.
+.tab > .fact-groups {
+  > :has(+ h2) {
+    margin-block-end: 0;
+  }
+
+  > :has(+ h2) > :last-child {
+    margin-block-end: 0;
+  }
+
+  > h2:has(+ quader-package-tags) {
+    margin-block-end: var(--quader-space-1);
+  }
+}
+
 // A file's path has no spaces to break at: it breaks anywhere rather than push the row out of the screen.
 .file-path {
   overflow-wrap: anywhere;

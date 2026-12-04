@@ -590,280 +590,284 @@
               }
             }
             @case ('details') {
-              <!-- The extended description of a Debian package (R-DEB-038, Q-UI-1270): its paragraphs as written, the verbatim lines kept
-                   as they are; text, never markup. -->
-              @if (debLongDescription().length > 0) {
-                <h2 i18n="@@pkg.meta.deb-description">Description</h2>
-                <div class="deb-description" translate="no">
-                  @for (b of debLongDescription(); track $index) {
-                    @if (b.verbatim) {
-                      <pre class="deb-verbatim">{{ b.text }}</pre>
-                    } @else {
-                      <p>{{ b.text }}</p>
-                    }
-                  }
-                </div>
-              }
-              <!-- The general properties first, the same block in every format (R-UI-221): the keywords, then the dependencies. -->
-              @if (keywords().length > 0) {
-                <h2 i18n="@@pkg.meta.keywords">Keywords</h2>
-                <quader-package-tags class="version-keywords" [tags]="keywords()" [project]="project()" [format]="d.format" [limit]="null" />
-              }
-              @if (dependencies().length > 0) {
-                <h2 i18n="@@pkg.meta.dependencies">Dependencies</h2>
-                <quader-dependency-list [groups]="dependencies()" [held]="held()" [project]="project()" [format]="d.format" />
-              }
-              <!-- Who needs it, beside what it needs (R-API-086, Q-UI-1350): in every format whose versions name dependencies. -->
-              @if (usedBy()) {
-                <h2 i18n="@@pkg.used-by.heading">Used by</h2>
-                <quader-used-by [packageId]="d.packageId" [name]="packageKey()" [format]="d.format" [project]="project()" />
-              }
-              <!-- Every field of a definition container's header (R-UI-194, R-CLAMAV-003), as text, never as markup. -->
-              @if (clamav(); as c) {
-                <h2 i18n="@@clamav.details.heading">Definitions</h2>
-                <dl class="facts clamav-facts">
-                  <dt i18n="@@clamav.fact.built">Built</dt>
-                  <dd>
-                    @if (c.builtAt; as at) {
-                      <span class="built"><time [attr.datetime]="at">{{ at | time }}</time>@if (clamavAge(); as a) {<span class="muted">&ngsp;· {{ a }}</span>}</span>
-                      @if (clamavOutdated()) {
-                        <span class="badge warn" [attr.title]="outdatedText"><span class="material-icons" aria-hidden="true">warning</span>{{ outdatedWord }}</span>
+              <!-- The lists of facts of every section share one term column, as wide as the widest term of all of them (the owner's
+                   rule of 2026-11-29, `fact-groups`): an image's facts, its chart's and its package details stand on one line. -->
+              <div class="fact-groups">
+                <!-- The extended description of a Debian package (R-DEB-038, Q-UI-1270): its paragraphs as written, the verbatim lines kept
+                     as they are; text, never markup. -->
+                @if (debLongDescription().length > 0) {
+                  <h2 i18n="@@pkg.meta.deb-description">Description</h2>
+                  <div class="deb-description" translate="no">
+                    @for (b of debLongDescription(); track $index) {
+                      @if (b.verbatim) {
+                        <pre class="deb-verbatim">{{ b.text }}</pre>
+                      } @else {
+                        <p>{{ b.text }}</p>
                       }
-                    } @else {
-                      <quader-no-value />
                     }
-                  </dd>
-                  @if (c.buildTimeText) {
-                    <dt i18n="@@clamav.fact.build-text">Build time as written</dt>
-                    <dd translate="no">{{ c.buildTimeText }}</dd>
-                  }
-                  <dt i18n="@@clamav.fact.signatures">Signatures</dt>
-                  <dd>@if (c.signatures !== null) {{{ c.signatures | number }}} @else {<quader-no-value />}</dd>
-                  <dt i18n="@@clamav.fact.level">Functionality level</dt>
-                  <dd>
-                    @if (c.functionalityLevel !== null) {
-                      {{ c.functionalityLevel }}@if (c.functionalityLevelText) {<span class="muted">&ngsp;· {{ c.functionalityLevelText }}</span>}
-                    } @else {
-                      <quader-no-value />
+                  </div>
+                }
+                <!-- The general properties first, the same block in every format (R-UI-221): the keywords, then the dependencies. -->
+                @if (keywords().length > 0) {
+                  <h2 i18n="@@pkg.meta.keywords">Keywords</h2>
+                  <quader-package-tags class="version-keywords" [tags]="keywords()" [project]="project()" [format]="d.format" [limit]="null" />
+                }
+                @if (dependencies().length > 0) {
+                  <h2 i18n="@@pkg.meta.dependencies">Dependencies</h2>
+                  <quader-dependency-list [groups]="dependencies()" [held]="held()" [project]="project()" [format]="d.format" />
+                }
+                <!-- Who needs it, beside what it needs (R-API-086, Q-UI-1350): in every format whose versions name dependencies. -->
+                @if (usedBy()) {
+                  <h2 i18n="@@pkg.used-by.heading">Used by</h2>
+                  <quader-used-by [packageId]="d.packageId" [name]="packageKey()" [format]="d.format" [project]="project()" />
+                }
+                <!-- Every field of a definition container's header (R-UI-194, R-CLAMAV-003), as text, never as markup. -->
+                @if (clamav(); as c) {
+                  <h2 i18n="@@clamav.details.heading">Definitions</h2>
+                  <dl class="facts clamav-facts">
+                    <dt i18n="@@clamav.fact.built">Built</dt>
+                    <dd>
+                      @if (c.builtAt; as at) {
+                        <span class="built"><time [attr.datetime]="at">{{ at | time }}</time>@if (clamavAge(); as a) {<span class="muted">&ngsp;· {{ a }}</span>}</span>
+                        @if (clamavOutdated()) {
+                          <span class="badge warn" [attr.title]="outdatedText"><span class="material-icons" aria-hidden="true">warning</span>{{ outdatedWord }}</span>
+                        }
+                      } @else {
+                        <quader-no-value />
+                      }
+                    </dd>
+                    @if (c.buildTimeText) {
+                      <dt i18n="@@clamav.fact.build-text">Build time as written</dt>
+                      <dd translate="no">{{ c.buildTimeText }}</dd>
                     }
-                  </dd>
-                  <dt i18n="@@clamav.fact.builder">Builder</dt>
-                  <dd translate="no">@if (c.builder) {{{ c.builder }}} @else {<quader-no-value />}</dd>
-                  <dt i18n="@@clamav.fact.verification">Verification</dt>
-                  <dd>@if (verification(); as v) {<quader-value-text [text]="v" />}</dd>
-                  @if (c.filesRemovedAt; as at) {
-                    <dt i18n="@@clamav.fact.files-removed">Files removed</dt>
-                    <dd><time [attr.datetime]="at">{{ at | time }}</time></dd>
+                    <dt i18n="@@clamav.fact.signatures">Signatures</dt>
+                    <dd>@if (c.signatures !== null) {{{ c.signatures | number }}} @else {<quader-no-value />}</dd>
+                    <dt i18n="@@clamav.fact.level">Functionality level</dt>
+                    <dd>
+                      @if (c.functionalityLevel !== null) {
+                        {{ c.functionalityLevel }}@if (c.functionalityLevelText) {<span class="muted">&ngsp;· {{ c.functionalityLevelText }}</span>}
+                      } @else {
+                        <quader-no-value />
+                      }
+                    </dd>
+                    <dt i18n="@@clamav.fact.builder">Builder</dt>
+                    <dd translate="no">@if (c.builder) {{{ c.builder }}} @else {<quader-no-value />}</dd>
+                    <dt i18n="@@clamav.fact.verification">Verification</dt>
+                    <dd>@if (verification(); as v) {<quader-value-text [text]="v" />}</dd>
+                    @if (c.filesRemovedAt; as at) {
+                      <dt i18n="@@clamav.fact.files-removed">Files removed</dt>
+                      <dd><time [attr.datetime]="at">{{ at | time }}</time></dd>
+                    }
+                  </dl>
+                  @if (c.headerMd5 || c.computedMd5) {
+                    <quader-disclosure class="clamav-fold" [inline]="true" [heading]="checksumsHeading">
+                      <dl class="digests">
+                        <dt i18n="@@clamav.fact.header-md5">MD5 in the header</dt>
+                        <dd><code translate="no">{{ c.headerMd5 || '–' }}</code></dd>
+                        <dt i18n="@@clamav.fact.computed-md5">MD5 computed by Quader</dt>
+                        <dd><code translate="no">{{ c.computedMd5 || '–' }}</code></dd>
+                      </dl>
+                    </quader-disclosure>
                   }
-                </dl>
-                @if (c.headerMd5 || c.computedMd5) {
-                  <quader-disclosure class="clamav-fold" [inline]="true" [heading]="checksumsHeading">
-                    <dl class="digests">
-                      <dt i18n="@@clamav.fact.header-md5">MD5 in the header</dt>
-                      <dd><code translate="no">{{ c.headerMd5 || '–' }}</code></dd>
-                      <dt i18n="@@clamav.fact.computed-md5">MD5 computed by Quader</dt>
-                      <dd><code translate="no">{{ c.computedMd5 || '–' }}</code></dd>
-                    </dl>
+                }
+                <!-- A Helm chart's facts from its Chart.yaml (R-OCI-042) and its maintainers; its dependencies are the block above. -->
+                @if (chartHeld(); as held) {
+                  <h2 i18n="@@pkg.chart.heading">Chart</h2>
+                  <p class="hint" data-testid="chart-held"><ng-container i18n="@@pkg.chart.held">The chart's facts and values are not shown: a download of its files would not be served to you now.</ng-container>&ngsp;{{ held }}</p>
+                }
+                @if (chart(); as c) {
+                  <h2 i18n="@@pkg.chart.heading">Chart</h2>
+                  <dl class="facts" data-testid="chart-facts">
+                    @for (f of c.facts; track f[0]) {
+                      <dt>{{ f[0] }}</dt>
+                      <dd translate="no">{{ f[1] }}</dd>
+                    }
+                  </dl>
+                  @if (c.maintainers.length > 0) {
+                    <h2 i18n="@@pkg.chart.maintainers">Maintainers</h2>
+                    <ul class="plain" translate="no">
+                      @for (m of c.maintainers; track $index) {
+                        <li>{{ m }}</li>
+                      }
+                    </ul>
+                  }
+                }
+                @if (image(); as img) {
+                  <h2>{{ imageHeading() }}</h2>
+                  <dl class="facts">
+                    @if (kind() !== '') {
+                      <dt i18n="@@pkg.image.kind">Kind</dt>
+                      <dd [attr.title]="img.artifactType || img.mediaType">{{ kind() }}</dd>
+                    }
+                    <dt i18n="@@pkg.image.digest">Digest</dt>
+                    <dd>
+                      <code translate="no">{{ img.digest }}</code>
+                      <quader-copy-button class="on-line" [value]="img.digest" [label]="copyImageDigest" />
+                    </dd>
+                    @if (img.mediaType !== '') {
+                      <dt i18n="@@pkg.image.media-type">Media type</dt>
+                      <dd translate="no">{{ img.mediaType }}</dd>
+                    }
+                    @if (img.artifactType !== '') {
+                      <dt i18n="@@pkg.image.artifact-type">Artifact type</dt>
+                      <dd translate="no">{{ img.artifactType }}</dd>
+                    }
+                    <dt i18n="@@pkg.image.total-size">Size</dt>
+                    <dd><quader-version-size [bytes]="img.size" [partial]="img.sizePartial" /></dd>
+                  </dl>
+                  @if (img.platforms.length > 0) {
+                    <h2 i18n="@@pkg.image.platforms">Platforms</h2>
+                    <quader-data-table [caption]="tableCaptionPlatforms" [columns]="platformColumns" [empty]="false">
+                      @for (p of img.platforms; track $index) {
+                        <tr>
+                          <th scope="row">
+                            <!-- A platform the repository holds opens its configuration, layers and history in the row under it
+                                 (R-OCI-040, details on demand); the page grows, nothing in it scrolls (R-UI-215). -->
+                            <span class="platform-cell">
+                              @if (partOf(p.digest); as part) {
+                                <button
+                                  type="button"
+                                  class="btn btn-tertiary btn-icon on-line"
+                                  [attr.aria-expanded]="openPlatforms().has(p.digest)"
+                                  [attr.aria-controls]="'platform-' + $index"
+                                  [attr.aria-label]="platformOpenLabel(p.platform)"
+                                  (click)="togglePlatform(p.digest)"
+                                >
+                                  <span class="material-icons expand-chevron" aria-hidden="true">expand_more</span>
+                                </button>
+                              }
+                              <span translate="no">{{ p.platform }}</span>
+                            </span>
+                            @if (p.hint !== '') {
+                              <span class="visually-hidden" translate="no">{{ ' (' + p.hint + ')' }}</span>
+                            }
+                          </th>
+                          <td>
+                            <code class="ellipsis" translate="no" [attr.title]="p.digest">{{ p.digest }}</code>
+                            <quader-copy-button [value]="p.digest" [label]="p.copyLabel" />
+                          </td>
+                          @if (p.stored) {
+                            <td class="media-type" translate="no">{{ p.mediaType }}</td>
+                            @if (p.size !== null) {
+                              <td class="num" [attr.title]="p.size + ' B'">{{ size(p.size) }}</td>
+                            } @else {
+                              <td class="num"><quader-no-value /></td>
+                            }
+                          } @else {
+                            <!-- A platform no client fetched through Quader: its manifest, and with it its media type and size, is not held
+                                 (Q-OCI-221). -->
+                            <td><quader-no-value /></td>
+                            <td class="num nowrap" [attr.title]="notFetchedTitle">
+                              <span class="muted" i18n="@@pkg.image.not-fetched">Not fetched</span>
+                            </td>
+                          }
+                        </tr>
+                        @if (partOf(p.digest); as part) {
+                          <tr class="expansion">
+                            <td [attr.colspan]="platformColumns.length">
+                              <div [id]="'platform-' + $index" class="collapse-region" [class.open]="openPlatforms().has(p.digest)">
+                                <div>
+                                  @if (openPlatforms().has(p.digest)) {
+                                    <quader-image-details class="platform-details" [part]="part" />
+                                  }
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
+                        }
+                      }
+                    </quader-data-table>
+                  } @else if (parts()[0]; as part) {
+                    <quader-disclosure class="image-details-fold" [heading]="imageDetailsHeading()">
+                      <quader-image-details [part]="part" />
+                    </quader-disclosure>
+                  }
+                }
+                @if (role(); as r) {
+                  <quader-ansible-role-facts [facts]="r" [remote]="roleRemote()" />
+                }
+                <!-- A NuGet version's release notes (R-NUGET-038): as text, their line breaks kept; a long one grows the page. -->
+                @if (releaseNotes(); as notes) {
+                  <h2 i18n="@@pkg.meta.release-notes">Release notes</h2>
+                  <p class="release-notes" translate="no" data-testid="release-notes">{{ notes }}</p>
+                }
+                <!-- The facts only the format has, in one section of every format (R-UI-221): npm's runtimes, types, tarball and publisher,
+                     NuGet's with its frameworks and symbols, Debian's control fields with its source package and copyright
+                     file, an Ansible collection's Ansible versions, an image's annotations and labels. -->
+                @if (packageFacts().length > 0 || debSource() || frameworks().folders.length > 0 || frameworks().dependencies.length > 0 || symbols()) {
+                  <h2 i18n="@@pkg.meta.facts">Package details</h2>
+                  <dl class="facts" [attr.data-testid]="packageFactsId()">
+                    @for (f of packageFacts(); track f[0]) {
+                      <dt>{{ f[0] }}</dt>
+                      <dd translate="no">{{ f[1] }}</dd>
+                    }
+                    <!-- NuGet's target frameworks as chips, the dependency groups' beside them where no folder names them (R-NUGET-038). -->
+                    @if (frameworks().folders.length > 0) {
+                      <dt i18n="@@pkg.meta.frameworks">Target frameworks</dt>
+                      <dd>
+                        <span class="chips" translate="no" data-testid="frameworks">
+                          @for (f of frameworks().folders; track f) {
+                            <span class="badge">{{ f }}</span>&ngsp;
+                          }
+                        </span>
+                      </dd>
+                    }
+                    @if (frameworks().dependencies.length > 0) {
+                      <dt i18n="@@pkg.meta.dependency-frameworks">Frameworks of the dependencies</dt>
+                      <dd>
+                        <span class="chips" translate="no" data-testid="dependency-frameworks">
+                          @for (f of frameworks().dependencies; track f) {
+                            <span class="badge">{{ f }}</span>&ngsp;
+                          }
+                        </span>
+                      </dd>
+                    }
+                    <!-- A symbol package held beside the package (R-NUGET-020): debuggers cannot read it from Quader yet (R-NUGET-021). -->
+                    @if (symbols(); as file) {
+                      <dt i18n="@@pkg.meta.symbols">Symbols</dt>
+                      <dd data-testid="symbols">
+                        <ng-container i18n="@@pkg.meta.symbols-held">Symbol package held: <span class="with-stop"><code translate="no">{{ file }}</code>.</span> Quader does not serve symbols to a debugger yet; download the file from the tab Files.</ng-container>
+                      </dd>
+                    }
+                    <!-- The source package lists its binaries: the package list filtered by it (R-DEB-038, Q-DEB-142). -->
+                    @if (debSource(); as src) {
+                      <dt i18n="@@pkg.meta.deb-source">Source package</dt>
+                      <dd translate="no">
+                        <a [routerLink]="sourceLink()" [queryParams]="{ format: 'deb', keyword: src.name }">{{ src.text }}</a>
+                      </dd>
+                    }
+                  </dl>
+                }
+                @if (d.format === 'deb') {
+                  <!-- The copyright file is a detail on demand (Q-UI-1272): closed, the licence stands on the facts line. -->
+                  <quader-disclosure class="deb-copyright-fold" [inline]="true" [heading]="copyrightHeading">
+                    <quader-deb-copyright [contents]="debContentsValue()" />
                   </quader-disclosure>
                 }
-              }
-              <!-- A Helm chart's facts from its Chart.yaml (R-OCI-042) and its maintainers; its dependencies are the block above. -->
-              @if (chartHeld(); as held) {
-                <h2 i18n="@@pkg.chart.heading">Chart</h2>
-                <p class="hint" data-testid="chart-held"><ng-container i18n="@@pkg.chart.held">The chart's facts and values are not shown: a download of its files would not be served to you now.</ng-container>&ngsp;{{ held }}</p>
-              }
-              @if (chart(); as c) {
-                <h2 i18n="@@pkg.chart.heading">Chart</h2>
-                <dl class="facts" data-testid="chart-facts">
-                  @for (f of c.facts; track f[0]) {
-                    <dt>{{ f[0] }}</dt>
-                    <dd translate="no">{{ f[1] }}</dd>
-                  }
-                </dl>
-                @if (c.maintainers.length > 0) {
-                  <h2 i18n="@@pkg.chart.maintainers">Maintainers</h2>
+                @if (authorList().length > 0) {
+                  <h2 i18n="@@pkg.meta.authors">Authors</h2>
                   <ul class="plain" translate="no">
-                    @for (m of c.maintainers; track $index) {
-                      <li>{{ m }}</li>
+                    @for (a of authorList(); track a) {
+                      <li>{{ a }}</li>
                     }
                   </ul>
                 }
-              }
-              @if (image(); as img) {
-                <h2>{{ imageHeading() }}</h2>
-                <dl class="facts">
-                  @if (kind() !== '') {
-                    <dt i18n="@@pkg.image.kind">Kind</dt>
-                    <dd [attr.title]="img.artifactType || img.mediaType">{{ kind() }}</dd>
-                  }
-                  <dt i18n="@@pkg.image.digest">Digest</dt>
-                  <dd>
-                    <code translate="no">{{ img.digest }}</code>
-                    <quader-copy-button class="on-line" [value]="img.digest" [label]="copyImageDigest" />
-                  </dd>
-                  @if (img.mediaType !== '') {
-                    <dt i18n="@@pkg.image.media-type">Media type</dt>
-                    <dd translate="no">{{ img.mediaType }}</dd>
-                  }
-                  @if (img.artifactType !== '') {
-                    <dt i18n="@@pkg.image.artifact-type">Artifact type</dt>
-                    <dd translate="no">{{ img.artifactType }}</dd>
-                  }
-                  <dt i18n="@@pkg.image.total-size">Size</dt>
-                  <dd><quader-version-size [bytes]="img.size" [partial]="img.sizePartial" /></dd>
-                </dl>
-                @if (img.platforms.length > 0) {
-                  <h2 i18n="@@pkg.image.platforms">Platforms</h2>
-                  <quader-data-table [caption]="tableCaptionPlatforms" [columns]="platformColumns" [empty]="false">
-                    @for (p of img.platforms; track $index) {
+                <!-- A Bastion that hides its repositories names none (Q-UI-1632). -->
+                @if (repositoriesShown()) {
+                  <h2 i18n="@@pkg.repo.heading">Repositories</h2>
+                  <quader-data-table [caption]="tableCaptionRepositories" [columns]="repositoryColumns()" [empty]="d.repositories.length === 0">
+                    @for (r of d.repositories; track r.key) {
                       <tr>
-                        <th scope="row">
-                          <!-- A platform the repository holds opens its configuration, layers and history in the row under it
-                               (R-OCI-040, details on demand); the page grows, nothing in it scrolls (R-UI-215). -->
-                          <span class="platform-cell">
-                            @if (partOf(p.digest); as part) {
-                              <button
-                                type="button"
-                                class="btn btn-tertiary btn-icon on-line"
-                                [attr.aria-expanded]="openPlatforms().has(p.digest)"
-                                [attr.aria-controls]="'platform-' + $index"
-                                [attr.aria-label]="platformOpenLabel(p.platform)"
-                                (click)="togglePlatform(p.digest)"
-                              >
-                                <span class="material-icons expand-chevron" aria-hidden="true">expand_more</span>
-                              </button>
-                            }
-                            <span translate="no">{{ p.platform }}</span>
-                          </span>
-                          @if (p.hint !== '') {
-                            <span class="visually-hidden" translate="no">{{ ' (' + p.hint + ')' }}</span>
-                          }
-                        </th>
+                        <th scope="row" translate="no"><a [routerLink]="repositoryLink(r.key)">{{ r.key }}</a></th>
+                        <td>{{ classText(r.class) }}</td>
                         <td>
-                          <code class="ellipsis" translate="no" [attr.title]="p.digest">{{ p.digest }}</code>
-                          <quader-copy-button [value]="p.digest" [label]="p.copyLabel" />
+                          <quader-time-ago [at]="r.publishedAt" absolute="title" />
                         </td>
-                        @if (p.stored) {
-                          <td class="media-type" translate="no">{{ p.mediaType }}</td>
-                          @if (p.size !== null) {
-                            <td class="num" [attr.title]="p.size + ' B'">{{ size(p.size) }}</td>
-                          } @else {
-                            <td class="num"><quader-no-value /></td>
-                          }
-                        } @else {
-                          <!-- A platform no client fetched through Quader: its manifest, and with it its media type and size, is not held
-                               (Q-OCI-221). -->
-                          <td><quader-no-value /></td>
-                          <td class="num nowrap" [attr.title]="notFetchedTitle">
-                            <span class="muted" i18n="@@pkg.image.not-fetched">Not fetched</span>
-                          </td>
-                        }
                       </tr>
-                      @if (partOf(p.digest); as part) {
-                        <tr class="expansion">
-                          <td [attr.colspan]="platformColumns.length">
-                            <div [id]="'platform-' + $index" class="collapse-region" [class.open]="openPlatforms().has(p.digest)">
-                              <div>
-                                @if (openPlatforms().has(p.digest)) {
-                                  <quader-image-details class="platform-details" [part]="part" />
-                                }
-                              </div>
-                            </div>
-                          </td>
-                        </tr>
-                      }
                     }
                   </quader-data-table>
-                } @else if (parts()[0]; as part) {
-                  <quader-disclosure class="image-details-fold" [heading]="imageDetailsHeading()">
-                    <quader-image-details [part]="part" />
-                  </quader-disclosure>
                 }
-              }
-              @if (role(); as r) {
-                <quader-ansible-role-facts [facts]="r" [remote]="roleRemote()" />
-              }
-              <!-- A NuGet version's release notes (R-NUGET-038): as text, their line breaks kept; a long one grows the page. -->
-              @if (releaseNotes(); as notes) {
-                <h2 i18n="@@pkg.meta.release-notes">Release notes</h2>
-                <p class="release-notes" translate="no" data-testid="release-notes">{{ notes }}</p>
-              }
-              <!-- The facts only the format has, in one section of every format (R-UI-221): npm's runtimes, types, tarball and publisher,
-                   NuGet's with its frameworks and symbols, Debian's control fields with its source package and copyright
-                   file, an Ansible collection's Ansible versions, an image's annotations and labels. -->
-              @if (packageFacts().length > 0 || debSource() || frameworks().folders.length > 0 || frameworks().dependencies.length > 0 || symbols()) {
-                <h2 i18n="@@pkg.meta.facts">Package details</h2>
-                <dl class="facts" [attr.data-testid]="packageFactsId()">
-                  @for (f of packageFacts(); track f[0]) {
-                    <dt>{{ f[0] }}</dt>
-                    <dd translate="no">{{ f[1] }}</dd>
-                  }
-                  <!-- NuGet's target frameworks as chips, the dependency groups' beside them where no folder names them (R-NUGET-038). -->
-                  @if (frameworks().folders.length > 0) {
-                    <dt i18n="@@pkg.meta.frameworks">Target frameworks</dt>
-                    <dd>
-                      <span class="chips" translate="no" data-testid="frameworks">
-                        @for (f of frameworks().folders; track f) {
-                          <span class="badge">{{ f }}</span>&ngsp;
-                        }
-                      </span>
-                    </dd>
-                  }
-                  @if (frameworks().dependencies.length > 0) {
-                    <dt i18n="@@pkg.meta.dependency-frameworks">Frameworks of the dependencies</dt>
-                    <dd>
-                      <span class="chips" translate="no" data-testid="dependency-frameworks">
-                        @for (f of frameworks().dependencies; track f) {
-                          <span class="badge">{{ f }}</span>&ngsp;
-                        }
-                      </span>
-                    </dd>
-                  }
-                  <!-- A symbol package held beside the package (R-NUGET-020): debuggers cannot read it from Quader yet (R-NUGET-021). -->
-                  @if (symbols(); as file) {
-                    <dt i18n="@@pkg.meta.symbols">Symbols</dt>
-                    <dd data-testid="symbols">
-                      <ng-container i18n="@@pkg.meta.symbols-held">Symbol package held: <span class="with-stop"><code translate="no">{{ file }}</code>.</span> Quader does not serve symbols to a debugger yet; download the file from the tab Files.</ng-container>
-                    </dd>
-                  }
-                  <!-- The source package lists its binaries: the package list filtered by it (R-DEB-038, Q-DEB-142). -->
-                  @if (debSource(); as src) {
-                    <dt i18n="@@pkg.meta.deb-source">Source package</dt>
-                    <dd translate="no">
-                      <a [routerLink]="sourceLink()" [queryParams]="{ format: 'deb', keyword: src.name }">{{ src.text }}</a>
-                    </dd>
-                  }
-                </dl>
-              }
-              @if (d.format === 'deb') {
-                <!-- The copyright file is a detail on demand (Q-UI-1272): closed, the licence stands on the facts line. -->
-                <quader-disclosure class="deb-copyright-fold" [inline]="true" [heading]="copyrightHeading">
-                  <quader-deb-copyright [contents]="debContentsValue()" />
-                </quader-disclosure>
-              }
-              @if (authorList().length > 0) {
-                <h2 i18n="@@pkg.meta.authors">Authors</h2>
-                <ul class="plain" translate="no">
-                  @for (a of authorList(); track a) {
-                    <li>{{ a }}</li>
-                  }
-                </ul>
-              }
-              <!-- A Bastion that hides its repositories names none (Q-UI-1632). -->
-              @if (repositoriesShown()) {
-                <h2 i18n="@@pkg.repo.heading">Repositories</h2>
-                <quader-data-table [caption]="tableCaptionRepositories" [columns]="repositoryColumns()" [empty]="d.repositories.length === 0">
-                  @for (r of d.repositories; track r.key) {
-                    <tr>
-                      <th scope="row" translate="no"><a [routerLink]="repositoryLink(r.key)">{{ r.key }}</a></th>
-                      <td>{{ classText(r.class) }}</td>
-                      <td>
-                        <quader-time-ago [at]="r.publishedAt" absolute="title" />
-                      </td>
-                    </tr>
-                  }
-                </quader-data-table>
-              }
+              </div>
             }
           }
         </div>

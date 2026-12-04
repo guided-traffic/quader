@@ -133,6 +133,11 @@ export function relationsOf(p: PackageDependent, name: string): RelationPart[][]
     .dependency-none {
       color: var(--quader-text-muted);
     }
+    /* Alone, the sentence keeps no room of its own above it: the heading's gives it, also in the grid of the tab Details, where the
+       margin no longer collapses into the heading's. */
+    .dependency-none:first-child {
+      margin-block-start: 0;
+    }
   `,
 })
 export class UsedBy {
