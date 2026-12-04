@@ -1847,6 +1847,12 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   (e) a and b together; all but "now" with the version table's 12 px cells (H-2173). Recommended (b). **The owner's answer:
   "Paketliste bei 1024 px: Option e".** By his rule a pattern decided at one place applies wherever the same thing shows: every
   package list with these columns (a project's, the search results, a namespace, a repository's packages and images, the Bastion).
+- **The owner, 2026-12-05 evening:** "Ich möchte, dass du jetzt im Nachtmodus weiter machst. Bringe alles aus dem Plan sauber nach
+  main. Triff Entscheidungen so, dass sie gut fürs Produkt sind. Du kannst mir die getroffenen Entscheidungen morgen früh vorstellen,
+  wenn du dir unsicher bist. Auf jeden Fall will ich morgen Früh alle aktuellen Aufgaben abgearbeitet wissen." — read by the
+  development agent: tonight a UI change whose option he already chose lands after the agent's own look at its renders (rule 11's
+  preview is shown in the morning, not waited for); a question that follows is decided for the product and listed for the morning
+  with its preview; what only he can close (his accounts, cluster, data) stays open and is named.
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
