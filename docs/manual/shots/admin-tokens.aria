@@ -120,6 +120,21 @@
         - time: <time>
       - cell "Revoke release":
         - button "Revoke release"
+    - row "Select CI exchange gitlab-internal job 1 CI exchange gitlab-internal job 1 qdr_cit_<hint> Owner gitlab-internal/protected-release-branches-of-every-project Scope All repository permissions of the owner, without administration Expires <time> Expires soon Last used Not used yet Revoke CI exchange gitlab-internal job 1":
+      - cell "Select CI exchange gitlab-internal job 1":
+        - checkbox "Select CI exchange gitlab-internal job 1"
+      - rowheader "CI exchange gitlab-internal job 1 qdr_cit_<hint>":
+        - text: CI exchange gitlab-internal job 1
+        - code: qdr_cit_<hint>
+      - cell "Owner gitlab-internal/protected-release-branches-of-every-project"
+      - cell "Scope All repository permissions of the owner, without administration"
+      - cell "Expires <time> Expires soon":
+        - text: Expires
+        - time: <time>
+        - text: Expires soon
+      - cell "Last used Not used yet"
+      - cell "Revoke CI exchange gitlab-internal job 1":
+        - button "Revoke CI exchange gitlab-internal job 1"
 - region "Revoke by value":
   - heading "Revoke by value" [level=2]
   - paragraph: Paste a leaked token to revoke it. The value is sent once and removed from this form at once.
