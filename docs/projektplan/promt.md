@@ -1781,6 +1781,8 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   lines muted with room, the providers to connect a list with one quiet "Connect" at each row's end like "Disconnect" and the tokens'
   "Revoke", an address only where the name does not say it). Lands after CI P7, rebased onto main, its migration numbered in landing
   order.
+- **The owner on CI P1's preview (version 2, the spacing fix), 2026-12-04: "CI P1 freigegeben"** — the issuer form's and the mapping
+  editor's check boxes keep a text field's room before the next field, and a field of one claim starts one line high.
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
