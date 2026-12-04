@@ -1586,6 +1586,18 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   when an address is not the format's API root, the verdict staying green as shown (#119); sorting by grade orders the whole list in a
   repository's, a project's, a namespace's and the search's package lists (#106, #106b); the search's packages show "Wo" as
   `project/repository` and stay a table beside the pinned side bar (#131).
+- **The owner on #36b's preview, 2026-12-04: "#36b freigegeben"** — lands: switching on an upstream registry (one or all) that a
+  virtual repository lists asks first with every name it would also serve; removing or narrowing a claim asks through the API.
+- **The owner on #93's preview, 2026-12-04: "#93 freigegeben"** — lands: a Bastion's page of a signed file shows its signatures; the
+  signature report's facts share one value column (`.fact-groups`, which #116's branch brings, so #93 lands right after #116).
+- **The owner on #123's preview, 2026-12-04: "#123 ein markdown welches nur in einer Sprache angeboten wird, wird nicht partiel
+  übersetzt. Quader bleibt in der eigestellten Sparache, aber das Markdown wird im original angezeigt. Gibt es optionen, das Markdown auch
+  in der eigestellten Sprache auszuliefern, tut wird das."** — #123 as built is withdrawn: a changelog's headings stay as the collection's
+  tooling writes them (no heading translated); Quader's own frame around a document stays in the reader's language. Where a package ships
+  a document in several languages, Quader serves the one in the reader's language and the original otherwise — for every format.
+- **The owner on #102b's preview, 2026-12-04: "#102b freigeben"** — lands: what Quader downloads ahead (the other platforms of a tag,
+  a probe without a download) is the system's work and is not charged to the client; whether it starts is still decided by the client's
+  limits; the hint at "start a download when a version is asked for" says the download does not count against the client's limits.
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
