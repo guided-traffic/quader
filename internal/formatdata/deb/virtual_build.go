@@ -134,8 +134,8 @@ type memberRecord struct {
 	// Held are the files of a remote member the build kept listing after its upstream's index dropped them (R-DEB-025, Q-REPO-494),
 	// sorted: the next build's check asks whether the member still holds them, so a file that leaves the cache rebuilds the index.
 	Held []rows.HeldFile `json:"held,omitempty"`
-	// Cache is the state of a remote member's cache (VirtualStore.CacheState), an input of the cached-only index: a file that enters or
-	// leaves the cache rebuilds it (Q-DEB-148).
+	// Cache is the state of a remote member's cache (VirtualStore.CacheState), an input of the cached-only index: a package file that
+	// enters or leaves the cache rebuilds it (Q-DEB-148).
 	Cache string `json:"cache,omitempty"`
 }
 

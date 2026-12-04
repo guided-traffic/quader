@@ -3,12 +3,14 @@
 package debvirtual
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/test/debstub"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -62,4 +64,56 @@ func TestR_DEB_027_AReaderWhoMayNotFillReadsTheCachedOnlyIndexAndGetsEveryFileIt
 		p, found := find(e.packages(rApt, "stable", e.alice), "quader-hello", hello.Value("Version"))
 		return found && p.Value("Filename") == path
 	})
+}
+
+// R-DEB-025, R-DEB-026, Q-DEB-148: the cache state of a remote member, an input of every suite it takes part in, counts the package files
+// it holds, which are what the cached-only index lists. An index the build reads by hash is stored in the member's cache too; were it
+// counted, the build would record the state before its own read, and the next check, with nothing changed, would publish a new
+// generation: in the bound of R-DEB-026, a generation built before an upload's that does not list it. A package file that enters the cache
+// changes the state. Data: the stub's archive, a few kilobytes; two builds.
+func TestR_DEB_025_AnIndexTheBuildReadsLeavesTheCacheStateOfTheRemoteMember(t *testing.T) {
+	e := newEnv(t, options{remoteTTL: 1, mergeTTL: 1})
+	e.ready("local-tool")
+	member := e.st.Number(`SELECT id FROM repositories WHERE key = $1`, rRemote)
+	state := func() string {
+		t.Helper()
+		s, err := e.r.App.DebIndexer().Store.CacheState(context.Background(), member)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	byHash := func() int64 {
+		t.Helper()
+		return e.st.Number(`SELECT count(*) FROM items i JOIN repositories r ON r.id = i.repo_id
+			WHERE r.key = $1 AND i.kind = 'file' AND i.trashed_at IS NULL AND i.path LIKE 'dists/%/by-hash/%'`, rRemote)
+	}
+	before, indexes := state(), byHash()
+
+	// The upstream publishes a release with one more package: the build that merges it reads the new index by hash into the cache.
+	if _, err := e.stub.NewGeneration(debstub.SuiteStable); err != nil {
+		t.Fatal(err)
+	}
+	e.rebuild()
+	testenv.WaitFor(t, "the virtual index to list the upstream's new package", 90*time.Second, func() bool {
+		_, found := find(e.packages(rApt, "stable", e.admin), "quader-zz-g001", "1.0-1")
+		return found
+	})
+	if n := byHash(); n <= indexes {
+		t.Fatalf("the remote member's cache holds %d indexes by hash, as before the new release: the build read no new index", n)
+	}
+	if after := state(); after != before {
+		t.Errorf("the index the build read changed the cache state of the remote member: %s -> %s", before, after)
+	}
+
+	hello, ok := find(e.packages(rApt, "stable", e.admin), "quader-hello", "")
+	if !ok {
+		t.Fatal("the virtual index does not list the remote member's quader-hello")
+	}
+	if a := e.get(rApt, hello.Value("Filename"), e.admin); a.Status != 200 {
+		t.Fatalf("an administrator fills the cache: %d %s", a.Status, a.Body)
+	}
+	if after := state(); after == before {
+		t.Errorf("a package file entered the cache and the cache state stayed %s", after)
+	}
 }

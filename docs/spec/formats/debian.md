@@ -4427,13 +4427,15 @@ generation that a remote member still holds (Q-REPO-494) and the files it record
 its own set of what it kept. `publishBuilt` signs it like the suite and publishes its files
 below `dists/<suite>/_cached/` (`index.CachedOnlyDir`) with the generation's files, so retention keeps and removes its by-hash copies as
 the suite's; a build without it removes what a previous one published. Each remote member's record holds its cache state
-(`VirtualStore.CacheState`: the count of its live files and their highest id), an input of the suite's fingerprint.
+(`VirtualStore.CacheState`: the count of its live package files and their highest id), an input of the suite's fingerprint. An index the
+member stored by hash is not counted: the build reads it after taking the state, so it would make the next check publish a generation with
+nothing changed.
 
 **Cost** (derived from the code, not measured), for every virtual repository with a remote member: per suite build, two signatures and the
 cached-only index files (their size is the local members' paragraphs and the cached files' paragraphs, compressed as the suite's); one
 `HeldLive` statement per 500 paragraphs of each remote member's index; one `CacheState` statement per remote member per check, a count over
-the member's live items; a new generation, at most once per check (`virtual.mergedMetadataTtlSeconds`, 7,200 s by default), when a file
-entered or left a remote member's cache.
+the member's live items; a new generation, at most once per check (`virtual.mergedMetadataTtlSeconds`, 7,200 s by default), when a package
+file entered or left a remote member's cache.
 
 **Applied in the spec:** R-DEB-025, R-DEB-027; [endpoints.md](../endpoints.md) R-EP-018. Code:
 [merge.go](../../../internal/formats/deb/index/merge.go) (`Variant`), [virtual_build.go](../../../internal/formatdata/deb/virtual_build.go),

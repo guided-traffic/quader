@@ -137,7 +137,7 @@ func (q *Queries) DebRepositoryMeta(ctx context.Context, ids []int64) ([]DebRepo
 const debVirtualCacheState = `-- name: DebVirtualCacheState :one
 SELECT count(*)::bigint AS files, COALESCE(max(i.id), 0)::bigint AS last_id
   FROM items i
- WHERE i.repo_id = $1::bigint AND i.trashed_at IS NULL AND i.kind = 'file'
+ WHERE i.repo_id = $1::bigint AND i.trashed_at IS NULL AND i.kind = 'file' AND i.path NOT LIKE 'dists/%/by-hash/%'
 `
 
 type DebVirtualCacheStateRow struct {
@@ -145,9 +145,11 @@ type DebVirtualCacheStateRow struct {
 	LastID int64
 }
 
-// What a remote member's cache holds, as two numbers that change whenever a file enters or leaves it: the count of its live files and the
-// highest id among them. The build of a virtual repository's cached-only index compares them (R-DEB-025, Q-DEB-148), so a file a caller
-// who may fill brought into the cache reaches that index at the next check, and one that left it leaves the index.
+// What a remote member's cache holds, as two numbers that change whenever a package file enters or leaves it: the count of its live files
+// and the highest id among them. The build of a virtual repository's cached-only index compares them (R-DEB-025, Q-DEB-148), so a file a
+// caller who may fill brought into the cache reaches that index at the next check, and one that left it leaves the index. An index the
+// member stored by hash is no package file: the build reads it after it took the state, so counting it would make the next check publish a
+// new generation with nothing changed.
 func (q *Queries) DebVirtualCacheState(ctx context.Context, repoID int64) (DebVirtualCacheStateRow, error) {
 	row := q.db.QueryRow(ctx, debVirtualCacheState, repoID)
 	var i DebVirtualCacheStateRow

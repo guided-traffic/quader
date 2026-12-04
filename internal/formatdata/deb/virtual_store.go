@@ -163,7 +163,8 @@ func (s virtualStore) RecordedFiles(ctx context.Context, memberID int64, itemIDs
 	return out, err
 }
 
-// CacheState is the count of a remote member's live files and the highest id among them, as "<count>:<id>" (Q-DEB-148).
+// CacheState is the count of a remote member's live package files and the highest id among them, as "<count>:<id>" (Q-DEB-148); an
+// index stored by hash is not counted.
 func (s virtualStore) CacheState(ctx context.Context, memberID int64) (string, error) {
 	var out string
 	err := s.read(ctx, nil, func(qs *q.Queries) error {

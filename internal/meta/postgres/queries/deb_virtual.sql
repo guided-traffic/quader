@@ -95,9 +95,11 @@ SELECT i.id AS item_id, i.path::text AS path, b.control, i.size::bigint AS size,
  WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.id = ANY(sqlc.arg(item_ids)::bigint[]) AND i.trashed_at IS NULL AND i.kind = 'file'
  ORDER BY i.id;
 -- name: DebVirtualCacheState :one
--- What a remote member's cache holds, as two numbers that change whenever a file enters or leaves it: the count of its live files and the
--- highest id among them. The build of a virtual repository's cached-only index compares them (R-DEB-025, Q-DEB-148), so a file a caller
--- who may fill brought into the cache reaches that index at the next check, and one that left it leaves the index.
+-- What a remote member's cache holds, as two numbers that change whenever a package file enters or leaves it: the count of its live files
+-- and the highest id among them. The build of a virtual repository's cached-only index compares them (R-DEB-025, Q-DEB-148), so a file a
+-- caller who may fill brought into the cache reaches that index at the next check, and one that left it leaves the index. An index the
+-- member stored by hash is no package file: the build reads it after it took the state, so counting it would make the next check publish a
+-- new generation with nothing changed.
 SELECT count(*)::bigint AS files, COALESCE(max(i.id), 0)::bigint AS last_id
   FROM items i
- WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.trashed_at IS NULL AND i.kind = 'file';
+ WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.trashed_at IS NULL AND i.kind = 'file' AND i.path NOT LIKE 'dists/%/by-hash/%';
