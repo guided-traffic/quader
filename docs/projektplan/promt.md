@@ -1651,6 +1651,52 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
 - **The owner on #107c's preview, 2026-12-04: "#107c approved"** — lands: a count stays on one line with its noun or unit (a no-break
   space in about 620 texts per language and in the code's own figures), R-UI-045 says so, and the web lint refuses a text that would let
   them break apart.
+- **The owner, 2026-12-04, a new topic (CI pipelines read and write artifacts): "Wir wollen Nutzern ermöglichen Artefakte durch eine
+  Pipeline lesen und schreiben zu lassen. Ofter wird eine Pipeline aus unterschiedlichsten Repos lesen und häufig nur in ein Repo
+  schreiben, hier sollten wir uns aber alle Optionen offen halten. Die Pipeline-Aktivitäten wollen wir so unterstützen, dass die
+  Pipeline sich bei uns mit dem derzeitigen JOB_TOKEN anmelden kann, wir über den Provider sicherstellen, dass das Job_TOKEN valide ist
+  und zu welchem Job/Branch es gehört und danach die Berechtigungen vergeben. Finde heraus welche Provider wird dazu mindestens
+  unterstützen sollten, ich denke gerade an Gitlab.com, github.com, bitbucket.org und Namenhafte andere CI-Pipeline derivate. Außerdem
+  müssen wir natürlich unterstützen, dass Firmen ihre Instanzen selbst hosten wie ein eigenes Gitlab, das muss ebenfalls konfigurierbar
+  sein. Ein Admin muss zentral festlegen können, welche Remote-Instanzen aktuell unterstützt und verfügbar sein sollen. Nur freigegebene
+  Instanzen können dann in Repos referenziert werden. Es muss eine CI-Sicht geben, bei der man Instanzweit sehen kann, welche Befugnisse
+  in welchen Pipelines freigeschaltet sind und muss dann ggf. modifikationen daran vornehmen können. Um einer neuen Pipeline Rechte
+  einzuräumen, muss es für einen User möglich sein, freigeschaltete Remote-CI-Provider zu durchsuchen, für private Pipelines dann ggf.
+  auch mit einem Login des Users. Der User soll dadurch in der Lage sein, z.B. bei Github eine private Organisation zu durchsuchen und
+  dort Repositories und Branches auszuwählen um mit der Rechtevergabe zu beginnen. Die vom user dafür bereitzustellenden Credentials, und
+  welche Varainte es für uns geben kann, musst in einem Research-Subagent erst noch geklärt werden. Sollte der nutzer persönlich
+  Credentials bereitstellen um eine CI zu durchsuchen, müssen die Credentials kryptografisch an seinen Account gebunden werden, so dass
+  niemand anders darauf zugriff bekommen/erschleichen kann. Es muss für den Nutzer einfach sein, in seinen User-Settings eingepflegte
+  Accounts zu finden und die Löschung dieser durchzuführen. Für Rückfragen zu diesem Ticket stehe ich ab sofort bereit."** — Found on
+  main: the GitLab CI OIDC federation (`docs/spec/gitlab-ci-oidc.md`, R-CI-001 to R-CI-030; issuers, mappings, issuances, project CI) is
+  built; GitHub Actions and generic OIDC issuers (R-CI-025, R-CI-026) and the `CI_JOB_TOKEN` fallback (R-CI-022) are not. Three research
+  agents run (providers and their job credentials; the user's browsing credentials and their binding to the account; what exists against
+  the request); the decisions come to the owner one at a time.
+- **The owner on CI decision 1 (what the "JOB_TOKEN" a pipeline signs in with is), 2026-12-04: "OPTION A"** — a pipeline signs in with
+  its job's OIDC ID token, addressed to Quader and verified against the provider's published keys (as built for GitLab); the CI systems'
+  own job tokens (`CI_JOB_TOKEN`, `GITHUB_TOKEN`, `System.AccessToken`) are not accepted, R-CI-022 is withdrawn. Decided by me under his
+  rule "kryptografisch an seinen Account gebunden … so dass niemand anders darauf zugriff bekommen/erschleichen kann": a user's provider
+  access for browsing is held only for the current sign-in, sealed with a key derived from the session cookie, never a refresh token or
+  a pasted token kept beyond it (a passkey-protected store is not built: not asked); the gap that remains (code running inside a replica
+  during the session) is recorded as an H-entry of the security page.
+- **The owner on CI decision 2 (the providers at launch), 2026-12-04: "Option A, wunderbar!"** — GitLab (gitlab.com and self-managed),
+  GitHub (github.com, Enterprise Cloud incl. `*.ghe.com`, Enterprise Server) and Bitbucket (one issuer per workspace) as named profiles an
+  admin fills with a host; every other CI system through a generic OIDC issuer with a documented recipe and one recorded token each
+  (Forgejo/Codeberg, Jenkins, CircleCI, Buildkite, Azure DevOps via Entra, Kubernetes service accounts for Tekton and Argo).
+- **The owner on CI decision 3 (writing where the CI system asserts no branch protection), 2026-12-04: "Decision 3: A"** — a write
+  mapping on an issuer without a protection claim (Bitbucket, CircleCI, Buildkite, Jenkins, Azure DevOps …) must pin the repository by
+  its immutable ID and the exact branch (and the environment where the system has one); it is saved with the visible note that the CI
+  system does not confirm the branch's protection, shown in the mapping list and the CI view. Decided by me under his words, named here:
+  an issuer is offered to projects only when an admin made it available ("Nur freigegebene Instanzen können dann in Repos referenziert
+  werden"); the instance-wide CI view lists every mapping by pipeline and by repository with the effective grants and edits them in
+  place; the provider browser uses per provider the read-only login the research names first (GitHub App user token, GitLab trusted
+  OAuth app, Bitbucket OAuth consumer, Entra app for Azure DevOps Services; a pasted read-only token where a provider has no such login),
+  registered once by an admin per provider instance; "Connected accounts" in the profile lists and disconnects them, revoking at the
+  provider where it has an API. Research: `scratchpad/ci-research/{providers,user-credentials,gap-map}.md` of the session, to be carried
+  into the spec by the planner.
+- **The owner on the facts-column preview, 2026-12-04: "Fund · Die Angaben der Details stehen in einer Wertespalte: freigegeben."** —
+  lands: a version's Details tab (every format, main installation and Bastion) and a file's Details share one value column
+  (`.fact-groups`); `facts-lines` treats a list inside a table row as its own section. The owner on #114: "#114 decision: erneut stellen".
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
