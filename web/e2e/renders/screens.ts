@@ -2470,7 +2470,9 @@ async function* registrySizeWalk(page: Page): AsyncGenerator<string> {
     await page.reload();
     const toggle = page.locator('main .details quader-disclosure button[aria-expanded]').first();
     if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
-    await expect(page.locator('main .details dl.facts dd[title$=" B"]')).toHaveCount(1);
+    // The exact byte count in the title ends in a no-break space and its unit (exactBytes, #107c); an attribute selector matches it
+    // literally, unlike Playwright's text assertions, which fold every space.
+    await expect(page.locator('main .details dl.facts dd[title$=" B"]')).toHaveCount(1);
     yield name;
   }
   await page.unroute('**/api/v1/upstream-repositories/docker-hub');
