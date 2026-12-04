@@ -30,6 +30,8 @@ export interface TokenFilters {
 @Injectable({ providedIn: 'root', useClass: forwardRef(() => HttpTokensApi) })
 export abstract class TokensApi {
   abstract list(filters: TokenFilters): PageFetcher<Token>;
+  /** One token (`GET /api/v1/tokens/{id}`): the audit log names a token it filters by by its description (R-UI-037). */
+  abstract get(id: string): Promise<Token>;
   /** For the caller (`POST /tokens`); `ownerName` is only the caller's own name (no impersonation). */
   abstract create(request: CreateTokenRequest, idempotencyKey: string): Promise<TokenCreated>;
   abstract rotate(id: string, overlapSeconds: number, idempotencyKey: string): Promise<TokenCreated>;
@@ -50,6 +52,10 @@ export class HttpTokensApi extends TokensApi {
 
   override list(filters: TokenFilters): PageFetcher<Token> {
     return this.client.page<Token>('/api/v1/tokens', cleanQuery(filters));
+  }
+
+  override async get(id: string): Promise<Token> {
+    return (await this.client.getJson<Token>(`/api/v1/tokens/${seg(id)}`)).body;
   }
 
   override async create(request: CreateTokenRequest, idempotencyKey: string): Promise<TokenCreated> {

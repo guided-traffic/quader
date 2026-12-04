@@ -120,7 +120,7 @@ describe('App shell', () => {
     // Each block is a group of the navigation, named by its title.
     const groups = [...sidebar.querySelectorAll<HTMLElement>('nav [role="group"]')];
     expect(groups.map((g) => root.querySelector(`#${g.getAttribute('aria-labelledby')}`)?.textContent?.trim())).toEqual(['Your work', 'Security audit']);
-    expect([...groups[1]!.querySelectorAll('a .nav-label')].map((a) => a.textContent?.trim())).toEqual(['Security dashboard', 'Malware', 'Signatures']);
+    expect([...groups[1]!.querySelectorAll('a .nav-label')].map((a) => a.textContent?.trim())).toEqual(['Security dashboard', 'Malware', 'Signatures', 'Audit log']);
     // Each link's accessible name is its word alone: the icon's ligature ("bug_report") is hidden from assistive technology, so a journey
     // names the entries by their accessible names (journey 16), not by their text, which holds the ligature.
     const accessibleName = (a: Element): string => {
@@ -128,21 +128,22 @@ describe('App shell', () => {
       copy.querySelectorAll('[aria-hidden="true"]').forEach((n) => n.remove());
       return a.getAttribute('aria-label') ?? (copy.textContent ?? '').replace(/\s+/g, ' ').trim();
     };
-    expect([...groups[1]!.querySelectorAll('a')].map(accessibleName)).toEqual(['Security dashboard', 'Malware', 'Signatures']);
-    expect([...groups[1]!.querySelectorAll('a')].map((a) => a.textContent?.trim())).not.toEqual(['Security dashboard', 'Malware', 'Signatures']);
+    expect([...groups[1]!.querySelectorAll('a')].map(accessibleName)).toEqual(['Security dashboard', 'Malware', 'Signatures', 'Audit log']);
+    expect([...groups[1]!.querySelectorAll('a')].map((a) => a.textContent?.trim())).not.toEqual(['Security dashboard', 'Malware', 'Signatures', 'Audit log']);
     // The entries are plain entries: no folding group, no chevron, in the home side bar.
     expect(sidebar.querySelector('button.group-toggle')).toBeNull();
     expect(sidebar.querySelector('.expand-chevron')).toBeNull();
     const entry = sidebar.querySelector<HTMLAnchorElement>('a[href="/security"]')!;
     expect(entry.textContent).toContain('Security dashboard');
     expect(entry.getAttribute('aria-current')).toBe('page');
-    expect([...sidebar.querySelectorAll('nav a .nav-label')].map((a) => a.textContent?.trim())).toEqual(['Projects', 'Repositories', 'Guides', 'Security dashboard', 'Malware', 'Signatures']);
+    expect([...sidebar.querySelectorAll('nav a .nav-label')].map((a) => a.textContent?.trim())).toEqual(['Projects', 'Repositories', 'Guides', 'Security dashboard', 'Malware', 'Signatures', 'Audit log']);
     // Only the dashboard is current on its page: the entry of the longest route the page's path starts with (Q-UI-1005).
     expect(sidebar.querySelectorAll('a[aria-current="page"]')).toHaveLength(1);
     const sections = TestBed.inject(Navigation).area('home')!.sections;
     expect(currentRouteOf('/security', sections)).toBe('/security');
     expect(currentRouteOf('/security/malware?state=infected', sections)).toBe('/security/malware');
     expect(currentRouteOf('/security/signatures', sections)).toBe('/security/signatures');
+    expect(currentRouteOf('/security/audit?actor=sam', sections)).toBe('/security/audit');
     expect(currentRouteOf('/security/findings/abc', sections)).toBe('/security');
     expect(currentRouteOf('/securityx', sections)).toBeNull();
     // The auditor holds pages of the admin area (the audit log, the users): the Admin button stays, not current here.
@@ -157,12 +158,16 @@ describe('App shell', () => {
     expect(only.root.querySelector('header a.admin-button')).toBeNull();
     TestBed.resetTestingModule();
 
-    for (const capabilities of [[], ['vulnerabilities:triage', 'settings:read', 'audit:read']]) {
-      const other = await render('/projects', (api) => (api.meResult = { capabilities }));
-      expect(other.root.querySelector('aside.sidebar')?.textContent ?? '', capabilities.join()).not.toContain('Security audit');
-      expect([...other.root.querySelectorAll('nav .context-title')].map((t) => t.textContent?.trim())).toEqual(['Your work']);
-      TestBed.resetTestingModule();
-    }
+    const other = await render('/projects', (api) => (api.meResult = { capabilities: [] }));
+    expect(other.root.querySelector('aside.sidebar')?.textContent ?? '').not.toContain('Security audit');
+    expect([...other.root.querySelectorAll('nav .context-title')].map((t) => t.textContent?.trim())).toEqual(['Your work']);
+    TestBed.resetTestingModule();
+    // A reader of the audit log without the findings (security-admin) has the block with the audit log alone (R-UI-037).
+    const reader = await render('/projects', (api) => (api.meResult = { capabilities: ['vulnerabilities:triage', 'settings:read', 'audit:read'] }));
+    const blocks = [...reader.root.querySelectorAll<HTMLElement>('aside.sidebar nav [role="group"]')];
+    expect(blocks.map((g) => reader.root.querySelector(`#${g.getAttribute('aria-labelledby')}`)?.textContent?.trim())).toEqual(['Your work', 'Security audit']);
+    expect([...blocks[1]!.querySelectorAll('a .nav-label')].map((a) => a.textContent?.trim())).toEqual(['Audit log']);
+    TestBed.resetTestingModule();
   });
 
   it('R-UI-002 shows only the entries whose capability the caller holds, in each area', async () => {

@@ -658,6 +658,12 @@ export class FakeTokensApi extends TokensApi {
     }
   }
 
+  override async get(id: string): Promise<Token> {
+    const t = this.tokenList.find((x) => x.id === id);
+    if (!t) throw problem(404, 'not_found');
+    return t;
+  }
+
   override list(filters: TokenFilters): PageFetcher<Token> {
     this.lastFilters = filters;
     return (cursor, limit) =>

@@ -10,6 +10,8 @@ export type AuditRow = Schema<'AuditRow'>;
 export type AuditGroup = Schema<'AuditGroup'>;
 export type AuditGroupItem = Schema<'AuditGroupItem'>;
 export type AuditAct = AuditGroup['act'];
+/** The strip of a range (`GET /api/v1/audit/timeline`, R-UI-037): the events of the filters per cell, oldest first. */
+export type AuditTimeline = Schema<'AuditTimeline'>;
 
 /** The filters of `GET /api/v1/audit/events` that the screen offers (R-UI-037). */
 export interface AuditFilters {
@@ -17,7 +19,12 @@ export interface AuditFilters {
   readonly from?: string;
   /** RFC 3339, exclusive. */
   readonly to?: string;
+  /** A principal's name or ID: the person, the service account or the CI identity that acted. */
   readonly actor?: string;
+  /** The ID of the token the actor presented. */
+  readonly token?: string;
+  /** An address or a network in CIDR notation, IPv4 or IPv6, that holds the client's address. */
+  readonly address?: string;
   readonly action?: string;
   readonly category?: string;
   readonly repository?: string;
@@ -60,6 +67,8 @@ export abstract class AuditApi {
   /** The events of the row whose first event is `id`, oldest first (`GET /api/v1/audit/rows/{id}/events`). */
   abstract rowEvents(id: string): PageFetcher<AuditEvent>;
   abstract event(id: string): Promise<AuditEvent>;
+  /** The events of the filters per cell of their range (`GET /api/v1/audit/timeline`): the strip above the list (R-UI-037). */
+  abstract timeline(filters: AuditFilters): Promise<AuditTimeline>;
   /** The URL of the export of the filter; `from` and `to` are required there (at most 400 days). */
   abstract exportUrl(
     filters: AuditFilters & { readonly from: string; readonly to: string },
@@ -86,6 +95,10 @@ export class HttpAuditApi extends AuditApi {
 
   rowEvents(id: string): PageFetcher<AuditEvent> {
     return this.client.page<AuditEvent>(`/api/v1/audit/rows/${seg(id)}/events`);
+  }
+
+  async timeline(filters: AuditFilters): Promise<AuditTimeline> {
+    return (await this.client.getJson<AuditTimeline>('/api/v1/audit/timeline', { params: filterParams(filters) as QueryParams })).body;
   }
 
   async event(id: string): Promise<AuditEvent> {

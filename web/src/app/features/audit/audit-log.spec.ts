@@ -1,16 +1,25 @@
 import { Router } from '@angular/router';
 import { AuditApi, AuditEvent } from '../../api/audit-api';
 import { ApiError } from '../../api/problem';
-import { FakeAuditApi, sampleEvent } from '../../api/testing/fakes-catalog';
-import { applyFilters, button, chipTexts, choosePrincipal, expectAccessible, openFilters, renderScreen, settle, text, type } from '../../testing/screen';
+import { ComponentFixture } from '@angular/core/testing';
+import { RepositoriesApi } from '../../api/repositories-api';
+import { SearchApi } from '../../api/search-api';
+import { FakeAuditApi, FakeRepositoriesApi, GENERIC_FORMAT, OCI_FORMAT, sampleEvent } from '../../api/testing/fakes-catalog';
+import { FakeSearchApi } from '../../api/testing/fakes-search';
+import { applyFilters, button, chipTexts, expectAccessible, openFilters, renderScreen, settle, text, type, waitUntil } from '../../testing/screen';
 import { AuditLog } from './audit-log';
 
-async function open(inputs: Record<string, unknown> = {}, setup?: (audit: FakeAuditApi) => void) {
+async function open(
+  inputs: Record<string, unknown> = {},
+  setup?: (audit: FakeAuditApi) => void,
+  repositories?: (repos: FakeRepositoriesApi) => void,
+) {
   const rendered = await renderScreen(AuditLog, {
     inputs,
     setup: (get) => {
       vi.spyOn(get(Router), 'navigate').mockResolvedValue(true);
       setup?.(get(AuditApi) as FakeAuditApi);
+      repositories?.(get(RepositoriesApi) as FakeRepositoriesApi);
     },
   });
   return {
@@ -20,6 +29,16 @@ async function open(inputs: Record<string, unknown> = {}, setup?: (audit: FakeAu
   };
 }
 
+/** The name on a row's subject line, without the version or count muted beside it. */
+function subjectName(target: Element): string {
+  const line = target.querySelector('.target-line.subject')!;
+  return [...line.children]
+    .filter((c) => !c.classList.contains('minor'))
+    .map((c) => (c.textContent ?? '').replace('(opens in a new tab)', ''))
+    .join('')
+    .trim();
+}
+
 describe('Audit log', () => {
   it('R-UI-037 shows time, actor, action as a translated label, target, outcome with icon and text, and source address', async () => {
     const { root } = await open();
@@ -27,7 +46,8 @@ describe('Audit log', () => {
     expect(t).toContain('Permission policy changed');
     expect(t).toContain('authz.policy.updated');
     expect(t).toContain('File downloaded');
-    expect(t).toContain('generic-local/releases/1.0/app.zip');
+    expect(t).toContain('generic-local');
+    expect(t).toContain('releases/1.0/app.zip');
     expect(t).toContain('Denied');
     expect(t).toContain('10.12.4.7');
     expect(root.querySelector('table th[scope="col"]')).toBeTruthy();
@@ -44,7 +64,7 @@ describe('Audit log', () => {
 
   it('R-UI-037 R-UI-145 an action\'s key breaks after its dots and underscores only, never inside a word', async () => {
     const { root } = await open({}, (audit) => (audit.eventList = [sampleEvent({ action: 'user.groups.claim_missing' })]));
-    const key = root.querySelector('tbody th .action-key')!;
+    const key = root.querySelector('tbody td.action .action-key')!;
     expect(key.textContent).toBe('user.groups.claim_missing');
     expect(key.querySelectorAll('wbr')).toHaveLength(4);
     expect([...key.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent)).toEqual([
@@ -71,25 +91,25 @@ describe('Audit log', () => {
     expect(actor.firstElementChild).not.toBe(kind);
   });
 
-  it('R-UI-037 R-UI-145 a target the entry knows by name shows the name, its kind and identifier under it; another its identifier on one line', async () => {
-    const own = sampleEvent({
-      id: 'own',
-      action: 'user.groups.claim_missing',
-      outcome: 'failure',
-      actor: { type: 'user', id: '0199f1c4-7e2b-7a10-9c3d-1b2e3f4a5b6c', name: 'ada', tokenId: null, authMethod: 'session' },
-      resource: { type: 'user', id: '0199f1c4-7e2b-7a10-9c3d-1b2e3f4a5b6c' },
+  it('R-UI-037 a resource the event names by name is its name linking to its page in a new tab, its kind under it; one without a name is its identifier', async () => {
+    const named = sampleEvent({
+      id: 'named',
+      occurredAt: '2026-10-28T12:00:00.000Z',
+      action: 'user.disabled',
+      resource: { type: 'user', id: '0199f1c4-7e2b-7a10-9c3d-1b2e3f4a5b6c', name: 'ada' },
     });
-    const other = sampleEvent({ id: 'other', resource: { type: 'user', id: '0199f1c4-0000-7000-8000-000000000001' } });
-    const { root } = await open({}, (audit) => (audit.eventList = [own, other]));
-    const [first, second] = [...root.querySelectorAll<HTMLElement>('tbody tr td.target')];
-    expect(first!.querySelector('.read-text')!.textContent!.trim()).toBe('ada');
-    const kind = first!.querySelector('.target-id')!;
-    expect(kind.textContent!.trim()).toBe('user');
-    expect(kind.getAttribute('title')).toBe('0199f1c4-7e2b-7a10-9c3d-1b2e3f4a5b6c');
-    expect(text(second!)).not.toContain('alice');
-    const id = second!.querySelector('.target-id')!;
-    expect(id.textContent!.trim()).toBe('0199f1c4-0000-7000-8000-000000000001');
-    expect(id.getAttribute('title')).toBe('0199f1c4-0000-7000-8000-000000000001');
+    const other = sampleEvent({ id: 'other', resource: { type: 'blob', id: '0199f1c4-0000-7000-8000-000000000001', name: null } });
+    const { root } = await open({}, (audit) => (audit.eventList = [named, other]));
+    const [first, second] = [...root.querySelectorAll<HTMLElement>('tbody tr th.target')];
+    const link = first!.querySelector<HTMLAnchorElement>('.target-line a')!;
+    expect(link.getAttribute('href')).toBe('/admin/users/ada');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener');
+    expect(link.getAttribute('aria-label')).toBe('ada (opens in a new tab)');
+    expect(first!.querySelector('.target-kind')!.textContent!.trim()).toBe('user');
+    // A blob has no page: its identifier as text.
+    expect(second!.querySelector('.target-line a')).toBeNull();
+    expect(text(second!)).toContain('0199f1c4-0000-7000-8000-000000000001');
   });
 
   it('R-AUTH-014 the local administrator as an actor is named in the screen\'s language', async () => {
@@ -162,22 +182,23 @@ describe('Audit log', () => {
     expect(span).toBe(7 * 24 * 3_600_000);
   });
 
-  it('R-UI-037 R-UI-150 R-UI-152 Apply puts the filters into the URL and keeps the other parameters; the actor is chosen from the search', async () => {
-    const { root, fixture, router } = await open();
+  it('R-UI-037 R-UI-152 Apply puts the drawer\'s filters into the URL and keeps the other parameters; a range typed is the custom range', async () => {
+    const { root, fixture, router } = await open({ range: '30d' });
     const drawer = await openFilters(fixture, root);
-    await choosePrincipal(fixture, drawer, 'Actor', 'sam', '@sam');
+    // The actor is the search's, not the drawer's.
+    expect(drawer.querySelector('quader-principal-field')).toBeNull();
     type(drawer.querySelector<HTMLSelectElement>('#a-category')!, 'authz');
-    type(drawer.querySelector<HTMLSelectElement>('#a-range')!, '7d');
     await settle(fixture);
     await applyFilters(fixture);
     const [, extras] = (router.navigate as ReturnType<typeof vi.fn>).mock.calls.at(-1)!;
-    expect(extras.queryParams).toMatchObject({
-      actor: 'sam',
-      category: 'authz',
-      range: '7d',
-      event: null,
-    });
+    expect(extras.queryParams).toMatchObject({ category: 'authz', range: '30d', from: null, event: null });
     expect(extras.queryParamsHandling).toBe('merge');
+    const again = await openFilters(fixture, root);
+    type(again.querySelector<HTMLInputElement>('#a-from')!, '2026-10-01T00:00');
+    await settle(fixture);
+    await applyFilters(fixture);
+    const [, custom] = (router.navigate as ReturnType<typeof vi.fn>).mock.calls.at(-1)!;
+    expect(custom.queryParams).toMatchObject({ range: 'custom', from: '2026-10-01T00:00' });
   });
 
   it('R-UI-037 a custom range offers date and time fields', async () => {
@@ -224,7 +245,7 @@ describe('Audit log', () => {
 
   it('R-UI-215 closing an opened event gives the focus back to the row it was opened from', async () => {
     const { root, fixture, router } = await open({ event: '01933b1e-7c2a-7f4e-9d1b-6a2f0c9e8b10' });
-    const opener = root.querySelector<HTMLButtonElement>('tbody th button.link[aria-current="true"]')!;
+    const opener = root.querySelector<HTMLAnchorElement>('tbody td a.details-link[aria-current="true"]')!;
     expect(opener).toBeTruthy();
     button(root.querySelector('section.detail')!, 'Close').click();
     await settle(fixture);
@@ -260,7 +281,7 @@ describe('Audit log', () => {
       id: 'nameless',
       action: 'vulnerability.source.imported',
       actor: { type: 'service_account', id, name: null, tokenId: null, authMethod: null },
-      resource: { type: 'vulnerability_source', id: 'osv:npm' },
+      resource: { type: 'vulnerability_source', id: 'osv:npm', name: null },
     });
     const named = sampleEvent({ id: 'named', actor: { type: 'user', id: '0199f1c4-7e2b-7a10-9c3d-1b2e3f4a5b6c', name: 'ada', tokenId: null, authMethod: 'session' } });
     const { root } = await open({}, (audit) => (audit.eventList = [nameless, named]));
@@ -272,18 +293,27 @@ describe('Audit log', () => {
     expect(second!.querySelector('.actor-id')).toBeNull();
     expect(text(second!)).toContain('ada');
     // The target's kind breaks after its underscore, as an action's key does, so that it gives the column no least width of a word.
-    const kind = root.querySelector<HTMLElement>('tbody tr td.target')!;
+    const kind = root.querySelector<HTMLElement>('tbody tr th.target')!;
     expect(kind.querySelector('span wbr')).toBeTruthy();
     expect(text(kind)).toContain('vulnerability_source');
   });
 
-  it('R-UI-037 the log keeps five columns: the address stands under the actor, the project under the target', async () => {
+  it('R-UI-037 the target stands first and the time after it; the address stands under the actor; each row\'s Details under its outcome', async () => {
     const { root } = await open();
     const heads = [...root.querySelectorAll('table thead th')].map((th) => text(th as HTMLElement));
-    expect(heads.map((h) => h.replace(/info$|Help.*$/, '').trim())).toEqual(['Time', 'Actor', 'Action', 'Target', 'Outcome']);
+    expect(heads.map((h) => h.replace(/info$|Help.*$/, '').trim())).toEqual(['Target', 'Time', 'Actor', 'Action', 'Outcome']);
     const actorWithAddress = [...root.querySelectorAll('tbody td.actor')].find((td) => text(td as HTMLElement).includes('10.12.4.7'));
     expect(actorWithAddress?.querySelector('.secondary')?.textContent).toContain('10.12.4.7');
-    expect(root.querySelector('tbody td.target .target-project quader-project-link')).toBeTruthy();
+    // No second mention of the project with its mark: the project is the first part of the repository's line.
+    expect(root.querySelector('tbody quader-project-link')).toBeNull();
+    const repo = [...root.querySelectorAll<HTMLAnchorElement>('tbody th.target a')].map((a) => a.getAttribute('href'));
+    expect(repo).toEqual(['/admin/permissions/release-readers', '/projects/web', '/projects/web/repositories/generic-local', '/projects/web/repositories/generic-local/files/releases/1.0/app.zip']);
+    // The action is text; the row's Details open its event in the same tab and keep the address's other parameters.
+    expect(root.querySelector('tbody td.action a, tbody td.action button')).toBeNull();
+    const details = root.querySelector<HTMLAnchorElement>('tbody td.outcome a.details-link')!;
+    expect(details.textContent?.trim()).toBe('Details');
+    expect(details.getAttribute('target')).toBeNull();
+    expect(details.getAttribute('href')).toContain('event=01933b1e-7c2a-7f4e-9d1b-6a2f0c9e8b11');
   });
 
   it('R-UI-037 the resource, its kind and its identifier, is a filter of the drawer, a chip, and reaches the API', async () => {
@@ -301,7 +331,7 @@ describe('Audit log', () => {
   });
 
   it('R-UI-037 the export links carry the current filter and both formats', async () => {
-    const { root } = await open({ range: '1h', category: 'authz' });
+    const { root } = await open({ range: '7d', category: 'authz' });
     const links = [...root.querySelectorAll<HTMLAnchorElement>('a[download]')];
     expect(links.map((a) => a.textContent?.trim())).toEqual(['Export CSV', 'Export JSON Lines']);
     expect(links[0]?.getAttribute('href')).toContain('format=csv');
@@ -311,7 +341,7 @@ describe('Audit log', () => {
 
   it('R-UI-037 an empty range, a failing query and the loading state are announced and pass the accessibility check', async () => {
     const empty = await open({}, (audit) => (audit.eventList = []));
-    expect(text(empty.root)).toContain('There is no event in the last 24 hours.');
+    expect(text(empty.root)).toContain('There is no event in this time range.');
     await expectAccessible(empty.root);
     const none = await open({ actor: 'nobody' }, (audit) => (audit.eventList = []));
     expect(text(none.root)).toContain('No event matches.');
@@ -364,7 +394,7 @@ describe('Audit log', () => {
         category: 'content',
         actor: over.actor === null ? { type: 'anonymous', id: null, name: null, tokenId: null, authMethod: null } : (over.actor ?? alice),
         source: { ip: over.ip ?? '10.0.0.5', userAgent: 'docker/27.3.1' },
-        resource: { type: 'repository', id: null },
+        resource: { type: 'repository', id: null, name: null },
         repository: 'platform/images',
         path,
         details: {
@@ -390,18 +420,18 @@ describe('Audit log', () => {
       const rows = [...root.querySelectorAll<HTMLTableRowElement>('table.data > tbody > tr:not(.expansion)')];
       expect(rows).toHaveLength(3);
       const pull = rows.find((r) => r.textContent?.includes('1.4.0'))!;
-      const target = pull.querySelector('td.target')!;
-      expect(target.querySelector('.subject-name')?.textContent).toBe('acme/app');
-      expect(target.querySelector('.subject-version')?.textContent).toBe('1.4.0');
+      const target = pull.querySelector('th.target')!;
+      expect(subjectName(target)).toBe('acme/app');
+      expect(target.querySelector('.target-line.subject .minor')?.textContent).toBe('1.4.0');
       expect(target.textContent).toContain('13\u00a0items');
       // The row names the act in one word, and no key: its items name their actions (R-OPS-056).
-      expect(pull.querySelector('th[scope="row"] button.link')?.textContent?.trim()).toBe('Downloaded');
-      expect(pull.querySelector('th[scope="row"] .action-key')).toBeNull();
+      expect(pull.querySelector('td.action')?.textContent?.trim()).toBe('Downloaded');
+      expect(pull.querySelector('td.action .action-key')).toBeNull();
       expect(target.textContent).toContain('12.8\u00a0KiB');
       expect(pull.querySelector('td.nowrap .secondary')?.textContent?.trim()).toBe('for 12\u00a0s');
       // The anonymous pull names no tag: its first item's digest, cut to 12 hex digits.
       const anon = rows.find((r) => r.textContent?.includes('2\u00a0items'))!;
-      expect(anon.querySelector('.subject-version')?.textContent).toBe('sha256:003200320032');
+      expect(anon.querySelector('.target-line.subject .minor')?.textContent).toBe('sha256:003200320032');
       // The event before the unit is the event's row as before, without a chevron.
       expect(rows.at(-1)!.querySelector('[aria-expanded]')).toBeNull();
       await expectAccessible(root);
@@ -411,7 +441,7 @@ describe('Audit log', () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       try {
         const { root, fixture, audit, router } = await open({}, world);
-        const toggle = root.querySelector<HTMLButtonElement>('td.target button[aria-label="Show the items: Downloaded acme/app 1.4.0"]')!;
+        const toggle = root.querySelector<HTMLButtonElement>('th.target button[aria-label="Show the items: Downloaded acme/app 1.4.0"]')!;
         expect(toggle.getAttribute('aria-label')).toBe('Show the items: Downloaded acme/app 1.4.0');
         toggle.click();
         await settle(fixture);
@@ -429,9 +459,9 @@ describe('Audit log', () => {
         audit.eventList = [...audit.eventList, item(13, 13_000)];
         vi.advanceTimersByTime(30_000);
         await settle(fixture);
-        expect(root.querySelectorAll('td.target button[aria-expanded="true"]')).toHaveLength(1);
+        expect(root.querySelectorAll('th.target button[aria-expanded="true"]')).toHaveLength(1);
         expect(toggle.getAttribute('aria-expanded')).toBe('true');
-        expect(toggle.closest('td.target')?.textContent).toContain('14\u00a0items');
+        expect(toggle.closest('th.target')?.textContent).toContain('14\u00a0items');
         expect(items()).toHaveLength(10);
       } finally {
         vi.useRealTimers();
@@ -442,7 +472,7 @@ describe('Audit log', () => {
       const { root } = await open({ group: '0193b4a0-0000-7000-8000-000000000000' }, world);
       const rows = [...root.querySelectorAll('table.data > tbody > tr:not(.expansion)')];
       expect(rows).toHaveLength(13);
-      expect(rows[0]!.querySelector('td.target')?.textContent).toContain('acme/app/_tags/1.4.0');
+      expect(rows[0]!.querySelector('th.target')?.textContent).toContain('acme/app/_tags/1.4.0');
       expect(chipTexts(root)).toEqual(['Events of: acme/app 1.4.0']);
       const links = [...root.querySelectorAll<HTMLAnchorElement>('a[download]')].map((a) => a.getAttribute('href'));
       expect(links).toEqual([
@@ -466,7 +496,7 @@ describe('Audit log', () => {
         category: action.startsWith('authz.') ? 'authz' : 'content',
         actor: priya,
         source: { ip: '10.0.0.7', userAgent: 'docker/27.3.1' },
-        resource: { type: 'repository', id: null },
+        resource: { type: 'repository', id: null, name: null },
         repository: 'platform/images',
         path: typeof details['path'] === 'string' ? details['path'] : null,
         details,
@@ -488,7 +518,7 @@ describe('Audit log', () => {
         file(4, 'acme/app/_tags/1.4.0', 1024, '1.4.0'),
         write(5),
         change(6, 'package.published', { package: 'acme/app', version: '1.4.0', format: 'oci', unit: 'acme/app', files: [{ path: 'acme/app', sha256: sha(9), size: 1024 }] },
-          { resource: { type: 'package', id: null } }),
+          { resource: { type: 'package', id: null, name: null } }),
       ];
       const del = ['1.0.0', '1.1.0', '2.0.0'].flatMap((v, i) => [
         change(60_000 + i * 10, 'artifact.deleted', { path: `left-pad/-/left-pad-${v}.tgz`, sha256: sha(20 + i), size: 100, package: 'left-pad', version: v, unit: 'left-pad' }, { repository: 'web/npm-local' }),
@@ -500,15 +530,15 @@ describe('Audit log', () => {
     it('R-OPS-056 R-UI-037 a push is one row naming the image, its tag, its items and the bytes of its files; its writes are a row beside it; a delete of three versions names three', async () => {
       const { root } = await open({}, world);
       const rows = [...root.querySelectorAll<HTMLTableRowElement>('table.data > tbody > tr:not(.expansion)')];
-      expect(rows.map((r) => r.querySelector('th[scope="row"] button.link')?.textContent?.trim())).toEqual(['Deleted', 'Writes allowed', 'Pushed']);
-      const push = rows[2]!.querySelector('td.target')!;
-      expect(push.querySelector('.subject-name')?.textContent).toBe('acme/app');
-      expect(push.querySelector('.subject-version')?.textContent).toBe('1.4.0');
+      expect(rows.map((r) => r.querySelector('td.action')?.textContent?.trim())).toEqual(['Deleted', 'Writes allowed', 'Pushed']);
+      const push = rows[2]!.querySelector('th.target')!;
+      expect(subjectName(push)).toBe('acme/app');
+      expect(push.querySelector('.target-line.subject .minor')?.textContent).toBe('1.4.0');
       expect(push.textContent).toContain('4\u00a0items');
       expect(push.textContent).toContain('7.0\u00a0KiB');
-      const del = rows[0]!.querySelector('td.target')!;
-      expect(del.querySelector('.subject-name')?.textContent).toBe('left-pad');
-      expect(del.querySelector('.subject-version')?.textContent).toBe('3\u00a0versions');
+      const del = rows[0]!.querySelector('th.target')!;
+      expect(subjectName(del)).toBe('left-pad');
+      expect(del.querySelector('.target-line.subject .minor')?.textContent).toBe('3\u00a0versions');
       expect(del.textContent).toContain('6\u00a0items');
       await expectAccessible(root);
     });
@@ -527,18 +557,18 @@ describe('Audit log', () => {
         audit.eventList = [read(0, 'acme/app/_manifests/1.4.0'), read(1, 'acme/app/_blobs/sha256:' + sha(1)), ...run];
       });
       const rows = [...root.querySelectorAll<HTMLTableRowElement>('table.data > tbody > tr:not(.expansion)')];
-      expect(rows.map((r) => r.querySelector('th[scope="row"] button.link')?.textContent?.trim())).toEqual(['Deleted', 'Reads allowed']);
-      const run = rows[0]!.querySelector('td.target')!;
-      expect(run.querySelector('.subject-name')?.textContent).toBe('left-pad');
-      expect(run.querySelector('.subject-version')?.textContent).toBe('and 2 more');
-      expect(run.textContent).toContain('3 items');
-      expect(rows[1]!.querySelector('td.target')!.textContent).toContain('2 items');
+      expect(rows.map((r) => r.querySelector('td.action')?.textContent?.trim())).toEqual(['Deleted', 'Reads allowed']);
+      const run = rows[0]!.querySelector('th.target')!;
+      expect(subjectName(run)).toBe('left-pad');
+      expect(run.querySelector('.target-line.subject .minor')?.textContent).toBe('and 2\u00a0more');
+      expect(run.textContent).toContain('3\u00a0items');
+      expect(rows[1]!.querySelector('th.target')!.textContent).toContain('2\u00a0items');
       await expectAccessible(root);
     });
 
     it('R-OPS-056 R-UI-215 an opened push lists its files with their paths and the version it published by its action, without a link', async () => {
       const { root, fixture } = await open({}, world);
-      const toggle = root.querySelector<HTMLButtonElement>('td.target button[aria-label="Show the items: Pushed acme/app 1.4.0"]')!;
+      const toggle = root.querySelector<HTMLButtonElement>('th.target button[aria-label="Show the items: Pushed acme/app 1.4.0"]')!;
       toggle.click();
       await settle(fixture);
       const items = [...root.querySelectorAll('.download-items tbody tr')];
@@ -549,6 +579,160 @@ describe('Audit log', () => {
       expect(published.querySelector('.item-act')?.textContent?.trim()).toBe('Package version published 1.4.0');
       expect(items[3]!.querySelector('code')?.getAttribute('title')).toBe(sha(9));
       expect(root.querySelector('.download-items a.all-items')).toBeNull();
+      await expectAccessible(root);
+    });
+  });
+
+  describe('R-UI-037 the search, the strip and the target\'s links (the owner\'s word of 2026-12-04)', () => {
+    const combobox = (root: ParentNode) => root.querySelector<HTMLInputElement>('quader-audit-search input[role="combobox"]')!;
+    const options = () => [...document.querySelectorAll<HTMLElement>('quader-audit-search [role="option"]')];
+    /** An option's name and the line under it. */
+    const words = () => options().map((o) => `${text(o.querySelector('.primary')!)} | ${text(o.querySelector('.secondary')!)}`);
+    async function search(fixture: ComponentFixture<unknown>, root: ParentNode, value: string): Promise<void> {
+      type(combobox(root), value);
+      await waitUntil(fixture, () => !document.querySelector('quader-audit-search [aria-busy="true"]') && options().length > 0, `the matches of "${value}"`);
+    }
+
+    it('R-UI-037 a person is found by typing: people with their avatar and username, service accounts, tokens, and the actor by the name typed', async () => {
+      const { root, fixture, router, get } = await open();
+      await search(fixture, root, 'sa');
+      expect(words()[0]).toBe('Sam Reader | @sam');
+      expect(options()[0]!.querySelector('quader-avatar')).toBeTruthy();
+      expect(words()).toContain('laptop release script | qdr_pat_7Hq2 · sam');
+      expect(words()).toContain('pipeline | qdr_sat_k9Pz · ci-bot / publish · revoked');
+      expect(words().at(-1)).toBe('sa | Actor with exactly this name');
+      // A person whose username is the text typed is offered with the face, and the bare name not twice.
+      await search(fixture, root, 'sam');
+      expect(words()[0]).toBe('Sam Reader | @sam');
+      expect(words()).not.toContain('sam | Actor with exactly this name');
+      await search(fixture, root, 'sa');
+      const search_ = get(SearchApi) as FakeSearchApi;
+      expect(search_.requests.at(-1)!.kinds).toEqual(['user', 'service_account', 'token']);
+      options()[0]!.click();
+      await settle(fixture);
+      const [, extras] = (router.navigate as ReturnType<typeof vi.fn>).mock.calls.at(-1)!;
+      expect(extras.queryParams).toEqual({ actor: 'sam', event: null, group: null });
+      await expectAccessible(root);
+    });
+
+    it('R-UI-037 an address and a network are recognised as typed, IPv4 and IPv6, without asking the server; an ID offers a token and an actor', async () => {
+      const { root, fixture, router, get } = await open();
+      const asked = (get(SearchApi) as FakeSearchApi).requests.length;
+      for (const [typed, word] of [
+        ['10.40.0.0/24', '10.40.0.0/24 | Every address of this network'],
+        ['10.40.0.12', '10.40.0.12 | IP address'],
+        ['2001:db8::/48', '2001:db8::/48 | Every address of this network'],
+        ['2001:db8::7', '2001:db8::7 | IP address'],
+      ] as const) {
+        type(combobox(root), typed);
+        await settle(fixture);
+        expect(words()).toEqual([word]);
+      }
+      expect((get(SearchApi) as FakeSearchApi).requests.length).toBe(asked);
+      combobox(root).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      await settle(fixture);
+      const [, extras] = (router.navigate as ReturnType<typeof vi.fn>).mock.calls.at(-1)!;
+      expect(extras.queryParams).toEqual({ address: '2001:db8::7', event: null, group: null });
+      type(combobox(root), '0192F0C4-7A7E-7B51-9B1E-2F0D6C9E1B01');
+      await settle(fixture);
+      expect(words()).toEqual([
+        '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1b01 | Token with this ID',
+        '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1b01 | Actor with this ID',
+      ]);
+      // A text that is no whole address is searched as a name.
+      await search(fixture, root, '10.40.0');
+      expect(words()).toEqual(['10.40.0 | Actor with exactly this name']);
+    });
+
+    it('R-UI-037 the address\'s person, token and network are chips in the field, a token named by its description; they reach the list and the strip; a chip\'s removal clears its filter', async () => {
+      const token = '00000000-0000-7000-8000-0000000000a1';
+      const { root, fixture, router, audit } = await open({ actor: 'sam', token, address: '10.40.0.0/24', category: 'auth' });
+      await waitUntil(fixture, () => text(root.querySelector('quader-audit-search .chips')!).includes('laptop npm'), 'the token read by its ID');
+      const chips = [...root.querySelectorAll<HTMLElement>('quader-audit-search .chip .chip-text')].map((c) => text(c));
+      expect(chips).toEqual(['Actor: sam', 'Token: laptop npm', 'Address: 10.40.0.0/24']);
+      // The drawer's filters stay chips beside Filters; the search's are not repeated there.
+      expect(chipTexts(root)).toEqual(['Category: Authentication']);
+      expect(audit.filterCalls.at(-1)).toMatchObject({ actor: 'sam', token, address: '10.40.0.0/24', category: 'auth' });
+      expect(audit.timelineCalls.at(-1)).toMatchObject({ actor: 'sam', token, address: '10.40.0.0/24', category: 'auth' });
+      root.querySelector<HTMLButtonElement>('quader-audit-search .chip[data-kind="address"] .chip-remove')!.click();
+      await settle(fixture);
+      const [, extras] = (router.navigate as ReturnType<typeof vi.fn>).mock.calls.at(-1)!;
+      expect(extras.queryParams).toEqual({ address: null, event: null });
+      await expectAccessible(root);
+    });
+
+    it('R-UI-037 the strip counts the list\'s question per cell: its shade by the count, an empty cell apart from one event, a legend, and a summary', async () => {
+      const hour = 3_600_000;
+      const at = (hoursAgo: number) => new Date(Date.now() - hoursAgo * hour).toISOString();
+      const { root } = await open({}, (audit) => {
+        audit.eventList = [
+          sampleEvent({ id: 'e1', occurredAt: at(2.5) }),
+          ...[1, 2, 3, 4].map((i) => sampleEvent({ id: `e-burst-${i}`, occurredAt: at(5.5) })),
+        ];
+      });
+      const strip = root.querySelector('quader-audit-strip')!;
+      const cells = [...strip.querySelectorAll<HTMLElement>('.cell')];
+      expect(cells).toHaveLength(24);
+      expect(cells.map((c) => c.dataset['level'])).toEqual([...Array(18).fill('0'), '4', '0', '0', '1', '0', '0']);
+      // A cell is no click target.
+      expect(strip.querySelector('button')).toBeNull();
+      expect(text(strip.querySelector('.strip-title')!)).toBe('Events per hour');
+      expect([...strip.querySelectorAll('.legend li')].map((li) => text(li))).toEqual(['0', '1', '2', '3', '4']);
+      expect(strip.querySelector('[role="img"]')!.getAttribute('aria-label')).toMatch(/^Events per hour: 5\u00a0events in this time range, the most .* 4\u00a0events\.$/);
+      await expectAccessible(root);
+    });
+
+    it('R-UI-037 the horizon: 24 hours in the control by default, another in the address, read by the list and the strip alike', async () => {
+      const { root, fixture, router } = await open();
+      const pressed = () => [...root.querySelectorAll<HTMLButtonElement>('.horizon button[aria-pressed="true"]')].map((b) => text(b));
+      expect(pressed()).toEqual(['24 h']);
+      button(root, '30\u00a0d').click();
+      await settle(fixture);
+      const [, extras] = (router.navigate as ReturnType<typeof vi.fn>).mock.calls.at(-1)!;
+      expect(extras.queryParams).toEqual({ range: '30d', from: null, to: null, event: null });
+      const ninety = await open({ range: '90d' });
+      const list = ninety.audit.filterCalls.at(-1)!;
+      const counts = ninety.audit.timelineCalls.at(-1)!;
+      expect(Date.parse(list.to!) - Date.parse(list.from!)).toBe(90 * 24 * 3_600_000);
+      expect(counts).toEqual(list);
+      expect([...ninety.root.querySelectorAll('.horizon button[aria-pressed="true"]')].map((b) => text(b as HTMLElement))).toEqual(['90 d']);
+    });
+
+    it('R-UI-037 a row\'s target links its project, its repository, its package\'s namespace, the package and its version, each in a new tab', async () => {
+      const { root } = await open({}, (audit) => {
+        audit.eventList = [0, 1].map((i) =>
+          sampleEvent({
+            id: `0193b4a0-0000-7000-8000-00000000000${i}`,
+            occurredAt: new Date(Date.UTC(2026, 10, 26, 10, 0, i)).toISOString(),
+            action: 'artifact.downloaded',
+            category: 'content',
+            actor: { type: 'ci', id: 'c-1', name: 'ci:gitlab-internal/platform-release', tokenId: 't-9', authMethod: 'bearer' },
+            source: { ip: '10.40.0.12', userAgent: 'docker/27.3.1' },
+            resource: { type: 'repository', id: null, name: null },
+            repository: 'web-frontend/images',
+            path: `platform/release-tools/_blobs/sha256:${String(i).padStart(64, '0')}`,
+            details: { path: 'x', sha256: '0'.repeat(64), size: 43_008, package: 'platform/release-tools', unit: 'platform/release-tools', version: '2026.11.26' },
+          }),
+        );
+      }, (repos) => {
+        repos.formatsResult = [GENERIC_FORMAT, OCI_FORMAT];
+        repos.repositories = [...repos.repositories, { key: 'images', project: 'web-frontend', class: 'local', format: 'oci', description: '' }];
+      });
+      const target = root.querySelector('tbody th.target')!;
+      const links = [...target.querySelectorAll<HTMLAnchorElement>('a')];
+      expect(links.map((a) => [text(a), a.getAttribute('href')])).toEqual([
+        ['web-frontend', '/projects/web-frontend'],
+        ['images', '/projects/web-frontend/repositories/images'],
+        ['platform', '/projects/web-frontend/packages/-/namespaces/oci/platform'],
+        ['release-tools', '/projects/web-frontend/packages/oci/platform/release-tools'],
+        ['2026.11.26', '/projects/web-frontend/packages/oci/platform/release-tools@2026.11.26'],
+      ]);
+      for (const a of links) {
+        expect(a.getAttribute('target')).toBe('_blank');
+        expect(a.getAttribute('rel')).toBe('noopener');
+      }
+      // The project is named once: no second mention with its mark under the target.
+      expect(target.querySelector('quader-project-link, quader-project-mark')).toBeNull();
       await expectAccessible(root);
     });
   });

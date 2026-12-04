@@ -1,9 +1,25 @@
 <quader-page-header heading="Audit log" i18n-heading="@@audit.heading">
+  <!-- The horizon of the log and its strip, the storage page's periods (R-UI-037, R-UI-265): pressed is the one in the address. -->
+  <div actions class="segmented horizon" role="group" [attr.aria-label]="horizonLabel">
+    @for (h of horizons; track h) {
+      <button
+        class="btn btn-default btn-sm"
+        type="button"
+        [attr.aria-pressed]="preset() === h"
+        [attr.aria-label]="horizonTitle(h)"
+        (click)="setHorizon(h)"
+      >
+        {{ horizonWord(h) }}
+      </button>
+    }
+  </div>
   <button actions class="btn btn-default" type="button" (click)="refresh()" i18n="@@audit.refresh">Refresh</button>
 </quader-page-header>
 
-<!-- The log has no search by name; the head is Filters, the filters that are set, the time zone and the exports (Q-UI-420). -->
+<!-- The head: the search by person, token and address beside Filters, the drawer's filters as chips, the time zone and the exports
+     (R-UI-037, Q-UI-420). -->
 <quader-list-head [chips]="chips()" (removeChip)="removeChip($event)" [(filtersOpen)]="panelOpen" [controls]="panel.panelId">
+  <quader-audit-search headSearch [chips]="searchChips()" [kinds]="searchKinds()" (chosen)="choose($event)" (removed)="unchoose($event)" />
   <label headEnd class="check-row" for="a-utc">
     <input
       id="a-utc"
@@ -23,6 +39,22 @@
   <quader-error-notice [error]="f" (retry)="list.more()" />
 }
 
+<!-- The strip of the horizon's counts for exactly the list's question (R-UI-037): the spinner while a new question is read. The log of
+     one row's events has none. -->
+@if (!group()) {
+  <section class="strip">
+    @if (strip(); as t) {
+      <quader-audit-strip [timeline]="t" [zone]="timeZone()" />
+    } @else if (stripFailed() === 'timeout') {
+      <p class="strip-failed" i18n="@@audit.strip.timeout">There are too many events in this time range to count them in time. Search for a person, a token or an address, or choose a shorter time range.</p>
+    } @else if (stripFailed()) {
+      <p class="strip-failed" i18n="@@audit.strip.failed">The counts could not be read. They are read again with the list.</p>
+    } @else {
+      <quader-loading i18n="@@audit.strip.loading">Counting the events.</quader-loading>
+    }
+  </section>
+}
+
 <quader-filter-panel
   #panel
   [(open)]="panelOpen"
@@ -31,35 +63,15 @@
   (clearAll)="clear()"
   (dismissed)="restage()"
 >
+  <!-- A range of its own beside the horizons above the strip: its start and its end in the reader's time zone. -->
   <div class="field">
-    <label class="field-label" for="a-range" i18n="@@audit.filter.range">Time range</label>
-    <select id="a-range" class="select-input" (change)="presetDraft.set($any($event.target).value)">
-      <option value="1h" [selected]="presetDraft() === '1h'" i18n="@@audit.range.1h">Last hour</option>
-      <option value="24h" [selected]="presetDraft() === '24h'" i18n="@@audit.range.24h">Last 24&nbsp;hours</option>
-      <option value="7d" [selected]="presetDraft() === '7d'" i18n="@@audit.range.7d">Last 7&nbsp;days</option>
-      <option value="30d" [selected]="presetDraft() === '30d'" i18n="@@audit.range.30d">Last 30&nbsp;days</option>
-      <option value="custom" [selected]="presetDraft() === 'custom'" i18n="@@audit.range.custom">Custom</option>
-    </select>
+    <label class="field-label" for="a-from" i18n="@@audit.filter.from">From (your time zone)</label>
+    <input id="a-from" class="text-input" type="datetime-local" [value]="draft()['from']" (input)="setDraft('from', $any($event.target).value)" />
   </div>
-  @if (presetDraft() === 'custom') {
-    <div class="field">
-      <label class="field-label" for="a-from" i18n="@@audit.filter.from">From (your time zone)</label>
-      <input id="a-from" class="text-input" type="datetime-local" [value]="draft()['from']" (input)="setDraft('from', $any($event.target).value)" />
-    </div>
-    <div class="field">
-      <label class="field-label" for="a-to" i18n="@@audit.filter.to">To (your time zone)</label>
-      <input id="a-to" class="text-input" type="datetime-local" [value]="draft()['to']" (input)="setDraft('to', $any($event.target).value)" />
-    </div>
-  }
-  <quader-principal-field
-    i18n-label="@@audit.filter.actor"
-    label="Actor"
-    name="actor"
-    [kinds]="actorKinds"
-    [accounts]="'all'"
-    [value]="actorRefs()"
-    (valueChange)="setActor($event)"
-  />
+  <div class="field">
+    <label class="field-label" for="a-to" i18n="@@audit.filter.to">To (your time zone)</label>
+    <input id="a-to" class="text-input" type="datetime-local" [value]="draft()['to']" (input)="setDraft('to', $any($event.target).value)" />
+  </div>
   <div class="field">
     <label class="field-label" for="a-action" i18n="@@audit.filter.action">Action</label>
     <input
@@ -134,70 +146,24 @@
       loadingText="Loading the events."
       i18n-loadingText="@@audit.loading"
       [empty]="list.items().length === 0"
-      [emptyText]="chips().length > 0 ? noMatch : noEvent"
+      [emptyText]="chips().length > 0 || searchChips().length > 0 ? noMatch : noEvent"
       [hasMore]="list.hasMore()"
       (more)="list.more()"
     >
       @for (r of list.items(); track r.event.id) {
         @let e = r.event;
         @let gr = groupOf(r);
-        <!-- One form at 1,440 and 1,024 px whatever the events hold (Q-UI-997, the rule of Q-UI-969): the time relative with the moment
-             as its title, the actor with the address it came from under it, the action with its key, the target with its project
-             under it, the outcome; blocks only where even these columns do not fit (390 px). -->
+        <!-- One form at 1,440 and 1,024 px whatever the events hold (Q-UI-997): the target first, each part with a page of its own a link
+             that opens it in a new tab (the owner's word of 2026-12-04), the time relative with the moment as its title, the actor with
+             the address it came from under it, the action in plain text with its key, the outcome, the row's Details; blocks only where
+             even these columns do not fit (390 px). -->
+        @let tg = targetOf(r);
         <tr [class.current]="e.id === event()">
-          <td class="nowrap">
-            <quader-time-ago [at]="e.occurredAt" absolute="title" [zone]="timeZone()" />
-            <!-- A group's row stands at its first item; how long it went on to its last stands under it (R-OPS-055). -->
-            @if (gr && took(e, gr.group); as t) {
-              <span class="secondary" i18n="@@audit.download.took">for {{ t }}</span>
-            }
-          </td>
-          <td class="read-text actor">
-            <!-- An actor without a name (a system job's account) is its identifier, a UUID: one line, cut where the column ends, its full
-                 value the title, as a target's identifier (Q-UI-568); the event's panel shows it whole. Whole, its 36 characters made the
-                 column wider than the log's room at 1,440 px and the table fell to blocks (the job ui-layout, 2026-11-23). -->
-            @if (e.actor.name) {
-              <span translate="no">{{ actorName(e) }}</span>
-            } @else {
-              <span class="actor-id" translate="no" [attr.title]="actorName(e)">{{ actorName(e) }}</span>
-            }
-            <!-- The address breaks only after its dots and colons: an IPv6 address on one line widened the column past 1,024 px. -->
-            @if (e.source.ip; as ip) {
-              <span class="secondary" translate="no"><quader-parts-text [value]="ip" [marks]="addressMarks" /></span>
-            }
-          </td>
-          <th scope="row">
-            <button
-              type="button"
-              class="link"
-              [attr.aria-current]="e.id === event() ? 'true' : null"
-              (click)="open(e.id)"
-            >
+          <!-- wrap-name: the parts of a target are links that wrap in their column, as a long path must (Q-UI-303). -->
+          <th scope="row" class="target wrap-name">
+            <div class="name-cell">
               @if (gr) {
-                <!-- A row of several events names the act a person did, in one word (R-OPS-056); its items name their actions. -->
-                {{ act(gr.group) }}
-              } @else {
-                <!-- An action without a name of its own shows its key, which breaks as the key under it does. -->
-                @for (part of labelParts(e.action); track $index) {<ng-container>{{ part }}</ng-container><wbr />}
-              }
-            </button>
-            @if (!gr) {
-              <!-- The action's key breaks only after a dot or an underscore, never inside a word (Q-UI-567). -->
-              <span class="secondary action-key" translate="no"
-                >@for (part of keyParts(e.action); track $index) {<ng-container>{{ part }}</ng-container><wbr />}</span
-              >
-            }
-          </th>
-          <!-- The target: a repository and its path are read and wrap in their column (UI-A-46); a resource the entry knows by name
-               shows the name, as the actor does, with its kind and identifier under it; otherwise its kind and its identifier, which
-               stays on one line and is cut, its full value the title (Q-UI-568). The project of a repository stands under it by its
-               mark and its name (Q-UI-424). -->
-          <td class="target">
-            @if (gr) {
-              <!-- A group's row names the repository, the unit the act was on with its version or tag, and its items and their bytes;
-                   the chevron opens its first ten items in place (R-OPS-055, R-OPS-056, R-UI-215). -->
-              @let s = subject(gr.group);
-              <div class="name-cell">
+                <!-- A group's chevron opens its first ten items in place (R-OPS-055, R-OPS-056, R-UI-215). -->
                 <button
                   type="button"
                   class="btn btn-tertiary btn-icon on-line"
@@ -208,12 +174,34 @@
                 >
                   <span class="material-icons expand-chevron" aria-hidden="true">expand_more</span>
                 </button>
-                <span>
-                  <span class="read-text" translate="no"><quader-parts-text [value]="e.repository ?? ''" [marks]="nameMarks" /></span>
-                  <span class="download-subject" [attr.title]="s.title"
-                    ><span class="subject-name" translate="no"><quader-parts-text [value]="s.name" [marks]="nameMarks" /></span
-                    >@if (s.reference) {&ngsp;<span class="subject-version" translate="no">{{ s.reference }}</span>}</span
+              }
+              <span class="target-lines">
+                @for (line of tg.lines; track $index; let first = $first) {
+                  <!-- The repository's line, then the package, the folder or the file in it in bold; a resource's name alone. A name
+                       breaks after a slash, a dot or an at sign, never inside a word (R-UI-171). -->
+                  <span class="target-line" [class.subject]="!first || tg.lines.length === 1"
+                    >@for (p of line; track $index) {<ng-container>{{ p.sep }}</ng-container
+                      >@if (p.link) {<a
+                          [routerLink]="p.link"
+                          target="_blank"
+                          rel="noopener"
+                          translate="no"
+                          [attr.aria-label]="p.text + ' ' + newTab"
+                          [class.minor]="p.minor"
+                          [class.loose]="p.loose"
+                          ><quader-parts-text [value]="p.text" [marks]="nameMarks" /></a
+                        >} @else {<span translate="no" [class.minor]="p.minor" [class.loose]="p.loose"
+                          ><quader-parts-text [value]="p.text" [marks]="nameMarks"
+                        /></span>}}</span
                   >
+                }
+                @if (tg.kind; as kind) {
+                  <!-- A kind breaks after its underscores, as an action's key does (vulnerability_source). -->
+                  <span class="secondary target-kind" translate="no"
+                    >@for (part of keyParts(kind); track $index) {<ng-container>{{ part }}</ng-container><wbr />}</span
+                  >
+                }
+                @if (gr) {
                   <!-- The figures carry their dot in front, so a wrapped line never starts with one (`.dot-separated`). -->
                   <span class="secondary"><span class="dot-separated">
                     @if (gr.group.more) {
@@ -225,30 +213,50 @@
                       <span class="figure">{{ bytes }}</span>
                     }
                   </span></span>
-                </span>
-              </div>
-            } @else if (e.repository) {
-              <span class="read-text" translate="no">{{ targetText(e) }}</span>
-            } @else if (e.resource.type; as kind) {
-              @if (targetName(e); as name) {
-                <span class="read-text" translate="no">{{ name }}</span>
-                <span class="secondary target-id" translate="no" [attr.title]="e.resource.id">{{ kind }}</span>
-              } @else {
-                <!-- A kind breaks after its underscores, as an action's key does (vulnerability_source). -->
-                <span translate="no">@for (part of keyParts(kind); track $index) {<ng-container>{{ part }}</ng-container><wbr />}</span>
-                @if (e.resource.id; as id) {
-                  <span class="secondary target-id" translate="no" [attr.title]="id">{{ id }}</span>
                 }
-              }
-            } @else {
-              <quader-no-value />
-            }
-            @if (projectOf(e); as project) {
-              <span class="target-project"><quader-project-link [key]="project" /></span>
+                @if (tg.lines.length === 0) {
+                  <quader-no-value />
+                }
+              </span>
+            </div>
+          </th>
+          <td class="nowrap">
+            <quader-time-ago [at]="e.occurredAt" absolute="title" [zone]="timeZone()" />
+            <!-- A group's row stands at its first item; how long it went on to its last stands under it (R-OPS-055). -->
+            @if (gr && took(e, gr.group); as t) {
+              <span class="secondary" i18n="@@audit.download.took">for {{ t }}</span>
             }
           </td>
-          <!-- The outcome is a status: its badge, the word with a capital (Q-UI-560, Q-UI-564). -->
-          <td>
+          <td class="read-text actor">
+            <!-- An actor without a name (a system job's account) is its identifier, a UUID: one line, cut where the column ends, its full
+                 value the title (Q-UI-568); the event's panel shows it whole. -->
+            @if (e.actor.name) {
+              <span translate="no">{{ actorName(e) }}</span>
+            } @else {
+              <span class="actor-id" translate="no" [attr.title]="actorName(e)">{{ actorName(e) }}</span>
+            }
+            <!-- The address breaks only after its dots and colons: an IPv6 address on one line widened the column past 1,024 px. -->
+            @if (e.source.ip; as ip) {
+              <span class="secondary" translate="no"><quader-parts-text [value]="ip" [marks]="addressMarks" /></span>
+            }
+          </td>
+          <td class="action">
+            <!-- The action is text; the row's Details at its end open the event (the owner's word of 2026-12-04). -->
+            @if (gr) {
+              <!-- A row of several events names the act a person did, in one word (R-OPS-056); its items name their actions. -->
+              <span>{{ act(gr.group) }}</span>
+            } @else {
+              <span>@for (part of labelParts(e.action); track $index) {<ng-container>{{ part }}</ng-container><wbr />}</span>
+              <!-- The action's key breaks only after a dot or an underscore, never inside a word (Q-UI-567). -->
+              <span class="secondary action-key" translate="no"
+                >@for (part of keyParts(e.action); track $index) {<ng-container>{{ part }}</ng-container><wbr />}</span
+              >
+            }
+          </td>
+          <!-- The outcome is a status: its badge, the word with a capital (Q-UI-560, Q-UI-564); the row's Details under it open the event in
+               the panel, in the same tab: the address keeps the search, the filters and the horizon, so Back returns. In the outcome's
+               cell, so the log keeps its five columns beside an opened event at 1,440 px (Q-UI-997). -->
+          <td class="outcome">
             @switch (e.outcome) {
               @case ('success') {
                 <span class="ok"><span class="material-icons" aria-hidden="true">check_circle</span>{{ outcomeText(e.outcome) }}</span>
@@ -263,6 +271,17 @@
                 <span class="warn"><span class="material-icons" aria-hidden="true">block</span>{{ outcomeText(e.outcome) }}</span>
               }
             }
+            <a
+              class="details-link"
+              [routerLink]="[]"
+              [queryParams]="{ event: e.id }"
+              queryParamsHandling="merge"
+              [attr.aria-current]="e.id === event() ? 'true' : null"
+              [attr.aria-label]="detailsLabel(r)"
+              (click)="opening()"
+              i18n="@@audit.details"
+              >Details</a
+            >
           </td>
         </tr>
         @if (gr) {

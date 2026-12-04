@@ -90,6 +90,8 @@ export const HELP_TOPICS: readonly (readonly [route: string, page: DocPage])[] =
   ['/admin/settings/storage', 'operate/storage'],
   // <<< download-links
   ['/security/signatures', 'security/signatures'],
+  // The audit log under Security audit, the admin area's screen (R-UI-037).
+  ['/security/audit', 'operate/audit-log'],
   ['/admin/tokens', 'administer/tokens'],
   // >>> M4 ci
   ['/admin/ci', 'administer/gitlab-ci'],

@@ -32,7 +32,8 @@ export const SEARCH_DEBOUNCE_MS = 250;
  * The head of every list (Q-UI-420 to Q-UI-422): one row of the search by name, the **Filters** button that opens the list's
  * drawer, and the filters that are set as chips, each with its value and a button that removes it. Chips that do not fit beside
  * the button fold into one **+N more** button that opens the drawer, where every filter stands open. A list's own controls (a
- * selection's action, an export) are projected with `headEnd` and stand at the row's end.
+ * selection's action, an export) are projected with `headEnd` and stand at the row's end; a search of its own (the audit log's) is
+ * projected with `headSearch` and stands where the search by name would.
  *
  * The search field filters as the list's name filter did: 250 ms after the last key, or at once on Enter, through
  * `searchChange`, with the text trimmed. The list keeps the applied text and passes it back as `search`; a text the list applies
@@ -60,6 +61,8 @@ export const SEARCH_DEBOUNCE_MS = 250;
           <span class="material-icons" aria-hidden="true">search</span>
         </div>
       }
+      <!-- A list whose search is more than a name (the audit log's people, tokens and addresses, R-UI-037) projects its own field. -->
+      <ng-content select="[headSearch]" />
       @if (filters()) {
         <div class="list-filters">
           <quader-filter-toggle [(open)]="filtersOpen" [activeCount]="chips().length" [controls]="controls()" />

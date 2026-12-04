@@ -1,6 +1,7 @@
 import { Provider } from '@angular/core';
 import { applyMergePatch, JsonObject } from '../../shared/merge-patch';
-import { AuditApi, AuditEvent, AuditFilters, AuditGroup, AuditRow, ExportFormat } from '../audit-api';
+import { AuditApi, AuditEvent, AuditFilters, AuditGroup, AuditRow, AuditTimeline, ExportFormat } from '../audit-api';
+import { inNetwork } from '../../features/audit/audit-address';
 import {
   Endpoint,
   EndpointsApi,
@@ -1240,7 +1241,7 @@ export function sampleEvent(over: Partial<AuditEvent> = {}): AuditEvent {
     traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
     replica: 'quader-web-0',
     endpoint: 'default',
-    resource: { type: 'permission_policy', id: 'p-1' },
+    resource: { type: 'permission_policy', id: 'p-1', name: 'release-readers' },
     repository: null,
     path: null,
     reason: null,
@@ -1379,32 +1380,52 @@ export class FakeAuditApi extends AuditApi {
       outcome: 'denied',
       repository: 'web/generic-local',
       path: 'releases/1.0/app.zip',
-      resource: { type: 'item', id: null },
+      resource: { type: 'item', id: null, name: null },
     }),
   ];
   filterCalls: AuditFilters[] = [];
 
   override events(filters: AuditFilters): PageFetcher<AuditEvent> {
     this.filterCalls.push(filters);
-    return paged(
-      this.eventList
-        .filter((e) => !filters.category || e.category === filters.category)
-        .filter((e) => !filters.outcome || e.outcome === filters.outcome)
-        .filter((e) => !filters.action || e.action === filters.action)
-        .filter((e) => !filters.actor || e.actor.name === filters.actor)
-        .filter((e) => !filters.repository || e.repository === filters.repository),
-    );
+    return paged(this.chosen(filters));
+  }
+
+  /** The events of the filters as the server chooses them: each filter that is set, the address by its network (`<<=`); the range
+   * is left to the caller, so a sample of a fixed day stays in every list. */
+  chosen(filters: AuditFilters): AuditEvent[] {
+    return this.eventList
+      .filter((e) => !filters.category || e.category === filters.category)
+      .filter((e) => !filters.outcome || e.outcome === filters.outcome)
+      .filter((e) => !filters.action || e.action === filters.action)
+      .filter((e) => !filters.actor || e.actor.name === filters.actor || e.actor.id === filters.actor)
+      .filter((e) => !filters.token || e.actor.tokenId === filters.token)
+      .filter((e) => !filters.address || (!!e.source.ip && inNetwork(e.source.ip, filters.address)))
+      .filter((e) => !filters.repository || e.repository === filters.repository);
+  }
+
+  timelineCalls: AuditFilters[] = [];
+
+  /** The strip as the server counts it: cells of the ladder's length counted back from `to` (R-UI-037). */
+  override async timeline(filters: AuditFilters): Promise<AuditTimeline> {
+    this.timelineCalls.push(filters);
+    const to = Date.parse(filters.to ?? new Date().toISOString());
+    const from = Date.parse(filters.from ?? new Date(to - 86_400_000).toISOString());
+    const ladder = [60, 300, 900, 3_600, 21_600, 86_400, 259_200, 604_800, 2_592_000];
+    const span = (to - from) / 1000;
+    const cell = ladder.find((c) => Math.ceil(span / c) <= 52) ?? ladder.at(-1)!;
+    const n = Math.max(1, Math.ceil(span / cell));
+    const first = to - n * cell * 1000;
+    const cells = Array.from({ length: n }, (_, i) => ({ start: new Date(first + i * cell * 1000).toISOString(), events: 0 }));
+    for (const e of this.chosen(filters)) {
+      const i = Math.floor((Date.parse(e.occurredAt) - first) / (cell * 1000));
+      if (i >= 0 && i < n) cells[i]!.events++;
+    }
+    return { from: new Date(from).toISOString(), to: new Date(to).toISOString(), cellSeconds: cell, cells };
   }
 
   override rows(filters: AuditFilters): PageFetcher<AuditRow> {
     this.filterCalls.push(filters);
-    const events = this.eventList
-      .filter((e) => !filters.category || e.category === filters.category)
-      .filter((e) => !filters.outcome || e.outcome === filters.outcome)
-      .filter((e) => !filters.action || e.action === filters.action)
-      .filter((e) => !filters.actor || e.actor.name === filters.actor)
-      .filter((e) => !filters.repository || e.repository === filters.repository);
-    return paged(auditRowsOf(events));
+    return paged(auditRowsOf(this.chosen(filters)));
   }
 
   override rowEvents(id: string): PageFetcher<AuditEvent> {

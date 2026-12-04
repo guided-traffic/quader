@@ -9,6 +9,7 @@ import {
   RepositorySuggestion,
   SearchApi,
   ServiceAccountSuggestion,
+  TokenSuggestion,
   SearchSuggestions,
   SuggestRequest,
   SuggestionKind,
@@ -95,6 +96,27 @@ export class FakeSearchApi extends SearchApi {
     { name: 'ci-bot', description: 'Publishes from the pipeline', project: null },
     { name: 'web/deploy', description: '', project: 'web' },
   ];
+  /** The tokens of the audit log's search (R-UI-037): a person's and a service account's. */
+  tokens: TokenSuggestion[] = [
+    {
+      id: '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1b01',
+      type: 'pat',
+      description: 'laptop release script',
+      hint: 'qdr_pat_7Hq2',
+      owner: { kind: 'user', name: 'sam' },
+      technicalToken: null,
+      state: 'active',
+    },
+    {
+      id: '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1b02',
+      type: 'sat',
+      description: 'pipeline',
+      hint: 'qdr_sat_k9Pz',
+      owner: { kind: 'service_account', name: 'ci-bot' },
+      technicalToken: 'publish',
+      state: 'revoked',
+    },
+  ];
   /** Set to answer every request with this error, such as a 429 with `retryAfterSeconds`. */
   failure: ApiError | null = null;
   /** While false, a request with the kind `user`, `group` or `service_account` answers 403, as for a caller without `identities:read`. */
@@ -141,6 +163,9 @@ export class FakeSearchApi extends SearchApi {
     }
     if (kinds.includes('group')) out.groups = cut(this.groups.filter((g) => matches(g.name)));
     if (kinds.includes('service_account')) out.serviceAccounts = cut(this.serviceAccounts.filter((a) => matches(a.name)));
+    if (kinds.includes('token')) {
+      out.tokens = cut(this.tokens.filter((t) => matches(t.description, t.hint, t.owner.name, t.technicalToken)));
+    }
     if (kinds.includes('documentation')) {
       out.documentation = cut(this.documentationHits.filter((d) => matches(d.name, d.shortDescription)));
     }

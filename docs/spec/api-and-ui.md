@@ -4227,6 +4227,7 @@ selected tab live in query parameters; a version of a package is an object with 
 | `/security` (`?q=&advisory=&project=&severity=&…`), `/security/findings/{id}`, `/security/advisories/{ecosystem}/{id}` | The security dashboard over every project, its finding and advisory; for the holder of `content:metadata-read`, else not found | R-UI-158, R-UI-159, [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-022 |
 | `/security/malware` | **Malware** under Security audit: the blobs the malware scanning refuses, their repositories, the release ([malware-scanning.md](malware-scanning.md) R-MAL-025, [Q-UI-1005](#q-ui-1005--malware-and-signatures-are-entries-of-their-own-under-security-audit)) | R-MAL-025 |
 | `/security/signatures` | **Signatures** under Security audit: the invalid signatures and those of blocked signers ([signatures.md](signatures.md) R-SIG-038, Q-UI-1005) | R-UI-168, R-SIG-038 |
+| `/security/audit` | **Audit log** under Security audit, for the holder of `audit:read`: the screen of `/admin/audit` under a second entry | R-UI-037, R-UI-168 |
 | `/admin/trash` | Trash can of the installation, for administrators (P1, specified, not built) | R-UI-014 |
 | `/builds`, `/builds/{build}`, `/builds/{build}/{number}` | Builds (P1, specified, not built) | R-UI-040 |
 | `/guides`, `/guides/{format}` | Guides: the formats as tiles, the repositories of one format | R-UI-124 |
@@ -4250,7 +4251,7 @@ selected tab live in query parameters; a version of a package is an object with 
 | `/admin/bastions/{name}` | No page: the trail's step of a registration's name, which leads to its card on `/admin/bastions` | R-UI-241 |
 | `/admin/bastions/{name}/limits`, `/admin/bastions/{name}/limits/blocks` | A Bastion's download limits: the rules of its place and the blocks its replicas reported | R-UI-241 |
 | `/admin/bastions/{name}/projects` | Projects of a Bastion: every project it allows, with the filter, **Allow a project** and **Remove** | R-UI-240 |
-| `/admin/audit` | Audit log, with a project column | R-UI-037 |
+| `/admin/audit` | Audit log: the search by person, token and address, the strip of the counts, the rows (the screen of `/security/audit`) | R-UI-037 |
 | `/admin/advisory-sources` | Advisory sources of the vulnerability data | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-022 |
 | `/admin/endpoints`, `/admin/endpoints/{endpoint}`, `/admin/endpoints/{endpoint}/rules/new`, `/admin/endpoints/{endpoint}/rules/{name}` | Endpoints and exposure rules | [endpoints.md](endpoints.md) R-EP-017 |
 | `/admin/system`, `/admin/system/jobs`, `/admin/system/backups` | System status and its tabs: jobs and backups (the tab Storage moved to Settings › Storage, ADR-316) | R-UI-038, R-UI-048, R-UI-164 |
@@ -6038,24 +6039,56 @@ Acceptance criteria:
 ### R-UI-037 · Audit log
 Priority: **MVP** · Covers: OPS-023
 
-- Table from `GET /api/v1/audit/rows` in five columns, one form at 1,440 and 1,024 px whatever the events hold and blocks only at
-  390 px ([Q-UI-997](#q-ui-997--the-audit-log-keeps-five-columns-and-an-opened-event-stands-beside-it-only-where-both-keep-their-form)):
-  time (relative, the moment in full as its title), actor (with the address the event came from under it), action (a short plain
-  name of its own for every event type of the audit
-  registry, in English and German, with the event name under it, which breaks after its dots only, [Q-UI-567](#q-ui-567--an-audit-actions-key-breaks-after-its-dots-only)); an unknown name is shown as sent), target (the actor and a
-  repository's target wrap in their column and are never cut, UI-A-46; a resource the entry knows by name shows the name, any
-  other its kind and its identifier on one line, [Q-UI-568](#q-ui-568--an-audit-target-the-entry-knows-by-name-shows-the-name-another-its-identifier-on-one-line);
-  a repository's project by its mark and its name under it; a download's repository and unit count their longest piece in the log's
-  least width, [Q-UI-1655](#q-ui-1655--a-downloads-repository-and-unit-in-the-audit-log-count-their-longest-piece-in-the-logs-least-width)), outcome (a badge, **Success**, **Failure**, **Denied**,
-  [Q-UI-564](#q-ui-564--a-status-word-starts-with-a-capital)); filters time range (presets and custom), actor, action, category,
-  repository, the resource (its kind and its identifier,
-  [Q-UI-998](#q-ui-998--the-audit-log-filters-by-the-resource-an-event-is-about-its-kind-and-its-identifier)),
-  outcome (the list's drawer, R-UI-101; the head has no search by name, its end the time zone and the exports); "Load more". The log is always newest first and has no sort control. The action filter suggests every
-  prefix of the registry's event types at every level (`ci.*`, `ci.issuer.*`) and every type with its name, from the registry.
+The owner's review of 2026-12-04: "Das auditlog gehört auch in den Bereich "Security audit" wo er auch vom Auditor gelesen werden kann.
+[…] Das Ziel gehört in die erste Spalte […] Links zu den Bereichen sollten einen neuen tab öffnen damit das Audit nicht unterbrochen
+wird. […] wenn jeder Eintrag einen Link mit "Details" bekäme, und die Action ihren Link verliert. […] neben dem Filter Button eine Suche
+die technisch überzeugt. Es muss einfach sein, sich den Verlauf eines Tokens oder users anzuzeigen. […] Ich brauche ähnlich wie bei
+Storage eine solche Leiste die konfigurierbar sein muss, vom zeitlichen horizont, und die Quantität von Ereignissen auf der Zeitachse
+darstellt."
+
+- **Two entries, one screen.** The log is **Admin area › System › Audit log** (`/admin/audit`) and **Security audit › Audit log**
+  (`/security/audit`, R-UI-168), each for the holder of `audit:read` (the roles `admin`, `security-admin`, `auditor`); the second route
+  guards itself by that capability. Every link of the screen is the same under both.
+- **The horizon** stands in the header as the storage page's periods (R-UI-265): **24 h** (the value in the control unless the address
+  names another), **7 d**, **30 d**, **90 d**, **1 year** (52 weeks); it is the range of the strip and of the list (`range`). A range of
+  one's own is **From** and **To** in the drawer (`range=custom`), a chip.
+- **The search** stands beside **Filters**, one field (`<quader-audit-search>`): typing two characters lists the matching people with
+  their avatar, name and username and the service accounts (`GET /api/v1/search/suggestions`, `kind=user,service_account`, the rule of
+  R-UI-150), the matching personal and service-account tokens with their hint, owner and state (`kind=token`), and last the actor by the
+  name typed, for a CI identity, a system actor or a person since deleted. An IPv4 or IPv6 address or a network in CIDR notation is
+  recognised as typed and offered alone, without the server; a UUID is offered as a token's and an actor's ID. A choice is a chip in the
+  field, one per kind (`actor`, `token`, `address`), a second choice of a kind replacing the first; the chips and the drawer's filters
+  combine. The field has no free text: the log holds no text to search beyond these.
+- **The strip** stands above the list: the events of exactly the list's search and filters in each cell of the horizon, from one
+  aggregate of the server (`GET /api/v1/audit/timeline`, R-OPS-017; 24 cells of an hour, 28 of six hours, 30 days, 30 of three days, 52
+  weeks). It is the storage page's strip (`<quader-cell-strip>`) in its `hover` form: a cell's shade is its count against the strip's
+  largest in four levels, an empty cell is the card's ground with its border, so one event never reads as none; a cell's tooltip is its
+  interval and count; a legend names the counts of each shade, the axis the first and the last moment. A cell is no click target. A new
+  question shows the spinner in the strip's place (R-UI-217); the live cycle reads it with the list while a cell is an hour or shorter,
+  every 5 minutes for longer cells; a count the database does not finish within the request's bound says so in the strip's place and
+  points to the search and a shorter range. The log of one row's events (`?group=`) has no strip.
+- **The row** in five columns, the target first, then time, actor, action and outcome with the row's **Details** under it; one form at 1,440 and
+  1,024 px whatever the events hold and blocks only at 390 px ([Q-UI-997](#q-ui-997--the-audit-log-keeps-five-columns-and-an-opened-event-stands-beside-it-only-where-both-keep-their-form)).
+  The **target** is its lines: a repository's project and key, then the package (each level of its namespace by its format's rule,
+  then its name) with its version, the folder or the file in it; or a resource of the instance by its name (a user, a group, a service
+  account, a project, a policy, a Bastion, an exposure rule) with its kind under it, its identifier where the event names no name. Every
+  part with a page of its own is a link that opens it in a new tab (`target="_blank" rel="noopener"`, its accessible name ending in
+  "(opens in a new tab)"), so the audit is not left; a file's path and an identifier break anywhere and count nothing in the log's least
+  width; the project is named once, with no second mention by its mark. The time is relative, the moment
+  in full as its title; the actor has the address the event came from under it; the **action** is text, a short plain name of its own
+  for every event type of the audit registry, in English and German, with the event name under it, which breaks after its dots only
+  ([Q-UI-567](#q-ui-567--an-audit-actions-key-breaks-after-its-dots-only)), an unknown name as sent; the outcome a badge
+  ([Q-UI-564](#q-ui-564--a-status-word-starts-with-a-capital)). **Details**, on a line under the outcome so that the log keeps its five
+  columns beside an opened event, opens the event in the panel, in the same tab: the search, the
+  filters and the horizon live in the address (R-UI-003), so Back returns to them.
+- **Filters** of the drawer (R-UI-101): **From** and **To**, action, category, repository, the resource (its kind and its identifier,
+  [Q-UI-998](#q-ui-998--the-audit-log-filters-by-the-resource-an-event-is-about-its-kind-and-its-identifier)), outcome; "Load more". The log
+  is always newest first and has no sort control. The action filter suggests every prefix of the registry's event types at every level
+  (`ci.*`, `ci.issuer.*`) and every type with its name, from the registry.
 - Detail panel with the full event and links to actor and target. It stands beside the log from 68 rem of content (1,440 px) and above
   it, at the log's width, where it is narrower; an event opened from the list takes the focus, so the page brings it into view (Q-UI-997).
-  Beside the log it sticks while it fits in the panel's view and never scrolls by itself; **Close** gives the focus back to the row it was
-  opened from (R-UI-215, Q-UI-1112).
+  Beside the log it sticks while it fits in the panel's view and never scrolls by itself; **Close** gives the focus back to the row's
+  **Details** it was opened from (R-UI-215, Q-UI-1112).
   Where the panel is narrower than 25 rem (390 px) each fact's name stands above its value, so that the time of the event stays on one line
   ([Q-UI-972](#q-ui-972--a-narrow-audit-event-puts-each-facts-name-above-its-value)). The actor's kind and credential stand on a line
   under its name; the action's key under its name, or alone where the action has no name of its own, and a key breaks after a dot or an
@@ -6065,7 +6098,7 @@ Priority: **MVP** · Covers: OPS-023
   ([Q-UI-995](#q-ui-995--a-document-shortens-a-long-string-to-its-start-and-its-length-and-copies-whole-a-code-block-scrolls-a-few-screens-at-most)).
 - **A download is one row** ([operations-and-observability.md](operations-and-observability.md) R-OPS-055, the owner's decision of
   2026-11-26, [Q-UI-1395](#q-ui-1395--a-downloads-row-names-its-unit-in-the-target-and-opens-in-place)): a row of a download stands at
-  its first item's time, how long it went on under it ("for 12 s"); its action is the action's name ("File downloaded"); its target the
+  its first item's time, how long it went on under it ("for 12 s"); its action is the act's word ("Downloaded"); its target the
   repository, the unit in bold with its version or tag muted beside it (an image pulled by its digest: the first item's digest cut to 12
   digits), and the number of its items and their bytes under them; a chevron before them opens it in place. A package's and a
   repository's name break after a slash, a dot or an at sign, never inside a word.
@@ -6089,7 +6122,8 @@ Priority: **MVP** · Covers: OPS-023
   whose removal returns to the log; its **Export CSV** and **Export JSON Lines** export that row's events (`row`, R-OPS-017).
 - **The German words** ([Q-UI-1490](#q-ui-1490--the-audit-log-holds-its-german-actions-by-the-acts-word-and-a-shorter-word-where-it-reads-right),
   [Q-UI-1494](#q-ui-1494--german-counts-a-rows-items-as-einträge-and-a-days-volume-as-gbtag)): the acts' words fit the action's 7.5 rem in
-  both languages; "File downloaded" is "Heruntergeladen", "File deployed" "Bereitgestellt", the act "Data keys handed" "Datenschlüssel"; a row's items are "Einträge".
+  both languages; "File downloaded" is "Heruntergeladen", "File deployed" "Bereitgestellt", the act "Data keys handed" "Datenschlüssel", "Package version published" "Version veröffentlicht" (2026-12-04: the longer word stood in
+  two lines at 1,024 px); a row's items are "Einträge".
 - Times in the user's locale with a UTC toggle (in the list the title of each relative time, in the panel the moment); export of the
   current filter as CSV or JSON Lines (`/api/v1/audit/events/export`), one line per event, a download's items each a line.
 
@@ -6102,6 +6136,25 @@ Acceptance criteria:
 - An event with the outcome `warning` ([identity-and-authentication.md](identity-and-authentication.md) Q-AUTH-402) shows
   **warning** with the warning icon in the warning colour, never the red of a failure; the outcome filter offers it. The list
   decides by the outcome, not by the event type.
+- Unit ([audit-log.spec.ts](../../web/src/app/features/audit/audit-log.spec.ts), the describe "R-UI-037 the search, the strip and the
+  target's links", milliseconds, the fakes of the search, the tokens and the repositories): typing `sa` lists Sam with his avatar and
+  username, the tokens with their hint and owner and the actor by the name typed, and a choice puts `actor=sam` into the address; an
+  IPv4 and an IPv6 address and network are offered as typed without a request to the server, Enter takes one, a UUID offers a token and an
+  actor; the address's actor, token and network are chips in the field, the token named by its description, they reach the list's and
+  the strip's question alike, and a chip's removal clears its filter; the strip of a spread and a burst shades the burst's cell 4 and a
+  single event 1, never 0, with a legend of the counts and a summary, and no button; **24 h** is pressed by default, **30 d** goes into
+  the address, **90 d** is the list's and the strip's range; a pull's target links its project, its repository, its image's namespace,
+  the image and its tag, each in a new tab, and names the project once. The columns are Target, Time, Actor, Action and Outcome; the
+  action holds no link; Details under the outcome opens the event in the same tab and keeps the address. The pure words
+  ([audit-search-words.spec.ts](../../web/src/app/features/audit/audit-search-words.spec.ts)): an address or a network as typed, a
+  count's level and the legend's ranges, a cell's interval, a resource's page.
+- API (Go, R-OPS-017): `TestR_OPS_017_PermissionAndFilters` (an auditor reads the list, the rows and the strip, a plain user is refused,
+  a malformed network or token is a 400 naming its parameter on every read and the export),
+  `TestR_OPS_017_TheLogFindsAToken_AnAddressAndANetwork_AndCountsTheirEvents` (the four questions on the list, the rows and the strip,
+  IPv4 and IPv6; a burst and an even spread), the search's `R-UI-037 tokens` subtest of `TestR_API_061_ASuggestionNamesOnlyWhatTheCallerMayRead`.
+- Rendered (rule 11, the screens `audit-search` and `security-audit-search` of [screens.ts](../../web/e2e/renders/screens.ts) as `admin` under the admin area and as
+  `auditor` under Security audit, in the German pass too, 1,440, 1,024 and 390 px, light and dark): a user with a steady month and a
+  user with a burst, a token, an address and a /24; the search open with its matches; the chips set; the strip at 30 days and at 24 hours.
 - Unit ([audit-log.spec.ts](../../web/src/app/features/audit/audit-log.spec.ts), the describe "R-OPS-055 a download is one row", the
   fake API's rows formed as the server forms them, milliseconds): a pull of 13 items is one row named by its image and tag with "13
   items", their bytes and "for 12 s"; an anonymous pull of the same image is a row of its own named by its first item's digest; an event
@@ -8793,8 +8846,8 @@ Instanz-Administratoren."
 - **Place** ([Q-UI-620](#q-ui-620--the-security-dashboard-is-security-of-the-main-area-under-the-second-context-title-security-audit)). The
   dashboard is `/security` of the main area, its finding `/security/findings/{id}` and its advisory
   `/security/advisories/{ecosystem}/{id}`. The start side bar has, after the block **Your work**, a second context title **Security
-  audit**, written and placed as **Your work**, with the plain entries **Security dashboard**, **Malware** (`/security/malware`) and
-  **Signatures** (`/security/signatures`) (R-UI-168; the owner's correction of
+  audit**, written and placed as **Your work**, with the plain entries **Security dashboard**, **Malware** (`/security/malware`),
+  **Signatures** (`/security/signatures`) and **Audit log** (`/security/audit`, R-UI-037) (R-UI-168; the owner's correction of
   the same evening: "Security-Audit hatte ich eigentlich als weiteren context-title erwartet"; the two later entries by his word of
   2026-11-23, [Q-UI-1005](#q-ui-1005--malware-and-signatures-are-entries-of-their-own-under-security-audit)). The entry of the page shown
   is the one whose address is the longest the page's address starts with. The trail reads "Security audit /
@@ -9060,7 +9113,8 @@ The owner's correction of 2026-11-18 (W-17): "Security-Audit hatte ich eigentlic
 
 - **The model** ([Q-UI-663](#q-ui-663--a-side-bar-is-a-list-of-titled-blocks)). A side bar (`NavArea`) is a list of titled blocks
   (`NavSection`: an id, a context title and its entries, items and folding groups). The home side bar has two: **Your work**
-  (Projects, Repositories (Q-UI-1040), Guides, and the group **Recently opened** of R-UI-167) and **Security audit** (**Security dashboard**). The admin area
+  (Projects, Repositories (Q-UI-1040), Guides, and the group **Recently opened** of R-UI-167) and **Security audit** (**Security dashboard**,
+  **Malware**, **Signatures** and, since 2026-12-04, **Audit log**, R-UI-037). The admin area
   has one, **Admin area**; a project's side bar has one, whose title is the project switcher. A block without an entry for the
   caller is left out with its title; an area without a block is left out.
 - **The look.** Every context title is the same element in the same place: a `<p class="context-title">` in the accent colour of the
@@ -9070,8 +9124,10 @@ The owner's correction of 2026-11-18 (W-17): "Security-Audit hatte ich eigentlic
   chevron.
 - **Accessibility.** Each block is a group of the navigation (`role="group"`) named by its title (`aria-labelledby="nav-<id>"`); a
   project's one block is named by the project's display name. The same in the drawer.
-- **Who.** The block **Security audit** is shown to the holder of `content:metadata-read` (R-UI-158), the capability the route's
-  guard asks for; without it neither the title nor the entry.
+- **Who.** Each entry of **Security audit** is shown to the holder of the capability its route's guard asks for: **Security
+  dashboard**, **Malware** and **Signatures** to the holder of `content:metadata-read` (R-UI-158), **Audit log** to the holder of
+  `audit:read` (R-UI-037). The block shows the entries its caller holds, so the role `security-admin` sees **Audit log** alone; without
+  any of them neither the title nor an entry.
 - The trail of the page stays "Security audit / Security dashboard" (R-UI-158); the search's place **Security dashboard** (Q-UI-626)
   and the rule of the Admin button (Q-UI-621) are unchanged.
 

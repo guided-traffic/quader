@@ -13,6 +13,8 @@ export type ProjectSuggestion = Schema<'ProjectSuggestion'>;
 export type UserSuggestion = Schema<'UserSuggestion'>;
 export type GroupSuggestion = Schema<'GroupSuggestion'>;
 export type ServiceAccountSuggestion = Schema<'ServiceAccountSuggestion'>;
+/** A token the audit log's search names (R-UI-037): its description, hint, owner and state, never its value. */
+export type TokenSuggestion = Schema<'TokenSuggestion'>;
 /** An entry of a collection's documentation that the search across collections found (R-ANS-058). */
 export type DocumentationHit = Schema<'DocumentationHit'>;
 

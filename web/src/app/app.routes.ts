@@ -1,7 +1,6 @@
 import { Routes } from '@angular/router';
 import { adminHomeGuard, authGuard, capabilityGuard, homeGuard } from './core/auth-guard';
 import { legalBare, legalPageGuard } from './core/legal-guard';
-import { SECURITY_DASHBOARD_CAPABILITY } from './core/navigation';
 import { CrumbSpec } from './core/breadcrumbs';
 
 /** The breadcrumb step of a screen area whose routes are loaded lazily and have no title of their own. */
@@ -96,10 +95,10 @@ export const routes: Routes = [
         loadChildren: () => import('./features/guides/guides.routes').then((m) => m.GUIDES_ROUTES),
       },
       // >>> T-9 security dashboard
-      // The auditor's page in the main area, under the side bar's Security audit (R-UI-158, Q-UI-620); the admin area has none.
+      // The auditor's pages in the main area, under the side bar's Security audit (R-UI-158, Q-UI-620, R-UI-168): each guards itself by
+      // the capability of its entry, the findings' content:metadata-read and the audit log's audit:read (R-UI-037).
       {
         path: 'security',
-        canActivate: [capabilityGuard(SECURITY_DASHBOARD_CAPABILITY)],
         data: { crumbs: [area.securityAudit] satisfies CrumbSpec[], sessionOnly: true },
         loadChildren: () => import('./features/vulnerabilities/security.routes').then((m) => m.SECURITY_ROUTES),
       },

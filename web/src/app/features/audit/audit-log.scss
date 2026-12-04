@@ -144,40 +144,54 @@ td.actor .actor-id {
   white-space: normal;
 }
 
-// 6 rem: with 8 the log in long-key state needed 657 of its 682 px at 1,440 px beside an opened event, and the runner's Chromium, which
-// sets the same text a few per cent wider, made it fall to blocks (the job ui-layout, 2026-11-23). A target's identifier is cut where
-// the column ends and is whole in its title and in the event's panel.
-td.target {
+// The target, the first column (the owner's word of 2026-12-04): the repository on its first line, the package, the folder or the file
+// in bold on the next with its version muted beside it, or a resource's name with its kind under it. Every part with a page of its own
+// is a link that opens it in a new tab. A part is a piece of `quader-parts-text`, whole while the column holds it, breaking after a
+// slash, a dot or an at sign (R-UI-171), so its longest piece counts in the log's least width (Q-UI-1655); a version may be a digest,
+// which breaks anywhere and counts nothing.
+th.target {
   min-inline-size: 6rem;
+  font-weight: 400;
 
-  .read-text {
+  .target-lines {
+    display: block;
+    min-inline-size: 0;
+  }
+
+  .target-line {
+    display: block;
+    overflow-wrap: break-word;
+  }
+
+  .target-line.subject {
+    font-weight: 600;
+  }
+
+  .minor {
+    color: var(--quader-text-muted);
+    font-weight: 400;
     overflow-wrap: anywhere;
   }
 
-  // A resource's identifier (a UUID) stays on one line and is cut where the column ends; its full value is the title, and the
-  // event's panel shows and copies it (Q-UI-568).
-  // A repository's project under the target, on a line of its own at the text's size: its mark is as high as a line of the text, and
-  // in the muted line under the target it overlapped the target's last line (Q-UI-997).
-  .target-project {
-    display: block;
-    margin-block-start: var(--quader-space-1);
+  a.minor {
+    color: var(--quader-link);
   }
 
-  // As wide as the column, not wider: a block of no width of its own that fills the cell, so the identifier gives the column no least
-  // width and is cut only where the column ends (it was cut at 8 rem beside 428 px of room).
-  .target-id {
-    inline-size: 0;
-    min-inline-size: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  // A file's path and an identifier break anywhere and count nothing in the log's least width: a long file name made the log stand as
+  // blocks at 1,024 px.
+  .loose {
+    overflow-wrap: anywhere;
+  }
+
+  .target-kind {
+    display: block;
   }
 }
 
 // An action's name where the list has none for it and shows the key (`vulnerability.source.imported` made the column 200 px and
 // the log scrolled sideways at 1440 px): the key in its parts (`labelParts`), which break after a dot or an underscore, and the key
 // under it the same way (Q-UI-567); a word longer than the column still breaks where it must.
-th[scope='row'] .link {
+td.action {
   overflow-wrap: break-word;
 }
 
@@ -194,11 +208,9 @@ th[scope='row'] .link {
   overflow-wrap: normal;
 }
 
-// A download's row (R-OPS-055): the chevron on the first line of the target, the repository, the unit in bold with its version or
-// tag muted beside it, and its items and their bytes under them. Every part wraps in the column. The repository and the unit are
-// pieces of `quader-parts-text`, each whole while the column holds it (_list-screens.scss), so their longest piece counts in the
-// log's least width (Q-UI-1655); a version or tag may be a digest, which breaks anywhere and counts nothing.
-td.target .name-cell {
+// A row of several events (R-OPS-055): its chevron on the first line of the target, the lines beside it, its items and their bytes
+// under them.
+th.target .name-cell {
   display: flex;
   align-items: flex-start;
   gap: var(--quader-space-1);
@@ -211,22 +223,26 @@ td.target .name-cell {
     min-inline-size: 0;
     overflow-wrap: break-word;
   }
-
-  .read-text,
-  .download-subject {
-    display: block;
-  }
-
-  .subject-version {
-    overflow-wrap: anywhere;
-  }
-}
-
-.subject-name {
-  font-weight: 600;
 }
 
 .subject-version {
+  color: var(--quader-text-muted);
+}
+
+// The row's Details under its outcome, on a line of its own.
+td.outcome .details-link {
+  display: block;
+  margin-block-start: var(--quader-space-1);
+  white-space: nowrap;
+}
+
+// The strip above the list (R-UI-037): its spinner and its failure take the strip's place.
+.strip {
+  margin-block-end: var(--quader-space-4);
+}
+
+.strip-failed {
+  margin: 0;
   color: var(--quader-text-muted);
 }
 

@@ -1032,7 +1032,7 @@ function handed(id: string, minutesAgo: number, path: string, sha256: string, re
     traceId: '4317e1747b20e23b669f9b71ee8b4cc5',
     replica: 'quader-packages-7f6d9c8b5-x2k4q',
     endpoint: 'default',
-    resource: { type: 'bastion', id: '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a40' },
+    resource: { type: 'bastion', id: '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a40', name: null },
     repository: 'web-frontend/images',
     path,
     reason: null,
@@ -1085,7 +1085,7 @@ export async function* auditDataKeys(page: Page): AsyncGenerator<string> {
   );
   await page.reload();
   await page.waitForLoadState('networkidle');
-  await expect(page.getByRole('button', { name: 'Data key of a file handed to a Bastion' }).first()).toBeVisible();
+  await expect(page.locator('main td.action', { hasText: 'Data key of a file handed to a Bastion' }).first()).toBeVisible();
   yield '';
   await page.unroute(isList);
 }

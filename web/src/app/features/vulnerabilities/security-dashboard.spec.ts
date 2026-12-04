@@ -12,7 +12,7 @@ import { FINDING_VULN, FakeVulnerabilitiesApi, sampleFinding } from '../../api/t
 import { VulnerabilitiesApi } from '../../api/vulnerabilities-api';
 import { capabilityGuard } from '../../core/auth-guard';
 import { helpFor } from '../../core/help-topics';
-import { Navigation, SECURITY_DASHBOARD_CAPABILITY, areaItems } from '../../core/navigation';
+import { AUDIT_CAPABILITY, Navigation, SECURITY_DASHBOARD_CAPABILITY, areaItems } from '../../core/navigation';
 import {
   applyFilters,
   buttonByText,
@@ -278,7 +278,7 @@ describe('The security dashboard (R-VULN-022, R-UI-158, R-UI-159)', () => {
 describe('Where the security dashboard lives and who sees it (R-UI-158)', () => {
   const homeSection = () => TestBed.inject(Navigation).area('home')?.sections.find((s) => s.id === 'security-audit');
 
-  it('R-UI-158 R-UI-168 the block Security audit, a second context title after Your work, holds Security dashboard, Malware and Signatures for a holder of content:metadata-read, the auditor and the administrator', async () => {
+  it('R-UI-158 R-UI-168 R-UI-037 the block Security audit, a second context title after Your work, holds Security dashboard, Malware and Signatures for a holder of content:metadata-read and the audit log for a holder of audit:read, the auditor and the administrator', async () => {
     await renderScreen(VulnerabilityReport, { capabilities: AUDITOR });
     expect(TestBed.inject(Navigation).area('home')?.sections.map((s) => s.label)).toEqual(['Your work', 'Security audit']);
     const section = homeSection();
@@ -286,17 +286,24 @@ describe('Where the security dashboard lives and who sees it (R-UI-158)', () => 
       ['item', 'Security dashboard', '/security'],
       ['item', 'Malware', '/security/malware'],
       ['item', 'Signatures', '/security/signatures'],
+      ['item', 'Audit log', '/security/audit'],
     ]);
-    // Whoever saw the views sees the entries: the dashboard's capability, nothing else (Q-UI-1005).
-    for (const e of section?.entries ?? []) expect(e.kind === 'item' && e.capability).toBe(SECURITY_DASHBOARD_CAPABILITY);
+    // Whoever saw the views sees the entries: the dashboard's capability (Q-UI-1005); the audit log is the reader's of the log.
+    expect(section?.entries.map((e) => e.kind === 'item' && e.capability)).toEqual([
+      SECURITY_DASHBOARD_CAPABILITY,
+      SECURITY_DASHBOARD_CAPABILITY,
+      SECURITY_DASHBOARD_CAPABILITY,
+      AUDIT_CAPABILITY,
+    ]);
     expect(SECURITY_DASHBOARD_CAPABILITY).toBe('content:metadata-read');
+    expect(AUDIT_CAPABILITY).toBe('audit:read');
   });
 
-  it('R-UI-158 a caller without content:metadata-read has no block Security audit, also a holder of vulnerabilities:triage alone (security-admin)', async () => {
+  it('R-UI-158 R-UI-037 a caller without content:metadata-read has no findings\' entries; a holder of audit:read alone (security-admin) has the audit log alone', async () => {
     await renderScreen(VulnerabilityReport, { capabilities: [] });
     expect(homeSection()).toBeUndefined();
     await renderScreen(VulnerabilityReport, { capabilities: ['vulnerabilities:triage', 'settings:read', 'audit:read'] });
-    expect(homeSection()).toBeUndefined();
+    expect(homeSection()?.entries.map((e) => e.kind === 'item' && e.route)).toEqual(['/security/audit']);
   });
 
   it('R-UI-158 the admin area has no security entry any more, for anybody', async () => {
@@ -320,10 +327,13 @@ describe('Where the security dashboard lives and who sees it (R-UI-158)', () => 
     expect(helpFor('/security/findings/abc')).toBe('/docs/security/security-dashboard');
     expect(helpFor('/security/malware')).toBe('/docs/security/malware-scanning');
     expect(helpFor('/security/signatures')).toBe('/docs/security/signatures');
-    // Malware and Signatures beside the dashboard, whose finding and advisory stand under it (Q-UI-1005).
+    expect(helpFor('/security/audit')).toBe('/docs/operate/audit-log');
+    // Malware, Signatures and the audit log beside the dashboard, whose finding and advisory stand under it (Q-UI-1005, R-UI-037); each
+    // guards itself.
     const inner = SECURITY_ROUTES[0]!.children!;
-    expect(inner.map((c) => c.path ?? 'matcher')).toEqual(['malware', 'signatures', '']);
-    expect(inner[2]!.children!.map((c) => c.path ?? 'matcher')).toEqual(['', 'findings/:id', 'matcher']);
+    expect(inner.map((c) => c.path ?? 'matcher')).toEqual(['malware', 'signatures', 'audit', '']);
+    expect(inner.every((c) => c.canActivate?.length === 1)).toBe(true);
+    expect(inner[3]!.children!.map((c) => c.path ?? 'matcher')).toEqual(['', 'findings/:id', 'matcher']);
     expect(SECURITY_ROUTES[0]!.providers).toEqual([{ provide: VULN_CONTEXT, useValue: SECURITY_CONTEXT }]);
   });
 });

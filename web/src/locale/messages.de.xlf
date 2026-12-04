@@ -123,6 +123,7 @@
     <unit id="pkg.meta.new-tab">
       <notes>
         <note category="location">src/app/app.html:51,54</note>
+        <note category="location">src/app/features/audit/audit-log.ts:592</note>
         <note category="location">src/app/features/search/search-field.ts:136</note>
         <note category="location">src/app/shared/legal-bar.ts:40,42</note>
         <note category="location">src/app/views/packages/package-version-view.html:147,149</note>
@@ -252,8 +253,8 @@
     </unit>
     <unit id="nav.context.admin">
       <notes>
-        <note category="location">src/app/app.routes.ts:12</note>
-        <note category="location">src/app/core/navigation.ts:150</note>
+        <note category="location">src/app/app.routes.ts:11</note>
+        <note category="location">src/app/core/navigation.ts:155</note>
       </notes>
       <segment>
         <source>Admin area</source>
@@ -262,8 +263,8 @@
     </unit>
     <unit id="nav.section.security-audit">
       <notes>
-        <note category="location">src/app/app.routes.ts:13</note>
-        <note category="location">src/app/core/navigation.ts:100</note>
+        <note category="location">src/app/app.routes.ts:12</note>
+        <note category="location">src/app/core/navigation.ts:103</note>
       </notes>
       <segment>
         <source>Security audit</source>
@@ -272,8 +273,8 @@
     </unit>
     <unit id="nav.context.user-settings">
       <notes>
-        <note category="location">src/app/app.routes.ts:14</note>
-        <note category="location">src/app/core/navigation.ts:134</note>
+        <note category="location">src/app/app.routes.ts:13</note>
+        <note category="location">src/app/core/navigation.ts:139</note>
       </notes>
       <segment>
         <source>User settings</source>
@@ -282,7 +283,7 @@
     </unit>
     <unit id="route.login.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:25</note>
+        <note category="location">src/app/app.routes.ts:24</note>
       </notes>
       <segment>
         <source>Sign in</source>
@@ -291,7 +292,7 @@
     </unit>
     <unit id="route.logged-out.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:35</note>
+        <note category="location">src/app/app.routes.ts:34</note>
       </notes>
       <segment>
         <source>Signed out</source>
@@ -300,7 +301,7 @@
     </unit>
     <unit id="legal.imprint">
       <notes>
-        <note category="location">src/app/app.routes.ts:45</note>
+        <note category="location">src/app/app.routes.ts:44</note>
         <note category="location">src/app/features/legal/legal-page.ts:62</note>
         <note category="location">src/app/shared/legal-bar.ts:54,56</note>
         <note category="location">src/app/shared/legal-bar.ts:161</note>
@@ -312,7 +313,7 @@
     </unit>
     <unit id="legal.privacy">
       <notes>
-        <note category="location">src/app/app.routes.ts:53</note>
+        <note category="location">src/app/app.routes.ts:52</note>
         <note category="location">src/app/features/legal/legal-page.ts:63</note>
         <note category="location">src/app/shared/legal-bar.ts:66,68</note>
         <note category="location">src/app/shared/legal-bar.ts:161</note>
@@ -324,7 +325,7 @@
     </unit>
     <unit id="route.projects.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:67</note>
+        <note category="location">src/app/app.routes.ts:66</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:20</note>
       </notes>
       <segment>
@@ -334,7 +335,7 @@
     </unit>
     <unit id="route.repositories.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:75</note>
+        <note category="location">src/app/app.routes.ts:74</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:35</note>
         <note category="location">src/app/features/repositories/repositories.routes.ts:34</note>
         <note category="location">src/app/features/repositories/repositories.routes.ts:47</note>
@@ -346,8 +347,8 @@
     </unit>
     <unit id="search.results.heading">
       <notes>
+        <note category="location">src/app/app.routes.ts:86</note>
         <note category="location">src/app/app.routes.ts:87</note>
-        <note category="location">src/app/app.routes.ts:88</note>
         <note category="location">src/app/features/search/search-results.ts:386</note>
       </notes>
       <segment>
@@ -357,8 +358,8 @@
     </unit>
     <unit id="nav.guides">
       <notes>
-        <note category="location">src/app/app.routes.ts:94</note>
-        <note category="location">src/app/core/navigation.ts:92</note>
+        <note category="location">src/app/app.routes.ts:93</note>
+        <note category="location">src/app/core/navigation.ts:95</note>
         <note category="location">src/app/features/search/search-model.ts:111</note>
       </notes>
       <segment>
@@ -368,7 +369,7 @@
     </unit>
     <unit id="route.dashboard.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:121</note>
+        <note category="location">src/app/app.routes.ts:120</note>
       </notes>
       <segment>
         <source>Dashboard</source>
@@ -377,7 +378,7 @@
     </unit>
     <unit id="wellknown.heading">
       <notes>
-        <note category="location">src/app/app.routes.ts:127</note>
+        <note category="location">src/app/app.routes.ts:126</note>
         <note category="location">src/app/features/upstream/upstream-registries.ts:292</note>
         <note category="location">src/app/features/upstream/upstream.routes.ts:7</note>
       </notes>
@@ -388,7 +389,7 @@
     </unit>
     <unit id="route.users.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:132</note>
+        <note category="location">src/app/app.routes.ts:131</note>
         <note category="location">src/app/features/users/users.routes.ts:7</note>
       </notes>
       <segment>
@@ -398,7 +399,7 @@
     </unit>
     <unit id="route.groups.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:137</note>
+        <note category="location">src/app/app.routes.ts:136</note>
         <note category="location">src/app/features/groups/groups.routes.ts:7</note>
       </notes>
       <segment>
@@ -408,7 +409,7 @@
     </unit>
     <unit id="route.service-accounts.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:142</note>
+        <note category="location">src/app/app.routes.ts:141</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:59</note>
         <note category="location">src/app/features/projects/project-list-pages.ts:41</note>
         <note category="location">src/app/features/service-accounts/service-accounts.routes.ts:7</note>
@@ -421,7 +422,7 @@
     </unit>
     <unit id="route.permissions.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:150</note>
+        <note category="location">src/app/app.routes.ts:149</note>
         <note category="location">src/app/features/permissions/permissions.routes.ts:7</note>
         <note category="location">src/app/features/permissions/permissions.routes.ts:29</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:54</note>
@@ -434,7 +435,7 @@
     </unit>
     <unit id="route.roles.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:156</note>
+        <note category="location">src/app/app.routes.ts:155</note>
         <note category="location">src/app/features/roles/roles.routes.ts:7</note>
       </notes>
       <segment>
@@ -444,7 +445,7 @@
     </unit>
     <unit id="route.tokens.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:161</note>
+        <note category="location">src/app/app.routes.ts:160</note>
         <note category="location">src/app/features/tokens/tokens.routes.ts:7</note>
       </notes>
       <segment>
@@ -454,7 +455,7 @@
     </unit>
     <unit id="usage.heading">
       <notes>
-        <note category="location">src/app/app.routes.ts:169</note>
+        <note category="location">src/app/app.routes.ts:168</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:66</note>
         <note category="location">src/app/features/usage/usage-overview.ts:160</note>
         <note category="location">src/app/features/usage/usage.routes.ts:43</note>
@@ -467,7 +468,7 @@
     </unit>
     <unit id="limits.heading">
       <notes>
-        <note category="location">src/app/app.routes.ts:175</note>
+        <note category="location">src/app/app.routes.ts:174</note>
         <note category="location">src/app/features/bastions/bastions.routes.ts:27</note>
         <note category="location">src/app/features/bastions/bastions.routes.ts:34</note>
         <note category="location">src/app/features/limits/limits-frame.ts:23,24</note>
@@ -480,7 +481,7 @@
     </unit>
     <unit id="route.ci.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:182</note>
+        <note category="location">src/app/app.routes.ts:181</note>
         <note category="location">src/app/features/ci/ci.routes.ts:13</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:73</note>
       </notes>
@@ -491,7 +492,7 @@
     </unit>
     <unit id="route.bastions.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:189</note>
+        <note category="location">src/app/app.routes.ts:188</note>
         <note category="location">src/app/features/bastions/bastions.routes.ts:9</note>
       </notes>
       <segment>
@@ -501,7 +502,7 @@
     </unit>
     <unit id="route.endpoints.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:195</note>
+        <note category="location">src/app/app.routes.ts:194</note>
         <note category="location">src/app/features/endpoints/endpoints.routes.ts:8</note>
       </notes>
       <segment>
@@ -511,7 +512,7 @@
     </unit>
     <unit id="route.audit.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:201</note>
+        <note category="location">src/app/app.routes.ts:200</note>
         <note category="location">src/app/features/audit/audit.routes.ts:7</note>
       </notes>
       <segment>
@@ -521,7 +522,7 @@
     </unit>
     <unit id="route.vulnerabilities.sources.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:207</note>
+        <note category="location">src/app/app.routes.ts:206</note>
       </notes>
       <segment>
         <source>Advisory sources</source>
@@ -530,7 +531,7 @@
     </unit>
     <unit id="route.system.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:213</note>
+        <note category="location">src/app/app.routes.ts:212</note>
         <note category="location">src/app/features/system/system.routes.ts:15</note>
       </notes>
       <segment>
@@ -540,7 +541,7 @@
     </unit>
     <unit id="nav.settings">
       <notes>
-        <note category="location">src/app/app.routes.ts:218</note>
+        <note category="location">src/app/app.routes.ts:217</note>
       </notes>
       <segment>
         <source>Settings</source>
@@ -549,7 +550,7 @@
     </unit>
     <unit id="route.notfound.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:228</note>
+        <note category="location">src/app/app.routes.ts:227</note>
       </notes>
       <segment>
         <source>Page not found</source>
@@ -2850,7 +2851,7 @@
     </unit>
     <unit id="nav.context.home">
       <notes>
-        <note category="location">src/app/core/navigation.ts:87</note>
+        <note category="location">src/app/core/navigation.ts:90</note>
       </notes>
       <segment>
         <source>Your work</source>
@@ -2859,7 +2860,7 @@
     </unit>
     <unit id="nav.projects">
       <notes>
-        <note category="location">src/app/core/navigation.ts:89</note>
+        <note category="location">src/app/core/navigation.ts:92</note>
         <note category="location">src/app/features/search/search-model.ts:108</note>
       </notes>
       <segment>
@@ -2869,8 +2870,8 @@
     </unit>
     <unit id="nav.repositories">
       <notes>
-        <note category="location">src/app/core/navigation.ts:91</note>
-        <note category="location">src/app/core/navigation.ts:275</note>
+        <note category="location">src/app/core/navigation.ts:94</note>
+        <note category="location">src/app/core/navigation.ts:280</note>
         <note category="location">src/app/features/search/search-model.ts:110</note>
       </notes>
       <segment>
@@ -2880,7 +2881,7 @@
     </unit>
     <unit id="nav.security-dashboard">
       <notes>
-        <note category="location">src/app/core/navigation.ts:106</note>
+        <note category="location">src/app/core/navigation.ts:109</note>
       </notes>
       <segment>
         <source>Security dashboard</source>
@@ -2889,7 +2890,7 @@
     </unit>
     <unit id="nav.security-malware">
       <notes>
-        <note category="location">src/app/core/navigation.ts:113</note>
+        <note category="location">src/app/core/navigation.ts:116</note>
       </notes>
       <segment>
         <source>Malware</source>
@@ -2898,16 +2899,26 @@
     </unit>
     <unit id="nav.security-signatures">
       <notes>
-        <note category="location">src/app/core/navigation.ts:120</note>
+        <note category="location">src/app/core/navigation.ts:123</note>
       </notes>
       <segment>
         <source>Signatures</source>
         <target>Signaturen</target>
       </segment>
     </unit>
+    <unit id="nav.audit">
+      <notes>
+        <note category="location">src/app/core/navigation.ts:127</note>
+        <note category="location">src/app/core/navigation.ts:201</note>
+      </notes>
+      <segment>
+        <source>Audit log</source>
+        <target>Audit-Protokoll</target>
+      </segment>
+    </unit>
     <unit id="nav.user-settings.profile">
       <notes>
-        <note category="location">src/app/core/navigation.ts:136</note>
+        <note category="location">src/app/core/navigation.ts:141</note>
       </notes>
       <segment>
         <source>Profile</source>
@@ -2916,7 +2927,7 @@
     </unit>
     <unit id="nav.user-settings.tokens">
       <notes>
-        <note category="location">src/app/core/navigation.ts:137</note>
+        <note category="location">src/app/core/navigation.ts:142</note>
       </notes>
       <segment>
         <source>Personal tokens</source>
@@ -2925,7 +2936,7 @@
     </unit>
     <unit id="nav.user-settings.preferences">
       <notes>
-        <note category="location">src/app/core/navigation.ts:138</note>
+        <note category="location">src/app/core/navigation.ts:143</note>
       </notes>
       <segment>
         <source>Preferences</source>
@@ -2934,7 +2945,7 @@
     </unit>
     <unit id="nav.user-settings.sessions">
       <notes>
-        <note category="location">src/app/core/navigation.ts:139</note>
+        <note category="location">src/app/core/navigation.ts:144</note>
       </notes>
       <segment>
         <source>Sessions</source>
@@ -2943,7 +2954,7 @@
     </unit>
     <unit id="nav.user-settings.usage">
       <notes>
-        <note category="location">src/app/core/navigation.ts:140</note>
+        <note category="location">src/app/core/navigation.ts:145</note>
       </notes>
       <segment>
         <source>Usage</source>
@@ -2952,7 +2963,7 @@
     </unit>
     <unit id="nav.dashboard">
       <notes>
-        <note category="location">src/app/core/navigation.ts:152</note>
+        <note category="location">src/app/core/navigation.ts:157</note>
       </notes>
       <segment>
         <source>Dashboard</source>
@@ -2961,7 +2972,7 @@
     </unit>
     <unit id="nav.upstream">
       <notes>
-        <note category="location">src/app/core/navigation.ts:154</note>
+        <note category="location">src/app/core/navigation.ts:159</note>
       </notes>
       <segment>
         <source>Upstream registries</source>
@@ -2970,7 +2981,7 @@
     </unit>
     <unit id="nav.endpoints">
       <notes>
-        <note category="location">src/app/core/navigation.ts:155</note>
+        <note category="location">src/app/core/navigation.ts:160</note>
       </notes>
       <segment>
         <source>Endpoints</source>
@@ -2979,7 +2990,7 @@
     </unit>
     <unit id="nav.bastions">
       <notes>
-        <note category="location">src/app/core/navigation.ts:157</note>
+        <note category="location">src/app/core/navigation.ts:162</note>
       </notes>
       <segment>
         <source>Bastions</source>
@@ -2988,7 +2999,7 @@
     </unit>
     <unit id="nav.section.identity">
       <notes>
-        <note category="location">src/app/core/navigation.ts:163</note>
+        <note category="location">src/app/core/navigation.ts:168</note>
       </notes>
       <segment>
         <source>Identity</source>
@@ -2997,7 +3008,7 @@
     </unit>
     <unit id="nav.users">
       <notes>
-        <note category="location">src/app/core/navigation.ts:165</note>
+        <note category="location">src/app/core/navigation.ts:170</note>
       </notes>
       <segment>
         <source>Users</source>
@@ -3006,7 +3017,7 @@
     </unit>
     <unit id="nav.groups">
       <notes>
-        <note category="location">src/app/core/navigation.ts:166</note>
+        <note category="location">src/app/core/navigation.ts:171</note>
       </notes>
       <segment>
         <source>Groups</source>
@@ -3015,8 +3026,8 @@
     </unit>
     <unit id="nav.service-accounts">
       <notes>
-        <note category="location">src/app/core/navigation.ts:167</note>
-        <note category="location">src/app/core/navigation.ts:264</note>
+        <note category="location">src/app/core/navigation.ts:172</note>
+        <note category="location">src/app/core/navigation.ts:269</note>
       </notes>
       <segment>
         <source>Service accounts</source>
@@ -3025,7 +3036,7 @@
     </unit>
     <unit id="nav.tokens">
       <notes>
-        <note category="location">src/app/core/navigation.ts:168</note>
+        <note category="location">src/app/core/navigation.ts:173</note>
       </notes>
       <segment>
         <source>Tokens</source>
@@ -3034,8 +3045,8 @@
     </unit>
     <unit id="nav.usage">
       <notes>
-        <note category="location">src/app/core/navigation.ts:171</note>
-        <note category="location">src/app/core/navigation.ts:268</note>
+        <note category="location">src/app/core/navigation.ts:176</note>
+        <note category="location">src/app/core/navigation.ts:273</note>
       </notes>
       <segment>
         <source>Usage</source>
@@ -3044,7 +3055,7 @@
     </unit>
     <unit id="nav.limits">
       <notes>
-        <note category="location">src/app/core/navigation.ts:172</note>
+        <note category="location">src/app/core/navigation.ts:177</note>
       </notes>
       <segment>
         <source>Download limits</source>
@@ -3053,8 +3064,8 @@
     </unit>
     <unit id="nav.ci">
       <notes>
-        <note category="location">src/app/core/navigation.ts:175</note>
-        <note category="location">src/app/core/navigation.ts:271</note>
+        <note category="location">src/app/core/navigation.ts:180</note>
+        <note category="location">src/app/core/navigation.ts:276</note>
       </notes>
       <segment>
         <source>CI identity</source>
@@ -3063,7 +3074,7 @@
     </unit>
     <unit id="nav.section.access">
       <notes>
-        <note category="location">src/app/core/navigation.ts:183</note>
+        <note category="location">src/app/core/navigation.ts:188</note>
       </notes>
       <segment>
         <source>Access</source>
@@ -3072,8 +3083,8 @@
     </unit>
     <unit id="nav.permissions">
       <notes>
-        <note category="location">src/app/core/navigation.ts:185</note>
-        <note category="location">src/app/core/navigation.ts:261</note>
+        <note category="location">src/app/core/navigation.ts:190</note>
+        <note category="location">src/app/core/navigation.ts:266</note>
       </notes>
       <segment>
         <source>Permission policies</source>
@@ -3082,7 +3093,7 @@
     </unit>
     <unit id="nav.roles">
       <notes>
-        <note category="location">src/app/core/navigation.ts:186</note>
+        <note category="location">src/app/core/navigation.ts:191</note>
       </notes>
       <segment>
         <source>System roles</source>
@@ -3091,7 +3102,7 @@
     </unit>
     <unit id="nav.section.system">
       <notes>
-        <note category="location">src/app/core/navigation.ts:193</note>
+        <note category="location">src/app/core/navigation.ts:198</note>
       </notes>
       <segment>
         <source>System</source>
@@ -3100,25 +3111,16 @@
     </unit>
     <unit id="nav.system">
       <notes>
-        <note category="location">src/app/core/navigation.ts:195</note>
+        <note category="location">src/app/core/navigation.ts:200</note>
       </notes>
       <segment>
         <source>System status</source>
         <target>Systemstatus</target>
       </segment>
     </unit>
-    <unit id="nav.audit">
-      <notes>
-        <note category="location">src/app/core/navigation.ts:196</note>
-      </notes>
-      <segment>
-        <source>Audit log</source>
-        <target>Audit-Protokoll</target>
-      </segment>
-    </unit>
     <unit id="nav.advisory-sources">
       <notes>
-        <note category="location">src/app/core/navigation.ts:198</note>
+        <note category="location">src/app/core/navigation.ts:203</note>
       </notes>
       <segment>
         <source>Advisory sources</source>
@@ -3127,7 +3129,7 @@
     </unit>
     <unit id="nav.section.settings">
       <notes>
-        <note category="location">src/app/core/navigation.ts:207</note>
+        <note category="location">src/app/core/navigation.ts:212</note>
       </notes>
       <segment>
         <source>Settings</source>
@@ -3136,7 +3138,7 @@
     </unit>
     <unit id="nav.settings.general">
       <notes>
-        <note category="location">src/app/core/navigation.ts:209</note>
+        <note category="location">src/app/core/navigation.ts:214</note>
       </notes>
       <segment>
         <source>General</source>
@@ -3145,7 +3147,7 @@
     </unit>
     <unit id="nav.settings.auth">
       <notes>
-        <note category="location">src/app/core/navigation.ts:210</note>
+        <note category="location">src/app/core/navigation.ts:215</note>
       </notes>
       <segment>
         <source>Authentication</source>
@@ -3154,7 +3156,7 @@
     </unit>
     <unit id="nav.settings.malware">
       <notes>
-        <note category="location">src/app/core/navigation.ts:216</note>
+        <note category="location">src/app/core/navigation.ts:221</note>
       </notes>
       <segment>
         <source>Malware scanning</source>
@@ -3163,7 +3165,7 @@
     </unit>
     <unit id="nav.settings.vulnerabilities">
       <notes>
-        <note category="location">src/app/core/navigation.ts:226</note>
+        <note category="location">src/app/core/navigation.ts:231</note>
       </notes>
       <segment>
         <source>Vulnerability scanning</source>
@@ -3172,7 +3174,7 @@
     </unit>
     <unit id="nav.settings.signatures">
       <notes>
-        <note category="location">src/app/core/navigation.ts:230</note>
+        <note category="location">src/app/core/navigation.ts:235</note>
       </notes>
       <segment>
         <source>Signatures</source>
@@ -3181,7 +3183,7 @@
     </unit>
     <unit id="nav.settings.storage">
       <notes>
-        <note category="location">src/app/core/navigation.ts:233</note>
+        <note category="location">src/app/core/navigation.ts:238</note>
       </notes>
       <segment>
         <source>Storage</source>
@@ -3190,7 +3192,7 @@
     </unit>
     <unit id="nav.project.members">
       <notes>
-        <note category="location">src/app/core/navigation.ts:259</note>
+        <note category="location">src/app/core/navigation.ts:264</note>
       </notes>
       <segment>
         <source>Members</source>
@@ -3199,7 +3201,7 @@
     </unit>
     <unit id="nav.packages">
       <notes>
-        <note category="location">src/app/core/navigation.ts:277</note>
+        <note category="location">src/app/core/navigation.ts:282</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:30</note>
       </notes>
       <segment>
@@ -3209,7 +3211,7 @@
     </unit>
     <unit id="nav.vulnerabilities">
       <notes>
-        <note category="location">src/app/core/navigation.ts:283</note>
+        <note category="location">src/app/core/navigation.ts:288</note>
       </notes>
       <segment>
         <source>Vulnerabilities</source>
@@ -3218,7 +3220,7 @@
     </unit>
     <unit id="nav.section.project-access">
       <notes>
-        <note category="location">src/app/core/navigation.ts:292</note>
+        <note category="location">src/app/core/navigation.ts:297</note>
       </notes>
       <segment>
         <source>Access</source>
@@ -3227,7 +3229,7 @@
     </unit>
     <unit id="nav.project.settings">
       <notes>
-        <note category="location">src/app/core/navigation.ts:298</note>
+        <note category="location">src/app/core/navigation.ts:303</note>
       </notes>
       <segment>
         <source>Settings</source>
@@ -3428,8 +3430,8 @@
         <note category="location">src/app/features/audit/audit-group.ts:43</note>
       </notes>
       <segment>
-        <source>and <ph id="0" equiv="count" disp="g.units - 1"/> more</source>
-        <target>und <ph id="0" equiv="count" disp="g.units - 1"/> weitere</target>
+        <source>and <ph id="0" equiv="count" disp="g.units - 1"/> more</source>
+        <target>und <ph id="0" equiv="count" disp="g.units - 1"/> weitere</target>
       </segment>
     </unit>
     <unit id="audit.group.versions">
@@ -4662,7 +4664,7 @@
       </notes>
       <segment>
         <source>Package version published</source>
-        <target>Paketversion veröffentlicht</target>
+        <target>Version veröffentlicht</target>
       </segment>
     </unit>
     <unit id="audit.action.proxy.egress_denied">
@@ -5837,7 +5839,7 @@
     </unit>
     <unit id="audit.refresh">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:2,3</note>
+        <note category="location">src/app/features/audit/audit-log.html:16,17</note>
       </notes>
       <segment>
         <source>Refresh</source>
@@ -5846,7 +5848,7 @@
     </unit>
     <unit id="audit.utc">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:14,16</note>
+        <note category="location">src/app/features/audit/audit-log.html:30,32</note>
       </notes>
       <segment>
         <source>Show times in UTC</source>
@@ -5855,7 +5857,7 @@
     </unit>
     <unit id="audit.export.csv">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:18,19</note>
+        <note category="location">src/app/features/audit/audit-log.html:34,35</note>
       </notes>
       <segment>
         <source>Export CSV</source>
@@ -5864,74 +5866,43 @@
     </unit>
     <unit id="audit.export.jsonl">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:19,22</note>
+        <note category="location">src/app/features/audit/audit-log.html:35,38</note>
       </notes>
       <segment>
         <source>Export JSON Lines</source>
         <target>Als JSON Lines exportieren</target>
       </segment>
     </unit>
-    <unit id="audit.filter.range">
+    <unit id="audit.strip.timeout">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:35,36</note>
-        <note category="location">src/app/features/audit/audit-log.ts:219</note>
+        <note category="location">src/app/features/audit/audit-log.html:49,50</note>
       </notes>
       <segment>
-        <source>Time range</source>
-        <target>Zeitraum</target>
+        <source>There are too many events in this time range to count them in time. Search for a person, a token or an address, or choose a shorter time range.</source>
+        <target>In diesem Zeitraum gibt es zu viele Ereignisse, um sie rechtzeitig zu zählen. Suchen Sie nach einer Person, einem Token oder einer Adresse, oder wählen Sie einen kürzeren Zeitraum.</target>
       </segment>
     </unit>
-    <unit id="audit.range.1h">
+    <unit id="audit.strip.failed">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:37,38</note>
-        <note category="location">src/app/features/audit/audit-log.ts:424</note>
+        <note category="location">src/app/features/audit/audit-log.html:51,53</note>
       </notes>
       <segment>
-        <source>Last hour</source>
-        <target>Letzte Stunde</target>
+        <source>The counts could not be read. They are read again with the list.</source>
+        <target>Die Zählung konnte nicht gelesen werden. Sie wird mit der Liste erneut gelesen.</target>
       </segment>
     </unit>
-    <unit id="audit.range.24h">
+    <unit id="audit.strip.loading">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:38,39</note>
+        <note category="location">src/app/features/audit/audit-log.html:53,55</note>
       </notes>
       <segment>
-        <source>Last 24 hours</source>
-        <target>Letzte 24 Stunden</target>
-      </segment>
-    </unit>
-    <unit id="audit.range.7d">
-      <notes>
-        <note category="location">src/app/features/audit/audit-log.html:39,40</note>
-        <note category="location">src/app/features/audit/audit-log.ts:426</note>
-      </notes>
-      <segment>
-        <source>Last 7 days</source>
-        <target>Letzte 7 Tage</target>
-      </segment>
-    </unit>
-    <unit id="audit.range.30d">
-      <notes>
-        <note category="location">src/app/features/audit/audit-log.html:40,41</note>
-        <note category="location">src/app/features/audit/audit-log.ts:428</note>
-      </notes>
-      <segment>
-        <source>Last 30 days</source>
-        <target>Letzte 30 Tage</target>
-      </segment>
-    </unit>
-    <unit id="audit.range.custom">
-      <notes>
-        <note category="location">src/app/features/audit/audit-log.html:41,44</note>
-      </notes>
-      <segment>
-        <source>Custom</source>
-        <target>Benutzerdefiniert</target>
+        <source>Counting the events.</source>
+        <target>Die Ereignisse werden gezählt.</target>
       </segment>
     </unit>
     <unit id="audit.filter.from">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:46,47</note>
+        <note category="location">src/app/features/audit/audit-log.html:68,69</note>
       </notes>
       <segment>
         <source>From (your time zone)</source>
@@ -5940,25 +5911,16 @@
     </unit>
     <unit id="audit.filter.to">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:50,51</note>
+        <note category="location">src/app/features/audit/audit-log.html:72,73</note>
       </notes>
       <segment>
         <source>To (your time zone)</source>
         <target>Bis (Ihre Zeitzone)</target>
       </segment>
     </unit>
-    <unit id="audit.filter.actor">
-      <notes>
-        <note category="location">src/app/features/audit/audit-log.html:57,58</note>
-      </notes>
-      <segment>
-        <source>Actor</source>
-        <target>Akteur</target>
-      </segment>
-    </unit>
     <unit id="audit.filter.action">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:64,66</note>
+        <note category="location">src/app/features/audit/audit-log.html:76,78</note>
       </notes>
       <segment>
         <source>Action</source>
@@ -5967,9 +5929,9 @@
     </unit>
     <unit id="audit.filter.category">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:81,82</note>
-        <note category="location">src/app/features/audit/audit-log.html:372,373</note>
-        <note category="location">src/app/features/audit/audit-log.ts:225</note>
+        <note category="location">src/app/features/audit/audit-log.html:93,94</note>
+        <note category="location">src/app/features/audit/audit-log.html:391,392</note>
+        <note category="location">src/app/features/audit/audit-log.ts:256</note>
       </notes>
       <segment>
         <source>Category</source>
@@ -5978,8 +5940,8 @@
     </unit>
     <unit id="repo.filter.any">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:83,84</note>
-        <note category="location">src/app/features/audit/audit-log.html:119,120</note>
+        <note category="location">src/app/features/audit/audit-log.html:95,96</note>
+        <note category="location">src/app/features/audit/audit-log.html:131,132</note>
         <note category="location">src/app/features/repositories/repository-list.html:44,45</note>
         <note category="location">src/app/features/repositories/repository-list.html:58,59</note>
         <note category="location">src/app/features/repositories/repository-list.html:71,72</note>
@@ -5991,9 +5953,9 @@
     </unit>
     <unit id="audit.filter.repository">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:90,91</note>
-        <note category="location">src/app/features/audit/audit-log.html:400,401</note>
-        <note category="location">src/app/features/audit/audit-log.ts:227</note>
+        <note category="location">src/app/features/audit/audit-log.html:102,103</note>
+        <note category="location">src/app/features/audit/audit-log.html:419,420</note>
+        <note category="location">src/app/features/audit/audit-log.ts:258</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -6002,8 +5964,8 @@
     </unit>
     <unit id="audit.filter.resource-type">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:96,98</note>
-        <note category="location">src/app/features/audit/audit-log.ts:229</note>
+        <note category="location">src/app/features/audit/audit-log.html:108,110</note>
+        <note category="location">src/app/features/audit/audit-log.ts:260</note>
       </notes>
       <segment>
         <source>Resource kind</source>
@@ -6012,8 +5974,8 @@
     </unit>
     <unit id="audit.filter.resource-id">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:113,114</note>
-        <note category="location">src/app/features/audit/audit-log.ts:231</note>
+        <note category="location">src/app/features/audit/audit-log.html:125,126</note>
+        <note category="location">src/app/features/audit/audit-log.ts:262</note>
       </notes>
       <segment>
         <source>Resource ID</source>
@@ -6022,7 +5984,7 @@
     </unit>
     <unit id="audit.filter.outcome">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:117,118</note>
+        <note category="location">src/app/features/audit/audit-log.html:129,130</note>
       </notes>
       <segment>
         <source>Outcome</source>
@@ -6031,25 +5993,16 @@
     </unit>
     <unit id="audit.loading">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:134,135</note>
+        <note category="location">src/app/features/audit/audit-log.html:146,147</note>
       </notes>
       <segment>
         <source>Loading the events.</source>
         <target>Die Ereignisse werden geladen.</target>
       </segment>
     </unit>
-    <unit id="audit.download.took">
-      <notes>
-        <note category="location">src/app/features/audit/audit-log.html:152,153</note>
-      </notes>
-      <segment>
-        <source>for <ph id="0" equiv="INTERPOLATION" disp="{{ t }}"/></source>
-        <target><ph id="0" equiv="INTERPOLATION" disp="{{ t }}"/> lang</target>
-      </segment>
-    </unit>
     <unit id="audit.download.items-more">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:220,221</note>
+        <note category="location">src/app/features/audit/audit-log.html:208,209</note>
       </notes>
       <segment>
         <source>more than <ph id="0" equiv="INTERPOLATION" disp="{{ gr.group.items }}"/> items</source>
@@ -6058,16 +6011,34 @@
     </unit>
     <unit id="audit.download.items">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:222,223</note>
+        <note category="location">src/app/features/audit/audit-log.html:210,211</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 item} other {<ph id="0" equiv="INTERPOLATION"/> items}}</source>
         <target>{VAR_PLURAL, plural, =1 {1 Eintrag} other {<ph id="0" equiv="INTERPOLATION"/> Einträge}}</target>
       </segment>
     </unit>
+    <unit id="audit.download.took">
+      <notes>
+        <note category="location">src/app/features/audit/audit-log.html:227,228</note>
+      </notes>
+      <segment>
+        <source>for <ph id="0" equiv="INTERPOLATION" disp="{{ t }}"/></source>
+        <target><ph id="0" equiv="INTERPOLATION" disp="{{ t }}"/> lang</target>
+      </segment>
+    </unit>
+    <unit id="audit.details">
+      <notes>
+        <note category="location">src/app/features/audit/audit-log.html:283,285</note>
+      </notes>
+      <segment>
+        <source>Details</source>
+        <target>Details</target>
+      </segment>
+    </unit>
     <unit id="audit.download.items-loading">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:283,284</note>
+        <note category="location">src/app/features/audit/audit-log.html:302,303</note>
       </notes>
       <segment>
         <source>Loading the items.</source>
@@ -6076,7 +6047,7 @@
     </unit>
     <unit id="audit.group.all-more">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:326,327</note>
+        <note category="location">src/app/features/audit/audit-log.html:345,346</note>
       </notes>
       <segment>
         <source>All items of the row</source>
@@ -6085,7 +6056,7 @@
     </unit>
     <unit id="audit.download.all">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:328</note>
+        <note category="location">src/app/features/audit/audit-log.html:347</note>
       </notes>
       <segment>
         <source>All <ph id="0" equiv="INTERPOLATION" disp="{{ gr.group.items }}"/> items</source>
@@ -6094,7 +6065,7 @@
     </unit>
     <unit id="audit.detail.heading">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:346,347</note>
+        <note category="location">src/app/features/audit/audit-log.html:365,366</note>
       </notes>
       <segment>
         <source>Event</source>
@@ -6103,7 +6074,7 @@
     </unit>
     <unit id="audit.detail.close">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:348,350</note>
+        <note category="location">src/app/features/audit/audit-log.html:367,369</note>
       </notes>
       <segment>
         <source> Close </source>
@@ -6112,9 +6083,9 @@
     </unit>
     <unit id="audit.col.time">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:355,357</note>
-        <note category="location">src/app/features/audit/audit-log.ts:157</note>
-        <note category="location">src/app/features/audit/audit-log.ts:332</note>
+        <note category="location">src/app/features/audit/audit-log.html:374,376</note>
+        <note category="location">src/app/features/audit/audit-log.ts:185</note>
+        <note category="location">src/app/features/audit/audit-log.ts:385</note>
       </notes>
       <segment>
         <source>Time</source>
@@ -6123,9 +6094,9 @@
     </unit>
     <unit id="audit.col.action">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:361,362</note>
-        <note category="location">src/app/features/audit/audit-log.ts:162</note>
-        <note category="location">src/app/features/audit/audit-log.ts:223</note>
+        <note category="location">src/app/features/audit/audit-log.html:380,381</note>
+        <note category="location">src/app/features/audit/audit-log.ts:190</note>
+        <note category="location">src/app/features/audit/audit-log.ts:254</note>
       </notes>
       <segment>
         <source>Action</source>
@@ -6134,9 +6105,9 @@
     </unit>
     <unit id="audit.col.outcome">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:374,376</note>
-        <note category="location">src/app/features/audit/audit-log.ts:166</note>
-        <note category="location">src/app/features/audit/audit-log.ts:233</note>
+        <note category="location">src/app/features/audit/audit-log.html:393,395</note>
+        <note category="location">src/app/features/audit/audit-log.ts:193</note>
+        <note category="location">src/app/features/audit/audit-log.ts:264</note>
       </notes>
       <segment>
         <source>Outcome</source>
@@ -6145,9 +6116,9 @@
     </unit>
     <unit id="audit.col.actor">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:382,384</note>
-        <note category="location">src/app/features/audit/audit-log.ts:160</note>
-        <note category="location">src/app/features/audit/audit-log.ts:221</note>
+        <note category="location">src/app/features/audit/audit-log.html:401,403</note>
+        <note category="location">src/app/features/audit/audit-log.ts:188</note>
+        <note category="location">src/app/features/audit/audit-search.ts:477</note>
       </notes>
       <segment>
         <source>Actor</source>
@@ -6156,7 +6127,7 @@
     </unit>
     <unit id="audit.detail.token">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:396,397</note>
+        <note category="location">src/app/features/audit/audit-log.html:415,416</note>
       </notes>
       <segment>
         <source>Token</source>
@@ -6165,7 +6136,7 @@
     </unit>
     <unit id="audit.detail.resource">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:410,412</note>
+        <note category="location">src/app/features/audit/audit-log.html:429,431</note>
       </notes>
       <segment>
         <source>Resource</source>
@@ -6174,7 +6145,7 @@
     </unit>
     <unit id="audit.col.source">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:418,419</note>
+        <note category="location">src/app/features/audit/audit-log.html:437,438</note>
       </notes>
       <segment>
         <source>Source address</source>
@@ -6183,7 +6154,7 @@
     </unit>
     <unit id="audit.detail.endpoint">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:423,425</note>
+        <note category="location">src/app/features/audit/audit-log.html:442,444</note>
       </notes>
       <segment>
         <source>Endpoint</source>
@@ -6192,7 +6163,7 @@
     </unit>
     <unit id="audit.detail.replica">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:429,430</note>
+        <note category="location">src/app/features/audit/audit-log.html:448,449</note>
       </notes>
       <segment>
         <source>Replica</source>
@@ -6201,7 +6172,7 @@
     </unit>
     <unit id="audit.detail.event-id">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:432,434</note>
+        <note category="location">src/app/features/audit/audit-log.html:451,453</note>
       </notes>
       <segment>
         <source>Event ID</source>
@@ -6210,7 +6181,7 @@
     </unit>
     <unit id="audit.detail.trace">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:438,440</note>
+        <note category="location">src/app/features/audit/audit-log.html:457,459</note>
       </notes>
       <segment>
         <source>Trace ID</source>
@@ -6219,7 +6190,7 @@
     </unit>
     <unit id="audit.detail.details">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:445,446</note>
+        <note category="location">src/app/features/audit/audit-log.html:464,465</note>
       </notes>
       <segment>
         <source>Details</source>
@@ -6228,7 +6199,7 @@
     </unit>
     <unit id="audit.detail.loading">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:448,450</note>
+        <note category="location">src/app/features/audit/audit-log.html:467,469</note>
       </notes>
       <segment>
         <source>Loading the event.</source>
@@ -6237,7 +6208,7 @@
     </unit>
     <unit id="audit.caption">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:144</note>
+        <note category="location">src/app/features/audit/audit-log.ts:167</note>
       </notes>
       <segment>
         <source>Audit events, newest first</source>
@@ -6246,7 +6217,7 @@
     </unit>
     <unit id="audit.group.caption">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:145</note>
+        <note category="location">src/app/features/audit/audit-log.ts:168</note>
       </notes>
       <segment>
         <source>The events of one row, in the order they were written</source>
@@ -6255,52 +6226,70 @@
     </unit>
     <unit id="audit.empty-none">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:147</note>
+        <note category="location">src/app/features/audit/audit-log.ts:170</note>
       </notes>
       <segment>
-        <source>There is no event in the last 24 hours.</source>
-        <target>Es gibt kein Ereignis in den letzten 24 Stunden.</target>
+        <source>There is no event in this time range.</source>
+        <target>In diesem Zeitraum gibt es kein Ereignis.</target>
       </segment>
     </unit>
     <unit id="audit.empty">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:148</note>
+        <note category="location">src/app/features/audit/audit-log.ts:171</note>
       </notes>
       <segment>
         <source>No event matches.</source>
         <target>Kein Ereignis passt.</target>
       </segment>
     </unit>
-    <unit id="audit.help.time">
-      <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:158</note>
-      </notes>
-      <segment>
-        <source>Events are listed newest first. Narrow the time range in the filters to reach older ones.</source>
-        <target>Die Ereignisse sind nach Zeit absteigend sortiert, das neueste steht oben. Ältere erreichen Sie über den Zeitraum in den Filtern.</target>
-      </segment>
-    </unit>
     <unit id="audit.col.target">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:163</note>
+        <note category="location">src/app/features/audit/audit-log.ts:180</note>
       </notes>
       <segment>
         <source>Target</source>
         <target>Ziel</target>
       </segment>
     </unit>
+    <unit id="audit.help.target">
+      <notes>
+        <note category="location">src/app/features/audit/audit-log.ts:181</note>
+      </notes>
+      <segment>
+        <source>What the event was about. Each part with a page of its own, the project, the repository, the package, its namespace and its version, a person or a group, opens that page in a new tab, so the log stays where it is.</source>
+        <target>Worum es bei dem Ereignis ging. Jeder Teil mit einer eigenen Seite, das Projekt, das Repository, das Paket, sein Namespace und seine Version, eine Person oder eine Gruppe, öffnet diese Seite in einem neuen Tab, damit das Protokoll bleibt, wo es ist.</target>
+      </segment>
+    </unit>
+    <unit id="audit.help.time">
+      <notes>
+        <note category="location">src/app/features/audit/audit-log.ts:186</note>
+      </notes>
+      <segment>
+        <source>Events are listed newest first. Choose a longer time range above the strip to reach older ones.</source>
+        <target>Die Ereignisse sind nach Zeit absteigend sortiert, das neueste steht oben. Ältere erreichen Sie über einen längeren Zeitraum über der Leiste.</target>
+      </segment>
+    </unit>
     <unit id="audit.help.outcome">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:167</note>
+        <note category="location">src/app/features/audit/audit-log.ts:194</note>
       </notes>
       <segment>
         <source>Success: the action was carried out. Failure: it was allowed but did not work. Denied: the caller was not permitted. Warning: it was carried out, and an administrator should look at it.</source>
         <target>Erfolg: Die Aktion wurde ausgeführt. Fehler: Sie war erlaubt, ist aber fehlgeschlagen. Verweigert: Der Aufrufer war nicht berechtigt. Warnung: Sie wurde ausgeführt, und ein Administrator sollte sie sich ansehen.</target>
       </segment>
     </unit>
+    <unit id="audit.filter.range">
+      <notes>
+        <note category="location">src/app/features/audit/audit-log.ts:252</note>
+      </notes>
+      <segment>
+        <source>Time range</source>
+        <target>Zeitraum</target>
+      </segment>
+    </unit>
     <unit id="audit.filter.group">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:234</note>
+        <note category="location">src/app/features/audit/audit-log.ts:265</note>
       </notes>
       <segment>
         <source>Events of</source>
@@ -6309,7 +6298,7 @@
     </unit>
     <unit id="audit.group.open">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:319</note>
+        <note category="location">src/app/features/audit/audit-log.ts:372</note>
       </notes>
       <segment>
         <source>Show the items: <ph id="0" equiv="act" disp="this.act(r.group)"/> <ph id="1" equiv="subject" disp="s.title"/></source>
@@ -6318,7 +6307,7 @@
     </unit>
     <unit id="audit.copy-sha">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:329</note>
+        <note category="location">src/app/features/audit/audit-log.ts:382</note>
       </notes>
       <segment>
         <source>Copy the SHA-256 digest</source>
@@ -6327,7 +6316,7 @@
     </unit>
     <unit id="audit.group.items-caption">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:330</note>
+        <note category="location">src/app/features/audit/audit-log.ts:383</note>
       </notes>
       <segment>
         <source>The first items of the row, in the order they were written</source>
@@ -6336,7 +6325,7 @@
     </unit>
     <unit id="audit.download.col.item">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:333</note>
+        <note category="location">src/app/features/audit/audit-log.ts:386</note>
       </notes>
       <segment>
         <source>Item</source>
@@ -6345,7 +6334,7 @@
     </unit>
     <unit id="audit.download.col.sha256">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:334</note>
+        <note category="location">src/app/features/audit/audit-log.ts:387</note>
       </notes>
       <segment>
         <source>SHA-256</source>
@@ -6354,16 +6343,129 @@
     </unit>
     <unit id="audit.download.col.size">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:335</note>
+        <note category="location">src/app/features/audit/audit-log.ts:388</note>
       </notes>
       <segment>
         <source>Size</source>
         <target>Größe</target>
       </segment>
     </unit>
+    <unit id="storage.period.24h">
+      <notes>
+        <note category="location">src/app/features/audit/audit-log.ts:458</note>
+        <note category="location">src/app/features/settings/storage/storage-history.ts:31</note>
+      </notes>
+      <segment>
+        <source>24 h</source>
+        <target>24 Std.</target>
+      </segment>
+    </unit>
+    <unit id="storage.period.7d">
+      <notes>
+        <note category="location">src/app/features/audit/audit-log.ts:460</note>
+        <note category="location">src/app/features/settings/storage/storage-history.ts:33</note>
+      </notes>
+      <segment>
+        <source>7 d</source>
+        <target>7 Tage</target>
+      </segment>
+    </unit>
+    <unit id="storage.period.30d">
+      <notes>
+        <note category="location">src/app/features/audit/audit-log.ts:462</note>
+        <note category="location">src/app/features/settings/storage/storage-history.ts:35</note>
+      </notes>
+      <segment>
+        <source>30 d</source>
+        <target>30 Tage</target>
+      </segment>
+    </unit>
+    <unit id="storage.period.90d">
+      <notes>
+        <note category="location">src/app/features/audit/audit-log.ts:464</note>
+        <note category="location">src/app/features/settings/storage/storage-history.ts:37</note>
+      </notes>
+      <segment>
+        <source>90 d</source>
+        <target>90 Tage</target>
+      </segment>
+    </unit>
+    <unit id="storage.period.1y">
+      <notes>
+        <note category="location">src/app/features/audit/audit-log.ts:466</note>
+        <note category="location">src/app/features/settings/storage/storage-history.ts:39</note>
+      </notes>
+      <segment>
+        <source>1 year</source>
+        <target>1 Jahr</target>
+      </segment>
+    </unit>
+    <unit id="audit.horizon.24h">
+      <notes>
+        <note category="location">src/app/features/audit/audit-log.ts:472</note>
+      </notes>
+      <segment>
+        <source>Events of the last 24 hours</source>
+        <target>Ereignisse der letzten 24 Stunden</target>
+      </segment>
+    </unit>
+    <unit id="audit.horizon.7d">
+      <notes>
+        <note category="location">src/app/features/audit/audit-log.ts:474</note>
+      </notes>
+      <segment>
+        <source>Events of the last 7 days</source>
+        <target>Ereignisse der letzten 7 Tage</target>
+      </segment>
+    </unit>
+    <unit id="audit.horizon.30d">
+      <notes>
+        <note category="location">src/app/features/audit/audit-log.ts:476</note>
+      </notes>
+      <segment>
+        <source>Events of the last 30 days</source>
+        <target>Ereignisse der letzten 30 Tage</target>
+      </segment>
+    </unit>
+    <unit id="audit.horizon.90d">
+      <notes>
+        <note category="location">src/app/features/audit/audit-log.ts:478</note>
+      </notes>
+      <segment>
+        <source>Events of the last 90 days</source>
+        <target>Ereignisse der letzten 90 Tage</target>
+      </segment>
+    </unit>
+    <unit id="audit.horizon.1y">
+      <notes>
+        <note category="location">src/app/features/audit/audit-log.ts:480</note>
+      </notes>
+      <segment>
+        <source>Events of the last year</source>
+        <target>Ereignisse des letzten Jahres</target>
+      </segment>
+    </unit>
+    <unit id="audit.horizon.label">
+      <notes>
+        <note category="location">src/app/features/audit/audit-log.ts:482</note>
+      </notes>
+      <segment>
+        <source>Time range</source>
+        <target>Zeitraum</target>
+      </segment>
+    </unit>
+    <unit id="audit.details.label">
+      <notes>
+        <note category="location">src/app/features/audit/audit-log.ts:596</note>
+      </notes>
+      <segment>
+        <source>Details of the event of <ph id="0" equiv="time" disp="r.event.occurredAt"/></source>
+        <target>Details des Ereignisses von <ph id="0" equiv="time" disp="r.event.occurredAt"/></target>
+      </segment>
+    </unit>
     <unit id="audit.copy-id">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:557</note>
+        <note category="location">src/app/features/audit/audit-log.ts:721</note>
       </notes>
       <segment>
         <source>Copy the event ID</source>
@@ -6372,7 +6474,7 @@
     </unit>
     <unit id="audit.copy-trace">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:558</note>
+        <note category="location">src/app/features/audit/audit-log.ts:722</note>
       </notes>
       <segment>
         <source>Copy the trace ID</source>
@@ -6381,7 +6483,7 @@
     </unit>
     <unit id="audit.copy-details">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:564</note>
+        <note category="location">src/app/features/audit/audit-log.ts:728</note>
       </notes>
       <segment>
         <source>Copy the details</source>
@@ -6390,11 +6492,323 @@
     </unit>
     <unit id="audit.copy-resource">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:565</note>
+        <note category="location">src/app/features/audit/audit-log.ts:729</note>
       </notes>
       <segment>
         <source>Copy the resource ID</source>
         <target>Ressourcen-ID kopieren</target>
+      </segment>
+    </unit>
+    <unit id="audit.search.label">
+      <notes>
+        <note category="location">src/app/features/audit/audit-search.ts:351</note>
+      </notes>
+      <segment>
+        <source>Search the log by person, token or address</source>
+        <target>Das Protokoll nach Person, Token oder Adresse durchsuchen</target>
+      </segment>
+    </unit>
+    <unit id="audit.search.placeholder">
+      <notes>
+        <note category="location">src/app/features/audit/audit-search.ts:352</note>
+      </notes>
+      <segment>
+        <source>Person, token, IP address or network</source>
+        <target>Person, Token, IP-Adresse oder Netz</target>
+      </segment>
+    </unit>
+    <unit id="audit.search.list">
+      <notes>
+        <note category="location">src/app/features/audit/audit-search.ts:353</note>
+      </notes>
+      <segment>
+        <source>Matches</source>
+        <target>Treffer</target>
+      </segment>
+    </unit>
+    <unit id="audit.search.chips">
+      <notes>
+        <note category="location">src/app/features/audit/audit-search.ts:354</note>
+      </notes>
+      <segment>
+        <source>Searched for</source>
+        <target>Gesucht nach</target>
+      </segment>
+    </unit>
+    <unit id="audit.search.network">
+      <notes>
+        <note category="location">src/app/features/audit/audit-search.ts:373</note>
+      </notes>
+      <segment>
+        <source>Every address of this network</source>
+        <target>Jede Adresse dieses Netzes</target>
+      </segment>
+    </unit>
+    <unit id="audit.search.address">
+      <notes>
+        <note category="location">src/app/features/audit/audit-search.ts:374</note>
+      </notes>
+      <segment>
+        <source>IP address</source>
+        <target>IP-Adresse</target>
+      </segment>
+    </unit>
+    <unit id="audit.search.token-id">
+      <notes>
+        <note category="location">src/app/features/audit/audit-search.ts:382</note>
+      </notes>
+      <segment>
+        <source>Token with this ID</source>
+        <target>Token mit dieser ID</target>
+      </segment>
+    </unit>
+    <unit id="audit.search.actor-id">
+      <notes>
+        <note category="location">src/app/features/audit/audit-search.ts:383</note>
+      </notes>
+      <segment>
+        <source>Actor with this ID</source>
+        <target>Akteur mit dieser ID</target>
+      </segment>
+    </unit>
+    <unit id="audit.search.actor-name">
+      <notes>
+        <note category="location">src/app/features/audit/audit-search.ts:399</note>
+      </notes>
+      <segment>
+        <source>Actor with exactly this name</source>
+        <target>Akteur mit genau diesem Namen</target>
+      </segment>
+    </unit>
+    <unit id="principal-field.failed">
+      <notes>
+        <note category="location">src/app/features/audit/audit-search.ts:415</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:529</note>
+      </notes>
+      <segment>
+        <source>The search failed. Change the text to try again.</source>
+        <target>Die Suche ist fehlgeschlagen. Ändern Sie den Text, um es erneut zu versuchen.</target>
+      </segment>
+    </unit>
+    <unit id="principal-field.searching">
+      <notes>
+        <note category="location">src/app/features/audit/audit-search.ts:416</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:530</note>
+      </notes>
+      <segment>
+        <source>Searching…</source>
+        <target>Suche läuft …</target>
+      </segment>
+    </unit>
+    <unit id="principal-field.one-match">
+      <notes>
+        <note category="location">src/app/features/audit/audit-search.ts:423</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:549</note>
+      </notes>
+      <segment>
+        <source>1 match.</source>
+        <target>1 Treffer.</target>
+      </segment>
+    </unit>
+    <unit id="principal-field.matches">
+      <notes>
+        <note category="location">src/app/features/audit/audit-search.ts:423</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:549</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="n"/> matches.</source>
+        <target><ph id="0" equiv="count" disp="n"/> Treffer.</target>
+      </segment>
+    </unit>
+    <unit id="audit.search.kind.token">
+      <notes>
+        <note category="location">src/app/features/audit/audit-search.ts:473</note>
+      </notes>
+      <segment>
+        <source>Token</source>
+        <target>Token</target>
+      </segment>
+    </unit>
+    <unit id="audit.search.kind.address">
+      <notes>
+        <note category="location">src/app/features/audit/audit-search.ts:475</note>
+      </notes>
+      <segment>
+        <source>Address</source>
+        <target>Adresse</target>
+      </segment>
+    </unit>
+    <unit id="audit.search.remove">
+      <notes>
+        <note category="location">src/app/features/audit/audit-search.ts:481</note>
+      </notes>
+      <segment>
+        <source>Remove <ph id="0" equiv="kind" disp="this.kindWord(c.kind)"/> <ph id="1" equiv="value" disp="c.label"/></source>
+        <target><ph id="0" equiv="kind" disp="this.kindWord(c.kind)"/> <ph id="1" equiv="value" disp="c.label"/> entfernen</target>
+      </segment>
+    </unit>
+    <unit id="principal-field.kind-project-account">
+      <notes>
+        <note category="location">src/app/features/audit/audit-search.ts:586</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:640</note>
+      </notes>
+      <segment>
+        <source>Service account of <ph id="0" equiv="project" disp="c.project"/></source>
+        <target>Servicekonto von <ph id="0" equiv="project" disp="c.project"/></target>
+      </segment>
+    </unit>
+    <unit id="principal-field.kind-account">
+      <notes>
+        <note category="location">src/app/features/audit/audit-search.ts:587</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:641</note>
+      </notes>
+      <segment>
+        <source>Service account</source>
+        <target>Servicekonto</target>
+      </segment>
+    </unit>
+    <unit id="audit.search.token-expired">
+      <notes>
+        <note category="location">src/app/features/audit/audit-search.ts:610</note>
+      </notes>
+      <segment>
+        <source>expired</source>
+        <target>abgelaufen</target>
+      </segment>
+    </unit>
+    <unit id="audit.search.token-revoked">
+      <notes>
+        <note category="location">src/app/features/audit/audit-search.ts:612</note>
+      </notes>
+      <segment>
+        <source>revoked</source>
+        <target>widerrufen</target>
+      </segment>
+    </unit>
+    <unit id="audit.search.token-active">
+      <notes>
+        <note category="location">src/app/features/audit/audit-search.ts:614</note>
+      </notes>
+      <segment>
+        <source>active</source>
+        <target>aktiv</target>
+      </segment>
+    </unit>
+    <unit id="audit.strip.cell.minute">
+      <notes>
+        <note category="location">src/app/features/audit/audit-strip.ts:10</note>
+      </notes>
+      <segment>
+        <source>minute</source>
+        <target>Minute</target>
+      </segment>
+    </unit>
+    <unit id="audit.strip.cell.hour">
+      <notes>
+        <note category="location">src/app/features/audit/audit-strip.ts:12</note>
+      </notes>
+      <segment>
+        <source>hour</source>
+        <target>Stunde</target>
+      </segment>
+    </unit>
+    <unit id="audit.strip.cell.day">
+      <notes>
+        <note category="location">src/app/features/audit/audit-strip.ts:14</note>
+      </notes>
+      <segment>
+        <source>day</source>
+        <target>Tag</target>
+      </segment>
+    </unit>
+    <unit id="audit.strip.cell.week">
+      <notes>
+        <note category="location">src/app/features/audit/audit-strip.ts:16</note>
+      </notes>
+      <segment>
+        <source>week</source>
+        <target>Woche</target>
+      </segment>
+    </unit>
+    <unit id="audit.strip.cell.days">
+      <notes>
+        <note category="location">src/app/features/audit/audit-strip.ts:21</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="days"/> days</source>
+        <target><ph id="0" equiv="count" disp="seconds / 86_400"/> Tage</target>
+      </segment>
+    </unit>
+    <unit id="audit.strip.cell.hours">
+      <notes>
+        <note category="location">src/app/features/audit/audit-strip.ts:22</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="hours"/> hours</source>
+        <target><ph id="0" equiv="count" disp="seconds / 3_600"/> Stunden</target>
+      </segment>
+    </unit>
+    <unit id="audit.strip.cell.minutes">
+      <notes>
+        <note category="location">src/app/features/audit/audit-strip.ts:23</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="seconds / 60"/> minutes</source>
+        <target><ph id="0" equiv="count" disp="seconds / 60"/> Minuten</target>
+      </segment>
+    </unit>
+    <unit id="audit.strip.one-event">
+      <notes>
+        <note category="location">src/app/features/audit/audit-strip.ts:33</note>
+      </notes>
+      <segment>
+        <source>1 event</source>
+        <target>1 Ereignis</target>
+      </segment>
+    </unit>
+    <unit id="audit.strip.events">
+      <notes>
+        <note category="location">src/app/features/audit/audit-strip.ts:33</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="countOf(n)"/> events</source>
+        <target><ph id="0" equiv="count" disp="countOf(n)"/> Ereignisse</target>
+      </segment>
+    </unit>
+    <unit id="audit.strip.legend">
+      <notes>
+        <note category="location">src/app/features/audit/audit-strip.ts:149</note>
+      </notes>
+      <segment>
+        <source>Events per cell by shade</source>
+        <target>Ereignisse je Zelle nach Farbton</target>
+      </segment>
+    </unit>
+    <unit id="audit.strip.title">
+      <notes>
+        <note category="location">src/app/features/audit/audit-strip.ts:154</note>
+      </notes>
+      <segment>
+        <source>Events per <ph id="0" equiv="cell" disp="cellWord(t.cellSeconds)"/></source>
+        <target>Ereignisse je <ph id="0" equiv="cell" disp="cellWord(t.cellSeconds)"/></target>
+      </segment>
+    </unit>
+    <unit id="audit.strip.none">
+      <notes>
+        <note category="location">src/app/features/audit/audit-strip.ts:168</note>
+      </notes>
+      <segment>
+        <source>No event in this time range.</source>
+        <target>Kein Ereignis in diesem Zeitraum.</target>
+      </segment>
+    </unit>
+    <unit id="audit.strip.summary">
+      <notes>
+        <note category="location">src/app/features/audit/audit-strip.ts:170</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="events" disp="eventsWord(total)"/> in this time range, the most <ph id="1" equiv="busiest" disp="cellText(busiest.start, t.cellSeconds, busiest.events, this.zone())"/>.</source>
+        <target><ph id="0" equiv="events" disp="eventsWord(total)"/> in diesem Zeitraum, am meisten <ph id="1" equiv="busiest" disp="cellText(busiest.start, t.cellSeconds, busiest.events, this.zone())"/>.</target>
       </segment>
     </unit>
     <unit id="bastion.state.connected">
@@ -47035,51 +47449,6 @@
         <target>Wann</target>
       </segment>
     </unit>
-    <unit id="storage.period.24h">
-      <notes>
-        <note category="location">src/app/features/settings/storage/storage-history.ts:31</note>
-      </notes>
-      <segment>
-        <source>24 h</source>
-        <target>24 Std.</target>
-      </segment>
-    </unit>
-    <unit id="storage.period.7d">
-      <notes>
-        <note category="location">src/app/features/settings/storage/storage-history.ts:33</note>
-      </notes>
-      <segment>
-        <source>7 d</source>
-        <target>7 Tage</target>
-      </segment>
-    </unit>
-    <unit id="storage.period.30d">
-      <notes>
-        <note category="location">src/app/features/settings/storage/storage-history.ts:35</note>
-      </notes>
-      <segment>
-        <source>30 d</source>
-        <target>30 Tage</target>
-      </segment>
-    </unit>
-    <unit id="storage.period.90d">
-      <notes>
-        <note category="location">src/app/features/settings/storage/storage-history.ts:37</note>
-      </notes>
-      <segment>
-        <source>90 d</source>
-        <target>90 Tage</target>
-      </segment>
-    </unit>
-    <unit id="storage.period.1y">
-      <notes>
-        <note category="location">src/app/features/settings/storage/storage-history.ts:39</note>
-      </notes>
-      <segment>
-        <source>1 year</source>
-        <target>1 Jahr</target>
-      </segment>
-    </unit>
     <unit id="storage.period.24h.long">
       <notes>
         <note category="location">src/app/features/settings/storage/storage-history.ts:46</note>
@@ -58949,7 +59318,7 @@
     </unit>
     <unit id="route.security.malware.title">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/security.routes.ts:21</note>
+        <note category="location">src/app/features/vulnerabilities/security.routes.ts:25</note>
       </notes>
       <segment>
         <source>Malware</source>
@@ -58958,7 +59327,7 @@
     </unit>
     <unit id="route.security.signatures.title">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/security.routes.ts:27</note>
+        <note category="location">src/app/features/vulnerabilities/security.routes.ts:32</note>
       </notes>
       <segment>
         <source>Signatures</source>
@@ -58967,8 +59336,8 @@
     </unit>
     <unit id="route.security.title">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/security.routes.ts:33</note>
-        <note category="location">src/app/features/vulnerabilities/security.routes.ts:38</note>
+        <note category="location">src/app/features/vulnerabilities/security.routes.ts:46</note>
+        <note category="location">src/app/features/vulnerabilities/security.routes.ts:51</note>
       </notes>
       <segment>
         <source>Security dashboard</source>
@@ -65496,7 +65865,7 @@
     </unit>
     <unit id="list-head.chips">
       <notes>
-        <note category="location">src/app/shared/ui/list-head.ts:127</note>
+        <note category="location">src/app/shared/ui/list-head.ts:130</note>
       </notes>
       <segment>
         <source>Filters that are set</source>
@@ -65505,7 +65874,7 @@
     </unit>
     <unit id="list-head.remove">
       <notes>
-        <note category="location">src/app/shared/ui/list-head.ts:184</note>
+        <note category="location">src/app/shared/ui/list-head.ts:187</note>
       </notes>
       <segment>
         <source>Remove the filter <ph id="0" equiv="filter" disp="c.label"/>: <ph id="1" equiv="value" disp="c.value"/></source>
@@ -65514,7 +65883,7 @@
     </unit>
     <unit id="list-head.more">
       <notes>
-        <note category="location">src/app/shared/ui/list-head.ts:188</note>
+        <note category="location">src/app/shared/ui/list-head.ts:191</note>
       </notes>
       <segment>
         <source>+<ph id="0" equiv="count" disp="this.hidden()"/> more</source>
@@ -65523,7 +65892,7 @@
     </unit>
     <unit id="list-head.more-label">
       <notes>
-        <note category="location">src/app/shared/ui/list-head.ts:192</note>
+        <note category="location">src/app/shared/ui/list-head.ts:195</note>
       </notes>
       <segment>
         <source>Show all <ph id="0" equiv="count" disp="this.chips().length"/> filters</source>
@@ -65537,24 +65906,6 @@
       <segment>
         <source>None</source>
         <target>Keine Angabe</target>
-      </segment>
-    </unit>
-    <unit id="principal-field.failed">
-      <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:529</note>
-      </notes>
-      <segment>
-        <source>The search failed. Change the text to try again.</source>
-        <target>Die Suche ist fehlgeschlagen. Ändern Sie den Text, um es erneut zu versuchen.</target>
-      </segment>
-    </unit>
-    <unit id="principal-field.searching">
-      <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:530</note>
-      </notes>
-      <segment>
-        <source>Searching…</source>
-        <target>Suche läuft …</target>
       </segment>
     </unit>
     <unit id="principal-field.none-user">
@@ -65582,24 +65933,6 @@
       <segment>
         <source>More match. Type more of the name.</source>
         <target>Es gibt weitere Treffer. Geben Sie mehr vom Namen ein.</target>
-      </segment>
-    </unit>
-    <unit id="principal-field.one-match">
-      <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:549</note>
-      </notes>
-      <segment>
-        <source>1 match.</source>
-        <target>1 Treffer.</target>
-      </segment>
-    </unit>
-    <unit id="principal-field.matches">
-      <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:549</note>
-      </notes>
-      <segment>
-        <source><ph id="0" equiv="count" disp="n"/> matches.</source>
-        <target><ph id="0" equiv="count" disp="n"/> Treffer.</target>
       </segment>
     </unit>
     <unit id="principal-field.list">
@@ -65663,24 +65996,6 @@
       <segment>
         <source>CI project</source>
         <target>CI-Projekt</target>
-      </segment>
-    </unit>
-    <unit id="principal-field.kind-project-account">
-      <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:640</note>
-      </notes>
-      <segment>
-        <source>Service account of <ph id="0" equiv="project" disp="c.project"/></source>
-        <target>Servicekonto von <ph id="0" equiv="project" disp="c.project"/></target>
-      </segment>
-    </unit>
-    <unit id="principal-field.kind-account">
-      <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:641</note>
-      </notes>
-      <segment>
-        <source>Service account</source>
-        <target>Servicekonto</target>
       </segment>
     </unit>
     <unit id="projects.level.built-in">

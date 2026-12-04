@@ -89,7 +89,8 @@ describe('The project is the context of the content (R-UI-041)', () => {
     expect([...root.querySelectorAll('main tbody tr th .secondary')].map((t) => t.textContent?.trim())).toEqual(['data', 'web']);
     // Outside a project the sidebar is the start sidebar, without a switcher.
     expect(root.querySelector('.project-switcher')).toBeNull();
-    expect(navLabels(root)).toEqual(['Projects', 'Repositories', 'Guides']);
+    // The fake session reads the audit log: its entry under Security audit (R-UI-037).
+    expect(navLabels(root)).toEqual(['Projects', 'Repositories', 'Guides', 'Audit log']);
     root.querySelector<HTMLAnchorElement>('main tbody a[href="/projects/data"]')!.click();
     await settleApp(fixture);
     expect(TestBed.inject(Router).url).toBe('/projects/data/repositories');
@@ -256,8 +257,9 @@ describe('The administration area (R-UI-041)', () => {
     expect([...accounts.root.querySelectorAll('th[scope="col"]')].map((h) => h.textContent?.trim())).toContain('Project');
     const policies = await render('/admin/permissions');
     expect([...policies.root.querySelectorAll('th[scope="col"]')].map((h) => h.textContent?.trim() ?? '')).toContainEqual(expect.stringMatching(/^Project/));
-    // The audit log names a repository's project under its target, by its mark and its name (Q-UI-997).
+    // The audit log names a repository's project as the first part of its target, a link that opens it in a new tab (R-UI-037).
     const audit = await render('/admin/audit');
-    expect(audit.root.querySelector('tbody td.target .target-project quader-project-link')).toBeTruthy();
+    const project = audit.root.querySelector<HTMLAnchorElement>('tbody th.target a[href="/projects/web"]')!;
+    expect(project.getAttribute('target')).toBe('_blank');
   });
 });

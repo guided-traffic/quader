@@ -197,8 +197,8 @@ describe('What the opened field offers (R-UI-096)', () => {
     };
     const { root, fixture } = await render('sam', { setup: auditor });
     await open(fixture, root);
-    // The entries of Security audit are places as every entry of the side bar is (Q-UI-1005).
-    expect(said(options(root))).toEqual(['Projects', 'Repositories', 'Guides', 'Profile', 'Personal tokens', 'Security dashboard', 'Malware', 'Signatures', 'View all my projects']);
+    // The entries of Security audit are places as every entry of the side bar is (Q-UI-1005), the audit log among them (R-UI-037).
+    expect(said(options(root))).toEqual(['Projects', 'Repositories', 'Guides', 'Profile', 'Personal tokens', 'Security dashboard', 'Malware', 'Signatures', 'Audit log', 'View all my projects']);
     typeText(root, 'security');
     await answered(fixture, root);
     expect(groupNames(root)).toEqual(['Pages']);

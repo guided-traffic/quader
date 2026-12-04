@@ -5,22 +5,40 @@ Find who did what in Quader, filter and export the events, and choose what is re
 ## Read the log
 
 **Who:** holders of `audit:read` (roles `admin`, `security-admin`, `auditor`)
-**Where:** **Admin area › System › Audit log**
+**Where:** **Security audit › Audit log**, or **Admin area › System › Audit log**: the same screen
 
-![The audit log: rows with time, actor, action, target and outcome, a push and a pull each as one row](../shots/audit-log.light.png)
+![The audit log: the search beside Filters, the strip of the counts, rows with target, time, actor, action and outcome](../shots/audit-log.light.png)
 
-The log shows the last 24 hours, newest first. Each row names its **Action** in words with the event type under it. Its **Outcome**
-is **Success**, **Failure**, **Denied**, or **Warning**: it happened and deserves a look, such as a provider that stopped sending groups,
-a local administrator sign-in, or a backup that completed with warnings.
+The log is newest first. Each row starts with its **Target**, the project, repository, package and version or the user, group or policy
+the event was about; every part of it opens its page in a new tab, so the log stays open. **Details** under the outcome opens the event
+beside the log; **Back** returns to the search and the filters as they were. The **Outcome** is **Success**, **Failure**, **Denied** or
+**Warning**: it happened and deserves a look, such as a provider that stopped sending groups or a local administrator sign-in.
 
 | Control | Does |
 |---|---|
-| **Filters** | **Time range**, **Actor** (a user or service account, from a search), **Action** (a type or a prefix such as `token.*`), **Category**, **Repository**, **Resource kind**, **Resource ID**, **Outcome**; each set filter stands as a chip |
-| A row | Opens the event beside the log: actor, token, resource, **Source address**, **Endpoint**, **Replica**, **Event ID**, **Trace ID** and details |
+| **24 h**, **7 d**, **30 d**, **90 d**, **1 year** | The time range of the strip and the list; **24 h** unless chosen |
+| The search | One field for who, with what, from where; each choice is a chip in the field, one per kind, and narrows the list and the strip together |
+| **Filters** | **From** and **To** (a range of your own), **Action** (a type or a prefix such as `token.*`), **Category**, **Repository**, **Resource kind**, **Resource ID**, **Outcome**; each set filter stands as a chip |
 | **Show times in UTC** | Switches the time zone of the moments |
-| **Export CSV**, **Export JSON Lines** | Downloads the current filter, oldest first, for at most 400 days; each export is itself recorded as `audit.exported` |
+| **Export CSV**, **Export JSON Lines** | Downloads the current search and filters, oldest first, for at most 400 days; each export is itself recorded as `audit.exported` |
 
-Reading the log is recorded too: `audit.read` names the reader and the filters, once per reader and filter in 15 minutes. Every event
+What the search takes:
+
+| Typed | Offers |
+|---|---|
+| Part of a name, `sam` | People with their picture and username, service accounts, tokens of that owner, and **Actor with exactly this name** (a CI identity such as `ci:gitlab/platform-release`, or a person since deleted) |
+| A token's description or the start of its value | The personal and service-account tokens that match, with their hint, owner and state |
+| `10.40.0.12`, `2001:db8::7` | **IP address**: the events from that address |
+| `10.40.0.0/24`, `2001:db8::/48` | **Every address of this network** |
+| An ID (`0192f0c4-…`) | The token or the actor with that ID |
+
+The strip above the list counts the events of the search and the filters in each part of the range. A part is an hour for 24 h, six
+hours for 7 d, a day for 30 d, three days for 90 d and a week for a year. The deeper the shade, the more events; the legend gives the counts of each
+shade, an empty cell has none, and pointing at a cell gives its time and count. A steady user shows an even row, a burst one dark cell.
+A download counts one event per file. Over a long range without a search the count may take too long; the strip then says so: search
+for someone or choose a shorter range.
+
+Reading the log is recorded too: `audit.read` names the reader and the search, once per reader and search in 15 minutes. Every event
 type with its details: [Audit events](../reference/audit-events.md).
 
 ## One act, one row

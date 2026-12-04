@@ -141,7 +141,7 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'endpoint-detail', screen: 'admin-endpoint', kind: 'admin', state: '', region: 'main quader-endpoint-detail' },
   { id: 'storage-summary', screen: 'admin-settings-storage', kind: 'admin', state: '', region: 'main quader-storage-summary', maskNumbers: true, masks: [SCRUB_STATE] },
   // Operate (docs/manual/operate/): the seeded scanner pods of System status (the replicas of the profile name its machine), the audit
-  // log's rows, the section Maintenance mode opened, the Backups tab.
+  // log searched for a person, the section Maintenance mode opened, the Backups tab.
   {
     id: 'system-status',
     screen: 'admin-system',
@@ -149,7 +149,8 @@ export const docsShots: readonly DocsShot[] = [
     state: 'scanners-current',
     region: 'main [data-testid="scanner-replicas"]',
   },
-  { id: 'audit-log', screen: 'admin-audit-rows', kind: 'admin', state: 'rows', region: 'main quader-audit-log', height: 520 },
+  // The log searched for a person over a month: the search's chip, the strip of her steady days, the rows with their targets (R-UI-037).
+  { id: 'audit-log', screen: 'audit-search', kind: 'admin', state: 'steady', region: 'main quader-audit-log', height: 560 },
   {
     id: 'general-maintenance',
     screen: 'admin-settings-general-sections',

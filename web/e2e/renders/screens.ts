@@ -96,6 +96,7 @@ import {
   seededBastion,
 } from './bastions';
 import { auditRows } from './audit-rows';
+import { auditSearch } from './audit-search';
 import { downloadsWalk } from './downloads';
 import { cachedDeb, cachedNpm } from './cached';
 import { debMemberDates } from './deb-member-dates';
@@ -3609,7 +3610,7 @@ async function* staleAdvisories(page: Page): AsyncGenerator<string> {
  * identifier is cut in its column.
  */
 async function* auditEvent(page: Page): AsyncGenerator<string> {
-  await page.locator('main table.data tbody th[scope="row"] button.link').first().click();
+  await page.locator('main table.data tbody td a.details-link').first().click();
   await expect(page.locator('main section.detail dl.facts')).toBeVisible();
   yield 'event';
   // The list carries the events the panel shows: its first event becomes the long one.
@@ -3628,7 +3629,7 @@ async function* auditEvent(page: Page): AsyncGenerator<string> {
       repository: null,
       path: null,
       project: null,
-      resource: { type: 'vulnerability_source', id: 'osv:npm' },
+      resource: { type: 'vulnerability_source', id: 'osv:npm', name: null },
       actor: { ...second.actor, name: null, id: '01a208c6-2bda-776d-a125-d83c6b9ca7ac', type: 'service_account', tokenId: null, authMethod: null },
     };
     const long = first && {
@@ -3643,7 +3644,7 @@ async function* auditEvent(page: Page): AsyncGenerator<string> {
   });
   // The log anew, without the event of the address: the first row opens the long one.
   await page.goto('/ui/admin/audit');
-  await page.locator('main table.data tbody th[scope="row"] button.link').first().click();
+  await page.locator('main table.data tbody td a.details-link').first().click();
   await expect(page.locator('main section.detail code.fact-key')).toContainText('storage.object_lock.retention_extended');
   yield 'long-key';
   await page.unroute(list);
@@ -4682,6 +4683,11 @@ export const screens: readonly Screen[] = [
   // image of 32 items opened, a pull by digest, an npm install of three packages, a pull still going on, a refusal and events of before;
   // then the log of one pull's events. In the German pass too: the action's words stand whole at 1,440, 1,024 and 390 px (Q-UI-1490).
   { id: 'admin-audit-rows', path: '/ui/admin/audit', kinds: admins, walk: auditRows, tables: 'quader-audit-log quader-data-table', de: true },
+  // The search by person, token and address and the strip of the counts (R-UI-037, the owner's review of 2026-12-04), answered in the
+  // browser: a steady month, a burst, a token, an address, a person and a /24 at 30 days and a token and a /24 at 24 hours; under the
+  // admin area as the administrator and under Security audit as the auditor, the same screen.
+  { id: 'audit-search', path: '/ui/admin/audit', kinds: admins, walk: auditSearch, tables: 'quader-audit-log quader-data-table', de: true },
+  { id: 'security-audit-search', path: '/ui/security/audit', kinds: ['auditor'], walk: auditSearch, tables: 'quader-audit-log quader-data-table', de: true },
   { id: 'admin-advisory-sources', path: '/ui/admin/advisory-sources', kinds: admins, walk: databaseCommandsOpen },
   // The auditor reads the sources (settings:read).
   { id: 'admin-advisory-sources-read', path: '/ui/admin/advisory-sources', kinds: ['auditor'] },

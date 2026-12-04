@@ -15,26 +15,33 @@ import {
 } from '@angular/core';
 import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
 import { Router, RouterLink } from '@angular/router';
-import { AUDIT_CATEGORIES, AuditApi, AuditEvent, AuditFilters, AuditGroup, AuditRow, ExportFormat } from '../../api/audit-api';
+import { AUDIT_CATEGORIES, AuditApi, AuditEvent, AuditFilters, AuditGroup, AuditRow, AuditTimeline, ExportFormat } from '../../api/audit-api';
 import { PageFetcher } from '../../api/pagination';
+import { ApiError } from '../../api/problem';
+import { RepositoriesApi } from '../../api/repositories-api';
+import { SuggestionKind } from '../../api/search-api';
+import { TokensApi } from '../../api/tokens-api';
 import { filesCommands } from '../../core/project-links';
+import { SessionStore } from '../../core/session-store';
+import { NamespaceRules } from '../../views/packages/namespaces';
 import { CopyButton } from '../../shared/copy-button';
 import { ErrorNotice } from '../../shared/error-notice';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { FilterPanel } from '../../shared/ui/filter-panel';
 import { ListChip, ListHead } from '../../shared/ui/list-head';
 import { NoValue } from '../../shared/ui/no-value';
-import { ProjectLink } from '../../shared/ui/project-link';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { PagedResource, failureOf, valueOf } from '../../shared/paged-resource';
 import { actionSuggestions, auditActionLabel, categoryLabel, outcomeLabel } from './audit-labels';
 import { PageHeader } from '../../shared/ui/page-header';
 import { StickyWhenFits } from '../../shared/ui/sticky-when-fits';
 import { ADDRESS_MARKS, IDENTITY_MARKS, KEY_MARKS, PartsText, breakParts } from '../../shared/break-parts';
-import { PrincipalField, choiceFromRef, refOf } from '../../shared/ui/principal-field';
 import { Loading } from '../../shared/ui/loading';
 import { localAdministratorName } from '../../shared/access/local-administrator';
 import { actLabel, groupSize, groupSubject, groupTook, isFileItem } from './audit-group';
+import { AuditSearch, SearchChoice, SearchKind, tokenStateWord } from './audit-search';
+import { AuditStrip } from './audit-strip';
+import { Target, eventTarget, groupTarget, serviceAccountCommands } from './audit-target';
 
 /**
  * The kinds of resource the events name most (the `resource.type` of an event), offered by the filter's field; any other kind can be
@@ -69,27 +76,39 @@ const RESOURCE_KINDS: readonly string[] = [
 export const AUDIT_PAGE_SIZE = 100;
 
 const HOUR_MS = 3_600_000;
-const PRESETS: Readonly<Record<string, number>> = {
-  '1h': HOUR_MS,
-  '24h': 24 * HOUR_MS,
-  '7d': 7 * 24 * HOUR_MS,
-  '30d': 30 * 24 * HOUR_MS,
+const DAY_MS = 24 * HOUR_MS;
+/**
+ * The horizons of the log and its strip, the storage page's periods (R-UI-265): the strip cuts each into the same cells (24 hours, 28 of
+ * six hours, 30 days, 30 of three days, 52 weeks); a year is 52 weeks.
+ */
+export const HORIZONS: Readonly<Record<string, number>> = {
+  '24h': DAY_MS,
+  '7d': 7 * DAY_MS,
+  '30d': 30 * DAY_MS,
+  '90d': 90 * DAY_MS,
+  '1y': 364 * DAY_MS,
 };
+/** The horizon of a log without one in its address, a value in the control (R-UI-037). */
+export const DEFAULT_HORIZON = '24h';
 
 /**
- * The audit log (R-UI-037): the rows of a time range, newest first, with the filters the API
- * offers and "Load more" over the keyset cursor. A row is an event, or one act of several items as one
+ * The audit log (R-UI-037): the rows of a horizon, newest first, under the strip of the horizon's counts, with the search by person,
+ * token and address beside the drawer of the other filters, and "Load more" over the keyset cursor. One screen under two entries, the
+ * admin area's and Security audit's (R-UI-168). A row is an event, or one act of several items as one
  * row (`GET /api/v1/audit/rows`, R-OPS-055, R-OPS-056): a download, a push or a publish, a delete, the
  * data keys handed for a download or the writes allowed for an act. It names the act and the unit, its
  * items and their bytes, and opens in place to its first ten items with a link to all of them, the log
- * of that row's events (`?group=`). Times follow the user's locale, with a switch to UTC. An event opens
- * in a panel with links to the actor and the target; the export links download the current filter as
- * CSV or JSON Lines, one line per event. Filters, the open event, the row whose events are listed and the
- * time zone live in the query parameters (R-UI-003).
+ * of that row's events (`?group=`). The target stands first, each part of its path a link that opens its page in a new tab; the
+ * row's **Details** open the event in a panel with links to the actor and the target. Times follow the user's locale, with a switch to
+ * UTC. The export links download the current filter as CSV or JSON Lines, one line per event. The search, the filters, the horizon, the
+ * open event, the row whose events are listed and the time zone live in the query parameters (R-UI-003), so Back returns to them.
  */
 @Component({
   selector: 'quader-audit-log',
-  imports: [Loading, 
+  imports: [
+    AuditSearch,
+    AuditStrip,
+    Loading,
     PageHeader,
     TimePipe,
     RouterLink,
@@ -100,9 +119,7 @@ const PRESETS: Readonly<Record<string, number>> = {
     FilterPanel,
     ListHead,
     NoValue,
-    PrincipalField,
     PartsText,
-    ProjectLink,
     StickyWhenFits,
     TimeAgo,
   ],
@@ -113,12 +130,18 @@ export class AuditLog {
   protected readonly valueOf = valueOf;
   private readonly api = inject(AuditApi);
   private readonly router = inject(Router);
+  private readonly repositories = inject(RepositoriesApi);
+  private readonly tokens = inject(TokensApi);
+  private readonly namespaces = inject(NamespaceRules);
+  private readonly session = inject(SessionStore);
 
   /** Query parameters, bound by the router's component input binding. */
   readonly range = input<string | undefined>();
   readonly from = input<string | undefined>();
   readonly to = input<string | undefined>();
   readonly actor = input<string | undefined>();
+  readonly token = input<string | undefined>();
+  readonly address = input<string | undefined>();
   readonly action = input<string | undefined>();
   readonly category = input<string | undefined>();
   readonly repository = input<string | undefined>();
@@ -139,28 +162,32 @@ export class AuditLog {
 
   // The form controls hold their text until "Apply" puts it into the URL.
   protected readonly draft = signal<Readonly<Record<string, string>>>({});
-  protected readonly presetDraft = signal('24h');
   protected readonly panelOpen = signal(false);
+  protected readonly horizons = Object.keys(HORIZONS);
   protected readonly caption = $localize`:@@audit.caption:Audit events, newest first`;
   protected readonly groupCaption = $localize`:@@audit.group.caption:The events of one row, in the order they were written`;
-  /** The log of the default 24 hours without a filter says there is none; a filtered one that nothing matches (Q-UI-565). */
-  protected readonly noEvent = $localize`:@@audit.empty-none:There is no event in the last 24\u00a0hours.`;
+  /** The log of a horizon without a filter says there is none; a filtered one that nothing matches (Q-UI-565). */
+  protected readonly noEvent = $localize`:@@audit.empty-none:There is no event in this time range.`;
   protected readonly noMatch = $localize`:@@audit.empty:No event matches.`;
   /**
-   * No sort control: the log is always newest first, and the API takes no sort parameter. Five columns that fit 1,024 px, and the log
-   * beside an opened event at 1,440 px, whatever the events hold (Q-UI-997): the address an event came from stands under its actor,
-   * the project under its target.
+   * No sort control: the log is always newest first, and the API takes no sort parameter. The target first, the time after it (the
+   * owner's word of 2026-12-04); the address an event came from stands under its actor; the row's **Details** under its outcome, so the
+   * log keeps five columns beside an opened event (Q-UI-997).
    */
   protected readonly columns: readonly TableColumn[] = [
     {
+      id: 'target',
+      label: $localize`:@@audit.col.target:Target`,
+      help: $localize`:@@audit.help.target:What the event was about. Each part with a page of its own, the project, the repository, the package, its namespace and its version, a person or a group, opens that page in a new tab, so the log stays where it is.`,
+    },
+    {
       id: 'time',
       label: $localize`:@@audit.col.time:Time`,
-      help: $localize`:@@audit.help.time:Events are listed newest first. Narrow the time range in the filters to reach older ones.`,
+      help: $localize`:@@audit.help.time:Events are listed newest first. Choose a longer time range above the strip to reach older ones.`,
     },
     { id: 'actor', label: $localize`:@@audit.col.actor:Actor` },
     // An action's name and key wrap in 7.5 rem; a longer key breaks where it must (audit-log.scss).
     { id: 'action', label: $localize`:@@audit.col.action:Action`, width: '7.5rem' },
-    { id: 'target', label: $localize`:@@audit.col.target:Target` },
     {
       id: 'outcome',
       label: $localize`:@@audit.col.outcome:Outcome`,
@@ -168,20 +195,20 @@ export class AuditLog {
     },
   ];
 
-  protected readonly preset = computed(() => this.range() ?? '24h');
+  protected readonly preset = computed(() => this.range() ?? DEFAULT_HORIZON);
   protected readonly timeZone = computed(() => (this.utc() === '1' ? 'UTC' : undefined));
 
   /** The API filter for the current URL; a preset is resolved against `now`. */
   protected readonly filters = computed<AuditFilters & { from: string; to: string }>(() => this.filtersAt(this.now()));
 
-  /** The filter of the URL at the time `now`: a preset, and a custom range without an end, end at `now`. */
+  /** The filter of the URL at the time `now`: a horizon, and a custom range without an end, end at `now`. */
   private filtersAt(now: number): AuditFilters & { from: string; to: string } {
     const preset = this.preset();
-    const span = PRESETS[preset];
+    const span = HORIZONS[preset];
     const from =
       span !== undefined
         ? new Date(now - span).toISOString()
-        : toIso(this.from(), new Date(now - 24 * HOUR_MS).toISOString());
+        : toIso(this.from(), new Date(now - DAY_MS).toISOString());
     const to =
       span !== undefined
         ? new Date(now).toISOString()
@@ -190,6 +217,8 @@ export class AuditLog {
       from,
       to,
       actor: this.actor(),
+      token: this.token(),
+      address: this.address(),
       action: this.action(),
       category: this.category(),
       repository: this.repository(),
@@ -203,6 +232,8 @@ export class AuditLog {
     () =>
       !!(
         this.actor() ||
+        this.token() ||
+        this.address() ||
         this.action() ||
         this.category() ||
         this.repository() ||
@@ -212,13 +243,13 @@ export class AuditLog {
         this.range()
       ),
   );
-  /** The filters in the URL as the head's chips (Q-UI-422), the time range when it is not the default. */
+  /**
+   * The drawer's filters in the URL as the head's chips (Q-UI-422), a custom time range among them; the horizon stands in its control
+   * and the search's person, token and address in the search's field.
+   */
   protected readonly chips = computed<readonly ListChip[]>(() => {
     const out: ListChip[] = [];
-    const range = this.range();
-    if (range) out.push({ key: 'range', label: $localize`:@@audit.filter.range:Time range`, value: this.rangeText(range) });
-    const actor = this.actor();
-    if (actor) out.push({ key: 'actor', label: $localize`:@@audit.col.actor:Actor`, value: actor });
+    if (this.range() === 'custom') out.push({ key: 'range', label: $localize`:@@audit.filter.range:Time range`, value: this.rangeText('custom') });
     const action = this.action();
     if (action) out.push({ key: 'action', label: $localize`:@@audit.col.action:Action`, value: this.actionLabel(action) });
     const category = this.category();
@@ -269,11 +300,33 @@ export class AuditLog {
       // A preset moves with the clock; the explicit refresh and a filter change reload.
       untracked(() => void this.list.start(this.fetcher(filters, group), AUDIT_PAGE_SIZE));
     });
+    // The strip asks the same question as the list: a new one shows the spinner, never the strip of the one before (R-UI-217).
+    effect(() => {
+      const filters = this.filters();
+      untracked(() => {
+        this.strip.set(null);
+        void this.readStrip(filters);
+      });
+    });
+    // A row's repository is read once for its format, the address of its packages' pages (R-UI-037).
+    effect(() => {
+      for (const r of this.list.items()) {
+        if (r.event.repository) untracked(() => this.wantFormat(r.event.repository!));
+      }
+    });
+    // The token of the search's chip by its description, read where the search did not name it (a link, a reload).
+    effect(() => {
+      const id = this.token();
+      if (id && !untracked(() => this.known().has(`token:${id}`))) untracked(() => void this.readToken(id));
+    });
     // New events arrive all the time: the rows shown are read again every half minute with the range moved to now, in place, so an
     // open event, an opened row, the scroll and the filters stay, and a download that goes on grows in its row (R-UI-213). A
     // custom range with an end stays where it is.
     live({
-      reload: () => this.list.refresh(this.fetcher(untracked(() => this.filtersAt(Date.now())), untracked(() => this.group()))),
+      reload: async () => {
+        const filters = untracked(() => this.filtersAt(Date.now()));
+        await Promise.all([this.list.refresh(this.fetcher(filters, untracked(() => this.group()))), this.stripDue() ? this.readStrip(filters) : null]);
+      },
       every: () => LIVE_SLOW_MS,
     });
     effect(() => this.restage());
@@ -352,7 +405,6 @@ export class AuditLog {
   /** The drawer's values back to the ones in the URL: after a change of the URL, and when the drawer closes without **Apply**. */
   protected restage(): void {
     this.draft.set({
-      actor: this.actor() ?? '',
       action: this.action() ?? '',
       category: this.category() ?? '',
       repository: this.repository() ?? '',
@@ -362,41 +414,22 @@ export class AuditLog {
       from: this.from() ?? '',
       to: this.to() ?? '',
     });
-    this.presetDraft.set(this.preset());
   }
 
   protected setDraft(name: string, value: string): void {
     this.draft.update((d) => ({ ...d, [name]: value }));
   }
 
-  /** The actor filter is the shared field (R-UI-150): a user or a service account, of the instance or of a project. */
-  protected readonly actorKinds = ['user', 'service_account'] as const;
-  /** The reference last chosen, so a service account keeps its kind in the field; the filter itself is the actor's name. */
-  private readonly actorRef = signal<string | null>(null);
-
-  protected actorRefs(): readonly string[] {
-    const name = this.draft()['actor']?.trim();
-    if (!name) return [];
-    const ref = this.actorRef();
-    return [ref && choiceFromRef(ref).name === name ? ref : refOf('user', name)];
-  }
-
-  protected setActor(refs: readonly string[]): void {
-    const ref = refs[0] ?? null;
-    this.actorRef.set(ref);
-    this.setDraft('actor', ref ? choiceFromRef(ref).name : '');
-  }
-
   protected apply(): void {
     const d = this.draft();
-    const preset = this.presetDraft();
+    // A range typed in the drawer is the custom range; without one the horizon stays.
+    const custom = !!(d['from'] || d['to']);
     this.now.set(Date.now());
     void this.router.navigate([], {
       queryParams: {
-        range: preset === '24h' ? null : preset,
-        from: preset === 'custom' ? d['from'] || null : null,
-        to: preset === 'custom' ? d['to'] || null : null,
-        actor: d['actor']?.trim() || null,
+        range: custom ? 'custom' : this.range() === 'custom' ? null : (this.range() ?? null),
+        from: custom ? d['from'] || null : null,
+        to: custom ? d['to'] || null : null,
         action: d['action']?.trim() || null,
         category: d['category'] || null,
         repository: d['repository']?.trim() || null,
@@ -410,6 +443,159 @@ export class AuditLog {
     });
   }
 
+  /** The horizon of the log and its strip (R-UI-037): a preset, which ends a custom range. */
+  protected setHorizon(h: string): void {
+    this.now.set(Date.now());
+    void this.router.navigate([], {
+      queryParams: { range: h === DEFAULT_HORIZON ? null : h, from: null, to: null, event: null },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  protected horizonWord(h: string): string {
+    switch (h) {
+      case '24h':
+        return $localize`:@@storage.period.24h:24\u00a0h`;
+      case '7d':
+        return $localize`:@@storage.period.7d:7\u00a0d`;
+      case '30d':
+        return $localize`:@@storage.period.30d:30\u00a0d`;
+      case '90d':
+        return $localize`:@@storage.period.90d:90\u00a0d`;
+    }
+    return $localize`:@@storage.period.1y:1\u00a0year`;
+  }
+
+  protected horizonTitle(h: string): string {
+    switch (h) {
+      case '24h':
+        return $localize`:@@audit.horizon.24h:Events of the last 24\u00a0hours`;
+      case '7d':
+        return $localize`:@@audit.horizon.7d:Events of the last 7\u00a0days`;
+      case '30d':
+        return $localize`:@@audit.horizon.30d:Events of the last 30\u00a0days`;
+      case '90d':
+        return $localize`:@@audit.horizon.90d:Events of the last 90\u00a0days`;
+    }
+    return $localize`:@@audit.horizon.1y:Events of the last year`;
+  }
+  protected readonly horizonLabel = $localize`:@@audit.horizon.label:Time range`;
+
+  // ---- The search (R-UI-037): who acted, with which token, from which address --------------------------------------------------
+
+  /** The kinds of the server's matches the reader may ask for: people and accounts with identities:read, tokens with tokens:read. */
+  protected readonly searchKinds = computed<readonly SuggestionKind[]>(() => [
+    ...(this.session.has('identities:read') ? (['user', 'service_account'] as const) : []),
+    ...(this.session.has('tokens:read') ? (['token'] as const) : []),
+  ]);
+  /** What the search learned of a value it chose or read, by `<kind>:<value>`, so a chip names a person, not only its username. */
+  private readonly known = signal<ReadonlyMap<string, SearchChoice>>(new Map());
+
+  /** The search's chips from the address: the actor, the token and the address, each named as the search named it. */
+  protected readonly searchChips = computed<readonly SearchChoice[]>(() => {
+    const out: SearchChoice[] = [];
+    const named = (kind: SearchKind, value: string | undefined, icon: string): void => {
+      if (value) out.push(this.known().get(`${kind}:${value}`) ?? { kind, value, label: value, under: '', icon });
+    };
+    named('actor', this.actor(), 'person');
+    named('token', this.token(), 'key');
+    named('address', this.address(), 'router');
+    return out;
+  });
+
+  protected choose(c: SearchChoice): void {
+    this.known.update((m) => new Map(m).set(`${c.kind}:${c.value}`, c));
+    this.now.set(Date.now());
+    void this.router.navigate([], { queryParams: { [c.kind]: c.value, event: null, group: null }, queryParamsHandling: 'merge' });
+  }
+
+  protected unchoose(kind: SearchKind): void {
+    this.now.set(Date.now());
+    void this.router.navigate([], { queryParams: { [kind]: null, event: null }, queryParamsHandling: 'merge' });
+  }
+
+  /** A token's description and owner for its chip; its ID where the token is gone or out of reach. */
+  private async readToken(id: string): Promise<void> {
+    try {
+      const t = await this.tokens.get(id);
+      const state = t.state === 'active' ? '' : ` · ${tokenStateWord(t.state)}`;
+      const choice: SearchChoice = { kind: 'token', value: id, label: t.description || t.hint, under: `${t.hint} · ${t.owner.name}${state}` };
+      this.known.update((m) => new Map(m).set(`token:${id}`, choice));
+    } catch {
+      // The chip keeps the ID.
+    }
+  }
+
+  // ---- The strip (R-UI-037) -------------------------------------------------------------------------------------------------------
+
+  /** The counts of the list's question; null while a new question is read. */
+  protected readonly strip = signal<AuditTimeline | null>(null);
+  /**
+   * Why the counts are missing: `timeout` where the database did not count them within the request's bound (a long range of every
+   * event; the search or a shorter range counts fewer), `failed` for any other failure.
+   */
+  protected readonly stripFailed = signal<'timeout' | 'failed' | null>(null);
+  private stripGeneration = 0;
+  private stripReadAt = 0;
+
+  /**
+   * Whether the live cycle reads the strip again: with the list every 30 s while a cell is an hour or shorter, every 5 minutes for
+   * longer cells, whose counts a minute barely moves and whose count reads many events (R-UI-213).
+   */
+  private stripDue(): boolean {
+    const cell = untracked(() => this.strip()?.cellSeconds ?? 0);
+    return Date.now() - this.stripReadAt >= (cell <= 3_600 ? LIVE_SLOW_MS : 5 * 60_000);
+  }
+
+  /** Reads the strip of a question; an answer of an older question is dropped. A failure keeps the list and says so in place. */
+  private async readStrip(filters: AuditFilters): Promise<void> {
+    const generation = ++this.stripGeneration;
+    this.stripReadAt = Date.now();
+    try {
+      const t = await this.api.timeline(filters);
+      if (generation !== this.stripGeneration) return;
+      this.strip.set(t);
+      this.stripFailed.set(null);
+    } catch (e) {
+      if (generation !== this.stripGeneration) return;
+      this.stripFailed.set(e instanceof ApiError && e.code === 'database_timeout' ? 'timeout' : 'failed');
+    }
+  }
+
+  // ---- The targets (R-UI-037) -----------------------------------------------------------------------------------------------------
+
+  /** The format of each repository a row names, by `<project>/<key>`: undefined until read, null where it cannot be read. */
+  private readonly formats = signal<ReadonlyMap<string, string | null>>(new Map());
+  private formatsReadAt = 0;
+
+  /**
+   * The formats of the repositories the reader may see, read in one list (`RepositoriesApi.listAll`) when a row names a repository the
+   * screen does not know yet, at most once a minute: a repository that is gone has none, and its name stays text.
+   */
+  private wantFormat(ref: string): void {
+    if (this.formats().has(ref) || Date.now() - this.formatsReadAt < 60_000) return;
+    this.formatsReadAt = Date.now();
+    void this.repositories.listAll().then(
+      (all) => this.formats.set(new Map(all.map((r) => [`${r.project}/${r.key}`, r.format]))),
+      () => undefined,
+    );
+  }
+
+  /** A row's target, part by part, each with its page where it has one (`audit-target.ts`). */
+  protected targetOf(r: AuditRow): Target {
+    const e = r.event;
+    const format = e.repository ? (this.formats().get(e.repository) ?? null) : null;
+    const rule = format ? this.namespaces.of(format) : null;
+    return r.group ? groupTarget(e, r.group, format, rule, groupSubject(r.group).reference) : eventTarget(e, format, rule);
+  }
+
+  protected readonly newTab = $localize`:@@pkg.meta.new-tab:(opens in a new tab)`;
+
+  /** The row's **Details**: its event in the panel, in the same tab, the search and the filters kept in the address. */
+  protected detailsLabel(r: AuditRow): string {
+    return $localize`:@@audit.details.label:Details of the event of ${r.event.occurredAt}:time:`;
+  }
+
   protected removeChip(chip: ListChip): void {
     this.now.set(Date.now());
     const change: Record<string, null> = { [chip.key]: null, event: null };
@@ -420,12 +606,6 @@ export class AuditLog {
   /** A time range's words: the preset's, or the custom bounds as typed. */
   private rangeText(range: string): string {
     switch (range) {
-      case '1h':
-        return $localize`:@@audit.range.1h:Last hour`;
-      case '7d':
-        return $localize`:@@audit.range.7d:Last 7\u00a0days`;
-      case '30d':
-        return $localize`:@@audit.range.30d:Last 30\u00a0days`;
       case 'custom':
         return `${this.from() ?? '…'} – ${this.to() ?? '…'}`;
       default:
@@ -441,6 +621,8 @@ export class AuditLog {
         from: null,
         to: null,
         actor: null,
+        token: null,
+        address: null,
         action: null,
         category: null,
         repository: null,
@@ -472,12 +654,19 @@ export class AuditLog {
     void this.router.navigate([], { queryParams: { event: id }, queryParamsHandling: 'merge' }).then(() => shown?.nativeElement.focus());
   }
 
+  /** A row's **Details** was followed: the event's heading takes the focus once the panel shows it (Q-UI-997). */
+  protected opening(): void {
+    const shown = this.eventHeading();
+    this.focusEvent = !shown;
+    if (shown) setTimeout(() => shown.nativeElement.focus());
+  }
+
   /**
    * Closes the event and gives the focus back to the row it was opened from, so a reader who opened it far down the log goes on
    * from there (R-UI-215, Q-UI-1112): the page scrolls, and the row is where the focus brings the view.
    */
   protected close(): void {
-    const opener = this.host.querySelector<HTMLElement>('.table-pane button.link[aria-current="true"]');
+    const opener = this.host.querySelector<HTMLElement>('.table-pane :is(a.details-link, button.link)[aria-current="true"]');
     void this.router.navigate([], { queryParams: { event: null }, queryParamsHandling: 'merge' }).then(() => {
       if (opener?.isConnected) opener.focus();
     });
@@ -499,18 +688,9 @@ export class AuditLog {
     const name = e.actor.name;
     if (!name) return null;
     if (e.actor.type === 'user') return ['/admin/users', name];
-    if (e.actor.type === 'service_account') {
-      // A project's account is named `<project>/<name>` (R-AUTHZ-026) and lives in the project (Q-UI-129).
-      const at = name.indexOf('/');
-      return at < 0 ? ['/admin/service-accounts', name] : ['/projects', name.slice(0, at), 'service-accounts', name.slice(at + 1)];
-    }
+    // A project's account is named `<project>/<name>` (R-AUTHZ-026) and lives in the project (Q-UI-129).
+    if (e.actor.type === 'service_account') return serviceAccountCommands(name);
     return null;
-  }
-
-  /** The project of the repository an event is about (`<project>/<key>`), or null for an event about none. */
-  protected projectOf(e: AuditEvent): string | null {
-    const at = e.repository?.indexOf('/') ?? -1;
-    return e.repository && at > 0 ? e.repository.slice(0, at) : null;
   }
 
   /** The repository's own screen in its project. */
@@ -522,22 +702,6 @@ export class AuditLog {
   /** The page of the item in its repository's files, inside the project of the repository (Q-UI-510). */
   protected fileLink(repository: string, path: string): string[] {
     return filesCommands(repository, path.split('/'));
-  }
-
-  /** A repository's target: the repository and, where the event names one, the path in it. */
-  protected targetText(e: AuditEvent): string {
-    return e.path ? `${e.repository}/${e.path}` : (e.repository ?? '');
-  }
-
-  /**
-   * The name of the resource an event is about, where the entry knows it (Q-UI-568). The API delivers a resource's kind and
-   * identifier, not its name (`AuditResource`); the entry names a principal only as its actor. So a user or a service account
-   * that is the event's own actor (a sign-in, a claim missing at it, a token of one's own) is named as the Actor column names it.
-   */
-  protected targetName(e: AuditEvent): string | null {
-    const { type, id } = e.resource;
-    if (!id || !e.actor.name || id !== e.actor.id) return null;
-    return type === e.actor.type || (type === 'user' && e.actor.type === 'breakglass') ? e.actor.name : null;
   }
 
   /**

@@ -10,6 +10,9 @@ import { isUpstreamProject } from './upstream-project';
  */
 export const SECURITY_DASHBOARD_CAPABILITY = 'content:metadata-read';
 
+/** What reads the audit log (R-OPS-017): its entry in the admin area and under Security audit (R-UI-037, R-UI-168). */
+export const AUDIT_CAPABILITY = 'audit:read';
+
 export interface NavItem {
   readonly route: string;
   readonly label: string;
@@ -120,6 +123,8 @@ export const NAV_AREAS: readonly NavArea[] = [
             label: $localize`:@@nav.security-signatures:Signatures`,
             capability: SECURITY_DASHBOARD_CAPABILITY,
           },
+          // The audit log, the admin area's screen under a second entry, for whoever reads it (the owner's word of 2026-12-04, R-UI-037).
+          { kind: 'item', route: '/security/audit', icon: 'history', label: $localize`:@@nav.audit:Audit log`, capability: AUDIT_CAPABILITY },
         ],
       },
     ],
@@ -193,7 +198,7 @@ export const NAV_AREAS: readonly NavArea[] = [
             label: $localize`:@@nav.section.system:System`,
             items: [
               { route: '/admin/system', icon: 'speed', label: $localize`:@@nav.system:System status`, capability: 'settings:read' },
-              { route: '/admin/audit', icon: 'history', label: $localize`:@@nav.audit:Audit log`, capability: 'audit:read' },
+              { route: '/admin/audit', icon: 'history', label: $localize`:@@nav.audit:Audit log`, capability: AUDIT_CAPABILITY },
               // >>> M4b vulnerabilities
               { route: '/admin/advisory-sources', icon: 'rss_feed', label: $localize`:@@nav.advisory-sources:Advisory sources`, capability: 'settings:read' },
               // <<< M4b vulnerabilities

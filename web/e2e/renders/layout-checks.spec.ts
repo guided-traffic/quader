@@ -1164,7 +1164,8 @@ test.describe("the shared patterns with the app's stylesheet (R-UI-176)", () => 
     page,
   }) => {
     const piece = `.piece { display: inline-block; max-inline-size: 100%; overflow-wrap: anywhere; }
-      td.target .name-cell { display: flex; align-items: flex-start; gap: 4px; } td.target .name-cell > span { min-inline-size: 0; }`;
+      th.target .name-cell { display: flex; align-items: flex-start; gap: 4px; } th.target .name-cell > span { min-inline-size: 0; }
+      th.target .target-line { display: block; overflow-wrap: break-word; }`;
     const parts = (v: string): string =>
       v
         .split(/(?<=[./])/)
@@ -1172,15 +1173,15 @@ test.describe("the shared patterns with the app's stylesheet (R-UI-176)", () => 
         .join('');
     await check(
       page,
-      `<quader-audit-log><table class="data" style="inline-size:0"><tbody><tr><td class="target"><div class="name-cell">
+      `<quader-audit-log><table class="data" style="inline-size:0"><tbody><tr><th scope="row" class="target"><div class="name-cell">
          <button type="button" class="btn btn-icon"><span class="material-icons" aria-hidden="true">expand_more</span></button>
-         <span><span class="read-text"><quader-parts-text>${parts('platform/nuget-internal')}</quader-parts-text></span>
-           <span class="subject-name"><quader-parts-text>${parts('acme.platform.screenupload')}</quader-parts-text></span></span>
-       </div></td></tr></tbody></table></quader-audit-log>`,
+         <span class="target-lines"><span class="target-line"><a href="#"><quader-parts-text>${parts('platform')}</quader-parts-text></a>/<a href="#"><quader-parts-text>${parts('nuget-internal')}</quader-parts-text></a></span>
+           <span class="target-line subject"><a href="#"><quader-parts-text>${parts('acme.platform.screenupload')}</quader-parts-text></a></span></span>
+       </div></th></tr></tbody></table></quader-audit-log>`,
       piece,
       true,
     );
-    const word = page.locator('.subject-name .piece').last();
+    const word = page.locator('.target-line.subject .piece').last();
     const box = await word.boundingBox();
     const lines = await word.evaluate((el) => {
       const r = document.createRange();

@@ -34,7 +34,8 @@ test('R-UI-036 R-UI-037 the audit log has an entry for each action of the journe
 
   await test.step('an event opens with its details', async () => {
     const table = page.getByRole('table', { name: 'Audit events, newest first' });
-    await table.getByRole('row').filter({ hasText: 'endpoint.exposure.created' }).first().getByRole('button').click();
+    // The row's Details opens its event; the action is text (R-UI-037).
+    await table.getByRole('row').filter({ hasText: 'endpoint.exposure.created' }).first().getByRole('link', { name: /^Details of the event/ }).click();
     await expect(page.getByRole('heading', { name: 'Event', level: 2 })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Details', level: 3 })).toBeVisible();
     await expectAccessible(page, 'audit log with an open event');

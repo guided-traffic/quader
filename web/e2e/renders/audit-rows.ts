@@ -51,7 +51,7 @@ function event(
     traceId: digest.slice(0, 32),
     replica,
     endpoint: 'default',
-    resource: { type: action === 'package.published' ? 'package' : 'repository', id: null },
+    resource: { type: action === 'package.published' ? 'package' : 'repository', id: null, name: null },
     repository,
     path,
     reason: null,
@@ -260,8 +260,8 @@ export async function* auditRows(page: Page): AsyncGenerator<string> {
   await page.reload();
   await page.waitForLoadState('networkidle');
   // The controls by their place, not their words: the German pass walks the log too (UI_RENDERS_LOCALE=de).
-  const pushToggle = page.locator('main td.target', { hasText: '2.4.0' }).filter({ hasText: 'checkout-service' }).first().locator('button[aria-expanded]');
-  const pullToggle = page.locator('main td.target', { hasText: '2.3.1' }).locator('button[aria-expanded]');
+  const pushToggle = page.locator('main th.target', { hasText: '2.4.0' }).filter({ hasText: 'checkout-service' }).first().locator('button[aria-expanded]');
+  const pullToggle = page.locator('main th.target', { hasText: '2.3.1' }).locator('button[aria-expanded]');
   await expect(pullToggle).toBeVisible();
   yield 'rows';
   await pushToggle.click();

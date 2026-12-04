@@ -4,19 +4,21 @@ Read the findings, malware finds and refused signatures of every project in one 
 
 ## Security audit
 
-**Who:** holders of `content:metadata-read`: the roles auditor and admin
+**Who:** the roles auditor and admin; the role security-admin sees the audit log alone
 
-The side bar outside a project has, under **Your work**, the title **Security audit** with three entries. For anyone else the entries
-are missing and their addresses answer **Page not found**.
+The side bar outside a project has, under **Your work**, the title **Security audit**. Each entry is shown to the holder of its
+permission; for anyone else it is missing and its address answers **Page not found**.
 
-| Entry | Lists | Explained on |
-|---|---|---|
-| **Security dashboard** | The vulnerability findings of every project | this page |
-| **Malware** | What the malware scan found or could not check | [Malware scanning](malware-scanning.md#the-finds) |
-| **Signatures** | Refused downloads, invalid signatures, signatures of blocked signers | [Signatures](signatures.md#under-security-audit) |
+| Entry | Lists | Permission | Explained on |
+|---|---|---|---|
+| **Security dashboard** | The vulnerability findings of every project | `content:metadata-read` | this page |
+| **Malware** | What the malware scan found or could not check | `content:metadata-read` | [Malware scanning](malware-scanning.md#the-finds) |
+| **Signatures** | Refused downloads, invalid signatures, signatures of blocked signers | `content:metadata-read` | [Signatures](signatures.md#under-security-audit) |
+| **Audit log** | Who did what, searched by person, token or address | `audit:read` | [Audit log](../operate/audit-log.md) |
 
-The role security-admin triages without `content:metadata-read`: it works on the report of each project it may read and has no Security
-audit. The dashboard is no page of the admin area; its only link there is **Advisory sources**, for holders of `settings:read`.
+The role security-admin triages without `content:metadata-read`: it works on the report of each project it may read. The dashboard is no
+page of the admin area; its only link there is **Advisory sources**, for holders of `settings:read`. The audit log is the admin area's
+too.
 
 ## Which check refuses a download
 
