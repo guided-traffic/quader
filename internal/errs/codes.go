@@ -127,6 +127,21 @@ const (
 	CodeBreakGlassLocked         = "break_glass_locked"
 )
 
+// Codes of connected accounts at CI providers (identity-and-authentication.md R-AUTH-047).
+const (
+	// CodeSessionRequired: an operation on a connected account's access without a UI session; the access is sealed with the
+	// session cookie, which a token does not carry (403).
+	CodeSessionRequired = "session_required"
+	// CodeCIProviderTokenOnly: a connect through an app at a connection without an app registration (409).
+	CodeCIProviderTokenOnly = "ci_provider_token_only"
+	// CodeCIProviderAppOnly: a pasted token at a connection with an app registration (409).
+	CodeCIProviderAppOnly = "ci_provider_app_only"
+	// CodeCIProviderTokenRejected: the provider refused the pasted token (422).
+	CodeCIProviderTokenRejected = "ci_provider_token_rejected" //nolint:gosec // G101: a problem code, not a credential
+	// CodeCIProviderUnavailable: the provider did not answer, or answered with an error (502).
+	CodeCIProviderUnavailable = "ci_provider_unavailable"
+)
+
 // <<< M1 login
 //
 // >>> M1 authz
@@ -952,6 +967,11 @@ var registry = []CodeInfo{
 	{CodeBreakGlassRotating, Unavailable, "The local administrator's password is being rotated", "The local administrator's password was rotated and the server that answered does not hold the new one yet; local login resumes once it does, so retry after the Retry-After period."},
 	{CodeLocalLoginDisabled, Forbidden, "Local login disabled", "The local administrator is disabled or has no password configured."},
 	{CodeBreakGlassLocked, RateLimited, "Local administrator locked", "Too many failed local logins; the account is locked until the Retry-After period has passed or an administrator unlocks it."},
+	{CodeSessionRequired, Forbidden, "Session required", "The operation acts on a connected account's access, which is sealed with the browser session's cookie: sign in in the browser. A personal access token, a service-account token or a CI token never reaches it."},
+	{CodeCIProviderTokenOnly, Conflict, "Connect with a token", "The provider connection has no app registration: paste a token with read access instead."},
+	{CodeCIProviderAppOnly, Conflict, "Connect through the app", "The provider connection has an app registration: connect through it instead of pasting a token."},
+	{CodeCIProviderTokenRejected, Unprocessable, "Token rejected by the provider", "The provider did not accept the token: it is unknown, expired or lacks read access to the user's account."},
+	{CodeCIProviderUnavailable, UpstreamFailed, "Provider unavailable", "The provider did not answer or answered with an error. Try again; the detail names the call and the status."},
 	// <<< M1 login
 	//
 	// >>> M1 authz

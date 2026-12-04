@@ -473,6 +473,7 @@ func (a *App) authServices() v1.AuthServices {
 	if lg.service != nil {
 		svc.Login = lg.service
 	}
+	svc.Accounts = lg.accounts
 	if lim.tokenRevocations != nil {
 		svc.TokenRevocations = takeLimiter{lim.tokenRevocations}
 	}

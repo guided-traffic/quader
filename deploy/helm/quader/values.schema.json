@@ -3092,6 +3092,30 @@
             "additionalProperties": false
           }
         },
+        "ciProviders": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "existingSecret"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9._-]{1,63}$"
+              },
+              "existingSecret": {
+                "type": "string",
+                "minLength": 1
+              },
+              "key": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
         "upstreamAccounts": {
           "type": "object",
           "default": {},

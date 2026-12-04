@@ -91,6 +91,8 @@ tags:
     description: The sign-in options and the caller's principal and credential (R-AUTH-009, R-API-021).
   - name: sessions
     description: The UI sessions of a user (R-AUTH-010).
+  - name: ci-accounts
+    description: The accounts users connect at CI providers to pick pipelines (R-AUTH-047).
   - name: preferences
     description: The caller's UI preferences (R-API-021).
   # <<< M1 login
@@ -6332,6 +6334,230 @@ paths:
         "503":
           $ref: "#/components/responses/Unavailable"
 
+  /api/v1/users/me/ci-providers:
+    get:
+      operationId: listOwnCiProviders
+      tags: [ci-accounts]
+      summary: List the providers the caller can connect an account at
+      description: |
+        The provider connections of `ci.providers` a user connects an account at, to pick pipelines there
+        ([identity-and-authentication.md](../docs/spec/identity-and-authentication.md) R-AUTH-047, R-CI-037), and whether the user
+        settings offer the section **Connected accounts** (`offered`): to a user who can write CI mappings somewhere (`ci:write`, or
+        Owner of a project) or who has an account connected. A token whose scope does not inherit its owner's rights answers `403`.
+      x-quader-permission:
+        authenticated: true
+      x-quader-owner-rights: required
+      responses:
+        "200":
+          description: The providers.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CiProviderChoices"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
+  /api/v1/users/me/ci-accounts:
+    get:
+      operationId: listOwnCiAccounts
+      tags: [ci-accounts]
+      summary: List the caller's connected accounts
+      description: |
+        The caller's accounts at CI providers (R-AUTH-047), each with `activeUntil`, the end of this session's access, or `null`
+        when this session holds none (it connects when the user browses). Never a token. Only a UI session: any other credential
+        answers `403 session_required`, because the access is sealed with the session cookie.
+      x-quader-permission:
+        authenticated: true
+      x-quader-owner-rights: required
+      responses:
+        "200":
+          description: The accounts.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectedAccountList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    post:
+      operationId: connectOwnCiAccount
+      tags: [ci-accounts]
+      summary: Connect an account with a pasted token
+      description: |
+        Connects an account at a provider connection without an app registration (Forgejo, or a provider whose administrator
+        registered no app) with a token the user pasted (R-AUTH-047). One call to the provider's user endpoint checks it; it is sealed
+        with this session's cookie and ends with the sign-in. Records `ci_account.connected`. Only a UI session (`403
+        session_required`); a connection with an app answers `409 ci_provider_app_only`, a token the provider refuses `422
+        ci_provider_token_rejected`, a provider that does not answer `502 ci_provider_unavailable`.
+      x-quader-permission:
+        authenticated: true
+      x-quader-owner-rights: required
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConnectedAccountPaste"
+      responses:
+        "201":
+          description: The account is connected for this sign-in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectedAccount"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
+  /api/v1/users/me/ci-accounts/{id}:
+    delete:
+      operationId: disconnectOwnCiAccount
+      x-quader-maintenance: allowed
+      tags: [ci-accounts]
+      summary: Disconnect one of the caller's accounts
+      description: |
+        Forgets the account: its link and its access in every session (R-AUTH-047). When this session holds an access the provider can
+        revoke (GitHub, GitLab), it is revoked at the provider afterwards; a failure there does not fail the request and is recorded
+        as `ci_account.provider_revocation`. Records `ci_account.disconnected`. Only a UI session (`403 session_required`); an
+        unknown ID or another user's account answers `404`.
+      x-quader-permission:
+        authenticated: true
+      x-quader-owner-rights: required
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: The account is disconnected.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
+  /api/v1/users/{username}/ci-accounts:
+    get:
+      operationId: listUserCiAccounts
+      tags: [ci-accounts]
+      summary: List a user's connected accounts
+      description: |
+        A user's accounts at CI providers, metadata only (R-AUTH-047): provider, login, how connected, connected and last used, and
+        `sessions`, how many sessions hold access now. Never a token, and no way to use one.
+      x-quader-permission:
+        permission: identities:read
+      parameters:
+        - name: username
+          in: path
+          required: true
+          description: The username.
+          schema:
+            type: string
+            x-quader-reserved-names: [me]
+      responses:
+        "200":
+          description: The accounts.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectedAccountList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
+  /api/v1/users/{username}/ci-accounts/{id}:
+    delete:
+      operationId: disconnectUserCiAccount
+      x-quader-maintenance: allowed
+      tags: [ci-accounts]
+      summary: Disconnect a user's account
+      description: |
+        Forgets a user's account with its access in every session, for offboarding (R-AUTH-047). An administrator holds no session
+        cookie of the user, so nothing is revoked at the provider: the access tokens end there within hours. Records
+        `ci_account.disconnected` with `by: admin`.
+      x-quader-permission:
+        permission: identities:write
+      parameters:
+        - name: username
+          in: path
+          required: true
+          description: The username.
+          schema:
+            type: string
+            x-quader-reserved-names: [me]
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: The account is disconnected.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
   /api/v1/users/me/preferences:
     get:
       operationId: getPreferences
@@ -9010,6 +9236,34 @@ paths:
   # <<< M1 repository
   #
   # >>> M4 ci
+  /api/v1/ci/providers:
+    get:
+      operationId: listCiProviders
+      tags: [ci]
+      summary: List the provider connections
+      description: |
+        The provider connections of `ci.providers` in the values, by name (R-CI-037, Q-CI-80): read-only, with the callback URL the
+        administrator registers at the provider and the number of accounts users connected. Never the client secret or its file.
+      x-quader-permission:
+        permission: ci:read
+      responses:
+        "200":
+          description: The connections.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CiProviderList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
   /api/v1/ci/issuers:
     get:
       operationId: listCiIssuers
@@ -29643,6 +29897,156 @@ components:
         nextCursor:
           type: [string, "null"]
           description: "Always `null`: a user holds at most `auth.sessions.max_per_user` sessions."
+    CiProviderKind:
+      type: string
+      enum: [github, gitlab, bitbucket, forgejo]
+      description: The kind of a provider connection (R-CI-037).
+    CiProviderChoice:
+      type: object
+      required: [name, kind, webUrl, connect, startUrl, revocable, revokePage]
+      properties:
+        name:
+          type: string
+          description: The connection's name in `ci.providers`.
+        kind:
+          $ref: "#/components/schemas/CiProviderKind"
+        webUrl:
+          type: string
+          description: The provider's web address, as users know it.
+        connect:
+          type: string
+          enum: [app, token]
+          description: "`app`: the browser goes to the provider's app; `token`: the user pastes a token."
+        startUrl:
+          type: [string, "null"]
+          description: "The connect flow's start, `/auth/connect/<name>/start`; `null` for `connect: token`."
+        revocable:
+          type: boolean
+          description: The provider has an API that ends the access at logout and disconnect (GitHub, GitLab with an app).
+        revokePage:
+          type: string
+          description: The provider's own page where the user ends the authorization.
+    CiProviderChoices:
+      type: object
+      required: [offered, items]
+      properties:
+        offered:
+          type: boolean
+          description: Whether the user settings show **Connected accounts** to the caller (R-UI-280).
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CiProviderChoice"
+    CiProvider:
+      type: object
+      required: [name, kind, webUrl, apiUrl, clientId, connect, callbackUrl, revocable, caBundleRef, useOutboundProxy, accounts, source]
+      properties:
+        name:
+          type: string
+        kind:
+          $ref: "#/components/schemas/CiProviderKind"
+        webUrl:
+          type: string
+        apiUrl:
+          type: string
+        clientId:
+          type: [string, "null"]
+          description: The app's client ID; `null` where users paste a token. The client secret is a mounted file and never shown.
+        connect:
+          type: string
+          enum: [app, token]
+        callbackUrl:
+          type: string
+          description: The URL to register at the provider as the app's callback.
+        revocable:
+          type: boolean
+        caBundleRef:
+          type: [string, "null"]
+        useOutboundProxy:
+          type: boolean
+        accounts:
+          type: integer
+          format: int64
+          description: How many accounts users connected at it.
+        source:
+          type: string
+          enum: [configuration]
+          description: "Always `configuration`: a connection is declared in the values only."
+    CiProviderList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CiProvider"
+    ConnectedAccount:
+      type: object
+      required: [id, provider, kind, webUrl, providerAccountId, login, how, connectedAt, lastUsedAt, activeUntil, sessions, revocable, revokePage]
+      properties:
+        id:
+          type: string
+          format: uuid
+        provider:
+          type: string
+          description: The connection's name.
+        kind:
+          type: [string, "null"]
+          enum: [github, gitlab, bitbucket, forgejo, null]
+          description: The connection's kind; `null` while a replica does not list the connection.
+        webUrl:
+          type: [string, "null"]
+        providerAccountId:
+          type: string
+          description: The provider's immutable ID of the account.
+        login:
+          type: string
+          description: The account's login at the provider when it was connected.
+        how:
+          type: string
+          enum: [app, token]
+          description: "`app`: through the connection's app; `token`: a token the user pasted."
+        connectedAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          type: [string, "null"]
+          format: date-time
+        activeUntil:
+          type: [string, "null"]
+          format: date-time
+          description: When this session's access ends; `null` when this session holds none, and always in an administrator's view.
+        sessions:
+          type: integer
+          format: int64
+          description: How many sessions hold access now.
+        revocable:
+          type: boolean
+        revokePage:
+          type: [string, "null"]
+          description: The provider's own page where the user ends the authorization.
+    ConnectedAccountList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConnectedAccount"
+    ConnectedAccountPaste:
+      type: object
+      additionalProperties: false
+      required: [provider, token]
+      properties:
+        provider:
+          type: string
+          maxLength: 64
+          description: The connection's name.
+        token:
+          type: string
+          writeOnly: true
+          maxLength: 4096
+          description: The token, with read scopes; checked once at the provider, sealed for this sign-in and never shown again.
     Preferences:
       type: object
       description: The caller's UI preferences (R-API-021). `revision` is the ETag number.

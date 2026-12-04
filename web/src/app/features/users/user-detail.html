@@ -260,6 +260,9 @@
     }
   </quader-disclosure>
 
+  <!-- The user's accounts at CI providers, metadata only (R-UI-280): never a token. -->
+  <quader-user-ci-accounts [username]="username()" />
+
   @if ((canWrite() && editable()) || (locked() && session.has('content:bypass')) || tokens()?.offersRevokeAll()) {
     <quader-disclosure
       i18n-heading="@@user.advanced"

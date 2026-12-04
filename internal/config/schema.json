@@ -1648,6 +1648,51 @@
           },
           "type": "object"
         },
+        "providers": {
+          "default": [],
+          "description": "Provider connections (R-CI-037, Q-CI-80): an app registration per provider instance, so users connect their account there to pick pipelines (R-AUTH-047). quader migrate applies them by name; one no longer listed is deleted with the accounts users connected at it. Declared here only: the API and the UI show them read-only.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "api_url": {
+                "description": "The provider's API, https. Default per kind: https://api.github.com (an Enterprise Server: \u003cweb_url\u003e/api/v3), \u003cweb_url\u003e/api/v4, https://api.bitbucket.org/2.0, \u003cweb_url\u003e/api/v1.",
+                "type": "string"
+              },
+              "ca_bundle_ref": {
+                "description": "A PEM bundle for a provider behind a private CA, beside the system roots: file:/path; never key material.",
+                "type": "string"
+              },
+              "client_id": {
+                "description": "The client ID of the app registered at the provider (a GitHub App, a GitLab application, a Bitbucket OAuth consumer). Empty: users paste a token. Never set for forgejo.",
+                "type": "string"
+              },
+              "client_secret_file": {
+                "description": "File with the app's client secret, mounted into the api pods only; required with client_id.",
+                "type": "string",
+                "x-quader-secret": "file-only"
+              },
+              "kind": {
+                "description": "github, gitlab, bitbucket or forgejo; required.",
+                "type": "string"
+              },
+              "name": {
+                "description": "The connection's handle in the API, the audit trail and the callback URL /auth/connect/\u003cname\u003e/callback: ^[a-z0-9][a-z0-9._-]{1,63}$, unique; required.",
+                "type": "string"
+              },
+              "use_outbound_proxy": {
+                "description": "Default false: call the provider through the installation's outbound proxy.",
+                "type": "boolean"
+              },
+              "web_url": {
+                "description": "The provider's web address, https: where users sign in. Default per kind: https://github.com, https://gitlab.com, https://bitbucket.org; required for forgejo.",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array",
+          "x-quader-env": "QUADER_CI_PROVIDERS"
+        },
         "replay": {
           "additionalProperties": false,
           "properties": {

@@ -510,12 +510,21 @@ describe('App shell', () => {
     const sidebar = root.querySelector('aside.sidebar')!;
     expect([...sidebar.querySelectorAll('nav .context-title')].map((t) => t.textContent?.trim())).toEqual(['User settings']);
     const entries = () => [...sidebar.querySelectorAll<HTMLAnchorElement>('nav a.nav-link')];
-    expect(entries().map((a) => a.querySelector('.nav-label')?.textContent?.trim())).toEqual(['Profile', 'Personal tokens', 'Preferences', 'Sessions', 'Usage']);
+    // Connected accounts is offered by the server's rule (R-UI-280): the fakes offer it.
+    expect(entries().map((a) => a.querySelector('.nav-label')?.textContent?.trim())).toEqual([
+      'Profile',
+      'Personal tokens',
+      'Preferences',
+      'Sessions',
+      'Connected accounts',
+      'Usage',
+    ]);
     expect(entries().map((a) => a.getAttribute('href'))).toEqual([
       '/user-settings/profile',
       '/user-settings/tokens',
       '/user-settings/preferences',
       '/user-settings/sessions',
+      '/user-settings/connected-accounts',
       '/user-settings/usage',
     ]);
     // The main area's entries are gone while the area is open, as in the admin area.

@@ -1,4 +1,5 @@
 import { Injectable, computed, effect, inject, untracked } from '@angular/core';
+import { CiAccountsOffer } from './ci-accounts-offer';
 import { MalwareSwitchStore } from './malware-switch';
 import { ProjectContext, projectKeyOf } from './project-context';
 import { SessionStore } from './session-store';
@@ -20,8 +21,11 @@ export interface NavItem {
   readonly icon: string;
   /** Capability from `authz/me` that shows the entry (R-UI-002); none means always shown. */
   readonly capability?: string;
-  /** A feature of the installation the entry needs: `malware`, shown while the malware scanning is on (Q-UI-870). */
-  readonly feature?: 'malware';
+  /**
+   * A feature of the installation the entry needs: `malware`, shown while the malware scanning is on (Q-UI-870); `ci-accounts`, shown
+   * while the server offers the caller **Connected accounts** (R-UI-280).
+   */
+  readonly feature?: 'malware' | 'ci-accounts';
 }
 
 /** A section of the sidebar with nested entries that can be folded. */
@@ -142,6 +146,14 @@ export const NAV_AREAS: readonly NavArea[] = [
           { kind: 'item', route: '/user-settings/tokens', icon: 'key', label: $localize`:@@nav.user-settings.tokens:Personal tokens` },
           { kind: 'item', route: '/user-settings/preferences', icon: 'tune', label: $localize`:@@nav.user-settings.preferences:Preferences` },
           { kind: 'item', route: '/user-settings/sessions', icon: 'devices', label: $localize`:@@nav.user-settings.sessions:Sessions` },
+          // After Sessions: the accounts at CI providers, sealed to a session (R-UI-280).
+          {
+            kind: 'item',
+            route: '/user-settings/connected-accounts',
+            icon: 'link',
+            label: $localize`:@@nav.user-settings.connected-accounts:Connected accounts`,
+            feature: 'ci-accounts',
+          },
           { kind: 'item', route: '/user-settings/usage', icon: 'query_stats', label: $localize`:@@nav.user-settings.usage:Usage` },
         ],
       },
@@ -310,8 +322,13 @@ export class Navigation {
   private readonly session = inject(SessionStore);
   private readonly context = inject(ProjectContext);
   private readonly malware = inject(MalwareSwitchStore);
+  private readonly ciAccounts = inject(CiAccountsOffer);
 
   constructor() {
+    // Connected accounts (R-UI-280) are offered by the server's rule; asked once a user is signed in.
+    effect(() => {
+      if (this.session.authenticated() && this.session.whoami()?.principal.kind === 'user') untracked(() => void this.ciAccounts.load());
+    });
     // The one entry that depends on the installation (Settings › Malware scanning) asks once the caller could see it.
     effect(() => {
       if (this.session.capabilities().includes('settings:read')) untracked(() => void this.malware.load());
@@ -326,8 +343,9 @@ export class Navigation {
   readonly areas = computed<readonly NavArea[]>(() => {
     const capabilities = this.session.capabilities();
     const malware = this.malware.enabled();
+    const ciAccounts = this.ciAccounts.offered();
     const allowed = (i: Pick<NavItem, 'capability' | 'feature'>) =>
-      (!i.capability || capabilities.includes(i.capability)) && (i.feature !== 'malware' || malware);
+      (!i.capability || capabilities.includes(i.capability)) && (i.feature !== 'malware' || malware) && (i.feature !== 'ci-accounts' || ciAccounts);
     const entries = (list: readonly NavEntry[]): NavEntry[] =>
       list.flatMap((e): NavEntry[] => {
         if (e.kind === 'item') return allowed(e) ? [e] : [];

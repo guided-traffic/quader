@@ -310,6 +310,23 @@ the whole of what a replica sees of the target's credentials.
 {{- $_ := set $providers .providerId (dict "client_secret_file" (printf "/var/run/secrets/quader/oidc-%s/client-secret" .providerId)) -}}
 {{- end -}}
 {{- $_ := set $managed "auth" (dict "break_glass" $bg "oidc" (dict "providers" $providers)) -}}
+{{- /* Provider connections (R-CI-037): the list of config.ci.providers, each entry named in secrets.ciProviders with the path of its
+mount in the api pods. A list cannot be merged by key, so the chart renders the whole list. */ -}}
+{{- $ciSecrets := dict -}}
+{{- range $s.ciProviders -}}
+{{- $_ := set $ciSecrets .name (printf "/var/run/secrets/quader/ci-provider-%s/client-secret" .name) -}}
+{{- end -}}
+{{- $ciProviders := list -}}
+{{- range (dig "ci" "providers" (list) .Values.config) -}}
+{{- $p := deepCopy . -}}
+{{- if hasKey $ciSecrets (.name | default "") -}}
+{{- $_ := set $p "client_secret_file" (get $ciSecrets .name) -}}
+{{- end -}}
+{{- $ciProviders = append $ciProviders $p -}}
+{{- end -}}
+{{- if $ciProviders -}}
+{{- $_ := set $managed "ci" (dict "providers" $ciProviders) -}}
+{{- end -}}
 {{- $keys := $s.encryption.keys -}}
 {{- if $keys -}}
 {{- $files := list -}}

@@ -45,6 +45,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/auth/session"
 	"github.com/guided-traffic/quader/internal/cache"
+	"github.com/guided-traffic/quader/internal/ci/account"
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -97,7 +98,11 @@ type env struct {
 	edge     *httptest.Server
 	baseURL  string
 	replicas []*replica
-	next     atomic.Uint64
+	// ciProviders, when set before start, gives every replica the connected accounts at CI providers (R-AUTH-047): the connect
+	// routes, the revocation at logout and the operations of the management API (ci_accounts_test.go).
+	ciProviders []config.CIProvider
+	accounts    map[string]*account.Service
+	next        atomic.Uint64
 
 	mu     sync.Mutex
 	served []string // replica of each request, in order
@@ -317,7 +322,25 @@ func (e *env) newReplica(name string, auth config.Auth, wait bool) *replica {
 		}
 	}
 	rep := &replica{name: name, db: db, changes: changes, sessions: store, login: svc, mux: http.NewServeMux()}
-	edge := loginapi.New(svc, store, loginapi.Options{ClientAddr: addr, Source: source, Origin: origin})
+	var accounts *account.Service
+	if e.ciProviders != nil {
+		accounts, err = account.New(account.Options{
+			DB: db, Ring: e.ring, Providers: e.ciProviders, BaseURL: e.baseURL, Sessions: store, Audit: e.audit, Log: quiet,
+			Client: account.Clients(out, config.Outbound{TLS: config.OutboundTLS{CAFiles: []string{e.caPEM}, MinVersion: "1.2"}}),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		e.mu.Lock()
+		if e.accounts == nil {
+			e.accounts = map[string]*account.Service{}
+		}
+		e.accounts[name] = accounts
+		e.mu.Unlock()
+	}
+	edge := loginapi.New(svc, store, loginapi.Options{ClientAddr: addr, Source: source, Origin: origin, Accounts: accounts, Log: quiet})
+	rep.mux.HandleFunc(loginapi.RouteConnectStart, edge.HandleConnectStart)
+	rep.mux.HandleFunc(loginapi.RouteConnectCallback, edge.HandleConnectCallback)
 	rep.mux.HandleFunc(loginapi.RouteStart, edge.HandleStart)
 	rep.mux.HandleFunc(loginapi.RouteCallback, edge.HandleCallback)
 	rep.mux.HandleFunc(loginapi.RouteLogout, edge.HandleLogout)

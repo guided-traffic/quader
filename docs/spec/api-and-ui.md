@@ -3388,6 +3388,11 @@ Owned by [ci-federation.md](ci-federation.md):
 | GET | `/api/v1/ci/issuances`, `/api/v1/ci/issuances/{tokenId}` | Issued CI tokens with job context | `admin`, `tokens:read` |
 | POST | `/api/v1/ci/issuances/revoke` | Revoke matching CI tokens | `admin`, `tokens:revoke` |
 | POST | `/api/v1/auth/oidc/token` | Exchange a CI ID token for a `qdr_cit_` token (INV-10) | anonymous; the ID token is the proof |
+| GET | `/api/v1/ci/providers` | The provider connections of the values, read-only, with each callback URL and the number of connected accounts (R-CI-037) | `ci:read` |
+| GET | `/api/v1/users/me/ci-providers` | The connections the caller can connect an account at, and whether **Connected accounts** is offered ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-047) | authenticated |
+| GET, POST | `/api/v1/users/me/ci-accounts` | The caller's connected accounts; connect one with a pasted token | a UI session only (`403 session_required`) |
+| DELETE | `/api/v1/users/me/ci-accounts/{id}` | Disconnect, revoking this session's access at the provider where it can | a UI session only |
+| GET, DELETE | `/api/v1/users/{username}/ci-accounts[/{id}]` | A user's connected accounts, metadata only; disconnect | `identities:read`, `identities:write` |
 
 The permission column names the role that holds the capabilities of the operations: the issuer, mapping,
 dry-run and snippet operations declare `ci:read` (the reads, the dry run and the snippet) and `ci:write` (the writes,
@@ -4233,7 +4238,7 @@ selected tab live in query parameters; a version of a package is an object with 
 | `/builds`, `/builds/{build}`, `/builds/{build}/{number}` | Builds (P1, specified, not built) | R-UI-040 |
 | `/guides`, `/guides/{format}` | Guides: the formats as tiles, the repositories of one format | R-UI-124 |
 | `/guides/{format}/{class}` (`?client=`) | The guide of a class without a repository | R-UI-124 |
-| `/user-settings` (leads to `profile`), `/user-settings/profile`, `/user-settings/tokens`, `/user-settings/preferences`, `/user-settings/sessions`, `/user-settings/usage` | The user settings: profile, personal tokens, preferences, sessions, the caller's own usage | R-UI-029, R-UI-185 |
+| `/user-settings` (leads to `profile`), `/user-settings/profile`, `/user-settings/tokens`, `/user-settings/preferences`, `/user-settings/sessions`, `/user-settings/connected-accounts`, `/user-settings/usage` | The user settings: profile, personal tokens, preferences, sessions, connected accounts at CI providers, the caller's own usage | R-UI-029, R-UI-280, R-UI-185 |
 | `/integrations/webhooks`, `/integrations/webhooks/{key}` | Webhooks (P1, specified, not built) | R-UI-039 |
 | `/admin`, `/admin/dashboard` | The admin area starts at the dashboard for the holder of `settings:read`, else at its first screen the caller may use | R-UI-038 (Q-OPS-175) |
 | `/admin/upstream` (`?q=`) | Upstream registries: the well-known repositories of the project `upstream`, switched on and off | R-UI-187 |
@@ -4247,7 +4252,7 @@ selected tab live in query parameters; a version of a package is an object with 
 | `/admin/tokens` | Tokens | R-UI-030 |
 | `/admin/usage`, `/admin/usage/{kind}/{id}` | The usage of the instance and one caller's usage | R-UI-183, R-UI-184 |
 | `/admin/limits`, `/admin/limits/profiles`, `/admin/limits/profiles/new`, `/admin/limits/profiles/{key}`, `/admin/limits/projects`, `/admin/limits/blocks` | Download limits: rules, profiles and a profile's editor, the projects' maxima, blocks | R-UI-177, R-UI-178 |
-| `/admin/ci`, `/admin/ci/new`, `/admin/ci/issuances`, `/admin/ci/{issuer}`, `/admin/ci/{issuer}/mappings/new`, `/admin/ci/{issuer}/mappings/{mapping}`, `/admin/ci/{issuer}/test` | CI identity: issuers, a new issuer, the issuances, an issuer and its mappings, the claim tester (Q-UI-99) | R-UI-035, R-UI-036 |
+| `/admin/ci`, `/admin/ci/new`, `/admin/ci/issuances`, `/admin/ci/providers`, `/admin/ci/{issuer}`, `/admin/ci/{issuer}/mappings/new`, `/admin/ci/{issuer}/mappings/{mapping}`, `/admin/ci/{issuer}/test` | CI identity: issuers, a new issuer, the issuances, the provider connections (Q-UI-1693), an issuer and its mappings, the claim tester (Q-UI-99) | R-UI-035, R-UI-036, R-UI-280 |
 | `/admin/bastions` | Bastions: one page with a card per registration ([bastion.md](bastion.md) Q-BAS-95) | [bastion.md](bastion.md) R-BAS-007 |
 | `/admin/bastions/{name}` | No page: the trail's step of a registration's name, which leads to its card on `/admin/bastions` | R-UI-241 |
 | `/admin/bastions/{name}/limits`, `/admin/bastions/{name}/limits/blocks` | A Bastion's download limits: the rules of its place and the blocks its replicas reported | R-UI-241 |
@@ -5688,6 +5693,7 @@ Priority: **MVP** · Covers: UI-053, AUTHN-039, AUTHN-040
   | **Personal tokens** | `/user-settings/tokens` | the caller's tokens, **Create token** |
   | **Preferences** | `/user-settings/preferences` | **Mode**, **Language**, **Time format**, the single-key shortcuts |
   | **Sessions** | `/user-settings/sessions` | the browser sessions, **End all other sessions** |
+  | **Connected accounts** | `/user-settings/connected-accounts` | the accounts at CI providers, **Connect**, **Disconnect** (R-UI-280); shown to a user who can write CI mappings or has an account connected |
   | **Usage** | `/user-settings/usage` | the caller's own usage and limits (R-UI-185) |
 
 - Profile (`GET /api/v1/users/me`): one column ([Q-UI-333](#q-ui-333--a-pages-sections-are-quiet-disclosures-tokens-too-open-while-there-is-a-token-the-profile-follows)): the avatar, the identity as read-only fields (from the identity
@@ -13419,16 +13425,31 @@ Acceptance criteria:
 ### R-UI-280 · Connected accounts
 Priority: **P1** · Covers: quader-only
 
-Not built (package P4). The section of the user settings of [identity-and-authentication.md](identity-and-authentication.md)
-R-AUTH-047, shown to a user who can write mappings somewhere (`ci:write` or Owner of a project) or who has an account connected.
+The page **Connected accounts** of the user settings ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-047),
+shown to a user who can write mappings somewhere (`ci:write` or Owner of a project) or who has an account connected
+([Q-UI-1692](#q-ui-1692--connected-accounts-is-a-page-of-the-user-settings-offered-by-the-servers-rule)).
 
 - A row per account: provider and host, the login at the provider, how it was connected (authorized app or pasted token), what
-  Quader may do in words ("Read repositories, branches and workflows"), its state ("Active for this sign-in until 18:30" or
+  Quader may do in words ("Read repositories, branches and workflows"), its state ("Active for this sign-in until" a time, or
   "Connects when you browse"), connected and last used in the reader's time form (R-UI-250).
-- **Disconnect** opens a dialog that says what happens (Quader forgets the account, ends its access in every session, revokes it at
-  the provider) and links the provider's own page where the provider has no revocation call.
-- Empty state: "No connected accounts." with the providers the administrator registered. An administrator sees the same rows on a
-  user's page, with **Disconnect**, never a token.
+- **Disconnect** opens a dialog that says what happens (Quader forgets the account, ends its access in every sign-in, revokes this
+  sign-in's access at the provider where it can) and links the provider's own page where the provider has no revocation call or the
+  account was connected with a pasted token.
+- **Connect an account**: a button per connection the administrator registered. An app goes through the provider and returns to the
+  page with the outcome, shown once ([Q-UI-1694](#q-ui-1694--a-connect-returns-to-the-page-with-its-outcome-shown-once)); a connection
+  without an app opens a dialog that takes a pasted token in a password field and links the provider's token page.
+- Empty state: "No connected accounts." above the providers. An administrator sees a user's accounts in the section **Connected
+  accounts** of the user's page, with the count of active sign-ins and **Disconnect**, never a token. The provider connections are the
+  page **Provider connections** of the CI identity area ([Q-UI-1693](#q-ui-1693--the-provider-connections-are-a-page-of-the-ci-identity-area)):
+  read-only, the Helm configuration mark, the callback URL with a copy button.
+
+Built (package P4): [connected-accounts.ts](../../web/src/app/features/profile/connected-accounts.ts) with its dialogs
+([connected-accounts-dialogs.ts](../../web/src/app/features/profile/connected-accounts-dialogs.ts)),
+[user-ci-accounts.ts](../../web/src/app/features/users/user-ci-accounts.ts), [provider-list.ts](../../web/src/app/features/ci/provider-list.ts),
+the side bar's entry through [ci-accounts-offer.ts](../../web/src/app/core/ci-accounts-offer.ts). Tests:
+[connected-accounts.spec.ts](../../web/src/app/features/profile/connected-accounts.spec.ts). Rendered
+([ci-accounts.ts](../../web/e2e/renders/ci-accounts.ts)): `ci-accounts-none`, `ci-accounts-one`, `ci-accounts-three` (with the paste and
+the Disconnect dialogs), `ci-accounts-outcome`, `user-ci-accounts`, `ci-providers`.
 
 Acceptance criteria:
 
@@ -35593,6 +35614,33 @@ mark **Suspended** beside its name with the help sign that says why and who can 
 as **Disabled** is marked. The issuer list gains the column **Projects** (Available, Not available), so the administrator sees the
 approval of every issuer at once.
 **Applied in the spec:** R-UI-035.
+
+### Q-UI-1692 · Connected accounts is a page of the user settings, offered by the server's rule
+
+Status: **Decided by the development agent** (package P4 of the CI plan, 2026-12-04).
+
+Options: a section of the profile (the research's first sketch); a page of the user settings' side bar. Chosen: **the page**, after
+**Sessions**, as the owner's user settings have one page per category (2026-12-03). The entry is shown by the answer of
+`GET /api/v1/users/me/ci-providers` (`offered`): a user who can write mappings somewhere (`ci:write`, or Owner of a project, read from
+the decision point) while a connection is declared, or who has an account connected. The UI reads it once per sign-in and again after a
+connect or a disconnect. **Applied in the spec:** R-UI-280.
+
+### Q-UI-1693 · The provider connections are a page of the CI identity area
+
+Status: **Decided by the development agent** (package P4, 2026-12-04).
+
+Options: a tab of the CI view (R-UI-279, package P3, not built); a page `/admin/ci/providers` linked from the CI identity page. Chosen:
+**the page** now; the CI view takes it as its tab **Provider connections** when P3 is built. **Applied in the spec:** R-UI-280,
+[ci-federation.md](ci-federation.md) R-CI-037.
+
+### Q-UI-1694 · A connect returns to the page with its outcome, shown once
+
+Status: **Decided by the development agent** (package P4, 2026-12-04).
+
+Options: an error page of the connect route, as the sign-in's; a redirect into the UI with `connect=connected|denied|expired|failed`
+and the connection's name. Chosen: **the redirect**: the user is signed in and stays in the application, the page says the outcome in
+one sentence and replaces the address, so a reload does not repeat it. **Applied in the spec:** R-UI-280,
+[identity-and-authentication.md](identity-and-authentication.md) R-AUTH-047.
 
 ## What this does not cover
 

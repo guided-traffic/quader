@@ -669,6 +669,10 @@ secrets:
   #  - providerId: corp                 # the ID of a provider in config.auth.oidc.providers ([a-z0-9-], at most 32)
   #    existingSecret: quader-oidc-corp
   #    key: client-secret
+  ciProviders: []                       # no app secret; mounted in api pods only. Each entry mounts the Secret at /var/run/secrets/quader/ci-provider-<name>/ and renders client_secret_file of the entry of config.ci.providers with that name (R-CI-037)
+  #  - name: github                     # the name of an entry of config.ci.providers that has a client_id
+  #    existingSecret: quader-ci-github
+  #    key: client-secret
   # The accounts of the registries of the built-in project upstream (R-HA-073), by the key Admin area › Upstream registries shows
   # (docker-hub, quay, ghcr, gitlab, npmjs, ..., scanner-trivy). Each entry projects its Secret into the api, packages and worker pods at
   # /var/run/secrets/quader/upstream-accounts/<key>/ and renders config.repositories.upstream_accounts.<key>, which the migration Job

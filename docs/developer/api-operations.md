@@ -265,6 +265,17 @@ operation in this one table.
 | `GET /api/v1/users/{username}/sessions` | `listUserSessions` | `identities:read` |
 | `DELETE /api/v1/users/{username}/sessions` | `endUserSessions` | `identities:write` |
 
+**ci-accounts**
+
+| Method and path | Operation | Permission |
+|---|---|---|
+| `GET /api/v1/users/me/ci-providers` | `listOwnCiProviders` | authenticated · a session or an inheriting token (`x-quader-owner-rights`) |
+| `GET /api/v1/users/me/ci-accounts` | `listOwnCiAccounts` | authenticated · a session or an inheriting token (`x-quader-owner-rights`); the handler then takes a UI session only (`session_required`) |
+| `POST /api/v1/users/me/ci-accounts` | `connectOwnCiAccount` | authenticated · a session or an inheriting token (`x-quader-owner-rights`); the handler then takes a UI session only (`session_required`) |
+| `DELETE /api/v1/users/me/ci-accounts/{id}` | `disconnectOwnCiAccount` | authenticated · a session or an inheriting token (`x-quader-owner-rights`); the handler then takes a UI session only (`session_required`) |
+| `GET /api/v1/users/{username}/ci-accounts` | `listUserCiAccounts` | `identities:read` |
+| `DELETE /api/v1/users/{username}/ci-accounts/{id}` | `disconnectUserCiAccount` | `identities:write` |
+
 **preferences**
 
 | Method and path | Operation | Permission |
@@ -317,6 +328,7 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 
 | Method and path | Operation | Permission |
 |---|---|---|
+| `GET /api/v1/ci/providers` | `listCiProviders` | `ci:read` |
 | `GET /api/v1/ci/issuers` | `listCiIssuers` | `ci:read` |
 | `POST /api/v1/ci/issuers` | `createCiIssuer` | `ci:write` · recent sign-in |
 | `POST /api/v1/ci/issuers:test` | `testCiIssuer` | `ci:write` |

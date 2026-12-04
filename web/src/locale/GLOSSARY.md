@@ -97,6 +97,7 @@ unless the line is too short, and then breaks at the joint with a hyphen; withou
 | CI identity, CI issuer, mapping (of a CI issuer), tier (of mappings) | CI-Identität, CI-Aussteller, Zuordnung, Ebene |
 | claim, claim tester, dry run | Claim, Claim-Tester, Testlauf |
 | ID token, exchange (of an ID token for a token) | ID-Token, Austausch |
+| connected account (at a CI provider), provider connection, connect, disconnect (an account), callback URL | verbundenes Konto, Anbieterverbindung, verbinden, trennen, Callback-URL |
 | inline grant, signing key, issuance (of a token) | Inline-Berechtigung, Signaturschlüssel, Ausstellung |
 | Bastion (the read-only cache instance), registration (of a Bastion), handshake, grace period | Bastion (plural Bastionen), Registrierung, Handshake, Karenzzeit |
 | direct reads from the object store (a Bastion's handover per blob), main installation | direkte Lesezugriffe auf den Objektspeicher, Hauptinstallation |

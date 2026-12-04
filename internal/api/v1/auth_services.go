@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/session"
 	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/ci/account"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
@@ -52,6 +53,9 @@ type AuthServices struct {
 	// PublicContent reports whether an anonymous visitor reads anything through the endpoint of the request (`publicContent`
 	// of login-options, R-AUTH-009). Nil: false.
 	PublicContent func(ctx context.Context) bool
+	// Accounts is the connected accounts at CI providers (R-AUTH-047) and the provider connections (R-CI-037); nil answers their
+	// operations with 503.
+	Accounts *account.Service
 	// Config is the auth section: the session windows, the provider issuers for a
 	// pending identity link, the break-glass username, the ceilings.
 	Config config.Auth

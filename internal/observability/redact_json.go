@@ -6,8 +6,11 @@ import (
 )
 
 // scrubTriggers are the substrings, lower-cased, without which Scrub changes nothing: a Quader token, an Authorization value, the
-// user information or query of an address, the path and query of a login, a handover.
-var scrubTriggers = [][]byte{[]byte("qdr_"), []byte("bearer"), []byte("basic"), []byte("@"), []byte("?"), []byte("/auth/cli/"), []byte("id_token_hint"), []byte("andover"), []byte("eyjsaw5rijoi")}
+// user information or query of an address, the path and query of a login, a handover, a CI provider's token.
+var scrubTriggers = [][]byte{
+	[]byte("qdr_"), []byte("bearer"), []byte("basic"), []byte("@"), []byte("?"), []byte("/auth/cli/"), []byte("id_token_hint"), []byte("andover"), []byte("eyjsaw5rijoi"),
+	[]byte("ghu_"), []byte("gho_"), []byte("ghs_"), []byte("ghr_"), []byte("ghp_"), []byte("github_pat_"), []byte("glpat-"), []byte("atatt"),
+}
 
 // scrubTriggered reports whether raw holds a substring the scrubber acts on.
 func scrubTriggered(raw []byte) bool {

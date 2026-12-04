@@ -2371,6 +2371,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/users/me/ci-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the providers the caller can connect an account at
+         * @description The provider connections of `ci.providers` a user connects an account at, to pick pipelines there
+         *     ([identity-and-authentication.md](../docs/spec/identity-and-authentication.md) R-AUTH-047, R-CI-037), and whether the user
+         *     settings offer the section **Connected accounts** (`offered`): to a user who can write CI mappings somewhere (`ci:write`, or
+         *     Owner of a project) or who has an account connected. A token whose scope does not inherit its owner's rights answers `403`.
+         */
+        get: operations["listOwnCiProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/ci-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller's connected accounts
+         * @description The caller's accounts at CI providers (R-AUTH-047), each with `activeUntil`, the end of this session's access, or `null`
+         *     when this session holds none (it connects when the user browses). Never a token. Only a UI session: any other credential
+         *     answers `403 session_required`, because the access is sealed with the session cookie.
+         */
+        get: operations["listOwnCiAccounts"];
+        put?: never;
+        /**
+         * Connect an account with a pasted token
+         * @description Connects an account at a provider connection without an app registration (Forgejo, or a provider whose administrator
+         *     registered no app) with a token the user pasted (R-AUTH-047). One call to the provider's user endpoint checks it; it is sealed
+         *     with this session's cookie and ends with the sign-in. Records `ci_account.connected`. Only a UI session (`403
+         *     session_required`); a connection with an app answers `409 ci_provider_app_only`, a token the provider refuses `422
+         *     ci_provider_token_rejected`, a provider that does not answer `502 ci_provider_unavailable`.
+         */
+        post: operations["connectOwnCiAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/ci-accounts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Disconnect one of the caller's accounts
+         * @description Forgets the account: its link and its access in every session (R-AUTH-047). When this session holds an access the provider can
+         *     revoke (GitHub, GitLab), it is revoked at the provider afterwards; a failure there does not fail the request and is recorded
+         *     as `ci_account.provider_revocation`. Records `ci_account.disconnected`. Only a UI session (`403 session_required`); an
+         *     unknown ID or another user's account answers `404`.
+         */
+        delete: operations["disconnectOwnCiAccount"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{username}/ci-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a user's connected accounts
+         * @description A user's accounts at CI providers, metadata only (R-AUTH-047): provider, login, how connected, connected and last used, and
+         *     `sessions`, how many sessions hold access now. Never a token, and no way to use one.
+         */
+        get: operations["listUserCiAccounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{username}/ci-accounts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Disconnect a user's account
+         * @description Forgets a user's account with its access in every session, for offboarding (R-AUTH-047). An administrator holds no session
+         *     cookie of the user, so nothing is revoked at the provider: the access tokens end there within hours. Records
+         *     `ci_account.disconnected` with `by: admin`.
+         */
+        delete: operations["disconnectUserCiAccount"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/me/preferences": {
         parameters: {
             query?: never;
@@ -3228,6 +3347,27 @@ export interface paths {
          *     below Owner `403`.
          */
         post: operations["moveRepository"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ci/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the provider connections
+         * @description The provider connections of `ci.providers` in the values, by name (R-CI-037, Q-CI-80): read-only, with the callback URL the
+         *     administrator registers at the provider and the number of accounts users connected. Never the client secret or its file.
+         */
+        get: operations["listCiProviders"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -13150,6 +13290,109 @@ export interface components {
             items: components["schemas"]["Session"][];
             /** @description Always `null`: a user holds at most `auth.sessions.max_per_user` sessions. */
             nextCursor: string | null;
+        };
+        /**
+         * @description The kind of a provider connection (R-CI-037).
+         * @enum {string}
+         */
+        CiProviderKind: "github" | "gitlab" | "bitbucket" | "forgejo";
+        CiProviderChoice: {
+            /** @description The connection's name in `ci.providers`. */
+            name: string;
+            kind: components["schemas"]["CiProviderKind"];
+            /** @description The provider's web address, as users know it. */
+            webUrl: string;
+            /**
+             * @description `app`: the browser goes to the provider's app; `token`: the user pastes a token.
+             * @enum {string}
+             */
+            connect: "app" | "token";
+            /** @description The connect flow's start, `/auth/connect/<name>/start`; `null` for `connect: token`. */
+            startUrl: string | null;
+            /** @description The provider has an API that ends the access at logout and disconnect (GitHub, GitLab with an app). */
+            revocable: boolean;
+            /** @description The provider's own page where the user ends the authorization. */
+            revokePage: string;
+        };
+        CiProviderChoices: {
+            /** @description Whether the user settings show **Connected accounts** to the caller (R-UI-280). */
+            offered: boolean;
+            items: components["schemas"]["CiProviderChoice"][];
+        };
+        CiProvider: {
+            name: string;
+            kind: components["schemas"]["CiProviderKind"];
+            webUrl: string;
+            apiUrl: string;
+            /** @description The app's client ID; `null` where users paste a token. The client secret is a mounted file and never shown. */
+            clientId: string | null;
+            /** @enum {string} */
+            connect: "app" | "token";
+            /** @description The URL to register at the provider as the app's callback. */
+            callbackUrl: string;
+            revocable: boolean;
+            caBundleRef: string | null;
+            useOutboundProxy: boolean;
+            /**
+             * Format: int64
+             * @description How many accounts users connected at it.
+             */
+            accounts: number;
+            /**
+             * @description Always `configuration`: a connection is declared in the values only.
+             * @enum {string}
+             */
+            source: "configuration";
+        };
+        CiProviderList: {
+            items: components["schemas"]["CiProvider"][];
+        };
+        ConnectedAccount: {
+            /** Format: uuid */
+            id: string;
+            /** @description The connection's name. */
+            provider: string;
+            /**
+             * @description The connection's kind; `null` while a replica does not list the connection.
+             * @enum {string|null}
+             */
+            kind: "github" | "gitlab" | "bitbucket" | "forgejo" | null;
+            webUrl: string | null;
+            /** @description The provider's immutable ID of the account. */
+            providerAccountId: string;
+            /** @description The account's login at the provider when it was connected. */
+            login: string;
+            /**
+             * @description `app`: through the connection's app; `token`: a token the user pasted.
+             * @enum {string}
+             */
+            how: "app" | "token";
+            /** Format: date-time */
+            connectedAt: string;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+            /**
+             * Format: date-time
+             * @description When this session's access ends; `null` when this session holds none, and always in an administrator's view.
+             */
+            activeUntil: string | null;
+            /**
+             * Format: int64
+             * @description How many sessions hold access now.
+             */
+            sessions: number;
+            revocable: boolean;
+            /** @description The provider's own page where the user ends the authorization. */
+            revokePage: string | null;
+        };
+        ConnectedAccountList: {
+            items: components["schemas"]["ConnectedAccount"][];
+        };
+        ConnectedAccountPaste: {
+            /** @description The connection's name. */
+            provider: string;
+            /** @description The token, with read scopes; checked once at the provider, sealed for this sign-in and never shown again. */
+            token: string;
         };
         /**
          * @description The caller's UI preferences (R-API-021). `revision` is the ETag number.
@@ -26993,6 +27236,173 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
+    listOwnCiProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The providers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiProviderChoices"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listOwnCiAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The accounts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectedAccountList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    connectOwnCiAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectedAccountPaste"];
+            };
+        };
+        responses: {
+            /** @description The account is connected for this sign-in. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectedAccount"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            502: components["responses"]["BadGateway"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    disconnectOwnCiAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The account is disconnected. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listUserCiAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The username. */
+                username: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The accounts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectedAccountList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    disconnectUserCiAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The username. */
+                username: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The account is disconnected. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
     getPreferences: {
         parameters: {
             query?: never;
@@ -29216,6 +29626,31 @@ export interface operations {
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listCiProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The connections. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiProviderList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

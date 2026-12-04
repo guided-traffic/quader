@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob/history"
 	storagekeys "github.com/guided-traffic/quader/internal/blob/keys"
 	"github.com/guided-traffic/quader/internal/cache"
+	"github.com/guided-traffic/quader/internal/ci/account"
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/filelinks"
 	"github.com/guided-traffic/quader/internal/files"
@@ -198,6 +199,9 @@ type sessionsArea struct{ store *session.Store }
 type loginArea struct {
 	service *oidc.Service
 	handler *login.Handler
+	// accounts is the connected accounts at CI providers (R-AUTH-047): the connect routes of the handler, the revocation at logout
+	// and the operations of the management API.
+	accounts *account.Service
 }
 
 // authArea is the authentication stage of the client listeners' chains and the

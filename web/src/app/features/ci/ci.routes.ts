@@ -2,8 +2,8 @@ import { Routes } from '@angular/router';
 import { unsavedChangesGuard } from '../../shared/unsaved-guard';
 
 /**
- * The CI identity screens of the administrators (R-UI-035, R-UI-036). The literal paths (`new`,
- * `issuances`) precede `:issuer`, whose children take the issuer from the path; the mapping editor
+ * The CI identity screens of the administrators (R-UI-035, R-UI-036, the provider connections of R-UI-280). The literal paths
+ * (`new`, `issuances`, `providers`) precede `:issuer`, whose children take the issuer from the path; the mapping editor
  * leaves with a question when it holds unsaved changes. The parent carries the title that gives the
  * breadcrumb its issuer step.
  */
@@ -22,6 +22,11 @@ export const CI_ROUTES: Routes = [
     path: 'issuances',
     title: $localize`:@@route.ci.issuances.title:Issued CI tokens`,
     loadComponent: () => import('./issuances-page').then((m) => m.IssuancesPage),
+  },
+  {
+    path: 'providers',
+    title: $localize`:@@route.ci.providers.title:Provider connections`,
+    loadComponent: () => import('./provider-list').then((m) => m.ProviderList),
   },
   {
     path: ':issuer',

@@ -4286,6 +4286,7 @@ The chart MUST refuse to render, naming the offending value, before anything is 
 | Two pools of a role with the same name, two pools with the same path prefix or queue, a pool path outside the families of its role or equal to one of the role's own prefixes of R-HA-037, a worker pool queue that does not exist, or a pool whose name starts with `ep-` (R-HA-062) | the pools |
 | Worker pools that claim every queue; a worker pool without a replica; an `endpoints.default.surface` without a family of a role that no further endpoint is served by (R-HA-062) | the pool or the surface |
 | A provider of `config.auth.oidc.providers` with a `client_auth_method` other than `none` and no entry in `secrets.oidc` (R-HA-030, Q-HA-93) | the provider |
+| An entry of `config.ci.providers` with a `client_id` and no entry in `secrets.ciProviders`, an entry of `secrets.ciProviders` without a connection of that name, two entries of one name, or a `client_secret_file` set in `config.ci.providers` (R-CI-037) | the connection |
 | A `<fullname>` too long for a name built from it alone: the Service and the certificate name `<fullname>-<kind>` of every kind of `quader.tlsKindTable`, rendered or not, `<fullname>-ops` and `<fullname>-packages-scan` (DNS labels of at most 63 characters), the Jobs `<fullname>-migrate`, `-restore` and `-post-restore-<8 hex>` (at most 63) and the CronJob `<fullname>-backup` (at most 52); the tightest decides, today `<fullname>-malware-scanner-clamav`, so `<fullname>` has at most 40 characters ([Q-HA-374](#q-ha-374--the-chart-refuses-a-fullname-too-long-for-the-names-it-builds-and-never-cuts-it)) | the name that is too long, its length, and the longest release name and `fullnameOverride` that fit |
 | An endpoint whose `port` equals 8080, 8081 or another endpoint's port; an invalid endpoint name or one for which `<fullname>-api-ep-<name>` (a surface with families of both roles) or `<fullname>-packages-ep-<name>` (a pool) exceeds 63 characters; a missing `baseUrl`; a host in two endpoints; `extraSecrets` or `clientCaSecret` with `tls.enabled: false`; an endpoint pool below two replicas with `highAvailability.enforce` ([endpoints.md](endpoints.md) R-EP-008) | the endpoint and the value |
 | `gateway.enabled` without `gateway.parentRefs` and without `gateway.create.enabled` | `gateway.parentRefs` |
@@ -4391,6 +4392,7 @@ R-AUTH-014: a replica that still holds a rotated local administrator password re
 | `secrets.backupTargetCA` (backup and restore pods; Q-HA-146) | `ca.crt` | `/var/run/secrets/quader/backup-target-ca/` | `backup.target.ca_file` |
 | `secrets.oidc[]` (one entry per provider ID; only the pods of role `api` (its main Deployment, its pools and its endpoint pools); never a pod of `packages`, worker, backup, migration or restore pods, R-AUTH-042, Q-HA-79) | `client-secret` | `/var/run/secrets/quader/oidc-<id>/` | `client_secret_file` of the provider with that `id` in `config.auth.oidc.providers` |
 | `secrets.breakGlass` (the same pods as `secrets.oidc[]`, R-AUTH-014, R-AUTH-042) | `password` | `/var/run/secrets/quader/break-glass/` | `auth.break_glass.password_file`; empty value → `auth.break_glass.enabled: false` |
+| `secrets.ciProviders[]` (one entry per connection name; the same pods as `secrets.oidc[]`, [ci-federation.md](ci-federation.md) R-CI-037) | `client-secret` | `/var/run/secrets/quader/ci-provider-<name>/` | `client_secret_file` of the entry with that `name` in `config.ci.providers`; the chart renders the whole list |
 | `secrets.upstreamAccounts.<key>` (the pods of `api`, `packages` and `worker`, R-HA-073; one projected volume, each source optional) | `username` (`basic` only), `password` (`usernameKey`, `passwordKey`) | `/var/run/secrets/quader/upstream-accounts/<key>/` | `repositories.upstream_accounts.<key>.username_file`, `password_file`, `auth_mode`, `secret_name` (R-REPO-077) |
 | `secrets.encryption` | `secrets.encryption.keys` | `/var/run/secrets/quader/encryption/` | `secrets.encryption_key_files` (ordered) and `secrets.active_key_id` (the first entry) |
 | `secrets.metricsToken` | `token` | `/var/run/secrets/quader/metrics/` | `metrics.bearer_token_file` (R-OPS-006) |
@@ -5134,6 +5136,10 @@ secrets:
   #  - providerId: corp                 # example; matches config.auth.oidc.providers[].id
   #    existingSecret: quader-oidc-corp  # example
   #    key: client-secret               # example
+  ciProviders: []                       # no app secret (R-CI-037); api pods only; example:
+  #  - name: github                     # example; the name of an entry of config.ci.providers with a client_id
+  #    existingSecret: quader-ci-github # example
+  #    key: client-secret               # default
   upstreamAccounts: {}                  # no account from the values (R-HA-073); example:
   #  docker-hub:                        # example; the key of a repository of the project upstream
   #    existingSecret: quader-upstream-docker-hub   # example

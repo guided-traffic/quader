@@ -15,7 +15,8 @@ import (
 // ownerRightsOperations are the operations on the caller's own account that declare x-quader-owner-rights: required
 // (R-API-021, Q-API-214).
 var ownerRightsOperations = []string{
-	"endOwnSession", "endOwnSessions", "listOwnSessions", "removeAvatar", "revokeOwnTokens", "setAvatar", "updatePreferences",
+	"connectOwnCiAccount", "disconnectOwnCiAccount", "endOwnSession", "endOwnSessions", "listOwnCiAccounts", "listOwnCiProviders",
+	"listOwnSessions", "removeAvatar", "revokeOwnTokens", "setAvatar", "updatePreferences",
 }
 
 // ownerRightsExempt are the operations with an unsafe method that admit every authenticated caller and do not declare

@@ -4,7 +4,8 @@ The Secret mounts of a pod (R-HA-030) as a YAML list. Argument: dict "root" . "s
 restore Job's pod) or "post-restore" (the hook Job after a platform restore: the database login of the migration Job, the object-store connections, and the journal credential). Each entry names one existing Secret,
 the keys that are projected and the file name each key gets. Secrets mount read-only with
 defaultMode 0440, with items and without subPath, so a rotated Secret reaches the files.
-Secrets never become environment variables. The login secrets (secrets.oidc, secrets.breakGlass) are
+Secrets never become environment variables. The login secrets (secrets.oidc, secrets.breakGlass) and the provider connections'
+app secrets (secrets.ciProviders, R-CI-037) are
 mounted into the pods of role api (the main Deployment, its pools and its endpoint pools); never into packages,
 worker or a Job. The target of the backup (secrets.backupTarget,
 secrets.backupTargetCA) mounts into the backup and restore pods only (R-HA-060, R-BAK-011); Valkey into none of the Jobs
@@ -92,6 +93,9 @@ backup (R-BAK-020).
 {{- if eq (.role | default "") "api" -}}
 {{- range $s.oidc -}}
 {{- $out = append $out (dict "name" (printf "oidc-%s" .providerId) "secret" .existingSecret "path" (printf "/var/run/secrets/quader/oidc-%s" .providerId) "items" (list (dict "key" (.key | default "client-secret") "path" "client-secret"))) -}}
+{{- end -}}
+{{- range $s.ciProviders -}}
+{{- $out = append $out (dict "name" (printf "ci-provider-%s" .name) "secret" .existingSecret "path" (printf "/var/run/secrets/quader/ci-provider-%s" .name) "items" (list (dict "key" (.key | default "client-secret") "path" "client-secret"))) -}}
 {{- end -}}
 {{- if $s.breakGlass.existingSecret -}}
 {{- $out = append $out (dict "name" "break-glass" "secret" $s.breakGlass.existingSecret "path" "/var/run/secrets/quader/break-glass" "items" (list (dict "key" $s.breakGlass.key "path" "password"))) -}}

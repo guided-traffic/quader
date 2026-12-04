@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/oidc"
 	"github.com/guided-traffic/quader/internal/auth/session"
+	"github.com/guided-traffic/quader/internal/ci/account"
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/outbound"
@@ -65,7 +66,17 @@ func (a *App) wireLogin(ctx context.Context, in infra, id identityArea, ss sessi
 	if err := a.startComponent(ctx, svc); err != nil {
 		return loginArea{}, err
 	}
-	return loginArea{service: svc, handler: login.New(svc, ss.store, login.Options{})}, nil
+	accounts, err := account.New(account.Options{
+		DB: in.db, Ring: in.ring, Providers: cfg.CI.Providers, BaseURL: cfg.Server.BaseURL, Sessions: ss.store,
+		Client: account.Clients(in.out, cfg.Proxy.Outbound), Audit: in.rec, Log: a.log,
+	})
+	if err != nil {
+		return loginArea{}, err
+	}
+	return loginArea{
+		service: svc, accounts: accounts,
+		handler: login.New(svc, ss.store, login.Options{Accounts: accounts, Log: a.log}),
+	}, nil
 }
 
 // takeLimiter adapts the cluster limiter in the take form (it counts every

@@ -11,11 +11,13 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/oidc"
 	"github.com/guided-traffic/quader/internal/auth/session"
+	"github.com/guided-traffic/quader/internal/ci/account"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
 )
@@ -45,6 +47,11 @@ type Options struct {
 	// Origin is the origin of the base URL the request's endpoint resolved, the
 	// one the local login's origin check compares with (R-AUTH-012).
 	Origin func(*http.Request) string
+	// Accounts is the connected accounts at CI providers (R-AUTH-047): the connect routes and the revocation at logout. Nil: the
+	// connect routes return to the UI with connect=failed and a logout revokes nothing.
+	Accounts *account.Service
+	// Log receives what the revocation after a logout reports; nil discards it.
+	Log *slog.Logger
 }
 
 // Handler serves the browser routes of the login.
@@ -68,6 +75,9 @@ func New(svc *oidc.Service, sessions *session.Store, o Options) *Handler {
 	if o.Source == nil {
 		o.Source = func(r *http.Request) audit.Source { return httpserver.SourceFrom(r.Context()) }
 	}
+	if o.Log == nil {
+		o.Log = slog.New(slog.DiscardHandler)
+	}
 	if o.Origin == nil {
 		o.Origin = func(r *http.Request) string {
 			return session.NormalizeOrigin(httpserver.InfoFrom(r.Context()).BaseURL)
@@ -76,13 +86,15 @@ func New(svc *oidc.Service, sessions *session.Store, o Options) *Handler {
 	return &Handler{svc: svc, sessions: sessions, o: o}
 }
 
-// Register puts the four routes on an endpoint's router. They belong to the ui
+// Register puts the six routes on an endpoint's router. They belong to the ui
 // family, so an endpoint whose surface lacks ui drops them (R-EP-005).
 func (h *Handler) Register(router *httpserver.Router) {
 	router.HandleFunc(RouteStart, h.HandleStart)
 	router.HandleFunc(RouteCallback, h.HandleCallback)
 	router.HandleFunc(RouteLogout, h.HandleLogout)
 	router.HandleFunc(RouteLocalLogin, h.HandleLocalLogin)
+	router.HandleFunc(RouteConnectStart, h.HandleConnectStart)
+	router.HandleFunc(RouteConnectCallback, h.HandleConnectCallback)
 }
 
 // HandleStart is GET /auth/oidc/{providerId}/start (R-AUTH-005): it redirects to
@@ -163,10 +175,15 @@ func clearFlow(w http.ResponseWriter, providerID, state, presented string) {
 // session still answers 200 with /ui/logged-out. GET answers 405 through the
 // router, so image tags and links cannot log anyone out.
 func (h *Handler) HandleLogout(w http.ResponseWriter, r *http.Request) {
+	// The session's provider access is opened before the end deletes it; it is revoked only when the session did end.
+	revoke := h.revokeAfterLogout(r)
 	ended, err := h.sessions.Logout(r)
 	if err != nil {
 		httpserver.Problem(w, r, session.Problem(err))
 		return
+	}
+	if ended.Ended {
+		revoke()
 	}
 	session.ClearCookies(w)
 	out := h.svc.Logout(r.Context(), oidc.LogoutInput{Session: ended, Source: h.o.Source(r)})

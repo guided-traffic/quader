@@ -536,7 +536,7 @@ Every kind of pod (api, packages, worker, vuln-scanner-trivy, malware-scanner-cl
 </details>
 
 <details>
-<summary>Existing Secrets (the chart never creates one) · 40 values</summary>
+<summary>Existing Secrets (the chart never creates one) · 41 values</summary>
 
 | Value | Default and description |
 |---|---|
@@ -573,6 +573,7 @@ Every kind of pod (api, packages, worker, vuln-scanner-trivy, malware-scanner-cl
 | `secrets.valkeyClientCert.certKey` | `tls.crt` |
 | `secrets.valkeyClientCert.keyKey` | `tls.key` |
 | `secrets.oidc` | `[]`; no client secrets; mounted in api pods only. Each entry mounts the Secret at /var/run/secrets/quader/oidc-\<providerId\>/ and renders client\_secret\_file of that provider; the provider itself is config.auth.oidc.providers.\<providerId\> |
+| `secrets.ciProviders` | `[]`; no app secret; mounted in api pods only. Each entry mounts the Secret at /var/run/secrets/quader/ci-provider-\<name\>/ and renders client\_secret\_file of the entry of config.ci.providers with that name |
 | `secrets.upstreamAccounts` | `{}`; The accounts of the registries of the built-in project upstream, by the key Admin area › Upstream registries shows (docker-hub, quay, ghcr, gitlab, npmjs, ..., scanner-trivy). Each entry projects its Secret into the api, packages and worker pods at /var/run/secrets/quader/upstream-accounts/\<key\>/ and renders config.repositories.upstream\_accounts.\<key\>, which the migration Job applies and the admin page shows read-only. The files are read at every use, so a changed Secret reaches every pod within 2 minutes without a restart; a Secret or key that does not exist fails that registry's fetches with 502 upstream\_secret\_unavailable and starts every pod. Whoever can read the registry pulls with its account: give it one that reads public content only. no account from the values; example: |
 | `secrets.breakGlass.existingSecret` | `""`; empty = config.auth.break\_glass.enabled false; example: quader-break-glass. api pods only |
 | `secrets.breakGlass.key` | `password`; plaintext (at least 20 characters) or an Argon2id PHC hash |
@@ -610,6 +611,14 @@ An example of `secrets.oidc`:
 ```yaml
 - providerId: corp                 # the ID of a provider in config.auth.oidc.providers ([a-z0-9-], at most 32)
   existingSecret: quader-oidc-corp
+  key: client-secret
+```
+
+An example of `secrets.ciProviders`:
+
+```yaml
+- name: github                     # the name of an entry of config.ci.providers that has a client_id
+  existingSecret: quader-ci-github
   key: client-secret
 ```
 

@@ -85,6 +85,7 @@ type Scrubber struct {
 	callback *regexp.Regexp
 	idHint   *regexp.Regexp
 	handover *regexp.Regexp
+	provider *regexp.Regexp
 	query    *regexp.Regexp
 	// deny is the redaction list in lower case: a name on it loses its value in an address too, even one of ProductQueryParams.
 	deny map[string]bool
@@ -157,13 +158,17 @@ func NewScrubber(queryParams []string) *Scrubber {
 		// flow's state (and session_state, iss): one-time secrets of the login
 		// that the configurable list cannot name without hiding the state filter
 		// of the token listing too (Q-OPS-91).
-		callback: regexp.MustCompile(`(/auth/oidc/[^/?#\s"']+/callback\?)[^#\s"']*`),
+		callback: regexp.MustCompile(`(/auth/(?:oidc|connect)/[^/?#\s"']+/callback\?)[^#\s"']*`),
 		// An ID token presented as a logout hint is a signed identity statement.
 		idHint: regexp.MustCompile(`(?i)([?&;]id_token_hint)=[^&#\s"']*`),
 		// The value of Quader-Bastion-Handover on an answer: after the header's
 		// name, and bare by its start, the base64url of `{"link":"` that every
 		// encoded handover begins with (R-BAS-073). The offer "accept; …" stays.
 		handover: regexp.MustCompile(`(?i)(Quader-Bastion-Handover\s*[:=]\s*)([A-Za-z0-9_\-]+)|eyJsaW5rIjoi[A-Za-z0-9_\-]*`),
+		// The tokens of the CI providers a user connects (identity-and-authentication.md R-AUTH-047), by their documented prefixes:
+		// GitHub's user, OAuth, server, refresh and personal tokens, GitLab's personal access token, an Atlassian API token. The prefix
+		// stays readable, the rest is redacted.
+		provider: regexp.MustCompile(`\b(gh[uopsr]_|github_pat_|glpat-|ATATT)[A-Za-z0-9_\-=]{12,}`),
 		deny:     map[string]bool{},
 	}
 	for _, p := range queryParams {
@@ -199,6 +204,9 @@ func (s *Scrubber) String(in string) string {
 	}
 	if strings.Contains(out, "@") {
 		out = s.userinfo.ReplaceAllStringFunc(out, s.redactUserinfo)
+	}
+	if strings.Contains(out, "gh") || strings.Contains(out, "_pat_") || strings.Contains(out, "glpat-") || strings.Contains(out, "ATATT") {
+		out = s.provider.ReplaceAllString(out, "${1}"+RedactedValue)
 	}
 	if strings.Contains(out, "/auth/cli/") {
 		out = s.cliPoll.ReplaceAllString(out, "${1}"+RedactedValue)

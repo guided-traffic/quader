@@ -10914,10 +10914,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTH
 
-108 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+110 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 108 questions</summary>
+<summary>Q-AUTH: 110 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11029,6 +11029,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-610](spec/identity-and-authentication.md#q-auth-610--a-local-administrator-session-carries-the-generation-of-its-password) | A local administrator session carries the generation of its password | Decided by the development agent under the owner's rule of 2026-12-02 | (a) A ledger of keyed fingerprints; the session carries its password's generation | [ADR-115](#adr-115--brute-force-counters-count-cluster-wide-the-local-administrator-lockout-and-rotation-stay-in-postgresql) |
 | [Q-AUTH-611](spec/identity-and-authentication.md#q-auth-611--a-browser-sign-ins-flow-state-lives-in-a-sealed-cookie-bound-to-the-browser) | A browser sign-in's flow state lives in a sealed cookie bound to the browser | Decided by the development agent under the owner's rule of 2026-12-02 | (a) Seal the flow into a cookie bound to the browser binding | — |
 | [Q-AUTH-612](spec/identity-and-authentication.md#q-auth-612--a-writes-credential-is-authenticated-again-when-its-body-has-arrived) | A write's credential is authenticated again when its body has arrived | Decided by the development agent under the owner's D5 rule | (a) The re-check reads the credential again by its ID | — |
+| [Q-AUTH-613](spec/identity-and-authentication.md#q-auth-613--a-provider-access-is-sealed-with-a-key-that-needs-the-session-cookie) | A provider access is sealed with a key that needs the session cookie | Decided by the development agent under the owner's words of 2026-12-04 | (a) Seal with a key derived from the session cookie and the key ring, access token only, ended with the session | — |
+| [Q-AUTH-614](spec/identity-and-authentication.md#q-auth-614--connecting-needs-no-recent-sign-in-the-break-glass-session-connects-nothing-and-a-re-authentication-drops-the-access) | Connecting needs no recent sign-in, the break-glass session connects nothing, and a re-authentication drops the access | Decided by the development agent | (a) No recent sign-in; break-glass refused; a re-authentication ends the old session's access | — |
 
 </details>
 
@@ -11763,10 +11765,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CI
 
-73 questions on [spec/ci-federation.md](spec/ci-federation.md).
+70 questions on [spec/ci-federation.md](spec/ci-federation.md).
 
 <details>
-<summary>Q-CI: 73 questions</summary>
+<summary>Q-CI: 70 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11834,6 +11836,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CI-77](spec/ci-federation.md#q-ci-77--conditions-stay-on-raw-claims-a-profile-adds-a-normalised-identity-beside-them) | Conditions stay on raw claims; a profile adds a normalised identity beside them | Decided by the development agent | (a) Conditions on the provider's claims; a profile maps the claims to roles, and the issuance record, the owner key, a signature's origin, the fork guard, the rule of R-CI-032 and the picker read the roles | — |
 | [Q-CI-78](spec/ci-federation.md#q-ci-78--bitbuckets-workspace-audience-is-tolerated-never-accepted-alone) | Bitbucket's workspace audience is tolerated, never accepted alone | Decided by the development agent | (c) A new issuer field `tolerated_audiences` (globs): such an element may stand beside an allowed audience, never satisfy the check alone | — |
 | [Q-CI-79](spec/ci-federation.md#q-ci-79--a-withdrawn-issuer-suspends-the-projects-mappings-and-ends-their-tokens) | A withdrawn issuer suspends the project's mappings and ends their tokens | Decided by the development agent under the owner's words of 2026-12-04 | (a) Suspend, end the tokens, keep the rows | [ADR-330](#adr-330--every-ci-system-signs-in-with-its-jobs-id-token-and-a-profile-per-system-names-its-claims) |
+| [Q-CI-80](spec/ci-federation.md#q-ci-80--provider-connections-are-declared-in-the-values-only) | Provider connections are declared in the values only | Decided by the development agent | (a) `ci.providers` in the values, the client secret a mounted file in `api` pods, read-only in API and UI | — |
 | [Q-CI-82](spec/ci-federation.md#q-ci-82--a-generic-issuer-records-its-recipe-and-names-its-role-claims-as-paths) | A generic issuer records its recipe and names its role claims as paths | Decided by the development agent | (b) The issuer records its `recipe`; the recipe gives every role, the four fields override theirs, each a claim path (a list of members) | — |
 | [Q-CI-83](spec/ci-federation.md#q-ci-83--the-issuer-double-stands-for-another-ci-system-by-its-path-and-the-claim-set-it-mints) | The issuer double stands for another CI system by its path and the claim set it mints | Decided by the development agent | (b) One double per issuer, `Config.Path` for an issuer URL with a path and `MintOptions.Base` for the claim set, which the test takes from the profile's fixture | — |
 | [Q-CI-86](spec/ci-federation.md#q-ci-86--a-write-where-the-token-names-no-repository-or-branch-pins-the-identity) | A write where the token names no repository or branch pins the identity | Decided by the owner on 2026-12-04 | (b), the owner's decision: the note says that the CI system names no repository or branch and every pipeline that may use that identity can write; the gap gets an H-entry. | [ADR-330](#adr-330--every-ci-system-signs-in-with-its-jobs-id-token-and-a-profile-per-system-names-its-claims) |
@@ -14113,10 +14116,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-888 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+891 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 888 questions</summary>
+<summary>Q-UI: 891 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15008,6 +15011,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1682](spec/api-and-ui.md#q-ui-1682--a-page-is-github-compatible-markdown-with-four-conventions) | A page is GitHub-compatible Markdown with four conventions | Decided by the development agent on 2026-11-28 | (a). | [ADR-318](#adr-318--the-documentation-leaves-the-application) |
 | [Q-UI-1683](spec/api-and-ui.md#q-ui-1683--share-by-link-is-a-dialog-of-the-files-acts-not-a-section-of-its-page) | Share by link is a dialog of the file's acts, not a section of its page | Decided by the development agent | — | — |
 | [Q-UI-1688](spec/api-and-ui.md#q-ui-1688--a-projects-ci-screen-says-why-it-cannot-take-a-mapping-and-marks-a-suspended-one) | A project's CI screen says why it cannot take a mapping and marks a suspended one | Decided by the development agent | — | — |
+| [Q-UI-1692](spec/api-and-ui.md#q-ui-1692--connected-accounts-is-a-page-of-the-user-settings-offered-by-the-servers-rule) | Connected accounts is a page of the user settings, offered by the server's rule | Decided by the development agent | — | — |
+| [Q-UI-1693](spec/api-and-ui.md#q-ui-1693--the-provider-connections-are-a-page-of-the-ci-identity-area) | The provider connections are a page of the CI identity area | Decided by the development agent | — | — |
+| [Q-UI-1694](spec/api-and-ui.md#q-ui-1694--a-connect-returns-to-the-page-with-its-outcome-shown-once) | A connect returns to the page with its outcome, shown once | Decided by the development agent | — | — |
 
 </details>
 

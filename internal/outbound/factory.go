@@ -35,6 +35,9 @@ const (
 	PurposeObjectStore   = "objectstore"
 	// PurposeSignatureTrustRoot is the task signature-trust-root's read of the Sigstore TUF repository (signatures.md R-SIG-017).
 	PurposeSignatureTrustRoot = "signature_trust_root"
+	// PurposeCIProvider is a call to a provider connection of ci.providers: the token exchange and revocation of a connected
+	// account and its user endpoint (identity-and-authentication.md R-AUTH-047), later the browsing of R-CI-038.
+	PurposeCIProvider = "ci_provider"
 )
 
 // Errors of the redirect policy; the proxy engine maps them to 502
@@ -293,7 +296,7 @@ func (f *Factory) defaults(purpose string) clientSettings {
 		idleConn: 90 * time.Second, maxIdlePerHost: 16, maxRedirects: 5, egress: true,
 	}
 	switch purpose {
-	case PurposeOIDCDiscovery, PurposeJWKS, PurposeWebhook:
+	case PurposeOIDCDiscovery, PurposeJWKS, PurposeWebhook, PurposeCIProvider:
 		s.overall = 30 * time.Second
 	case PurposeObjectStore:
 		// The object store endpoint is operator configuration, not input that a

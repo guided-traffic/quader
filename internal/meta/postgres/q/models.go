@@ -590,6 +590,17 @@ type CiMapping struct {
 	GrantVersion int64
 }
 
+type CiProviderConnection struct {
+	Name             string
+	Kind             string
+	WebUrl           string
+	ApiUrl           string
+	ClientID         pgtype.Text
+	CaBundleRef      pgtype.Text
+	UseOutboundProxy bool
+	AppliedAt        pgtype.Timestamptz
+}
+
 type CiSubjectTokenUse struct {
 	IssuerID         pgtype.UUID
 	Jti              string
@@ -2306,6 +2317,25 @@ type UserAvatar struct {
 	BlobSha256 []byte
 	Size       int64
 	UpdatedAt  pgtype.Timestamptz
+}
+
+type UserCiAccount struct {
+	ID                pgtype.UUID
+	PrincipalID       pgtype.UUID
+	Provider          string
+	ProviderAccountID string
+	Login             string
+	How               string
+	ConnectedAt       pgtype.Timestamptz
+	LastUsedAt        pgtype.Timestamptz
+}
+
+type UserCiAccountToken struct {
+	SessionID pgtype.UUID
+	AccountID pgtype.UUID
+	Sealed    string
+	ExpiresAt pgtype.Timestamptz
+	CreatedAt pgtype.Timestamptz
 }
 
 type UserGroup struct {

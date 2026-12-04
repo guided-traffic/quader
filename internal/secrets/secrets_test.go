@@ -17,11 +17,11 @@ import (
 func resetRegistry(t *testing.T) {
 	t.Helper()
 	reg.mu.Lock()
-	reg.cols, reg.frozen = nil, false
+	reg.cols, reg.frozen, sessionBound.cols = nil, false, nil
 	reg.mu.Unlock()
 	t.Cleanup(func() {
 		reg.mu.Lock()
-		reg.cols, reg.frozen = nil, false
+		reg.cols, reg.frozen, sessionBound.cols = nil, false, nil
 		reg.mu.Unlock()
 	})
 }

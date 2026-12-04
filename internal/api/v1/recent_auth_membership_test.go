@@ -90,6 +90,7 @@ var rightsNotWidening = map[string]string{
 	"deleteRepositoryServiceAccount":               "takes the account",
 	"disableRepositoryServiceAccount":              "stops the account",
 	"endUserSessions":                              "ends sessions",
+	"disconnectUserCiAccount":                      "forgets an account at a CI provider, which grants nothing in Quader",
 }
 
 // TestR_API_007_EveryWriteThatWidensAPrincipalsRightsAsksForARecentSignIn holds the class: every write guarded by a capability that

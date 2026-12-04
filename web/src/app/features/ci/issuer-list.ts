@@ -22,6 +22,7 @@ import { PageHeader } from '../../shared/ui/page-header';
   imports: [PageHeader, TimePipe, RouterLink, ErrorNotice, DataTable, Needs],
   template: `
     <quader-page-header heading="CI identity" i18n-heading="@@ci.issuers.heading">
+      <a actions class="btn btn-default" routerLink="/admin/ci/providers" i18n="@@ci.issuers.providers">Provider connections</a>
       <a actions class="btn btn-default" routerLink="/admin/ci/issuances" i18n="@@ci.issuers.issuances">Issued tokens</a>
       @if (session.has('ci:write')) {
         <a actions class="btn btn-confirm" routerLink="/admin/ci/new" i18n="@@ci.issuers.add">New issuer</a>

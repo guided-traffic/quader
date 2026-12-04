@@ -20,6 +20,12 @@ func init() {
 	tables.Register("ci_subject_token_uses", tables.Data, tables.Options{})
 	tables.Register("ci_token_issuances", tables.Data, tables.Options{})
 
+	// 00201_ci_provider_accounts (R-CI-037, R-AUTH-047): the provider connections quader migrate applies from the values and the
+	// account links of users are data; the access of a session, sealed with its cookie, is transient like the session itself.
+	tables.Register("ci_provider_connections", tables.Data, tables.Options{})
+	tables.Register("user_ci_account", tables.Data, tables.Options{})
+	tables.Register("user_ci_account_token", tables.Transient, tables.Options{})
+
 	// version is the ETag of an issuer and of a mapping (R-CI-002, R-CI-019); mappings_version is
 	// the counter the exchange compares (R-CI-007, Q-CI-15). A restore raises each by 2^32 like
 	// every client-held revision (R-BAK-022).

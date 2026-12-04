@@ -5175,6 +5175,10 @@ Q-REPO-495), which a rotation of the ring reseals without changing a fingerprint
   `internal/secrets`, with its table, primary key and column. The per-key counts of the status
   below and the `secrets-reencrypt` job walk this one registry. No second list of sealed columns
   exists.
+- Session-bound columns. A column sealed with a key that also needs a session cookie (the access of a connected account,
+  [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-047, Q-AUTH-613) is registered apart
+  (`secrets.RegisterSessionBound`): `KeyRing.Seal` and `Open` refuse it, only a `SessionSealer` opens it, and neither the start-up
+  check, the status, the re-encryption job nor a backup walks it, because none of them holds a cookie.
 - Key-ring status. `quader admin secrets status` and `GET /api/v1/system/encryption`
   ([api-and-ui.md](api-and-ui.md) R-API-049, Q-API-8) share one implementation in
   `internal/secrets`. It reports:

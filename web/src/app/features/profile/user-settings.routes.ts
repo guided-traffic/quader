@@ -27,6 +27,11 @@ export const USER_SETTINGS_ROUTES: Routes = [
     loadComponent: () => import('./profile-sessions').then((m) => m.ProfileSessions),
   },
   {
+    path: 'connected-accounts',
+    title: $localize`:@@route.profile.connected-accounts.title:Connected accounts`,
+    loadComponent: () => import('./connected-accounts').then((m) => m.ConnectedAccounts),
+  },
+  {
     path: 'usage',
     title: $localize`:@@profile.usage.heading:Usage`,
     loadComponent: () => import('../usage/profile-usage').then((m) => m.ProfileUsage),

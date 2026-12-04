@@ -763,6 +763,38 @@ The reference pipeline of R-CI-028 with the real npm and .NET clients against th
 - The `nuget.config` of the specification's Examples names `nuget-internal` as a source with credentials (Q-CI-44), found by the first run of
   the pipeline.
 
+## P4: provider connections and connected accounts
+
+R-CI-037, R-AUTH-047, R-UI-280. A user connects an account at a provider connection of `ci.providers`; the access lives for the
+session, sealed with its cookie ([connected-accounts.md](../security/connected-accounts.md)). The picker of R-CI-038 (P5) is the first
+user of `Service.Open` and `Service.Used`.
+
+| File | Responsibility |
+|---|---|
+| [account/service.go](../../internal/ci/account/service.go) | `Service`: `Providers`, `List`, `Start` and `Callback` of the connect, `Paste`, `Open` (the session's access, for P5), `Used`, `Disconnect`, `PrepareLogout` |
+| [account/kinds.go](../../internal/ci/account/kinds.go) | per kind: authorization URL, token exchange, user endpoint, revocation, the provider's own page |
+| [account/flow.go](../../internal/ci/account/flow.go) | the connect's flow cookie (`__Secure-qdr_ci_flow_…`, path the callback, sealed with "quader ci-account flow v1") |
+| [account/declared.go](../../internal/ci/account/declared.go), [account/clients.go](../../internal/ci/account/clients.go) | `ApplyDeclared` of `quader migrate`; the HTTP client per connection (purpose `ci_provider`) |
+| [secrets/session_seal.go](../../internal/secrets/session_seal.go) | `RegisterSessionBound`, `SessionSealer` (Q-AUTH-613) |
+| [api/login/connect.go](../../internal/api/login/connect.go) | `/auth/connect/{provider}/start|callback`, the revocation after a logout |
+| [api/v1/ci_accounts_api.go](../../internal/api/v1/ci_accounts_api.go) | the seven operations; `accountCaller` refuses every credential but a UI session (`session_required`) |
+| [test/cistub](../../test/cistub/cistub.go) | the provider REST double: OAuth (PKCE and client authentication checked), revocation, `/user`, a call log |
+
+To add a provider kind: a `config.CIProvider*` constant and its defaults (`EffectiveWebURL`, `EffectiveAPIURL`), the kind in
+`validateProviders`, the migration's CHECK, a `kind` in `kindTable`, its prefix in the double, the words of
+[ci-account-words.ts](../../web/src/app/shared/ci-account-words.ts), one integration case.
+
+| Test | Tier | Time, data |
+|---|---|---|
+| `TestR_AUTH_047_SessionSealedAccess` ([session_seal_test.go](../../internal/secrets/session_seal_test.go)) | unit | milliseconds, none |
+| `TestR_AUTH_047_ProviderTokensAreScrubbed` ([redact_provider_test.go](../../internal/observability/redact_provider_test.go)) | unit | milliseconds, none |
+| `TestR_AUTH_047_OnlyAUISessionReachesAConnectedAccount` ([ci_accounts_api_test.go](../../internal/api/v1/ci_accounts_api_test.go)) | unit | milliseconds, none |
+| `TestR_AUTH_047_TheDoubleChecksPKCEAndTheClient` ([cistub_test.go](../../test/cistub/cistub_test.go)) | unit | milliseconds, none |
+| `TestR_CI_037_ProviderConnectionsFromTheConfiguration` ([ci_test.go](../../internal/config/ci_test.go)) | unit | milliseconds, none |
+| `TestR_AUTH_047_TheAccessIsSealedToTheSession`, `…TheAccessEndsWithTheSession`, `…DisconnectPasteAndRemoval` ([ci_accounts_test.go](../../test/integration/login/ci_accounts_test.go)) | integration, area `login`, two replicas | about 4 s, 9 s (a session of 4 s runs out) and 8 s; bytes |
+| `TestR_CI_037_ProviderConnectionSecrets` ([ci_test.go](../../test/chart/ci_test.go)) | chart | seconds |
+| [connected-accounts.spec.ts](../../web/src/app/features/profile/connected-accounts.spec.ts) | web | under a second |
+
 ## The CI entries of the revocation journal
 
 The issuer and mapping entries of R-CI-020 are replayed by [journal_replay.go](../../internal/ci/journal_replay.go) (the backup lane's

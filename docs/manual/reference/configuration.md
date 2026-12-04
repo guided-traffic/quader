@@ -234,7 +234,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `ci`
 
 <details>
-<summary>54 keys</summary>
+<summary>63 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
@@ -279,6 +279,15 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `ci.mappings.cache_safety_ttl` `QUADER_CI_MAPPINGS_CACHE_SAFETY_TTL` | duration, 10s to 24h; default `10m` | SafetyTTL of the in-process copy of the issuers and their mappings. |
 | `ci.mappings.max_per_issuer` `QUADER_CI_MAPPINGS_MAX_PER_ISSUER` | integer, 1 to 100000; default `1000` | Most mappings of one CI issuer. |
 | `ci.mappings.max_per_project` `QUADER_CI_MAPPINGS_MAX_PER_PROJECT` | integer, 1 to 100000; default `100` | Most mappings of one project's tier on one CI issuer, at most max\_per\_issuer: no project fills the issuer's limit alone. |
+| `ci.providers` `QUADER_CI_PROVIDERS` | list of objects; default `[]` | Provider connections: an app registration per provider instance, so users connect their account there to pick pipelines. quader migrate applies them by name; one no longer listed is deleted with the accounts users connected at it. Declared here only: the API and the UI show them read-only. |
+| `ci.providers[].api_url` | string | The provider's API, https. Default per kind: https://api.github.com (an Enterprise Server: \<web\_url\>/api/v3), \<web\_url\>/api/v4, https://api.bitbucket.org/2.0, \<web\_url\>/api/v1. |
+| `ci.providers[].ca_bundle_ref` | string | A PEM bundle for a provider behind a private CA, beside the system roots: file:/path; never key material. |
+| `ci.providers[].client_id` | string | The client ID of the app registered at the provider (a GitHub App, a GitLab application, a Bitbucket OAuth consumer). Empty: users paste a token. Never set for forgejo. |
+| `ci.providers[].client_secret_file` | path of a secret file | File with the app's client secret, mounted into the api pods only; required with client\_id. |
+| `ci.providers[].kind` | string | github, gitlab, bitbucket or forgejo; required. |
+| `ci.providers[].name` | string | The connection's handle in the API, the audit trail and the callback URL /auth/connect/\<name\>/callback: ^\[a-z0-9\]\[a-z0-9.\_-\]{1,63}$, unique; required. |
+| `ci.providers[].use_outbound_proxy` | boolean | Default false: call the provider through the installation's outbound proxy. |
+| `ci.providers[].web_url` | string | The provider's web address, https: where users sign in. Default per kind: https://github.com, https://gitlab.com, https://bitbucket.org; required for forgejo. |
 | `ci.replay.retention_after_expiry` `QUADER_CI_REPLAY_RETENTION_AFTER_EXPIRY` | duration, 1m to 168h; default `15m` | How long a recorded jti is kept after the subject token's exp plus the issuer's clock skew; at least 1m, so a replica whose clock lags the database's by less than that never accepts a single-use subject token whose row ci-replay-cleanup deleted. |
 | `ci.replay.warn_after_exchanges` `QUADER_CI_REPLAY_WARN_AFTER_EXCHANGES` | integer, at least 1; default `10` | From this exchange count of one subject token on, every further exchange of an issuer without single use records ci.exchange.repeated. |
 | `ci.signing_keys.cache_safety_ttl` `QUADER_CI_SIGNING_KEYS_CACHE_SAFETY_TTL` | duration, 10s to 24h; default `10m` | SafetyTTL of the in-process copy of the key sets. |

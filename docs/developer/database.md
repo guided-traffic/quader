@@ -764,6 +764,13 @@ one; the column changes the catalog only. Measured in [audit.md](audit.md#the-se
 preset's anonymous burst and misses a minute of 2,500, and a registration whose anonymous figures are the former preset's (1,000 and
 1,000) gets them; changed figures stay, as in 00143 (Q-LIM-297). Expand phase only.
 
+**00201_ci_provider_accounts** ([ci-federation.md](../spec/ci-federation.md) R-CI-037,
+[identity-and-authentication.md](../spec/identity-and-authentication.md) R-AUTH-047): `ci_provider_connections` (name, kind, addresses,
+`client_id`; written by `quader migrate`, export class `data`), `user_ci_account` (the account link, unique per principal, connection and
+provider account ID; `data`) and `user_ci_account_token` (the sealed access per session and account; `transient`), each with cascading keys
+to `principal`, the connection, `ui_session` and the account. The trigger `ui_session_end_ci_access` deletes a session's access when its
+`ended_at` is set. Queries in [ci_accounts.sql](../../internal/meta/postgres/queries/ci_accounts.sql). Expand phase only.
+
 ## The database's repository of the image scanning (00089)
 
 [00089_vuln_image_db_drop](../../internal/meta/postgres/migrations/00089_vuln_image_db_drop.sql) removes the private slot of the image

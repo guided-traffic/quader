@@ -359,6 +359,24 @@ The UI sessions of a user.
 
 </details>
 
+## `ci-accounts`
+
+The accounts users connect at CI providers to pick pipelines.
+
+<details>
+<summary>6 operations</summary>
+
+| Summary | Operation | Permission |
+|---|---|---|
+| List the providers the caller can connect an account at | `GET` `/api/v1/users/me/ci-providers` | Signed in |
+| List the caller's connected accounts | `GET` `/api/v1/users/me/ci-accounts` | Signed in |
+| Connect an account with a pasted token | `POST` `/api/v1/users/me/ci-accounts` | Signed in |
+| Disconnect one of the caller's accounts | `DELETE` `/api/v1/users/me/ci-accounts/{id}` | Signed in |
+| List a user's connected accounts | `GET` `/api/v1/users/{username}/ci-accounts` | `identities:read` |
+| Disconnect a user's account | `DELETE` `/api/v1/users/{username}/ci-accounts/{id}` | `identities:write` |
+
+</details>
+
 ## `preferences`
 
 The caller's UI preferences.
@@ -431,10 +449,11 @@ Projects, the container of repositories and the unit of delegated administration
 GitLab CI OIDC federation: trusted CI issuers and their signing keys, identity mappings, the dry run, the issued CI tokens, and the token exchange at `POST /api/v1/auth/oidc/token`.
 
 <details>
-<summary>32 operations</summary>
+<summary>33 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
+| List the provider connections | `GET` `/api/v1/ci/providers` | `ci:read` |
 | List CI issuers | `GET` `/api/v1/ci/issuers` | `ci:read` |
 | Create a CI issuer | `POST` `/api/v1/ci/issuers` | `ci:write`; a recent sign-in |
 | Test the connection of an unsaved CI issuer | `POST` `/api/v1/ci/issuers:test` | `ci:write` |

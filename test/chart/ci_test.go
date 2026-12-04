@@ -48,3 +48,50 @@ func TestDeclaredCIIssuersReachTheMigrationJob(t *testing.T) {
 		})
 	}
 }
+
+// ciProviderSets declares a GitHub connection with an app and a Forgejo one without (R-CI-037).
+func ciProviderSets(extra ...string) []string {
+	return append([]string{
+		"config.ci.providers[0].name=gh", "config.ci.providers[0].kind=github", "config.ci.providers[0].client_id=Iv1.abc",
+		"config.ci.providers[1].name=forge", "config.ci.providers[1].kind=forgejo", "config.ci.providers[1].web_url=https://code.example.com",
+	}, extra...)
+}
+
+// TestR_CI_037_ProviderConnectionSecrets: the app secret of a provider connection is mounted into the api pods only and its path is
+// rendered into the connection's entry; the other keys of the entry and the connection without an app stay as written.
+func TestR_CI_037_ProviderConnectionSecrets(t *testing.T) {
+	t.Run("secrets.ciProviders mounts the app secret into api pods and renders client_secret_file", func(t *testing.T) {
+		_, docs := render(t, required(), ciProviderSets("secrets.ciProviders[0].name=gh", "secrets.ciProviders[0].existingSecret=quader-ci-gh")...)
+		providers := list(configOf(t, docs), "ci", "providers")
+		if len(providers) != 2 || str(providers[0], "client_secret_file") != "/var/run/secrets/quader/ci-provider-gh/client-secret" ||
+			str(providers[0], "client_id") != "Iv1.abc" || at(providers[1], "client_secret_file") != nil || str(providers[1], "web_url") != "https://code.example.com" {
+			t.Fatalf("ci.providers = %v", providers)
+		}
+		pod := at(find(docs, "Deployment", "quader-api"), "spec", "template", "spec")
+		vol := secretVolume(pod, "quader-ci-gh")
+		if vol == nil {
+			t.Fatal("quader-api does not mount quader-ci-gh")
+		}
+		if m := mountOf(pod, vol); str(m, "mountPath") != "/var/run/secrets/quader/ci-provider-gh" || at(m, "readOnly") != true {
+			t.Errorf("mount = %v", m)
+		}
+		for _, pod := range []any{
+			at(find(docs, "Deployment", "quader-packages"), "spec", "template", "spec"),
+			at(find(docs, "Deployment", "quader-worker"), "spec", "template", "spec"),
+			at(find(docs, "Job", "quader-migrate"), "spec", "template", "spec"),
+		} {
+			if secretVolume(pod, "quader-ci-gh") != nil {
+				t.Error("a pod that is not api mounts the app secret")
+			}
+		}
+	})
+
+	t.Run("the secret entries are validated", func(t *testing.T) {
+		renderFails(t, required(), ciProviderSets(), "config.ci.providers entry \"gh\"", "secrets.ciProviders")
+		renderFails(t, required(), ciProviderSets("secrets.ciProviders[0].name=other", "secrets.ciProviders[0].existingSecret=x"), "secrets.ciProviders[0].name", "config.ci.providers")
+		renderFails(t, required(), ciProviderSets("secrets.ciProviders[0].name=gh", "secrets.ciProviders[0].existingSecret=x",
+			"config.ci.providers[0].client_secret_file=/x"), "client_secret_file", "managed")
+		renderFails(t, required(), ciProviderSets("secrets.ciProviders[0].name=gh", "secrets.ciProviders[0].existingSecret=x",
+			"secrets.ciProviders[1].name=gh", "secrets.ciProviders[1].existingSecret=y"), "two entries", "gh")
+	})
+}

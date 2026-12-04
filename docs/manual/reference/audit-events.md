@@ -56,7 +56,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `identity`
 
 <details>
-<summary>47 events</summary>
+<summary>51 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
@@ -80,6 +80,10 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `ci.mapping.disabled` | with the change | `after`, `before`, `cascade`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
 | `ci.mapping.enabled` | with the change | `after`, `before`, `cascade`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
 | `ci.mapping.updated` | with the change | `after`, `before`, `cascade`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
+| `ci_account.connected` | with the change | `accountId`, `by`, `call`, `count`, `how`, `login`, `object`, `outcome`, `provider`, `providerAccountId`, `status`, `trigger` |
+| `ci_account.disconnected` | with the change | `accountId`, `by`, `call`, `count`, `how`, `login`, `object`, `outcome`, `provider`, `providerAccountId`, `status`, `trigger` |
+| `ci_account.provider_revocation` | after the request | `accountId`, `by`, `call`, `count`, `how`, `login`, `object`, `outcome`, `provider`, `providerAccountId`, `status`, `trigger` |
+| `ci_account.used` | after the request | `accountId`, `by`, `call`, `count`, `how`, `login`, `object`, `outcome`, `provider`, `providerAccountId`, `status`, `trigger` |
 | `group.created` | with the change | `autoJoin`, `members`, `origin` |
 | `group.deleted` | with the change | `membershipsDeleted` |
 | `group.external_changed` | with the change | `after`, `before` |

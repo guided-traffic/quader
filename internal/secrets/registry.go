@@ -14,6 +14,8 @@ import (
 type Column struct {
 	table, pk, column string // pk: the primary key columns joined by ","
 	canary            bool
+	// sessionBound marks a column of [RegisterSessionBound]: sealed with the session cookie, never one of [Columns].
+	sessionBound bool
 }
 
 // Table returns the table name.

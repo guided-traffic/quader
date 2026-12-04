@@ -28,6 +28,7 @@ import { PrincipalField, choiceFromRef } from '../../shared/ui/principal-field';
 import { Busy } from '../../shared/ui/busy';
 import { Loading } from '../../shared/ui/loading';
 import { shownUserName } from '../../shared/access/local-administrator';
+import { UserCiAccounts } from './user-ci-accounts';
 
 /**
  * One user (R-UI-024). Attributes from the identity provider are read-only and labelled as such;
@@ -38,7 +39,7 @@ import { shownUserName } from '../../shared/access/local-administrator';
  */
 @Component({
   selector: 'quader-user-detail',
-  imports: [Loading, Busy, Unavailable, PageHeader, DataTable, TimePipe, RouterLink, Checkbox, ErrorNotice, Needs, PrincipalField, PrincipalRoles, Disclosure, TextField, TokenManager, QuaderAvatar, EmailUnverifiedMark],
+  imports: [Loading, Busy, Unavailable, PageHeader, DataTable, TimePipe, RouterLink, Checkbox, ErrorNotice, Needs, PrincipalField, PrincipalRoles, Disclosure, TextField, TokenManager, QuaderAvatar, EmailUnverifiedMark, UserCiAccounts],
   templateUrl: './user-detail.html',
   styleUrl: '../../shared/access/access.scss',
   styles: `

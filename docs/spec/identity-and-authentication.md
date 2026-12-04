@@ -1107,6 +1107,8 @@ answers 401 `reauthentication_required`.
   is `reauth_user_mismatch`, and the original session is unchanged.
 - On success a new session replaces the old one (end reason `reauth_rotated`), with a fresh
   `authenticated_at`.
+- The old session's access to connected accounts at CI providers ends with it; the new session connects again when the user
+  browses (R-AUTH-047, Q-AUTH-614).
 
 The round trip sends no `prompt` parameter, so an IdP with a live session answers silently. It
 still re-confirms at the IdP that the account is active, so a stolen session cannot mint tokens
@@ -3786,46 +3788,72 @@ Acceptance criteria:
 ### R-AUTH-047 · Connected accounts at CI providers
 Priority: **P1** · Covers: quader-only
 
-Not built (package P4). A user connects an account at a CI provider to pick pipelines there ([ci-federation.md](ci-federation.md)
-R-CI-038). The account is not an authorization input: what the user picks becomes a mapping's condition, and the mapping's authority
-is the user's right in Quader. The owner's rule (2026-12-04): "Sollte der nutzer persönlich Credentials bereitstellen um eine CI zu
-durchsuchen, müssen die Credentials kryptografisch an seinen Account gebunden werden, so dass niemand anders darauf zugriff
-bekommen/erschleichen kann. Es muss für den Nutzer einfach sein, in seinen User-Settings eingepflegte Accounts zu finden und die
-Löschung dieser durchzuführen." The mechanism is decided in
-[ci-federation.md](ci-federation.md#q-ci-71--a-pipeline-signs-in-with-its-jobs-oidc-id-token-only) Q-CI-71.
+A user connects an account at a CI provider to pick pipelines there ([ci-federation.md](ci-federation.md) R-CI-038). The account is
+not an authorization input: what the user picks becomes a mapping's condition, and the mapping's authority is the user's right in
+Quader. The owner's rule (2026-12-04): "Sollte der nutzer persönlich Credentials bereitstellen um eine CI zu durchsuchen, müssen die
+Credentials kryptografisch an seinen Account gebunden werden, so dass niemand anders darauf zugriff bekommen/erschleichen kann. Es
+muss für den Nutzer einfach sein, in seinen User-Settings eingepflegte Accounts zu finden und die Löschung dieser durchzuführen." The
+mechanism is decided in [ci-federation.md](ci-federation.md#q-ci-71--a-pipeline-signs-in-with-its-jobs-oidc-id-token-only) Q-CI-71
+and [Q-AUTH-613](#q-auth-613--a-provider-access-is-sealed-with-a-key-that-needs-the-session-cookie).
 
-```
- browser (session S, cookie s)      api replica                                      provider
- "Connect" ──/auth/connect/{p}/start──► sealed flow cookie (as Q-AUTH-611), PKCE ──► authorize
-           ◄──/auth/connect/{p}/callback── code → access token (client secret file); refresh token dropped
-                                        K = HKDF(s, salt = key ring part, info = session ‖ principal ‖ provider ‖ account)
-                                        seal(access token, K, AAD = table, column, session, account, principal)
- browse (session S) ─────────────────► open with s of this request → provider call (R-CI-038)
+```mermaid
+sequenceDiagram
+    participant B as Browser (session cookie s)
+    participant Q as api replica
+    participant P as Provider
+    B->>Q: GET /auth/connect/{p}/start (the session's cookie)
+    Q-->>B: 302 to authorize, flow cookie sealed with the ring (state, PKCE verifier, session, user)
+    B->>P: authorize (client ID, state, S256 challenge)
+    P-->>B: 302 /auth/connect/{p}/callback?code
+    B->>Q: callback (flow cookie, session cookie)
+    Q->>P: token (client secret file, code, verifier)
+    P-->>Q: access token (+ refresh token, never decoded)
+    Q->>P: GET /user (who it is)
+    Note over Q: K = HKDF(s, salt = ring part per key ID, info = purpose, session, principal, provider, account)<br/>row = seal(token, K, AAD = table, column, session, account + binding)
+    Q-->>B: 302 /ui/user-settings/connected-accounts?connect=connected
 ```
 
-- **The account link** persists and holds no secret: principal, provider connection (R-CI-037), the provider's immutable account
-  ID, login, how it was connected (authorized app or pasted token), connected and last used.
-- **The access** is held only for the current sign-in: the provider's access token, sealed with a key derived from the session
-  cookie and the key ring, in a row that ends with the session (backup class `transient`). A refresh token is never written; a
-  pasted token (Forgejo, or a provider without an app registration) is checked by one call to the provider's user endpoint and
-  sealed the same way. Only the UI session opens it: a personal access token, a service-account token, a CI token or a job carries no
-  cookie.
-- **End:** logout, the session's expiry and a re-authentication (R-AUTH-011) end the access; logout also revokes it at the provider
-  where the provider has an API. The user disconnects an account in the user settings ("Connected accounts",
-  [api-and-ui.md](api-and-ui.md) R-UI-280), an administrator on the user's page (`identities:write`); a disconnect revokes at the
-  provider where it can.
-- Neither the token nor the pasted value appears in an API answer, an audit event, a log line or an error text. Audit events:
-  `ci_account.connected`, `ci_account.disconnected`, `ci_account.used`, `ci_account.provider_revocation`.
-- API: `GET /api/v1/me/ci-providers`, `GET|DELETE /api/v1/me/ci-accounts[/{id}]`, `POST /api/v1/me/ci-accounts` (a pasted token),
-  `GET|DELETE /api/v1/users/{username}/ci-accounts[/{id}]` (`identities:read`, `identities:write`).
+- **The account link** (`user_ci_account`) persists and holds no secret: principal, provider connection (R-CI-037), the provider's
+  immutable account ID, login, how it was connected (`app` or `token`), connected and last used.
+- **The access** (`user_ci_account_token`, backup class `transient`) is held only for the session that obtained it: the provider's
+  access token, sealed with a key derived from the session cookie and the key ring, in a row keyed by session and account that ends
+  with the session. A refresh token is never written. A pasted token (Forgejo, or a provider without an app registration) is
+  checked by one call to the provider's user endpoint and sealed the same way. Only the UI session opens it: a personal access token,
+  a service-account token, a CI token or a job carries no cookie, and the routes answer them 403 `session_required` first.
+- **End:** every end of the session (logout, idle, absolute, a re-authentication of R-AUTH-011, an eviction, a revocation, a
+  disabled user) deletes the session's access in the statement that ends it; session-cleanup deletes an access whose time ran out,
+  also of a session that expired without a request (R-AUTH-043). Logout first opens the session's access and, after the end, revokes
+  it at the provider where the provider has an API (GitHub `DELETE /applications/{client_id}/token`, GitLab `POST /oauth/revoke`),
+  on its own goroutine within 15 s: a failed revocation never fails the logout. The user disconnects an account in the user settings
+  ("Connected accounts", [api-and-ui.md](api-and-ui.md) R-UI-280), which also revokes the access of that session at the provider; an
+  administrator on the user's page (`identities:write`), which revokes nothing at the provider (no cookie of the user).
+- Neither the token nor the pasted value appears in an API answer, an audit event, a log line or an error text; the scrubber knows
+  the providers' token prefixes (R-OPS-013). Audit events (category `identity`): `ci_account.connected`, `ci_account.disconnected`
+  (`by` user, admin or configuration), `ci_account.used` and `ci_account.provider_revocation` (`outcome` revoked, failed or
+  unsupported).
+- Browser routes: `GET /auth/connect/{provider}/start?return_to=/ui/…` and `GET /auth/connect/{provider}/callback`
+  ([endpoints.md](endpoints.md)); both answer with a redirect, back into the UI with `connect=connected|denied|expired|failed`. A start
+  that another site began (`Sec-Fetch-Site` cross-site or same-site) and a start of the break-glass session are refused
+  ([Q-AUTH-614](#q-auth-614--connecting-needs-no-recent-sign-in-the-break-glass-session-connects-nothing-and-a-re-authentication-drops-the-access)).
+- API: `GET /api/v1/users/me/ci-providers` (the connections and whether the section is offered), `GET|POST /api/v1/users/me/ci-accounts`,
+  `DELETE /api/v1/users/me/ci-accounts/{id}`, `GET /api/v1/users/{username}/ci-accounts` (`identities:read`), `DELETE
+  /api/v1/users/{username}/ci-accounts/{id}` (`identities:write`).
 - The gap that remains is H-2571 of
   [security/connected-accounts.md](../security/connected-accounts.md#h-2571--code-running-inside-an-api-replica-sees-the-provider-access-of-the-sessions-it-serves).
+
+Built (package P4 of the CI plan): [account](../../internal/ci/account/) (`Service`: `Start`, `Callback`, `Paste`, `Open`, `Used`,
+`Disconnect`, `PrepareLogout`, `ApplyDeclared`; the four kinds in `kinds.go`), the seal in
+[session_seal.go](../../internal/secrets/session_seal.go) (`RegisterSessionBound`, `SessionSealer`), the routes in
+[connect.go](../../internal/api/login/connect.go), the API in [ci_accounts_api.go](../../internal/api/v1/ci_accounts_api.go), migration
+00201 (the trigger `ui_session_end_ci_access`). Tests: `TestR_AUTH_047_SessionSealedAccess` (unit, the seal),
+`TestR_AUTH_047_TheAccessIsSealedToTheSession`, `TestR_AUTH_047_TheAccessEndsWithTheSession`,
+`TestR_AUTH_047_DisconnectPasteAndRemoval` (integration area `login`, against the provider double `test/cistub`).
 
 **Acceptance criteria**
 
 - After connecting, a second session of the same user cannot open the first session's access and is sent through the connect flow.
 - Logout deletes the access and calls the provider's revocation; a failed revocation does not fail the logout.
-- A personal access token at `/api/v1/me/ci-accounts/{id}/browse/…` answers 403 `session_required`.
+- A personal access token at `/api/v1/users/me/ci-accounts` answers 403 `session_required`.
 
 ## Settings and audit
 
@@ -3926,6 +3954,7 @@ or authorization codes.
 | `auth.login.succeeded`, `auth.login.failed` | R-AUTH-006, R-AUTH-007; reasons from those pages | yes |
 | `auth.breakglass.login`, `auth.breakglass.locked`, `auth.breakglass.unlocked` | R-AUTH-014, R-AUTH-038, R-AUTH-015 (`unlocked`, Q-AUTH-37); never outcome `success`: `warning` for a sign-in, a lock and an unlock, `failure` for a refused sign-in ([Q-AUTH-423](#q-auth-423--the-local-administrator-events-are-warnings-the-audit-model-has-no-severity)); `auth.breakglass.login` carries `usernameMatched` and never the presented username | yes |
 | `auth.logout`, `auth.session.ended` (admin, evicted, principal disabled, provider removed) | R-AUTH-009, R-AUTH-010, R-AUTH-013 | yes; idle and absolute expiry are not recorded |
+| `ci_account.connected`, `ci_account.disconnected`, `ci_account.used`, `ci_account.provider_revocation` | R-AUTH-047: provider, account, login, `how`, `by` (user, admin, configuration), the call and count of a use, the `outcome` of a revocation; never a token | yes; `.used` and `.provider_revocation` asynchronous |
 | `auth.csrf_failed` | R-AUTH-012 | yes, at most one per session and minute on each replica; a log-volume bound, not a count |
 | `auth.credential.rejected` | R-AUTH-001 for malformed or unknown credentials | log stream and metric only, because of volume |
 | `auth.registry_token.denied` | the OCI token service (P1, [formats/oci.md](formats/oci.md) R-OCI-034) for a token request the stage refused with 401: `reason` (`invalid_token`, `credentials_required`, `principal_disabled`), `credential` (`basic`, `bearer`, `form`, `none`, `unreadable`); the endpoint in the event's column | yes, asynchronous, deduplicated per client address, endpoint, reason and credential within `audit.token_rejection_dedup_window` (Q-OCI-53); no event per issued registry token |
@@ -4061,6 +4090,8 @@ list of authentication state; a new kind needs a row here before it ships:
 | State | System of record | What one replica keeps | Valkey's part | Valkey unavailable or emptied |
 |---|---|---|---|---|
 | Browser login flow: state, nonce, PKCE verifier, browser binding (R-AUTH-005) | the browser: the sealed flow cookie (Q-AUTH-611) | nothing; the key ring opens the cookie | none | unaffected |
+| Connect flow of a connected account: state, PKCE verifier, session, user (R-AUTH-047) | the browser: a sealed flow cookie as Q-AUTH-611's | nothing; the key ring opens the cookie | none | unaffected |
+| Access of a session to a connected account (R-AUTH-047) | `user_ci_account_token`, sealed with the session's cookie (Q-AUTH-613) | nothing; any replica opens it with the ring and the request's cookie | none | unaffected |
 | npm web login and device login: approval, poll pacing, refused polls (R-AUTH-034, R-AUTH-036) | `cli_login` | nothing | none | unaffected |
 | UI sessions, CSRF hashes, idle deadline (R-AUTH-010) | `ui_session` | cache entries (R-AUTH-023); per session the newest `last_seen_at` it has read, a lower bound of the row that only saves touch statements | change messages only | revocation bound kept by the change-log poll |
 | Tokens, principal status, memberships, runtime settings | PostgreSQL | cache entries (R-AUTH-023) | change messages only | same |
@@ -4129,7 +4160,7 @@ releases its job.
 
 | Task | Does | Default schedule (proposed) | Owning requirement |
 |---|---|---|---|
-| `session-cleanup` | Deletes `cli_login` rows past `expires_at`, and `ui_session` rows 30 days after their end | `*/10 * * * *` | R-AUTH-010, R-AUTH-034 |
+| `session-cleanup` | Deletes `cli_login` rows past `expires_at`, `ui_session` rows 30 days after their end, and the access of connected accounts whose time ran out | `*/10 * * * *` | R-AUTH-010, R-AUTH-034, R-AUTH-047 |
 | `token-cleanup` | Deletes `api_token` rows `retention_after_end` after expiry or revocation | `40 3 * * *` | R-AUTH-023 |
 | `token-expiry-notice` | Writes `token.expiring` for tokens entering the notice period | `0 6 * * *` | R-AUTH-032 |
 | `user-dormancy` (P1) | Disables dormant users and emits the dormancy warnings | `30 4 * * *` | R-AUTH-021 |
@@ -7034,6 +7065,48 @@ be 404: the request knew the repository when it began. No new setting.
 `TestR_AUTHZ_015_AWritesCredentialIsAuthenticatedAgainWhenItsBodyArrived`, `TestR_AUTHZ_015_AFormatsWriteIsDecidedAgainWhenItCommits`,
 `TestR_AUTHZ_015_ARefusalOfANarrowedSubjectNamesWhatItLost` (unit), `TestR_AUTHZ_015_ADeployIsDecidedAgainWhenItCommits`
 (integration area `transfer`).
+
+### Q-AUTH-613 · A provider access is sealed with a key that needs the session cookie
+
+Status: **Decided by the development agent under the owner's words of 2026-12-04** ("… müssen die Credentials kryptografisch an seinen
+Account gebunden werden, so dass niemand anders darauf zugriff bekommen/erschleichen kann"), as the coordinator chose it (CI decision
+1); recorded here by package P4.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Seal with a key derived from the session cookie and the key ring, access token only, ended with the session (chosen) | HKDF(cookie secret, salt = the ring's derivation per key ID, info = purpose and binding); AAD = table, column, session, account and the binding | Neither the database and the ring, nor a cookie and a dump, open it; a token, a job or another session carries no cookie | A new session connects again (one redirect, silent at most providers) |
+| (b) Seal with the key ring, as `repository_secrets` | The envelope of R-ARCH-021 | Kept across sign-ins | An operator with the database and the ring opens every value (H-1188, H-1304) |
+| (c) A passkey (PRF) per user | A key wrapped by the authenticator | Kept, and the operator is out | A credential type Quader does not have; not every authenticator offers PRF |
+
+**Choice:** (a). The column is registered as session-bound (`secrets.RegisterSessionBound`): `KeyRing.Seal` and `Open` refuse it, and
+it is not one of `secrets.Columns()`, so the start-up's `RequireKeys`, the key-ring status, the re-encryption job and the backup's key
+IDs never count it; a row under a key the ring lost is simply an access that no longer opens. The salt is derived per key ID
+("quader ci-account v1"), so a rotation of the ring needs nothing.
+
+**Rationale:** the account is not an authorization input; holding the access longer than the session buys one redirect and costs
+the guarantee the owner asked for. The development agent would revisit (a) if users of token-only providers ask for a kept token,
+then with (c).
+
+**Applied in the spec:** R-AUTH-047; [architecture.md](architecture.md) R-ARCH-021 (the session-bound column);
+[security/connected-accounts.md](../security/connected-accounts.md).
+
+### Q-AUTH-614 · Connecting needs no recent sign-in, the break-glass session connects nothing, and a re-authentication drops the access
+
+Status: **Decided by the development agent** (decisions f and g of the CI plan, package P4); it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) No recent sign-in; break-glass refused; a re-authentication ends the old session's access (chosen) | The connect starts from any user session; the new session of a re-authentication connects again | One rule: the access is bound to one cookie; connecting widens no right in Quader | One redirect after a re-authentication |
+| (b) Recent sign-in before connecting | As for minting a token (R-AUTH-011) | — | Protects nothing a stolen session could not already do: the account grants nothing in Quader |
+| (c) Reseal at the re-authentication | The callback holds the old and the new cookie | No redirect | A second path through the seal for a rare event |
+
+**Choice:** (a). The trigger of migration 00201 deletes the access of a session whatever ends it, `reauth_rotated` included; the
+break-glass session (emergency access) gets 403 `forbidden`.
+
+**Rationale:** the account is read-only access at the provider and the user's own; the break-glass login is for emergencies. The
+development agent would revisit (a) if re-authentications became frequent enough that the redirect annoys.
+
+**Applied in the spec:** R-AUTH-047, R-AUTH-011.
 
 ## What this does not cover
 

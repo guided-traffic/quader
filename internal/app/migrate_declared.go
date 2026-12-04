@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/session"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/ci"
+	"github.com/guided-traffic/quader/internal/ci/account"
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
@@ -61,6 +62,9 @@ func DeclaredState(cfg *config.Config, instance string, log *slog.Logger) func(c
 			return err
 		}
 		if err := applyDeclaredCIIssuers(ctx, s, changes, recorder, cfg, log); err != nil {
+			return err
+		}
+		if err := applyDeclaredCIProviders(ctx, s, recorder, cfg, log); err != nil {
 			return err
 		}
 		if err := applySignatureAnchors(ctx, s, changes, recorder, cfg, log); err != nil {
@@ -198,6 +202,22 @@ func endRemovedLoginProviders(ctx context.Context, s *postgres.MigrationSession,
 		log.Info("the sessions and synchronized memberships of login providers the configuration no longer lists ended",
 			"sessions", sessions, "memberships", memberships)
 	}
+	return nil
+}
+
+// applyDeclaredCIProviders applies ci.providers in one transaction of the migration session (R-CI-037, Q-CI-80): a connection is
+// created or replaced by name, and one the values no longer list is deleted with every account users connected at it and their
+// access, each account with ci_account.disconnected by configuration. It runs always, also with an empty list.
+func applyDeclaredCIProviders(ctx context.Context, s *postgres.MigrationSession, recorder audit.Recorder, cfg *config.Config, log *slog.Logger) error {
+	var removed int64
+	if err := s.InTx(ctx, func(tx meta.Tx) error {
+		var err error
+		removed, err = account.ApplyDeclared(ctx, tx, recorder, authz.ConfigurationActor(), cfg.CI.Providers)
+		return err
+	}); err != nil {
+		return fmt.Errorf("ci.providers: %w", err)
+	}
+	log.Info("provider connections of the configuration applied", "declared", len(cfg.CI.Providers), "removed", removed)
 	return nil
 }
 

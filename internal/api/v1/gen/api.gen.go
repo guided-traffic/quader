@@ -1321,6 +1321,81 @@ func (e CiProfileSnippet) Valid() bool {
 	}
 }
 
+// Defines values for CiProviderConnect.
+const (
+	CiProviderConnectApp   CiProviderConnect = "app"
+	CiProviderConnectToken CiProviderConnect = "token"
+)
+
+// Valid indicates whether the value is a known member of the CiProviderConnect enum.
+func (e CiProviderConnect) Valid() bool {
+	switch e {
+	case CiProviderConnectApp:
+		return true
+	case CiProviderConnectToken:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CiProviderSource.
+const (
+	CiProviderSourceConfiguration CiProviderSource = "configuration"
+)
+
+// Valid indicates whether the value is a known member of the CiProviderSource enum.
+func (e CiProviderSource) Valid() bool {
+	switch e {
+	case CiProviderSourceConfiguration:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CiProviderChoiceConnect.
+const (
+	CiProviderChoiceConnectApp   CiProviderChoiceConnect = "app"
+	CiProviderChoiceConnectToken CiProviderChoiceConnect = "token"
+)
+
+// Valid indicates whether the value is a known member of the CiProviderChoiceConnect enum.
+func (e CiProviderChoiceConnect) Valid() bool {
+	switch e {
+	case CiProviderChoiceConnectApp:
+		return true
+	case CiProviderChoiceConnectToken:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CiProviderKind.
+const (
+	CiProviderKindBitbucket CiProviderKind = "bitbucket"
+	CiProviderKindForgejo   CiProviderKind = "forgejo"
+	CiProviderKindGithub    CiProviderKind = "github"
+	CiProviderKindGitlab    CiProviderKind = "gitlab"
+)
+
+// Valid indicates whether the value is a known member of the CiProviderKind enum.
+func (e CiProviderKind) Valid() bool {
+	switch e {
+	case CiProviderKindBitbucket:
+		return true
+	case CiProviderKindForgejo:
+		return true
+	case CiProviderKindGithub:
+		return true
+	case CiProviderKindGitlab:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CiWarningCode.
 const (
 	CrossProjectReadOnly            CiWarningCode = "cross_project_read_only"
@@ -1438,6 +1513,51 @@ func (e ClientSnippetTab) Valid() bool {
 	case ClientSnippetTabPublish:
 		return true
 	case ClientSnippetTabVerify:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectedAccountHow.
+const (
+	ConnectedAccountHowApp   ConnectedAccountHow = "app"
+	ConnectedAccountHowToken ConnectedAccountHow = "token"
+)
+
+// Valid indicates whether the value is a known member of the ConnectedAccountHow enum.
+func (e ConnectedAccountHow) Valid() bool {
+	switch e {
+	case ConnectedAccountHowApp:
+		return true
+	case ConnectedAccountHowToken:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectedAccountKind.
+const (
+	ConnectedAccountKindBitbucket   ConnectedAccountKind = "bitbucket"
+	ConnectedAccountKindForgejo     ConnectedAccountKind = "forgejo"
+	ConnectedAccountKindGithub      ConnectedAccountKind = "github"
+	ConnectedAccountKindGitlab      ConnectedAccountKind = "gitlab"
+	ConnectedAccountKindLessThannil ConnectedAccountKind = "<nil>"
+)
+
+// Valid indicates whether the value is a known member of the ConnectedAccountKind enum.
+func (e ConnectedAccountKind) Valid() bool {
+	switch e {
+	case ConnectedAccountKindBitbucket:
+		return true
+	case ConnectedAccountKindForgejo:
+		return true
+	case ConnectedAccountKindGithub:
+		return true
+	case ConnectedAccountKindGitlab:
+		return true
+	case ConnectedAccountKindLessThannil:
 		return true
 	default:
 		return false
@@ -12827,6 +12947,80 @@ type CiProfileList struct {
 	Items []CiProfile `json:"items"`
 }
 
+// CiProvider defines model for CiProvider.
+type CiProvider struct {
+	// Accounts How many accounts users connected at it.
+	Accounts    int64   `json:"accounts"`
+	ApiUrl      string  `json:"apiUrl"`
+	CaBundleRef *string `json:"caBundleRef"`
+
+	// CallbackUrl The URL to register at the provider as the app's callback.
+	CallbackUrl string `json:"callbackUrl"`
+
+	// ClientId The app's client ID; `null` where users paste a token. The client secret is a mounted file and never shown.
+	ClientId *string           `json:"clientId"`
+	Connect  CiProviderConnect `json:"connect"`
+
+	// Kind The kind of a provider connection (R-CI-037).
+	Kind      CiProviderKind `json:"kind"`
+	Name      string         `json:"name"`
+	Revocable bool           `json:"revocable"`
+
+	// Source Always `configuration`: a connection is declared in the values only.
+	Source           CiProviderSource `json:"source"`
+	UseOutboundProxy bool             `json:"useOutboundProxy"`
+	WebUrl           string           `json:"webUrl"`
+}
+
+// CiProviderConnect defines model for CiProvider.Connect.
+type CiProviderConnect string
+
+// CiProviderSource Always `configuration`: a connection is declared in the values only.
+type CiProviderSource string
+
+// CiProviderChoice defines model for CiProviderChoice.
+type CiProviderChoice struct {
+	// Connect `app`: the browser goes to the provider's app; `token`: the user pastes a token.
+	Connect CiProviderChoiceConnect `json:"connect"`
+
+	// Kind The kind of a provider connection (R-CI-037).
+	Kind CiProviderKind `json:"kind"`
+
+	// Name The connection's name in `ci.providers`.
+	Name string `json:"name"`
+
+	// Revocable The provider has an API that ends the access at logout and disconnect (GitHub, GitLab with an app).
+	Revocable bool `json:"revocable"`
+
+	// RevokePage The provider's own page where the user ends the authorization.
+	RevokePage string `json:"revokePage"`
+
+	// StartUrl The connect flow's start, `/auth/connect/<name>/start`; `null` for `connect: token`.
+	StartUrl *string `json:"startUrl"`
+
+	// WebUrl The provider's web address, as users know it.
+	WebUrl string `json:"webUrl"`
+}
+
+// CiProviderChoiceConnect `app`: the browser goes to the provider's app; `token`: the user pastes a token.
+type CiProviderChoiceConnect string
+
+// CiProviderChoices defines model for CiProviderChoices.
+type CiProviderChoices struct {
+	Items []CiProviderChoice `json:"items"`
+
+	// Offered Whether the user settings show **Connected accounts** to the caller (R-UI-280).
+	Offered bool `json:"offered"`
+}
+
+// CiProviderKind The kind of a provider connection (R-CI-037).
+type CiProviderKind string
+
+// CiProviderList defines model for CiProviderList.
+type CiProviderList struct {
+	Items []CiProvider `json:"items"`
+}
+
 // CiRevokeRequest defines model for CiRevokeRequest.
 type CiRevokeRequest struct {
 	Issuer       string  `json:"issuer"`
@@ -12942,6 +13136,58 @@ type ClientSnippetLanguage string
 
 // ClientSnippetTab defines model for ClientSnippet.Tab.
 type ClientSnippetTab string
+
+// ConnectedAccount defines model for ConnectedAccount.
+type ConnectedAccount struct {
+	// ActiveUntil When this session's access ends; `null` when this session holds none, and always in an administrator's view.
+	ActiveUntil *time.Time `json:"activeUntil"`
+	ConnectedAt time.Time  `json:"connectedAt"`
+
+	// How `app`: through the connection's app; `token`: a token the user pasted.
+	How ConnectedAccountHow `json:"how"`
+	Id  openapi_types.UUID  `json:"id"`
+
+	// Kind The connection's kind; `null` while a replica does not list the connection.
+	Kind       *ConnectedAccountKind `json:"kind"`
+	LastUsedAt *time.Time            `json:"lastUsedAt"`
+
+	// Login The account's login at the provider when it was connected.
+	Login string `json:"login"`
+
+	// Provider The connection's name.
+	Provider string `json:"provider"`
+
+	// ProviderAccountId The provider's immutable ID of the account.
+	ProviderAccountId string `json:"providerAccountId"`
+	Revocable         bool   `json:"revocable"`
+
+	// RevokePage The provider's own page where the user ends the authorization.
+	RevokePage *string `json:"revokePage"`
+
+	// Sessions How many sessions hold access now.
+	Sessions int64   `json:"sessions"`
+	WebUrl   *string `json:"webUrl"`
+}
+
+// ConnectedAccountHow `app`: through the connection's app; `token`: a token the user pasted.
+type ConnectedAccountHow string
+
+// ConnectedAccountKind The connection's kind; `null` while a replica does not list the connection.
+type ConnectedAccountKind string
+
+// ConnectedAccountList defines model for ConnectedAccountList.
+type ConnectedAccountList struct {
+	Items []ConnectedAccount `json:"items"`
+}
+
+// ConnectedAccountPaste defines model for ConnectedAccountPaste.
+type ConnectedAccountPaste struct {
+	// Provider The connection's name.
+	Provider string `json:"provider"`
+
+	// Token The token, with read scopes; checked once at the provider, sealed for this sign-in and never shown again.
+	Token *string `json:"token,omitempty"`
+}
 
 // CreateTokenRequest defines model for CreateTokenRequest.
 type CreateTokenRequest struct {
@@ -27241,6 +27487,9 @@ type SetUpstreamRepositoryVisibilityJSONRequestBody = UpstreamRepositoryVisibili
 // CreateUserJSONRequestBody defines body for CreateUser for application/json ContentType.
 type CreateUserJSONRequestBody = NewUser
 
+// ConnectOwnCiAccountJSONRequestBody defines body for ConnectOwnCiAccount for application/json ContentType.
+type ConnectOwnCiAccountJSONRequestBody = ConnectedAccountPaste
+
 // UpdatePreferencesApplicationMergePatchPlusJSONRequestBody defines body for UpdatePreferences for application/merge-patch+json ContentType.
 type UpdatePreferencesApplicationMergePatchPlusJSONRequestBody = PreferencesPatch
 
@@ -28288,6 +28537,9 @@ type ServerInterface interface {
 	// ListCiProfiles List the profiles of the CI systems
 	// (GET /api/v1/ci/profiles)
 	ListCiProfiles(w http.ResponseWriter, r *http.Request)
+	// ListCiProviders List the provider connections
+	// (GET /api/v1/ci/providers)
+	ListCiProviders(w http.ResponseWriter, r *http.Request)
 	// GetDownloadLinkSettings Read the switch of the signed links, its details and each connection's state
 	// (GET /api/v1/download-links/settings)
 	GetDownloadLinkSettings(w http.ResponseWriter, r *http.Request)
@@ -29362,6 +29614,18 @@ type ServerInterface interface {
 	// SetAvatar Set the caller's avatar
 	// (PUT /api/v1/users/me/avatar)
 	SetAvatar(w http.ResponseWriter, r *http.Request)
+	// ListOwnCiAccounts List the caller's connected accounts
+	// (GET /api/v1/users/me/ci-accounts)
+	ListOwnCiAccounts(w http.ResponseWriter, r *http.Request)
+	// ConnectOwnCiAccount Connect an account with a pasted token
+	// (POST /api/v1/users/me/ci-accounts)
+	ConnectOwnCiAccount(w http.ResponseWriter, r *http.Request)
+	// DisconnectOwnCiAccount Disconnect one of the caller's accounts
+	// (DELETE /api/v1/users/me/ci-accounts/{id})
+	DisconnectOwnCiAccount(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListOwnCiProviders List the providers the caller can connect an account at
+	// (GET /api/v1/users/me/ci-providers)
+	ListOwnCiProviders(w http.ResponseWriter, r *http.Request)
 	// GetMyLimits Which limit applies to the caller
 	// (GET /api/v1/users/me/limits)
 	GetMyLimits(w http.ResponseWriter, r *http.Request, params GetMyLimitsParams)
@@ -29398,6 +29662,12 @@ type ServerInterface interface {
 	// RemoveUserAvatar Remove a user's avatar
 	// (DELETE /api/v1/users/{username}/avatar)
 	RemoveUserAvatar(w http.ResponseWriter, r *http.Request, username string)
+	// ListUserCiAccounts List a user's connected accounts
+	// (GET /api/v1/users/{username}/ci-accounts)
+	ListUserCiAccounts(w http.ResponseWriter, r *http.Request, username string)
+	// DisconnectUserCiAccount Disconnect a user's account
+	// (DELETE /api/v1/users/{username}/ci-accounts/{id})
+	DisconnectUserCiAccount(w http.ResponseWriter, r *http.Request, username string, id openapi_types.UUID)
 	// DisableUser Disable a user
 	// (POST /api/v1/users/{username}/disable)
 	DisableUser(w http.ResponseWriter, r *http.Request, username string)
@@ -32400,6 +32670,20 @@ func (siw *ServerInterfaceWrapper) ListCiProfiles(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListCiProfiles(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCiProviders operation middleware
+func (siw *ServerInterfaceWrapper) ListCiProviders(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCiProviders(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -50217,6 +50501,74 @@ func (siw *ServerInterfaceWrapper) SetAvatar(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// ListOwnCiAccounts operation middleware
+func (siw *ServerInterfaceWrapper) ListOwnCiAccounts(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListOwnCiAccounts(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConnectOwnCiAccount operation middleware
+func (siw *ServerInterfaceWrapper) ConnectOwnCiAccount(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConnectOwnCiAccount(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DisconnectOwnCiAccount operation middleware
+func (siw *ServerInterfaceWrapper) DisconnectOwnCiAccount(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DisconnectOwnCiAccount(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListOwnCiProviders operation middleware
+func (siw *ServerInterfaceWrapper) ListOwnCiProviders(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListOwnCiProviders(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMyLimits operation middleware
 func (siw *ServerInterfaceWrapper) GetMyLimits(w http.ResponseWriter, r *http.Request) {
 
@@ -50603,6 +50955,67 @@ func (siw *ServerInterfaceWrapper) RemoveUserAvatar(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RemoveUserAvatar(w, r, username)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListUserCiAccounts operation middleware
+func (siw *ServerInterfaceWrapper) ListUserCiAccounts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "username" -------------
+	var username string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "username", r.PathValue("username"), &username, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "username", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListUserCiAccounts(w, r, username)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DisconnectUserCiAccount operation middleware
+func (siw *ServerInterfaceWrapper) DisconnectUserCiAccount(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "username" -------------
+	var username string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "username", r.PathValue("username"), &username, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "username", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DisconnectUserCiAccount(w, r, username, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -52013,6 +52426,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/users/me/sessions/{id}", wrapper.EndOwnSession)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/users/{username}/sessions", wrapper.EndUserSessions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/users/{username}/sessions", wrapper.ListUserSessions)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/users/me/ci-providers", wrapper.ListOwnCiProviders)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/users/me/ci-accounts", wrapper.ListOwnCiAccounts)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/users/me/ci-accounts", wrapper.ConnectOwnCiAccount)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/users/me/ci-accounts/{id}", wrapper.DisconnectOwnCiAccount)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/users/{username}/ci-accounts", wrapper.ListUserCiAccounts)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/users/{username}/ci-accounts/{id}", wrapper.DisconnectUserCiAccount)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/users/me/preferences", wrapper.GetPreferences)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/users/me/preferences", wrapper.UpdatePreferences)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/permission-policies", wrapper.ListPermissionPolicies)
@@ -52055,6 +52474,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}", wrapper.UpdateRepository)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}", wrapper.ReplaceRepository)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/move", wrapper.MoveRepository)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/ci/providers", wrapper.ListCiProviders)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/ci/issuers", wrapper.ListCiIssuers)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/ci/issuers", wrapper.CreateCiIssuer)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/ci/issuers:test", wrapper.TestCiIssuer)

@@ -10,6 +10,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
+	v1 "github.com/guided-traffic/quader/internal/api/v1"
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth"
 	"github.com/guided-traffic/quader/internal/auth/oidc"
@@ -74,6 +75,19 @@ func (e *env) apiHandler(name string, db *postgres.DB, changes *cluster.Changes,
 	}
 	if e.extend != nil {
 		e.extend(&c, replicaParts{name: name, db: db, changes: changes, caches: caches, principals: principals})
+	}
+	e.mu.Lock()
+	accounts := e.accounts[name]
+	e.mu.Unlock()
+	if accounts != nil {
+		prev := c.Options
+		c.Options = func(engine *authz.Engine, o *v1.Options) {
+			if prev != nil {
+				prev(engine, o)
+			}
+			o.Auth.Accounts = accounts
+			o.Authz.Engine = engine
+		}
 	}
 	return idapi.Handler(t, c)
 }

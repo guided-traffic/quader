@@ -62,6 +62,7 @@ import { signingAnswer } from './signing';
 import { withVerify } from './verify';
 import { routeTooMany } from './suggestions';
 import { clamavDatabases, clamavRegistry, clamavRow, definitionsExpected, definitionsWith, switchState } from './clamav';
+import { accountsNone, accountsOne, accountsOutcome, accountsThree, providerConnections, userAccounts } from './ci-accounts';
 import { mirrorFilled } from './mirror';
 import { badgeHead, formsHead, headLoading, longReadmeHead, manyVersionsHead, rowCommand, rowCommandFromList, threeRepositoriesHead, versionHead } from './version-heads';
 import { deprecatedCollection, deprecationActs } from './deprecations';
@@ -4428,6 +4429,12 @@ export const screens: readonly Screen[] = [
   // The mode, the language, the time format and the shortcuts (R-UI-029, R-API-021).
   { id: 'profile-preferences', path: '/ui/user-settings/preferences', kinds: all, de: true },
   { id: 'profile-sessions', path: '/ui/user-settings/sessions', kinds: all, de: true },
+  // Connected accounts at CI providers (R-UI-280): none, one and three accounts with the Disconnect and the paste dialogs, the outcome of
+  // a connect; every state at every width and in both schemes, as the package's brief asks.
+  { id: 'ci-accounts-none', path: '/ui/user-settings/connected-accounts', kinds: ['power'], walk: accountsNone, de: true },
+  { id: 'ci-accounts-one', path: '/ui/user-settings/connected-accounts', kinds: ['power'], walk: accountsOne, de: true },
+  { id: 'ci-accounts-three', path: '/ui/user-settings/connected-accounts', kinds: ['power'], walk: accountsThree, de: true },
+  { id: 'ci-accounts-outcome', path: '/ui/user-settings/connected-accounts', kinds: ['power'], walk: accountsOutcome, de: true },
   // A user's own usage and limits (R-UI-185).
   { id: 'profile-usage', path: '/ui/user-settings/usage', kinds: all, walk: usageDetailWalk },
   { id: 'not-found', path: '/ui/no-such-page', kinds: all },
@@ -4598,6 +4605,10 @@ export const screens: readonly Screen[] = [
   // The break-glass account: no Advanced action, so the page asks the token list whether it offers Revoke all.
   { id: 'admin-user-break-glass', path: '/ui/admin/users/admin', kinds: admins },
   { id: 'admin-user-advanced', path: '/ui/admin/users/sam', kinds: admins, walk: advancedOpen },
+  // A user's connected accounts at CI providers, metadata only, and an administrator's Disconnect (R-UI-280).
+  { id: 'user-ci-accounts', path: '/ui/admin/users/sam', kinds: admins, walk: userAccounts, de: true },
+  // The provider connections of the values, read-only (R-CI-037, Q-UI-1693).
+  { id: 'ci-providers', path: '/ui/admin/ci/providers', kinds: admins, walk: providerConnections, de: true },
   // A user a binding of the Helm configuration names: Delete unavailable, the reason tapped (Q-AUTHZ-235, R-UI-270).
   { id: 'admin-user-helm', path: '/ui/admin/users/sam', kinds: ['admin'], walk: helmUser, de: true, states: overlays('delete') },
   { id: 'admin-groups', path: '/ui/admin/groups', kinds: admins, walk: filtersOpen() },

@@ -179,3 +179,46 @@ func TestR_AUTH_026_TheTokenLifetimeCeilingsStopAtOneHundredYears(t *testing.T) 
 		}
 	}
 }
+
+// TestR_CI_037_ProviderConnectionsFromTheConfiguration: ci.providers loads with the defaults per kind, and every rule refuses by the
+// key it breaks (R-CI-037).
+func TestR_CI_037_ProviderConnectionsFromTheConfiguration(t *testing.T) {
+	l, err := loadCI(t, `ci:
+  providers:
+    - {name: gh, kind: github, client_id: Iv1.abc, client_secret_file: /run/s}
+    - {name: ghe, kind: github, web_url: https://ghe.example.com}
+    - {name: gl, kind: gitlab, web_url: https://gitlab.example.com/}
+    - {name: forge, kind: forgejo, web_url: https://code.example.com}
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][2]string{
+		"gh":    {"https://github.com", "https://api.github.com"},
+		"ghe":   {"https://ghe.example.com", "https://ghe.example.com/api/v3"},
+		"gl":    {"https://gitlab.example.com", "https://gitlab.example.com/api/v4"},
+		"forge": {"https://code.example.com", "https://code.example.com/api/v1"},
+	}
+	for _, p := range l.Config.CI.Providers {
+		if got := [2]string{p.EffectiveWebURL(), p.EffectiveAPIURL()}; got != want[p.Name] {
+			t.Errorf("%s: %v, want %v", p.Name, got, want[p.Name])
+		}
+	}
+	for name, tc := range map[string]struct{ entry, want string }{
+		"an unknown kind":                  {"{name: az, kind: azure}", "ci.providers[0].kind"},
+		"a forgejo connection with an app": {"{name: f, kind: forgejo, web_url: https://c.example.com, client_id: x, client_secret_file: /s}", "ci.providers[0].client_id"},
+		"a forgejo connection without web": {"{name: f1, kind: forgejo}", "ci.providers[0].web_url"},
+		"a client ID without its secret":   {"{name: gh, kind: github, client_id: x}", "ci.providers[0].client_secret_file"},
+		"an http address":                  {"{name: gl, kind: gitlab, web_url: http://g.example.com}", "ci.providers[0].web_url"},
+		"an env CA bundle":                 {"{name: gl, kind: gitlab, ca_bundle_ref: env:X}", "ci.providers[0].ca_bundle_ref"},
+		"a name that breaks the rule":      {"{name: GH, kind: github}", "ci.providers[0].name"},
+	} {
+		if _, err := loadCI(t, "ci:\n  providers:\n    - "+tc.entry+"\n"); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: err = %v, want %s", name, err, tc.want)
+		}
+	}
+	if _, err := loadCI(t, "ci:\n  providers:\n    - {name: gh, kind: github}\n    - {name: gh, kind: gitlab}\n"); err == nil ||
+		!strings.Contains(err.Error(), "ci.providers[1].name") {
+		t.Errorf("a duplicate name: %v", err)
+	}
+}

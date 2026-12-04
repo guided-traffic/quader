@@ -134,7 +134,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 403 Forbidden
 
 <details>
-<summary>26 codes</summary>
+<summary>27 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -157,6 +157,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `populate_not_permitted` | **Populate not permitted.** The caller may read the remote repository but not bring new content into its cache: the repository's cacheFillAction is not granted, the request came with the session cookie, or the endpoint does not fill caches. What the cache holds is still served. |
 | `project_anchors_disabled` | **Project trust anchors switched off.** An administrator has not allowed project owners to add trust anchors for their project (the switch of the admin page Signatures). Stored project anchors stay listed and do not apply. |
 | `read_only` | **Read-only.** The address serves downloads and accepts no uploads: a Bastion refuses every write, and the detail names no other address. |
+| `session_required` | **Session required.** The operation acts on a connected account's access, which is sealed with the browser session's cookie: sign in in the browser. A personal access token, a service-account token or a CI token never reaches it. |
 | `shadows_remote_package` | **Shadows a remote package.** The first publish of this package name into a local repository would replace, for the clients of the virtual repositories that contain it, a package that a remote repository serves. A holder of manage on the package decides that; otherwise a holder of manage claims the name on the repository first. Nothing was stored. |
 | `signature_not_verified` | **Signature not verified.** The repository serves only artifacts with a verified signature, and no signature of the artifact's publisher or build that a trust anchor of the repository accepts covers it. The member reason says why: missing, untrusted, not\_chosen, invalid, blocked or not\_checked. The response is never cached. |
 | `signature_weakening_refused` | **Signature setting cannot be weakened.** The write would switch the repository's setting signatures.onlyVerified off or accept more trust anchors. That needs the capability repositories:write-config or vulnerabilities:triage; a project Owner's manageRepositories does not carry it. |
@@ -206,7 +207,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>84 codes</summary>
+<summary>86 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -224,6 +225,8 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `bastion_base_url_unknown` | **Bastion base URL unknown.** No base URL the Bastion's deployments reported within the last 24 hours is an entry of server.additional\_base\_urls, or the address asked for is not one of them; add the Bastion's base URL there, and the snippets are rendered on it. |
 | `block_exists` | **Signer already blocked.** A block of this signer exists. Lift it first to block it with another reason. |
 | `break_glass_immutable` | **The local administrator is immutable.** The local administrator cannot be deleted or renamed through the API; it is set in the Helm configuration. |
+| `ci_provider_app_only` | **Connect through the app.** The provider connection has an app registration: connect through it instead of pasting a token. |
+| `ci_provider_token_only` | **Connect with a token.** The provider connection has no app registration: paste a token with read access instead. |
 | `conflict` | **Conflict.** The request conflicts with the current state of the resource. |
 | `connection_unavailable` | **Connection unavailable.** The connection to the object store is failing on the replica that answered (its circuit is open, or the probe could not be written), so no test link was made. Try again when the connection works; the System page shows its state. |
 | `database_repository_invalid` | **Database repository invalid.** vulnerabilities.images.database.repository names a repository that does not exist, is not of the format oci, or is virtual; every run of vuln-sync-trivy-db fails until it names a local or remote OCI repository, and the database in use stays in force. |
@@ -359,7 +362,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 422 Unprocessable Entity
 
 <details>
-<summary>24 codes</summary>
+<summary>25 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -367,6 +370,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `ansible_invalid_name` | **Invalid collection name.** A namespace or a collection name is 1 to 64 characters of a-z, 0-9 and \_, does not start with \_ and contains a letter. Upper case is refused, never folded. |
 | `ansible_invalid_version` | **Invalid collection version.** A collection version is a semantic version 2.0.0 of at most 128 characters. |
 | `ansible_path_mismatch` | **Path does not match the archive.** The file name of the upload names another collection or version than the archive's MANIFEST.json. |
+| `ci_provider_token_rejected` | **Token rejected by the provider.** The provider did not accept the token: it is unknown, expired or lacks read access to the user's account. |
 | `content_refused` | **Content refused.** The package content has a structure Quader does not read: duplicate names, link entries, a document type declaration, names two readers would resolve differently, or a document that is not well-formed. |
 | `deb_invalid_archive` | **Invalid Debian package archive.** The upload is not an ar archive in the layout of deb(5), or a bound of the archive is crossed. |
 | `deb_invalid_control` | **Invalid Debian control file.** The control file breaks the strict syntax Quader copies into its indexes, or a required field is missing or outside its grammar. The detail names the field. |
@@ -451,7 +455,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 502 Bad Gateway
 
 <details>
-<summary>31 codes</summary>
+<summary>32 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -460,6 +464,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `archive_too_large` | **Advisory archive too large.** The advisory archive is larger than its source's max\_archive\_size (vulnerabilities.sources.osv, or vulnerabilities.images.database for the image scanning's database, whose layer's declared size is checked before it is fetched); the previous data stays in force. |
 | `bad_gateway` | **Bad gateway.** A Bastion could not get an answer for the request (a connect or TLS error, or an unmarked 5xx of a proxy before the installation it serves); its answer names no party. |
 | `catalogue_answer_too_large` | **Upstream answer too large.** An answer of the upstream exceeds a bound of the catalogue (the document's size, the time of a call, the entries of a page); the detail names the bound. Quader does not read it for browsing. |
+| `ci_provider_unavailable` | **Provider unavailable.** The provider did not answer or answered with an error. Try again; the detail names the call and the status. |
 | `database_missing` | **Database not in its repository.** The repository the image scanning's database comes from does not hold the image at the tag of this release: a local repository before the push, a remote whose upstream answers 404 or whose patterns refuse the name, or a manifest without a layer of the database's media type. The database in use stays in force. |
 | `deb_index_mismatch` | **Index does not match the release.** The index file the upstream served does not have the hash and size the stored release names. |
 | `deb_release_invalid` | **Invalid upstream release.** The upstream's release document is malformed, too old, dated too far ahead or beyond a bound. |

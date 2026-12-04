@@ -159,6 +159,37 @@ snapshot.
 
 `403 ci_token_restricted` after the exchange: the job called a management operation, which a CI token never may.
 
+## Provider connections
+
+**Who:** the operator in the Helm values; each user connects in **User settings › Connected accounts**
+
+A connected account lets its user pick a pipeline in the mapping editor instead of typing its IDs; Quader holds the access only while
+the user is signed in. **Provider connections** in **CI identity** lists each connection with the callback URL to register,
+`<server.base_url>/auth/connect/<name>/callback`.
+
+| Provider | Register there |
+|---|---|
+| GitHub | A GitHub App with Metadata, Contents and Actions read, and the callback URL |
+| GitLab | An application with the scope `read_api` and the callback URL |
+| Bitbucket | An OAuth consumer with read permissions and the callback URL |
+| Forgejo, Codeberg | Nothing: users paste a token with read access; `web_url` is required |
+
+```yaml
+config:
+  ci:
+    providers:
+      - name: github                 # example
+        kind: github                 # github, gitlab, bitbucket or forgejo
+        client_id: Iv23liExample     # example; empty: users paste a token
+secrets:
+  ciProviders:
+    - name: github                   # example: the entry above
+      existingSecret: quader-ci-github
+      key: client-secret
+```
+
+Every field: [`ci.providers`](../reference/configuration.md#ci). Removing an entry disconnects its accounts.
+
 ## Configuration keys
 
 Lifetimes (`ci.token.default_ttl` 15 minutes, `ci.token.max_ttl` one hour), rate limits, key refresh, retention:

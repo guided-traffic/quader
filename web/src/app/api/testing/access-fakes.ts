@@ -39,6 +39,8 @@ import { DraftPolicyExplainer, PolicyExplainer } from '../policy-explainer';
 import { ApiError } from '../problem';
 import { Versioned } from '../repositories-api';
 import { SessionsApi, UserSession } from '../sessions-api';
+import { CiAccountsApi } from '../ci-accounts-api';
+import { FakeCiAccountsApi } from './fakes-ci-accounts';
 import {
   CreateTokenRequest,
   RevokedToken,
@@ -1123,6 +1125,7 @@ export function provideAccessFakes(): Provider[] {
     { provide: TokensApi, useClass: FakeTokensApi },
     { provide: TechnicalTokensApi, useClass: FakeTechnicalTokensApi },
     { provide: SessionsApi, useClass: FakeSessionsApi },
+    { provide: CiAccountsApi, useClass: FakeCiAccountsApi },
     { provide: AuthSettingsApi, useClass: FakeAuthSettingsApi },
     { provide: PolicyApi, useClass: FakePolicyApi },
     { provide: RolesApi, useClass: FakeRolesApi },

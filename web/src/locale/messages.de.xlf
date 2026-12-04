@@ -254,7 +254,7 @@
     <unit id="nav.context.admin">
       <notes>
         <note category="location">src/app/app.routes.ts:11</note>
-        <note category="location">src/app/core/navigation.ts:155</note>
+        <note category="location">src/app/core/navigation.ts:167</note>
       </notes>
       <segment>
         <source>Admin area</source>
@@ -264,7 +264,7 @@
     <unit id="nav.section.security-audit">
       <notes>
         <note category="location">src/app/app.routes.ts:12</note>
-        <note category="location">src/app/core/navigation.ts:103</note>
+        <note category="location">src/app/core/navigation.ts:107</note>
       </notes>
       <segment>
         <source>Security audit</source>
@@ -274,7 +274,7 @@
     <unit id="nav.context.user-settings">
       <notes>
         <note category="location">src/app/app.routes.ts:13</note>
-        <note category="location">src/app/core/navigation.ts:139</note>
+        <note category="location">src/app/core/navigation.ts:143</note>
       </notes>
       <segment>
         <source>User settings</source>
@@ -359,7 +359,7 @@
     <unit id="nav.guides">
       <notes>
         <note category="location">src/app/app.routes.ts:93</note>
-        <note category="location">src/app/core/navigation.ts:95</note>
+        <note category="location">src/app/core/navigation.ts:99</note>
         <note category="location">src/app/features/search/search-model.ts:111</note>
       </notes>
       <segment>
@@ -2887,7 +2887,7 @@
     </unit>
     <unit id="nav.context.home">
       <notes>
-        <note category="location">src/app/core/navigation.ts:90</note>
+        <note category="location">src/app/core/navigation.ts:94</note>
       </notes>
       <segment>
         <source>Your work</source>
@@ -2896,7 +2896,7 @@
     </unit>
     <unit id="nav.projects">
       <notes>
-        <note category="location">src/app/core/navigation.ts:92</note>
+        <note category="location">src/app/core/navigation.ts:96</note>
         <note category="location">src/app/features/search/search-model.ts:108</note>
       </notes>
       <segment>
@@ -2906,8 +2906,8 @@
     </unit>
     <unit id="nav.repositories">
       <notes>
-        <note category="location">src/app/core/navigation.ts:94</note>
-        <note category="location">src/app/core/navigation.ts:280</note>
+        <note category="location">src/app/core/navigation.ts:98</note>
+        <note category="location">src/app/core/navigation.ts:292</note>
         <note category="location">src/app/features/search/search-model.ts:110</note>
       </notes>
       <segment>
@@ -2917,7 +2917,7 @@
     </unit>
     <unit id="nav.security-dashboard">
       <notes>
-        <note category="location">src/app/core/navigation.ts:109</note>
+        <note category="location">src/app/core/navigation.ts:113</note>
       </notes>
       <segment>
         <source>Security dashboard</source>
@@ -2926,7 +2926,7 @@
     </unit>
     <unit id="nav.security-malware">
       <notes>
-        <note category="location">src/app/core/navigation.ts:116</note>
+        <note category="location">src/app/core/navigation.ts:120</note>
       </notes>
       <segment>
         <source>Malware</source>
@@ -2935,7 +2935,7 @@
     </unit>
     <unit id="nav.security-signatures">
       <notes>
-        <note category="location">src/app/core/navigation.ts:123</note>
+        <note category="location">src/app/core/navigation.ts:127</note>
       </notes>
       <segment>
         <source>Signatures</source>
@@ -2944,8 +2944,8 @@
     </unit>
     <unit id="nav.audit">
       <notes>
-        <note category="location">src/app/core/navigation.ts:127</note>
-        <note category="location">src/app/core/navigation.ts:201</note>
+        <note category="location">src/app/core/navigation.ts:131</note>
+        <note category="location">src/app/core/navigation.ts:213</note>
       </notes>
       <segment>
         <source>Audit log</source>
@@ -2954,7 +2954,7 @@
     </unit>
     <unit id="nav.user-settings.profile">
       <notes>
-        <note category="location">src/app/core/navigation.ts:141</note>
+        <note category="location">src/app/core/navigation.ts:145</note>
       </notes>
       <segment>
         <source>Profile</source>
@@ -2963,7 +2963,7 @@
     </unit>
     <unit id="nav.user-settings.tokens">
       <notes>
-        <note category="location">src/app/core/navigation.ts:142</note>
+        <note category="location">src/app/core/navigation.ts:146</note>
       </notes>
       <segment>
         <source>Personal tokens</source>
@@ -2972,7 +2972,7 @@
     </unit>
     <unit id="nav.user-settings.preferences">
       <notes>
-        <note category="location">src/app/core/navigation.ts:143</note>
+        <note category="location">src/app/core/navigation.ts:147</note>
       </notes>
       <segment>
         <source>Preferences</source>
@@ -2981,16 +2981,25 @@
     </unit>
     <unit id="nav.user-settings.sessions">
       <notes>
-        <note category="location">src/app/core/navigation.ts:144</note>
+        <note category="location">src/app/core/navigation.ts:148</note>
       </notes>
       <segment>
         <source>Sessions</source>
         <target>Sitzungen</target>
       </segment>
     </unit>
+    <unit id="nav.user-settings.connected-accounts">
+      <notes>
+        <note category="location">src/app/core/navigation.ts:154</note>
+      </notes>
+      <segment>
+        <source>Connected accounts</source>
+        <target>Verbundene Konten</target>
+      </segment>
+    </unit>
     <unit id="nav.user-settings.usage">
       <notes>
-        <note category="location">src/app/core/navigation.ts:145</note>
+        <note category="location">src/app/core/navigation.ts:157</note>
       </notes>
       <segment>
         <source>Usage</source>
@@ -2999,7 +3008,7 @@
     </unit>
     <unit id="nav.dashboard">
       <notes>
-        <note category="location">src/app/core/navigation.ts:157</note>
+        <note category="location">src/app/core/navigation.ts:169</note>
       </notes>
       <segment>
         <source>Dashboard</source>
@@ -3008,7 +3017,7 @@
     </unit>
     <unit id="nav.upstream">
       <notes>
-        <note category="location">src/app/core/navigation.ts:159</note>
+        <note category="location">src/app/core/navigation.ts:171</note>
       </notes>
       <segment>
         <source>Upstream registries</source>
@@ -3017,7 +3026,7 @@
     </unit>
     <unit id="nav.endpoints">
       <notes>
-        <note category="location">src/app/core/navigation.ts:160</note>
+        <note category="location">src/app/core/navigation.ts:172</note>
       </notes>
       <segment>
         <source>Endpoints</source>
@@ -3026,7 +3035,7 @@
     </unit>
     <unit id="nav.bastions">
       <notes>
-        <note category="location">src/app/core/navigation.ts:162</note>
+        <note category="location">src/app/core/navigation.ts:174</note>
       </notes>
       <segment>
         <source>Bastions</source>
@@ -3035,7 +3044,7 @@
     </unit>
     <unit id="nav.section.identity">
       <notes>
-        <note category="location">src/app/core/navigation.ts:168</note>
+        <note category="location">src/app/core/navigation.ts:180</note>
       </notes>
       <segment>
         <source>Identity</source>
@@ -3044,7 +3053,7 @@
     </unit>
     <unit id="nav.users">
       <notes>
-        <note category="location">src/app/core/navigation.ts:170</note>
+        <note category="location">src/app/core/navigation.ts:182</note>
       </notes>
       <segment>
         <source>Users</source>
@@ -3053,7 +3062,7 @@
     </unit>
     <unit id="nav.groups">
       <notes>
-        <note category="location">src/app/core/navigation.ts:171</note>
+        <note category="location">src/app/core/navigation.ts:183</note>
       </notes>
       <segment>
         <source>Groups</source>
@@ -3062,8 +3071,8 @@
     </unit>
     <unit id="nav.service-accounts">
       <notes>
-        <note category="location">src/app/core/navigation.ts:172</note>
-        <note category="location">src/app/core/navigation.ts:269</note>
+        <note category="location">src/app/core/navigation.ts:184</note>
+        <note category="location">src/app/core/navigation.ts:281</note>
       </notes>
       <segment>
         <source>Service accounts</source>
@@ -3072,7 +3081,7 @@
     </unit>
     <unit id="nav.tokens">
       <notes>
-        <note category="location">src/app/core/navigation.ts:173</note>
+        <note category="location">src/app/core/navigation.ts:185</note>
       </notes>
       <segment>
         <source>Tokens</source>
@@ -3081,8 +3090,8 @@
     </unit>
     <unit id="nav.usage">
       <notes>
-        <note category="location">src/app/core/navigation.ts:176</note>
-        <note category="location">src/app/core/navigation.ts:273</note>
+        <note category="location">src/app/core/navigation.ts:188</note>
+        <note category="location">src/app/core/navigation.ts:285</note>
       </notes>
       <segment>
         <source>Usage</source>
@@ -3091,7 +3100,7 @@
     </unit>
     <unit id="nav.limits">
       <notes>
-        <note category="location">src/app/core/navigation.ts:177</note>
+        <note category="location">src/app/core/navigation.ts:189</note>
       </notes>
       <segment>
         <source>Download limits</source>
@@ -3100,8 +3109,8 @@
     </unit>
     <unit id="nav.ci">
       <notes>
-        <note category="location">src/app/core/navigation.ts:180</note>
-        <note category="location">src/app/core/navigation.ts:276</note>
+        <note category="location">src/app/core/navigation.ts:192</note>
+        <note category="location">src/app/core/navigation.ts:288</note>
       </notes>
       <segment>
         <source>CI identity</source>
@@ -3110,7 +3119,7 @@
     </unit>
     <unit id="nav.section.access">
       <notes>
-        <note category="location">src/app/core/navigation.ts:188</note>
+        <note category="location">src/app/core/navigation.ts:200</note>
       </notes>
       <segment>
         <source>Access</source>
@@ -3119,8 +3128,8 @@
     </unit>
     <unit id="nav.permissions">
       <notes>
-        <note category="location">src/app/core/navigation.ts:190</note>
-        <note category="location">src/app/core/navigation.ts:266</note>
+        <note category="location">src/app/core/navigation.ts:202</note>
+        <note category="location">src/app/core/navigation.ts:278</note>
       </notes>
       <segment>
         <source>Permission policies</source>
@@ -3129,7 +3138,7 @@
     </unit>
     <unit id="nav.roles">
       <notes>
-        <note category="location">src/app/core/navigation.ts:191</note>
+        <note category="location">src/app/core/navigation.ts:203</note>
       </notes>
       <segment>
         <source>System roles</source>
@@ -3138,7 +3147,7 @@
     </unit>
     <unit id="nav.section.system">
       <notes>
-        <note category="location">src/app/core/navigation.ts:198</note>
+        <note category="location">src/app/core/navigation.ts:210</note>
       </notes>
       <segment>
         <source>System</source>
@@ -3147,7 +3156,7 @@
     </unit>
     <unit id="nav.system">
       <notes>
-        <note category="location">src/app/core/navigation.ts:200</note>
+        <note category="location">src/app/core/navigation.ts:212</note>
       </notes>
       <segment>
         <source>System status</source>
@@ -3156,7 +3165,7 @@
     </unit>
     <unit id="nav.advisory-sources">
       <notes>
-        <note category="location">src/app/core/navigation.ts:203</note>
+        <note category="location">src/app/core/navigation.ts:215</note>
       </notes>
       <segment>
         <source>Advisory sources</source>
@@ -3165,7 +3174,7 @@
     </unit>
     <unit id="nav.section.settings">
       <notes>
-        <note category="location">src/app/core/navigation.ts:212</note>
+        <note category="location">src/app/core/navigation.ts:224</note>
       </notes>
       <segment>
         <source>Settings</source>
@@ -3174,7 +3183,7 @@
     </unit>
     <unit id="nav.settings.general">
       <notes>
-        <note category="location">src/app/core/navigation.ts:214</note>
+        <note category="location">src/app/core/navigation.ts:226</note>
       </notes>
       <segment>
         <source>General</source>
@@ -3183,7 +3192,7 @@
     </unit>
     <unit id="nav.settings.auth">
       <notes>
-        <note category="location">src/app/core/navigation.ts:215</note>
+        <note category="location">src/app/core/navigation.ts:227</note>
       </notes>
       <segment>
         <source>Authentication</source>
@@ -3192,7 +3201,7 @@
     </unit>
     <unit id="nav.settings.malware">
       <notes>
-        <note category="location">src/app/core/navigation.ts:221</note>
+        <note category="location">src/app/core/navigation.ts:233</note>
       </notes>
       <segment>
         <source>Malware scanning</source>
@@ -3201,7 +3210,7 @@
     </unit>
     <unit id="nav.settings.vulnerabilities">
       <notes>
-        <note category="location">src/app/core/navigation.ts:231</note>
+        <note category="location">src/app/core/navigation.ts:243</note>
       </notes>
       <segment>
         <source>Vulnerability scanning</source>
@@ -3210,7 +3219,7 @@
     </unit>
     <unit id="nav.settings.signatures">
       <notes>
-        <note category="location">src/app/core/navigation.ts:235</note>
+        <note category="location">src/app/core/navigation.ts:247</note>
       </notes>
       <segment>
         <source>Signatures</source>
@@ -3219,7 +3228,7 @@
     </unit>
     <unit id="nav.settings.storage">
       <notes>
-        <note category="location">src/app/core/navigation.ts:238</note>
+        <note category="location">src/app/core/navigation.ts:250</note>
       </notes>
       <segment>
         <source>Storage</source>
@@ -3228,7 +3237,7 @@
     </unit>
     <unit id="nav.project.members">
       <notes>
-        <note category="location">src/app/core/navigation.ts:264</note>
+        <note category="location">src/app/core/navigation.ts:276</note>
       </notes>
       <segment>
         <source>Members</source>
@@ -3237,7 +3246,7 @@
     </unit>
     <unit id="nav.packages">
       <notes>
-        <note category="location">src/app/core/navigation.ts:282</note>
+        <note category="location">src/app/core/navigation.ts:294</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:30</note>
       </notes>
       <segment>
@@ -3247,7 +3256,7 @@
     </unit>
     <unit id="nav.vulnerabilities">
       <notes>
-        <note category="location">src/app/core/navigation.ts:288</note>
+        <note category="location">src/app/core/navigation.ts:300</note>
       </notes>
       <segment>
         <source>Vulnerabilities</source>
@@ -3256,7 +3265,7 @@
     </unit>
     <unit id="nav.section.project-access">
       <notes>
-        <note category="location">src/app/core/navigation.ts:297</note>
+        <note category="location">src/app/core/navigation.ts:309</note>
       </notes>
       <segment>
         <source>Access</source>
@@ -3265,7 +3274,7 @@
     </unit>
     <unit id="nav.project.settings">
       <notes>
-        <note category="location">src/app/core/navigation.ts:303</note>
+        <note category="location">src/app/core/navigation.ts:315</note>
       </notes>
       <segment>
         <source>Settings</source>
@@ -3992,9 +4001,45 @@
         <target>Bastion geändert</target>
       </segment>
     </unit>
-    <unit id="audit.action.ci.exchange.denied">
+    <unit id="audit.action.ci_account.connected">
       <notes>
         <note category="location">src/app/features/audit/audit-labels.ts:121</note>
+      </notes>
+      <segment>
+        <source>Account at a CI provider connected</source>
+        <target>Konto bei einem CI-Anbieter verbunden</target>
+      </segment>
+    </unit>
+    <unit id="audit.action.ci_account.disconnected">
+      <notes>
+        <note category="location">src/app/features/audit/audit-labels.ts:123</note>
+      </notes>
+      <segment>
+        <source>Account at a CI provider disconnected</source>
+        <target>Konto bei einem CI-Anbieter getrennt</target>
+      </segment>
+    </unit>
+    <unit id="audit.action.ci_account.provider_revocation">
+      <notes>
+        <note category="location">src/app/features/audit/audit-labels.ts:125</note>
+      </notes>
+      <segment>
+        <source>Access revoked at a CI provider</source>
+        <target>Zugriff bei einem CI-Anbieter widerrufen</target>
+      </segment>
+    </unit>
+    <unit id="audit.action.ci_account.used">
+      <notes>
+        <note category="location">src/app/features/audit/audit-labels.ts:127</note>
+      </notes>
+      <segment>
+        <source>Account at a CI provider used</source>
+        <target>Konto bei einem CI-Anbieter verwendet</target>
+      </segment>
+    </unit>
+    <unit id="audit.action.ci.exchange.denied">
+      <notes>
+        <note category="location">src/app/features/audit/audit-labels.ts:129</note>
       </notes>
       <segment>
         <source>CI token exchange refused</source>
@@ -4003,7 +4048,7 @@
     </unit>
     <unit id="audit.action.ci.exchange.repeated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:123</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:131</note>
       </notes>
       <segment>
         <source>CI token exchange repeated</source>
@@ -4012,7 +4057,7 @@
     </unit>
     <unit id="audit.action.ci.exchange.replayed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:125</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:133</note>
       </notes>
       <segment>
         <source>Reused CI job token refused</source>
@@ -4021,7 +4066,7 @@
     </unit>
     <unit id="audit.action.ci.exchange.succeeded">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:127</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:135</note>
       </notes>
       <segment>
         <source>CI token issued</source>
@@ -4030,7 +4075,7 @@
     </unit>
     <unit id="audit.action.ci.issuer.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:129</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:137</note>
       </notes>
       <segment>
         <source>CI issuer created</source>
@@ -4039,7 +4084,7 @@
     </unit>
     <unit id="audit.action.ci.issuer.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:131</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:139</note>
       </notes>
       <segment>
         <source>CI issuer deleted</source>
@@ -4048,7 +4093,7 @@
     </unit>
     <unit id="audit.action.ci.issuer.disabled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:133</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:141</note>
       </notes>
       <segment>
         <source>CI issuer disabled</source>
@@ -4057,7 +4102,7 @@
     </unit>
     <unit id="audit.action.ci.issuer.enabled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:135</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:143</note>
       </notes>
       <segment>
         <source>CI issuer enabled</source>
@@ -4066,7 +4111,7 @@
     </unit>
     <unit id="audit.action.ci.issuer.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:137</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:145</note>
       </notes>
       <segment>
         <source>CI issuer changed</source>
@@ -4075,7 +4120,7 @@
     </unit>
     <unit id="audit.action.ci.keys.refresh_failed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:139</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:147</note>
       </notes>
       <segment>
         <source>CI signing keys not refreshed</source>
@@ -4084,7 +4129,7 @@
     </unit>
     <unit id="audit.action.ci.keys.refreshed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:141</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:149</note>
       </notes>
       <segment>
         <source>CI signing keys refreshed</source>
@@ -4093,7 +4138,7 @@
     </unit>
     <unit id="audit.action.ci.mapping.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:143</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:151</note>
       </notes>
       <segment>
         <source>CI mapping created</source>
@@ -4102,7 +4147,7 @@
     </unit>
     <unit id="audit.action.ci.mapping.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:145</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:153</note>
       </notes>
       <segment>
         <source>CI mapping deleted</source>
@@ -4111,7 +4156,7 @@
     </unit>
     <unit id="audit.action.ci.mapping.disabled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:147</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:155</note>
       </notes>
       <segment>
         <source>CI mapping disabled</source>
@@ -4120,7 +4165,7 @@
     </unit>
     <unit id="audit.action.ci.mapping.enabled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:149</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:157</note>
       </notes>
       <segment>
         <source>CI mapping enabled</source>
@@ -4129,7 +4174,7 @@
     </unit>
     <unit id="audit.action.ci.mapping.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:151</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:159</note>
       </notes>
       <segment>
         <source>CI mapping changed</source>
@@ -4138,7 +4183,7 @@
     </unit>
     <unit id="audit.action.ci.package_ownership.claimed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:153</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:161</note>
       </notes>
       <segment>
         <source>Package name claimed by a CI job</source>
@@ -4147,7 +4192,7 @@
     </unit>
     <unit id="audit.action.ci.package_ownership.conflict">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:155</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:163</note>
       </notes>
       <segment>
         <source>CI job refused: the package has another owner</source>
@@ -4156,7 +4201,7 @@
     </unit>
     <unit id="audit.action.ci.token.revoked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:157</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:165</note>
       </notes>
       <segment>
         <source>CI token revoked</source>
@@ -4165,7 +4210,7 @@
     </unit>
     <unit id="audit.action.deb.coordinates.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:159</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:167</note>
       </notes>
       <segment>
         <source>Debian package coordinates changed</source>
@@ -4174,7 +4219,7 @@
     </unit>
     <unit id="audit.action.deb.coordinates.removed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:161</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:169</note>
       </notes>
       <segment>
         <source>Debian package coordinates removed</source>
@@ -4183,7 +4228,7 @@
     </unit>
     <unit id="audit.action.deb.package.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:163</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:171</note>
       </notes>
       <segment>
         <source>Debian package deleted</source>
@@ -4192,7 +4237,7 @@
     </unit>
     <unit id="audit.action.deb.reinstate">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:165</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:173</note>
       </notes>
       <segment>
         <source>Withheld Debian package reinstated</source>
@@ -4201,7 +4246,7 @@
     </unit>
     <unit id="audit.action.deb.signing_key.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:167</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:175</note>
       </notes>
       <segment>
         <source>Debian signing key created</source>
@@ -4210,7 +4255,7 @@
     </unit>
     <unit id="audit.action.deb.signing_key.promoted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:169</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:177</note>
       </notes>
       <segment>
         <source>Debian signing key promoted to primary</source>
@@ -4219,7 +4264,7 @@
     </unit>
     <unit id="audit.action.deb.signing_key.reinstated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:171</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:179</note>
       </notes>
       <segment>
         <source>Debian signing key reinstated</source>
@@ -4228,7 +4273,7 @@
     </unit>
     <unit id="audit.action.deb.signing_key.retired">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:173</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:181</note>
       </notes>
       <segment>
         <source>Debian signing key retired</source>
@@ -4237,7 +4282,7 @@
     </unit>
     <unit id="audit.action.deb.upstream_signature_invalid">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:175</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:183</note>
       </notes>
       <segment>
         <source>Invalid signature of a Debian upstream</source>
@@ -4246,7 +4291,7 @@
     </unit>
     <unit id="audit.action.endpoint.exposure.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:177</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:185</note>
       </notes>
       <segment>
         <source>Exposure rule created</source>
@@ -4255,7 +4300,7 @@
     </unit>
     <unit id="audit.action.endpoint.exposure.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:179</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:187</note>
       </notes>
       <segment>
         <source>Exposure rule deleted</source>
@@ -4264,7 +4309,7 @@
     </unit>
     <unit id="audit.action.endpoint.exposure.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:181</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:189</note>
       </notes>
       <segment>
         <source>Exposure rule changed</source>
@@ -4273,7 +4318,7 @@
     </unit>
     <unit id="audit.action.file.link.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:183</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:191</note>
       </notes>
       <segment>
         <source>Link to a file created</source>
@@ -4282,7 +4327,7 @@
     </unit>
     <unit id="audit.action.file.link.revoked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:185</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:193</note>
       </notes>
       <segment>
         <source>Link to a file revoked</source>
@@ -4291,7 +4336,7 @@
     </unit>
     <unit id="audit.action.group.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:187</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:195</note>
       </notes>
       <segment>
         <source>Group created</source>
@@ -4300,7 +4345,7 @@
     </unit>
     <unit id="audit.action.group.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:189</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:197</note>
       </notes>
       <segment>
         <source>Group deleted</source>
@@ -4309,7 +4354,7 @@
     </unit>
     <unit id="audit.action.group.external_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:191</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:199</note>
       </notes>
       <segment>
         <source>Group&apos;s switch Members are external changed</source>
@@ -4318,7 +4363,7 @@
     </unit>
     <unit id="audit.action.group.members.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:193</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:201</note>
       </notes>
       <segment>
         <source>Group members changed</source>
@@ -4327,7 +4372,7 @@
     </unit>
     <unit id="audit.action.group.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:195</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:203</note>
       </notes>
       <segment>
         <source>Group changed</source>
@@ -4336,7 +4381,7 @@
     </unit>
     <unit id="audit.action.limits.assignment.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:197</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:205</note>
       </notes>
       <segment>
         <source>Download limit rule created</source>
@@ -4345,7 +4390,7 @@
     </unit>
     <unit id="audit.action.limits.assignment.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:199</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:207</note>
       </notes>
       <segment>
         <source>Download limit rule deleted</source>
@@ -4354,7 +4399,7 @@
     </unit>
     <unit id="audit.action.limits.assignment.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:201</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:209</note>
       </notes>
       <segment>
         <source>Download limit rule changed</source>
@@ -4363,7 +4408,7 @@
     </unit>
     <unit id="audit.action.limits.block.lifted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:203</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:211</note>
       </notes>
       <segment>
         <source>Download block lifted</source>
@@ -4372,7 +4417,7 @@
     </unit>
     <unit id="audit.action.limits.block.started">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:205</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:213</note>
       </notes>
       <segment>
         <source>Caller blocked after refused requests</source>
@@ -4381,7 +4426,7 @@
     </unit>
     <unit id="audit.action.limits.ceiling.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:207</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:215</note>
       </notes>
       <segment>
         <source>Repository ceiling changed</source>
@@ -4390,7 +4435,7 @@
     </unit>
     <unit id="audit.action.limits.mode.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:209</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:217</note>
       </notes>
       <segment>
         <source>Download limits switched between Audit and Enforce</source>
@@ -4399,7 +4444,7 @@
     </unit>
     <unit id="audit.action.limits.profile.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:211</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:219</note>
       </notes>
       <segment>
         <source>Limit profile created</source>
@@ -4408,7 +4453,7 @@
     </unit>
     <unit id="audit.action.limits.profile.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:213</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:221</note>
       </notes>
       <segment>
         <source>Limit profile deleted</source>
@@ -4417,7 +4462,7 @@
     </unit>
     <unit id="audit.action.limits.profile.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:215</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:223</note>
       </notes>
       <segment>
         <source>Limit profile changed</source>
@@ -4426,7 +4471,7 @@
     </unit>
     <unit id="audit.action.limits.project_maximum.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:217</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:225</note>
       </notes>
       <segment>
         <source>Project maximum for download limits changed</source>
@@ -4435,7 +4480,7 @@
     </unit>
     <unit id="audit.action.limits.settings.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:219</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:227</note>
       </notes>
       <segment>
         <source>Download limit settings changed</source>
@@ -4444,7 +4489,7 @@
     </unit>
     <unit id="audit.action.limits.usage.set_aside">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:221</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:229</note>
       </notes>
       <segment>
         <source>Usage row discarded, the database refused it</source>
@@ -4453,7 +4498,7 @@
     </unit>
     <unit id="audit.action.malware.cleared">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:223</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:231</note>
       </notes>
       <segment>
         <source>Malware find cleared by a rescan</source>
@@ -4462,7 +4507,7 @@
     </unit>
     <unit id="audit.action.malware.database.failed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:225</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:233</note>
       </notes>
       <segment>
         <source>Malware signature update failed</source>
@@ -4471,7 +4516,7 @@
     </unit>
     <unit id="audit.action.malware.database.imported">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:227</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:235</note>
       </notes>
       <segment>
         <source>Malware signatures imported</source>
@@ -4480,7 +4525,7 @@
     </unit>
     <unit id="audit.action.malware.download_blocked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:229</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:237</note>
       </notes>
       <segment>
         <source>Download blocked by the malware scan</source>
@@ -4489,7 +4534,7 @@
     </unit>
     <unit id="audit.action.malware.found">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:231</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:239</note>
       </notes>
       <segment>
         <source>Malware found in a file</source>
@@ -4498,7 +4543,7 @@
     </unit>
     <unit id="audit.action.malware.release.granted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:233</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:241</note>
       </notes>
       <segment>
         <source>File released despite the malware scan</source>
@@ -4507,7 +4552,7 @@
     </unit>
     <unit id="audit.action.malware.release.withdrawn">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:235</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:243</note>
       </notes>
       <segment>
         <source>File&apos;s release despite the malware scan withdrawn</source>
@@ -4516,7 +4561,7 @@
     </unit>
     <unit id="audit.action.malware.settings.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:237</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:245</note>
       </notes>
       <segment>
         <source>Malware scan setting changed</source>
@@ -4525,7 +4570,7 @@
     </unit>
     <unit id="audit.action.mirror.bound_reached">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:239</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:247</note>
       </notes>
       <segment>
         <source>Mirror reached its limit</source>
@@ -4534,7 +4579,7 @@
     </unit>
     <unit id="audit.action.mirror.pass_completed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:241</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:249</note>
       </notes>
       <segment>
         <source>Mirror pass ended</source>
@@ -4543,7 +4588,7 @@
     </unit>
     <unit id="audit.action.mirror.pass_failed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:243</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:251</note>
       </notes>
       <segment>
         <source>Mirror pass failed</source>
@@ -4552,7 +4597,7 @@
     </unit>
     <unit id="audit.action.mirror.pass_requested">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:245</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:253</note>
       </notes>
       <segment>
         <source>Mirror pass requested</source>
@@ -4561,7 +4606,7 @@
     </unit>
     <unit id="audit.action.mirror.rate_limited">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:247</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:255</note>
       </notes>
       <segment>
         <source>Mirror rate-limited by the upstream</source>
@@ -4570,7 +4615,7 @@
     </unit>
     <unit id="audit.action.npm.deprecate">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:249</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:257</note>
       </notes>
       <segment>
         <source>npm deprecation changed</source>
@@ -4579,7 +4624,7 @@
     </unit>
     <unit id="audit.action.npm.dist_tag.delete">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:251</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:259</note>
       </notes>
       <segment>
         <source>npm dist-tag removed</source>
@@ -4588,7 +4633,7 @@
     </unit>
     <unit id="audit.action.npm.dist_tag.set">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:253</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:261</note>
       </notes>
       <segment>
         <source>npm dist-tag set</source>
@@ -4597,7 +4642,7 @@
     </unit>
     <unit id="audit.action.npm.publish">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:255</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:263</note>
       </notes>
       <segment>
         <source>npm package published</source>
@@ -4606,7 +4651,7 @@
     </unit>
     <unit id="audit.action.npm.publish.manifest_mismatch">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:257</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:265</note>
       </notes>
       <segment>
         <source>npm publish refused: the manifest does not match</source>
@@ -4615,7 +4660,7 @@
     </unit>
     <unit id="audit.action.npm.reinstate">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:259</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:267</note>
       </notes>
       <segment>
         <source>Withheld npm version reinstated</source>
@@ -4624,7 +4669,7 @@
     </unit>
     <unit id="audit.action.npm.remote.version_removed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:261</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:269</note>
       </notes>
       <segment>
         <source>npm version removed upstream</source>
@@ -4633,7 +4678,7 @@
     </unit>
     <unit id="audit.action.npm.trusted_publishing.exchange">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:263</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:271</note>
       </notes>
       <segment>
         <source>npm trusted publishing token exchange</source>
@@ -4642,7 +4687,7 @@
     </unit>
     <unit id="audit.action.npm.unpublish">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:265</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:273</note>
       </notes>
       <segment>
         <source>npm version unpublished</source>
@@ -4651,7 +4696,7 @@
     </unit>
     <unit id="audit.action.oci.manifest.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:267</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:275</note>
       </notes>
       <segment>
         <source>Image manifest deleted</source>
@@ -4660,7 +4705,7 @@
     </unit>
     <unit id="audit.action.oci.reinstate">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:269</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:277</note>
       </notes>
       <segment>
         <source>Withheld image manifest reinstated</source>
@@ -4669,7 +4714,7 @@
     </unit>
     <unit id="audit.action.package.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:271</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:279</note>
       </notes>
       <segment>
         <source>Package version deleted</source>
@@ -4678,7 +4723,7 @@
     </unit>
     <unit id="audit.action.package.metadata_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:273</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:281</note>
       </notes>
       <segment>
         <source>Package metadata changed</source>
@@ -4687,7 +4732,7 @@
     </unit>
     <unit id="audit.action.package.published">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:275</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:283</note>
       </notes>
       <segment>
         <source>Package version published</source>
@@ -4696,7 +4741,7 @@
     </unit>
     <unit id="audit.action.proxy.egress_denied">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:277</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:285</note>
       </notes>
       <segment>
         <source>Upstream address blocked by the egress rules</source>
@@ -4705,7 +4750,7 @@
     </unit>
     <unit id="audit.action.proxy.integrity_mismatch">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:279</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:287</note>
       </notes>
       <segment>
         <source>Upstream file failed its integrity check</source>
@@ -4714,7 +4759,7 @@
     </unit>
     <unit id="audit.action.proxy.tls_untrusted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:281</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:289</note>
       </notes>
       <segment>
         <source>Upstream certificate not trusted</source>
@@ -4723,7 +4768,7 @@
     </unit>
     <unit id="audit.action.proxy.upstream_digest_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:283</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:291</note>
       </notes>
       <segment>
         <source>Upstream changed a cached file&apos;s digest</source>
@@ -4732,7 +4777,7 @@
     </unit>
     <unit id="audit.action.proxy.upstream_gone">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:285</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:293</note>
       </notes>
       <segment>
         <source>Upstream no longer has a file</source>
@@ -4741,7 +4786,7 @@
     </unit>
     <unit id="audit.action.remote.delivery.refused">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:287</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:295</note>
       </notes>
       <segment>
         <source>Download refused by a rule of a remote repository</source>
@@ -4750,7 +4795,7 @@
     </unit>
     <unit id="audit.action.remote.download.cancelled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:289</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:297</note>
       </notes>
       <segment>
         <source>Download into the cache cancelled</source>
@@ -4759,7 +4804,7 @@
     </unit>
     <unit id="audit.action.remote.download.retried">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:291</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:299</note>
       </notes>
       <segment>
         <source>Download into the cache started again</source>
@@ -4768,7 +4813,7 @@
     </unit>
     <unit id="audit.action.remote.download.started">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:293</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:301</note>
       </notes>
       <segment>
         <source>Download into the cache started</source>
@@ -4777,7 +4822,7 @@
     </unit>
     <unit id="audit.action.remote.examination.discarded">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:295</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:303</note>
       </notes>
       <segment>
         <source>Version fetched for examination discarded</source>
@@ -4786,7 +4831,7 @@
     </unit>
     <unit id="audit.action.remote.request.allowed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:297</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:305</note>
       </notes>
       <segment>
         <source>Request for a package allowed</source>
@@ -4795,7 +4840,7 @@
     </unit>
     <unit id="audit.action.remote.request.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:299</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:307</note>
       </notes>
       <segment>
         <source>Package requested in a remote repository</source>
@@ -4804,7 +4849,7 @@
     </unit>
     <unit id="audit.action.remote.request.declined">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:301</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:309</note>
       </notes>
       <segment>
         <source>Request for a package declined</source>
@@ -4813,7 +4858,7 @@
     </unit>
     <unit id="audit.action.remote.request.withdrawn">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:303</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:311</note>
       </notes>
       <segment>
         <source>Request for a package withdrawn</source>
@@ -4822,7 +4867,7 @@
     </unit>
     <unit id="audit.action.remote.sync.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:305</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:313</note>
       </notes>
       <segment>
         <source>Download kept in sync set up</source>
@@ -4831,7 +4876,7 @@
     </unit>
     <unit id="audit.action.remote.sync.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:307</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:315</note>
       </notes>
       <segment>
         <source>Download kept in sync removed</source>
@@ -4840,7 +4885,7 @@
     </unit>
     <unit id="audit.action.remote.sync.paused">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:309</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:317</note>
       </notes>
       <segment>
         <source>Download kept in sync paused</source>
@@ -4849,7 +4894,7 @@
     </unit>
     <unit id="audit.action.remote.sync.resumed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:311</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:319</note>
       </notes>
       <segment>
         <source>Download kept in sync resumed</source>
@@ -4858,7 +4903,7 @@
     </unit>
     <unit id="audit.action.remote.rule.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:313</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:321</note>
       </notes>
       <segment>
         <source>Delivery rule of a remote repository added</source>
@@ -4867,7 +4912,7 @@
     </unit>
     <unit id="audit.action.remote.rule.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:315</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:323</note>
       </notes>
       <segment>
         <source>Delivery rule of a remote repository removed</source>
@@ -4876,7 +4921,7 @@
     </unit>
     <unit id="audit.action.remote.rule.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:317</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:325</note>
       </notes>
       <segment>
         <source>Delivery rule of a remote repository changed</source>
@@ -4885,7 +4930,7 @@
     </unit>
     <unit id="audit.action.repository.bastion.added">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:319</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:327</note>
       </notes>
       <segment>
         <source>Repository distributed through a Bastion</source>
@@ -4894,7 +4939,7 @@
     </unit>
     <unit id="audit.action.repository.bastion.removed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:321</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:329</note>
       </notes>
       <segment>
         <source>Repository no longer distributed through a Bastion</source>
@@ -4903,7 +4948,7 @@
     </unit>
     <unit id="audit.action.repository.cache_invalidated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:323</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:331</note>
       </notes>
       <segment>
         <source>Repository cache invalidated</source>
@@ -4912,7 +4957,7 @@
     </unit>
     <unit id="audit.action.repository.claims_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:325</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:333</note>
       </notes>
       <segment>
         <source>Repository&apos;s package claims changed</source>
@@ -4921,7 +4966,7 @@
     </unit>
     <unit id="audit.action.repository.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:327</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:335</note>
       </notes>
       <segment>
         <source>Repository created</source>
@@ -4930,7 +4975,7 @@
     </unit>
     <unit id="audit.action.repository.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:329</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:337</note>
       </notes>
       <segment>
         <source>Repository deleted</source>
@@ -4939,7 +4984,7 @@
     </unit>
     <unit id="audit.action.repository.disabled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:331</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:339</note>
       </notes>
       <segment>
         <source>Repository disabled</source>
@@ -4948,7 +4993,7 @@
     </unit>
     <unit id="audit.action.repository.moved">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:333</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:341</note>
       </notes>
       <segment>
         <source>Repository moved to another project</source>
@@ -4957,7 +5002,7 @@
     </unit>
     <unit id="audit.action.repository.moved_in">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:335</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:343</note>
       </notes>
       <segment>
         <source>Repository moved into this project</source>
@@ -4966,7 +5011,7 @@
     </unit>
     <unit id="audit.action.repository.narrowed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:337</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:345</note>
       </notes>
       <segment>
         <source>Repository settings narrowed</source>
@@ -4975,7 +5020,7 @@
     </unit>
     <unit id="audit.action.repository.remote_package_shadowed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:339</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:347</note>
       </notes>
       <segment>
         <source>Local package shadows a remote one</source>
@@ -4984,7 +5029,7 @@
     </unit>
     <unit id="audit.action.repository.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:341</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:349</note>
       </notes>
       <segment>
         <source>Repository changed</source>
@@ -4993,7 +5038,7 @@
     </unit>
     <unit id="audit.action.repository.upstream_account.credential_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:343</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:351</note>
       </notes>
       <segment>
         <source>Upstream account&apos;s credential changed</source>
@@ -5002,7 +5047,7 @@
     </unit>
     <unit id="audit.action.serviceaccount.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:345</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:353</note>
       </notes>
       <segment>
         <source>Service account created</source>
@@ -5011,7 +5056,7 @@
     </unit>
     <unit id="audit.action.serviceaccount.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:347</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:355</note>
       </notes>
       <segment>
         <source>Service account deleted</source>
@@ -5020,7 +5065,7 @@
     </unit>
     <unit id="audit.action.serviceaccount.disabled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:349</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:357</note>
       </notes>
       <segment>
         <source>Service account disabled</source>
@@ -5029,7 +5074,7 @@
     </unit>
     <unit id="audit.action.serviceaccount.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:351</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:359</note>
       </notes>
       <segment>
         <source>Service account changed</source>
@@ -5038,7 +5083,7 @@
     </unit>
     <unit id="audit.action.technicaltoken.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:353</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:361</note>
       </notes>
       <segment>
         <source>Technical token created</source>
@@ -5047,7 +5092,7 @@
     </unit>
     <unit id="audit.action.technicaltoken.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:355</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:363</note>
       </notes>
       <segment>
         <source>Technical token changed</source>
@@ -5056,7 +5101,7 @@
     </unit>
     <unit id="audit.action.technicaltoken.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:357</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:365</note>
       </notes>
       <segment>
         <source>Technical token deleted</source>
@@ -5065,7 +5110,7 @@
     </unit>
     <unit id="audit.action.settings.visibility.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:359</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:367</note>
       </notes>
       <segment>
         <source>Default visibility changed</source>
@@ -5074,7 +5119,7 @@
     </unit>
     <unit id="audit.action.settings.registry_presets.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:361</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:369</note>
       </notes>
       <segment>
         <source>Registries of this installation changed</source>
@@ -5083,7 +5128,7 @@
     </unit>
     <unit id="audit.action.settings.auth.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:363</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:371</note>
       </notes>
       <segment>
         <source>Authentication settings changed</source>
@@ -5092,7 +5137,7 @@
     </unit>
     <unit id="audit.action.signature.anchor.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:365</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:373</note>
       </notes>
       <segment>
         <source>Trust anchor added</source>
@@ -5101,7 +5146,7 @@
     </unit>
     <unit id="audit.action.signature.anchor.removed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:367</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:375</note>
       </notes>
       <segment>
         <source>Trust anchor removed</source>
@@ -5110,7 +5155,7 @@
     </unit>
     <unit id="audit.action.signature.anchor.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:369</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:377</note>
       </notes>
       <segment>
         <source>Trust anchor changed</source>
@@ -5119,7 +5164,7 @@
     </unit>
     <unit id="audit.action.signature.download_by_writer">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:371</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:379</note>
       </notes>
       <segment>
         <source>Download by a writer: no verified signature</source>
@@ -5128,7 +5173,7 @@
     </unit>
     <unit id="audit.action.signature.download_refused">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:373</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:381</note>
       </notes>
       <segment>
         <source>Download refused: no verified signature</source>
@@ -5137,7 +5182,7 @@
     </unit>
     <unit id="audit.action.signature.invalid">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:375</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:383</note>
       </notes>
       <segment>
         <source>Invalid signature found</source>
@@ -5146,7 +5191,7 @@
     </unit>
     <unit id="audit.action.signature.release.granted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:377</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:385</note>
       </notes>
       <segment>
         <source>Artifact released for a repository&apos;s signature check</source>
@@ -5155,7 +5200,7 @@
     </unit>
     <unit id="audit.action.signature.release.withdrawn">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:379</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:387</note>
       </notes>
       <segment>
         <source>Release for a repository&apos;s signature check withdrawn</source>
@@ -5164,7 +5209,7 @@
     </unit>
     <unit id="audit.action.signature.settings.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:381</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:389</note>
       </notes>
       <segment>
         <source>Project trust anchor setting changed</source>
@@ -5173,7 +5218,7 @@
     </unit>
     <unit id="audit.action.signature.signer.blocked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:383</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:391</note>
       </notes>
       <segment>
         <source>Signer blocked</source>
@@ -5182,7 +5227,7 @@
     </unit>
     <unit id="audit.action.signature.signer.unblocked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:385</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:393</note>
       </notes>
       <segment>
         <source>Signer unblocked</source>
@@ -5191,7 +5236,7 @@
     </unit>
     <unit id="audit.action.signature.trust_root.failed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:387</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:395</note>
       </notes>
       <segment>
         <source>Public Sigstore root update failed</source>
@@ -5200,7 +5245,7 @@
     </unit>
     <unit id="audit.action.signature.trust_root.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:389</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:397</note>
       </notes>
       <segment>
         <source>Public Sigstore root updated</source>
@@ -5209,7 +5254,7 @@
     </unit>
     <unit id="audit.action.signing.failed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:391</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:399</note>
       </notes>
       <segment>
         <source>Signing failed</source>
@@ -5218,7 +5263,7 @@
     </unit>
     <unit id="audit.action.signing.identity.installed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:393</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:401</note>
       </notes>
       <segment>
         <source>Signing identity installed</source>
@@ -5227,7 +5272,7 @@
     </unit>
     <unit id="audit.action.signing.identity.key_created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:395</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:403</note>
       </notes>
       <segment>
         <source>Signing key created</source>
@@ -5236,7 +5281,7 @@
     </unit>
     <unit id="audit.action.signing.identity.refused">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:397</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:405</note>
       </notes>
       <segment>
         <source>Signing identity of the Helm configuration refused</source>
@@ -5245,7 +5290,7 @@
     </unit>
     <unit id="audit.action.signing.identity.removed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:399</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:407</note>
       </notes>
       <segment>
         <source>Signing identity removed</source>
@@ -5254,7 +5299,7 @@
     </unit>
     <unit id="audit.action.signing.identity.retired">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:401</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:409</note>
       </notes>
       <segment>
         <source>Signing identity retired</source>
@@ -5263,7 +5308,7 @@
     </unit>
     <unit id="audit.action.signing.identity.switched">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:403</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:411</note>
       </notes>
       <segment>
         <source>Signing identity switched</source>
@@ -5272,7 +5317,7 @@
     </unit>
     <unit id="audit.action.storage.blob.rechecked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:405</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:413</note>
       </notes>
       <segment>
         <source>Stored content checked again</source>
@@ -5281,7 +5326,7 @@
     </unit>
     <unit id="audit.action.storage.finding.acknowledged">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:407</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:415</note>
       </notes>
       <segment>
         <source>Damaged copy acknowledged</source>
@@ -5290,7 +5335,7 @@
     </unit>
     <unit id="audit.action.storage.download_links.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:409</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:417</note>
       </notes>
       <segment>
         <source>Download link setting changed</source>
@@ -5299,7 +5344,7 @@
     </unit>
     <unit id="audit.action.system.backup.completed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:411</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:419</note>
       </notes>
       <segment>
         <source>Backup completed</source>
@@ -5308,7 +5353,7 @@
     </unit>
     <unit id="audit.action.system.backup.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:413</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:421</note>
       </notes>
       <segment>
         <source>Backup deleted</source>
@@ -5317,7 +5362,7 @@
     </unit>
     <unit id="audit.action.system.backup.failed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:415</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:423</note>
       </notes>
       <segment>
         <source>Backup failed</source>
@@ -5326,7 +5371,7 @@
     </unit>
     <unit id="audit.action.system.backup.target_adopted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:417</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:425</note>
       </notes>
       <segment>
         <source>Backup target taken over</source>
@@ -5335,7 +5380,7 @@
     </unit>
     <unit id="audit.action.system.banner_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:419</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:427</note>
       </notes>
       <segment>
         <source>Banner changed</source>
@@ -5344,7 +5389,7 @@
     </unit>
     <unit id="audit.action.system.time_format_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:421</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:429</note>
       </notes>
       <segment>
         <source>Default time format changed</source>
@@ -5353,7 +5398,7 @@
     </unit>
     <unit id="audit.action.system.deletions_paused">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:423</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:431</note>
       </notes>
       <segment>
         <source>Deletions paused</source>
@@ -5362,7 +5407,7 @@
     </unit>
     <unit id="audit.action.system.deletions_resumed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:425</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:433</note>
       </notes>
       <segment>
         <source>Deletions resumed</source>
@@ -5371,7 +5416,7 @@
     </unit>
     <unit id="audit.action.system.job.cancelled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:427</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:435</note>
       </notes>
       <segment>
         <source>Job cancelled</source>
@@ -5380,7 +5425,7 @@
     </unit>
     <unit id="audit.action.system.maintenance_mode_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:429</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:437</note>
       </notes>
       <segment>
         <source>Maintenance mode changed</source>
@@ -5389,7 +5434,7 @@
     </unit>
     <unit id="audit.action.system.restore.journal_replayed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:431</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:439</note>
       </notes>
       <segment>
         <source>Revocation journal replayed after a restore</source>
@@ -5398,7 +5443,7 @@
     </unit>
     <unit id="audit.action.system.restored">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:433</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:441</note>
       </notes>
       <segment>
         <source>Installation restored</source>
@@ -5407,7 +5452,7 @@
     </unit>
     <unit id="audit.action.system.storage.blob_damaged">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:435</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:443</note>
       </notes>
       <segment>
         <source>Stored content found damaged</source>
@@ -5416,7 +5461,7 @@
     </unit>
     <unit id="audit.action.system.storage.connection_added">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:437</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:445</note>
       </notes>
       <segment>
         <source>Object-store connection seen for the first time</source>
@@ -5425,7 +5470,7 @@
     </unit>
     <unit id="audit.action.system.storage.connection_drained">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:439</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:447</note>
       </notes>
       <segment>
         <source>Object-store connection drained</source>
@@ -5434,7 +5479,7 @@
     </unit>
     <unit id="audit.action.system.storage.connection_forgotten">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:441</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:449</note>
       </notes>
       <segment>
         <source>Object-store connection forgotten</source>
@@ -5443,7 +5488,7 @@
     </unit>
     <unit id="audit.action.system.storage.key_generation_added">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:443</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:451</note>
       </notes>
       <segment>
         <source>New generation of a storage key drawn</source>
@@ -5452,7 +5497,7 @@
     </unit>
     <unit id="audit.action.system.storage.keys_destroyed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:445</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:453</note>
       </notes>
       <segment>
         <source>Storage keys of a retired connection destroyed</source>
@@ -5461,7 +5506,7 @@
     </unit>
     <unit id="audit.action.system.storage.keys_exported">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:447</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:455</note>
       </notes>
       <segment>
         <source>Storage keys exported</source>
@@ -5470,7 +5515,7 @@
     </unit>
     <unit id="audit.action.system.storage.keys_imported">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:449</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:457</note>
       </notes>
       <segment>
         <source>Storage keys imported</source>
@@ -5479,7 +5524,7 @@
     </unit>
     <unit id="audit.action.system.storage.versions_restored">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:451</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:459</note>
       </notes>
       <segment>
         <source>Deleted storage objects restored</source>
@@ -5488,7 +5533,7 @@
     </unit>
     <unit id="audit.action.system.task_triggered">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:453</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:461</note>
       </notes>
       <segment>
         <source>Maintenance task started</source>
@@ -5497,7 +5542,7 @@
     </unit>
     <unit id="audit.action.token.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:455</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:463</note>
       </notes>
       <segment>
         <source>Token created</source>
@@ -5506,7 +5551,7 @@
     </unit>
     <unit id="audit.action.token.expiring">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:457</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:465</note>
       </notes>
       <segment>
         <source>Token about to expire</source>
@@ -5515,7 +5560,7 @@
     </unit>
     <unit id="audit.action.token.rejected">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:459</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:467</note>
       </notes>
       <segment>
         <source>Token rejected</source>
@@ -5524,7 +5569,7 @@
     </unit>
     <unit id="audit.action.token.revoked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:461</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:469</note>
       </notes>
       <segment>
         <source>Token revoked</source>
@@ -5533,7 +5578,7 @@
     </unit>
     <unit id="audit.action.token.rotated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:463</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:471</note>
       </notes>
       <segment>
         <source>Token rotated</source>
@@ -5542,7 +5587,7 @@
     </unit>
     <unit id="audit.action.user.avatar.removed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:465</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:473</note>
       </notes>
       <segment>
         <source>Avatar removed</source>
@@ -5551,7 +5596,7 @@
     </unit>
     <unit id="audit.action.user.avatar.set">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:467</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:475</note>
       </notes>
       <segment>
         <source>Avatar uploaded</source>
@@ -5560,7 +5605,7 @@
     </unit>
     <unit id="audit.action.user.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:469</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:477</note>
       </notes>
       <segment>
         <source>User created</source>
@@ -5569,7 +5614,7 @@
     </unit>
     <unit id="audit.action.user.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:471</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:479</note>
       </notes>
       <segment>
         <source>User deleted</source>
@@ -5578,7 +5623,7 @@
     </unit>
     <unit id="audit.action.user.external_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:473</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:481</note>
       </notes>
       <segment>
         <source>User&apos;s external flag changed</source>
@@ -5587,7 +5632,7 @@
     </unit>
     <unit id="audit.action.user.disabled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:475</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:483</note>
       </notes>
       <segment>
         <source>User disabled</source>
@@ -5596,7 +5641,7 @@
     </unit>
     <unit id="audit.action.user.dormancy_warning">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:477</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:485</note>
       </notes>
       <segment>
         <source>User close to dormancy</source>
@@ -5605,7 +5650,7 @@
     </unit>
     <unit id="audit.action.user.enabled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:479</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:487</note>
       </notes>
       <segment>
         <source>User enabled</source>
@@ -5614,7 +5659,7 @@
     </unit>
     <unit id="audit.action.user.groups.claim_missing">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:481</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:489</note>
       </notes>
       <segment>
         <source>Group claim missing at sign-in</source>
@@ -5623,7 +5668,7 @@
     </unit>
     <unit id="audit.action.user.groups.claim_returned">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:483</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:491</note>
       </notes>
       <segment>
         <source>Group claim back at sign-in</source>
@@ -5632,7 +5677,7 @@
     </unit>
     <unit id="audit.action.user.groups.result_skipped">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:485</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:493</note>
       </notes>
       <segment>
         <source>Invalid group name skipped at sign-in</source>
@@ -5641,7 +5686,7 @@
     </unit>
     <unit id="audit.action.user.groups.synced">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:487</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:495</note>
       </notes>
       <segment>
         <source>Group memberships synchronised</source>
@@ -5650,7 +5695,7 @@
     </unit>
     <unit id="audit.action.user.rename_conflict">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:489</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:497</note>
       </notes>
       <segment>
         <source>User rename conflict</source>
@@ -5659,7 +5704,7 @@
     </unit>
     <unit id="audit.action.user.renamed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:491</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:499</note>
       </notes>
       <segment>
         <source>User renamed</source>
@@ -5668,7 +5713,7 @@
     </unit>
     <unit id="audit.action.user.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:493</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:501</note>
       </notes>
       <segment>
         <source>User changed</source>
@@ -5677,7 +5722,7 @@
     </unit>
     <unit id="audit.action.vulnerability.advisory.kind_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:495</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:503</note>
       </notes>
       <segment>
         <source>Advisory kind changed</source>
@@ -5686,7 +5731,7 @@
     </unit>
     <unit id="audit.action.vulnerability.claimed_name_match">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:497</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:505</note>
       </notes>
       <segment>
         <source>Advisory matches a claimed package name</source>
@@ -5695,7 +5740,7 @@
     </unit>
     <unit id="audit.action.vulnerability.download_blocked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:499</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:507</note>
       </notes>
       <segment>
         <source>Download blocked by a finding</source>
@@ -5704,7 +5749,7 @@
     </unit>
     <unit id="audit.action.vulnerability.finding.reopened">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:501</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:509</note>
       </notes>
       <segment>
         <source>Finding reopened</source>
@@ -5713,7 +5758,7 @@
     </unit>
     <unit id="audit.action.vulnerability.finding.status_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:503</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:511</note>
       </notes>
       <segment>
         <source>Finding status changed</source>
@@ -5722,7 +5767,7 @@
     </unit>
     <unit id="audit.action.vulnerability.source.failed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:505</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:513</note>
       </notes>
       <segment>
         <source>Advisory sync failed</source>
@@ -5731,7 +5776,7 @@
     </unit>
     <unit id="audit.action.vulnerability.source.imported">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:507</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:515</note>
       </notes>
       <segment>
         <source>Advisory data imported</source>
@@ -5740,7 +5785,7 @@
     </unit>
     <unit id="audit.category.auth">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:539</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:547</note>
       </notes>
       <segment>
         <source>Authentication</source>
@@ -5749,7 +5794,7 @@
     </unit>
     <unit id="audit.category.token">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:541</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:549</note>
       </notes>
       <segment>
         <source>Tokens</source>
@@ -5758,7 +5803,7 @@
     </unit>
     <unit id="audit.category.identity">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:543</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:551</note>
       </notes>
       <segment>
         <source>Identities</source>
@@ -5767,7 +5812,7 @@
     </unit>
     <unit id="audit.category.authz">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:545</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:553</note>
       </notes>
       <segment>
         <source>Authorization</source>
@@ -5776,7 +5821,7 @@
     </unit>
     <unit id="audit.category.repository">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:547</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:555</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -5785,7 +5830,7 @@
     </unit>
     <unit id="audit.category.content">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:549</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:557</note>
       </notes>
       <segment>
         <source>Content</source>
@@ -5794,7 +5839,7 @@
     </unit>
     <unit id="audit.category.system">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:551</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:559</note>
       </notes>
       <segment>
         <source>System</source>
@@ -5803,7 +5848,7 @@
     </unit>
     <unit id="audit.category.config">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:553</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:561</note>
       </notes>
       <segment>
         <source>Configuration</source>
@@ -5812,7 +5857,7 @@
     </unit>
     <unit id="audit.category.webhook">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:555</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:563</note>
       </notes>
       <segment>
         <source>Webhooks</source>
@@ -5821,7 +5866,7 @@
     </unit>
     <unit id="audit.outcome.success">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:564</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:572</note>
       </notes>
       <segment>
         <source>Success</source>
@@ -5830,7 +5875,7 @@
     </unit>
     <unit id="audit.outcome.failure">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:566</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:574</note>
       </notes>
       <segment>
         <source>Failure</source>
@@ -5839,7 +5884,7 @@
     </unit>
     <unit id="audit.outcome.denied">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:568</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:576</note>
       </notes>
       <segment>
         <source>Denied</source>
@@ -5848,7 +5893,7 @@
     </unit>
     <unit id="audit.outcome.warning">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:570</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:578</note>
       </notes>
       <segment>
         <source>Warning</source>
@@ -10485,9 +10530,18 @@
         <target>Ausgestellte CI-Token</target>
       </segment>
     </unit>
-    <unit id="route.ci.issuer.title">
+    <unit id="route.ci.providers.title">
       <notes>
         <note category="location">src/app/features/ci/ci.routes.ts:28</note>
+      </notes>
+      <segment>
+        <source>Provider connections</source>
+        <target>Anbieterverbindungen</target>
+      </segment>
+    </unit>
+    <unit id="route.ci.issuer.title">
+      <notes>
+        <note category="location">src/app/features/ci/ci.routes.ts:33</note>
       </notes>
       <segment>
         <source>CI issuer</source>
@@ -10496,7 +10550,7 @@
     </unit>
     <unit id="route.ci.test.title">
       <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:33</note>
+        <note category="location">src/app/features/ci/ci.routes.ts:38</note>
       </notes>
       <segment>
         <source>Claim tester</source>
@@ -10505,7 +10559,7 @@
     </unit>
     <unit id="route.ci.mapping.new.title">
       <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:38</note>
+        <note category="location">src/app/features/ci/ci.routes.ts:43</note>
       </notes>
       <segment>
         <source>New mapping</source>
@@ -10514,7 +10568,7 @@
     </unit>
     <unit id="route.ci.mapping.title">
       <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:44</note>
+        <note category="location">src/app/features/ci/ci.routes.ts:49</note>
       </notes>
       <segment>
         <source>Mapping</source>
@@ -10523,7 +10577,7 @@
     </unit>
     <unit id="route.project-ci.title">
       <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:59</note>
+        <note category="location">src/app/features/ci/ci.routes.ts:64</note>
       </notes>
       <segment>
         <source>CI identity</source>
@@ -10532,7 +10586,7 @@
     </unit>
     <unit id="route.project-ci.test.title">
       <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:64</note>
+        <note category="location">src/app/features/ci/ci.routes.ts:69</note>
       </notes>
       <segment>
         <source>Claim tester</source>
@@ -10541,7 +10595,7 @@
     </unit>
     <unit id="route.project-ci.mapping.new.title">
       <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:69</note>
+        <note category="location">src/app/features/ci/ci.routes.ts:74</note>
       </notes>
       <segment>
         <source>New mapping</source>
@@ -10550,7 +10604,7 @@
     </unit>
     <unit id="route.project-ci.mapping.title">
       <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:75</note>
+        <note category="location">src/app/features/ci/ci.routes.ts:80</note>
       </notes>
       <segment>
         <source>Mapping</source>
@@ -13262,9 +13316,18 @@
         <target>CI-Identität</target>
       </segment>
     </unit>
-    <unit id="ci.issuers.issuances">
+    <unit id="ci.issuers.providers">
       <notes>
         <note category="location">src/app/features/ci/issuer-list.ts:25,26</note>
+      </notes>
+      <segment>
+        <source>Provider connections</source>
+        <target>Anbieterverbindungen</target>
+      </segment>
+    </unit>
+    <unit id="ci.issuers.issuances">
+      <notes>
+        <note category="location">src/app/features/ci/issuer-list.ts:26,27</note>
       </notes>
       <segment>
         <source>Issued tokens</source>
@@ -13273,7 +13336,7 @@
     </unit>
     <unit id="ci.issuers.add">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:27,29</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:28,30</note>
       </notes>
       <segment>
         <source>New issuer</source>
@@ -13282,7 +13345,7 @@
     </unit>
     <unit id="ci.issuers.hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:32,35</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:33,36</note>
       </notes>
       <segment>
         <source> A CI issuer is a CI system (GitLab, GitHub Actions, Bitbucket Pipelines or another) whose jobs may exchange their ID token for a short-lived Quader token. Mappings decide what a job receives. </source>
@@ -13291,7 +13354,7 @@
     </unit>
     <unit id="ci.issuers.loading">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:43,44</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:44,45</note>
         <note category="location">src/app/features/ci/project-ci.ts:37,38</note>
       </notes>
       <segment>
@@ -13301,7 +13364,7 @@
     </unit>
     <unit id="ci.issuers.empty">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:47,49</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:48,50</note>
       </notes>
       <segment>
         <source>There is no CI issuer yet.</source>
@@ -13310,7 +13373,7 @@
     </unit>
     <unit id="ci.issuers.disabled">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:54,55</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:55,56</note>
       </notes>
       <segment>
         <source>Disabled</source>
@@ -13319,7 +13382,7 @@
     </unit>
     <unit id="ci.issuers.available">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:71,72</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:72,73</note>
       </notes>
       <segment>
         <source>Available</source>
@@ -13328,7 +13391,7 @@
     </unit>
     <unit id="ci.issuers.not-available">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:73,76</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:74,77</note>
       </notes>
       <segment>
         <source>Not available</source>
@@ -13337,7 +13400,7 @@
     </unit>
     <unit id="ci.keys.failed">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:79,80</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:80,81</note>
       </notes>
       <segment>
         <source>Fetch failed</source>
@@ -13346,7 +13409,7 @@
     </unit>
     <unit id="ci.keys.usable">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:82</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:83</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ i.keys!.usable }}"/> usable</source>
@@ -13355,7 +13418,7 @@
     </unit>
     <unit id="ci.keys.fetched">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:83</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:84</note>
       </notes>
       <segment>
         <source>fetched</source>
@@ -13364,7 +13427,7 @@
     </unit>
     <unit id="ci.keys.none">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:85,86</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:86,87</note>
       </notes>
       <segment>
         <source>Not fetched yet</source>
@@ -13373,7 +13436,8 @@
     </unit>
     <unit id="ci.source.configuration">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:90,91</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:91,92</note>
+        <note category="location">src/app/features/ci/provider-list.ts:21,22</note>
       </notes>
       <segment>
         <source>Helm configuration</source>
@@ -13382,7 +13446,7 @@
     </unit>
     <unit id="ci.source.api">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:92,93</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:93,94</note>
       </notes>
       <segment>
         <source>API</source>
@@ -13391,7 +13455,7 @@
     </unit>
     <unit id="ci.issuers.caption">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:122</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:123</note>
       </notes>
       <segment>
         <source>CI issuers</source>
@@ -13400,7 +13464,7 @@
     </unit>
     <unit id="ci.issuers.col.name">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:124</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:125</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -13409,7 +13473,7 @@
     </unit>
     <unit id="ci.issuers.col.kind">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:125</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:126</note>
       </notes>
       <segment>
         <source>Kind</source>
@@ -13418,7 +13482,7 @@
     </unit>
     <unit id="ci.issuers.col.issuer">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:126</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:127</note>
       </notes>
       <segment>
         <source>Issuer URL</source>
@@ -13427,7 +13491,7 @@
     </unit>
     <unit id="ci.issuers.col.audiences">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:127</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:128</note>
       </notes>
       <segment>
         <source>Audiences</source>
@@ -13436,7 +13500,7 @@
     </unit>
     <unit id="ci.issuers.col.projects">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:130</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:131</note>
       </notes>
       <segment>
         <source>Projects</source>
@@ -13445,7 +13509,7 @@
     </unit>
     <unit id="ci.issuers.col.projects-help">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:131</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:132</note>
       </notes>
       <segment>
         <source>Whether the Owners of projects may choose the issuer for the mappings of their project. Set it in the issuer&apos;s settings.</source>
@@ -13454,7 +13518,7 @@
     </unit>
     <unit id="ci.issuers.col.mappings">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:133</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:134</note>
       </notes>
       <segment>
         <source>Mappings</source>
@@ -13463,7 +13527,7 @@
     </unit>
     <unit id="ci.issuers.col.keys">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:134</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:135</note>
       </notes>
       <segment>
         <source>Signing keys</source>
@@ -13472,7 +13536,7 @@
     </unit>
     <unit id="ci.issuers.col.source">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:135</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:136</note>
       </notes>
       <segment>
         <source>Source</source>
@@ -13481,7 +13545,7 @@
     </unit>
     <unit id="ci.issuers.col.source-help">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:135</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:136</note>
       </notes>
       <segment>
         <source>An issuer of the Helm configuration is changed there, not here.</source>
@@ -14648,6 +14712,123 @@
       <segment>
         <source>On a public issuer anyone can obtain tokens, so a mapping must pin the project or namespace by its ID.</source>
         <target>Bei einem öffentlichen Aussteller kann jeder ein Token erhalten, daher muss eine Zuordnung das Projekt oder den Namespace über seine ID festlegen.</target>
+      </segment>
+    </unit>
+    <unit id="ci.providers.heading">
+      <notes>
+        <note category="location">src/app/features/ci/provider-list.ts:20</note>
+      </notes>
+      <segment>
+        <source>Provider connections</source>
+        <target>Anbieterverbindungen</target>
+      </segment>
+    </unit>
+    <unit id="ci.providers.hint">
+      <notes>
+        <note category="location">src/app/features/ci/provider-list.ts:24,27</note>
+      </notes>
+      <segment>
+        <source> Apps registered at CI providers, so users can connect their accounts there and pick pipelines in the mapping editor. They are declared in the Helm configuration; register each app&apos;s callback URL at its provider. </source>
+        <target> Bei CI-Anbietern registrierte Apps, damit Benutzer dort ihre Konten verbinden und Pipelines im Zuordnungseditor auswählen können. Sie werden in der Helm-Konfiguration festgelegt; registrieren Sie die Callback-URL jeder App bei ihrem Anbieter. </target>
+      </segment>
+    </unit>
+    <unit id="ci.providers.loading">
+      <notes>
+        <note category="location">src/app/features/ci/provider-list.ts:35,36</note>
+      </notes>
+      <segment>
+        <source>Loading the provider connections.</source>
+        <target>Die Anbieterverbindungen werden geladen.</target>
+      </segment>
+    </unit>
+    <unit id="ci.providers.empty">
+      <notes>
+        <note category="location">src/app/features/ci/provider-list.ts:38,39</note>
+      </notes>
+      <segment>
+        <source>No provider connection is declared in the Helm configuration.</source>
+        <target>In der Helm-Konfiguration ist keine Anbieterverbindung festgelegt.</target>
+      </segment>
+    </unit>
+    <unit id="ci.providers.app">
+      <notes>
+        <note category="location">src/app/features/ci/provider-list.ts:50,51</note>
+      </notes>
+      <segment>
+        <source>App</source>
+        <target>App</target>
+      </segment>
+    </unit>
+    <unit id="ci.providers.token">
+      <notes>
+        <note category="location">src/app/features/ci/provider-list.ts:53,55</note>
+      </notes>
+      <segment>
+        <source>Pasted token</source>
+        <target>Eingefügtes Token</target>
+      </segment>
+    </unit>
+    <unit id="ci.providers.copy">
+      <notes>
+        <note category="location">src/app/features/ci/provider-list.ts:61</note>
+      </notes>
+      <segment>
+        <source>Copy the callback URL</source>
+        <target>Callback-URL kopieren</target>
+      </segment>
+    </unit>
+    <unit id="ci.providers.caption">
+      <notes>
+        <note category="location">src/app/features/ci/provider-list.ts:98</note>
+      </notes>
+      <segment>
+        <source>Provider connections</source>
+        <target>Anbieterverbindungen</target>
+      </segment>
+    </unit>
+    <unit id="ci.providers.col.name">
+      <notes>
+        <note category="location">src/app/features/ci/provider-list.ts:100</note>
+      </notes>
+      <segment>
+        <source>Name</source>
+        <target>Name</target>
+      </segment>
+    </unit>
+    <unit id="ci.providers.col.address">
+      <notes>
+        <note category="location">src/app/features/ci/provider-list.ts:101</note>
+      </notes>
+      <segment>
+        <source>Address</source>
+        <target>Adresse</target>
+      </segment>
+    </unit>
+    <unit id="ci.providers.col.connect">
+      <notes>
+        <note category="location">src/app/features/ci/provider-list.ts:102</note>
+      </notes>
+      <segment>
+        <source>Users connect with</source>
+        <target>Benutzer verbinden mit</target>
+      </segment>
+    </unit>
+    <unit id="ci.providers.col.callback">
+      <notes>
+        <note category="location">src/app/features/ci/provider-list.ts:103</note>
+      </notes>
+      <segment>
+        <source>Callback URL</source>
+        <target>Callback-URL</target>
+      </segment>
+    </unit>
+    <unit id="ci.providers.col.accounts">
+      <notes>
+        <note category="location">src/app/features/ci/provider-list.ts:104</note>
+      </notes>
+      <segment>
+        <source>Accounts</source>
+        <target>Konten</target>
       </segment>
     </unit>
     <unit id="ep.detail.heading">
@@ -23549,6 +23730,358 @@
         <target>Der Server verarbeitet gerade andere Bilder. Versuchen Sie es gleich noch einmal.</target>
       </segment>
     </unit>
+    <unit id="ci-accounts.paste.title">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:20,21</note>
+      </notes>
+      <segment>
+        <source>Connect <ph id="0" equiv="INTERPOLATION" disp="{{ name }}"/> · <ph id="1" equiv="INTERPOLATION_1" disp="{{ host }}"/></source>
+        <target><ph id="0" equiv="INTERPOLATION" disp="{{ name }}"/> · <ph id="1" equiv="INTERPOLATION_1" disp="{{ host }}"/> verbinden</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.paste.text">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:27,30</note>
+      </notes>
+      <segment>
+        <source> Create a token with read access at the provider and paste it here. Quader checks it once and keeps it only while you are signed in. </source>
+        <target> Erstellen Sie beim Anbieter ein Token mit Lesezugriff und fügen Sie es hier ein. Quader prüft es einmal und behält es nur, solange Sie angemeldet sind. </target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.paste.create">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:31,32</note>
+      </notes>
+      <segment>
+        <source>Create a token at <ph id="0" equiv="INTERPOLATION" disp="{{ name }}"/></source>
+        <target>Token bei <ph id="0" equiv="INTERPOLATION" disp="{{ name }}"/> erstellen</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.paste.token">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:40,41</note>
+      </notes>
+      <segment>
+        <source>Token</source>
+        <target>Token</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.paste.cancel">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:47,48</note>
+      </notes>
+      <segment>
+        <source>Cancel</source>
+        <target>Abbrechen</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.paste.submit">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:48,51</note>
+      </notes>
+      <segment>
+        <source>Connect</source>
+        <target>Verbinden</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.paste.rejected">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:67</note>
+      </notes>
+      <segment>
+        <source>The provider did not accept this token. Check that it is valid and may read your account.</source>
+        <target>Der Anbieter hat dieses Token nicht angenommen. Prüfen Sie, ob es gültig ist und Ihr Konto lesen darf.</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.disconnect.title">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:103,104</note>
+      </notes>
+      <segment>
+        <source>Disconnect <ph id="0" equiv="INTERPOLATION" disp="{{ account.login }}"/> at <ph id="1" equiv="INTERPOLATION_1" disp="{{ name }}"/>?</source>
+        <target><ph id="0" equiv="INTERPOLATION" disp="{{ account.login }}"/> bei <ph id="1" equiv="INTERPOLATION_1" disp="{{ name }}"/> trennen?</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.disconnect.admin">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:110,113</note>
+      </notes>
+      <segment>
+        <source> Quader forgets the account and ends its access in every sign-in of the user. Nothing is revoked at the provider: you hold no sign-in of the user, and the provider ends the access within hours. </source>
+        <target> Quader vergisst das Konto und beendet seinen Zugriff in jeder Anmeldung des Benutzers. Beim Anbieter wird nichts widerrufen: Sie halten keine Anmeldung des Benutzers, und der Anbieter beendet den Zugriff binnen Stunden. </target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.disconnect.forget">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:114,116</note>
+      </notes>
+      <segment>
+        <source>Quader forgets the account and ends its access in every sign-in.</source>
+        <target>Quader vergisst das Konto und beendet seinen Zugriff in jeder Anmeldung.</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.disconnect.revoke">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:116,118</note>
+      </notes>
+      <segment>
+        <source>The access of this sign-in is also revoked at <ph id="0" equiv="INTERPOLATION" disp="{{ name }}"/> now.</source>
+        <target>Der Zugriff dieser Anmeldung wird außerdem jetzt bei <ph id="0" equiv="INTERPOLATION" disp="{{ name }}"/> widerrufen.</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.disconnect.token">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:120,121</note>
+      </notes>
+      <segment>
+        <source>The token stays valid at the provider. Delete it there if you no longer need it:</source>
+        <target>Das Token bleibt beim Anbieter gültig. Löschen Sie es dort, wenn Sie es nicht mehr brauchen:</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.disconnect.page">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:125</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="INTERPOLATION" disp="{{ name }}"/> has no call that ends the authorization. End it on its own page:</source>
+        <target><ph id="0" equiv="INTERPOLATION" disp="{{ name }}"/> bietet keinen Aufruf, der die Autorisierung beendet. Beenden Sie sie auf der Seite des Anbieters:</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.disconnect.cancel">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:132,133</note>
+      </notes>
+      <segment>
+        <source>Cancel</source>
+        <target>Abbrechen</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.disconnect.confirm">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:133,137</note>
+      </notes>
+      <segment>
+        <source>Disconnect</source>
+        <target>Trennen</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.intro">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts.ts:34,38</note>
+      </notes>
+      <segment>
+        <source> An account at a CI provider lets you pick a pipeline in the mapping editor instead of typing its IDs. Quader holds your access there only while you are signed in. </source>
+        <target> Mit einem Konto bei einem CI-Anbieter wählen Sie im Zuordnungseditor eine Pipeline aus, statt ihre IDs einzugeben. Quader hält Ihren Zugriff dort nur, solange Sie angemeldet sind. </target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.loading">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts.ts:53,54</note>
+      </notes>
+      <segment>
+        <source>Loading your connected accounts.</source>
+        <target>Ihre verbundenen Konten werden geladen.</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.empty">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts.ts:56,57</note>
+      </notes>
+      <segment>
+        <source>No connected accounts.</source>
+        <target>Keine verbundenen Konten.</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.active">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts.ts:71,72</note>
+      </notes>
+      <segment>
+        <source>Active for this sign-in until</source>
+        <target>Aktiv für diese Anmeldung bis</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.idle">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts.ts:74,76</note>
+      </notes>
+      <segment>
+        <source>Connects when you browse</source>
+        <target>Verbindet beim Durchsuchen</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.used">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts.ts:80</note>
+      </notes>
+      <segment>
+        <source>Last used</source>
+        <target>Zuletzt verwendet</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.never">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts.ts:82,84</note>
+      </notes>
+      <segment>
+        <source>Never used</source>
+        <target>Nie verwendet</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.disconnect">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts.ts:87,88</note>
+      </notes>
+      <segment>
+        <source>Disconnect</source>
+        <target>Trennen</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.connect-heading">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts.ts:96,97</note>
+      </notes>
+      <segment>
+        <source>Connect an account</source>
+        <target>Konto verbinden</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.no-providers">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts.ts:98,100</note>
+      </notes>
+      <segment>
+        <source>No CI provider is registered. An administrator registers them in the Helm configuration.</source>
+        <target>Kein CI-Anbieter ist registriert. Ein Administrator registriert sie in der Helm-Konfiguration.</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.connect">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts.ts:105,106</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:109,110</note>
+      </notes>
+      <segment>
+        <source>Connect <ph id="0" equiv="INTERPOLATION" disp="{{ name(p.kind) }}"/></source>
+        <target><ph id="0" equiv="INTERPOLATION" disp="{{ name(p.kind) }}"/> verbinden</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.heading">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts.ts:166</note>
+      </notes>
+      <segment>
+        <source>Connected accounts</source>
+        <target>Verbundene Konten</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.caption">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts.ts:167</note>
+      </notes>
+      <segment>
+        <source>Your accounts at CI providers</source>
+        <target>Ihre Konten bei CI-Anbietern</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.col.account">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts.ts:169</note>
+      </notes>
+      <segment>
+        <source>Account</source>
+        <target>Konto</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.col.how">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts.ts:170</note>
+      </notes>
+      <segment>
+        <source>Connected through</source>
+        <target>Verbunden über</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.col.state">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts.ts:171</note>
+      </notes>
+      <segment>
+        <source>Access</source>
+        <target>Zugriff</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.col.connected">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts.ts:172</note>
+      </notes>
+      <segment>
+        <source>Connected</source>
+        <target>Verbunden</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.col.actions">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts.ts:173</note>
+      </notes>
+      <segment>
+        <source>Actions</source>
+        <target>Aktionen</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.outcome.connected">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts.ts:197</note>
+      </notes>
+      <segment>
+        <source>Your account at <ph id="0" equiv="provider" disp="provider"/> is connected for this sign-in.</source>
+        <target>Ihr Konto bei <ph id="0" equiv="provider" disp="provider"/> ist für diese Anmeldung verbunden.</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.outcome.denied">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts.ts:199</note>
+      </notes>
+      <segment>
+        <source>The provider <ph id="0" equiv="provider" disp="provider"/> did not grant the access. Nothing was connected.</source>
+        <target>Der Anbieter <ph id="0" equiv="provider" disp="provider"/> hat den Zugriff nicht gewährt. Es wurde nichts verbunden.</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.outcome.expired">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts.ts:203</note>
+      </notes>
+      <segment>
+        <source>The connection to <ph id="0" equiv="provider" disp="provider"/> took longer than ten minutes or ran in another sign-in. Connect again.</source>
+        <target>Die Verbindung zu <ph id="0" equiv="provider" disp="provider"/> hat länger als zehn Minuten gedauert oder lief in einer anderen Anmeldung. Verbinden Sie erneut.</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.outcome.failed">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts.ts:208</note>
+      </notes>
+      <segment>
+        <source>The connection to <ph id="0" equiv="provider" disp="provider"/> failed. Try again; if it fails again, ask an administrator to check the provider connection.</source>
+        <target>Die Verbindung zu <ph id="0" equiv="provider" disp="provider"/> ist fehlgeschlagen. Versuchen Sie es erneut; schlägt sie wieder fehl, bitten Sie einen Administrator, die Anbieterverbindung zu prüfen.</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.pasted">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts.ts:241</note>
+      </notes>
+      <segment>
+        <source>Your account <ph id="0" equiv="login" disp="connected.login"/> is connected for this sign-in.</source>
+        <target>Ihr Konto <ph id="0" equiv="login" disp="connected.login"/> ist für diese Anmeldung verbunden.</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.disconnected">
+      <notes>
+        <note category="location">src/app/features/profile/connected-accounts.ts:252</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="login" disp="a.login"/> is disconnected.</source>
+        <target><ph id="0" equiv="login" disp="a.login"/> ist getrennt.</target>
+      </segment>
+    </unit>
     <unit id="profile.pref.mode">
       <notes>
         <note category="location">src/app/features/profile/preferences.ts:44,45</note>
@@ -24157,9 +24690,18 @@
         <target>Sitzungen</target>
       </segment>
     </unit>
-    <unit id="profile.usage.heading">
+    <unit id="route.profile.connected-accounts.title">
       <notes>
         <note category="location">src/app/features/profile/user-settings.routes.ts:31</note>
+      </notes>
+      <segment>
+        <source>Connected accounts</source>
+        <target>Verbundene Konten</target>
+      </segment>
+    </unit>
+    <unit id="profile.usage.heading">
+      <notes>
+        <note category="location">src/app/features/profile/user-settings.routes.ts:36</note>
         <note category="location">src/app/features/usage/profile-usage.ts:35</note>
       </notes>
       <segment>
@@ -40893,7 +41435,7 @@
       <notes>
         <note category="location">src/app/features/service-accounts/service-account-detail.ts:129,131</note>
         <note category="location">src/app/features/tokens/token-manager.ts:140,142</note>
-        <note category="location">src/app/features/users/user-detail.html:270,272</note>
+        <note category="location">src/app/features/users/user-detail.html:273,275</note>
       </notes>
       <segment>
         <source>Every token stops working at once, and the tools that use them are refused. This cannot be undone.</source>
@@ -40904,7 +41446,7 @@
       <notes>
         <note category="location">src/app/features/service-accounts/service-account-detail.ts:131,133</note>
         <note category="location">src/app/features/tokens/token-manager.ts:142,144</note>
-        <note category="location">src/app/features/users/user-detail.html:272,275</note>
+        <note category="location">src/app/features/users/user-detail.html:275,278</note>
       </notes>
       <segment>
         <source>Revoke all tokens</source>
@@ -57661,6 +58203,123 @@
         <target>Der Identitätsanbieter hat nicht bestätigt, dass die Adresse diesem Benutzer gehört. Erkennen Sie die Person nicht daran.</target>
       </segment>
     </unit>
+    <unit id="user.ci-accounts">
+      <notes>
+        <note category="location">src/app/features/users/user-ci-accounts.ts:27,28</note>
+      </notes>
+      <segment>
+        <source>Connected accounts</source>
+        <target>Verbundene Konten</target>
+      </segment>
+    </unit>
+    <unit id="user.ci-accounts-hint">
+      <notes>
+        <note category="location">src/app/features/users/user-ci-accounts.ts:29,30</note>
+      </notes>
+      <segment>
+        <source>Accounts this user connected at CI providers to pick pipelines.</source>
+        <target>Konten, die dieser Benutzer bei CI-Anbietern verbunden hat, um Pipelines auszuwählen.</target>
+      </segment>
+    </unit>
+    <unit id="user.no-ci-accounts">
+      <notes>
+        <note category="location">src/app/features/users/user-ci-accounts.ts:37,39</note>
+      </notes>
+      <segment>
+        <source>No connected account.</source>
+        <target>Kein verbundenes Konto.</target>
+      </segment>
+    </unit>
+    <unit id="user.ci-accounts.used">
+      <notes>
+        <note category="location">src/app/features/users/user-ci-accounts.ts:50</note>
+      </notes>
+      <segment>
+        <source>Last used</source>
+        <target>Zuletzt verwendet</target>
+      </segment>
+    </unit>
+    <unit id="user.ci-accounts.never">
+      <notes>
+        <note category="location">src/app/features/users/user-ci-accounts.ts:52,54</note>
+      </notes>
+      <segment>
+        <source>Never used</source>
+        <target>Nie verwendet</target>
+      </segment>
+    </unit>
+    <unit id="user.ci-accounts.disconnect">
+      <notes>
+        <note category="location">src/app/features/users/user-ci-accounts.ts:59,60</note>
+      </notes>
+      <segment>
+        <source>Disconnect</source>
+        <target>Trennen</target>
+      </segment>
+    </unit>
+    <unit id="user.ci-accounts-caption">
+      <notes>
+        <note category="location">src/app/features/users/user-ci-accounts.ts:99</note>
+      </notes>
+      <segment>
+        <source>Accounts of this user at CI providers</source>
+        <target>Konten dieses Benutzers bei CI-Anbietern</target>
+      </segment>
+    </unit>
+    <unit id="user.ci-accounts.col.account">
+      <notes>
+        <note category="location">src/app/features/users/user-ci-accounts.ts:101</note>
+      </notes>
+      <segment>
+        <source>Account</source>
+        <target>Konto</target>
+      </segment>
+    </unit>
+    <unit id="user.ci-accounts.col.how">
+      <notes>
+        <note category="location">src/app/features/users/user-ci-accounts.ts:102</note>
+      </notes>
+      <segment>
+        <source>Connected through</source>
+        <target>Verbunden über</target>
+      </segment>
+    </unit>
+    <unit id="user.ci-accounts.col.connected">
+      <notes>
+        <note category="location">src/app/features/users/user-ci-accounts.ts:103</note>
+      </notes>
+      <segment>
+        <source>Connected</source>
+        <target>Verbunden</target>
+      </segment>
+    </unit>
+    <unit id="user.ci-accounts.col.sessions">
+      <notes>
+        <note category="location">src/app/features/users/user-ci-accounts.ts:104</note>
+      </notes>
+      <segment>
+        <source>Active sign-ins</source>
+        <target>Aktive Anmeldungen</target>
+      </segment>
+    </unit>
+    <unit id="user.ci-accounts.col.actions">
+      <notes>
+        <note category="location">src/app/features/users/user-ci-accounts.ts:105</note>
+      </notes>
+      <segment>
+        <source>Actions</source>
+        <target>Aktionen</target>
+      </segment>
+    </unit>
+    <unit id="user.ci-accounts.disconnected">
+      <notes>
+        <note category="location">src/app/features/users/user-ci-accounts.ts:131</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="login" disp="a.login"/> is disconnected.</source>
+        <target><ph id="0" equiv="login" disp="a.login"/> ist getrennt.</target>
+      </segment>
+    </unit>
     <unit id="user-create.title">
       <notes>
         <note category="location">src/app/features/users/user-create-dialog.ts:24,25</note>
@@ -57782,7 +58441,7 @@
     <unit id="user.display-name">
       <notes>
         <note category="location">src/app/features/users/user-detail.html:20</note>
-        <note category="location">src/app/features/users/user-detail.ts:219</note>
+        <note category="location">src/app/features/users/user-detail.ts:220</note>
       </notes>
       <segment>
         <source>Display name</source>
@@ -57792,7 +58451,7 @@
     <unit id="user.email">
       <notes>
         <note category="location">src/app/features/users/user-detail.html:22</note>
-        <note category="location">src/app/features/users/user-detail.ts:218</note>
+        <note category="location">src/app/features/users/user-detail.ts:219</note>
       </notes>
       <segment>
         <source>Email</source>
@@ -57821,8 +58480,8 @@
     <unit id="user.external">
       <notes>
         <note category="location">src/app/features/users/user-detail.html:51,52</note>
-        <note category="location">src/app/features/users/user-detail.ts:244</note>
-        <note category="location">src/app/features/users/user-detail.ts:407</note>
+        <note category="location">src/app/features/users/user-detail.ts:245</note>
+        <note category="location">src/app/features/users/user-detail.ts:408</note>
       </notes>
       <segment>
         <source>External user</source>
@@ -58209,7 +58868,7 @@
     </unit>
     <unit id="user.advanced">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:266,267</note>
+        <note category="location">src/app/features/users/user-detail.html:269,270</note>
       </notes>
       <segment>
         <source>Advanced</source>
@@ -58218,7 +58877,7 @@
     </unit>
     <unit id="user.disable-note">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:276,278</note>
+        <note category="location">src/app/features/users/user-detail.html:279,281</note>
       </notes>
       <segment>
         <source>A disabled user can no longer sign in and their sessions end; you can also revoke their tokens.</source>
@@ -58227,7 +58886,7 @@
     </unit>
     <unit id="user.disable">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:279,280</note>
+        <note category="location">src/app/features/users/user-detail.html:282,283</note>
       </notes>
       <segment>
         <source>Disable</source>
@@ -58236,7 +58895,7 @@
     </unit>
     <unit id="user.enable">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:281,283</note>
+        <note category="location">src/app/features/users/user-detail.html:284,286</note>
       </notes>
       <segment>
         <source>Enable</source>
@@ -58245,7 +58904,7 @@
     </unit>
     <unit id="user.unlock-note">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:286,287</note>
+        <note category="location">src/app/features/users/user-detail.html:289,290</note>
       </notes>
       <segment>
         <source>The account is locked after failed sign-ins. Unlocking lets it sign in again at once.</source>
@@ -58254,7 +58913,7 @@
     </unit>
     <unit id="user.unlock">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:287,289</note>
+        <note category="location">src/app/features/users/user-detail.html:290,292</note>
       </notes>
       <segment>
         <source>Unlock</source>
@@ -58263,7 +58922,7 @@
     </unit>
     <unit id="user.delete-note">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:290,291</note>
+        <note category="location">src/app/features/users/user-detail.html:293,294</note>
       </notes>
       <segment>
         <source>Deleting the user removes their tokens and sessions. This cannot be undone.</source>
@@ -58272,7 +58931,7 @@
     </unit>
     <unit id="user.delete">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:291,293</note>
+        <note category="location">src/app/features/users/user-detail.html:294,296</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -58281,7 +58940,7 @@
     </unit>
     <unit id="user.self-guard">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:294,296</note>
+        <note category="location">src/app/features/users/user-detail.html:297,299</note>
       </notes>
       <segment>
         <source>You cannot disable or delete your own account.</source>
@@ -58290,7 +58949,7 @@
     </unit>
     <unit id="user.loading">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:300,302</note>
+        <note category="location">src/app/features/users/user-detail.html:303,305</note>
       </notes>
       <segment>
         <source>Loading the user.</source>
@@ -58299,7 +58958,7 @@
     </unit>
     <unit id="user.advanced-hint-tokens">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:92</note>
+        <note category="location">src/app/features/users/user-detail.ts:93</note>
       </notes>
       <segment>
         <source>Revoke all tokens, disable, unlock or delete this account.</source>
@@ -58308,7 +58967,7 @@
     </unit>
     <unit id="user.advanced-hint">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:93</note>
+        <note category="location">src/app/features/users/user-detail.ts:94</note>
       </notes>
       <segment>
         <source>Disable, unlock or delete this account.</source>
@@ -58317,7 +58976,7 @@
     </unit>
     <unit id="user.sessions-caption">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:104</note>
+        <note category="location">src/app/features/users/user-detail.ts:105</note>
       </notes>
       <segment>
         <source>Open sessions of this user</source>
@@ -58326,7 +58985,7 @@
     </unit>
     <unit id="user.session.created">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:107</note>
+        <note category="location">src/app/features/users/user-detail.ts:108</note>
       </notes>
       <segment>
         <source>Created</source>
@@ -58335,7 +58994,7 @@
     </unit>
     <unit id="user.session.last-seen">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:108</note>
+        <note category="location">src/app/features/users/user-detail.ts:109</note>
       </notes>
       <segment>
         <source>Last seen</source>
@@ -58344,7 +59003,7 @@
     </unit>
     <unit id="user.session.address">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:109</note>
+        <note category="location">src/app/features/users/user-detail.ts:110</note>
       </notes>
       <segment>
         <source>Address</source>
@@ -58353,7 +59012,7 @@
     </unit>
     <unit id="user.session.agent">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:112</note>
+        <note category="location">src/app/features/users/user-detail.ts:113</note>
       </notes>
       <segment>
         <source>Browser</source>
@@ -58362,7 +59021,7 @@
     </unit>
     <unit id="user.delete.helm">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:130</note>
+        <note category="location">src/app/features/users/user-detail.ts:131</note>
       </notes>
       <segment>
         <source>Declared in config.authz.role_bindings of the Helm configuration: remove it there first, then delete it here.</source>
@@ -58371,7 +59030,7 @@
     </unit>
     <unit id="user.external-system">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:154</note>
+        <note category="location">src/app/features/users/user-detail.ts:155</note>
       </notes>
       <segment>
         <source>The local administrator is never external.</source>
@@ -58380,7 +59039,7 @@
     </unit>
     <unit id="user.saved">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:228</note>
+        <note category="location">src/app/features/users/user-detail.ts:229</note>
       </notes>
       <segment>
         <source>User saved.</source>
@@ -58389,7 +59048,7 @@
     </unit>
     <unit id="user.external-saved">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:254</note>
+        <note category="location">src/app/features/users/user-detail.ts:255</note>
       </notes>
       <segment>
         <source>External flag saved.</source>
@@ -58398,7 +59057,7 @@
     </unit>
     <unit id="user.disable-title">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:260</note>
+        <note category="location">src/app/features/users/user-detail.ts:261</note>
       </notes>
       <segment>
         <source>Disable this user?</source>
@@ -58407,7 +59066,7 @@
     </unit>
     <unit id="user.disable-text">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:261</note>
+        <note category="location">src/app/features/users/user-detail.ts:262</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="user" disp="this.username()"/> can no longer sign in, and their sessions end.</source>
@@ -58416,7 +59075,7 @@
     </unit>
     <unit id="user.disable-confirm">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:262</note>
+        <note category="location">src/app/features/users/user-detail.ts:263</note>
       </notes>
       <segment>
         <source>Disable</source>
@@ -58425,7 +59084,7 @@
     </unit>
     <unit id="user.disable-revoke">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:263</note>
+        <note category="location">src/app/features/users/user-detail.ts:264</note>
       </notes>
       <segment>
         <source>Also revoke all tokens of this user</source>
@@ -58434,7 +59093,7 @@
     </unit>
     <unit id="user.disabled">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:269</note>
+        <note category="location">src/app/features/users/user-detail.ts:270</note>
       </notes>
       <segment>
         <source>User disabled.</source>
@@ -58443,7 +59102,7 @@
     </unit>
     <unit id="user.enabled">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:274</note>
+        <note category="location">src/app/features/users/user-detail.ts:275</note>
       </notes>
       <segment>
         <source>User enabled.</source>
@@ -58452,7 +59111,7 @@
     </unit>
     <unit id="user.unlocked">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:278</note>
+        <note category="location">src/app/features/users/user-detail.ts:279</note>
       </notes>
       <segment>
         <source>Account unlocked.</source>
@@ -58461,7 +59120,7 @@
     </unit>
     <unit id="user.remove-avatar-title">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:284</note>
+        <note category="location">src/app/features/users/user-detail.ts:285</note>
       </notes>
       <segment>
         <source>Remove the avatar of this user?</source>
@@ -58470,7 +59129,7 @@
     </unit>
     <unit id="user.remove-avatar-text">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:286</note>
+        <note category="location">src/app/features/users/user-detail.ts:287</note>
       </notes>
       <segment>
         <source>The avatar of <ph id="0" equiv="user" disp="this.username()"/> is removed and replaced by the generated one. The user can upload a new one.</source>
@@ -58479,7 +59138,7 @@
     </unit>
     <unit id="user.remove-avatar-confirm">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:288</note>
+        <note category="location">src/app/features/users/user-detail.ts:289</note>
       </notes>
       <segment>
         <source>Remove avatar</source>
@@ -58488,7 +59147,7 @@
     </unit>
     <unit id="user.avatar-removed">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:291</note>
+        <note category="location">src/app/features/users/user-detail.ts:292</note>
       </notes>
       <segment>
         <source>Avatar removed.</source>
@@ -58497,7 +59156,7 @@
     </unit>
     <unit id="user.delete-title">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:296</note>
+        <note category="location">src/app/features/users/user-detail.ts:297</note>
       </notes>
       <segment>
         <source>Delete this user?</source>
@@ -58506,7 +59165,7 @@
     </unit>
     <unit id="user.delete-text">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:297</note>
+        <note category="location">src/app/features/users/user-detail.ts:298</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="user" disp="this.username()"/> and their tokens and sessions are removed. This cannot be undone.</source>
@@ -58515,7 +59174,7 @@
     </unit>
     <unit id="user.delete-confirm">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:298</note>
+        <note category="location">src/app/features/users/user-detail.ts:299</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -58524,7 +59183,7 @@
     </unit>
     <unit id="user.deleted">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:304</note>
+        <note category="location">src/app/features/users/user-detail.ts:305</note>
       </notes>
       <segment>
         <source>User deleted.</source>
@@ -58533,7 +59192,7 @@
     </unit>
     <unit id="user.group-added">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:322</note>
+        <note category="location">src/app/features/users/user-detail.ts:323</note>
       </notes>
       <segment>
         <source>Group membership added.</source>
@@ -58542,7 +59201,7 @@
     </unit>
     <unit id="user.group-removed">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:330</note>
+        <note category="location">src/app/features/users/user-detail.ts:331</note>
       </notes>
       <segment>
         <source>Group membership removed.</source>
@@ -58551,7 +59210,7 @@
     </unit>
     <unit id="user.end-sessions-title">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:336</note>
+        <note category="location">src/app/features/users/user-detail.ts:337</note>
       </notes>
       <segment>
         <source>End all sessions of this user?</source>
@@ -58560,7 +59219,7 @@
     </unit>
     <unit id="user.end-sessions-text">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:337</note>
+        <note category="location">src/app/features/users/user-detail.ts:338</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="user" disp="this.username()"/> is signed out of every browser at once.</source>
@@ -58569,7 +59228,7 @@
     </unit>
     <unit id="user.end-sessions-confirm">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:338</note>
+        <note category="location">src/app/features/users/user-detail.ts:339</note>
       </notes>
       <segment>
         <source>End sessions</source>
@@ -58578,7 +59237,7 @@
     </unit>
     <unit id="user.sessions-ended">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:347</note>
+        <note category="location">src/app/features/users/user-detail.ts:348</note>
       </notes>
       <segment>
         <source>Sessions ended.</source>
@@ -58587,7 +59246,7 @@
     </unit>
     <unit id="user.source.manual">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:357</note>
+        <note category="location">src/app/features/users/user-detail.ts:358</note>
       </notes>
       <segment>
         <source>Manual</source>
@@ -58596,7 +59255,7 @@
     </unit>
     <unit id="user.source.auto">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:358</note>
+        <note category="location">src/app/features/users/user-detail.ts:359</note>
       </notes>
       <segment>
         <source>Auto-join</source>
@@ -58605,7 +59264,7 @@
     </unit>
     <unit id="user.source.provider">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:360</note>
+        <note category="location">src/app/features/users/user-detail.ts:361</note>
       </notes>
       <segment>
         <source>Identity provider</source>
@@ -58614,7 +59273,7 @@
     </unit>
     <unit id="user.claim-reason.wrong-type">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:365</note>
+        <note category="location">src/app/features/users/user-detail.ts:366</note>
       </notes>
       <segment>
         <source>a group claim of the wrong type</source>
@@ -58623,7 +59282,7 @@
     </unit>
     <unit id="user.claim-reason.overage">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:366</note>
+        <note category="location">src/app/features/users/user-detail.ts:367</note>
       </notes>
       <segment>
         <source>too many groups for the token</source>
@@ -58632,7 +59291,7 @@
     </unit>
     <unit id="user.claim-reason.absent">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:367</note>
+        <note category="location">src/app/features/users/user-detail.ts:368</note>
       </notes>
       <segment>
         <source>no group claim</source>
@@ -58641,7 +59300,7 @@
     </unit>
     <unit id="user.external-note">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:408</note>
+        <note category="location">src/app/features/users/user-detail.ts:409</note>
       </notes>
       <segment>
         <source>Sees only the projects it is a member of, what a policy grants it, and what is public. Internal projects and repositories stay hidden.</source>
@@ -63456,6 +64115,69 @@
       <segment>
         <source>Notice: <ph id="0" equiv="title" disp="title"/>.</source>
         <target>Hinweis: <ph id="0" equiv="title" disp="title"/>.</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.may.github">
+      <notes>
+        <note category="location">src/app/shared/ci-account-words.ts:36</note>
+      </notes>
+      <segment>
+        <source>Read repositories, branches and workflows</source>
+        <target>Repositories, Branches und Workflows lesen</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.may.gitlab">
+      <notes>
+        <note category="location">src/app/shared/ci-account-words.ts:38</note>
+      </notes>
+      <segment>
+        <source>Read groups, projects and branches</source>
+        <target>Gruppen, Projekte und Branches lesen</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.may.bitbucket">
+      <notes>
+        <note category="location">src/app/shared/ci-account-words.ts:40</note>
+      </notes>
+      <segment>
+        <source>Read workspaces, repositories and pipelines</source>
+        <target>Workspaces, Repositories und Pipelines lesen</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.may.token">
+      <notes>
+        <note category="location">src/app/shared/ci-account-words.ts:42</note>
+      </notes>
+      <segment>
+        <source>What the token you pasted allows</source>
+        <target>Was das eingefügte Token erlaubt</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.how.app">
+      <notes>
+        <note category="location">src/app/shared/ci-account-words.ts:47</note>
+      </notes>
+      <segment>
+        <source>Authorized app</source>
+        <target>Autorisierte App</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.how.token">
+      <notes>
+        <note category="location">src/app/shared/ci-account-words.ts:48</note>
+      </notes>
+      <segment>
+        <source>Token you pasted</source>
+        <target>Von Ihnen eingefügtes Token</target>
+      </segment>
+    </unit>
+    <unit id="ci-accounts.how.token-admin">
+      <notes>
+        <note category="location">src/app/shared/ci-account-words.ts:48</note>
+      </notes>
+      <segment>
+        <source>Pasted token</source>
+        <target>Eingefügtes Token</target>
       </segment>
     </unit>
     <unit id="setup.download">

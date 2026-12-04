@@ -112,6 +112,33 @@ fullnameOverride that fit. A name that carries a value of the installation (a po
 {{- end -}}
 {{- end -}}
 
+{{- /* Provider connections (R-CI-037): an app's client secret comes from secrets.ciProviders and so only into the api pods. */ -}}
+{{- $ciSeen := dict -}}
+{{- $ciDeclared := dict -}}
+{{- range (dig "ci" "providers" (list) $cfg) -}}
+{{- $_ := set $ciDeclared (.name | default "") . -}}
+{{- end -}}
+{{- range $i, $c := $v.secrets.ciProviders -}}
+{{- if hasKey $ciSeen ($c.name | default "") -}}
+{{- fail (printf "quader: secrets.ciProviders has two entries for name %q" $c.name) -}}
+{{- end -}}
+{{- $_ := set $ciSeen ($c.name | default "") true -}}
+{{- if not $c.existingSecret -}}
+{{- fail (printf "quader: secrets.ciProviders[%d].existingSecret is required for name %q (example: quader-ci-%s)" $i $c.name $c.name) -}}
+{{- end -}}
+{{- if not (hasKey $ciDeclared ($c.name | default "")) -}}
+{{- fail (printf "quader: secrets.ciProviders[%d].name %q has no entry of that name in config.ci.providers" $i ($c.name | default "")) -}}
+{{- end -}}
+{{- end -}}
+{{- range $name, $p := $ciDeclared -}}
+{{- if $p.client_secret_file -}}
+{{- fail (printf "quader: config.ci.providers entry %q: client_secret_file is managed by the chart; name the Secret in secrets.ciProviders" $name) -}}
+{{- end -}}
+{{- if and $p.client_id (not (hasKey $ciSeen $name)) -}}
+{{- fail (printf "quader: config.ci.providers entry %q has a client_id and no entry in secrets.ciProviders: its client secret would have to come through extraEnv, extraEnvFrom, extraVolumes or extraVolumeMounts, which every Deployment receives. Add {name: %s, existingSecret: <Secret>} to secrets.ciProviders, or leave client_id out so users paste a token" $name $name) -}}
+{{- end -}}
+{{- end -}}
+
 {{- /* A provider with a client secret gets it from secrets.oidc and so only on the api pods: the global extraEnv, extraEnvFrom, extraVolumes and extraVolumeMounts reach every Deployment and would spread it to packages and worker pods (R-AUTH-014, Q-HA-79). */ -}}
 {{- range $id, $prov := (dig "auth" "oidc" "providers" (dict) $cfg) -}}
 {{- if and (ne (dig "client_auth_method" "client_secret_basic" $prov) "none") (not (hasKey $oidcSeen $id)) -}}

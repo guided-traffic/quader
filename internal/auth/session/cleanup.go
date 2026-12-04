@@ -7,8 +7,10 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
-// TaskSessionCleanup deletes expired command-line logins and session rows 30
-// days after their end (R-AUTH-043). It runs as a maintenance
+// TaskSessionCleanup deletes expired command-line logins, session rows 30 days
+// after their end (R-AUTH-043) and the provider access of connected accounts
+// whose time ran out (R-AUTH-047), also of a session that expired without a
+// request. It runs as a maintenance
 // task on worker replicas, once per slot in the cluster.
 const TaskSessionCleanup = "session-cleanup"
 
@@ -30,6 +32,8 @@ func init() {
 type CleanupResult struct {
 	CLILogins int64 `json:"cliLogins"`
 	Sessions  int64 `json:"sessions"`
+	// CIAccess counts the sealed provider access rows deleted (R-AUTH-047).
+	CIAccess int64 `json:"ciAccess"`
 }
 
 func runCleanup(ctx context.Context, run *jobs.Run) error {
@@ -40,7 +44,7 @@ func runCleanup(ctx context.Context, run *jobs.Run) error {
 	return run.SetResult(res)
 }
 
-// Cleanup runs the two deletions in batches of at most 1000 rows, each its own
+// Cleanup runs the three deletions in batches of at most 1000 rows, each its own
 // transaction. Every statement is conditional on the row's state, so a run that
 // overlaps another, or resumes on another worker, deletes nothing twice.
 func Cleanup(ctx context.Context, db q.DBTX) (CleanupResult, error) {
@@ -52,6 +56,7 @@ func Cleanup(ctx context.Context, db q.DBTX) (CleanupResult, error) {
 	}{
 		{&res.CLILogins, qs.DeleteExpiredCLILogins},
 		{&res.Sessions, qs.DeleteOldSessions},
+		{&res.CIAccess, qs.DeleteExpiredCiAccountTokens},
 	}
 	for _, st := range steps {
 		for {

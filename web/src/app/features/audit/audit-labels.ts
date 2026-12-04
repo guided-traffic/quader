@@ -117,6 +117,14 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.bastion.project.removed:Project taken off a Bastion`;
     case 'bastion.updated':
       return $localize`:@@audit.action.bastion.updated:Bastion changed`;
+    case 'ci_account.connected':
+      return $localize`:@@audit.action.ci_account.connected:Account at a CI provider connected`;
+    case 'ci_account.disconnected':
+      return $localize`:@@audit.action.ci_account.disconnected:Account at a CI provider disconnected`;
+    case 'ci_account.provider_revocation':
+      return $localize`:@@audit.action.ci_account.provider_revocation:Access revoked at a CI provider`;
+    case 'ci_account.used':
+      return $localize`:@@audit.action.ci_account.used:Account at a CI provider used`;
     case 'ci.exchange.denied':
       return $localize`:@@audit.action.ci.exchange.denied:CI token exchange refused`;
     case 'ci.exchange.repeated':

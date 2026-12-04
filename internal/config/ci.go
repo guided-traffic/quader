@@ -22,6 +22,68 @@ type CI struct {
 	Issuances   CIIssuances   `yaml:"issuances"`
 
 	Issuers []CIIssuer `yaml:"issuers" default:"[]" doc:"CI issuers declared here (R-CI-001, Q-CI-16): quader migrate applies them by name with source configuration, in one transaction, and disables the configuration issuers no longer listed; the API and the UI show them read-only. Each entry carries the fields of the issuer API in snake_case with the same validation and defaults; name, kind and issuer are required."`
+
+	Providers []CIProvider `yaml:"providers" default:"[]" doc:"Provider connections (R-CI-037, Q-CI-80): an app registration per provider instance, so users connect their account there to pick pipelines (R-AUTH-047). quader migrate applies them by name; one no longer listed is deleted with the accounts users connected at it. Declared here only: the API and the UI show them read-only."`
+}
+
+// CIProvider is one entry of ci.providers (R-CI-037): an app registered at a provider instance. The client secret is a file mounted
+// into the api pods only; it never reaches PostgreSQL. Without client_id the users of the connection paste a token instead (always
+// for forgejo, whose OAuth has no scopes).
+type CIProvider struct {
+	Name             string `yaml:"name" json:"name" doc:"The connection's handle in the API, the audit trail and the callback URL /auth/connect/<name>/callback: ^[a-z0-9][a-z0-9._-]{1,63}$, unique; required."`
+	Kind             string `yaml:"kind" json:"kind" doc:"github, gitlab, bitbucket or forgejo; required."`
+	WebURL           string `yaml:"web_url" json:"web_url,omitempty" doc:"The provider's web address, https: where users sign in. Default per kind: https://github.com, https://gitlab.com, https://bitbucket.org; required for forgejo."`
+	APIURL           string `yaml:"api_url" json:"api_url,omitempty" doc:"The provider's API, https. Default per kind: https://api.github.com (an Enterprise Server: <web_url>/api/v3), <web_url>/api/v4, https://api.bitbucket.org/2.0, <web_url>/api/v1."`
+	ClientID         string `yaml:"client_id" json:"client_id,omitempty" doc:"The client ID of the app registered at the provider (a GitHub App, a GitLab application, a Bitbucket OAuth consumer). Empty: users paste a token. Never set for forgejo."`
+	ClientSecretFile string `yaml:"client_secret_file" json:"-" secret:"file" doc:"File with the app's client secret, mounted into the api pods only; required with client_id."`
+	CABundleRef      string `yaml:"ca_bundle_ref" json:"ca_bundle_ref,omitempty" doc:"A PEM bundle for a provider behind a private CA, beside the system roots: file:/path; never key material."`
+	UseOutboundProxy bool   `yaml:"use_outbound_proxy" json:"use_outbound_proxy,omitempty" doc:"Default false: call the provider through the installation's outbound proxy."`
+}
+
+// CI provider kinds (R-CI-037).
+const (
+	CIProviderGitHub    = "github"
+	CIProviderGitLab    = "gitlab"
+	CIProviderBitbucket = "bitbucket"
+	CIProviderForgejo   = "forgejo"
+)
+
+// EffectiveWebURL is web_url, or the kind's public host when it is empty.
+func (p CIProvider) EffectiveWebURL() string {
+	if p.WebURL != "" {
+		return strings.TrimSuffix(p.WebURL, "/")
+	}
+	switch p.Kind {
+	case CIProviderGitHub:
+		return "https://github.com"
+	case CIProviderGitLab:
+		return "https://gitlab.com"
+	case CIProviderBitbucket:
+		return "https://bitbucket.org"
+	}
+	return ""
+}
+
+// EffectiveAPIURL is api_url, or the kind's API next to the web address when it is empty.
+func (p CIProvider) EffectiveAPIURL() string {
+	if p.APIURL != "" {
+		return strings.TrimSuffix(p.APIURL, "/")
+	}
+	web := p.EffectiveWebURL()
+	switch p.Kind {
+	case CIProviderGitHub:
+		if web == "https://github.com" {
+			return "https://api.github.com"
+		}
+		return web + "/api/v3"
+	case CIProviderGitLab:
+		return web + "/api/v4"
+	case CIProviderBitbucket:
+		return "https://api.bitbucket.org/2.0"
+	case CIProviderForgejo:
+		return web + "/api/v1"
+	}
+	return ""
 }
 
 // CISigningKeys are the discovery and key-set settings of R-CI-003.
@@ -158,6 +220,44 @@ func (c *Config) validateCI(r *Report) {
 		}
 	}
 	ci.validateIssuers(r)
+	ci.validateProviders(r)
+}
+
+// validateProviders checks ci.providers (R-CI-037).
+func (c CI) validateProviders(r *Report) {
+	names := map[string]int{}
+	for i, p := range c.Providers {
+		key := fmt.Sprintf("ci.providers[%d]", i)
+		if !ciNamePattern.MatchString(p.Name) {
+			r.Add(key+".name", "%q must match %s", p.Name, ciNamePattern)
+		} else if j, dup := names[p.Name]; dup {
+			r.Add(key+".name", "%q is also the name of ci.providers[%d]", p.Name, j)
+		}
+		names[p.Name] = i
+		switch p.Kind {
+		case CIProviderGitHub, CIProviderGitLab, CIProviderBitbucket:
+		case CIProviderForgejo:
+			if p.WebURL == "" {
+				r.Add(key+".web_url", "is required for kind forgejo")
+			}
+			if p.ClientID != "" || p.ClientSecretFile != "" {
+				r.Add(key+".client_id", "a forgejo connection has no app: its OAuth grants every right of the user, so users paste a scoped token")
+			}
+		default:
+			r.Add(key+".kind", "%q is not a provider kind; github, gitlab, bitbucket or forgejo", p.Kind)
+		}
+		for field, u := range map[string]string{"web_url": p.WebURL, "api_url": p.APIURL} {
+			if u != "" && !strings.HasPrefix(u, "https://") {
+				r.Add(key+"."+field, "%q must be an https URL", u)
+			}
+		}
+		if (p.ClientID == "") != (p.ClientSecretFile == "") && p.Kind != CIProviderForgejo {
+			r.Add(key+".client_secret_file", "client_id and client_secret_file are set together, or neither (users then paste a token)")
+		}
+		if p.CABundleRef != "" && !strings.HasPrefix(p.CABundleRef, "file:") {
+			r.Add(key+".ca_bundle_ref", "%q must be file:/path of a PEM bundle", p.CABundleRef)
+		}
+	}
 }
 
 func (c CI) validateIssuers(r *Report) {

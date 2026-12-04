@@ -3066,17 +3066,38 @@ Not built (package P3). The instance-wide view the owner asked for ("welche Befu
 ### R-CI-037 · Provider connections
 Priority: **P1** · Covers: quader-only
 
-Not built (package P4). A provider connection is an app registration at one provider instance, so users can connect their account
-for browsing (R-CI-038, [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-047,
-[Q-CI-76](#q-ci-76--browsing-uses-a-read-only-login-per-provider-registered-once-by-an-administrator)):
+A provider connection is an app registration at one provider instance, so users can connect their account for browsing (R-CI-038,
+[identity-and-authentication.md](identity-and-authentication.md) R-AUTH-047,
+[Q-CI-76](#q-ci-76--browsing-uses-a-read-only-login-per-provider-registered-once-by-an-administrator),
+[Q-CI-80](#q-ci-80--provider-connections-are-declared-in-the-values-only)):
 
 - Declared in the values only (`ci.providers`: `name`, `kind` `github`, `gitlab`, `bitbucket` or `forgejo`, `web_url`, `api_url`
-  with a default per kind, `client_id`, `client_secret_file`, `ca_bundle_ref`, `use_outbound_proxy`), applied by `quader migrate`,
-  read-only in the API and the UI. The client secret is a file mounted into `api` pods only, never in PostgreSQL. `forgejo` has no
-  client: its users paste a scoped token.
+  with a default per kind, `client_id`, `client_secret_file`, `ca_bundle_ref` (`file:` only), `use_outbound_proxy`), applied by
+  `quader migrate` into `ci_provider_connections`, read-only in the API and the UI. The client secret is a file mounted into `api`
+  pods only (the chart's `secrets.ciProviders`), read at each use, never in PostgreSQL. A connection without `client_id` (always
+  `forgejo`) takes a token its users paste.
+- A kind is the ID of the CI system's profile at the same provider (R-CI-001): `github`, `gitlab`, `bitbucket` and `forgejo`
+  name the provider and its CI system by one word, and a kind's default web host is one of that profile's hosts.
 - Scopes are fixed per kind (GitHub App user token: Metadata, Contents and Actions read; GitLab `read_api`; Bitbucket the consumer's
-  read scopes). A connection removed from the values deletes its connected accounts in the same transaction.
-- `GET /api/v1/ci/providers` (`ci:read`) lists them with the callback URL to register at the provider.
+  read scopes). A connection removed from the values deletes its connected accounts and their access in the migration's
+  transaction, each with `ci_account.disconnected` by `configuration`.
+- `GET /api/v1/ci/providers` (`ci:read`) lists them with the callback URL to register at the provider
+  (`<server.base_url>/auth/connect/<name>/callback`) and the number of connected accounts; never the secret or its file.
+
+| Kind | Default web and API address | Authorization | Revocation | User endpoint |
+|---|---|---|---|---|
+| `github` | `https://github.com`, `https://api.github.com` (another host: `<web>/api/v3`) | `/login/oauth/authorize`, PKCE S256; token at `/login/oauth/access_token` | `DELETE /applications/{client_id}/token` | `GET /user` (`id`, `login`) |
+| `gitlab` | `https://gitlab.com`, `<web>/api/v4` | `/oauth/authorize`, scope `read_api`, PKCE S256; token at `/oauth/token` | `POST /oauth/revoke` | `GET /user` (`id`, `username`) |
+| `bitbucket` | `https://bitbucket.org`, `https://api.bitbucket.org/2.0` | `/site/oauth2/authorize` (no PKCE documented; client authentication at the token endpoint) | none: the provider's page is linked | `GET /user` (`uuid`, `username`) |
+| `forgejo` | `web_url` required, `<web>/api/v1` | none: a pasted scoped token | none | `GET /user` with `Authorization: token` |
+
+Built (package P4): [config/ci.go](../../internal/config/ci.go) (`CIProvider`, `validateProviders`),
+[account/declared.go](../../internal/ci/account/declared.go) (`ApplyDeclared`, run by `applyDeclaredCIProviders` of
+[migrate_declared.go](../../internal/app/migrate_declared.go)), `ListCiProviders` in
+[ci_accounts_api.go](../../internal/api/v1/ci_accounts_api.go), the chart's `secrets.ciProviders`. Tests:
+`TestR_CI_037_ProviderConnectionSecrets` (chart), `TestR_CI_037_ProviderKindsAreProfileIDs`
+([kinds_test.go](../../internal/ci/account/kinds_test.go)), the removal case of `TestR_AUTH_047_DisconnectPasteAndRemoval` (integration area
+`login`).
 
 **Acceptance criteria**
 
@@ -3095,7 +3116,7 @@ connected account (R-AUTH-047), and the pick becomes the mapping's pins, so nobo
   claim `equals true` for a write where the issuer has one, the environment where picked. A tenant without a repository gives the
   tenant pin alone, the broadest mapping on a public issuer (R-CI-005). The mapping keeps `labels` (claim value → display text,
   never evaluated, at most 16 entries of 256 characters).
-- The browse calls (`GET /api/v1/me/ci-accounts/{id}/browse/…`) accept the session only (403 `session_required` otherwise) and
+- The browse calls (`GET /api/v1/users/me/ci-accounts/{id}/browse/…`) accept the session only (403 `session_required` otherwise) and
   answer 409 `connect_required` with the start URL when this sign-in holds no access; one page per request, never a full
   enumeration; through the outbound client with the connection's CA and proxy.
 
@@ -5373,6 +5394,24 @@ it has an API ([identity-and-authentication.md](identity-and-authentication.md) 
 development agent would revisit (a) for a provider whose administrators refuse app registrations.
 
 **Applied in the spec:** R-CI-037, R-CI-038; R-AUTH-047; [api-and-ui.md](api-and-ui.md) R-UI-280, R-UI-281.
+
+### Q-CI-80 · Provider connections are declared in the values only
+
+Status: **Decided by the development agent** (decision d of the CI plan, package P4); it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `ci.providers` in the values, the client secret a mounted file in `api` pods, read-only in API and UI (chosen) | `quader migrate` applies them; the chart mounts `secrets.ciProviders` | One place for a client secret, as the login providers' (`data-and-secret-flow.md`); "Values Datei rules them all" | A new connection needs a release of the values |
+| (b) Created in the API, the secret sealed in PostgreSQL | An administrator registers in the UI | No values change | A second place a client secret lives, opened by database and ring |
+
+**Choice:** (a). The API has no write path, so no secret can arrive through it. `ci_provider_connections` holds the applied copy for
+the accounts' foreign key; the replicas read the configuration.
+
+**Rationale:** the owner's rule for declared values (2026-11-30) and the precedent of the login providers. The development agent
+would revisit (a) if administrators had to register connections more often than they change the values.
+
+**Applied in the spec:** R-CI-037; [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-047;
+[ha-and-helm.md](ha-and-helm.md) (the chart's mounts).
 
 ### Q-CI-86 · A write where the token names no repository or branch pins the identity
 
