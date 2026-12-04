@@ -73,13 +73,17 @@ const PATHS: Record<LegalPageName, string> = { imprint: '/legal/imprint', privac
         <ng-content />
       </div>
     </div>
-    <quader-drawer [(open)]="open" [heading]="heading()" width="min(40rem, 100vw)">
-      @if (shown(); as name) {
-        <div class="legal-drawer-body">
-          <quader-legal-text [name]="name" />
-        </div>
-      }
-    </quader-drawer>
+    <!-- The drawer and the text's renderer stand in a chunk of their own, out of the first page's code: fetched once the page is idle,
+         rendered from the first click on a link on. -->
+    @defer (when shown() !== null; prefetch on idle) {
+      <quader-drawer [(open)]="open" [heading]="heading()" width="min(40rem, 100vw)">
+        @if (shown(); as name) {
+          <div class="legal-drawer-body">
+            <quader-legal-text [name]="name" />
+          </div>
+        }
+      </quader-drawer>
+    }
   `,
   styles: `
     @use '../../styles/legal-bar';

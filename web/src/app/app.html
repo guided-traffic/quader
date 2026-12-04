@@ -28,8 +28,9 @@
     </div>
 
     <!-- The one search, for every signed-in caller and the anonymous UI (R-UI-095); a button below 36 rem. -->
-    @if (showNav()) {
-      <quader-search-field />
+    @if (showNav() && searchField()) {
+      <!-- <quader-search-field>, from the chunk the shell loads at its start (`searchField`). -->
+      <ng-container *ngComponentOutlet="searchField()" />
     } @else {
       <span></span>
     }

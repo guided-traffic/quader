@@ -3,6 +3,8 @@ import {
   DestroyRef,
   ElementRef,
   Injector,
+  PendingTasks,
+  Type,
   afterNextRender,
   computed,
   effect,
@@ -12,6 +14,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { NgComponentOutlet } from '@angular/common';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { OpenSubmenuOnClick } from './shared/ui/open-submenu-on-click';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
@@ -45,7 +48,7 @@ import { QuaderMark } from './shared/brand/quader-mark';
 import { QuaderAvatar } from './shared/ui/avatar';
 import { AvatarStore } from './core/avatar-store';
 import { ProjectSwitcher } from './features/projects/project-switcher';
-import { SearchField } from './features/search/search-field';
+import type { SearchField } from './features/search/search-field';
 import { UpstreamDownloadsButton } from './shared/upstream-downloads/upstream-downloads-button';
 import { Loading } from './shared/ui/loading';
 import { LegalFooter } from './shared/legal-footer';
@@ -88,7 +91,7 @@ function isBare(route: ActivatedRouteSnapshot | null): boolean {
     ProjectMark,
     QuaderAvatar,
     ProjectSwitcher,
-    SearchField,
+    NgComponentOutlet,
     UpstreamDownloadsButton,
     Banner,
     ErrorNotice,
@@ -120,7 +123,14 @@ export class App {
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
-  private readonly search = viewChild(SearchField);
+  private readonly searchOutlet = viewChild<NgComponentOutlet<SearchField>>(NgComponentOutlet);
+  /**
+   * The search field's component (R-UI-095), loaded in a chunk of its own so that its code is not part of the first page's: the
+   * load starts with the application, beside the session's read and the first screen's code, and the top bar renders only once
+   * the first navigation ended, so the field stands in the first top bar as before. Null until it loaded, and where its code could
+   * not be loaded; the slot stays empty then, as it does while the side bar is not shown.
+   */
+  protected readonly searchField = signal<Type<SearchField> | null>(null);
   private readonly signedOutLine = viewChild(SignedOut);
 
   /**
@@ -217,6 +227,14 @@ export class App {
 
   constructor() {
     inject(FocusOnNavigation).start();
+    inject(PendingTasks).run(async () => {
+      try {
+        const { SearchField } = await import('./features/search/search-field');
+        this.searchField.set(SearchField);
+      } catch {
+        // Without its code the top bar shows no search; every other part of the shell stands.
+      }
+    });
     // Leaving the drawer's width closes it, so it does not reappear open when the window narrows again.
     effect(() => {
       if (this.layout.pinned()) untracked(() => this.drawerOpen.set(false));
@@ -373,7 +391,7 @@ export class App {
    * where the key is text (a text field, a text area, a select or an editable element). The key is not typed into the field.
    */
   protected shortcut(event: KeyboardEvent): void {
-    const search = this.search();
+    const search = this.searchOutlet()?.componentInstance;
     if (!search || event.defaultPrevented || event.altKey) return;
     const chord = (event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'k';
     const slash = event.key === '/' && !event.ctrlKey && !event.metaKey && search.slashOn() && !isTextTarget(event.target);

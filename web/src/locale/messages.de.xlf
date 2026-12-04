@@ -103,7 +103,7 @@
     </unit>
     <unit id="shell.admin">
       <notes>
-        <note category="location">src/app/app.html:42,44</note>
+        <note category="location">src/app/app.html:43,45</note>
       </notes>
       <segment>
         <source>Admin</source>
@@ -112,7 +112,7 @@
     </unit>
     <unit id="shell.documentation">
       <notes>
-        <note category="location">src/app/app.html:49,50</note>
+        <note category="location">src/app/app.html:50,51</note>
         <note category="location">src/app/features/search/search-model.ts:123</note>
       </notes>
       <segment>
@@ -122,7 +122,7 @@
     </unit>
     <unit id="pkg.meta.new-tab">
       <notes>
-        <note category="location">src/app/app.html:51,54</note>
+        <note category="location">src/app/app.html:52,55</note>
         <note category="location">src/app/features/audit/audit-log.ts:594</note>
         <note category="location">src/app/features/search/search-field.ts:136</note>
         <note category="location">src/app/shared/legal-bar.ts:40,42</note>
@@ -135,7 +135,7 @@
     </unit>
     <unit id="shell.signing-out">
       <notes>
-        <note category="location">src/app/app.html:71,73</note>
+        <note category="location">src/app/app.html:72,74</note>
       </notes>
       <segment>
         <source>Signing out.</source>
@@ -144,7 +144,7 @@
     </unit>
     <unit id="shell.user-menu">
       <notes>
-        <note category="location">src/app/app.html:78,79</note>
+        <note category="location">src/app/app.html:79,80</note>
       </notes>
       <segment>
         <source>User menu</source>
@@ -153,7 +153,7 @@
     </unit>
     <unit id="shell.sign-in">
       <notes>
-        <note category="location">src/app/app.html:83,86</note>
+        <note category="location">src/app/app.html:84,87</note>
       </notes>
       <segment>
         <source>Sign in</source>
@@ -162,7 +162,7 @@
     </unit>
     <unit id="shell.menu.settings">
       <notes>
-        <note category="location">src/app/app.html:96,98</note>
+        <note category="location">src/app/app.html:97,99</note>
       </notes>
       <segment>
         <source> Settings </source>
@@ -171,7 +171,7 @@
     </unit>
     <unit id="shell.menu.guides">
       <notes>
-        <note category="location">src/app/app.html:100,102</note>
+        <note category="location">src/app/app.html:101,103</note>
       </notes>
       <segment>
         <source> Guides </source>
@@ -180,7 +180,7 @@
     </unit>
     <unit id="shell.menu.language">
       <notes>
-        <note category="location">src/app/app.html:111,112</note>
+        <note category="location">src/app/app.html:112,113</note>
       </notes>
       <segment>
         <source>Language</source>
@@ -189,7 +189,7 @@
     </unit>
     <unit id="shell.menu.sign-out">
       <notes>
-        <note category="location">src/app/app.html:116,119</note>
+        <note category="location">src/app/app.html:117,120</note>
       </notes>
       <segment>
         <source> Sign out </source>
@@ -198,7 +198,7 @@
     </unit>
     <unit id="shell.close-nav">
       <notes>
-        <note category="location">src/app/app.html:138,141</note>
+        <note category="location">src/app/app.html:139,142</note>
       </notes>
       <segment>
         <source>Close navigation</source>
@@ -207,7 +207,7 @@
     </unit>
     <unit id="shell.nav">
       <notes>
-        <note category="location">src/app/app.html:154,155</note>
+        <note category="location">src/app/app.html:155,156</note>
       </notes>
       <segment>
         <source>Main navigation</source>
@@ -216,7 +216,7 @@
     </unit>
     <unit id="nav.recent">
       <notes>
-        <note category="location">src/app/app.html:229,230</note>
+        <note category="location">src/app/app.html:230,231</note>
       </notes>
       <segment>
         <source>Recently opened</source>
@@ -225,7 +225,7 @@
     </unit>
     <unit id="shell.collapse">
       <notes>
-        <note category="location">src/app/app.html:260,262</note>
+        <note category="location">src/app/app.html:261,263</note>
       </notes>
       <segment>
         <source>Collapse sidebar</source>
@@ -234,7 +234,7 @@
     </unit>
     <unit id="shell.breadcrumbs">
       <notes>
-        <note category="location">src/app/app.html:271,273</note>
+        <note category="location">src/app/app.html:272,274</note>
       </notes>
       <segment>
         <source>Breadcrumb</source>
@@ -243,8 +243,8 @@
     </unit>
     <unit id="shell.loading">
       <notes>
-        <note category="location">src/app/app.html:293,295</note>
-        <note category="location">src/app/app.html:300,301</note>
+        <note category="location">src/app/app.html:294,296</note>
+        <note category="location">src/app/app.html:301,302</note>
       </notes>
       <segment>
         <source>Loading Quader.</source>
@@ -304,7 +304,7 @@
         <note category="location">src/app/app.routes.ts:44</note>
         <note category="location">src/app/features/legal/legal-page.ts:62</note>
         <note category="location">src/app/shared/legal-bar.ts:54,56</note>
-        <note category="location">src/app/shared/legal-bar.ts:161</note>
+        <note category="location">src/app/shared/legal-bar.ts:165</note>
       </notes>
       <segment>
         <source>Imprint</source>
@@ -316,7 +316,7 @@
         <note category="location">src/app/app.routes.ts:52</note>
         <note category="location">src/app/features/legal/legal-page.ts:63</note>
         <note category="location">src/app/shared/legal-bar.ts:66,68</note>
-        <note category="location">src/app/shared/legal-bar.ts:161</note>
+        <note category="location">src/app/shared/legal-bar.ts:165</note>
       </notes>
       <segment>
         <source>Privacy notice</source>
@@ -559,7 +559,7 @@
     </unit>
     <unit id="shell.scheme.to-light">
       <notes>
-        <note category="location">src/app/app.ts:194</note>
+        <note category="location">src/app/app.ts:204</note>
       </notes>
       <segment>
         <source>Switch to light mode temporarily (not saved)</source>
@@ -568,7 +568,7 @@
     </unit>
     <unit id="shell.scheme.to-dark">
       <notes>
-        <note category="location">src/app/app.ts:195</note>
+        <note category="location">src/app/app.ts:205</note>
       </notes>
       <segment>
         <source>Switch to dark mode temporarily (not saved)</source>
