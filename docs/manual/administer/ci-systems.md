@@ -36,6 +36,7 @@ every signed-in caller it reads what is **Internal**.
 | Mappings of the tier `system` | Holders of `ci:write`; holders of `ci:read` read them |
 | Mappings of a project's tier | Its Owners, on issuers available to projects, and holders of `ci:write` |
 | Issuance records, revoking tokens | Holders of `tokens:read`, `tokens:revoke`; Owners read their project's records |
+| Provider connections | [CI provider connections](ci-provider-connections.md) |
 
 The screens are **Admin area › Identity › CI identity** and a project's **CI identity**; the API is in the reference
 ([`ci`](../reference/api.md#ci)). A script needs a token with the administrator scope, or an Owner acts as a Maintainer and is refused.
@@ -158,37 +159,6 @@ snapshot.
 | `rate_limited` | List a runner network behind NAT in `ci.exchange.rate_limit.exempt_cidrs` |
 
 `403 ci_token_restricted` after the exchange: the job called a management operation, which a CI token never may.
-
-## Provider connections
-
-**Who:** the operator in the Helm values; each user connects in **User settings › Connected accounts**
-
-A connected account lets its user pick a pipeline in the mapping editor instead of typing its IDs; Quader holds the access only while
-the user is signed in. **Provider connections** in **CI identity** lists each connection with the callback URL to register,
-`<server.base_url>/auth/connect/<name>/callback`.
-
-| Provider | Register there |
-|---|---|
-| GitHub | A GitHub App with Metadata, Contents and Actions read, and the callback URL |
-| GitLab | An application with the scope `read_api` and the callback URL |
-| Bitbucket | An OAuth consumer with read permissions and the callback URL |
-| Forgejo, Codeberg | Nothing: users paste a token with read access; `web_url` is required |
-
-```yaml
-config:
-  ci:
-    providers:
-      - name: github                 # example
-        kind: github                 # github, gitlab, bitbucket or forgejo
-        client_id: Iv23liExample     # example; empty: users paste a token
-secrets:
-  ciProviders:
-    - name: github                   # example: the entry above
-      existingSecret: quader-ci-github
-      key: client-secret
-```
-
-Every field: [`ci.providers`](../reference/configuration.md#ci). Removing an entry disconnects its accounts.
 
 ## Configuration keys
 

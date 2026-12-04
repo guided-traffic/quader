@@ -220,11 +220,15 @@ export interface DocPages {
     | 'let-every-job-of-an-instance-read'
     | 'limits'
     | 'make-a-ci-system-available-to-projects'
-    | 'provider-connections'
     | 'register-a-ci-system'
     | 'revoke-ci-tokens'
     | 'troubleshoot-refused-exchanges'
     | 'where-no-branch-is-confirmed-as-protected'
+    | 'who-does-what';
+  'administer/ci-provider-connections':
+    | 'declare-the-connection'
+    | 'register-the-app-at-the-provider'
+    | 'what-quader-keeps'
     | 'who-does-what';
   'administer/repositories':
     | 'after-a-restore'

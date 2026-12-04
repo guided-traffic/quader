@@ -567,6 +567,7 @@ describe('App shell', () => {
       '/user-settings/preferences': 'Preferences',
       '/user-settings/sessions': 'Sessions',
       '/user-settings/usage': 'Usage',
+      '/user-settings/connected-accounts': 'Connected accounts',
     };
     for (const target of targets) {
       await router.navigateByUrl(target);

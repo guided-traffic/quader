@@ -1,0 +1,52 @@
+- heading "Provider connections" [level=1]
+- text: Helm configuration
+- paragraph: Apps registered at CI providers, so users can connect their accounts there and pick pipelines in the mapping editor. They are declared in the Helm configuration; register each app's callback URL at its provider.
+- table "Provider connections":
+  - caption: Provider connections
+  - rowgroup:
+    - row "Name Address Users connect with Callback URL Accounts":
+      - columnheader "Name"
+      - columnheader "Address"
+      - columnheader "Users connect with"
+      - columnheader "Callback URL"
+      - columnheader "Accounts"
+  - rowgroup:
+    - row "bitbucket Bitbucket Address https://bitbucket.org Users connect with App Xb8cQk2rT4mN Callback URL https://<origin>/auth/connect/bitbucket/callback Copy the callback URL Accounts 0":
+      - rowheader "bitbucket Bitbucket"
+      - cell "Address https://bitbucket.org"
+      - cell "Users connect with App Xb8cQk2rT4mN":
+        - text: Users connect with App
+        - code: Xb8cQk2rT4mN
+      - cell "Callback URL https://<origin>/auth/connect/bitbucket/callback Copy the callback URL":
+        - text: Callback URL
+        - code: https://<origin>/auth/connect/bitbucket/callback
+        - button "Copy the callback URL"
+      - cell "Accounts 0"
+    - row "codeberg Forgejo Address https://codeberg.org Users connect with Pasted token Callback URL – Accounts 4":
+      - rowheader "codeberg Forgejo"
+      - cell "Address https://codeberg.org"
+      - cell "Users connect with Pasted token"
+      - cell "Callback URL –"
+      - cell "Accounts 4"
+    - row "github GitHub Address https://github.com Users connect with App Iv23liQuaderApp01 Callback URL https://<origin>/auth/connect/github/callback Copy the callback URL Accounts 17":
+      - rowheader "github GitHub"
+      - cell "Address https://github.com"
+      - cell "Users connect with App Iv23liQuaderApp01":
+        - text: Users connect with App
+        - code: Iv23liQuaderApp01
+      - cell "Callback URL https://<origin>/auth/connect/github/callback Copy the callback URL":
+        - text: Callback URL
+        - code: https://<origin>/auth/connect/github/callback
+        - button "Copy the callback URL"
+      - cell "Accounts 17"
+    - row "gitlab-corp GitLab Address https://gitlab.example.com Users connect with App <digest> Callback URL https://<origin>/auth/connect/gitlab-corp/callback Copy the callback URL Accounts 9":
+      - rowheader "gitlab-corp GitLab"
+      - cell "Address https://gitlab.example.com"
+      - cell "Users connect with App <digest>":
+        - text: Users connect with App
+        - code: <digest>
+      - cell "Callback URL https://<origin>/auth/connect/gitlab-corp/callback Copy the callback URL":
+        - text: Callback URL
+        - code: https://<origin>/auth/connect/gitlab-corp/callback
+        - button "Copy the callback URL"
+      - cell "Accounts 9"

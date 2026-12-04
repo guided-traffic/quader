@@ -120,6 +120,16 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'ci-issuer-new', screen: 'admin-ci-new-systems', kind: 'admin', state: 'github', region: 'main quader-ci-issuer-form', height: 520 },
   { id: 'ci-issuer-recipe', screen: 'admin-ci-new-systems', kind: 'admin', state: 'generic', region: 'main quader-ci-issuer-form', height: 520 },
   { id: 'ci-mapping-unconfirmed', screen: 'admin-ci-issuer-unconfirmed', kind: 'admin', state: '', region: 'main quader-ci-mapping-list', height: 420 },
+  // The provider connections (docs/manual/administer/ci-provider-connections.md); the callback URLs carry the instance's origin.
+  {
+    id: 'ci-provider-connections',
+    screen: 'ci-providers',
+    kind: 'admin',
+    state: 'listed',
+    region: 'main quader-ci-provider-list',
+    height: 420,
+    masks: [[/https:\/\/localhost:\d+/g, 'https://<origin>']],
+  },
   // Administer: repositories and content (docs/manual/administer/): the screen each page works on.
   { id: 'virtual-members', screen: 'repository-settings-npm-virtual', kind: 'power', state: '', region: 'main quader-virtual-members' },
   { id: 'remote-upstream-test', screen: 'upstream-oci', kind: 'power', state: 'test-accepted', region: 'main quader-upstream-settings' },

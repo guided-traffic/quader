@@ -142,5 +142,5 @@ export async function* providerConnections(page: Page): AsyncGenerator<string> {
   );
   await page.reload();
   await expect(page.locator('main quader-data-table tbody tr').first()).toBeVisible();
-  yield '';
+  yield 'listed';
 }
