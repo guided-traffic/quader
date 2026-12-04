@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -40,6 +41,9 @@ func readMappings(ctx context.Context, qs *q.Queries, rows []q.CiMappingListRow)
 	}
 	if len(out) == 0 {
 		return out, nil
+	}
+	if err := markSuspended(ctx, qs, out); err != nil {
+		return nil, err
 	}
 	binds, err := qs.CiMappingPolicyBindings(ctx, ids)
 	if err != nil {
@@ -100,6 +104,28 @@ func fillUnconfirmed(ctx context.Context, qs *q.Queries, ms []Mapping) error {
 			}
 		}
 		ms[i].Unconfirmed = claims.Unconfirmed(facts, claims.SaveInput{Match: ms[i].Match, Grants: ms[i].Grants, PolicyActions: actions})
+	}
+	return nil
+}
+
+// markSuspended sets Suspended on the project-tier mappings whose issuer is not available to projects (R-CI-035), with one
+// query, and only when the rows hold a project's mapping.
+func markSuspended(ctx context.Context, qs *q.Queries, ms []Mapping) error {
+	var issuers []string
+	for _, m := range ms {
+		if m.Project != "" {
+			issuers = append(issuers, m.IssuerID)
+		}
+	}
+	if len(issuers) == 0 {
+		return nil
+	}
+	off, err := qs.CiIssuersNotAvailable(ctx, issuers)
+	if err != nil {
+		return err
+	}
+	for i := range ms {
+		ms[i].Suspended = ms[i].Project != "" && slices.Contains(off, ms[i].IssuerID)
 	}
 	return nil
 }

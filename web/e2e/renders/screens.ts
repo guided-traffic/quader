@@ -149,6 +149,7 @@ import {
   issuerPublicHelp,
   issuerSystems,
   issuerStates,
+  projectCiChoices,
   legalAlone,
   legalBar,
   legalDrawers,
@@ -4462,7 +4463,8 @@ export const screens: readonly Screen[] = [
   // A repository's service account and the section of the repository's settings that lists them (R-UI-181).
   { id: 'repository-service-account', path: `${P}/repositories/npm-internal/service-accounts/${repositoryServiceAccount}`, kinds: owners, walk: technicalTokens },
   { id: 'repository-settings-service-accounts', path: `${P}/repositories/npm-internal/settings`, kinds: owners, walk: repositoryAccounts },
-  { id: 'project-ci', path: `${P}/ci`, kinds: owners },
+  // The issuers available to projects (R-CI-035): none as seeded, one, three, and the project's mapping suspended (renders/states.ts).
+  { id: 'project-ci', path: `${P}/ci`, kinds: owners, walk: projectCiChoices },
   // A project's mapping editor without an issuer in the address: the issuer select and the policy picker (Q-UI-334).
   { id: 'project-ci-mapping-new', path: `${P}/ci/mappings/new`, kinds: owners },
   { id: 'project-settings', path: `${P}/settings`, kinds: owners, walk: visibilityOpen },

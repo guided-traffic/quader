@@ -3631,7 +3631,7 @@ export interface paths {
         };
         /**
          * List the CI issuers an Owner of a project can choose from
-         * @description Read-only: name, kind, issuer URL and `publicIssuer` of every issuer (Q-CI-26). Issuers are written by system administrators and the Helm values only. An Owner of this project may call it; a project the caller cannot see answers `404`.
+         * @description Read-only: name, kind, issuer URL and `publicIssuer` of every enabled issuer that an administrator made available to projects (Q-CI-26, R-CI-035). Issuers are written by system administrators and the Helm values only. An Owner of this project may call it; a project the caller cannot see answers `404`.
          */
         get: operations["listProjectCiIssuers"];
         put?: never;
@@ -3660,7 +3660,7 @@ export interface paths {
         put?: never;
         /**
          * Create a CI mapping of a project
-         * @description The body names the `issuer`. The mapping takes the tier `project:<key>`; its name is unique within the project and stored and referenced as `<key>/<name>` (principal `ci:<issuer>/<key>/<name>`, Q-AUTHZ-209); it grants through policies of the project and inline grants over the project's repositories (`@any` means every repository of the project; repositories are named by their bare keys), never `groups` (`422 groups_not_allowed_in_project`) and never `manage`. Every save-time rule of R-CI-010 and R-CI-011 applies. Notifies `ci_mappings` and records `ci.mapping.created` with the project.
+         * @description The body names the `issuer`. The mapping takes the tier `project:<key>`; its name is unique within the project and stored and referenced as `<key>/<name>` (principal `ci:<issuer>/<key>/<name>`, Q-AUTHZ-209); it grants through policies of the project and inline grants over the project's repositories (`@any` means every repository of the project; repositories are named by their bare keys), never `groups` (`422 groups_not_allowed_in_project`) and never `manage`. The issuer must be available to projects (`422 issuer_not_available`, R-CI-035). Every save-time rule of R-CI-010 and R-CI-011 applies. Notifies `ci_mappings` and records `ci.mapping.created` with the project.
          */
         post: operations["createProjectCiMapping"];
         delete?: never;
@@ -3690,7 +3690,7 @@ export interface paths {
         get: operations["getProjectCiMapping"];
         /**
          * Replace a CI mapping of a project
-         * @description As `replaceCiMapping`, within the bounds of a project mapping. `If-Match` is required.
+         * @description As `replaceCiMapping`, within the bounds of a project mapping, on an issuer available to projects (`422 issuer_not_available`, R-CI-035; a delete is never refused for it). `If-Match` is required.
          */
         put: operations["replaceProjectCiMapping"];
         post?: never;
@@ -3720,7 +3720,7 @@ export interface paths {
         put?: never;
         /**
          * Dry-run the project's mappings against a claim set
-         * @description As `evaluateCiMappings`, over the project's tier only: the trace shows nothing of the system tier or of another project (Q-CI-26).
+         * @description As `evaluateCiMappings`, over the project's tier only: the trace shows nothing of the system tier or of another project (Q-CI-26). An issuer that is not available to projects answers `422 issuer_not_available` (R-CI-035).
          */
         post: operations["evaluateProjectCiMappings"];
         delete?: never;
@@ -11834,6 +11834,11 @@ export interface components {
             caBundleRef?: string | null;
             /** @default false */
             useOutboundProxy: boolean;
+            /**
+             * @description `true`: offered to the Owners of every project, whose mappings on it then contribute. `false`: a project-tier write answers `422 issuer_not_available`; switching it off suspends the issuer's project mappings and ends the tokens they gave (R-CI-035).
+             * @default false
+             */
+            availableToProjects: boolean;
             /** @description Only for `generic`: the recipe of R-CI-034 (`forgejo`, `jenkins`, `circleci`, `buildkite`, `entra`, `kubernetes`) whose values fill what the body leaves out. */
             recipe?: string;
             /** @description Only for `generic`: the claim path that is true when the CI system confirms the ref is protected (R-CI-011); absent or null takes the recipe's, `[]` names none (R-CI-032). */
@@ -11916,6 +11921,11 @@ export interface components {
             caBundleRef: string | null;
             /** @default false */
             useOutboundProxy: boolean;
+            /**
+             * @description `true`: offered to the Owners of every project, whose mappings on it then contribute. `false`: a project-tier write answers `422 issuer_not_available`; switching it off suspends the issuer's project mappings and ends the tokens they gave (R-CI-035).
+             * @default false
+             */
+            availableToProjects: boolean;
             /** @description The recipe a `generic` issuer was made from (R-CI-034), null for a named kind and a generic issuer without one. */
             recipe: string | null;
             /** @description The claim path of the confirmed protection, null where the CI system asserts none (R-CI-032); fixed by the profile for a named kind and null there (the profile names it). */
@@ -12055,6 +12065,7 @@ export interface components {
             /** Format: date-time */
             readonly updatedAt?: string;
             readonly warnings?: components["schemas"]["CiWarning"][];
+            readonly suspended?: boolean;
         };
         /** @description An identity mapping with its resolved defaults (R-CI-009). `warnings` is present on the answer of a save only. */
         CiMapping: {
@@ -12085,6 +12096,8 @@ export interface components {
             /** @description The project key of a project mapping. */
             project?: string;
             issuer: string;
+            /** @description Derived, present and `true` only on a project mapping whose issuer is not available to projects: it is kept and contributes nothing until the issuer is available again (R-CI-035). */
+            suspended?: boolean;
             /** Format: int64 */
             version: number;
             createdBy: string;

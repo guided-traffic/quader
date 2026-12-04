@@ -672,6 +672,30 @@ flowchart LR
 | `TestDoubleAnIssuerWithAPathMintsAnotherSystemsClaims` ([stub_test.go](../../test/oidcstub/stub_test.go)) | the double's own, 0.1 s |
 | `TestR_CI_025_*`, `TestR_CI_033_*`, `TestR_CI_034_*`, `TestR_CI_002_TheConnectionTestOfAnUnsavedIssuer` ([providers_test.go](../../test/integration/ci/providers_test.go)) | integration, about 13 s together with their setup; bytes of claims |
 
+## Issuers available to projects (package P2)
+
+[R-CI-035](../spec/ci-federation.md#r-ci-035--issuers-available-to-projects), [Q-CI-79](../spec/ci-federation.md#q-ci-79--a-withdrawn-issuer-suspends-the-projects-mappings-and-ends-their-tokens).
+Migration `00199` adds `ci_issuers.available_to_projects` (default `false`); `config.CIIssuer.AvailableToProjects` declares it.
+
+| What | Where |
+|---|---|
+| the Owner's list: enabled and available | `choicesOf` of [issuers_read.go](../../internal/ci/issuers_read.go) |
+| 422 `issuer_not_available` on a project's create, replace and dry run | `availableTo` of [mappings_write.go](../../internal/ci/mappings_write.go), called under the issuer's lock; `evaluate` of [mappings_evaluate.go](../../internal/ci/mappings_evaluate.go) |
+| `Mapping.Suspended`, derived | `markSuspended` of [mappings_read.go](../../internal/ci/mappings_read.go) (one query, `CiIssuersNotAvailable`); `Select` skips it like a disabled mapping |
+| the withdrawal's revocation | `availabilityChanged` of [issuers_availability.go](../../internal/ci/issuers_availability.go), from `writeUpdate` after the row's update, so `CiMappingsLive` already leaves the suspended mappings out; `RevokeMappingTx` with the cause `availability`; the area `authz` either way |
+| the grant index | `CiMappingsActive` and `CiMappingsLive` join the issuer: `m.project_id IS NULL OR i.available_to_projects` |
+| the replay | `issuerNarrower` (true to false narrows), `mergeIssuer`, `validIssuer` of [journal_replay.go](../../internal/ci/journal_replay.go) |
+
+The exchange needs no rule of its own: the switch moves the issuer's `version`, which the exchange compares under its `FOR SHARE`
+(R-CI-007), so a selection made on a copy from before the switch is made again from the rows.
+
+| Test | Tier | Time, data |
+|---|---|---|
+| `TestR_CI_035_ASuspendedProjectMappingContributesNothing` ([select_test.go](../../internal/ci/select_test.go)), the R-CI-035 case of `TestR_CI_020_TheIssuerComparator` | unit | milliseconds, none |
+| `TestR_CI_035_AnOwnerReferencesOnlyIssuersAvailableToProjects`, `TestR_CI_035_WithdrawingAnIssuerSuspendsItsProjectMappingsUntilItIsAvailableAgain` ([availability_test.go](../../test/integration/ci/availability_test.go)) | integration, two web replicas | about 3.5 s each; JSON bodies of bytes, three ID tokens |
+| the R-CI-035 case of `TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase` ([journal_ci_replay_test.go](../../test/integration/backup/journal_ci_replay_test.go)) | integration, in process | milliseconds inside the test's 3 s |
+| the issuer list's column, the setting, the suspended mark, the project's empty state and the project row's routes ([ci-issuer-screens.spec.ts](../../web/src/app/features/ci/ci-issuer-screens.spec.ts), [ci-editor-screens.spec.ts](../../web/src/app/features/ci/ci-editor-screens.spec.ts)) | web unit | milliseconds |
+
 ## W7: the end-to-end tests on kind
 
 The reference pipeline of R-CI-028 with the real npm and .NET clients against the issuer double, in the scatter profile; the page is

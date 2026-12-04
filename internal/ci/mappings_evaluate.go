@@ -28,7 +28,7 @@ func (s *MappingService) Evaluate(ctx context.Context, issuer string, req Evalua
 }
 
 // EvaluateIn is the dry run over the project's tier only, so the trace shows nothing of another tier
-// (Q-CI-26).
+// (Q-CI-26), on an issuer available to projects (R-CI-035).
 func (s *MappingService) EvaluateIn(ctx context.Context, project, issuer string, req EvaluateRequest) (EvaluateResult, error) {
 	found := false
 	err := s.o.DB.Read(ctx, func(db q.DBTX) error {
@@ -60,6 +60,11 @@ func (s *MappingService) evaluate(ctx context.Context, issuerName, project strin
 	})
 	if err != nil {
 		return EvaluateResult{}, err
+	}
+	if project != "" {
+		if err := availableTo(is, projectTier(project)); err != nil {
+			return EvaluateResult{}, err
+		}
 	}
 	res := EvaluateResult{Trace: []TraceEntry{}, Selected: []string{}, Warnings: []claims.Warning{}}
 	if failure, detail := checkDryRunTimes(req, is); failure != "" {

@@ -9963,7 +9963,7 @@ paths:
       tags: [ci]
       summary: List the CI issuers an Owner of a project can choose from
       description: |
-        Read-only: name, kind, issuer URL and `publicIssuer` of every issuer (Q-CI-26). Issuers are written by system administrators and the Helm values only. An Owner of this project may call it; a project the caller cannot see answers `404`.
+        Read-only: name, kind, issuer URL and `publicIssuer` of every enabled issuer that an administrator made available to projects (Q-CI-26, R-CI-035). Issuers are written by system administrators and the Helm values only. An Owner of this project may call it; a project the caller cannot see answers `404`.
       x-quader-permission:
         permission: ci:read
         project: path.projectKey
@@ -10032,7 +10032,7 @@ paths:
       tags: [ci]
       summary: Create a CI mapping of a project
       description: |
-        The body names the `issuer`. The mapping takes the tier `project:<key>`; its name is unique within the project and stored and referenced as `<key>/<name>` (principal `ci:<issuer>/<key>/<name>`, Q-AUTHZ-209); it grants through policies of the project and inline grants over the project's repositories (`@any` means every repository of the project; repositories are named by their bare keys), never `groups` (`422 groups_not_allowed_in_project`) and never `manage`. Every save-time rule of R-CI-010 and R-CI-011 applies. Notifies `ci_mappings` and records `ci.mapping.created` with the project.
+        The body names the `issuer`. The mapping takes the tier `project:<key>`; its name is unique within the project and stored and referenced as `<key>/<name>` (principal `ci:<issuer>/<key>/<name>`, Q-AUTHZ-209); it grants through policies of the project and inline grants over the project's repositories (`@any` means every repository of the project; repositories are named by their bare keys), never `groups` (`422 groups_not_allowed_in_project`) and never `manage`. The issuer must be available to projects (`422 issuer_not_available`, R-CI-035). Every save-time rule of R-CI-010 and R-CI-011 applies. Notifies `ci_mappings` and records `ci.mapping.created` with the project.
       x-quader-recent-auth: true
       x-quader-permission:
         permission: ci:write
@@ -10140,7 +10140,7 @@ paths:
       tags: [ci]
       summary: Replace a CI mapping of a project
       description: |
-        As `replaceCiMapping`, within the bounds of a project mapping. `If-Match` is required.
+        As `replaceCiMapping`, within the bounds of a project mapping, on an issuer available to projects (`422 issuer_not_available`, R-CI-035; a delete is never refused for it). `If-Match` is required.
       x-quader-recent-auth: true
       x-quader-permission:
         permission: ci:write
@@ -10247,7 +10247,7 @@ paths:
       tags: [ci]
       summary: Dry-run the project's mappings against a claim set
       description: |
-        As `evaluateCiMappings`, over the project's tier only: the trace shows nothing of the system tier or of another project (Q-CI-26).
+        As `evaluateCiMappings`, over the project's tier only: the trace shows nothing of the system tier or of another project (Q-CI-26). An issuer that is not available to projects answers `422 issuer_not_available` (R-CI-035).
       x-quader-permission:
         permission: ci:read
         project: path.projectKey
@@ -28039,6 +28039,7 @@ components:
         maxTtlSeconds: {type: [integer, "null"], format: int64, minimum: 1, description: "Between `ci.token.min_ttl` (30 s by default) and `ci.token.max_ttl`; below the floor answers `422 invalid_max_ttl` (R-CI-016, Q-CI-47)."}
         caBundleRef: {type: [string, "null"], description: "A reference to a PEM bundle (file or environment variable), never key material.", maxLength: 1024}
         useOutboundProxy: {type: boolean, default: false}
+        availableToProjects: {type: boolean, default: false, description: "`true`: offered to the Owners of every project, whose mappings on it then contribute. `false`: a project-tier write answers `422 issuer_not_available`; switching it off suspends the issuer's project mappings and ends the tokens they gave (R-CI-035)."}
         recipe: {type: string, maxLength: 32, description: "Only for `generic`: the recipe of R-CI-034 (`forgejo`, `jenkins`, `circleci`, `buildkite`, `entra`, `kubernetes`) whose values fill what the body leaves out."}
         protectionClaim: {type: [array, "null"], maxItems: 16, items: {type: string, maxLength: 256}, description: "Only for `generic`: the claim path that is true when the CI system confirms the ref is protected (R-CI-011); absent or null takes the recipe's, `[]` names none (R-CI-032)."}
         repositoryClaim: {type: [array, "null"], maxItems: 16, items: {type: string, maxLength: 256}, description: "Only for `generic`: the claim path of the repository's immutable ID (R-CI-031)."}
@@ -28067,7 +28068,7 @@ components:
       type: object
       description: A CI issuer with all defaults filled in (R-CI-001). `version` is the ETag source.
       additionalProperties: false
-      required: [name, kind, issuer, description, enabled, discoveryUrl, jwksUri, allowedAudiences, exclusiveAudience, allowedAlgorithms, allowedTyp, allowMissingTyp, clockSkewSeconds, requiredClaims, publicIssuer, pinClaims, singleUseSubjectTokens, maxTtlSeconds, caBundleRef, useOutboundProxy, recipe, protectionClaim, repositoryClaim, refClaim, environmentClaim, toleratedAudiences, unconfirmedProtection, source, removedFromConfiguration, version, createdAt, updatedAt]
+      required: [name, kind, issuer, description, enabled, discoveryUrl, jwksUri, allowedAudiences, exclusiveAudience, allowedAlgorithms, allowedTyp, allowMissingTyp, clockSkewSeconds, requiredClaims, publicIssuer, pinClaims, singleUseSubjectTokens, maxTtlSeconds, caBundleRef, useOutboundProxy, availableToProjects, recipe, protectionClaim, repositoryClaim, refClaim, environmentClaim, toleratedAudiences, unconfirmedProtection, source, removedFromConfiguration, version, createdAt, updatedAt]
       properties:
         name: {type: string, pattern: "^[a-z0-9][a-z0-9._-]{1,63}$"}
         kind: {type: string, enum: [gitlab, github, bitbucket, generic]}
@@ -28089,6 +28090,7 @@ components:
         maxTtlSeconds: {type: [integer, "null"], format: int64, minimum: 1, description: "Between `ci.token.min_ttl` (30 s by default) and `ci.token.max_ttl`; below the floor answers `422 invalid_max_ttl` (R-CI-016, Q-CI-47)."}
         caBundleRef: {type: [string, "null"], description: "A reference to a PEM bundle (file or environment variable), never key material."}
         useOutboundProxy: {type: boolean, default: false}
+        availableToProjects: {type: boolean, default: false, description: "`true`: offered to the Owners of every project, whose mappings on it then contribute. `false`: a project-tier write answers `422 issuer_not_available`; switching it off suspends the issuer's project mappings and ends the tokens they gave (R-CI-035)."}
         recipe: {type: [string, "null"], description: "The recipe a `generic` issuer was made from (R-CI-034), null for a named kind and a generic issuer without one."}
         protectionClaim: {type: [array, "null"], items: {type: string}, description: "The claim path of the confirmed protection, null where the CI system asserts none (R-CI-032); fixed by the profile for a named kind and null there (the profile names it)."}
         repositoryClaim: {type: [array, "null"], items: {type: string}, description: "A `generic` issuer's claim path of the repository ID; null for a named kind."}
@@ -28221,6 +28223,7 @@ components:
         createdAt: {type: string, format: date-time, readOnly: true}
         updatedAt: {type: string, format: date-time, readOnly: true}
         warnings: {type: array, readOnly: true, items: {$ref: "#/components/schemas/CiWarning"}}
+        suspended: {type: boolean, readOnly: true}
     CiMapping:
       type: object
       description: An identity mapping with its resolved defaults (R-CI-009). `warnings` is present on the answer of a save only.
@@ -28243,6 +28246,7 @@ components:
         tier: {type: string, description: "`system` or `project:<key>`; `delegation:<id>` from P1."}
         project: {type: string, description: The project key of a project mapping.}
         issuer: {type: string}
+        suspended: {type: boolean, description: "Derived, present and `true` only on a project mapping whose issuer is not available to projects: it is kept and contributes nothing until the issuer is available again (R-CI-035)."}
         version: {type: integer, format: int64}
         createdBy: {type: string}
         createdAt: {type: string, format: date-time}

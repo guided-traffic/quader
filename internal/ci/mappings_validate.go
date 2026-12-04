@@ -24,7 +24,7 @@ func namedMappingCodes() []string {
 		errs.CodeActionNotAllowed, errs.CodeEmptyGrant, errs.CodeTemplateInvalid, errs.CodeTemplateUnanchored,
 		errs.CodeConditionInvalid, errs.CodeUnconfirmedWriteUnpinned,
 		errs.CodeGroupsNotAllowedInProject, errs.CodePolicyOutsideProject, errs.CodeRepositoryOutsideProject,
-		errs.CodeUnknownPolicy, errs.CodeUnknownGroup, errs.CodeMappingLimitReached,
+		errs.CodeUnknownPolicy, errs.CodeUnknownGroup, errs.CodeMappingLimitReached, errs.CodeIssuerNotAvailable,
 	}
 }
 

@@ -47,14 +47,19 @@ SELECT count(*) FROM ci_mappings WHERE issuer_id = sqlc.arg(issuer_id)::text::uu
 SELECT count(*) FROM ci_mappings WHERE issuer_id = sqlc.arg(issuer_id)::text::uuid AND tier = sqlc.arg(tier)::text;
 
 -- name: CiMappingsActive :many
--- The mappings whose contributions a CI token still carries at use time (Q-CI-47): enabled, with an active principal, and
--- the grant version a contribution must carry to count (R-CI-017). Read by the build of the grant index in its snapshot
--- (internal/authz); a contribution of a mapping that is not listed, or listed at another grant version, is dropped by the
--- evaluator once the index is at least as fresh as the token's exchange.
+-- The mappings whose contributions a CI token still carries at use time (Q-CI-47): enabled, with an active principal, not
+-- a project's mapping on an issuer that is not available to projects (R-CI-035), and the grant version a contribution must
+-- carry to count (R-CI-017). Read by the build of the grant index in its snapshot (internal/authz); a contribution of a
+-- mapping that is not listed, or listed at another grant version, is dropped by the evaluator once the index is at least as
+-- fresh as the token's exchange.
 SELECT m.id::text AS id, m.grant_version
-  FROM ci_mappings m JOIN principal p ON p.id = m.principal_id
- WHERE m.enabled AND p.status = 'active'
+  FROM ci_mappings m JOIN principal p ON p.id = m.principal_id JOIN ci_issuers i ON i.id = m.issuer_id
+ WHERE m.enabled AND p.status = 'active' AND (m.project_id IS NULL OR i.available_to_projects)
  ORDER BY m.id;
+
+-- name: CiIssuersNotAvailable :many
+-- The issuers among the given IDs that are not available to projects (R-CI-035): their project-tier mappings are suspended.
+SELECT id::text AS id FROM ci_issuers WHERE id = ANY(sqlc.arg(ids)::text[]::uuid[]) AND NOT available_to_projects;
 
 -- name: CiMappingEndGrants :exec
 -- Ends what the tokens already issued through a mapping hold of it (R-CI-013, R-CI-017): every edit of the mapping that is not a

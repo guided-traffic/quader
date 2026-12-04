@@ -154,6 +154,7 @@ func buildIssuer(in IssuerInput, lim issuerLimits) (Issuer, []errs.FieldError) {
 		is.CABundleRef = &ref
 	}
 	is.UseOutboundProxy = pick(in.UseOutboundProxy, false)
+	is.AvailableToProjects = pick(in.AvailableToProjects, false)
 	is.Enabled = pick(in.Enabled, true)
 	return is, fe
 }

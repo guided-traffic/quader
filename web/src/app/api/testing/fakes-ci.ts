@@ -65,6 +65,7 @@ export function sampleIssuer(over: Partial<CiIssuer> = {}): CiIssuer {
     maxTtlSeconds: null,
     caBundleRef: null,
     useOutboundProxy: false,
+    availableToProjects: true,
     recipe: null,
     protectionClaim: null,
     repositoryClaim: null,
@@ -499,18 +500,21 @@ export class FakeCiApi extends CiApi {
   override async projectIssuers(project: string): Promise<readonly CiIssuerChoice[]> {
     this.gate();
     if (!this.projectRepositories[project]) throw problem(404, 'not_found');
-    return this.issuers.map((i) => ({
-      name: i.name,
-      kind: i.kind,
-      issuer: i.issuer,
-      publicIssuer: i.publicIssuer,
-      recipe: i.recipe ?? null,
-      pinClaims: i.pinClaims,
-      protectionClaim: i.protectionClaim ?? null,
-      repositoryClaim: i.repositoryClaim ?? null,
-      refClaim: i.refClaim ?? null,
-      environmentClaim: i.environmentClaim ?? null,
-    }));
+    // As the server's Choices (R-CI-035): the enabled issuers available to projects.
+    return this.issuers
+      .filter((i) => i.enabled && i.availableToProjects)
+      .map((i) => ({
+        name: i.name,
+        kind: i.kind,
+        issuer: i.issuer,
+        publicIssuer: i.publicIssuer,
+        recipe: i.recipe ?? null,
+        pinClaims: i.pinClaims,
+        protectionClaim: i.protectionClaim ?? null,
+        repositoryClaim: i.repositoryClaim ?? null,
+        refClaim: i.refClaim ?? null,
+        environmentClaim: i.environmentClaim ?? null,
+      }));
   }
 
   private tierOf(project: string | null): string {
@@ -520,9 +524,11 @@ export class FakeCiApi extends CiApi {
   override async listMappings(issuer: string, project: string | null): Promise<readonly CiMapping[]> {
     this.gate();
     if (!project) this.issuer(issuer);
+    // An issuer's list holds every tier of the issuer, the system tier first (R-CI-019); a project's holds its own tier.
+    const rank = (m: CiMapping): string => (m.tier === 'system' ? '' : m.tier);
     return this.mappings
-      .filter((m) => m.tier === this.tierOf(project) && (project ? !issuer || m.issuer === issuer : m.issuer === issuer))
-      .sort((a, b) => a.priority - b.priority);
+      .filter((m) => (project ? m.tier === this.tierOf(project) && (!issuer || m.issuer === issuer) : m.issuer === issuer))
+      .sort((a, b) => rank(a).localeCompare(rank(b)) || a.priority - b.priority);
   }
 
   override async getMapping(issuer: string, name: string, project: string | null): Promise<Versioned<CiMapping>> {

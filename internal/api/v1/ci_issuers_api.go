@@ -40,7 +40,7 @@ func issuerBody(is ci.Issuer) gen.CiIssuer {
 		AllowedTyp: orEmpty(is.AllowedTyp), AllowMissingTyp: is.AllowMissingTyp, ClockSkewSeconds: is.ClockSkewSeconds,
 		RequiredClaims: orEmpty(is.RequiredClaims), PublicIssuer: is.PublicIssuer, PinClaims: orEmpty(is.PinClaims),
 		SingleUseSubjectTokens: is.SingleUseSubjectTokens, MaxTtlSeconds: is.MaxTTLSeconds, CaBundleRef: is.CABundleRef,
-		UseOutboundProxy: is.UseOutboundProxy, Source: gen.CiIssuerSource(is.Source),
+		UseOutboundProxy: is.UseOutboundProxy, AvailableToProjects: is.AvailableToProjects, Source: gen.CiIssuerSource(is.Source),
 		ProtectionClaim: refOut(is.ProtectionClaim), RepositoryClaim: refOut(is.RepositoryClaim), RefClaim: refOut(is.RefClaim),
 		EnvironmentClaim: refOut(is.EnvironmentClaim), ToleratedAudiences: orEmpty(is.ToleratedAudiences),
 		RemovedFromConfiguration: is.RemovedFromConfiguration, Version: is.Version,
@@ -127,6 +127,7 @@ type issuerFields struct {
 	AllowedAudiences, AllowedTyp, RequiredClaims, PinClaims            *[]string
 	AllowedAlgorithms                                                  []string
 	ExclusiveAudience, AllowMissingTyp, PublicIssuer, SingleUse, Proxy *bool
+	AvailableToProjects                                                *bool
 	ClockSkewSeconds                                                   *int
 	MaxTTLSeconds                                                      *int64
 	Recipe                                                             *string
@@ -144,7 +145,7 @@ func (f issuerFields) input() ci.IssuerInput {
 		AllowedAlgorithms: f.AllowedAlgorithms,
 		RequiredClaims:    deref(f.RequiredClaims), PinClaims: deref(f.PinClaims),
 		ExclusiveAudience: f.ExclusiveAudience, AllowMissingTyp: f.AllowMissingTyp, PublicIssuer: f.PublicIssuer,
-		SingleUseSubjectTokens: f.SingleUse, UseOutboundProxy: f.Proxy, ClockSkewSeconds: f.ClockSkewSeconds,
+		SingleUseSubjectTokens: f.SingleUse, UseOutboundProxy: f.Proxy, AvailableToProjects: f.AvailableToProjects, ClockSkewSeconds: f.ClockSkewSeconds,
 		MaxTTLSeconds: f.MaxTTLSeconds, Recipe: derefStr(f.Recipe), ProtectionClaim: refIn(f.ProtectionClaim),
 		RepositoryClaim: refIn(f.RepositoryClaim), RefClaim: refIn(f.RefClaim), EnvironmentClaim: refIn(f.EnvironmentClaim),
 		ToleratedAudiences: deref(f.ToleratedAudiences),
@@ -190,6 +191,7 @@ func createFields(b gen.CiIssuerCreate) issuerFields {
 		SingleUse: b.SingleUseSubjectTokens, Proxy: b.UseOutboundProxy, ClockSkewSeconds: b.ClockSkewSeconds, MaxTTLSeconds: b.MaxTtlSeconds,
 		Recipe: b.Recipe, ProtectionClaim: b.ProtectionClaim, RepositoryClaim: b.RepositoryClaim, RefClaim: b.RefClaim,
 		EnvironmentClaim: b.EnvironmentClaim, ToleratedAudiences: b.ToleratedAudiences,
+		AvailableToProjects: b.AvailableToProjects,
 	}
 	return f
 }
@@ -204,6 +206,7 @@ func inputFields(b gen.CiIssuerInput) issuerFields {
 		SingleUse: b.SingleUseSubjectTokens, Proxy: b.UseOutboundProxy, ClockSkewSeconds: b.ClockSkewSeconds, MaxTTLSeconds: b.MaxTtlSeconds,
 		Recipe: b.Recipe, ProtectionClaim: b.ProtectionClaim, RepositoryClaim: b.RepositoryClaim, RefClaim: b.RefClaim,
 		EnvironmentClaim: b.EnvironmentClaim, ToleratedAudiences: b.ToleratedAudiences,
+		AvailableToProjects: b.AvailableToProjects,
 	}
 	return f
 }

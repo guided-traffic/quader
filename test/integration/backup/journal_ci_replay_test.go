@@ -65,11 +65,13 @@ func node(t *testing.T, s string) claims.Node {
 	return n
 }
 
+// issuer creates an issuer available to projects (R-CI-035), so a project's tier can be written on it.
 func (c ciServices) issuer(t *testing.T, name string) ci.Issuer {
 	t.Helper()
+	yes := true
 	is, err := c.issuers.Create(context.Background(), ciAdmin, ci.IssuerInput{
 		Name: name, Kind: ci.KindGitLab, Issuer: "https://" + name + ".example.com",
-		AllowedAudiences: []string{"https://quader.example.com", "npm:quader.example.com"},
+		AllowedAudiences: []string{"https://quader.example.com", "npm:quader.example.com"}, AvailableToProjects: &yes,
 	}, false)
 	if err != nil {
 		t.Fatalf("issuer %s: %v", name, err)
@@ -199,6 +201,16 @@ func TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase(t *testin
 	if err := svc.mappings.Delete(ctx, ciAdmin, "gitlab-a", "acme-mr-readonly", errs.AnyRevision); err != nil {
 		t.Fatal(err)
 	}
+	// gitlab-a is withdrawn from projects (R-CI-035): AvailableToProjects left out is its default false.
+	a, err := svc.issuers.Get(ctx, "gitlab-a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.issuers.Replace(ctx, ciAdmin, "gitlab-a", errs.AnyRevision, ci.IssuerInput{
+		Name: "gitlab-a", Kind: ci.KindGitLab, Issuer: a.Issuer, AllowedAudiences: a.AllowedAudiences,
+	}); err != nil {
+		t.Fatal(err)
+	}
 	svc.replaceMapping(t, "gitlab-b", "publish", func(in *ci.MappingInput) {
 		in.Grants = claims.Spec{Inline: []claims.InlineGrant{{
 			Repositories: []string{"web/npm-internal"}, Packages: &claims.PatternSet{Include: []string{"@acme/*"}},
@@ -325,6 +337,18 @@ func TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase(t *testin
 			if exists, on, _ := rst.mappingRow("gitlab-e", name); !exists || on {
 				t.Errorf("%s must exist and be disabled", name)
 			}
+		}
+	})
+	t.Run("R-CI-035 a withdrawal of an issuer's availability is replayed: the restore does not offer it to projects again", func(t *testing.T) {
+		if o := got["ci.issuer.updated gitlab-a"]; !slices.Equal(o, []journal.Outcome{journal.Applied}) {
+			t.Errorf("gitlab-a: %v, want applied", o)
+		}
+		if v := rst.text(`SELECT available_to_projects::text FROM ci_issuers WHERE name = 'gitlab-a'`); v != "false" {
+			t.Errorf("gitlab-a is available to projects after the replay: %s", v)
+		}
+		m, err := rsvc.mappings.GetIn(ctx, "web", "gitlab-a", "web-read")
+		if err != nil || !m.Suspended || !m.Enabled {
+			t.Errorf("web-read: %+v %v: kept, enabled and suspended", m, err)
 		}
 	})
 	t.Run("R-CI-020 the replay prints every suspended mapping as a line of its own", func(t *testing.T) {
@@ -487,7 +511,7 @@ func issuerRecordOf(is ci.Issuer) map[string]any {
 		"allowedAlgorithms": is.AllowedAlgorithms, "allowedTyp": is.AllowedTyp, "allowMissingTyp": is.AllowMissingTyp,
 		"clockSkewSeconds": is.ClockSkewSeconds, "requiredClaims": is.RequiredClaims, "publicIssuer": is.PublicIssuer, "pinClaims": is.PinClaims,
 		"singleUseSubjectTokens": is.SingleUseSubjectTokens, "maxTtlSeconds": is.MaxTTLSeconds, "caBundleRef": is.CABundleRef,
-		"useOutboundProxy": is.UseOutboundProxy, "protectionClaim": is.ProtectionClaim, "repositoryClaim": is.RepositoryClaim,
+		"useOutboundProxy": is.UseOutboundProxy, "availableToProjects": is.AvailableToProjects, "protectionClaim": is.ProtectionClaim, "repositoryClaim": is.RepositoryClaim,
 		"refClaim": is.RefClaim, "environmentClaim": is.EnvironmentClaim, "toleratedAudiences": is.ToleratedAudiences, "source": is.Source,
 		"removedFromConfiguration": is.RemovedFromConfiguration, "version": is.Version,
 	}

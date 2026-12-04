@@ -95,7 +95,7 @@ func tierLess(a, b string) bool {
 }
 
 // Select evaluates the mapping set for a verified ID token (R-CI-009): the enabled
-// mappings, per tier in ascending priority, the first match per tier;
+// mappings that are not suspended (R-CI-035), per tier in ascending priority, the first match per tier;
 // the cross-project classification by the issuer profile's fork claims and the per-mapping opt-in (R-CI-012); the rendering of the
 // matched mappings' grants (R-CI-013, R-CI-014) without falling through on a render failure; the cap
 // `read` for a read_only opt-in. It is the exchange's: the conditions the set holds compiled, evaluated
@@ -132,7 +132,7 @@ func selectOn(set MappingSet, roles claims.Roles, c claims.Claims, traced bool) 
 		}
 	}
 	for _, m := range set.ordered() {
-		if !m.Enabled || decided[m.Tier] {
+		if !m.Enabled || m.Suspended || decided[m.Tier] {
 			continue
 		}
 		entry := TraceEntry{Tier: m.Tier, Mapping: m.Name}

@@ -150,6 +150,9 @@ func (s *MappingService) create(ctx context.Context, caller Actor, issuerName st
 		if err != nil {
 			return err
 		}
+		if err := availableTo(is, tr); err != nil {
+			return err
+		}
 		if _, exists, err := mappingByName(ctx, qs, is.Name, tr.tier, in.Name); err != nil {
 			return err
 		} else if exists {
@@ -214,6 +217,18 @@ func (s *MappingService) create(ctx context.Context, caller Actor, issuerName st
 		return MappingResult{}, err
 	}
 	return out, nil
+}
+
+// availableTo is the 422 issuer_not_available of a create or a replace in a project's tier (R-CI-035): a project
+// references only an issuer that an administrator made available to projects. The issuer row is locked, so the answer
+// holds until the write commits. Whether the issuer is enabled does not count here: a disabled issuer already refuses
+// every exchange, and its Owners may still narrow what they keep. A delete is never refused: it ends a reference.
+func availableTo(is Issuer, tr tierRef) error {
+	if tr.project == "" || is.AvailableToProjects {
+		return nil
+	}
+	return mappingViolation([]errs.FieldError{field("/issuer", errs.CodeIssuerNotAvailable,
+		fmt.Sprintf("The CI issuer %q is not available to projects; an administrator makes it available.", is.Name))})
 }
 
 // bump increments the issuer's mappings_version and notifies the change area ci_mappings (R-CI-009).
@@ -374,6 +389,9 @@ func (s *MappingService) replace(ctx context.Context, caller Actor, issuer, name
 			return err
 		}
 		tr := tierRef{tier: before.Tier, project: before.Project}
+		if err := availableTo(is, tr); err != nil {
+			return err
+		}
 		sv, err := s.check(ctx, qs, is, tr, before.ProjectID, before.PrincipalID, in)
 		if err != nil {
 			return err

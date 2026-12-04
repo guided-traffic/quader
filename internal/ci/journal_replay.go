@@ -202,6 +202,7 @@ func mergeIssuer(cur Issuer, after record) Issuer {
 	next.UseOutboundProxy = after.UseOutboundProxy
 	next.Recipe, next.ToleratedAudiences = after.Recipe, after.ToleratedAudiences
 	next.ProtectionClaim, next.RepositoryClaim, next.RefClaim, next.EnvironmentClaim = after.ProtectionClaim, after.RepositoryClaim, after.RefClaim, after.EnvironmentClaim
+	next.AvailableToProjects = after.AvailableToProjects
 	return next
 }
 
@@ -233,6 +234,7 @@ func (w ciReplayWriter) validIssuer(next Issuer) bool {
 		MaxTTLSeconds: next.MaxTTLSeconds, CABundleRef: next.CABundleRef, UseOutboundProxy: flag(next.UseOutboundProxy),
 		Recipe: next.Recipe, ProtectionClaim: role(next.ProtectionClaim), RepositoryClaim: role(next.RepositoryClaim),
 		RefClaim: role(next.RefClaim), EnvironmentClaim: role(next.EnvironmentClaim), ToleratedAudiences: list(next.ToleratedAudiences),
+		AvailableToProjects: flag(next.AvailableToProjects),
 	}, w.issuers.limits())
 	return len(fields) == 0
 }
@@ -289,7 +291,7 @@ func (issuerNarrower) Narrows(current, after issuerJournalState) bool {
 		return false
 	// after is true; after is false.
 	case c.ExclusiveAudience && !a.ExclusiveAudience, c.SingleUseSubjectTokens && !a.SingleUseSubjectTokens,
-		!c.AllowMissingTyp && a.AllowMissingTyp:
+		!c.AllowMissingTyp && a.AllowMissingTyp, !c.AvailableToProjects && a.AvailableToProjects:
 		return false
 	// after is not larger, and not below zero: a negative skew moves the restore cut-off of R-CI-018 before restored_at.
 	case a.ClockSkewSeconds > c.ClockSkewSeconds, a.ClockSkewSeconds < 0, !ttlNotLarger(c.MaxTTLSeconds, a.MaxTTLSeconds):

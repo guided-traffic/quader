@@ -247,6 +247,7 @@ func (e *virtEnv) virtCITokens() (inherited, scoped string) {
 	}
 	if a := e.do("POST", "/api/v1/ci/issuers", e.admin, map[string]any{
 		"name": "gitlab-main", "kind": "gitlab", "issuer": stub.Issuer(), "publicIssuer": false, "caBundleRef": "file:" + bundle,
+		"availableToProjects": true,
 	}); a.Status != 201 {
 		t.Fatalf("issuer: %d %s", a.Status, a.Body)
 	}

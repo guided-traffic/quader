@@ -284,9 +284,10 @@ func uniqueFields(fields []errs.FieldError) []errs.FieldError {
 	return out
 }
 
-// writeUpdate updates the locked row, notifies, revokes when the issuer is disabled and records the one
-// event of the change. before is the row as it was read under the lock. A change that would unpin a mapping is
-// refused, and a new key location replaces the stored set with the fail-closed placeholder (Q-CI-50).
+// writeUpdate updates the locked row, notifies, revokes when the issuer is disabled, suspends its project-tier mappings
+// when its availability to projects is withdrawn (availabilityChanged) and records the one event of the change. before is
+// the row as it was read under the lock. A change that would unpin a mapping is refused, and a new key location replaces
+// the stored set with the fail-closed placeholder (Q-CI-50).
 func (s *Service) writeUpdate(ctx context.Context, tx meta.Tx, qs *q.Queries, caller Actor, before, next Issuer) (Issuer, error) {
 	actor := actorOf(caller)
 	if err := s.checkPinsTx(ctx, qs, before, next); err != nil {
@@ -308,6 +309,9 @@ func (s *Service) writeUpdate(ctx context.Context, tx meta.Tx, qs *q.Queries, ca
 		if err := s.resetKeysTx(ctx, tx, qs, next); err != nil {
 			return Issuer{}, err
 		}
+	}
+	if err := s.availabilityChanged(ctx, tx, qs, caller, before, next); err != nil {
+		return Issuer{}, err
 	}
 	if err := s.notifyMappings(tx, before.ID); err != nil {
 		return Issuer{}, err

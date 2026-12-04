@@ -1,10 +1,10 @@
 # CI OIDC federation
 
 Status: built in beta phase 5 (2026-11-03) for GitLab: R-CI-001 to R-CI-021 and R-CI-028 to R-CI-030, see the contract page
-[ci-federation.md](../developer/ci-federation.md). Specified and not built: GitHub, Bitbucket and every other CI system
-(R-CI-025, R-CI-026, R-CI-031 to R-CI-034), the issuers available to projects (R-CI-035), the CI view (R-CI-036), the provider
-connections and the pipeline picker (R-CI-037, R-CI-038) and the read of every job of an issuer (R-CI-039), each marked with the
-package that builds it; R-CI-023, R-CI-024 and R-CI-027 beyond GitLab stay P1. R-CI-022 is withdrawn by the owner
+[ci-federation.md](../developer/ci-federation.md); GitHub, Bitbucket and every other CI system (R-CI-025, R-CI-026, R-CI-031 to
+R-CI-034) by package P1 and the issuers available to projects (R-CI-035) by package P2. Specified and not built: the CI view
+(R-CI-036), the provider connections and the pipeline picker (R-CI-037, R-CI-038) and the read of every job of an issuer (R-CI-039),
+each marked with the package that builds it; R-CI-023, R-CI-024 and R-CI-027 beyond GitLab stay P1. R-CI-022 is withdrawn by the owner
 ([Q-CI-71](#q-ci-71--a-pipeline-signs-in-with-its-jobs-oidc-id-token-only)).
 
 This page specifies how a CI job gets Quader permissions without a stored secret. The job asks its CI system for an OIDC ID
@@ -113,7 +113,7 @@ Settings of a CI issuer (API field names; durations over the API are integer sec
 cannot be mixed up):
 
 <details>
-<summary>CI issuer settings (26)</summary>
+<summary>CI issuer settings (27)</summary>
 
 | Field | Meaning | Value |
 |---|---|---|
@@ -136,6 +136,7 @@ cannot be mixed up):
 | `max_ttl_seconds` | Upper bound for CI tokens of this issuer, between `ci.token.min_ttl` and `ci.token.max_ttl` ([Q-CI-47](#q-ci-47--a-project-tier-changes-only-what-its-own-tier-gives-a-token)) | `null` (global bound only) # default (proposed) |
 | `ca_bundle_ref` | Reference to a PEM bundle for instances behind a private CA: `file:<absolute path>` or `env:QUADER_CIC_<NAME>`, a variable that holds the PEM text ([Q-CI-31](#q-ci-31--the-syntax-of-ca_bundle_ref-and-the-trust-an-issuers-fetches-use)). It adds to the installation's trust (system roots and `proxy.outbound.tls.ca_files`), never replaces it | `null` # default (proposed) |
 | `use_outbound_proxy` | Route discovery, key and GitLab API calls through the system outbound proxy ([repositories-and-proxy.md](repositories-and-proxy.md)) | `false` # default (proposed) |
+| `available_to_projects` | Offered to the Owners of every project and accepts their mappings; off, the issuer's project mappings are suspended (R-CI-035) | `false` # default |
 | `protection_claim`, `repository_claim`, `ref_claim`, `environment_claim` | Only for `generic`: the claim path of each role of R-CI-031 (a list of members; one member is a top-level claim); `[]` names none. Null for a named kind, whose profile fixes them | the recipe's # default |
 | `tolerated_audiences` | Globs of audiences that may stand beside an allowed audience in `aud` without making a token non-exclusive, never alone (R-CI-004 step 7) | the profile's (`bitbucket`: `ari:cloud:bitbucket::workspace/*`) # default |
 | `enabled` | Disabled issuers reject every exchange | `true` # default (proposed) |
@@ -240,6 +241,7 @@ CREATE TABLE ci_issuers (
   ref_claim                  text[],
   environment_claim          text[],
   tolerated_audiences        text[] NOT NULL DEFAULT '{}',  -- R-CI-031
+  available_to_projects      boolean NOT NULL DEFAULT false, -- R-CI-035
   enabled                    boolean NOT NULL DEFAULT true,
   description                text NOT NULL DEFAULT '',
   source                     text NOT NULL DEFAULT 'api' CHECK (source IN ('api', 'configuration')),  -- Q-CI-16
@@ -1782,9 +1784,9 @@ Priority: **MVP** · Covers: CIOIDC-010, CIOIDC-014, CIOIDC-018
   Every revocation writes `ci.token.revoked` (R-CI-020). The revocation journal keeps it across a
   point-in-time restore and across the restore of a Quader backup, so a CI token revoked after the
   restore point stays revoked. The token row carries a reason of the token table: `mapping_deleted` for a
-  mapping disabled, deleted or narrowed, `admin` for an issuer and the bulk revoke, the token API's reasons for one
-  token by ID and for `DELETE /api/v1/tokens/current` (`owner`); the event's cause names which of the five it
-  was ([Q-CI-38](#q-ci-38--the-revocation-reason-of-a-ci-tokens-row-and-the-events-of-a-revocation)).
+  mapping disabled, deleted or narrowed and for an issuer withdrawn from projects (R-CI-035), `admin` for an issuer and the
+  bulk revoke, the token API's reasons for one token by ID and for `DELETE /api/v1/tokens/current` (`owner`); the event's
+  cause names which of the six it was ([Q-CI-38](#q-ci-38--the-revocation-reason-of-a-ci-tokens-row-and-the-events-of-a-revocation)).
 
   **A mapping's end reaches its own contribution only** ([Q-CI-47](#q-ci-47--a-project-tier-changes-only-what-its-own-tier-gives-a-token),
   [Q-CI-70](#q-ci-70--a-mappings-end-ends-its-contribution-within-the-revocation-bound-and-the-token-passes-to-the-longest-remaining-one)).
@@ -1982,7 +1984,9 @@ required on PUT, lowerCamelCase on the wire) are those of R-CI-002.
 project's tier through the project routes, which are these operations with the tier fixed by the path
 (`/api/v1/projects/{projectKey}/ci/…`): `GET …/ci/issuers` (the issuers read-only: name, kind, issuer URL, `publicIssuer`, and what a mapping needs, R-CI-031: `pinClaims`, a generic issuer's recipe and role claims),
 `GET` and `POST …/ci/mappings` (the body names the `issuer`), `GET`, `PUT` and `DELETE …/ci/mappings/{issuer}/{name}`,
-`POST …/ci/issuers/{issuer}/evaluate`, `GET …/ci/issuers/{issuer}/snippets/{kind}` and `GET …/ci/issuances`. The record of that list
+`POST …/ci/issuers/{issuer}/evaluate`, `GET …/ci/issuers/{issuer}/snippets/{kind}` and `GET …/ci/issuances`. The issuers are the
+enabled ones available to projects, and a create, a replace or a dry run on another answers 422 `issuer_not_available` (R-CI-035);
+a mapping kept on an issuer withdrawn from projects reads `suspended: true`. The record of that list
 shows the project's mappings only: the names, IDs and contributions of the other tiers are left out, and so are `grantedScope` and
 `requestedScope` (they list every tier's items), `jti`, `userId`, `userLogin`, `clientIp`, `userAgent` and the claims `user_id`,
 `user_login`, `jti`, `runner_id` and `runner_environment` of the snapshot; the job's identity, the times and the state stay (Q-CI-52).
@@ -2189,7 +2193,7 @@ ownership conflict through the buffer (Q-CI-22):
 | `ci.exchange.succeeded` | Token issued | `token_id`, CI issuer, mappings, claim snapshot, granted scope, TTL |
 | `ci.exchange.denied` | Any 400/429 | `reason`, and the CI issuer if one was resolved. Before the signature is verified, only the unverified `iss` and `kid` are logged and no other claims, so forged tokens cannot inject log content. After verification, the claim snapshot is logged. |
 | `ci.exchange.replayed`, `ci.exchange.repeated` | R-CI-018 | `jti`, count |
-| `ci.token.revoked` | Any revocation of a CI token, and a mapping's end in tokens that live on with another contribution | the token IDs, at most 1,000 per event (R-OPS-014; a larger revocation writes several events), and the cause (mapping, issuer, bulk, single, self through `DELETE /api/v1/tokens/current`; contribution for the tokens a mapping's end did not revoke, R-CI-017); the revocations of the token API (single, self) write `token.revoked` per token as well (Q-CI-38) |
+| `ci.token.revoked` | Any revocation of a CI token, and a mapping's end in tokens that live on with another contribution | the token IDs, at most 1,000 per event (R-OPS-014; a larger revocation writes several events), and the cause (mapping, issuer, availability for an issuer withdrawn from projects (R-CI-035), bulk, single, self through `DELETE /api/v1/tokens/current`; contribution for the tokens a mapping's end did not revoke, R-CI-017); the revocations of the token API (single, self) write `token.revoked` per token as well (Q-CI-38) |
 | `ci.issuer.created`, `ci.issuer.updated`, `ci.issuer.disabled`, `ci.issuer.enabled`, `ci.issuer.deleted` | Create; `PUT` (below); delete | before and after record |
 | `ci.mapping.created`, `ci.mapping.updated`, `ci.mapping.disabled`, `ci.mapping.enabled`, `ci.mapping.deleted` | Create; `PUT` (below); delete, including the cascades of an issuer or delegation deletion | before and after record |
 | `ci.keys.refreshed`, `ci.keys.refresh_failed` | R-CI-003 | `kid` list, error |
@@ -2272,7 +2276,7 @@ keeps); a record the API would refuse proves nothing, so the update rule suspend
 | CI issuer | `allowed_audiences`, `allowed_algorithms`, `allowed_typ` | `after` is a non-empty subset |
 | CI issuer | `required_claims` | `after` is a superset |
 | CI issuer | `exclusive_audience`, `single_use_subject_tokens` | `after` is `true` |
-| CI issuer | `allow_missing_typ` | `after` is `false` |
+| CI issuer | `allow_missing_typ`, `available_to_projects` (R-CI-035) | `after` is `false` |
 | CI issuer | `tolerated_audiences` | `after` is a subset |
 | CI issuer | `clock_skew_seconds`, `max_ttl_seconds` | `after` is not larger; a `null` `max_ttl_seconds` counts as unbounded |
 | CI issuer | `enabled`, `discovery_url`, `jwks_uri`, `ca_bundle_ref`, `use_outbound_proxy`, `public_issuer`, `pin_claims`, `recipe`, the four role claims | none, must be equal |
@@ -2984,15 +2988,26 @@ holds):
 ### R-CI-035 · Issuers available to projects
 Priority: **P1** · Covers: CIOIDC-006
 
-Not built (package P2). An administrator decides which CI systems projects may use (the owner's "Nur freigegebene Instanzen können
-dann in Repos referenziert werden", [Q-CI-74](#q-ci-74--an-administrator-makes-an-issuer-available-to-projects)):
+Built (package P2): [issuers_availability.go](../../internal/ci/issuers_availability.go), `Choices` of
+[issuers_read.go](../../internal/ci/issuers_read.go), `availableTo` of [mappings_write.go](../../internal/ci/mappings_write.go), the
+migration `00199_ci_issuer_availability`. An administrator decides which CI systems projects may use (the owner's "Nur freigegebene
+Instanzen können dann in Repos referenziert werden", [Q-CI-74](#q-ci-74--an-administrator-makes-an-issuer-available-to-projects),
+[Q-CI-79](#q-ci-79--a-withdrawn-issuer-suspends-the-projects-mappings-and-ends-their-tokens)):
 
-- Each issuer has `available_to_projects` (default `false`; a declared issuer carries it in the values). An Owner's list of
-  issuers (`GET /api/v1/projects/{key}/ci/issuers`) shows only enabled issuers that are available.
-- A project-tier mapping write on any other issuer answers 422 `issuer_not_available`.
-- Switching availability off suspends the project-tier mappings of that issuer in evaluation (they stay stored) and revokes the
-  tokens their contributions carry, with a revocation-journal entry so a restore replays it (R-CI-020). Switching it on again
-  restores them.
+- Each issuer has `available_to_projects`, default `false`; a declared issuer sets it in `ci.issuers[].available_to_projects`.
+- A project's create, replace or dry run on an issuer that is not available answers 422 `issuer_not_available`, also for a
+  system administrator on the project's routes. A delete is never refused, and the system tier never asks.
+- Withdrawn, the issuer's project-tier mappings stay stored as they are and read `suspended: true`. The evaluation skips them, the
+  grant index leaves them out, and in the issuer's write transaction their contribution ends in every token that carries it, by
+  the path of a mapping's disable (Q-CI-70): a token with no other live contribution is revoked, `ci.token.revoked` with the cause
+  `availability`. The journal entry of `ci.issuer.updated` replays the withdrawal after a restore (`available_to_projects`
+  narrows to `false`, R-CI-020). Available again, the same mappings contribute; ended tokens stay ended.
+
+| Issuer | Offered to an Owner | Project create, replace, dry run | Its project mappings |
+|---|---|---|---|
+| available, enabled | yes | accepted | contribute |
+| available, disabled | no | accepted | match no job: the issuer refuses every exchange (R-CI-002) |
+| not available | no | 422 `issuer_not_available` | suspended, their tokens' contributions ended at the withdrawal |
 
 **Acceptance criteria**
 
@@ -5390,6 +5405,29 @@ step asks for (R-CI-033), which `exclusive_audience` refuses.
 **Rationale:** (a) and (b) each accept a token Quader was never meant to receive. The development agent would revisit this when
 Bitbucket lets a step leave the ARI out.
 **Applied:** R-CI-001, R-CI-004, R-CI-031, R-CI-033; `checkAudience` of [subject.go](../../internal/ci/subject/subject.go).
+
+### Q-CI-79 · A withdrawn issuer suspends the project's mappings and ends their tokens
+
+Status: **Decided by the development agent under the owner's words of 2026-12-04** ("Nur freigegebene Instanzen können dann in Repos
+referenziert werden") — selected from the options below; it stands until the owner objects.
+
+Context: Q-CI-74 gives each issuer an administrator's switch. What happens to the project mappings already on an issuer when the
+switch goes off, and what the switch governs beside a disabled issuer, is this decision (decision c of the CI plan).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Suspend, end the tokens, keep the rows (chosen) | The mappings stay as the Owners left them and contribute nothing; their tokens' contributions end at once; switched on again, they contribute | The withdrawal takes effect at once; an administrator's toggle destroys no Owner's work | A suspended mapping is a state an Owner must be shown (`suspended`) |
+| (b) Delete the project mappings | The rows and their principals go | Nothing stays behind | A toggle destroys every Owner's work on the issuer; switching back restores nothing |
+| (c) Refuse new references only | Existing mappings keep working | No disruption | A withdrawn approval would not end the references it approved, against the owner's words |
+
+**Choice:** (a). The write rule asks for the availability only: a disabled but available issuer takes its Owners' edits (it already
+refuses every exchange), and a delete is never refused, so an Owner can always end a reference.
+
+**Rationale:** the owner's approval decides what a project may reference, so its withdrawal ends the references' effect in the same
+transaction, by the path every other end of a contribution takes (Q-CI-70), and its journal entry replays it after a restore.
+The development agent would revisit (a) if Owners need to edit a suspended mapping before an issuer is available again.
+
+**Applied in the spec:** R-CI-035, R-CI-019, R-CI-020; [api-and-ui.md](api-and-ui.md) R-UI-035.
 
 ### Q-CI-82 · A generic issuer records its recipe and names its role claims as paths
 

@@ -91,10 +91,12 @@ SELECT t.id::text AS id, t.secret_sha256, t.principal_id::text AS principal_id, 
 
 -- name: CiMappingsLive :many
 -- The mappings among the given IDs whose contributions still count (R-CI-017, Q-CI-70): enabled, with an active
--- principal, and their principal and grant version, so the revoker passes a token only to a contribution that is live.
+-- principal, not a project's mapping on an issuer that is not available to projects (R-CI-035), and their principal and
+-- grant version, so the revoker passes a token only to a contribution that is live.
 SELECT m.id::text AS id, m.principal_id::text AS principal_id, m.grant_version
-  FROM ci_mappings m JOIN principal p ON p.id = m.principal_id
+  FROM ci_mappings m JOIN principal p ON p.id = m.principal_id JOIN ci_issuers i ON i.id = m.issuer_id
  WHERE m.id = ANY(sqlc.arg(ids)::text[]::uuid[]) AND m.enabled AND p.status = 'active'
+   AND (m.project_id IS NULL OR i.available_to_projects)
  ORDER BY m.id;
 
 -- name: CiTokenEndContribution :many

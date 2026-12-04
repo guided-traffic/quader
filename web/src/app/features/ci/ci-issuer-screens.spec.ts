@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { describe, expect, it, vi } from 'vitest';
 import { CiApi } from '../../api/ci-api';
 import { ApiError } from '../../api/problem';
-import { FakeCiApi, sampleIssuance } from '../../api/testing/fakes-ci';
+import { FakeCiApi, sampleIssuance, sampleMapping } from '../../api/testing/fakes-ci';
 import { helpFor } from '../../core/help-topics';
 import { Navigation, areaItems } from '../../core/navigation';
 import { Notifier } from '../../core/notifier';
@@ -33,8 +33,12 @@ const ci = (get: Get): FakeCiApi => get(CiApi) as FakeCiApi;
 const overlay = (): HTMLElement => document.querySelector('.cdk-overlay-container') as HTMLElement;
 
 describe('The CI issuer list (R-UI-035)', () => {
-  it('R-UI-035 lists name, kind, URL, audiences, mapping count and key status, and marks the configuration source', async () => {
-    const { root } = await renderScreen(IssuerList);
+  it('R-UI-035 lists name, kind, URL, audiences, availability to projects, mapping count and key status, and marks the configuration source', async () => {
+    const { root } = await renderScreen(IssuerList, {
+      setup: (g) => {
+        ci(g).issuers = ci(g).issuers.map((i) => (i.name === 'corp-gitlab' ? { ...i, availableToProjects: false } : i));
+      },
+    });
     const rows = [...root.querySelectorAll('tbody tr')].map((r) => text(r));
     expect(rows).toHaveLength(2);
     const [corp, gitlab] = rows as [string, string];
@@ -46,7 +50,10 @@ describe('The CI issuer list (R-UI-035)', () => {
     const audiences = root.querySelectorAll('tbody tr')[1]!.querySelectorAll('td')[2]!;
     expect([...audiences.querySelectorAll(':scope > span')].map((d) => text(d))).toEqual(['https://quader.example.com', 'npm:quader.example.com']);
     expect(audiences.querySelectorAll(':scope > br').length).toBe(1);
-    expect(text(root.querySelectorAll('tbody tr')[1]!.querySelectorAll('td')[3]!)).toBe('1');
+    // R-CI-035: whether projects may use the issuer, in words.
+    expect(text(root.querySelectorAll('tbody tr')[1]!.querySelectorAll('td')[3]!)).toBe('Available');
+    expect(text(root.querySelectorAll('tbody tr')[0]!.querySelectorAll('td')[3]!)).toBe('Not available');
+    expect(text(root.querySelectorAll('tbody tr')[1]!.querySelectorAll('td')[4]!)).toBe('1');
     expect(gitlab).toContain('2 usable');
     expect(gitlab).toContain('API');
     // The issuer of the Helm configuration says so, and its failed fetch shows with its error, as text and not as colour alone.
@@ -114,6 +121,43 @@ describe('The rows of the mappings (R-UI-163)', () => {
   });
 });
 
+describe('The project rows of an issuer\'s mappings (R-UI-035, R-CI-019, R-CI-035)', () => {
+  it('R-UI-035 a project\'s row opens, tests and deletes through the project\'s routes, and a suspended one says so', async () => {
+    const { root, fixture, get } = await renderScreen(MappingList, {
+      inputs: { issuer: 'gitlab-com' },
+      setup: (g) => {
+        ci(g).mappings = [
+          sampleMapping({ name: 'release' }),
+          sampleMapping({ name: 'release', tier: 'project:web', project: 'web', priority: 10, suspended: true }),
+        ];
+      },
+    });
+    const rows = [...root.querySelectorAll('tbody tr')];
+    expect(rows).toHaveLength(2);
+    // The same name in the system tier and in the project's: each row opens its own mapping.
+    expect(rows[0]!.querySelector('th a')!.getAttribute('href')).toBe('/admin/ci/gitlab-com/mappings/release');
+    expect(rows[1]!.querySelector('th a')!.getAttribute('href')).toBe('/projects/web/ci/mappings/release?issuer=gitlab-com');
+    expect(text(rows[0]!)).not.toContain('Suspended');
+    expect(text(rows[1]!.querySelector('th')!)).toContain('Suspended');
+    expect(helpSigns(rows[1]!).map(([name]) => name)).toContain('About Suspended');
+    rows[1]!.querySelector<HTMLButtonElement>('button[aria-label="Actions for release"]')!.click();
+    await settle(fixture);
+    const items = [...overlay().querySelectorAll('.menu-item')];
+    expect(items[0]!.getAttribute('href')).toBe('/projects/web/ci/mappings/release?issuer=gitlab-com');
+    expect(items[1]!.getAttribute('href')).toBe('/projects/web/ci/test?issuer=gitlab-com&mapping=release');
+    (items[2] as HTMLButtonElement).click();
+    await sleep(fixture, 50);
+    const dialog = document.querySelector('[role="dialog"]')!;
+    type(dialog.querySelector('input')!, 'release');
+    await sleep(fixture, 50);
+    buttonByText(dialog, 'Delete mapping').click();
+    await sleep(fixture, 100);
+    expect(ci(get).calls).toContain('deleteMapping web gitlab-com/release');
+    expect(ci(get).mappings.map((m) => m.tier)).toEqual(['system']);
+    await expectAccessible(root);
+  });
+});
+
 describe('A CI issuer (R-UI-035, R-CI-001, R-CI-002)', () => {
   it('R-UI-035 opens on the mappings and offers settings, keys, mappings and issuances as tabs', async () => {
     const { root } = await renderScreen(IssuerDetail, { inputs: { issuer: 'gitlab-com' } });
@@ -173,6 +217,22 @@ describe('A CI issuer (R-UI-035, R-CI-001, R-CI-002)', () => {
     expect(ci(get).calls).toContain('replaceIssuer gitlab-com');
     expect(ci(get).ifMatch).toEqual(['"1"']);
     expect(text(root)).not.toContain('Changed by someone else');
+  });
+
+  it('R-CI-035 the availability to projects is a main setting with its help, and its save is sent', async () => {
+    const { root, fixture, get } = await renderScreen(IssuerDetail, { inputs: { issuer: 'gitlab-com', tab: 'settings' } });
+    await settle(fixture);
+    const box = [...root.querySelectorAll('quader-checkbox')].find((c) => text(c).startsWith('Available to projects'))!;
+    expect(box.closest('quader-disclosure')).toBeNull();
+    expect(helpSigns(root).map(([name]) => name)).toContain('About Available to projects');
+    const input = box.querySelector('input') as HTMLInputElement;
+    expect(input.checked).toBe(true);
+    input.click();
+    await settle(fixture);
+    buttonByText(root, 'Save changes').click();
+    await sleep(fixture, 100);
+    expect(ci(get).calls).toContain('replaceIssuer gitlab-com');
+    expect(ci(get).issuers.find((i) => i.name === 'gitlab-com')!.availableToProjects).toBe(false);
   });
 
   it('R-CI-002 R-UI-042 "Overwrite" keeps the audience removed and the single-use switch set by another administrator', async () => {

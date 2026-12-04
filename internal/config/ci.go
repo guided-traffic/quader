@@ -110,6 +110,7 @@ type CIIssuer struct {
 	RefClaim               []string `yaml:"ref_claim" json:"ref_claim,omitempty" doc:"Only for kind generic: the claim path of the branch. Left out: the recipe's."`
 	EnvironmentClaim       []string `yaml:"environment_claim" json:"environment_claim,omitempty" doc:"Only for kind generic: the claim path of the deployment environment. Left out: the recipe's."`
 	ToleratedAudiences     []string `yaml:"tolerated_audiences" json:"tolerated_audiences,omitempty" doc:"Globs of audiences that may stand beside Quader's own in aud without making a token non-exclusive, never alone. Default the profile's (Bitbucket: its workspace audience)."`
+	AvailableToProjects    *bool    `yaml:"available_to_projects" json:"available_to_projects,omitempty" doc:"Default false: true offers the issuer to the Owners of every project, whose mappings on it then contribute. Switched off, the project mappings of the issuer stay and contribute nothing, and the tokens they gave end."`
 }
 
 var ciNamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{1,63}$`)

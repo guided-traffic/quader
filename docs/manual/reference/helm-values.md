@@ -466,6 +466,7 @@ ci:
       kind: gitlab                  # gitlab, github, bitbucket, or generic with recipe: (ci-federation.md R-CI-031)
       issuer: https://gitlab.example.com   # example: https, exactly the iss of the ID tokens
       public_issuer: false          # example: only trusted people create groups and projects there; default true
+      available_to_projects: true   # example: the Owners of projects may use it for their mappings; default false
       allowed_audiences: ["https://packages.example.com"]   # without it the base URL and npm:<host name>
       ca_bundle_ref: file:/var/run/secrets/gitlab-ca/ca.crt  # example: an instance behind a private CA
 ```

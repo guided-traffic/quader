@@ -128,6 +128,8 @@ test('R-UI-035 R-UI-036 R-CI-019 an administrator registers the issuer, creates 
     await page.getByLabel('Name', { exact: true }).fill(issuerName);
     await page.getByLabel('Issuer URL').fill(issuerUrl);
     await page.getByLabel('Description').fill('browser journey: the issuer double');
+    // The project's Owner uses this issuer below: only an issuer available to projects is offered to one (R-CI-035).
+    await page.getByRole('checkbox', { name: /^Available to projects/ }).check();
     await accessible(page, 'new CI issuer');
     await page.getByText('More settings').click();
     await page.getByLabel('CA bundle').fill(caRef);

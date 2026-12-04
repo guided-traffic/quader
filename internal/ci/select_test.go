@@ -90,6 +90,48 @@ func TestR_CI_009_SelectSkipsWhatIsNotConsidered(t *testing.T) {
 	}
 }
 
+// R-CI-035: a project's mapping on an issuer not available to projects is suspended: it contributes nothing while the
+// system tier still does, and a create or replace in a project's tier is refused while the system tier is not.
+func TestR_CI_035_ASuspendedProjectMappingContributesNothing(t *testing.T) {
+	sys := mappingOf(TierSystem, 10, "sys", onClaim("project_id", "1"), readGrant("web/npm-internal"))
+	web := mappingOf(ProjectTier("web"), 10, "web", onClaim("project_id", "1"), readGrant("web-npm"))
+	c := claims.Claims{"project_id": "1"}
+	if got := names(Select(MappingSet{Mappings: []Mapping{sys, web}}, gitlabRoles(), c).Mappings()); !slices.Equal(got, []string{"sys", "web"}) {
+		t.Fatalf("available: selected %v, want sys and web", got)
+	}
+	web.Suspended = true
+	if got := names(Select(MappingSet{Mappings: []Mapping{sys, web}}, gitlabRoles(), c).Mappings()); !slices.Equal(got, []string{"sys"}) {
+		t.Errorf("suspended: selected %v, want sys only", got)
+	}
+	if sel := Select(MappingSet{Mappings: []Mapping{web}}, gitlabRoles(), c); sel.Failure != reason.NoMatchingMapping {
+		t.Errorf("only a suspended mapping: failure %q, want no_matching_mapping", sel.Failure)
+	}
+	is := Issuer{Name: "gitlab-main", Enabled: true}
+	if err := availableTo(is, projectTier("web")); err == nil || !strings.Contains(err.Error(), "not available to projects") {
+		t.Errorf("a project's write on an issuer not available: %v", err)
+	}
+	if err := availableTo(is, systemTier()); err != nil {
+		t.Errorf("the system tier is never refused for it: %v", err)
+	}
+	is.Enabled, is.AvailableToProjects = false, true
+	if err := availableTo(is, projectTier("web")); err != nil {
+		t.Errorf("an available issuer that is disabled still takes its Owners' edits: %v", err)
+	}
+	offered := choicesOf([]Issuer{
+		{Name: "z-available", Enabled: true, AvailableToProjects: true},
+		{Name: "not-available", Enabled: true},
+		{Name: "disabled", AvailableToProjects: true},
+		{Name: "a-available", Enabled: true, AvailableToProjects: true},
+	})
+	var got []string
+	for _, c := range offered {
+		got = append(got, c.Name)
+	}
+	if !slices.Equal(got, []string{"a-available", "z-available"}) {
+		t.Errorf("an Owner is offered %v, want the enabled, available issuers by name", got)
+	}
+}
+
 // R-CI-009: a render failure fails the exchange and does not fall through to a later mapping.
 func TestR_CI_009_SelectDoesNotFallThroughOnARenderFailure(t *testing.T) {
 	failing := claims.Spec{Inline: []claims.InlineGrant{{Repositories: []string{"npm-internal"}, Packages: &claims.PatternSet{Include: []string{"@{{ namespace_path | slug }}/*"}}, Actions: []claims.Action{claims.Read}}}}

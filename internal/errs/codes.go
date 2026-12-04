@@ -244,6 +244,9 @@ const (
 	// global grants (Q-CI-26). CodePolicyOutsideProject: it names a policy that is not the project's.
 	CodeGroupsNotAllowedInProject = "groups_not_allowed_in_project"
 	CodePolicyOutsideProject      = "policy_outside_project"
+	// CodeIssuerNotAvailable: a project-tier mapping is created or replaced on an issuer that no administrator made
+	// available to projects (R-CI-035).
+	CodeIssuerNotAvailable = "issuer_not_available"
 	// CodeMappingsUnpinned: an issuer change (public_issuer switched on, a claim removed from pin_claims) would
 	// leave mappings that the pin rules of a save refuse now (Q-CI-50); the problem lists them in `mappings`.
 	CodeMappingsUnpinned = "mappings_unpinned"
@@ -1000,6 +1003,7 @@ var registry = []CodeInfo{
 	{CodeUnconfirmedWriteUnpinned, Invalid, "Unconfirmed write unpinned", "The CI system confirms no branch protection: a write mapping pins the repository and the exact branch (and the environment where the system has one), or, where the token names no repository or branch, its identity, each with equals (R-CI-032)."},
 	{CodeGroupsNotAllowedInProject, Invalid, "Groups not allowed in a project mapping", "A project Owner's mapping grants through the project's own policies and inline grants over its repositories; groups are global grants."},
 	{CodePolicyOutsideProject, Invalid, "Policy outside the project", "A project Owner's mapping may name only policies of its own project."},
+	{CodeIssuerNotAvailable, Invalid, "Issuer not available to projects", "A project's mapping can be created or changed only on a CI issuer that an administrator made available to projects."},
 	{CodeMappingsUnpinned, Conflict, "Mappings unpinned", "The issuer change would leave mappings that pin none of the issuer's pin_claims where the pin rules require one (pin_required on a public issuer, unpinned_write on a private one); the problem lists them in mappings. Pin them, or delete them, first."},
 	{CodeMappingsWidened, Conflict, "Mappings widened", "The policy change would give CI mappings that the policy or one of its groups lists deploy, overwrite or delete that their save rules refuse (pin_required, unprotected_write, unpinned_write); the problem names those the caller may read in mappings. Change the mappings first, or leave the policy as it is."},
 	// <<< M4 ci

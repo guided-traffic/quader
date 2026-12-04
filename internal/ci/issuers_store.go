@@ -64,7 +64,7 @@ func toIssuer(r q.CiIssuerByIDRow) Issuer {
 		AllowedAlgorithms: r.AllowedAlgorithms, AllowedTyp: r.AllowedTyp, AllowMissingTyp: r.AllowMissingTyp,
 		ClockSkewSeconds: int(r.ClockSkewSecs), RequiredClaims: r.RequiredClaims, PublicIssuer: r.PublicIssuer,
 		PinClaims: r.PinClaims, SingleUseSubjectTokens: r.SingleUseSubjectTokens,
-		CABundleRef: optional(r.CaBundleRef), UseOutboundProxy: r.UseOutboundProxy,
+		CABundleRef: optional(r.CaBundleRef), UseOutboundProxy: r.UseOutboundProxy, AvailableToProjects: r.AvailableToProjects,
 		Recipe: r.Recipe, ProtectionClaim: claimRef(r.ProtectionClaim), RepositoryClaim: claimRef(r.RepositoryClaim),
 		RefClaim: claimRef(r.RefClaim), EnvironmentClaim: claimRef(r.EnvironmentClaim), ToleratedAudiences: r.ToleratedAudiences,
 		Source: r.Source, RemovedFromConfiguration: r.RemovedFromConfiguration,
@@ -103,7 +103,7 @@ func toIssuerFromList(r q.CiIssuerListRow) Issuer {
 		AllowedTyp: r.AllowedTyp, AllowMissingTyp: r.AllowMissingTyp, ClockSkewSecs: r.ClockSkewSecs,
 		RequiredClaims: r.RequiredClaims, PublicIssuer: r.PublicIssuer, PinClaims: r.PinClaims,
 		SingleUseSubjectTokens: r.SingleUseSubjectTokens, MaxTtlSecs: r.MaxTtlSecs, CaBundleRef: r.CaBundleRef,
-		UseOutboundProxy: r.UseOutboundProxy, Recipe: r.Recipe, ProtectionClaim: r.ProtectionClaim, RepositoryClaim: r.RepositoryClaim,
+		UseOutboundProxy: r.UseOutboundProxy, AvailableToProjects: r.AvailableToProjects, Recipe: r.Recipe, ProtectionClaim: r.ProtectionClaim, RepositoryClaim: r.RepositoryClaim,
 		RefClaim: r.RefClaim, EnvironmentClaim: r.EnvironmentClaim, ToleratedAudiences: r.ToleratedAudiences, Enabled: r.Enabled,
 		Description: r.Description, Source: r.Source, RemovedFromConfiguration: r.RemovedFromConfiguration,
 		Version: r.Version, MappingsVersion: r.MappingsVersion, CreatedUs: r.CreatedUs, UpdatedUs: r.UpdatedUs,
@@ -137,7 +137,7 @@ func insertParams(is Issuer) q.CiIssuerInsertParams {
 		MaxTtlSecs: derefInt(is.MaxTTLSeconds), CaBundleRef: derefStr(is.CABundleRef), UseOutboundProxy: is.UseOutboundProxy,
 		Recipe: is.Recipe, ProtectionClaim: storedRef(is.ProtectionClaim), RepositoryClaim: storedRef(is.RepositoryClaim),
 		RefClaim: storedRef(is.RefClaim), EnvironmentClaim: storedRef(is.EnvironmentClaim), ToleratedAudiences: orNone(is.ToleratedAudiences),
-		Enabled: is.Enabled, Description: is.Description, Source: is.Source,
+		AvailableToProjects: is.AvailableToProjects, Enabled: is.Enabled, Description: is.Description, Source: is.Source,
 	}
 }
 
@@ -152,7 +152,7 @@ func updateParams(is Issuer) q.CiIssuerUpdateParams {
 		MaxTtlSecs: derefInt(is.MaxTTLSeconds), CaBundleRef: derefStr(is.CABundleRef), UseOutboundProxy: is.UseOutboundProxy,
 		Recipe: is.Recipe, ProtectionClaim: storedRef(is.ProtectionClaim), RepositoryClaim: storedRef(is.RepositoryClaim),
 		RefClaim: storedRef(is.RefClaim), EnvironmentClaim: storedRef(is.EnvironmentClaim), ToleratedAudiences: orNone(is.ToleratedAudiences),
-		Enabled: is.Enabled, Description: is.Description,
+		AvailableToProjects: is.AvailableToProjects, Enabled: is.Enabled, Description: is.Description,
 		RemovedFromConfiguration: is.RemovedFromConfiguration,
 	}
 }
@@ -206,6 +206,7 @@ type record struct {
 	MaxTTLSeconds            *int64          `json:"maxTtlSeconds"`
 	CABundleRef              *string         `json:"caBundleRef"`
 	UseOutboundProxy         bool            `json:"useOutboundProxy"`
+	AvailableToProjects      bool            `json:"availableToProjects"`
 	Recipe                   string          `json:"recipe,omitempty"`
 	ProtectionClaim          claims.ClaimRef `json:"protectionClaim"`
 	RepositoryClaim          claims.ClaimRef `json:"repositoryClaim"`
@@ -226,7 +227,7 @@ func recordOf(is Issuer) *record {
 		PublicIssuer: is.PublicIssuer, PinClaims: is.PinClaims, SingleUseSubjectTokens: is.SingleUseSubjectTokens,
 		MaxTTLSeconds: is.MaxTTLSeconds, CABundleRef: is.CABundleRef, UseOutboundProxy: is.UseOutboundProxy,
 		Recipe: is.Recipe, ProtectionClaim: is.ProtectionClaim, RepositoryClaim: is.RepositoryClaim, RefClaim: is.RefClaim,
-		EnvironmentClaim: is.EnvironmentClaim, ToleratedAudiences: orNone(is.ToleratedAudiences), Source: is.Source, RemovedFromConfiguration: is.RemovedFromConfiguration,
+		EnvironmentClaim: is.EnvironmentClaim, ToleratedAudiences: orNone(is.ToleratedAudiences), AvailableToProjects: is.AvailableToProjects, Source: is.Source, RemovedFromConfiguration: is.RemovedFromConfiguration,
 		Version: is.Version,
 	}
 }

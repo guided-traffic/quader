@@ -486,6 +486,47 @@ export async function* issuerStates(page: Page): AsyncGenerator<string> {
 }
 
 /**
+ * The CI identity of a project as the issuers available to projects make it (R-CI-035): as the seed gives it, where the one issuer is
+ * disabled and so offered to no project, "New mapping" unavailable with its reason; then one and three issuers available; then the
+ * project's mapping suspended, its issuer withdrawn from projects. The issuers and the mapping are the server's answers changed in the
+ * browser; nothing is written.
+ */
+export async function* projectCiChoices(page: Page): AsyncGenerator<string> {
+  yield '';
+  const issuers = (n: number): unknown[] =>
+    [
+      { name: ciIssuer, kind: 'gitlab', issuer: 'https://gitlab.renders.invalid', publicIssuer: true },
+      { name: 'gitlab-com', kind: 'gitlab', issuer: 'https://gitlab.com', publicIssuer: true },
+      { name: 'gitlab-internal-eu', kind: 'gitlab', issuer: 'https://gitlab.eu.example.com', publicIssuer: false },
+    ].slice(0, n);
+  const offer = async (n: number, suspended = false): Promise<void> => {
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await page.route('**/api/v1/projects/*/ci/issuers', (route) =>
+      route.request().method() === 'GET' ? route.fulfill({ json: { items: issuers(n) } }) : route.fallback(),
+    );
+    if (suspended) {
+      await page.route('**/api/v1/projects/*/ci/mappings', async (route) => {
+        if (route.request().method() !== 'GET') return route.fallback();
+        const res = await route.fetch();
+        const body = (await res.json()) as { items: Record<string, unknown>[] };
+        await route.fulfill({ response: res, json: { items: body.items.map((m) => ({ ...m, suspended: true })) } });
+      });
+    }
+    await page.reload();
+    await expect(page.locator('main section.card').first().locator('tbody tr')).toHaveCount(n);
+    await page.waitForLoadState('networkidle');
+  };
+  await offer(1);
+  yield 'one';
+  await offer(3);
+  yield 'several';
+  await offer(0, true);
+  await expect(page.locator('main quader-ci-mapping-list tbody th .help-sign').first()).toBeVisible();
+  yield 'suspended';
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+}
+
+/**
  * The create form of a CI issuer with the help sign of "Public issuer" tapped (R-UI-267, R-CI-005): the switch's criterion, who can
  * create groups and projects on that GitLab, pinned in its bubble, inside the window at every width.
  */

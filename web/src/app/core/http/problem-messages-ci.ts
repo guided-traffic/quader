@@ -54,6 +54,8 @@ export function describeCiProblem(code: string | null): string | null {
       return $localize`:@@problem.ci.groups-not-allowed-in-project:A project's mapping cannot carry groups. Groups are global grants; use the project's policies or inline grants.`;
     case 'policy_outside_project':
       return $localize`:@@problem.ci.policy-outside-project:A project's mapping can carry only the project's own policies.`;
+    case 'issuer_not_available':
+      return $localize`:@@problem.ci.issuer-not-available:This CI system is not available to projects. An administrator of Quader makes it available; until then a project's mapping on it can be deleted, not changed.`;
     case 'egress_denied':
       return $localize`:@@problem.ci.egress-denied:The server may not reach this address.`;
     case 'invalid_snippet':

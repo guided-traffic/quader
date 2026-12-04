@@ -155,6 +155,31 @@ func (q *Queries) CiIssuerBumpMappings(ctx context.Context, id string) (int64, e
 	return mappings_version, err
 }
 
+const ciIssuersNotAvailable = `-- name: CiIssuersNotAvailable :many
+SELECT id::text AS id FROM ci_issuers WHERE id = ANY($1::text[]::uuid[]) AND NOT available_to_projects
+`
+
+// The issuers among the given IDs that are not available to projects (R-CI-035): their project-tier mappings are suspended.
+func (q *Queries) CiIssuersNotAvailable(ctx context.Context, ids []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, ciIssuersNotAvailable, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const ciMappingByID = `-- name: CiMappingByID :many
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,
        COALESCE(m.delegation_id::text, '')::text AS delegation_id, m.name, m.priority, m.enabled,
@@ -862,8 +887,8 @@ func (q *Queries) CiMappingVersions(ctx context.Context, issuerID string) ([]CiM
 
 const ciMappingsActive = `-- name: CiMappingsActive :many
 SELECT m.id::text AS id, m.grant_version
-  FROM ci_mappings m JOIN principal p ON p.id = m.principal_id
- WHERE m.enabled AND p.status = 'active'
+  FROM ci_mappings m JOIN principal p ON p.id = m.principal_id JOIN ci_issuers i ON i.id = m.issuer_id
+ WHERE m.enabled AND p.status = 'active' AND (m.project_id IS NULL OR i.available_to_projects)
  ORDER BY m.id
 `
 
@@ -872,10 +897,11 @@ type CiMappingsActiveRow struct {
 	GrantVersion int64
 }
 
-// The mappings whose contributions a CI token still carries at use time (Q-CI-47): enabled, with an active principal, and
-// the grant version a contribution must carry to count (R-CI-017). Read by the build of the grant index in its snapshot
-// (internal/authz); a contribution of a mapping that is not listed, or listed at another grant version, is dropped by the
-// evaluator once the index is at least as fresh as the token's exchange.
+// The mappings whose contributions a CI token still carries at use time (Q-CI-47): enabled, with an active principal, not
+// a project's mapping on an issuer that is not available to projects (R-CI-035), and the grant version a contribution must
+// carry to count (R-CI-017). Read by the build of the grant index in its snapshot (internal/authz); a contribution of a
+// mapping that is not listed, or listed at another grant version, is dropped by the evaluator once the index is at least as
+// fresh as the token's exchange.
 func (q *Queries) CiMappingsActive(ctx context.Context) ([]CiMappingsActiveRow, error) {
 	rows, err := q.db.Query(ctx, ciMappingsActive)
 	if err != nil {

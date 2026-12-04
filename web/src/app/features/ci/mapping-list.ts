@@ -15,19 +15,22 @@ import { ciRoutes, UnconfirmedNote } from './ci-common';
 import { summarizeCondition, summarizeGrants, tierLabel } from './ci-model';
 import { ErrorNotice } from '../../shared/error-notice';
 import { Busy } from '../../shared/ui/busy';
+import { Help } from '../../shared/ui/help';
 
 /**
  * The mappings of an issuer in evaluation order (R-UI-035, R-CI-009, R-CI-019): tier, then priority,
  * each with the summary of its condition and its grants and its maximum token lifetime. Within a tier
  * the first matching mapping wins; the tiers' matches combine. With `project` the list is the project's
- * mappings (Q-CI-26) of one issuer or of all, and every link and write goes to the project routes.
+ * mappings (Q-CI-26) of one issuer or of all. A row of a project's tier opens, tests and deletes through that project's
+ * routes, also in an issuer's list: the issuer's routes address the system tier only (R-CI-019). A project's mapping on an
+ * issuer not available to projects is marked suspended (R-CI-035).
  */
 @Component({
   selector: 'quader-ci-mapping-list',
-  imports: [Busy, CdkMenu, CdkMenuItem, CdkMenuTrigger, RouterLink, ErrorNotice, DataTable, Needs, ProjectNeeds, UnconfirmedNote],
+  imports: [Busy, CdkMenu, CdkMenuItem, CdkMenuTrigger, RouterLink, ErrorNotice, DataTable, Help, Needs, ProjectNeeds, UnconfirmedNote],
   template: `
     <div class="toolbar">
-      @if (writable()) {
+      @if (writable() && !blocked()) {
         <a class="btn btn-confirm" [routerLink]="newLink()" [queryParams]="newQuery()" i18n="@@ci.mappings.add">New mapping</a>
       } @else {
         <button class="btn btn-confirm" type="button" disabled aria-describedby="needs-ci-mappings" i18n="@@ci.mappings.add-disabled">New mapping</button>
@@ -36,7 +39,9 @@ import { Busy } from '../../shared/ui/busy';
         <a class="btn btn-default" [routerLink]="testLink()" [queryParams]="testQuery()" i18n="@@ci.mappings.test-all">Test with claims</a>
       }
     </div>
-    @if (project(); as key) {
+    @if (writable() && blocked(); as reason) {
+      <p id="needs-ci-mappings" class="muted">{{ reason }}</p>
+    } @else if (project(); as key) {
       <quader-project-needs id="needs-ci-mappings" [state]="state()" capability="ci:write" />
     } @else {
       <quader-needs id="needs-ci-mappings" capability="ci:write" />
@@ -68,6 +73,12 @@ import { Busy } from '../../shared/ui/busy';
               @if (!m.enabled) {
                 <span class="badge"><span class="material-icons" aria-hidden="true">block</span><ng-container i18n="@@ci.mappings.disabled">Disabled</ng-container></span>
               }
+              @if (m.suspended) {
+                <span class="badge"
+                  ><span class="material-icons" aria-hidden="true">pause_circle</span><span class="help-anchor" i18n="@@ci.mappings.suspended">Suspended</span
+                  ><quader-help [text]="suspendedHelp" [about]="suspendedName"
+                /></span>
+              }
             </th>
             @if (project()) {
               <td translate="no">{{ m.issuer }}</td>
@@ -96,13 +107,13 @@ import { Busy } from '../../shared/ui/busy';
                   <div class="menu" cdkMenu>
                     <a class="menu-item" cdkMenuItem [routerLink]="mappingLink(m)" [queryParams]="linkQuery(m)" i18n="@@ci.mappings.edit">Edit</a>
                     @if (testable()) {
-                      <a class="menu-item" cdkMenuItem [routerLink]="testLink()" [queryParams]="testQuery(m)" i18n="@@ci.mappings.test">Test</a>
+                      <a class="menu-item" cdkMenuItem [routerLink]="testLink(m)" [queryParams]="testQuery(m)" i18n="@@ci.mappings.test">Test</a>
                     }
                     <button class="menu-item" cdkMenuItem type="button" (cdkMenuItemTriggered)="remove(m)" i18n="@@ci.mappings.delete">Delete</button>
                   </div>
                 </ng-template>
               } @else if (testable()) {
-                <a class="btn btn-tertiary" [routerLink]="testLink()" [queryParams]="testQuery(m)"
+                <a class="btn btn-tertiary" [routerLink]="testLink(m)" [queryParams]="testQuery(m)"
                   ><ng-container i18n="@@ci.mappings.test">Test</ng-container
                   ><span class="visually-hidden" translate="no">&ngsp;{{ m.name }}</span></a
                 >
@@ -127,6 +138,8 @@ export class MappingList {
   readonly issuer = input('');
   /** The project key of a project's screen; null for the system tier. */
   readonly project = input<string | null>(null);
+  /** Why no mapping can be created here although the caller may write, e.g. no issuer is available to the project; empty when one can. */
+  readonly blocked = input('');
 
   private readonly api = inject(CiApi);
   private readonly confirmer = inject(Confirm);
@@ -145,6 +158,8 @@ export class MappingList {
   protected readonly testable = computed(() => this.issuer() !== '' || this.project() !== null);
 
   protected readonly caption = $localize`:@@ci.mappings.caption:Mappings in evaluation order`;
+  protected readonly suspendedName = $localize`:@@ci.mappings.suspended:Suspended`;
+  protected readonly suspendedHelp = $localize`:@@ci.mappings.suspended-help:The issuer is not available to projects. The mapping is kept but gives no job anything until an administrator makes the issuer available again.`;
   protected readonly columns = computed<readonly TableColumn[]>(() => [
     { id: 'order', label: $localize`:@@ci.mappings.col.order:Order`, numeric: true },
     { id: 'name', label: $localize`:@@ci.mappings.col.name:Name` },
@@ -175,6 +190,11 @@ export class MappingList {
   protected grants = (m: CiMapping): string[] => summarizeGrants(m.grants);
   protected lifetime = (m: CiMapping): string => (m.maxTtlSeconds ? formatDuration(m.maxTtlSeconds, this.locale) : '–');
 
+  /** The project whose routes address the row: the screen's, or the row's own tier in an issuer's list (gap of R-UI-035). */
+  private projectOf(m?: CiMapping): string | null {
+    return this.project() ?? m?.project ?? null;
+  }
+
   protected newLink(): string[] {
     return ciRoutes.mapping(this.project(), this.issuer(), null);
   }
@@ -182,17 +202,17 @@ export class MappingList {
     return ciRoutes.mappingQuery(this.project(), this.issuer());
   }
   protected linkQuery(m: CiMapping): Record<string, string> | null {
-    return ciRoutes.mappingQuery(this.project(), m.issuer);
+    return ciRoutes.mappingQuery(this.projectOf(m), m.issuer);
   }
   protected mappingLink(m: CiMapping): string[] {
-    return ciRoutes.mapping(this.project(), m.issuer, m.name);
+    return ciRoutes.mapping(this.projectOf(m), m.issuer, m.name);
   }
-  protected testLink(): string[] {
-    return ciRoutes.test(this.project(), this.issuer());
+  protected testLink(m?: CiMapping): string[] {
+    return ciRoutes.test(this.projectOf(m), m?.issuer ?? this.issuer());
   }
   protected testQuery(m?: CiMapping): Record<string, string> | null {
     const issuer = m?.issuer ?? this.issuer();
-    if (!this.project()) return m ? { mapping: m.name } : null;
+    if (!this.projectOf(m)) return m ? { mapping: m.name } : null;
     return { ...(issuer ? { issuer } : {}), ...(m ? { mapping: m.name } : {}) };
   }
 
@@ -221,7 +241,7 @@ export class MappingList {
     });
     if (answer === null) return;
     try {
-      await this.api.deleteMapping(m.issuer, m.name, this.project());
+      await this.api.deleteMapping(m.issuer, m.name, this.projectOf(m));
       this.notifier.status($localize`:@@ci.mappings.deleted:Mapping deleted.`);
       await this.load();
     } catch (e) {

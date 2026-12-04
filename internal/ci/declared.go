@@ -24,6 +24,7 @@ func DeclaredFromConfig(c config.CIIssuer) DeclaredIssuer {
 		AllowMissingTyp: c.AllowMissingTyp, ClockSkewSeconds: c.ClockSkewSeconds, RequiredClaims: c.RequiredClaims,
 		PublicIssuer: c.PublicIssuer, PinClaims: c.PinClaims, SingleUseSubjectTokens: c.SingleUseSubjectTokens,
 		MaxTTLSeconds: c.MaxTTLSeconds, CABundleRef: c.CABundleRef, UseOutboundProxy: c.UseOutboundProxy,
+		AvailableToProjects: c.AvailableToProjects,
 	}
 }
 

@@ -52,6 +52,7 @@ config:
         kind: gitlab                       # gitlab, github, bitbucket or generic
         issuer: https://gitlab.example.com # example: exactly its iss
         public_issuer: false               # example: see Public issuer below
+        available_to_projects: true        # example: Owners may use it (CI systems); default false
         # example: a private CA's bundle, mounted with extraVolumes
         ca_bundle_ref: file:/var/run/secrets/gitlab-ca/ca.crt
 ```

@@ -183,10 +183,12 @@ func startDouble(t *testing.T, cfg oidcstub.Config) *double {
 	return &double{stub: stub, run: run, bundle: "file:" + path}
 }
 
-// body is the create request of an issuer of this double, a private instance with the default audiences.
+// body is the create request of an issuer of this double, a private instance with the default audiences, available to
+// projects (R-CI-035).
 func (d *double) body(name string, extra ...map[string]any) map[string]any {
 	b := map[string]any{
 		"name": name, "kind": "gitlab", "issuer": d.stub.Issuer(), "publicIssuer": false, "caBundleRef": d.bundle,
+		"availableToProjects": true,
 	}
 	for _, m := range extra {
 		for k, v := range m {

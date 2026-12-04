@@ -49,6 +49,7 @@ function issuerConflictFields(): Record<string, string> {
     '/issuer': $localize`:@@ci.form.issuer:Issuer URL`,
     '/description': $localize`:@@ci.form.description:Description`,
     '/enabled': $localize`:@@ci.form.enabled:Enabled`,
+    '/availableToProjects': $localize`:@@ci.form.available:Available to projects`,
     '/allowedAudiences': $localize`:@@ci.form.audiences:Accepted audiences`,
     '/exclusiveAudience': $localize`:@@ci.form.exclusive:Only these audiences`,
     '/allowedAlgorithms': $localize`:@@ci.form.algorithms:Signing algorithms`,
@@ -99,6 +100,7 @@ function issuerConflictFields(): Record<string, string> {
           <quader-text-field width="full" i18n-label="@@ci.form.issuer" label="Issuer URL" name="ro-issuer" [value]="i.issuer" [readonly]="true" />
           <quader-text-field width="name" i18n-label="@@ci.form.description" label="Description" name="ro-description" [value]="i.description || '–'" [readonly]="true" />
           <quader-text-field width="name" i18n-label="@@ci.form.enabled" label="Enabled" name="ro-enabled" [value]="i.enabled ? yes : no" [readonly]="true" />
+          <quader-text-field width="name" i18n-label="@@ci.form.available" label="Available to projects" name="ro-available" [value]="i.availableToProjects ? yes : no" [readonly]="true" [help]="availableHelp" />
           <quader-text-field width="full" i18n-label="@@ci.form.audiences" label="Accepted audiences" name="ro-audiences" [value]="i.allowedAudiences.join(', ')" [readonly]="true" />
           <quader-text-field width="name" i18n-label="@@ci.form.exclusive" label="Only these audiences" name="ro-exclusive" [value]="i.exclusiveAudience ? yes : no" [readonly]="true" />
           <quader-text-field width="name" i18n-label="@@ci.form.algorithms" label="Signing algorithms" name="ro-algorithms" [value]="i.allowedAlgorithms.join(', ')" [readonly]="true" />
@@ -214,6 +216,10 @@ function issuerConflictFields(): Record<string, string> {
         }
         <quader-text-field width="name" i18n-label="@@ci.form.description" label="Description" name="description" [(value)]="description" [error]="fieldError('/description')" />
         <quader-checkbox [checked]="enabled()" (checkedChange)="enabled.set($event)" i18n="@@ci.form.enabled-check">Enabled (disabling revokes the tokens issued through this issuer)</quader-checkbox>
+        <!-- The administrator's approval for projects (R-CI-035): a main setting, never behind the disclosure. -->
+        <quader-checkbox [checked]="availableToProjects()" [help]="availableHelp" [about]="availableName" (checkedChange)="availableToProjects.set($event)">
+          <ng-container i18n="@@ci.form.available-check">Available to projects: their Owners may give its pipelines rights</ng-container>
+        </quader-checkbox>
         <quader-text-field
           width="full"
           i18n-label="@@ci.form.audiences-lines"
@@ -375,6 +381,8 @@ export class IssuerForm {
   protected readonly pathHint = $localize`:@@ci.form.path-hint:One member of the claim path per line; one line for a top-level claim. Empty: the CI system has no such claim.`;
   protected readonly loadingProfiles = $localize`:@@ci.form.profiles-loading:Loading the CI systems…`;
   protected readonly kinds = KINDS;
+  protected readonly availableName = $localize`:@@ci.form.available:Available to projects`;
+  protected readonly availableHelp = $localize`:@@ci.form.available-help:On, the Owners of every project can choose this issuer for the mappings of their project. Off, no project is offered it: the mappings projects already have on it are kept but give nothing, and the tokens they gave end at once.`;
   protected readonly yes = $localize`:@@ci.yes:yes`;
   protected readonly no = $localize`:@@ci.no:no`;
 
@@ -382,6 +390,7 @@ export class IssuerForm {
   protected readonly url = signal('https://');
   protected readonly description = signal('');
   protected readonly enabled = signal(true);
+  protected readonly availableToProjects = signal(false);
   protected readonly audiences = signal('');
   protected readonly exclusiveAudience = signal(true);
   protected readonly publicIssuer = signal(true);
@@ -567,6 +576,7 @@ export class IssuerForm {
     this.url.set(d.issuer);
     this.description.set(d.description ?? '');
     this.enabled.set(d.enabled ?? true);
+    this.availableToProjects.set(d.availableToProjects ?? false);
     this.audiences.set((d.allowedAudiences ?? []).join('\n'));
     this.exclusiveAudience.set(d.exclusiveAudience ?? true);
     this.publicIssuer.set(d.publicIssuer ?? true);
@@ -596,6 +606,7 @@ export class IssuerForm {
     this.url.set(i.issuer);
     this.description.set(i.description);
     this.enabled.set(i.enabled);
+    this.availableToProjects.set(i.availableToProjects);
     this.audiences.set(i.allowedAudiences.join('\n'));
     this.exclusiveAudience.set(i.exclusiveAudience);
     this.publicIssuer.set(i.publicIssuer);
@@ -664,6 +675,7 @@ export class IssuerForm {
       maxTtlSeconds: Number.isFinite(ttl) && ttl > 0 ? ttl : null,
       caBundleRef: this.caBundleRef().trim() || null,
       useOutboundProxy: this.useOutboundProxy(),
+      availableToProjects: this.availableToProjects(),
     };
   }
 

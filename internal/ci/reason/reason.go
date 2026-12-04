@@ -84,6 +84,7 @@ const (
 	TemplateUnanchored       Reason = "template_unanchored"
 	ConditionInvalid         Reason = "condition_invalid"     // depth, leaves, list size, regex, glob (R-CI-010)
 	MappingLimitReached      Reason = "mapping_limit_reached" // ci.mappings.max_per_issuer
+	IssuerNotAvailable       Reason = "issuer_not_available"  // a project-tier write (R-CI-035)
 	PriorityTaken            Reason = "priority_taken"        // 409 (R-CI-009)
 	EgressDenied             Reason = "egress_denied"         // the failure class of a fetch (R-CI-003)
 	UnknownPolicy            Reason = "unknown_policy"

@@ -120,6 +120,15 @@ func TestR_CI_020_TheIssuerComparator(t *testing.T) {
 			}
 		}
 	})
+	t.Run("R-CI-035 withdrawing the availability to projects narrows, granting it does not", func(t *testing.T) {
+		available := with(func(is *Issuer) { is.AvailableToProjects = true })
+		if !cmp.Narrows(available, journaledIssuer(base)) {
+			t.Error("available to not available must narrow, so a restore withdraws it again")
+		}
+		if cmp.Narrows(journaledIssuer(base), available) {
+			t.Error("not available to available must not narrow")
+		}
+	})
 	t.Run("R-CI-020 an added audience is skipped, and a forged before-state turns it into a suspension, never an acceptance", func(t *testing.T) {
 		cur := journaledIssuer(base)
 		after := with(func(is *Issuer) { is.AllowedAudiences = append(is.AllowedAudiences, "https://new.example.com") })

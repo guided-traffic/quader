@@ -32,7 +32,7 @@ import { PageHeader } from '../../shared/ui/page-header';
     } @else {
       <section class="card" aria-labelledby="ci-p-issuers">
         <h2 id="ci-p-issuers" i18n="@@ci.project.issuers">Issuers you can use</h2>
-        <p class="muted" i18n="@@ci.project.issuers-hint">Issuers are managed by the administrators of Quader. A mapping names one of them.</p>
+        <p class="muted" i18n="@@ci.project.issuers-hint">The administrators of Quader decide which CI systems projects may use. A mapping names one of them.</p>
         <quader-data-table
           [caption]="caption"
           [columns]="columns"
@@ -41,8 +41,8 @@ import { PageHeader } from '../../shared/ui/page-header';
           loadingText="Loading the issuers."
           i18n-loadingText="@@ci.issuers.loading"
           [empty]="issuers().length === 0"
-          i18n-emptyText="@@ci.project.issuers-empty"
-          emptyText="No issuer is registered yet. Ask an administrator of Quader."
+          i18n-emptyText="@@ci.project.issuers-none"
+          emptyText="No CI system is available to projects yet. Ask an administrator of Quader."
         >
           @for (i of issuers(); track i.name) {
             <tr>
@@ -57,7 +57,7 @@ import { PageHeader } from '../../shared/ui/page-header';
 
       <section class="card" aria-labelledby="ci-p-mappings">
         <h2 id="ci-p-mappings" i18n="@@ci.project.mappings">Mappings of the project</h2>
-        <quader-ci-mapping-list [project]="project()" />
+        <quader-ci-mapping-list [project]="project()" [blocked]="loaded() && issuers().length === 0 ? noIssuer : ''" />
       </section>
 
       <section class="card" aria-labelledby="ci-p-issuances">
@@ -77,6 +77,7 @@ export class ProjectCi {
   protected readonly issuers = signal<readonly CiIssuerChoice[]>([]);
   protected readonly loaded = signal(false);
   protected readonly error = signal<ApiError | null>(null);
+  protected readonly noIssuer = $localize`:@@ci.project.no-issuer:A mapping needs a CI system that is available to projects.`;
   protected readonly yes = $localize`:@@ci.yes:yes`;
   protected readonly no = $localize`:@@ci.no:no`;
 

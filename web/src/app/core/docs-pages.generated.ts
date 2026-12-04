@@ -210,7 +210,10 @@ export interface DocPages {
     | 'test-a-mapping-with-the-dry-run'
     | 'troubleshoot-refused-exchanges'
     | 'who-does-what';
-  'administer/ci-systems': 'issuers-and-their-pins' | 'where-no-branch-is-confirmed-as-protected';
+  'administer/ci-systems':
+    | 'issuers-and-their-pins'
+    | 'make-a-ci-system-available-to-projects'
+    | 'where-no-branch-is-confirmed-as-protected';
   'administer/repositories':
     | 'after-a-restore'
     | 'create-a-repository'

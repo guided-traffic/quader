@@ -57,6 +57,7 @@ type ciMappingIn struct {
 	ReadOnlyUpdatedAt json.RawMessage `json:"updatedAt"`
 	ReadOnlyWarnings  json.RawMessage `json:"warnings"`
 	ReadOnlyNote      json.RawMessage `json:"unconfirmedProtection"`
+	ReadOnlySuspended json.RawMessage `json:"suspended"`
 }
 
 // decodeMapping reads and checks the shape of a mapping body: the condition goes through the parser of the
@@ -176,6 +177,7 @@ type ciMappingOut struct {
 	Tier          string            `json:"tier"`
 	Project       string            `json:"project,omitempty"`
 	Issuer        string            `json:"issuer"`
+	Suspended     bool              `json:"suspended,omitempty"`
 	Version       int64             `json:"version"`
 	CreatedBy     string            `json:"createdBy"`
 	CreatedAt     time.Time         `json:"createdAt"`
@@ -190,7 +192,7 @@ func mappingOut(m ci.Mapping, warnings []claims.Warning, saved bool) ciMappingOu
 		Name: m.Name, Description: m.Description, Priority: m.Priority, Enabled: m.Enabled,
 		Match: m.Match, Grants: grantsOut(m.Grants), MaxTTLSeconds: m.MaxTTLSeconds,
 		Options: ciOptionsOut{CrossProjectSource: m.Options.CrossProjectSource, AllowUnprotectedRefs: m.Options.AllowUnprotectedRefs},
-		Tier:    m.Tier, Project: m.Project, Issuer: m.Issuer, Version: m.Version, CreatedBy: m.CreatedBy,
+		Tier:    m.Tier, Project: m.Project, Issuer: m.Issuer, Suspended: m.Suspended, Version: m.Version, CreatedBy: m.CreatedBy,
 		CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
 	}
 	if m.Unconfirmed != claims.Confirmed {

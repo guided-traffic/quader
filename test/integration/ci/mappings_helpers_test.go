@@ -14,10 +14,11 @@ import (
 // the reads of the audit events and the answers.
 
 // issuerBody is the create request of a CI issuer that fetches nothing: the tests of the mappings need the
-// row, not the keys.
+// row, not the keys. It is available to projects (R-CI-035), so the project tests can use it.
 func issuerBody(name string, public bool) map[string]any {
 	return map[string]any{
 		"name": name, "kind": "gitlab", "issuer": "https://" + name + ".example.com", "publicIssuer": public, "validate": false,
+		"availableToProjects": true,
 	}
 }
 

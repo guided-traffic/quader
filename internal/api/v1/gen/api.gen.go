@@ -12298,6 +12298,9 @@ type CiIssuer struct {
 	AllowedAudiences []string `json:"allowedAudiences"`
 	AllowedTyp       []string `json:"allowedTyp"`
 
+	// AvailableToProjects `true`: offered to the Owners of every project, whose mappings on it then contribute. `false`: a project-tier write answers `422 issuer_not_available`; switching it off suspends the issuer's project mappings and ends the tokens they gave (R-CI-035).
+	AvailableToProjects bool `json:"availableToProjects"`
+
 	// CaBundleRef A reference to a PEM bundle (file or environment variable), never key material.
 	CaBundleRef      *string   `json:"caBundleRef"`
 	ClockSkewSeconds int       `json:"clockSkewSeconds"`
@@ -12394,6 +12397,9 @@ type CiIssuerCreate struct {
 	AllowedAudiences *[]string `json:"allowedAudiences,omitempty"`
 	AllowedTyp       *[]string `json:"allowedTyp,omitempty"`
 
+	// AvailableToProjects `true`: offered to the Owners of every project, whose mappings on it then contribute. `false`: a project-tier write answers `422 issuer_not_available`; switching it off suspends the issuer's project mappings and ends the tokens they gave (R-CI-035).
+	AvailableToProjects *bool `json:"availableToProjects,omitempty"`
+
 	// CaBundleRef A reference to a PEM bundle (file or environment variable), never key material.
 	CaBundleRef      *string    `json:"caBundleRef,omitempty"`
 	ClockSkewSeconds *int       `json:"clockSkewSeconds,omitempty"`
@@ -12473,6 +12479,9 @@ type CiIssuerInput struct {
 	// AllowedAudiences Omitted on create: the base URL and `npm:<host name>`.
 	AllowedAudiences *[]string `json:"allowedAudiences,omitempty"`
 	AllowedTyp       *[]string `json:"allowedTyp,omitempty"`
+
+	// AvailableToProjects `true`: offered to the Owners of every project, whose mappings on it then contribute. `false`: a project-tier write answers `422 issuer_not_available`; switching it off suspends the issuer's project mappings and ends the tokens they gave (R-CI-035).
+	AvailableToProjects *bool `json:"availableToProjects,omitempty"`
 
 	// CaBundleRef A reference to a PEM bundle (file or environment variable), never key material.
 	CaBundleRef      *string    `json:"caBundleRef,omitempty"`
@@ -12616,6 +12625,9 @@ type CiMapping struct {
 	// Project The project key of a project mapping.
 	Project *string `json:"project,omitempty"`
 
+	// Suspended Derived, present and `true` only on a project mapping whose issuer is not available to projects: it is kept and contributes nothing until the issuer is available again (R-CI-035).
+	Suspended *bool `json:"suspended,omitempty"`
+
 	// Tier `system` or `project:<key>`; `delegation:<id>` from P1.
 	Tier string `json:"tier"`
 
@@ -12657,6 +12669,7 @@ type CiMappingInput struct {
 	// Priority Unique within the issuer's tier.
 	Priority  int          `json:"priority"`
 	Project   *string      `json:"project,omitempty"`
+	Suspended *bool        `json:"suspended,omitempty"`
 	Tier      *string      `json:"tier,omitempty"`
 	UpdatedAt *time.Time   `json:"updatedAt,omitempty"`
 	Version   *int64       `json:"version,omitempty"`

@@ -818,6 +818,28 @@ describe('The CI identity of a project (R-UI-035)', () => {
     await expectAccessible(root);
   });
 
+  it('R-CI-035 with no CI system available to projects the screen says so, "New mapping" is unavailable and a kept mapping reads suspended', async () => {
+    const { root, fixture } = await renderScreen(ProjectCi, {
+      inputs: { project: 'web' },
+      capabilities: [],
+      setup: (g) => {
+        projectAdmin()(g);
+        ci(g).issuers = ci(g).issuers.map((i) => ({ ...i, availableToProjects: false }));
+        ci(g).mappings = [sampleMapping({ name: 'web-x', tier: 'project:web', project: 'web', suspended: true })];
+      },
+    });
+    await settle(fixture);
+    const sections = [...root.querySelectorAll('section.card')];
+    expect(text(sections[0]!)).toContain('No CI system is available to projects yet. Ask an administrator of Quader.');
+    expect(sections[1]!.querySelector('a[href="/projects/web/ci/mappings/new"]')).toBeNull();
+    const add = buttonByText(sections[1]!, 'New mapping') as HTMLButtonElement;
+    expect(add.disabled).toBe(true);
+    expect(document.getElementById(add.getAttribute('aria-describedby')!)!.textContent).toContain(
+      'A mapping needs a CI system that is available to projects.',
+    );
+    expect(text(sections[1]!.querySelector('tbody tr th')!)).toContain('Suspended');
+    await expectAccessible(root);
+  });
 });
 
 describe('The project sidebar links to the CI identity (R-UI-035, R-UI-002)', () => {

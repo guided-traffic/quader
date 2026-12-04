@@ -3753,9 +3753,12 @@ messages repeat values of the answer, and npm and OCI have none).
 [Q-CI-73](spec/ci-federation.md#q-ci-73--a-write-where-the-ci-system-asserts-no-protection-pins-repository-and-branch),
 [Q-CI-86](spec/ci-federation.md#q-ci-86--a-write-where-the-token-names-no-repository-or-branch-pins-the-identity)); the parts the
 development agent decided under his words stand until he objects ([Q-CI-74](spec/ci-federation.md#q-ci-74--an-administrator-makes-an-issuer-available-to-projects),
+[Q-CI-79](spec/ci-federation.md#q-ci-79--a-withdrawn-issuer-suspends-the-projects-mappings-and-ends-their-tokens),
 [Q-CI-75](spec/ci-federation.md#q-ci-75--one-instance-wide-ci-view-lists-and-edits-every-mapping),
 [Q-CI-76](spec/ci-federation.md#q-ci-76--browsing-uses-a-read-only-login-per-provider-registered-once-by-an-administrator),
-[Q-CI-87](spec/ci-federation.md#q-ci-87--every-valid-job-of-a-private-issuer-may-read-a-set-of-repositories-named-once)). Specified, not built.
+[Q-CI-87](spec/ci-federation.md#q-ci-87--every-valid-job-of-a-private-issuer-may-read-a-set-of-repositories-named-once)). Built: the
+profiles, Bitbucket and the recipes (package P1) and the issuers available to projects (R-CI-035, package P2); the rest specified,
+not built.
 
 **Context.** The owner asked on 2026-12-04 that pipelines of gitlab.com, github.com, bitbucket.org, other well-known CI systems and
 self-hosted instances read and write artifacts, signing in "mit dem derzeitigen JOB_TOKEN", with the instances an administrator
@@ -11760,10 +11763,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CI
 
-68 questions on [spec/ci-federation.md](spec/ci-federation.md).
+69 questions on [spec/ci-federation.md](spec/ci-federation.md).
 
 <details>
-<summary>Q-CI: 68 questions</summary>
+<summary>Q-CI: 69 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11830,6 +11833,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CI-76](spec/ci-federation.md#q-ci-76--browsing-uses-a-read-only-login-per-provider-registered-once-by-an-administrator) | Browsing uses a read-only login per provider, registered once by an administrator | Decided by the development agent under the owner's words of 2026-12-04 | (a) Per provider the read-only login the provider offers first, registered once per provider instance by an administrator in the values; a pasted read-only token where a provider has no such login | [ADR-330](#adr-330--every-ci-system-signs-in-with-its-jobs-id-token-and-a-profile-per-system-names-its-claims) |
 | [Q-CI-77](spec/ci-federation.md#q-ci-77--conditions-stay-on-raw-claims-a-profile-adds-a-normalised-identity-beside-them) | Conditions stay on raw claims; a profile adds a normalised identity beside them | Decided by the development agent | (a) Conditions on the provider's claims; a profile maps the claims to roles, and the issuance record, the owner key, a signature's origin, the fork guard, the rule of R-CI-032 and the picker read the roles | — |
 | [Q-CI-78](spec/ci-federation.md#q-ci-78--bitbuckets-workspace-audience-is-tolerated-never-accepted-alone) | Bitbucket's workspace audience is tolerated, never accepted alone | Decided by the development agent | (c) A new issuer field `tolerated_audiences` (globs): such an element may stand beside an allowed audience, never satisfy the check alone | — |
+| [Q-CI-79](spec/ci-federation.md#q-ci-79--a-withdrawn-issuer-suspends-the-projects-mappings-and-ends-their-tokens) | A withdrawn issuer suspends the project's mappings and ends their tokens | Decided by the development agent under the owner's words of 2026-12-04 | (a) Suspend, end the tokens, keep the rows | [ADR-330](#adr-330--every-ci-system-signs-in-with-its-jobs-id-token-and-a-profile-per-system-names-its-claims) |
 | [Q-CI-82](spec/ci-federation.md#q-ci-82--a-generic-issuer-records-its-recipe-and-names-its-role-claims-as-paths) | A generic issuer records its recipe and names its role claims as paths | Decided by the development agent | (b) The issuer records its `recipe`; the recipe gives every role, the four fields override theirs, each a claim path (a list of members) | — |
 | [Q-CI-83](spec/ci-federation.md#q-ci-83--the-issuer-double-stands-for-another-ci-system-by-its-path-and-the-claim-set-it-mints) | The issuer double stands for another CI system by its path and the claim set it mints | Decided by the development agent | (b) One double per issuer, `Config.Path` for an issuer URL with a path and `MintOptions.Base` for the claim set, which the test takes from the profile's fixture | — |
 | [Q-CI-86](spec/ci-federation.md#q-ci-86--a-write-where-the-token-names-no-repository-or-branch-pins-the-identity) | A write where the token names no repository or branch pins the identity | Decided by the owner on 2026-12-04 | (b), the owner's decision: the note says that the CI system names no repository or branch and every pipeline that may use that identity can write; the gap gets an H-entry. | [ADR-330](#adr-330--every-ci-system-signs-in-with-its-jobs-id-token-and-a-profile-per-system-names-its-claims) |
@@ -14105,10 +14109,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-887 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+888 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 887 questions</summary>
+<summary>Q-UI: 888 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14999,6 +15003,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1681](spec/api-and-ui.md#q-ui-1681--the-reference-is-generated-from-the-codes-sources) | The reference is generated from the code's sources | Decided by the development agent on 2026-11-29 | (a). | — |
 | [Q-UI-1682](spec/api-and-ui.md#q-ui-1682--a-page-is-github-compatible-markdown-with-four-conventions) | A page is GitHub-compatible Markdown with four conventions | Decided by the development agent on 2026-11-28 | (a). | [ADR-318](#adr-318--the-documentation-leaves-the-application) |
 | [Q-UI-1683](spec/api-and-ui.md#q-ui-1683--share-by-link-is-a-dialog-of-the-files-acts-not-a-section-of-its-page) | Share by link is a dialog of the file's acts, not a section of its page | Decided by the development agent | — | — |
+| [Q-UI-1688](spec/api-and-ui.md#q-ui-1688--a-projects-ci-screen-says-why-it-cannot-take-a-mapping-and-marks-a-suspended-one) | A project's CI screen says why it cannot take a mapping and marks a suspended one | Decided by the development agent | — | — |
 
 </details>
 

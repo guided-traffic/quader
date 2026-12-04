@@ -19,6 +19,19 @@ claims. GitLab's profile was checked against a recorded token, the others agains
 | Azure DevOps through Microsoft Entra | `https://login.microsoftonline.com/<tenant>/v2.0` | the service principal's `oid` |
 | Kubernetes service accounts (Tekton, Argo Workflows) | the cluster's service-account issuer | namespace, service account UID |
 
+## Make a CI system available to projects
+
+**Who:** `available_to_projects` in the Helm values, or holders of `ci:write` in the issuer's settings
+
+Off by default: a new issuer serves the tier `system` alone. **Projects** in the issuer list shows each issuer's state.
+
+| Issuer | Its Owners | Their mappings on it |
+|---|---|---|
+| Available | See and use it | Work |
+| Not available | Neither (`issuer_not_available`), but may delete | **Suspended**: kept, give nothing; their tokens' grants end at once |
+
+Making it available again restores the mappings, not the ended tokens: the jobs exchange again.
+
 ## Where no branch is confirmed as protected
 
 Where the system does not confirm a protected branch, a writing mapping pins the repository and the exact branch, or the identity

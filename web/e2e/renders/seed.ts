@@ -2049,8 +2049,9 @@ const ciTokenId = '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1d01';
 /** The CI issuers of the renders: disabled, so that no render fetches a key set. */
 function ciIssuerSql(): string {
   return `
-INSERT INTO ci_issuers (id, name, kind, issuer, allowed_audiences, required_claims, pin_claims, single_use_subject_tokens, enabled, description)
-SELECT gen_random_uuid(), ${lit(ciIssuer)}, 'gitlab', 'https://gitlab.renders.invalid', '{quader}', '{project_id}', '{project_id}', false, false,
+INSERT INTO ci_issuers (id, name, kind, issuer, allowed_audiences, required_claims, pin_claims, single_use_subject_tokens, enabled,
+                        available_to_projects, description)
+SELECT gen_random_uuid(), ${lit(ciIssuer)}, 'gitlab', 'https://gitlab.renders.invalid', '{quader}', '{project_id}', '{project_id}', false, false, true,
        'The renders'' CI issuer: disabled, its key set is never fetched.'
  WHERE NOT EXISTS (SELECT 1 FROM ci_issuers WHERE name = ${lit(ciIssuer)});
 INSERT INTO ci_issuers (id, name, kind, issuer, allowed_audiences, required_claims, pin_claims, single_use_subject_tokens, enabled, public_issuer,

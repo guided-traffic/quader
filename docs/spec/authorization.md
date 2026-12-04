@@ -2747,7 +2747,7 @@ Operations of other pages below a project, each declared with `project: path.pro
 | `GET/POST /projects/{projectKey}/policies`, `GET/PUT/PATCH/DELETE …/policies/{name}` (R-AUTHZ-021) | `policies:read` or `policies:write`, `projectRole: owner` | An Owner |
 | `POST /authz/validate-policy` with `"project": "<projectKey>"` | `policies:read`; the handler admits an Owner of the named project | An Owner |
 | `/projects/{projectKey}/service-accounts[/{name}[/disable\|/enable\|/tokens]]` ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-020) | `identities:read`, `identities:write` or `tokens:revoke`, `projectRole: owner` | An Owner, with the token rules above |
-| `/projects/{projectKey}/ci/…` ([ci-federation.md](ci-federation.md) R-CI-019) | `ci:read` or `ci:write`, `projectRole: owner` | An Owner |
+| `/projects/{projectKey}/ci/…` ([ci-federation.md](ci-federation.md) R-CI-019; they offer and accept only the issuers available to projects, R-CI-035) | `ci:read` or `ci:write`, `projectRole: owner` | An Owner |
 | `GET /tokens`, `GET/DELETE /tokens/{id}` | `authenticated` | Also the tokens of the project's service accounts, for an Owner |
 
 - `PUT /api/v1/projects/{projectKey}` follows [api-and-ui.md](api-and-ui.md) R-API-012 and Q-API-2: without `If-Match` it

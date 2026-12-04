@@ -66,6 +66,13 @@ import { PageHeader } from '../../shared/ui/page-header';
               }
             }
           </td>
+          <td>
+            @if (i.availableToProjects) {
+              <ng-container i18n="@@ci.issuers.available">Available</ng-container>
+            } @else {
+              <span class="muted" i18n="@@ci.issuers.not-available">Not available</span>
+            }
+          </td>
           <td class="num">{{ i.mappingCount ?? 0 }}</td>
           <td>
             @if (i.keys?.lastError) {
@@ -118,6 +125,11 @@ export class IssuerList {
     { id: 'kind', label: $localize`:@@ci.issuers.col.kind:Kind` },
     { id: 'issuer', label: $localize`:@@ci.issuers.col.issuer:Issuer URL` },
     { id: 'audiences', label: $localize`:@@ci.issuers.col.audiences:Audiences` },
+    {
+      id: 'projects',
+      label: $localize`:@@ci.issuers.col.projects:Projects`,
+      help: $localize`:@@ci.issuers.col.projects-help:Whether the Owners of projects may choose the issuer for the mappings of their project. Set it in the issuer's settings.`,
+    },
     { id: 'mappings', label: $localize`:@@ci.issuers.col.mappings:Mappings`, numeric: true },
     { id: 'keys', label: $localize`:@@ci.issuers.col.keys:Signing keys` },
     { id: 'source', label: $localize`:@@ci.issuers.col.source:Source`, help: $localize`:@@ci.issuers.col.source-help:An issuer of the Helm configuration is changed there, not here.` },

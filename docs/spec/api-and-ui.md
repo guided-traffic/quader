@@ -5997,10 +5997,15 @@ Priority: **MVP** · Covers: UI-049, CIOIDC-024
   CIOIDC-024 ([GitLab ID tokens](https://docs.gitlab.com/ci/secrets/id_token_authentication/)).
 - Delegations (P1) and issuances (R-UI-030) are tabs of the issuer.
 - The mapping list shows the note of R-CI-032 at each mapping that carries `unconfirmedProtection` (package P1). The issuance list
-  and its detail name the normalised identity: repository (path and ID), run and job, the actor. Specified, not built: the switch
-  "Available to projects" (R-CI-035) and, as a
-  **correction**, a project-tier row of an issuer's Mappings tab links to the project's route, not to
-  `/admin/ci/{issuer}/mappings/{name}`, which reads the system tier (package P2).
+  and its detail name the normalised identity: repository (path and ID), run and job, the actor.
+- The issuers available to projects ([ci-federation.md](ci-federation.md) R-CI-035, built 2026-12-04, package P2): the issuer's
+  settings carry **Available to projects** as a main setting beside **Enabled**, with its help; the issuer list says per issuer
+  whether projects may use it (column **Projects**); a project's screen lists only the issuers available to it and, with none,
+  says so and offers **New mapping** unavailable with the reason; a mapping kept on a withdrawn issuer is marked **Suspended** with
+  its help ([Q-UI-1688](#q-ui-1688--a-projects-ci-screen-says-why-it-cannot-take-a-mapping-and-marks-a-suspended-one)).
+  **Correction, built:** a project-tier row of an issuer's Mappings tab opens, tests and deletes through the project's routes; the
+  link went to `/admin/ci/{issuer}/mappings/{name}`, which reads the system tier, so it answered 404 or opened, and deleted, a system
+  mapping of the same name.
 - An issuer of the Helm configuration (Q-CI-16) shows its settings as read-only fields under the mark **Helm configuration** with its help,
   and its **Delete issuer** unavailable with the key as its tooltip until it leaves the configuration (R-UI-270).
 - An Owner of a project reaches the project's CI mappings from the project (the project route family of
@@ -35564,6 +35569,20 @@ dialog**. A file's page shows what every reader of the file needs; links are a p
 and the same dialog serves a folder's row and a version's file of the package formats, which have no page per file. The new link is
 shown at once in it, with every address; a link is shown again from its row, since the publisher may need it again (Q-STOR-535).
 **Applied in the spec:** R-UI-278.
+
+### Q-UI-1688 · A project's CI screen says why it cannot take a mapping and marks a suspended one
+
+Status: **Decided by the development agent** (CI package P2, 2026-12-04).
+
+Context: with the issuers available to projects ([ci-federation.md](ci-federation.md) R-CI-035), a project may have no issuer to
+choose, and its mappings on a withdrawn issuer stay and contribute nothing. Options: show the empty issuer list only; or say it where
+the act is. Chosen: **where the act is**. The issuer table says "No CI system is available to projects yet. Ask an administrator of
+Quader."; **New mapping** stays in its place, unavailable, described by "A mapping needs a CI system that is available to projects."
+(R-UI-270), so the Owner neither opens an editor with nothing to choose nor wonders where the button went. A kept mapping carries the
+mark **Suspended** beside its name with the help sign that says why and who can end it, in the project's list and in the issuer's,
+as **Disabled** is marked. The issuer list gains the column **Projects** (Available, Not available), so the administrator sees the
+approval of every issuer at once.
+**Applied in the spec:** R-UI-035.
 
 ## What this does not cover
 

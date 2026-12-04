@@ -73,6 +73,10 @@ type Issuer struct {
 	RepositoryClaim  claims.ClaimRef
 	RefClaim         claims.ClaimRef
 	EnvironmentClaim claims.ClaimRef
+	// AvailableToProjects is the administrator's approval of the issuer for projects (R-CI-035): only then is it
+	// offered to a project's Owner and accepts a project-tier mapping, and only then do its project-tier mappings
+	// contribute.
+	AvailableToProjects bool
 	// ToleratedAudiences are globs of audiences that may stand beside Quader's own in aud (R-CI-031).
 	ToleratedAudiences       []string
 	Source                   string
@@ -145,11 +149,12 @@ type IssuerInput struct {
 	// Recipe names the recipe of a generic issuer (R-CI-034); its values fill what the input leaves out.
 	Recipe string
 	// The role claims of a generic issuer (R-CI-031): nil takes the recipe's, an empty reference names none.
-	ProtectionClaim    claims.ClaimRef
-	RepositoryClaim    claims.ClaimRef
-	RefClaim           claims.ClaimRef
-	EnvironmentClaim   claims.ClaimRef
-	ToleratedAudiences []string
+	ProtectionClaim     claims.ClaimRef
+	RepositoryClaim     claims.ClaimRef
+	RefClaim            claims.ClaimRef
+	EnvironmentClaim    claims.ClaimRef
+	ToleratedAudiences  []string
+	AvailableToProjects *bool
 }
 
 // DeclaredIssuer is an issuer of ci.issuers in the system configuration (R-CI-001, Q-CI-16): the
@@ -234,6 +239,9 @@ type Mapping struct {
 	Unconfirmed claims.UnconfirmedCase
 	// policyActions are the actions the policies that list the mapping give it, read with the bindings.
 	policyActions []claims.Action
+	// Suspended is derived, never stored: a project-tier mapping whose issuer is not available to projects (R-CI-035).
+	// It stays as it is and contributes nothing until the issuer is available again.
+	Suspended bool
 }
 
 // PrincipalName is the name of the mapping's principal: "<issuer>/<name>" for a mapping of the system

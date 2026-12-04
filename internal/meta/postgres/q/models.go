@@ -554,6 +554,7 @@ type CiIssuer struct {
 	RefClaim                 []string
 	EnvironmentClaim         []string
 	ToleratedAudiences       []string
+	AvailableToProjects      bool
 }
 
 type CiIssuerKey struct {

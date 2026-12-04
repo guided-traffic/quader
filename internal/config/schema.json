@@ -1497,6 +1497,10 @@
                 },
                 "type": "array"
               },
+              "available_to_projects": {
+                "description": "Default false: true offers the issuer to the Owners of every project, whose mappings on it then contribute. Switched off, the project mappings of the issuer stay and contribute nothing, and the tokens they gave end.",
+                "type": "boolean"
+              },
               "ca_bundle_ref": {
                 "description": "A PEM bundle for an instance behind a private CA, beside the system roots: file:/path or env:NAME; never key material.",
                 "type": "string"

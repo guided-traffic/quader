@@ -234,7 +234,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `ci`
 
 <details>
-<summary>53 keys</summary>
+<summary>54 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
@@ -253,6 +253,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `ci.issuers[].allowed_algorithms` | list | Default \[RS256\]; of RS256, RS384, RS512, PS256, PS384, PS512, ES256, ES384 and EdDSA, never none or an HMAC algorithm. |
 | `ci.issuers[].allowed_audiences` | list | Default server.base\_url and npm:\<its host name\>: the aud values accepted, exact strings, at least one. Add a further origin a pipeline uses as its audience. |
 | `ci.issuers[].allowed_typ` | list | Default \[JWT\]: the typ header values accepted, compared case-insensitively. |
+| `ci.issuers[].available_to_projects` | boolean | Default false: true offers the issuer to the Owners of every project, whose mappings on it then contribute. Switched off, the project mappings of the issuer stay and contribute nothing, and the tokens they gave end. |
 | `ci.issuers[].ca_bundle_ref` | string | A PEM bundle for an instance behind a private CA, beside the system roots: file:/path or env:NAME; never key material. |
 | `ci.issuers[].clock_skew_seconds` | integer | Default 60, 0 to 300: the leeway for exp, nbf and iat. |
 | `ci.issuers[].description` | string | Free text, at most 1024 characters. |

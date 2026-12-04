@@ -1646,9 +1646,18 @@
         <target>Die Zuordnung eines Projekts kann nur die eigenen Richtlinien des Projekts tragen.</target>
       </segment>
     </unit>
-    <unit id="problem.ci.egress-denied">
+    <unit id="problem.ci.issuer-not-available">
       <notes>
         <note category="location">src/app/core/http/problem-messages-ci.ts:58</note>
+      </notes>
+      <segment>
+        <source>This CI system is not available to projects. An administrator of Quader makes it available; until then a project&apos;s mapping on it can be deleted, not changed.</source>
+        <target>Dieses CI-System ist für Projekte nicht verfügbar. Ein Administrator von Quader macht es verfügbar; bis dahin kann die Zuordnung eines Projekts darauf gelöscht, aber nicht geändert werden.</target>
+      </segment>
+    </unit>
+    <unit id="problem.ci.egress-denied">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:60</note>
       </notes>
       <segment>
         <source>The server may not reach this address.</source>
@@ -1657,7 +1666,7 @@
     </unit>
     <unit id="problem.ci.invalid-snippet">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:60</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:62</note>
       </notes>
       <segment>
         <source>No snippet can be made for this mapping and client.</source>
@@ -12108,8 +12117,8 @@
     <unit id="ci.form.name">
       <notes>
         <note category="location">src/app/features/ci/issuer-form.ts:48</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:97</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:180,181</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:98</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:182,183</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -12119,8 +12128,8 @@
     <unit id="ci.form.issuer">
       <notes>
         <note category="location">src/app/features/ci/issuer-form.ts:49</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:99</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:191,193</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:100</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:193,195</note>
       </notes>
       <segment>
         <source>Issuer URL</source>
@@ -12130,8 +12139,8 @@
     <unit id="ci.form.description">
       <notes>
         <note category="location">src/app/features/ci/issuer-form.ts:50</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:100</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:215</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:101</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:217</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -12141,17 +12150,28 @@
     <unit id="ci.form.enabled">
       <notes>
         <note category="location">src/app/features/ci/issuer-form.ts:51</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:101</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:102</note>
       </notes>
       <segment>
         <source>Enabled</source>
         <target>Aktiviert</target>
       </segment>
     </unit>
-    <unit id="ci.form.audiences">
+    <unit id="ci.form.available">
       <notes>
         <note category="location">src/app/features/ci/issuer-form.ts:52</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:102</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:103</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:384</note>
+      </notes>
+      <segment>
+        <source>Available to projects</source>
+        <target>Für Projekte verfügbar</target>
+      </segment>
+    </unit>
+    <unit id="ci.form.audiences">
+      <notes>
+        <note category="location">src/app/features/ci/issuer-form.ts:53</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:104</note>
       </notes>
       <segment>
         <source>Accepted audiences</source>
@@ -12160,8 +12180,8 @@
     </unit>
     <unit id="ci.form.exclusive">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:53</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:103</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:54</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:105</note>
       </notes>
       <segment>
         <source>Only these audiences</source>
@@ -12170,9 +12190,9 @@
     </unit>
     <unit id="ci.form.algorithms">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:54</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:104</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:255,256</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:55</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:106</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:261,262</note>
       </notes>
       <segment>
         <source>Signing algorithms</source>
@@ -12181,9 +12201,9 @@
     </unit>
     <unit id="ci.form.public">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:55</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:105</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:371</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:56</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:107</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:377</note>
       </notes>
       <segment>
         <source>Public issuer</source>
@@ -12192,8 +12212,8 @@
     </unit>
     <unit id="ci.form.pin-claims">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:56</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:106</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:57</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:108</note>
       </notes>
       <segment>
         <source>Pin claims</source>
@@ -12202,8 +12222,8 @@
     </unit>
     <unit id="ci.form.required-claims">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:57</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:107</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:58</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:109</note>
       </notes>
       <segment>
         <source>Required claims</source>
@@ -12212,9 +12232,9 @@
     </unit>
     <unit id="ci.form.skew">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:58</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:108</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:272</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:59</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:110</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:278</note>
       </notes>
       <segment>
         <source>Clock skew (seconds)</source>
@@ -12223,9 +12243,9 @@
     </unit>
     <unit id="ci.form.max-ttl">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:59</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:109</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:273</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:60</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:111</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:279</note>
       </notes>
       <segment>
         <source>Maximum token lifetime (seconds)</source>
@@ -12234,9 +12254,9 @@
     </unit>
     <unit id="ci.form.discovery">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:60</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:110</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:252</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:61</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:112</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:258</note>
       </notes>
       <segment>
         <source>Discovery document</source>
@@ -12245,9 +12265,9 @@
     </unit>
     <unit id="ci.form.jwks">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:61</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:111</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:253</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:62</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:113</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:259</note>
       </notes>
       <segment>
         <source>Key set URL</source>
@@ -12256,9 +12276,9 @@
     </unit>
     <unit id="ci.form.ca">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:62</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:112</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:276</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:63</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:114</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:282</note>
       </notes>
       <segment>
         <source>CA bundle</source>
@@ -12267,8 +12287,8 @@
     </unit>
     <unit id="ci.form.proxy">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:63</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:113</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:64</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:115</note>
       </notes>
       <segment>
         <source>Outbound proxy</source>
@@ -12277,8 +12297,8 @@
     </unit>
     <unit id="ci.form.single-use">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:64</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:274,275</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:65</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:280,281</note>
       </notes>
       <segment>
         <source>Reject a second exchange of the same ID token</source>
@@ -12287,8 +12307,8 @@
     </unit>
     <unit id="ci.form.tolerated">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:65</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:115</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:66</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:117</note>
       </notes>
       <segment>
         <source>Audiences beside this server&apos;s</source>
@@ -12297,9 +12317,9 @@
     </unit>
     <unit id="ci.form.protection-claim">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:66</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:118</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:267</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:67</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:120</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:273</note>
       </notes>
       <segment>
         <source>Claim of a protected branch</source>
@@ -12308,9 +12328,9 @@
     </unit>
     <unit id="ci.form.repository-claim">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:67</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:119</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:268</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:68</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:121</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:274</note>
       </notes>
       <segment>
         <source>Claim of the repository ID</source>
@@ -12319,9 +12339,9 @@
     </unit>
     <unit id="ci.form.ref-claim">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:68</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:120</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:269</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:69</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:122</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:275</note>
       </notes>
       <segment>
         <source>Claim of the branch</source>
@@ -12330,9 +12350,9 @@
     </unit>
     <unit id="ci.form.environment-claim">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:69</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:121</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:270</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:70</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:123</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:276</note>
       </notes>
       <segment>
         <source>Claim of the environment</source>
@@ -12341,7 +12361,7 @@
     </unit>
     <unit id="ci.form.removed">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:88,90</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:89,91</note>
       </notes>
       <segment>
         <source> The issuer is no longer in the Helm configuration. It is disabled and kept, so its mappings and issued tokens stay; you can delete it now. </source>
@@ -12350,8 +12370,8 @@
     </unit>
     <unit id="ci.form.system">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:98</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:132,133</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:99</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:134,135</note>
       </notes>
       <segment>
         <source>CI system</source>
@@ -12360,7 +12380,7 @@
     </unit>
     <unit id="ci.form.recipe">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:144,145</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:146,147</note>
       </notes>
       <segment>
         <source>Which CI system</source>
@@ -12369,7 +12389,7 @@
     </unit>
     <unit id="ci.form.host">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:156,157</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:158,159</note>
       </notes>
       <segment>
         <source>Where it runs</source>
@@ -12378,7 +12398,7 @@
     </unit>
     <unit id="ci.form.name-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:185,188</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:187,190</note>
       </notes>
       <segment>
         <source>Lower-case letters, digits, dot, underscore and hyphen. It cannot be changed later.</source>
@@ -12387,7 +12407,7 @@
     </unit>
     <unit id="ci.form.issuer-hint-any">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:199,201</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:201,203</note>
       </notes>
       <segment>
         <source>The iss of the CI system&apos;s ID tokens, https only, compared exactly.</source>
@@ -12396,7 +12416,7 @@
     </unit>
     <unit id="ci.form.test">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:203,204</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:205,206</note>
       </notes>
       <segment>
         <source>Test connection</source>
@@ -12405,7 +12425,7 @@
     </unit>
     <unit id="ci.form.test-ok">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:207,209</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:209,211</note>
       </notes>
       <segment>
         <source>The issuer answers and publishes <ph id="0" equiv="ICU" disp="{r.keys.length, plural, =1 {1&amp;nbsp;key} other {{{ r.keys.length }}&amp;nbsp;keys}}" subFlows="569158238836219083"/>.</source>
@@ -12414,7 +12434,7 @@
     </unit>
     <unit id="6636408834615590182">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:207</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:209</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 key} other {<ph id="0" equiv="INTERPOLATION"/> keys}}</source>
@@ -12423,16 +12443,25 @@
     </unit>
     <unit id="ci.form.enabled-check">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:216,217</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:218,219</note>
       </notes>
       <segment>
         <source>Enabled (disabling revokes the tokens issued through this issuer)</source>
         <target>Aktiviert (Deaktivieren widerruft die über diesen Aussteller ausgestellten Token)</target>
       </segment>
     </unit>
+    <unit id="ci.form.available-check">
+      <notes>
+        <note category="location">src/app/features/ci/issuer-form.ts:221,222</note>
+      </notes>
+      <segment>
+        <source>Available to projects: their Owners may give its pipelines rights</source>
+        <target>Für Projekte verfügbar: ihre Owner dürfen seinen Pipelines Rechte geben</target>
+      </segment>
+    </unit>
     <unit id="ci.form.audiences-lines">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:220,222</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:226,228</note>
       </notes>
       <segment>
         <source>Accepted audiences</source>
@@ -12441,7 +12470,7 @@
     </unit>
     <unit id="ci.form.audiences-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:226,228</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:232,234</note>
       </notes>
       <segment>
         <source>One per line. Empty: the base URL of this server and npm:host.</source>
@@ -12450,7 +12479,7 @@
     </unit>
     <unit id="ci.form.public-check-any">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:229,230</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:235,236</note>
       </notes>
       <segment>
         <source>Public issuer: every mapping must pin an ID of a repository or a group</source>
@@ -12459,7 +12488,7 @@
     </unit>
     <unit id="ci.form.pin-lines">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:237,239</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:243,245</note>
       </notes>
       <segment>
         <source>Pin claims</source>
@@ -12468,7 +12497,7 @@
     </unit>
     <unit id="ci.form.pin-hint-any">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:243,246</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:249,252</note>
       </notes>
       <segment>
         <source>One per line. Immutable ID claims only.</source>
@@ -12477,7 +12506,7 @@
     </unit>
     <unit id="ci.form.advanced">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:248,249</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:254,255</note>
       </notes>
       <segment>
         <source>More settings</source>
@@ -12486,7 +12515,7 @@
     </unit>
     <unit id="ci.form.advanced-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:250,252</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:256,258</note>
       </notes>
       <segment>
         <source>Discovery, algorithms, claims, lifetimes and the connection to the issuer.</source>
@@ -12495,7 +12524,7 @@
     </unit>
     <unit id="ci.form.discovery-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:252,253</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:258,259</note>
       </notes>
       <segment>
         <source>Empty: the issuer URL followed by /.well-known/openid-configuration</source>
@@ -12504,7 +12533,7 @@
     </unit>
     <unit id="ci.form.jwks-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:253,254</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:259,260</note>
       </notes>
       <segment>
         <source>Empty: the jwks_uri of the discovery document</source>
@@ -12513,7 +12542,7 @@
     </unit>
     <unit id="ci.form.exclusive-check">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:263,264</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:269,270</note>
       </notes>
       <segment>
         <source>Accept only tokens whose audience is in the list above</source>
@@ -12522,7 +12551,7 @@
     </unit>
     <unit id="ci.form.tolerated-lines">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:264</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:270</note>
       </notes>
       <segment>
         <source>Audiences beside this server&apos;s</source>
@@ -12531,7 +12560,7 @@
     </unit>
     <unit id="ci.form.tolerated-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:264,265</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:270,271</note>
       </notes>
       <segment>
         <source>One pattern per line. A token may name them beside this server&apos;s audience, never alone.</source>
@@ -12540,7 +12569,7 @@
     </unit>
     <unit id="ci.form.required-lines">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:265</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:271</note>
       </notes>
       <segment>
         <source>Required claims</source>
@@ -12549,7 +12578,7 @@
     </unit>
     <unit id="ci.form.required-hint-lines">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:265,266</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:271,272</note>
       </notes>
       <segment>
         <source>One per line.</source>
@@ -12558,7 +12587,7 @@
     </unit>
     <unit id="ci.form.skew-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:272,273</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:278,279</note>
       </notes>
       <segment>
         <source>0 to 300</source>
@@ -12567,7 +12596,7 @@
     </unit>
     <unit id="ci.form.max-ttl-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:273,274</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:279,280</note>
       </notes>
       <segment>
         <source>Empty: only the global maximum applies</source>
@@ -12576,7 +12605,7 @@
     </unit>
     <unit id="ci.form.proxy-check">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:275,276</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:281,282</note>
       </notes>
       <segment>
         <source>Fetch discovery and keys through the outbound proxy</source>
@@ -12585,7 +12614,7 @@
     </unit>
     <unit id="ci.form.ca-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:276,277</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:282,283</note>
       </notes>
       <segment>
         <source>A reference such as file:/path or env:NAME, for an instance behind a private CA</source>
@@ -12594,7 +12623,7 @@
     </unit>
     <unit id="ci.form.validate">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:280,282</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:286,288</note>
       </notes>
       <segment>
         <source>Check the discovery document and the keys before saving</source>
@@ -12603,7 +12632,7 @@
     </unit>
     <unit id="ci.form.create">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:285,286</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:291,292</note>
       </notes>
       <segment>
         <source>Create issuer</source>
@@ -12612,7 +12641,7 @@
     </unit>
     <unit id="ci.form.save-changes">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:287,289</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:293,295</note>
       </notes>
       <segment>
         <source>Save changes</source>
@@ -12621,7 +12650,7 @@
     </unit>
     <unit id="ci.form.source.helm">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:369</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:375</note>
       </notes>
       <segment>
         <source>Helm configuration</source>
@@ -12630,7 +12659,7 @@
     </unit>
     <unit id="ci.form.source.helm-help">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:370</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:376</note>
       </notes>
       <segment>
         <source>Its settings are set in config.ci.issuers of the Helm configuration and changed there. Its mappings are managed here.</source>
@@ -12639,7 +12668,7 @@
     </unit>
     <unit id="ci.form.public-help-any">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:374</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:380</note>
       </notes>
       <segment>
         <source>Leave it on unless only trusted people can create groups and repositories on this CI system. Off, a read-only mapping may match by path alone and then also grants to a repository that takes over a freed path.</source>
@@ -12648,7 +12677,7 @@
     </unit>
     <unit id="ci.form.path-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:375</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:381</note>
       </notes>
       <segment>
         <source>One member of the claim path per line; one line for a top-level claim. Empty: the CI system has no such claim.</source>
@@ -12657,17 +12686,26 @@
     </unit>
     <unit id="ci.form.profiles-loading">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:376</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:382</note>
       </notes>
       <segment>
         <source>Loading the CI systems…</source>
         <target>CI-Systeme werden geladen …</target>
       </segment>
     </unit>
+    <unit id="ci.form.available-help">
+      <notes>
+        <note category="location">src/app/features/ci/issuer-form.ts:385</note>
+      </notes>
+      <segment>
+        <source>On, the Owners of every project can choose this issuer for the mappings of their project. Off, no project is offered it: the mappings projects already have on it are kept but give nothing, and the tokens they gave end at once.</source>
+        <target>Eingeschaltet können die Owner jedes Projekts diesen Aussteller für die Zuordnungen ihres Projekts wählen. Ausgeschaltet wird er keinem Projekt angeboten: Die Zuordnungen, die Projekte darauf schon haben, bleiben erhalten, geben aber nichts, und die Tokens, die sie gaben, enden sofort.</target>
+      </segment>
+    </unit>
     <unit id="ci.yes">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:378</note>
-        <note category="location">src/app/features/ci/project-ci.ts:80</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:386</note>
+        <note category="location">src/app/features/ci/project-ci.ts:81</note>
       </notes>
       <segment>
         <source>yes</source>
@@ -12676,8 +12714,8 @@
     </unit>
     <unit id="ci.no">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:379</note>
-        <note category="location">src/app/features/ci/project-ci.ts:81</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:387</note>
+        <note category="location">src/app/features/ci/project-ci.ts:82</note>
       </notes>
       <segment>
         <source>no</source>
@@ -12686,7 +12724,7 @@
     </unit>
     <unit id="ci.form.recipe-other">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:420</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:429</note>
       </notes>
       <segment>
         <source>Another system: name its claims yourself</source>
@@ -12695,7 +12733,7 @@
     </unit>
     <unit id="ci.form.name-invalid">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:436</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:445</note>
       </notes>
       <segment>
         <source>Use two to 64 characters: lower-case letters, digits, dot, underscore or hyphen, starting with a letter or digit.</source>
@@ -12704,7 +12742,7 @@
     </unit>
     <unit id="ci.form.url-invalid">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:441</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:450</note>
       </notes>
       <segment>
         <source>The issuer URL must be an https URL.</source>
@@ -12713,7 +12751,7 @@
     </unit>
     <unit id="ci.form.draft-restored">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:591</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:601</note>
       </notes>
       <segment>
         <source>Your entries were restored. Save the issuer again.</source>
@@ -12722,7 +12760,7 @@
     </unit>
     <unit id="ci.form.created">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:681</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:693</note>
       </notes>
       <segment>
         <source>CI issuer created.</source>
@@ -12731,7 +12769,7 @@
     </unit>
     <unit id="ci.form.saved">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:703</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:715</note>
       </notes>
       <segment>
         <source>CI issuer saved.</source>
@@ -12955,9 +12993,27 @@
         <target>Deaktiviert</target>
       </segment>
     </unit>
+    <unit id="ci.issuers.available">
+      <notes>
+        <note category="location">src/app/features/ci/issuer-list.ts:71,72</note>
+      </notes>
+      <segment>
+        <source>Available</source>
+        <target>Verfügbar</target>
+      </segment>
+    </unit>
+    <unit id="ci.issuers.not-available">
+      <notes>
+        <note category="location">src/app/features/ci/issuer-list.ts:73,76</note>
+      </notes>
+      <segment>
+        <source>Not available</source>
+        <target>Nicht verfügbar</target>
+      </segment>
+    </unit>
     <unit id="ci.keys.failed">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:72,73</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:79,80</note>
       </notes>
       <segment>
         <source>Fetch failed</source>
@@ -12966,7 +13022,7 @@
     </unit>
     <unit id="ci.keys.usable">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:75</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:82</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ i.keys!.usable }}"/> usable</source>
@@ -12975,7 +13031,7 @@
     </unit>
     <unit id="ci.keys.fetched">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:76</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:83</note>
       </notes>
       <segment>
         <source>fetched</source>
@@ -12984,7 +13040,7 @@
     </unit>
     <unit id="ci.keys.none">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:78,79</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:85,86</note>
       </notes>
       <segment>
         <source>Not fetched yet</source>
@@ -12993,7 +13049,7 @@
     </unit>
     <unit id="ci.source.configuration">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:83,84</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:90,91</note>
       </notes>
       <segment>
         <source>Helm configuration</source>
@@ -13002,7 +13058,7 @@
     </unit>
     <unit id="ci.source.api">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:85,86</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:92,93</note>
       </notes>
       <segment>
         <source>API</source>
@@ -13011,7 +13067,7 @@
     </unit>
     <unit id="ci.issuers.caption">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:115</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:122</note>
       </notes>
       <segment>
         <source>CI issuers</source>
@@ -13020,7 +13076,7 @@
     </unit>
     <unit id="ci.issuers.col.name">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:117</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:124</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -13029,7 +13085,7 @@
     </unit>
     <unit id="ci.issuers.col.kind">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:118</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:125</note>
       </notes>
       <segment>
         <source>Kind</source>
@@ -13038,7 +13094,7 @@
     </unit>
     <unit id="ci.issuers.col.issuer">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:119</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:126</note>
       </notes>
       <segment>
         <source>Issuer URL</source>
@@ -13047,16 +13103,34 @@
     </unit>
     <unit id="ci.issuers.col.audiences">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:120</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:127</note>
       </notes>
       <segment>
         <source>Audiences</source>
         <target>Audiences</target>
       </segment>
     </unit>
+    <unit id="ci.issuers.col.projects">
+      <notes>
+        <note category="location">src/app/features/ci/issuer-list.ts:130</note>
+      </notes>
+      <segment>
+        <source>Projects</source>
+        <target>Projekte</target>
+      </segment>
+    </unit>
+    <unit id="ci.issuers.col.projects-help">
+      <notes>
+        <note category="location">src/app/features/ci/issuer-list.ts:131</note>
+      </notes>
+      <segment>
+        <source>Whether the Owners of projects may choose the issuer for the mappings of their project. Set it in the issuer&apos;s settings.</source>
+        <target>Ob die Owner von Projekten den Aussteller für die Zuordnungen ihres Projekts wählen dürfen. Festgelegt in den Einstellungen des Ausstellers.</target>
+      </segment>
+    </unit>
     <unit id="ci.issuers.col.mappings">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:121</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:133</note>
       </notes>
       <segment>
         <source>Mappings</source>
@@ -13065,7 +13139,7 @@
     </unit>
     <unit id="ci.issuers.col.keys">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:122</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:134</note>
       </notes>
       <segment>
         <source>Signing keys</source>
@@ -13074,7 +13148,7 @@
     </unit>
     <unit id="ci.issuers.col.source">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:123</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:135</note>
       </notes>
       <segment>
         <source>Source</source>
@@ -13083,7 +13157,7 @@
     </unit>
     <unit id="ci.issuers.col.source-help">
       <notes>
-        <note category="location">src/app/features/ci/issuer-list.ts:123</note>
+        <note category="location">src/app/features/ci/issuer-list.ts:135</note>
       </notes>
       <segment>
         <source>An issuer of the Helm configuration is changed there, not here.</source>
@@ -13838,7 +13912,7 @@
     </unit>
     <unit id="ci.mappings.add">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:31,33</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:34,36</note>
       </notes>
       <segment>
         <source>New mapping</source>
@@ -13847,7 +13921,7 @@
     </unit>
     <unit id="ci.mappings.add-disabled">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:33,35</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:36,38</note>
       </notes>
       <segment>
         <source>New mapping</source>
@@ -13856,7 +13930,7 @@
     </unit>
     <unit id="ci.mappings.test-all">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:36,39</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:39,42</note>
       </notes>
       <segment>
         <source>Test with claims</source>
@@ -13865,7 +13939,7 @@
     </unit>
     <unit id="ci.mappings.order">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:45,48</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:50,53</note>
       </notes>
       <segment>
         <source> Evaluated in this order. In a tier the first mapping that matches wins and later ones are not looked at; the matches of the tiers are combined. </source>
@@ -13874,7 +13948,7 @@
     </unit>
     <unit id="ci.mappings.loading">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:57,58</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:62,63</note>
       </notes>
       <segment>
         <source>Loading the mappings.</source>
@@ -13883,7 +13957,7 @@
     </unit>
     <unit id="ci.mappings.empty">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:61,63</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:66,68</note>
       </notes>
       <segment>
         <source>No mapping yet. Without a mapping no job receives a token.</source>
@@ -13892,16 +13966,26 @@
     </unit>
     <unit id="ci.mappings.disabled">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:69,70</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:74,75</note>
       </notes>
       <segment>
         <source>Disabled</source>
         <target>Deaktiviert</target>
       </segment>
     </unit>
+    <unit id="ci.mappings.suspended">
+      <notes>
+        <note category="location">src/app/features/ci/mapping-list.ts:78,79</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:161</note>
+      </notes>
+      <segment>
+        <source>Suspended</source>
+        <target>Ausgesetzt</target>
+      </segment>
+    </unit>
     <unit id="ci.mappings.edit">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:98</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:109</note>
       </notes>
       <segment>
         <source>Edit</source>
@@ -13910,8 +13994,8 @@
     </unit>
     <unit id="ci.mappings.test">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:100,101</note>
-        <note category="location">src/app/features/ci/mapping-list.ts:106,107</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:111,112</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:117,118</note>
       </notes>
       <segment>
         <source>Test</source>
@@ -13920,7 +14004,7 @@
     </unit>
     <unit id="ci.mappings.delete">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:101,102</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:112,113</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -13929,16 +14013,25 @@
     </unit>
     <unit id="ci.mappings.caption">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:147</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:160</note>
       </notes>
       <segment>
         <source>Mappings in evaluation order</source>
         <target>Zuordnungen in Auswertungs&#xAD;reihenfolge</target>
       </segment>
     </unit>
+    <unit id="ci.mappings.suspended-help">
+      <notes>
+        <note category="location">src/app/features/ci/mapping-list.ts:162</note>
+      </notes>
+      <segment>
+        <source>The issuer is not available to projects. The mapping is kept but gives no job anything until an administrator makes the issuer available again.</source>
+        <target>Der Aussteller ist für Projekte nicht verfügbar. Die Zuordnung bleibt erhalten, gibt aber keinem Job etwas, bis ein Administrator den Aussteller wieder verfügbar macht.</target>
+      </segment>
+    </unit>
     <unit id="ci.mappings.col.order">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:149</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:164</note>
       </notes>
       <segment>
         <source>Order</source>
@@ -13947,7 +14040,7 @@
     </unit>
     <unit id="ci.mappings.col.name">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:150</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:165</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -13956,7 +14049,7 @@
     </unit>
     <unit id="ci.mappings.col.issuer">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:152</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:167</note>
       </notes>
       <segment>
         <source>Issuer</source>
@@ -13965,7 +14058,7 @@
     </unit>
     <unit id="ci.mappings.col.tier">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:153</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:168</note>
       </notes>
       <segment>
         <source>Tier</source>
@@ -13974,7 +14067,7 @@
     </unit>
     <unit id="ci.mappings.col.tier-help">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:153</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:168</note>
       </notes>
       <segment>
         <source>The system tier is the administrators&apos;. A project&apos;s administrators manage the tier of their project. The tiers are evaluated separately and their matches combined.</source>
@@ -13983,7 +14076,7 @@
     </unit>
     <unit id="ci.mappings.col.priority">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:154</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:169</note>
       </notes>
       <segment>
         <source>Priority</source>
@@ -13992,7 +14085,7 @@
     </unit>
     <unit id="ci.mappings.col.condition">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:155</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:170</note>
       </notes>
       <segment>
         <source>Condition</source>
@@ -14001,7 +14094,7 @@
     </unit>
     <unit id="ci.mappings.col.grants">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:156</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:171</note>
       </notes>
       <segment>
         <source>Grants</source>
@@ -14010,7 +14103,7 @@
     </unit>
     <unit id="ci.mappings.col.ttl">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:157</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:172</note>
       </notes>
       <segment>
         <source>Maximum lifetime</source>
@@ -14019,7 +14112,7 @@
     </unit>
     <unit id="ci.mappings.col.actions">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:158</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:173</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -14028,7 +14121,7 @@
     </unit>
     <unit id="ci.mappings.actions-of">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:170</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:185</note>
       </notes>
       <segment>
         <source>Actions for <ph id="0" equiv="name" disp="m.name"/></source>
@@ -14037,7 +14130,7 @@
     </unit>
     <unit id="ci.mappings.delete-title">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:215</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:235</note>
       </notes>
       <segment>
         <source>Delete mapping <ph id="0" equiv="name" disp="m.name"/>?</source>
@@ -14046,7 +14139,7 @@
     </unit>
     <unit id="ci.mappings.delete-text">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:217</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:237</note>
       </notes>
       <segment>
         <source>The tokens issued through this mapping are revoked at once, and its principal is deleted with the grants that policies gave it. A mapping created later under the same name inherits nothing.</source>
@@ -14055,7 +14148,7 @@
     </unit>
     <unit id="ci.mappings.delete-confirm">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:219</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:239</note>
       </notes>
       <segment>
         <source>Delete mapping</source>
@@ -14064,7 +14157,7 @@
     </unit>
     <unit id="ci.mappings.deleted">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:225</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:245</note>
       </notes>
       <segment>
         <source>Mapping deleted.</source>
@@ -14139,17 +14232,17 @@
         <note category="location">src/app/features/ci/project-ci.ts:35,37</note>
       </notes>
       <segment>
-        <source>Issuers are managed by the administrators of Quader. A mapping names one of them.</source>
-        <target>Aussteller werden von den Administratoren von Quader verwaltet. Eine Zuordnung nennt einen davon.</target>
+        <source>The administrators of Quader decide which CI systems projects may use. A mapping names one of them.</source>
+        <target>Die Administratoren von Quader legen fest, welche CI-Systeme Projekte nutzen dürfen. Eine Zuordnung nennt eines davon.</target>
       </segment>
     </unit>
-    <unit id="ci.project.issuers-empty">
+    <unit id="ci.project.issuers-none">
       <notes>
         <note category="location">src/app/features/ci/project-ci.ts:45,47</note>
       </notes>
       <segment>
-        <source>No issuer is registered yet. Ask an administrator of Quader.</source>
-        <target>Es ist noch kein Aussteller registriert. Fragen Sie einen Administrator von Quader.</target>
+        <source>No CI system is available to projects yet. Ask an administrator of Quader.</source>
+        <target>Noch ist kein CI-System für Projekte verfügbar. Fragen Sie einen Administrator von Quader.</target>
       </segment>
     </unit>
     <unit id="ci.project.mappings">
@@ -14170,9 +14263,18 @@
         <target>Ausgestellte Token</target>
       </segment>
     </unit>
+    <unit id="ci.project.no-issuer">
+      <notes>
+        <note category="location">src/app/features/ci/project-ci.ts:80</note>
+      </notes>
+      <segment>
+        <source>A mapping needs a CI system that is available to projects.</source>
+        <target>Eine Zuordnung braucht ein CI-System, das für Projekte verfügbar ist.</target>
+      </segment>
+    </unit>
     <unit id="ci.project.issuers-caption">
       <notes>
-        <note category="location">src/app/features/ci/project-ci.ts:83</note>
+        <note category="location">src/app/features/ci/project-ci.ts:84</note>
       </notes>
       <segment>
         <source>CI issuers</source>
@@ -14181,7 +14283,7 @@
     </unit>
     <unit id="ci.project.col.name">
       <notes>
-        <note category="location">src/app/features/ci/project-ci.ts:85</note>
+        <note category="location">src/app/features/ci/project-ci.ts:86</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -14190,7 +14292,7 @@
     </unit>
     <unit id="ci.project.col.kind">
       <notes>
-        <note category="location">src/app/features/ci/project-ci.ts:86</note>
+        <note category="location">src/app/features/ci/project-ci.ts:87</note>
       </notes>
       <segment>
         <source>Kind</source>
@@ -14199,7 +14301,7 @@
     </unit>
     <unit id="ci.project.col.issuer">
       <notes>
-        <note category="location">src/app/features/ci/project-ci.ts:87</note>
+        <note category="location">src/app/features/ci/project-ci.ts:88</note>
       </notes>
       <segment>
         <source>Issuer URL</source>
@@ -14208,7 +14310,7 @@
     </unit>
     <unit id="ci.project.col.public">
       <notes>
-        <note category="location">src/app/features/ci/project-ci.ts:88</note>
+        <note category="location">src/app/features/ci/project-ci.ts:89</note>
       </notes>
       <segment>
         <source>Public</source>
@@ -14217,7 +14319,7 @@
     </unit>
     <unit id="ci.project.col.public-help">
       <notes>
-        <note category="location">src/app/features/ci/project-ci.ts:88</note>
+        <note category="location">src/app/features/ci/project-ci.ts:89</note>
       </notes>
       <segment>
         <source>On a public issuer anyone can obtain tokens, so a mapping must pin the project or namespace by its ID.</source>

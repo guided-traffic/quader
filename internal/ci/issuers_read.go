@@ -93,22 +93,31 @@ func (s *Service) set(ctx context.Context) (*issuerSet, error) {
 	return s.issuers.Load(ctx, struct{}{}, s.loadSet)
 }
 
-// Choices lists the issuers read-only for a project Owner (Q-CI-26): the name, the kind, the
-// issuer URL and whether it is public, from the in-process copy, ordered by name.
+// Choices lists the issuers a project may use, read-only for its Owner (Q-CI-26, R-CI-035): the enabled issuers an
+// administrator made available to projects, with the name, the kind, the issuer URL and whether it is public, from the
+// in-process copy, ordered by name.
 func (s *Service) Choices(ctx context.Context) ([]IssuerChoice, error) {
 	set, err := s.set(ctx)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]IssuerChoice, 0, len(set.list))
-	for _, is := range set.list {
+	return choicesOf(set.list), nil
+}
+
+// choicesOf is the rule of Choices over a list of issuers.
+func choicesOf(list []Issuer) []IssuerChoice {
+	out := make([]IssuerChoice, 0, len(list))
+	for _, is := range list {
+		if !is.Enabled || !is.AvailableToProjects {
+			continue
+		}
 		out = append(out, IssuerChoice{
 			Name: is.Name, Kind: is.Kind, Issuer: is.Issuer, PublicIssuer: is.PublicIssuer, Recipe: is.Recipe, PinClaims: is.PinClaims,
 			ProtectionClaim: is.ProtectionClaim, RepositoryClaim: is.RepositoryClaim, RefClaim: is.RefClaim, EnvironmentClaim: is.EnvironmentClaim,
 		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
-	return out, nil
+	return out
 }
 
 // Resolve returns the issuer whose `issuer` equals iss exactly (R-CI-004 step 5), from the in-process

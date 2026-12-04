@@ -132,7 +132,7 @@ through to the next one of the tier, which can grant more; the event of the disa
 |---|---|---|
 | a system administrator (`ci:write`, recent authentication) | create, replace and delete mappings of every tier; a project's mapping keeps the bounds of its tier | the declarations; [mappings_write.go](../../internal/ci/mappings_write.go) |
 | an auditor or security administrator (`ci:read`) | read the mappings, run the dry run, read the snippet | the declarations |
-| an Owner of a project | the same for the tier of its project, within the bounds below | [ci_project_api.go](../../internal/api/v1/ci_project_api.go) (`requireProject`), [mappings_bind.go](../../internal/ci/mappings_bind.go) |
+| an Owner of a project | the same for the tier of its project, within the bounds below, on an issuer available to projects | [ci_project_api.go](../../internal/api/v1/ci_project_api.go) (`requireProject`), [mappings_bind.go](../../internal/ci/mappings_bind.go), `availableTo` of [mappings_write.go](../../internal/ci/mappings_write.go) |
 | a holder of `policies:write`, a project's Owner on its project's policies | change what a policy gives a mapping it reaches, directly or through a listed group, within the mapping's write rules (below) | the policy store and its CI guard ([policy_guard.go](../../internal/ci/policy_guard.go)) |
 | a CI token | nothing: the management API refuses it ([Q-CI-18](../spec/ci-federation.md)) | `ciGate` |
 
@@ -173,6 +173,15 @@ against the project's repositories only; the token carries the selectors in thei
 (`policy_outside_project`). A create in the tier locks the project row, so a project cannot be deleted under a mapping. A name is unique within
 the issuer's tier, so `409 already_exists` answers only for a name of the caller's own tier and tells nothing of the system tier's or another project's
 mappings.
+
+**Which issuers a project may reference** is the administrator's approval per issuer, `available_to_projects`
+([R-CI-035](../spec/ci-federation.md#r-ci-035--issuers-available-to-projects)), off by default: an issuer a system administrator or the
+values file trusts for the system tier is not thereby open to every project's Owner. A project's create, replace or dry run on an issuer
+that is not available is refused in the transaction that holds the issuer row, so a concurrent withdrawal cannot slip a mapping in.
+Withdrawn, the issuer's project mappings are suspended at three places: the evaluation skips them ([select.go](../../internal/ci/select.go)),
+the grant index leaves them out (`CiMappingsActive`), and the tokens they gave lose their contribution in the issuer's write
+([issuers_availability.go](../../internal/ci/issuers_availability.go)). The withdrawal is a narrowing of the issuer's journal entry, so a
+restore to before it does not offer the issuer to projects again.
 
 A project's mapping reaches its own contribution to a token and nothing else of it
 ([Q-CI-47](../spec/ci-federation.md#q-ci-47--a-project-tier-changes-only-what-its-own-tier-gives-a-token)): a token belongs to the
@@ -316,6 +325,7 @@ project that later takes over a released path gains nothing.
 | a mapping disabled, deleted, or edited in any way but a pure widening: the tokens whose only live contribution it was | `ci:write`, the project's administrators | `mapping_deleted` | `ci.token.revoked` cause `mapping` |
 | the same, in a token with another live contribution: not revoked, the contribution leaves the bundle, an ended owner passes the token on | the same | none | `ci.token.revoked` cause `contribution` |
 | an issuer disabled, deleted, or removed from `ci.issuers` | `ci:write`, `quader migrate` | `admin` | `ci.token.revoked` cause `issuer` |
+| an issuer withdrawn from projects ([R-CI-035](../spec/ci-federation.md#r-ci-035--issuers-available-to-projects)): the tokens whose only live contribution was one of its project mappings; the others as a mapping's end | `ci:write`, `quader migrate` | `mapping_deleted` | `ci.token.revoked` cause `availability` (and `contribution`) |
 | `POST /api/v1/ci/issuances/revoke` | `tokens:revoke` | `admin` | `ci.token.revoked` cause `bulk`, with the filter |
 | `DELETE /api/v1/tokens/{id}` | `tokens:revoke` | `admin` | `token.revoked`, `ci.token.revoked` cause `single` |
 | `DELETE /api/v1/tokens/current` | the token itself | `owner` | `token.revoked`, `ci.token.revoked` cause `self` |

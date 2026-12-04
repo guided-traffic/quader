@@ -740,8 +740,9 @@ func (q *Queries) CiMappingPrincipalsByName(ctx context.Context, names []string)
 
 const ciMappingsLive = `-- name: CiMappingsLive :many
 SELECT m.id::text AS id, m.principal_id::text AS principal_id, m.grant_version
-  FROM ci_mappings m JOIN principal p ON p.id = m.principal_id
+  FROM ci_mappings m JOIN principal p ON p.id = m.principal_id JOIN ci_issuers i ON i.id = m.issuer_id
  WHERE m.id = ANY($1::text[]::uuid[]) AND m.enabled AND p.status = 'active'
+   AND (m.project_id IS NULL OR i.available_to_projects)
  ORDER BY m.id
 `
 
@@ -752,7 +753,8 @@ type CiMappingsLiveRow struct {
 }
 
 // The mappings among the given IDs whose contributions still count (R-CI-017, Q-CI-70): enabled, with an active
-// principal, and their principal and grant version, so the revoker passes a token only to a contribution that is live.
+// principal, not a project's mapping on an issuer that is not available to projects (R-CI-035), and their principal and
+// grant version, so the revoker passes a token only to a contribution that is live.
 func (q *Queries) CiMappingsLive(ctx context.Context, ids []string) ([]CiMappingsLiveRow, error) {
 	rows, err := q.db.Query(ctx, ciMappingsLive, ids)
 	if err != nil {
