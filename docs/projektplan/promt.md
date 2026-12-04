@@ -1697,6 +1697,24 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
 - **The owner on the facts-column preview, 2026-12-04: "Fund · Die Angaben der Details stehen in einer Wertespalte: freigegeben."** —
   lands: a version's Details tab (every format, main installation and Bastion) and a file's Details share one value column
   (`.fact-groups`); `facts-lines` treats a list inside a table row as its own section. The owner on #114: "#114 decision: erneut stellen".
+- **The owner on #114, 2026-12-04: "#114: Option e"** — the table of a package's versions stands as a table at 1,024 px: a sortable
+  header may wrap (a); vulnerabilities and malware scan share one column "Security" (the grade, the malware word under it, each with its
+  hover; Ansible and Debian, without grades, keep their malware column); Install/Pull is an icon button with the verb as tooltip and
+  accessible name; the size is a muted line under the version (its own column and its sort go, revising Q-UI-450); the grade's counts
+  may wrap. The missing pixels of the German NuGet table with the widest badge come from the cell spacing, and a render check holds that
+  case. Applied by me to every place showing the same row (the owner's rule of 2026-11-19): the package lists and the Bastion's version
+  tables.
+- **The owner on CI decision 4 (writes from Azure DevOps via Entra and Kubernetes service accounts), 2026-12-04: "CI decision 4: Option
+  b."** — a write mapping on such an issuer pins the exact service connection (Azure) or namespace and service account (Kubernetes) by
+  ID, saved with the visible note that the CI system names no repository or branch and every pipeline that may use that identity can
+  write; the gap gets an H-entry.
+- **The owner, 2026-12-04, right after: "Da fällt mir gerade noch ein. Es muss auch weiter gefasste Freigaben geben. So muss ich in der
+  Lage sein, zu konfigurieren, dass jeder valide Gitlab-Job auf Instanz XY berechtigt ist unsere Upstream Repos zu lesen, ohne dann
+  jedem Repo dieses Recht erneut einzuräumen."** — Decided by me under his words and the existing pin rule (R-CI-005): an admin's
+  issuer-wide mapping "every valid job of this issuer" may grant reads on a set of repositories named once (`upstream/*`, a class such as
+  `@any-remote:npm`, a policy), never writes; it is allowed on an issuer that is not public (his own instance XY). On a public issuer
+  (gitlab.com, github.com, bitbucket.org) "every job" would be every account on the internet, so the broadest such mapping there is
+  "every job of one group, organisation or workspace", pinned by its ID. Folded into the CI plan.
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
