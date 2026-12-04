@@ -12,6 +12,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"mime/multipart"
+	"net/http"
 	"os"
 	"strings"
 	"testing"
@@ -206,6 +207,26 @@ func waitFor(t *testing.T, what string, within time.Duration, ok func() bool) {
 			t.Fatalf("%s did not happen within %s", what, within)
 		}
 		time.Sleep(200 * time.Millisecond)
+	}
+}
+
+// runTask runs a maintenance task as an operator does and waits until its job succeeded. A run the scheduler queued (on a new database
+// its latest due slot) ends first: a task runs once at a time.
+func (e *env) runTask(task string) {
+	e.t.Helper()
+	idle := func() bool {
+		return e.st.Number(`SELECT count(*) FROM job WHERE kind = $1 AND state IN ('queued', 'running')`, task) == 0
+	}
+	waitFor(e.t, "the task "+task+" to be idle", 60*time.Second, idle)
+	before := e.st.Number(`SELECT count(*) FROM job WHERE kind = $1`, task)
+	if a := e.st.Do(e.r, http.MethodPost, "/api/v1/system/tasks/"+task+"/run", e.tokAdmin, nil); a.Status != http.StatusAccepted {
+		e.t.Fatalf("run %s: %d %s", task, a.Status, a.Body)
+	}
+	waitFor(e.t, "the run of "+task, 60*time.Second, func() bool {
+		return e.st.Number(`SELECT count(*) FROM job WHERE kind = $1`, task) > before && idle()
+	})
+	if s := e.st.Text(`SELECT state::text FROM job WHERE kind = $1 ORDER BY created_at DESC LIMIT 1`, task); s != "succeeded" {
+		e.t.Fatalf("the run of %s ended %s", task, s)
 	}
 }
 

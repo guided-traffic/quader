@@ -39,7 +39,7 @@ func names(t *testing.T, a testenv.Answer) []string {
 // by every word as a prefix of its namespace and name, its tags or its description, and ranks a name before a description; a hit carries
 // its tags and, for a version with a verified signature, its badge (R-ANS-057, R-UI-220).
 func TestR_ANS_057_CollectionsAreFoundAsOnGalaxy(t *testing.T) {
-	e := newEnv(t)
+	e := newEnvOpts(t, envOpts{env: []string{"QUADER_SIGNATURES_TRUST_ROOT_REFRESH=false"}})
 	e.collection("acme", "tools", "Tools for hosts.", "linux", "tools")
 	e.collection("acme", "net", "Manage docker networks.", "networking")
 	e.collection("other", "docker", "Run containers.", "containers")
@@ -88,13 +88,21 @@ func TestR_ANS_057_CollectionsAreFoundAsOnGalaxy(t *testing.T) {
 	if got := list("signed=true"); len(got) != 0 {
 		t.Errorf("signed before any signature: %v", got)
 	}
-	// A valid signature of acme.net's archive, attached in the repository and trusted by the installation as internal.
+	// A valid signature of acme.net's archive, attached in the repository and trusted by the installation as internal. The rows are a
+	// settled verdict, so no job of the product decides them again: checked (not due, else signature-verify reads the three bytes and
+	// finds them malformed) and judged under the current anchor epoch (else signature-trust judges them again as untrusted); the stack
+	// fetches no Sigstore root, whose store would raise the epoch under them.
 	e.st.Exec(`WITH b AS (SELECT i.blob_sha256 FROM items i JOIN package_versions pv ON pv.id = i.version_id JOIN packages p ON p.id = pv.package_id
 	                       WHERE p.name = 'acme.net' AND i.kind = 'file' LIMIT 1),
 	                o AS (INSERT INTO signature_objects (sha256, scheme, raw, size) VALUES (sha256('sig'::bytea), 'openpgp', 'sig'::bytea, 3) RETURNING sha256),
-	                s AS (INSERT INTO signatures (object_sha256, subject_sha256, role, state) SELECT o.sha256, b.blob_sha256, 'publisher', 'valid' FROM o, b RETURNING id),
+	                s AS (INSERT INTO signatures (object_sha256, subject_sha256, role, state, due, checked_at)
+	                      SELECT o.sha256, b.blob_sha256, 'publisher', 'valid', false, now() FROM o, b RETURNING id),
 	                a AS (INSERT INTO signature_attachments (repo_id, signature_id, location, source) SELECT $1, s.id, 'acme/net/sig', 'upload' FROM s RETURNING signature_id)
-	           INSERT INTO signature_trust (signature_id, project_id, state, anchor_epoch) SELECT signature_id, NULL, 'internal', 1 FROM a`, e.repoID())
+	           INSERT INTO signature_trust (signature_id, project_id, state, anchor_epoch)
+	           SELECT a.signature_id, NULL, 'internal', st.anchor_epoch FROM a, signature_settings st WHERE st.id`, e.repoID())
+	// The run of signature-verify a new database's first scheduler tick queues ran over the row in CI once, after the first reads: the
+	// test runs it here, so a fixture the job decides again fails at once.
+	e.runTask("signature-verify")
 	if got := list("signed=true"); !slices.Equal(got, []string{"acme.net"}) {
 		t.Errorf("signed: %v", got)
 	}
