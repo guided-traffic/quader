@@ -198,9 +198,12 @@ are a function of the stored events, so the same events form the same rows on ev
 - **The acts.** `audit.ActOf` maps an action to its act (`actActions` in [rows.go](../../internal/audit/rows.go)): `download`
   (`artifact.downloaded`), `datakeys` (`bastion.data_key.handed`), `upload` (`artifact.deployed`, `package.published`, `npm.publish`),
   `delete` (`artifact.deleted`, `oci.manifest.deleted`, `deb.package.deleted`, `npm.unpublish`, `package.deleted`,
-  `ansible.version.deleted`) and `writes` (`authz.write.allowed`). `GroupedEvents` lists them; a new action of an act is added there, in the
-  `CASE` of `audit_row_key` and in the lists of the statements and of the index, which `TestR_OPS_056_TheStatementsNameTheGroupedActions`
-  holds together. `groupOf` names an upload a `push` where its `package.published` names a format of `pushFormats` (OCI, NuGet), a
+  `ansible.version.deleted`), `writes` (`authz.write.allowed`) and `reads` (`authz.read.allowed`). `GroupedEvents` lists them; a new action
+  of an act is added there, in the `CASE` of `audit_row_key` (migration 00196) and in the lists of the statements and of the index, which
+  `TestR_OPS_056_TheStatementsNameTheGroupedActions` holds together.
+- **A run of the system.** The job worker puts the job's ID into its handler's context (`audit.WithJob`); `Writer.RecordAllTx` adds it as
+  `details.job` to a delete a system actor writes there (`withRun` in [run.go](../../internal/audit/run.go)), and `audit_row_key` takes
+  `details.job` in place of `details.unit`, so a retention run's removals of many packages are one row (`Group.Units`, `Group.Job`). `groupOf` names an upload a `push` where its `package.published` names a format of `pushFormats` (OCI, NuGet), a
   `publish` where it has any version's event, an `upload` otherwise.
 - **What an event names.** A download: `items.Store.Served` writes `size`, and `package`, `version` and `unit` from `ServedEvent.Unit`,
   which the host fills for every serve, link, handover and remote stream through `Host.downloadUnit`

@@ -32,6 +32,8 @@ type auditGroupView struct {
 	Package  *string              `json:"package"`
 	Version  *string              `json:"version"`
 	Versions int                  `json:"versions"`
+	Units    int                  `json:"units"`
+	Job      *string              `json:"job"`
 	Items    int                  `json:"items"`
 	More     bool                 `json:"more"`
 	Size     *int64               `json:"size"`
@@ -48,7 +50,7 @@ func toAuditRow(r audit.Row) auditRowView {
 	v := auditRowView{Event: toAuditEvent(r.Event)}
 	if g := r.Group; g != nil {
 		gv := &auditGroupView{
-			Act: g.Act, Unit: g.Unit, Package: nz(g.Package), Version: nz(g.Version), Versions: g.Versions, Items: g.Items, More: g.More,
+			Act: g.Act, Unit: g.Unit, Package: nz(g.Package), Version: nz(g.Version), Versions: g.Versions, Units: g.Units, Job: nz(g.Job), Items: g.Items, More: g.More,
 			LastAt: g.Last.UTC(), First: make([]auditGroupItemView, 0, len(g.First)),
 		}
 		if g.SizeKnown {

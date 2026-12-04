@@ -513,6 +513,29 @@ describe('Audit log', () => {
       await expectAccessible(root);
     });
 
+    it('R-OPS-056 the allowed reads of a pull are one row, and a retention run that removed three packages is one row naming the first and the others', async () => {
+      const system = { type: 'system', id: null, name: 'removal', tokenId: null, authMethod: null } as const;
+      const { root } = await open({}, (audit) => {
+        n = 0;
+        const read = (at: number, path: string) => change(at, 'authz.read.allowed', { package: 'acme/app', path, unit: 'acme/app', reason: 'allow_grant' });
+        const run = ['left-pad', 'right-pad', 'is-odd'].map((p, i) =>
+          change(60_000 + i * 10, 'artifact.deleted', { path: `${p}/-/${p}-1.0.0.tgz`, sha256: sha(30 + i), size: 100, package: p, unit: p, job: 'job-1' }, {
+            repository: 'web/npm-local',
+            actor: system,
+          }),
+        );
+        audit.eventList = [read(0, 'acme/app/_manifests/1.4.0'), read(1, 'acme/app/_blobs/sha256:' + sha(1)), ...run];
+      });
+      const rows = [...root.querySelectorAll<HTMLTableRowElement>('table.data > tbody > tr:not(.expansion)')];
+      expect(rows.map((r) => r.querySelector('th[scope="row"] button.link')?.textContent?.trim())).toEqual(['Deleted', 'Reads allowed']);
+      const run = rows[0]!.querySelector('td.target')!;
+      expect(run.querySelector('.subject-name')?.textContent).toBe('left-pad');
+      expect(run.querySelector('.subject-version')?.textContent).toBe('and 2 more');
+      expect(run.textContent).toContain('3 items');
+      expect(rows[1]!.querySelector('td.target')!.textContent).toContain('2 items');
+      await expectAccessible(root);
+    });
+
     it('R-OPS-056 R-UI-215 an opened push lists its files with their paths and the version it published by its action, without a link', async () => {
       const { root, fixture } = await open({}, world);
       const toggle = root.querySelector<HTMLButtonElement>('td.target button[aria-label="Show the items: Pushed acme/app 1.4.0"]')!;

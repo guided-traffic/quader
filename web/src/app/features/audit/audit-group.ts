@@ -26,16 +26,23 @@ export function actLabel(act: AuditAct): string {
       return $localize`:@@audit.act.delete:Deleted`;
     case 'writes':
       return $localize`:@@audit.act.writes:Writes allowed`;
+    case 'reads':
+      return $localize`:@@audit.act.reads:Reads allowed`;
   }
 }
 
 /**
  * What a group's row names: the package and its version or tag, muted beside it; several versions by their number (a delete of a
  * package of five versions); an image pulled by its digest, which names no tag, by the digest of its first item, the manifest its
- * client asked for first (R-OPS-055); the unit alone where the events name no package (a folder of files).
+ * client asked for first (R-OPS-055); the unit alone where the events name no package (a folder of files); a run's removals of several
+ * units by the first and the number of the others (H-2343).
  */
 export function groupSubject(g: AuditGroup): { readonly name: string; readonly reference: string; readonly title: string } {
   const name = g.package ?? g.unit;
+  if (g.units > 1) {
+    const reference = $localize`:@@audit.group.units:and ${g.units - 1}:count: more`;
+    return { name, reference, title: `${name} ${reference}` };
+  }
   if (g.versions > 1) {
     const reference = $localize`:@@audit.group.versions:${g.versions}:count:\u00a0versions`;
     return { name, reference, title: `${name} ${reference}` };

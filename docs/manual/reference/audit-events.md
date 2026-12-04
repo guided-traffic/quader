@@ -133,7 +133,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `authz.project.member_removed` | with the change | `after`, `before`, `epoch`, `principal`, `principalId`, `project`, `projectId`, `role` |
 | `authz.project.updated` | with the change | `after`, `before`, `epoch`, `policiesDeleted`, `project`, `projectId`, `version` |
 | `authz.project.visibility_changed` | with the change | `after`, `before`, `epoch`, `lowered`, `project`, `projectId` |
-| `authz.read.allowed` | after the request | `actions`, `credential`, `endpoint`, `epoch`, `package`, `path`, `reason`, `replica`, `repository`, `sources` |
+| `authz.read.allowed` | after the request | `actions`, `credential`, `endpoint`, `epoch`, `package`, `path`, `reason`, `replica`, `repository`, `sources`, `unit` |
 | `authz.role.bound` | with the change | `epoch`, `previousSource`, `principal`, `principalId`, `role`, `source` |
 | `authz.role.unbound` | with the change | `epoch`, `previousSource`, `principal`, `principalId`, `role`, `source` |
 | `authz.settings.changed` | with the change | `after`, `before`, `cause`, `epoch`, `repository`, `repositoryId` |
@@ -212,15 +212,15 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `ansible.signature.added` | with the change | `fingerprint`, `name`, `replaced`, `version` |
 | `ansible.signature.removed` | with the change | `fingerprint`, `name`, `version` |
 | `ansible.tombstone.cleared` | with the change | `name`, `version` |
-| `ansible.version.deleted` | with the change | `name`, `sha256`, `stored`, `unit`, `version` |
+| `ansible.version.deleted` | with the change | `job`, `name`, `sha256`, `stored`, `unit`, `version` |
 | `artifact.delete_stopped` | after the request | `job`, `path`, `reason`, `removed` |
-| `artifact.deleted` | with the change | `package`, `path`, `sha256`, `size`, `unit`, `version` |
+| `artifact.deleted` | with the change | `job`, `package`, `path`, `sha256`, `size`, `unit`, `version` |
 | `artifact.deployed` | with the change | `overwritten`, `package`, `path`, `sha256`, `size`, `unit`, `version` |
 | `artifact.downloaded` | after the request | `bastion`, `connection`, `delivery`, `encrypted`, `linkExpiresAt`, `origin`, `package`, `path`, `replica`, `sha256`, `size`, `unit`, `version` |
 | `bastion.data_key.handed` | with the change | `bastion`, `connection`, `linkExpiresAt`, `package`, `replica`, `sha256`, `storageKeyId`, `unit`, `version` |
 | `deb.coordinates.changed` | with the change | `added`, `path`, `removed` |
 | `deb.coordinates.removed` | with the change | `path`, `removed`, `sha256` |
-| `deb.package.deleted` | with the change | `architecture`, `package`, `path`, `sha256`, `unit`, `version` |
+| `deb.package.deleted` | with the change | `architecture`, `job`, `package`, `path`, `sha256`, `unit`, `version` |
 | `deb.reinstate` | with the change | `path`, `sha256` |
 | `file.link.created` | with the change | `hint`, `linkId`, `path` |
 | `file.link.revoked` | with the change | `linkIds`, `path`, `reason` |
@@ -235,10 +235,10 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `npm.publish` | with the change | `claim`, `integrity`, `latest_guard`, `package`, `shadowCheck`, `tag`, `unit`, `version` |
 | `npm.publish.manifest_mismatch` | after the request | `fields`, `mode`, `package`, `version` |
 | `npm.reinstate` | with the change | `integrity`, `journal_entry`, `package`, `version` |
-| `npm.unpublish` | with the change | `integrity`, `package`, `unit`, `version` |
-| `oci.manifest.deleted` | with the change | `deleted`, `digest`, `name`, `unit` |
+| `npm.unpublish` | with the change | `integrity`, `job`, `package`, `unit`, `version` |
+| `oci.manifest.deleted` | with the change | `deleted`, `digest`, `job`, `name`, `unit` |
 | `oci.reinstate` | with the change | `digest`, `name` |
-| `package.deleted` | with the change | `package`, `unit`, `version` |
+| `package.deleted` | with the change | `job`, `package`, `unit`, `version` |
 | `package.metadata_changed` | with the change | `alternatePackage`, `change`, `message`, `package`, `reasons`, `version` |
 | `package.published` | with the change | `claim`, `files`, `format`, `package`, `shadowCheck`, `unit`, `version` |
 | `remote.delivery.refused` | after the request | `kind`, `package`, `path`, `reason`, `version` |

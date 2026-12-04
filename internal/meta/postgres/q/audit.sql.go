@@ -13,24 +13,24 @@ import (
 
 const auditGroupStartKey = `-- name: AuditGroupStartKey :one
 SELECT COALESCE((
-    SELECT audit_row_key(e.action, e.repository, e.details ->> 'unit', e.actor_type, e.actor_id, e.actor_name, e.token_id,
+    SELECT audit_row_key(e.action, e.repository, e.details, e.actor_type, e.actor_id, e.actor_name, e.token_id,
                             e.source_ip)::text
       FROM audit_event e
      WHERE e.occurred_at = $1::text::timestamptz AND e.id = $2::text::uuid
        AND e.action IN ('artifact.downloaded', 'bastion.data_key.handed', 'artifact.deployed', 'package.published', 'npm.publish',
                     'artifact.deleted', 'oci.manifest.deleted', 'deb.package.deleted', 'npm.unpublish', 'package.deleted',
-                    'ansible.version.deleted', 'authz.write.allowed')
+                    'ansible.version.deleted', 'authz.write.allowed', 'authz.read.allowed')
        AND (e.details ->> 'unit') IS NOT NULL
        AND NOT EXISTS (
            SELECT 1
              FROM audit_event p
             WHERE p.action IN ('artifact.downloaded', 'bastion.data_key.handed', 'artifact.deployed', 'package.published', 'npm.publish',
                     'artifact.deleted', 'oci.manifest.deleted', 'deb.package.deleted', 'npm.unpublish', 'package.deleted',
-                    'ansible.version.deleted', 'authz.write.allowed')
+                    'ansible.version.deleted', 'authz.write.allowed', 'authz.read.allowed')
               AND (p.details ->> 'unit') IS NOT NULL
-              AND audit_row_key(p.action, p.repository, p.details ->> 'unit', p.actor_type, p.actor_id, p.actor_name, p.token_id,
+              AND audit_row_key(p.action, p.repository, p.details, p.actor_type, p.actor_id, p.actor_name, p.token_id,
                             p.source_ip)
-                = audit_row_key(e.action, e.repository, e.details ->> 'unit', e.actor_type, e.actor_id, e.actor_name, e.token_id,
+                = audit_row_key(e.action, e.repository, e.details, e.actor_type, e.actor_id, e.actor_name, e.token_id,
                             e.source_ip)
               AND p.occurred_at >= e.occurred_at - make_interval(secs => $3::int)
               AND (p.occurred_at, p.id) < (e.occurred_at, e.id))
@@ -573,13 +573,13 @@ func (q *Queries) ListAuditEventsOldest(ctx context.Context, arg ListAuditEvents
 const listAuditGroupMembers = `-- name: ListAuditGroupMembers :many
 WITH RECURSIVE chain AS (
     SELECT (s ->> 'ord')::int AS ord, e.occurred_at, e.id, 1 AS n,
-           audit_row_key(e.action, e.repository, e.details ->> 'unit', e.actor_type, e.actor_id, e.actor_name, e.token_id,
+           audit_row_key(e.action, e.repository, e.details, e.actor_type, e.actor_id, e.actor_name, e.token_id,
                             e.source_ip) AS k
       FROM jsonb_array_elements($1::text::jsonb) AS s
       JOIN audit_event e ON e.occurred_at = (s ->> 'at')::timestamptz AND e.id = (s ->> 'id')::uuid
      WHERE e.action IN ('artifact.downloaded', 'bastion.data_key.handed', 'artifact.deployed', 'package.published', 'npm.publish',
                     'artifact.deleted', 'oci.manifest.deleted', 'deb.package.deleted', 'npm.unpublish', 'package.deleted',
-                    'ansible.version.deleted', 'authz.write.allowed')
+                    'ansible.version.deleted', 'authz.write.allowed', 'authz.read.allowed')
        AND (e.details ->> 'unit') IS NOT NULL
     UNION ALL
     SELECT c.ord, nx.occurred_at, nx.id, c.n + 1, c.k
@@ -589,9 +589,9 @@ WITH RECURSIVE chain AS (
             FROM audit_event m
            WHERE m.action IN ('artifact.downloaded', 'bastion.data_key.handed', 'artifact.deployed', 'package.published', 'npm.publish',
                     'artifact.deleted', 'oci.manifest.deleted', 'deb.package.deleted', 'npm.unpublish', 'package.deleted',
-                    'ansible.version.deleted', 'authz.write.allowed')
+                    'ansible.version.deleted', 'authz.write.allowed', 'authz.read.allowed')
              AND (m.details ->> 'unit') IS NOT NULL
-             AND audit_row_key(m.action, m.repository, m.details ->> 'unit', m.actor_type, m.actor_id, m.actor_name, m.token_id,
+             AND audit_row_key(m.action, m.repository, m.details, m.actor_type, m.actor_id, m.actor_name, m.token_id,
                             m.source_ip) = c.k
              AND (m.occurred_at, m.id) > (c.occurred_at, c.id)
              AND m.occurred_at <= c.occurred_at + make_interval(secs => $2::int)
@@ -754,17 +754,17 @@ SELECT e.id::text AS id, e.occurred_at, e.action, e.category, e.outcome, e.actor
         OR (e.occurred_at, e.id) < ($15::text::timestamptz, $16::text::uuid))
    AND (e.action NOT IN ('artifact.downloaded', 'bastion.data_key.handed', 'artifact.deployed', 'package.published', 'npm.publish',
                     'artifact.deleted', 'oci.manifest.deleted', 'deb.package.deleted', 'npm.unpublish', 'package.deleted',
-                    'ansible.version.deleted', 'authz.write.allowed')
+                    'ansible.version.deleted', 'authz.write.allowed', 'authz.read.allowed')
         OR (e.details ->> 'unit') IS NULL OR NOT EXISTS (
          SELECT 1
            FROM audit_event p
           WHERE p.action IN ('artifact.downloaded', 'bastion.data_key.handed', 'artifact.deployed', 'package.published', 'npm.publish',
                     'artifact.deleted', 'oci.manifest.deleted', 'deb.package.deleted', 'npm.unpublish', 'package.deleted',
-                    'ansible.version.deleted', 'authz.write.allowed')
+                    'ansible.version.deleted', 'authz.write.allowed', 'authz.read.allowed')
             AND (p.details ->> 'unit') IS NOT NULL
-            AND audit_row_key(p.action, p.repository, p.details ->> 'unit', p.actor_type, p.actor_id, p.actor_name, p.token_id,
+            AND audit_row_key(p.action, p.repository, p.details, p.actor_type, p.actor_id, p.actor_name, p.token_id,
                             p.source_ip)
-              = audit_row_key(e.action, e.repository, e.details ->> 'unit', e.actor_type, e.actor_id, e.actor_name, e.token_id,
+              = audit_row_key(e.action, e.repository, e.details, e.actor_type, e.actor_id, e.actor_name, e.token_id,
                             e.source_ip)
             AND p.occurred_at >= e.occurred_at - make_interval(secs => $17::int)
             AND p.occurred_at >= $1::text::timestamptz
@@ -828,8 +828,8 @@ type ListAuditRowsNewestRow struct {
 
 // The rows of the audit log's screen (R-OPS-055, R-OPS-056): the events of ListAuditEventsNewest, newest first, leaving out every
 // event of a grouped action (audit.GroupedEvents: a download, the data keys handed for it, a push or a publish, a delete, the allowed
-// writes) that names a unit and follows a chosen event of its key (audit_row_key: the act, the repository, the unit and the caller) by
-// at most gap_seconds within the range. A chosen event is one the filters choose: the filters of the action, its prefix, the category,
+// writes and reads) that names a unit and follows a chosen event of its key (audit_row_key: the act, the repository, the unit or the job
+// of a run, and the caller) by at most gap_seconds within the range. A chosen event is one the filters choose: the filters of the action, its prefix, the category,
 // the outcome, the resource and the trace apply to the predecessor as to the event (the repository and the actor are parts of the
 // key), so a filter that keeps one action of an act keeps its events as a row. What stays is a single event, or the first event of a
 // group, whose items ListAuditGroupMembers walks. The test of a predecessor is a probe of audit_event_row_idx; it reads nothing of an

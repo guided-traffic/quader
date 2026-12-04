@@ -2545,13 +2545,13 @@ asynchronous. "Hook" marks events that webhooks may select (R-OPS-037).
 | `proxy.tls_untrusted` | A | — | Security event: the upstream's certificate is not trusted; at most once a minute per repository and host (R-REPO-047) | `host` |
 | `proxy.egress_denied` | A | — | Security event: the egress address policy refused the upstream's address; at most once a minute per repository and host (R-REPO-038) | `host` |
 | `package.published` | T | yes | A package version was accepted (npm publish, NuGet push, Ansible Galaxy publish, an OCI tag or the first manifest of an image name pushed by digest, a Debian package file uploaded, R-REPO-048). Journal flag with `journal_entry: optional` (R-OPS-014): journaled for local NuGet repositories only ([formats/nuget.md](formats/nuget.md) R-NUGET-033) | `package`, `version`, `files`; from 2026-11-26 `format` and `unit` (R-OPS-056) |
-| `package.deleted` | T | yes | A package version was deleted or unpublished. Journal flag with `journal_entry: optional`, as for `package.published` | `package`, `version`; from 2026-11-26 `unit` (R-OPS-056) |
+| `package.deleted` | T | yes | A package version was deleted or unpublished. Journal flag with `journal_entry: optional`, as for `package.published` | `package`, `version`; from 2026-11-26 `unit` (R-OPS-056); from 2026-12-04 `job` for a removal of a run of the system |
 | `oci.manifest.deleted` | T | yes | A manifest of an OCI image name was deleted, with the cascade of [formats/oci.md](formats/oci.md) R-OCI-018. Journal flag with a required entry `{"repository", "name", "digest", "actorId"}`, so a restore withholds the image (R-OCI-033, Q-OCI-30); written for every manifest a deletion or its cascade removes, by the system actor `removal` when no principal asked for it | `name`, `digest`, `deleted`; from 2026-11-26 `unit` (R-OPS-056) |
 | `oci.reinstate` | T | — | `quader admin oci reinstate` put back a manifest that a journal replay had withheld ([formats/oci.md](formats/oci.md) R-OCI-033); not journaled, because it restores access rather than removing it | `name`, `digest` |
 | `npm.reinstate` | T | — | `quader admin npm reinstate` put back a version that a journal replay had withheld ([formats/npm.md](formats/npm.md) R-NPM-044, R-NPM-047); not journaled, because it restores access rather than removing it | `package`, `version`, `integrity`, `journal_entry` (the entry that withheld it) |
 | `package.metadata_changed` | T | yes | Deprecate, undeprecate, unlist, relist, dist-tag set or removed | `package`, `version` (absent for a whole package: an Ansible collection), `change`; a deprecation's `reasons`, `message` (at most 1,024 characters) and `alternatePackage` (R-API-085) |
 | `artifact.deployed` | T | yes | A file was stored in a local repository by any upload path | `path`, `sha256`, `size`, `overwritten`; from 2026-11-26 `package`, `version` and `unit` where the format names them (R-OPS-056) |
-| `artifact.deleted` | T | yes | A file was removed | `path`, `sha256`, `size`; from 2026-11-26 `package`, `version` and `unit` where the format names them (R-OPS-056) |
+| `artifact.deleted` | T | yes | A file was removed | `path`, `sha256`, `size`; from 2026-11-26 `package`, `version` and `unit` where the format names them (R-OPS-056); from 2026-12-04 `job` for a removal of a run of the system (R-OPS-056) |
 | `artifact.delete_stopped` | A | — | The job of a large delete stopped because a batch was refused or the subject that asked was withdrawn ([storage.md](storage.md) R-STOR-018, Q-STOR-193); the subject as actor, the reason code as `reason`, outcome `denied`; what earlier batches removed stays removed | `path` (the root the request named), `reason`, `job`, `removed` |
 | `artifact.downloaded` | A | — | Only with `audit.record_downloads`, one per item served (R-OPS-054) | `path`, `sha256`; from 2026-11-26 `size`, and `package`, `version` and `unit` where the format names them (R-OPS-054); `delivery` (`link`) and `linkExpiresAt` for a download handed to a signed link of the object store ([storage.md](storage.md) R-STOR-073); `delivery` (`handover`), `linkExpiresAt`, `bastion`, `connection` and `encrypted` for one handed over to a Bastion (R-STOR-095). A download through a link to a stored file has the actor type `link`, the link's ID as `token_id` and its hint as the name ([storage.md](storage.md) R-STOR-113) |
 | `file.link.created`, `file.link.revoked` | T | — | A link to a stored file was created, or revoked by its publisher (`reason` `revoked`) or by the delete of its file (`file_deleted`, written in the removing transaction for the links of the removed files) ([storage.md](storage.md) R-STOR-112); `resource_type` `link`; `file.link.revoked` carries the journal flag with the links' IDs; no event names the link itself | `linkId`, `hint`, `path`; `linkIds`, `reason` |
@@ -2831,8 +2831,8 @@ Nothing an auditor can prove gets weaker: `GET /api/v1/audit/events`, `GET /api/
 event and one line per file, per version and per decision.
 
 - **The acts** ([Q-OPS-447](#q-ops-447--the-key-of-a-row-holds-the-act-so-a-pushs-files-and-its-version-are-one-row)). The key of a row
-  (`audit_row_key`, migration 00144) holds the act an action is part of, not the action, so that the events of different actions of one
-  act join:
+  (`audit_row_key`, migration 00144, since 00196 over the event's details) holds the act an action is part of, not the action, so that
+  the events of different actions of one act join:
 
   | Act (`group.act`) | Its actions | The row's word |
   |---|---|---|
@@ -2841,11 +2841,13 @@ event and one line per file, per version and per decision.
   | `push`, `publish`, `upload` | `artifact.deployed`, `package.published`, `npm.publish` | Pushed (the version published by a format whose clients push: OCI, NuGet), Published (npm, Ansible Galaxy, Debian), Uploaded (files that published no version) |
   | `delete` | `artifact.deleted`, `oci.manifest.deleted`, `deb.package.deleted`, `npm.unpublish`, `package.deleted`, `ansible.version.deleted` | Deleted |
   | `writes` | `authz.write.allowed` (a row beside the act it decided, [Q-OPS-448](#q-ops-448--the-allowed-writes-of-an-act-are-a-row-of-their-own-beside-it)) | Writes allowed |
+  | `reads` | `authz.read.allowed`, recorded with `authz.audit.reads: all` (a row beside the download it decided, as the writes are; since 2026-12-04) | Reads allowed |
 
   A row's facts are R-OPS-055's: its first event, its unit, package and first version, `versions` (the distinct versions its items name),
   its items (at most 1,000, `more` beyond), `size` (the sum of its files' sizes: the events of a version, a manifest or a decision carry
   none of their own and are not counted), its last item's time and its first ten items, each with its action, path, digest (a file's, a
   manifest's, a version's first file's) and version. `package.published` names its `format`, which decides between Pushed and Published.
+  `units` counts the distinct units its items name and `job` names a run's job (below).
 - **The unit of a change**, written from 2026-11-26 on as `details.unit` with `package` and `version` where the format names them:
   - a push: the unit of R-OPS-049 by the format's declaration (an image's name, a version's `<name>@<version>`), on the files' events by
     the item store (`items.Options.Units`, the format's classification and declaration as a download names it) and on the version's event
@@ -2854,8 +2856,13 @@ event and one line per file, per version and per decision.
     delete of a package of several versions is one row naming them ("3 versions");
   - a file of a format whose unit is a file (generic): its folder, `<folder>/` (`/` for the root): the folder an upload wrote it into, the
     folder a delete named ([Q-OPS-450](#q-ops-450--a-change-of-a-format-whose-unit-is-a-file-names-its-folder));
-  - an allowed write: its package, else the folder of its path.
+  - an allowed write and, since 2026-12-04, an allowed read: its package, else the folder of its path.
   A file of no package in a package format names none and stays a row of its own.
+- **A run of the system is one row** (since 2026-12-04, migration 00196). The job worker names the job in its handler's context
+  (`audit.WithJob`), and the writer adds `details.job` to every event of a delete that a system actor writes there; the key takes the job in
+  place of the unit, so a retention run, the cleanup of a remote's examined versions or the sweep of a registry that removes 500 packages
+  is one row naming the first and "and 499 more". A person's delete that runs as a job stays a row per package, as the same delete run at
+  once does.
 - **The filters choose the events, and a row joins what they chose**
   ([Q-OPS-451](#q-ops-451--the-filters-apply-to-a-rows-every-event-and-the-callers-name-is-part-of-its-key)): the filters of the action,
   its prefix, the category, the outcome, the resource and the trace apply to the predecessor test and the walk as to the event (the
@@ -2863,7 +2870,7 @@ event and one line per file, per version and per decision.
   filter by `category=authz` shows the writes. The key holds the caller's name besides its principal, so that two system actors without a
   principal (a retention run and the purge of the trash) are two callers. The events of one row are read by
   `GET /api/v1/audit/rows/{id}/events` (R-OPS-055's read, renamed from `…/downloads/{id}/events`), whole and without a filter.
-- **What stays single**: a refusal (Q-OPS-442), `authz.read.allowed` (one per request by design, H-2269), the claim of a namespace by a
+- **What stays single**: a refusal (Q-OPS-442), an allowed read written before 2026-12-04, the claim of a namespace by a
   first version (`repository.claims_changed`), every other change (a dist-tag, a deprecation, an unlist), and an event written before
   2026-11-26.
 - **What one act writes, per format**, measured by doing it (integration area `audit`,
@@ -2895,15 +2902,18 @@ Acceptance criteria:
   protocols and writes the events, a replica of the role `api` that reads, about 4 s): the table above, the events counted by action and
   the rows by act, unit, version and items; no event of a push or a delete is a row of its own; a push's row's events are every event of
   it; a reader of the repositories without `audit:read` is refused the rows, a row's events and the events (403).
-- Integration (area `audit`, `TestR_OPS_056_AChangeIsOneRowAndTheFiltersChooseItsEvents`, 11 events inserted with their times, about
-  1 s): a push is one row with its version, its writes another; two system actors' deletes of one package at once are two rows; a filter
+- Integration (area `audit`, `TestR_OPS_056_AChangeIsOneRowAndTheFiltersChooseItsEvents`, 16 events inserted with their times, about
+  1 s): a push is one row with its version, its writes another; two system actors' deletes of one package at once are two rows; the
+  allowed reads of a pull are one row; a retention run's removals of three packages are one row naming three units and the job; a filter
   by action, by category, by kind of resource and by an actor's name keeps what it chose of an act as a row; a row's events are every
   event of its act whatever filter showed it; the second file of a push begins no row.
 - Unit (`internal/audit`, `TestR_OPS_056_TheStatementsNameTheGroupedActions`, `TestR_OPS_056_AGroupNamesItsActAndItsUnit`,
-  milliseconds): the statements, the index and the key's act name the actions of `GroupedEvents`; a group names its act, unit, versions
-  and the bytes of its files. Unit (`internal/items`, `TestR_OPS_056_AChangeNamesItsUnit`; `internal/formathost`,
-  `TestR_OPS_056_APushsFilesNameTheUnitOfItsVersion`; `internal/authz`, `TestR_OPS_056_AnAllowedWriteNamesItsUnit`, microseconds): the
-  unit of a push's file equals its version's event's, a delete names the package, a generic file its folder, a write its package.
+  milliseconds): the statements, the index and the key's act name the actions of `GroupedEvents`; a group names its act, unit, versions,
+  units, job and the bytes of its files; `TestR_OPS_056_ARunsRemovalsNameItsJob`: a system actor's delete in a job's run names the job, a
+  person's delete in a job and a removal outside a job name none. Unit (`internal/items`, `TestR_OPS_056_AChangeNamesItsUnit`; `internal/formathost`,
+  `TestR_OPS_056_APushsFilesNameTheUnitOfItsVersion`; `internal/authz`, `TestR_OPS_056_AnAllowedWriteAndReadNameTheirUnit`,
+  microseconds): the unit of a push's file equals its version's event's, a delete names the package, a generic file its folder, a write
+  and a read their package.
 - Unit (`web`, [audit-log.spec.ts](../../web/src/app/features/audit/audit-log.spec.ts), the describe "R-OPS-056 a push, a publish and
   a delete are one row", milliseconds): see R-UI-037.
 
@@ -8305,10 +8315,10 @@ not record as a download.
 
 Component: `authz.read.allowed` (R-AUTHZ-029, Q-OPS-442). Subject: whoever reads the audit log. Live only with `authz.audit.reads: all`:
 every allowed read is an event, one per request, so a pull of an image of ten layers is twelve rows of reads beside its download's one
-row. Narrowed by R-OPS-056 on 2026-11-26: a push, a publish, a delete and the allowed writes are one row each (Q-OPS-446); this read is
-the part that is left. What would close it: the decision to join the reads too; the mechanism needs `details.unit` on the event
-(`authz.Engine.decisionEvent`, as for the writes) and the action in `audit.GroupedEvents`, the key's CASE and the index of migration
-00144.
+row. Narrowed by R-OPS-056 on 2026-11-26: a push, a publish, a delete and the allowed writes are one row each (Q-OPS-446). Closed on
+2026-12-04 (decided by the development agent, as the writes are joined): an allowed read names its unit (`authz.Engine.decisionEvent`)
+and is a row of the act `reads` beside its download (`audit.GroupedEvents`, the index of migration 00196). What remains: the reads written
+before 2026-12-04 name no unit and stay a row each.
 
 ### H-2341 · Two changes of one unit by one caller within a minute are one row
 
@@ -8330,8 +8340,10 @@ client sends, which the files API does not take.
 
 Component: the unit of a delete (Q-OPS-449). Subject: whoever reads the audit log. Live for the system's removals (the actor `removal`, the
 retention of a remote's cache or of a local repository's versions): a run that removes 500 packages writes their events in one minute and
-reads as 500 rows of the same actor, one per package, each naming its versions. What would close it: the job's ID on the events of its
-removals, a key that the system's runs could join by.
+reads as 500 rows of the same actor, one per package, each naming its versions. Closed on 2026-12-04 (decided by the development agent,
+as the writes are joined): the writer names the job of the run in the details of its removals (`details.job`) and the key joins them by
+it (migration 00196), so the run is one row naming the first package "and 499 more". What remains: a run whose removals pause for more
+than a minute is a row per stretch, and a removal of a system actor made outside a job names no job.
 
 ### H-2344 · The filter by an actor's name costs an index on every event
 

@@ -20,14 +20,16 @@ func init() {
 			`"epoch":{"type":"integer"},"required_action":{"type":"string"},` +
 			`"count":{"type":"integer"},"repeat_of":{"type":"string"}}}`,
 	})
-	// An allowed read, written only with authz.audit.reads all (Q-AUTHZ-5).
+	// An allowed read, written only with authz.audit.reads all (Q-AUTHZ-5). It names its unit as an allowed write does, so that the
+	// reads of one act are one row of the audit log (operations-and-observability.md R-OPS-056).
 	Register(EventType{
 		Name: "authz.read.allowed", Category: CategoryAuthz, Mode: Async,
 		Schema: `{"type":"object","properties":{` +
 			`"reason":{"type":"string"},"actions":{"type":"array","maxItems":6,"items":{"type":"string"}},` +
 			`"repository":{"type":"string"},"package":{"type":"string"},"path":{"type":"string"},` +
 			`"sources":{"type":"array","maxItems":1000,"items":{"type":"string"}},` +
-			`"credential":{"type":"string"},"endpoint":{"type":"string"},"replica":{"type":"string"},"epoch":{"type":"integer"}}}`,
+			`"credential":{"type":"string"},"endpoint":{"type":"string"},"replica":{"type":"string"},"epoch":{"type":"integer"},` +
+			`"unit":{"type":"string","maxLength":512}}}`,
 	})
 	// An allowed write or populate, recorded by the writer in the transaction of
 	// the change: if the audit row cannot be written the change fails.

@@ -78,6 +78,7 @@ const ACTS: Readonly<Record<string, string>> = {
   'package.deleted': 'delete',
   'ansible.version.deleted': 'delete',
   'authz.write.allowed': 'writes',
+  'authz.read.allowed': 'reads',
 };
 const FILE_ACTIONS = ['artifact.downloaded', 'bastion.data_key.handed', 'artifact.deployed', 'artifact.deleted'];
 
@@ -89,7 +90,8 @@ function rowsOf(events: Json[]): Json[] {
     if (!act || typeof d(e)['unit'] !== 'string') return null;
     const a = e['actor'] as Json;
     const s = e['source'] as Json;
-    return [act, e['repository'], d(e)['unit'], a['type'], a['id'], a['name'], a['tokenId'], s['ip']].join('|');
+    // A run's removals join by its job (H-2343), every other event by its unit.
+    return [act, e['repository'], d(e)['job'] ?? d(e)['unit'], a['type'], a['id'], a['name'], a['tokenId'], s['ip']].join('|');
   };
   const oldest = [...events].sort((a, b) => String(a['occurredAt']).localeCompare(String(b['occurredAt'])));
   const groups: Json[][] = [];
@@ -125,6 +127,8 @@ function rowsOf(events: Json[]): Json[] {
           package: d(head)['package'] ?? d(head)['name'] ?? null,
           version: versions[0] ?? null,
           versions: versions.length,
+          units: new Set(g.map((e) => d(e)['unit'])).size,
+          job: d(head)['job'] ?? null,
           items: g.length,
           more: false,
           size: files.length && files.every((e) => typeof d(e)['size'] === 'number') ? files.reduce((s, e) => s + Number(d(e)['size']), 0) : null,
@@ -149,7 +153,8 @@ function rowsOf(events: Json[]): Json[] {
 /**
  * A morning of acts: priya's push of an image of 24 tiny layers with its allowed writes, a CI job's NuGet push, sam's delete of an npm
  * version, priya's delete of a NuGet package of three versions, three files uploaded into a folder; priya's pull of an image of 30 tiny
- * layers over two replicas, named by its tag; an anonymous pull by digest; sam's `npm install` of three packages; a CI job's pull that is
+ * layers over two replicas, named by its tag, with its allowed reads beside it; the night's retention run that removed three npm packages,
+ * one row; an anonymous pull by digest; sam's `npm install` of three packages; a CI job's pull that is
  * still going on; a refusal of the malware gate beside them; and two downloads written before the events named their unit.
  */
 function morning(): { events: Json[]; pull: Json[] } {
@@ -214,12 +219,25 @@ function morning(): { events: Json[]; pull: Json[] } {
   const running = [0, 1, 2, 3, 4, 5].map((i) =>
     item(14 - i * 2, ci, '10.40.0.12', images, i === 0 ? 'platform/release-tools/_tags/2026.11.26' : 'platform/release-tools/_blobs/sha256:{sha}', 4_096 * (i + 1), i === 0 ? { ...release, version: '2026.11.26' } : release),
   );
+  // The allowed reads of priya's pull, as authz.audit.reads: all records them: a row beside the download (H-2269).
+  const reads = pull.slice(0, 12).map((p, i) =>
+    event('authz.read.allowed', 3600 - i * 0.7 - 0.05, priya, '10.12.4.7', images, String(p['path']), null, image, { reason: 'allow_grant', actions: ['read'] }),
+  );
+  // The night's retention run of the npm repository: the removals of three packages by the system, one row by its job (H-2343).
+  const removal = { type: 'system', id: null, name: 'removal', tokenId: null, authMethod: null };
+  const run = ['is-odd', 'is-even', 'left-pad'].flatMap((p, i) => {
+    const old = { package: p, version: '0.9.0', unit: p };
+    return [
+      event('artifact.deleted', 30_000 - i * 0.4, removal, '', npmLocal, `${p}/-/${p}-0.9.0.tgz`, 1_811 + i * 211, old, { job: '0193c7e2-5a10-7c3b-9e0f-4b7a1d2c3e4f' }),
+      event('npm.unpublish', 29_999.9 - i * 0.4, removal, '', npmLocal, p, null, old, { integrity: 'sha512-x', job: '0193c7e2-5a10-7c3b-9e0f-4b7a1d2c3e4f' }),
+    ];
+  });
   const old = [
     item(86_000, priya, '10.12.4.7', 'web-frontend/generic-local', 'releases/2026/11/checkout-service-2.3.0.tar.gz', 0, null),
     event('artifact.deployed', 86_100, sam, '10.12.9.31', images, 'platform/checkout-service/_blobs/sha256:{sha}', 4_096, null, { overwritten: false }),
   ];
   return {
-    events: [...push, ...nugetPush, ...versionDelete, ...packageDelete, ...upload, ...pull, ...anon, ...npm, refused, ...running, ...old],
+    events: [...push, ...nugetPush, ...versionDelete, ...packageDelete, ...upload, ...pull, ...reads, ...anon, ...npm, refused, ...running, ...run, ...old],
     pull,
   };
 }

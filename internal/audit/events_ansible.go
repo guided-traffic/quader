@@ -36,7 +36,7 @@ func init() {
 	Register(EventType{
 		Name: EventAnsibleVersionDeleted, Category: CategoryContent, Mode: Transactional, Webhook: true, Journal: JournalRevocation,
 		Schema: `{"type":"object","properties":{` + ansibleName + `,` + ansibleVersion + `,"stored":{"type":"string","maxLength":128},` + ansibleSHA256 +
-			`,"unit":{"type":"string","maxLength":512}},` +
+			`,"unit":{"type":"string","maxLength":512},"job":{"type":"string","maxLength":64}},` +
 			`"required":["name","version","sha256"],"additionalProperties":false}`,
 	})
 	// A tombstone was cleared by an administrator, so the number can be published with other bytes. Journaled so that a restore from

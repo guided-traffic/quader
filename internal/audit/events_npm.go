@@ -53,7 +53,7 @@ func init() {
 	Register(EventType{
 		Name: EventNPMUnpublish, Category: CategoryContent, Mode: Transactional, Journal: JournalRevocation,
 		Schema: `{"type":"object","properties":{` +
-			`"package":{"type":"string"},"version":{"type":"string"},"integrity":{"type":"string"},"unit":{"type":"string","maxLength":512}},` +
+			`"package":{"type":"string"},"version":{"type":"string"},"integrity":{"type":"string"},"unit":{"type":"string","maxLength":512},"job":{"type":"string","maxLength":64}},` +
 			`"required":["package","version","integrity"],"additionalProperties":false}`,
 	})
 	// journal_entry is the ID of the journal entry that withheld the version.

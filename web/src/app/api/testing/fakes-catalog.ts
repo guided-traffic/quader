@@ -1266,6 +1266,7 @@ const ACTS: Readonly<Record<string, AuditGroup['act']>> = {
   'package.deleted': 'delete',
   'ansible.version.deleted': 'delete',
   'authz.write.allowed': 'writes',
+  'authz.read.allowed': 'reads',
 };
 const FILE_ACTIONS = ['artifact.downloaded', 'bastion.data_key.handed', 'artifact.deployed', 'artifact.deleted'];
 
@@ -1279,9 +1280,11 @@ function unitOf(e: AuditEvent): string | null {
   return ACTS[e.action] && typeof unit === 'string' && unit !== '' ? unit : null;
 }
 
-/** The key of a row: the act, the repository, the unit and the caller (`audit_row_key`). */
+/** The key of a row: the act, the repository, the job of a run or else the unit, and the caller (`audit_row_key`). */
 function rowKey(e: AuditEvent): string {
-  return [ACTS[e.action], e.repository, unitOf(e), e.actor.type, e.actor.id, e.actor.name, e.actor.tokenId, e.source.ip].join('\u001f');
+  const job = details(e)['job'];
+  const joined = typeof job === 'string' && job !== '' ? job : unitOf(e);
+  return [ACTS[e.action], e.repository, joined, e.actor.type, e.actor.id, e.actor.name, e.actor.tokenId, e.source.ip].join('\u001f');
 }
 
 /** The events of the row that `head` begins: those of its key from it on, each within the pause of the one before. */
@@ -1321,6 +1324,8 @@ function groupOf(head: AuditEvent, members: readonly AuditEvent[]): AuditGroup {
     package: str(head, 'package') ?? str(head, 'name'),
     version: versions[0] ?? null,
     versions: versions.length,
+    units: new Set(members.map((m) => unitOf(m))).size,
+    job: str(head, 'job'),
     items: members.length,
     more: false,
     size: files.length > 0 && sizes.every((s) => typeof s === 'number') ? (sizes as number[]).reduce((a, b) => a + b, 0) : null,

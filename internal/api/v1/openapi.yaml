@@ -1252,6 +1252,8 @@ paths:
                       package: acme/app
                       version: 1.4.0
                       versions: 1
+                      units: 1
+                      job: null
                       items: 7
                       more: false
                       size: 48213377
@@ -25629,17 +25631,18 @@ components:
         The events of one act of one caller on one unit (R-OPS-055, R-OPS-056), read from its first event. `items` counts
         at most 1,000 items; `more` says that the group goes on beyond them.
       additionalProperties: false
-      required: [act, unit, package, version, versions, items, more, size, lastAt, first]
+      required: [act, unit, package, version, versions, units, job, items, more, size, lastAt, first]
       properties:
         act:
           type: string
-          enum: [download, datakeys, push, publish, upload, delete, writes]
+          enum: [download, datakeys, push, publish, upload, delete, writes, reads]
           description: |
             What the row is: `download` (items served), `datakeys` (data keys handed to a Bastion for a download),
             `push` (files stored and a version published by a format whose clients push: OCI, NuGet), `publish` (the same
             by a format whose clients publish: npm, Ansible Galaxy, Debian), `upload` (files stored that published no
             version: generic files, an image's layers without a tag), `delete` (files, versions and manifests removed),
-            `writes` (the allowed writes of an act).
+            `writes` (the allowed writes of an act), `reads` (the allowed reads of an act, recorded with
+            `authz.audit.reads: all`).
         unit:
           type: string
           description: The unit the events name, `details.unit`.
@@ -25652,6 +25655,15 @@ components:
           type: integer
           minimum: 0
           description: The number of distinct versions its items name (a delete of a package of five versions names five).
+        units:
+          type: integer
+          minimum: 0
+          description: |
+            The number of distinct units its items name: more than one only for the removals of one run of the system (a
+            retention run), which the row joins by the run's job.
+        job:
+          type: [string, "null"]
+          description: The ID of the job whose run made the row's removals; null for any other row.
         items:
           type: integer
           minimum: 1

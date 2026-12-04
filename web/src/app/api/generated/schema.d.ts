@@ -10260,10 +10260,11 @@ export interface components {
              *     `push` (files stored and a version published by a format whose clients push: OCI, NuGet), `publish` (the same
              *     by a format whose clients publish: npm, Ansible Galaxy, Debian), `upload` (files stored that published no
              *     version: generic files, an image's layers without a tag), `delete` (files, versions and manifests removed),
-             *     `writes` (the allowed writes of an act).
+             *     `writes` (the allowed writes of an act), `reads` (the allowed reads of an act, recorded with
+             *     `authz.audit.reads: all`).
              * @enum {string}
              */
-            act: "download" | "datakeys" | "push" | "publish" | "upload" | "delete" | "writes";
+            act: "download" | "datakeys" | "push" | "publish" | "upload" | "delete" | "writes" | "reads";
             /** @description The unit the events name, `details.unit`. */
             unit: string;
             package: string | null;
@@ -10271,6 +10272,13 @@ export interface components {
             version: string | null;
             /** @description The number of distinct versions its items name (a delete of a package of five versions names five). */
             versions: number;
+            /**
+             * @description The number of distinct units its items name: more than one only for the removals of one run of the system (a
+             *     retention run), which the row joins by the run's job.
+             */
+            units: number;
+            /** @description The ID of the job whose run made the row's removals; null for any other row. */
+            job: string | null;
             items: number;
             more: boolean;
             /**
@@ -22806,6 +22814,8 @@ export interface operations {
                      *             "package": "acme/app",
                      *             "version": "1.4.0",
                      *             "versions": 1,
+                     *             "units": 1,
+                     *             "job": null,
                      *             "items": 7,
                      *             "more": false,
                      *             "size": 48213377,

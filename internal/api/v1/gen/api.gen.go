@@ -83,6 +83,7 @@ const (
 	AuditGroupActDownload AuditGroupAct = "download"
 	AuditGroupActPublish  AuditGroupAct = "publish"
 	AuditGroupActPush     AuditGroupAct = "push"
+	AuditGroupActReads    AuditGroupAct = "reads"
 	AuditGroupActUpload   AuditGroupAct = "upload"
 	AuditGroupActWrites   AuditGroupAct = "writes"
 )
@@ -99,6 +100,8 @@ func (e AuditGroupAct) Valid() bool {
 	case AuditGroupActPublish:
 		return true
 	case AuditGroupActPush:
+		return true
+	case AuditGroupActReads:
 		return true
 	case AuditGroupActUpload:
 		return true
@@ -10661,10 +10664,14 @@ type AuditGroup struct {
 	// `push` (files stored and a version published by a format whose clients push: OCI, NuGet), `publish` (the same
 	// by a format whose clients publish: npm, Ansible Galaxy, Debian), `upload` (files stored that published no
 	// version: generic files, an image's layers without a tag), `delete` (files, versions and manifests removed),
-	// `writes` (the allowed writes of an act).
+	// `writes` (the allowed writes of an act), `reads` (the allowed reads of an act, recorded with
+	// `authz.audit.reads: all`).
 	Act   AuditGroupAct    `json:"act"`
 	First []AuditGroupItem `json:"first"`
 	Items int              `json:"items"`
+
+	// Job The ID of the job whose run made the row's removals; null for any other row.
+	Job *string `json:"job"`
 
 	// LastAt The time of its last item.
 	LastAt  time.Time `json:"lastAt"`
@@ -10678,6 +10685,10 @@ type AuditGroup struct {
 	// Unit The unit the events name, `details.unit`.
 	Unit string `json:"unit"`
 
+	// Units The number of distinct units its items name: more than one only for the removals of one run of the system (a
+	// retention run), which the row joins by the run's job.
+	Units int `json:"units"`
+
 	// Version The first version or tag any item names; null where none does (an image pulled by its digest).
 	Version *string `json:"version"`
 
@@ -10689,7 +10700,8 @@ type AuditGroup struct {
 // `push` (files stored and a version published by a format whose clients push: OCI, NuGet), `publish` (the same
 // by a format whose clients publish: npm, Ansible Galaxy, Debian), `upload` (files stored that published no
 // version: generic files, an image's layers without a tag), `delete` (files, versions and manifests removed),
-// `writes` (the allowed writes of an act).
+// `writes` (the allowed writes of an act), `reads` (the allowed reads of an act, recorded with
+// `authz.audit.reads: all`).
 type AuditGroupAct string
 
 // AuditGroupItem One item of a group, from its event.

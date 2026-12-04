@@ -197,6 +197,7 @@ func (w *Writer) RecordAllTx(ctx context.Context, tx meta.Tx, evs []Event) error
 	rows := make([]row, 0, len(evs))
 	entries := make([]json.RawMessage, 0, len(evs))
 	for _, ev := range evs {
+		ev = withRun(ctx, ev)
 		t, ok := Lookup(ev.Type)
 		if !ok {
 			return fmt.Errorf("%w: %q", ErrUnknownType, ev.Type)

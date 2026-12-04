@@ -53,10 +53,13 @@ const (
 	// ActWrites is the allowed writes of one act (authz.write.allowed): the decisions behind a push, a delete or a fill, a row beside
 	// the act's own.
 	ActWrites = "writes"
+	// ActReads is the allowed reads of one act (authz.read.allowed, recorded with authz.audit.reads: all): the decisions behind a
+	// download, a row beside it, as the allowed writes are beside a push.
+	ActReads = "reads"
 )
 
 // actions of each act whose events a row joins. The statements of the rows (audit.sql) and the act of the function audit_row_key of migration
-// 00144 name the same actions; TestR_OPS_056_TheStatementsNameTheGroupedActions holds them together.
+// 00196 name the same actions; TestR_OPS_056_TheStatementsNameTheGroupedActions holds them together.
 var actActions = map[string][]string{
 	ActDownload: {EventArtifactDownloaded},
 	ActDataKeys: {EventBastionDataKeyHanded},
@@ -66,6 +69,7 @@ var actActions = map[string][]string{
 		EventAnsibleVersionDeleted,
 	},
 	ActWrites: {"authz.write.allowed"},
+	ActReads:  {"authz.read.allowed"},
 }
 
 // pushFormats are the formats whose clients push a version rather than publish it (docker push, dotnet nuget push): the word a row of
@@ -77,10 +81,10 @@ var pushFormats = []string{"oci", "nuget"}
 var fileActions = []string{EventArtifactDownloaded, EventBastionDataKeyHanded, EventArtifactDeployed, EventArtifactDeleted}
 
 // GroupedEvents are the event types the rows join per act, unit and caller (R-OPS-055, R-OPS-056), each act's in the order of
-// actActions: a download, the data keys handed for it, a push or a publish, a delete and the allowed writes.
+// actActions: a download, the data keys handed for it, a push or a publish, a delete, the allowed writes and the allowed reads.
 func GroupedEvents() []string {
 	var out []string
-	for _, act := range []string{ActDownload, ActDataKeys, ActUpload, ActDelete, ActWrites} {
+	for _, act := range []string{ActDownload, ActDataKeys, ActUpload, ActDelete, ActWrites, ActReads} {
 		out = append(out, actActions[act]...)
 	}
 	return out
@@ -112,6 +116,11 @@ type Group struct {
 	// one row naming five.
 	Unit, Package, Version string
 	Versions               int
+	// Units is the number of distinct units its items name: more than one only for the removals of one run of the system, which the row
+	// joins by the run's job (Job, H-2343), so that a retention run that removes 500 packages is one row naming 500.
+	Units int
+	// Job is the ID of the job whose run made the row's removals, "" for a row of anything else.
+	Job string
 	// Items is the number of its items, at most [DownloadReadLimit]; More says that the group goes on beyond them.
 	Items int
 	More  bool
@@ -154,6 +163,7 @@ type itemFacts struct {
 	Digest   string `json:"digest"`
 	Size     *int64 `json:"size"`
 	Unit     string `json:"unit"`
+	Job      string `json:"job"`
 	Package  string `json:"package"`
 	Name     string `json:"name"`
 	Version  string `json:"version"`
@@ -295,7 +305,7 @@ func startsOf(heads []Entry) string {
 // groupOf builds a group's row from its first event and the items the walk read (the first of them is the event itself).
 func groupOf(head Entry, members []q.ListAuditGroupMembersRow) *Group {
 	hf := factsOf(head.Details)
-	g := &Group{Act: ActOf(head.Action), Unit: hf.Unit, Package: hf.pkg(), Last: head.OccurredAt, SizeKnown: true}
+	g := &Group{Act: ActOf(head.Action), Unit: hf.Unit, Package: hf.pkg(), Job: hf.Job, Last: head.OccurredAt, SizeKnown: true}
 	if len(members) == 0 { // the walk found the event no more (it cannot, the event stays): the row is the event alone
 		members = []q.ListAuditGroupMembersRow{{
 			ID: head.ID, OccurredAt: head.OccurredAt, Action: head.Action, Path: head.Path,
@@ -305,15 +315,19 @@ func groupOf(head Entry, members []q.ListAuditGroupMembersRow) *Group {
 	if len(members) > DownloadReadLimit {
 		members, g.More = members[:DownloadReadLimit], true
 	}
-	versions := map[string]bool{}
+	versions, units := map[string]bool{}, map[string]bool{}
 	files := 0
 	published := ""
 	for _, m := range members {
 		it := itemOf(m)
+		f := factsOf(m.Details)
 		g.Items++
 		g.Last = it.OccurredAt
 		if g.Package == "" {
-			g.Package = factsOf(m.Details).pkg()
+			g.Package = f.pkg()
+		}
+		if f.Unit != "" {
+			units[f.Unit] = true
 		}
 		if slices.Contains(fileActions, it.Action) {
 			files++
@@ -331,7 +345,7 @@ func groupOf(head Entry, members []q.ListAuditGroupMembersRow) *Group {
 		}
 		if it.Action == EventNPMPublish || it.Action == EventPackagePublished {
 			if published == "" {
-				published = firstNonEmpty(factsOf(m.Details).Format, "publish")
+				published = firstNonEmpty(f.Format, "publish")
 			}
 		}
 		if len(g.First) < DownloadPreview {
@@ -341,7 +355,7 @@ func groupOf(head Entry, members []q.ListAuditGroupMembersRow) *Group {
 	if files == 0 {
 		g.SizeKnown = false
 	}
-	g.Versions = len(versions)
+	g.Versions, g.Units = len(versions), len(units)
 	if g.Act == ActUpload {
 		g.Act = uploadAct(published)
 	}

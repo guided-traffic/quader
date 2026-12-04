@@ -6077,9 +6077,9 @@ Priority: **MVP** · Covers: OPS-023
 - **A push, a publish and a delete are one row too** ([operations-and-observability.md](operations-and-observability.md) R-OPS-056,
   [Q-UI-1491](#q-ui-1491--a-row-of-several-events-names-the-act-not-its-first-events-action)): every row of several events names its act
   in one word instead of its first event's action, and no key under it: **Downloaded**, **Pushed** (OCI, NuGet), **Published** (npm,
-  Ansible Galaxy, Debian), **Uploaded** (files that published no version), **Deleted**, **Writes allowed**, **Data keys handed**. Its
-  target names the unit with its version or tag, or "3 versions" where it names several (the delete of a package), and the number of its
-  items and the bytes of its files. Opened, an item that is no file names its action and its version, without a link (**Package version
+  Ansible Galaxy, Debian), **Uploaded** (files that published no version), **Deleted**, **Writes allowed**, **Reads allowed**, **Data keys
+  handed**. Its target names the unit with its version or tag, "3 versions" where it names several (the delete of a package), or the first
+  unit "and 2 more" where a run of the system removed several, and the number of its items and the bytes of its files. Opened, an item that is no file names its action and its version, without a link (**Package version
   published 1.4.0**), with its digest where it names one
   ([Q-UI-1492](#q-ui-1492--an-opened-row-names-an-item-that-is-no-file-by-its-action-and-its-version)).
 - **The log of one row** (`?group=<first event's ID>`,
@@ -6112,10 +6112,12 @@ Acceptance criteria:
   delete are one row", milliseconds): a push of two layers, its tag and its version is one row **Pushed** named `acme/app 1.4.0` with
   "4 items" and the bytes of its three files, its writes a row **Writes allowed** beside it, an npm package's delete of three versions one
   row **Deleted** naming "3 versions"; opened, the push lists its files by their paths and its version as **Package version published
-  1.4.0** without a link, its digest the version's file's.
+  1.4.0** without a link, its digest the version's file's. A pull's two allowed reads are one row **Reads allowed**, and a retention run's
+  removals of three packages one row **Deleted** naming `left-pad` "and 2 more".
 - Rendered (rule 11, the screen `admin-audit-rows` of [screens.ts](../../web/e2e/renders/screens.ts), in the German pass too, 1,440,
   1,024 and 390 px, light and dark): a push of an image of 24 tiny layers closed and opened beside its writes, a NuGet push, a delete of
-  a version and of a package of three versions, three files uploaded into a folder, a pull of an image of 32 items opened, a pull by
+  a version and of a package of three versions, three files uploaded into a folder, a pull of an image of 32 items opened with its
+  allowed reads beside it, a retention run's removals of three packages, a pull by
   digest, an npm install of three packages, a pull still going on, a refusal, events of before, and the log of one pull's events; the
   layout checks find nothing in either language (Q-UI-1490).
 

@@ -3042,9 +3042,25 @@
         <source>Writes allowed</source>
       </segment>
     </unit>
+    <unit id="audit.act.reads">
+      <notes>
+        <note category="location">src/app/features/audit/audit-group.ts:30</note>
+      </notes>
+      <segment>
+        <source>Reads allowed</source>
+      </segment>
+    </unit>
+    <unit id="audit.group.units">
+      <notes>
+        <note category="location">src/app/features/audit/audit-group.ts:43</note>
+      </notes>
+      <segment>
+        <source>and <ph id="0" equiv="count" disp="g.units - 1"/> more</source>
+      </segment>
+    </unit>
     <unit id="audit.group.versions">
       <notes>
-        <note category="location">src/app/features/audit/audit-group.ts:40</note>
+        <note category="location">src/app/features/audit/audit-group.ts:47</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="g.versions"/> versions</source>

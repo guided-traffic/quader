@@ -51,7 +51,7 @@ func init() {
 		Name: EventPackageDeleted, Category: CategoryContent, Mode: Transactional, Webhook: true,
 		Journal: JournalRevocation, Entry: EntryOptional,
 		Schema: `{"type":"object","properties":{` +
-			`"package":{"type":"string"},"version":{"type":"string"},"unit":{"type":"string","maxLength":512}},` +
+			`"package":{"type":"string"},"version":{"type":"string"},"unit":{"type":"string","maxLength":512},"job":{"type":"string","maxLength":64}},` +
 			`"required":["package","version"],"additionalProperties":false}`,
 	})
 	// A version was unlisted or relisted (change "unlist" or "relist"), or a version or a whole package (an Ansible collection, no

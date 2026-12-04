@@ -12,7 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
-// R-OPS-056: the statements of the rows (audit.sql) and the functions and the index of migration 00144 name exactly the grouped
+// R-OPS-056: the statements of the rows (audit.sql) and the function and the index of migration 00196 name exactly the grouped
 // actions of GroupedEvents, and the act of audit_row_key joins the actions of a push and of a delete as actActions does. A list that differs
 // would leave an act's events out of the index the statements probe, or join actions the screen names apart. Unit tier, milliseconds,
 // reads two files of the repository.
@@ -41,7 +41,7 @@ func TestR_OPS_056_TheStatementsNameTheGroupedActions(t *testing.T) {
 			t.Errorf("a statement of the rows names %v, GroupedEvents %v", got, want)
 		}
 	}
-	mig, err := os.ReadFile("../meta/postgres/migrations/00144_audit_change_rows.sql")
+	mig, err := os.ReadFile("../meta/postgres/migrations/00196_audit_reads_and_runs_rows.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,25 @@ func TestR_OPS_056_AGroupNamesItsActAndItsUnit(t *testing.T) {
 	if g := groupOf(head(writes[0]), writes); g.Act != ActWrites || g.SizeKnown || g.Items != 2 {
 		t.Errorf("the allowed writes: %+v", g)
 	}
-	if ActOf("authz.read.allowed") != "" || ActOf("malware.download_blocked") != "" || ActOf("authz.denied") != "" {
-		t.Error("an allowed read and a refusal are no part of a row of several events (Q-OPS-442)")
+
+	reads := []q.ListAuditGroupMembersRow{
+		member("authz.read.allowed", map[string]any{"package": "acme/app", "path": "acme/app/_manifests/1.4.0", "unit": "acme/app"}),
+		member("authz.read.allowed", map[string]any{"package": "acme/app", "path": "acme/app/_blobs/x", "unit": "acme/app"}),
+	}
+	if g := groupOf(head(reads[0]), reads); g.Act != ActReads || g.SizeKnown || g.Items != 2 || g.Units != 1 || g.Job != "" {
+		t.Errorf("the allowed reads (H-2269): %+v", g)
+	}
+
+	var run []q.ListAuditGroupMembersRow
+	for _, p := range []string{"left-pad", "right-pad", "is-odd"} {
+		run = append(run, member(EventArtifactDeleted, map[string]any{
+			"path": p + "/-/" + p + "-1.0.0.tgz", "sha256": sha, "size": 10, "package": p, "version": "1.0.0", "unit": p, "job": "0193a1b2-run",
+		}))
+	}
+	if g := groupOf(head(run[0]), run); g.Act != ActDelete || g.Units != 3 || g.Job != "0193a1b2-run" || g.Items != 3 || g.Size != 30 {
+		t.Errorf("a run's removals of three packages (H-2343): %+v", g)
+	}
+	if ActOf("malware.download_blocked") != "" || ActOf("authz.denied") != "" {
+		t.Error("a refusal is no part of a row of several events (Q-OPS-442)")
 	}
 }

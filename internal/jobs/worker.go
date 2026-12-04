@@ -14,6 +14,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -462,6 +463,8 @@ func (w *Worker) execute(ctx context.Context, rj *runningJob) {
 	run := &Run{Job: j, w: w, rj: rj}
 	// The handler's code that has no logger of its own (a format's fill run by a job) logs through the worker's.
 	ctx = observability.ContextWithLogger(ctx, w.log)
+	// The removals a system actor makes in the run name the job, so the audit log shows them as one row (R-OPS-056, H-2343).
+	ctx = audit.WithJob(ctx, j.ID)
 	call := func(ctx context.Context) (err error) {
 		defer func() {
 			if r := recover(); r != nil {

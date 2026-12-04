@@ -120,8 +120,8 @@ func (e *Engine) decisionEvent(name string, sub Subject, c Coordinate, d Decisio
 	if len(d.Sources) > 0 {
 		details["sources"] = d.Sources
 	}
-	if name == EventWriteAllowed {
-		if u := writeUnit(c); u != "" {
+	if name == EventWriteAllowed || name == EventReadAllowed {
+		if u := decisionUnit(c); u != "" {
 			details["unit"] = u
 		}
 	}
@@ -140,10 +140,11 @@ func (e *Engine) decisionEvent(name string, sub Subject, c Coordinate, d Decisio
 	return out
 }
 
-// writeUnit is the unit an allowed write names (operations-and-observability.md R-OPS-056): its package, so that the writes of one
-// act of one caller on one package are one row of the audit log beside the act's own; for a path of no package, its folder (the folder
-// with a slash at its end, "/" for the root, as a change of a format whose unit is a file names it); "" where it names neither.
-func writeUnit(c Coordinate) string {
+// decisionUnit is the unit an allowed write or read names (operations-and-observability.md R-OPS-056): its package, so that the writes
+// of one act of one caller on one package are one row of the audit log beside the act's own, and the reads of a pull one beside its
+// download; for a path of no package, its folder (the folder with a slash at its end, "/" for the root, as a change of a format whose unit
+// is a file names it); "" where it names neither.
+func decisionUnit(c Coordinate) string {
 	switch {
 	case c.Package != "":
 		return c.Package
