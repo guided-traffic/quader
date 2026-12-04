@@ -1636,6 +1636,10 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   a preview. Decided by me under his rules: the Details link stays in the audit (same tab, the list's search and filters kept in the
   address so Back returns to them); a person or token in the search is chosen from suggestions with matches (owner, 2026-11-18), an
   address or a CIDR is recognised as typed; a bar of the strip is not a click target (not asked).
+- **The owner on #107b's preview, 2026-12-04: "#107b freigegeben"** — lands: a count of one is said in the singular on every screen,
+  English and German ("1 filter active", "1 Replikat", "1 von 3 Dateien passt"), R-UI-045 says so, and the web lint refuses a new text
+  with a count before a plural noun and no choice for one. Decided by me: a count and its noun never break across lines (seen at 390 px
+  on main, "auf 1 / Replikat") — built as #107c and shown as its own preview.
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
