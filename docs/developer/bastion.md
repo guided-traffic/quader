@@ -1205,6 +1205,55 @@ object store (every fill here came from the main installation); a real suite of 
 bytes of those are derived); clients behind distinct addresses (every container reached the Bastion from one); the kubelet and containerd
 (`crictl`); pnpm and Yarn; latency at a quiet moment (the machine had none that afternoon).
 
+## The busiest second and the requests in flight of one address (measured 2026-12-04)
+
+Position #102, run once; it is not a test. It answers what [Q-BAS-315](../spec/bastion.md#q-bas-315--the-edge-defaults-hold-the-fastest-normal-command-1000-requests-a-second-and-256-in-flight)
+set the edge's defaults without: the busiest second of an `npm ci` and the requests in flight of a large `dotnet restore`
+([H-2276](../spec/bastion.md#h-2276--a-dotnet-restore-of-more-than-256-packages-from-one-address-is-refused-at-the-edge-and-an-anonymous-one-of-500-by-the-flood-figures)).
+
+**The set-up** is the one above ([hack/bastion-measure](../../hack/bastion-measure/README.md)) on commit `d20f7872f`, the worktree's
+instance 2 of the UI profile, the load average 10 to 23: one Bastion replica, the volume backend, no Valkey, restarted empty before each cold
+run; npm 11.21.1 and the .NET SDK 10.0.403 in the journeys' images, every container from one address. The packages are bytes (a tarball of
+245 bytes, a `.nupkg` of about 470), so the rates are the clients' upper bound; content of R-LIM-042's sizes is slower. `e4 seed -nuget N`
+writes a project of N package references; `e4 tally` counts from the Bastion's request records the **busiest second** (the most requests
+that started within any one second: what HAProxy Ingress's `limit-rps` counts, R-BAS-038) and **in flight** (the most in progress at
+once: what `limit-connections` counts). "Lifted" runs had the registration's budgets and the main installation in audit, the anonymous
+ceiling raised and `127.0.0.1/32` in `limits.flood.exemptNetworks`, so that only the client's behaviour shows; the other runs had the
+preset Internet and the main installation's defaults. Each cell is measured.
+
+| Command, anonymous unless named | Figures | Run | Requests at the Bastion | Busiest second | In flight | Wall s | Result |
+|---|---|---|---|---|---|---|---|
+| `npm ci`, 475 packages | defaults | cold / warm | 475 / 475 | 128 / 475 | 15 / 8 | 6.9 / 0.62 | passes |
+| `npm ci`, 475, the reader's token | defaults | cold / warm | 475 / 475 | 475 / 475 | 15 / 7 | 0.97 / 0.63 | passes |
+| two `npm ci` of 475 at once | defaults | warm | 950 | 950 | 10 | 0.86 | passes |
+| `dotnet restore`, 200 packages | lifted | cold / warm | 401 / 401 | 401 / 401 | 200 / 81 | 0.8 / 0.2 | passes |
+| `dotnet restore`, 500 packages | lifted | cold / warm | 1,001 / 1,001 | 1,001 / 1,001 | 500 / 175 | 1.7 / 0.9 | passes |
+| `dotnet restore`, 1,000 packages | lifted | cold / warm | 2,207 (206 `503` busy, sent again) / 2,001 | 977 / 2,001 | 1,000 / 194 | 10.2 / 0.85 | passes |
+| `dotnet restore`, 500 packages | defaults | cold | 2,301: 1,125 `429`, 155 `503` | 999 | 500 | 14.7 | **fails**: 565 refused by the rate, 560 by the misses a minute |
+| `dotnet restore`, 1,000 packages | defaults | cold | 4,001 and more: 3,001 `429` | 1,856 | 806 | 3.8 | **fails**, and the address is blocked |
+
+Against the defaults (`edgeLimit` 1,000 a second and 256 in flight; the preset Internet's anonymous 50 a second with a burst of 1,000 and
+1,000 misses a minute):
+
+- **`npm ci` holds.** 15 in flight of 256; its busiest second 475 of 1,000, about twice the room, and two at once 950, 5 % of room. Three
+  at once would be about 1,425 (derived).
+- **A `dotnet restore` does not hold above about 256 packages.** It asks for every package's version list at once, so on a cold Bastion
+  its requests in flight are its package references: 200, 500 and 1,000 measured. From 257 packages one restore passes
+  `edgeLimit.connections`; from about 500 a warm one passes `edgeLimit.requestsPerSecond` (2N + 1 requests within a second).
+- **The flood figures meet it first for anonymous callers**: a restore of 500 is 1,001 requests and 1,001 misses, one above the burst
+  and the minute's misses; NuGet sends each refused request again at once, so a few refusals become hundreds, and the restore fails. The
+  restore of 200 of [the run above](#one-command-through-a-cold-and-a-warm-bastion) passes.
+
+**Recommendation** (a change of limits, so the owner's decision; nothing was changed): `edgeLimit.connections` 1,024, one replica's
+`server.max_in_flight`, which holds a cold restore of 1,000 packages; `edgeLimit.requestsPerSecond` 2,500, a warm restore of 1,000 (2,001)
+with a quarter of room and three `npm ci` at once; and the preset Internet's anonymous burst and misses a minute 2,500, a cold anonymous
+restore of 1,000. *Derived, not run:* with a credential the restore is twice as many requests (each first without it, above), so a
+signed-in restore of 1,000 packages is about 4,000 requests, the authenticated burst.
+
+Not measured: real content in size; a restore over several feeds; HAProxy itself (the edge's counts are read from the Bastion's records,
+which count what R-BAS-038 says HAProxy counts); TCP connections (a sampler of `netstat` saw none of the forwarded container connections on
+this machine, so in flight counts requests, which HAProxy counts too).
+
 ## How the role is wired (package 4c)
 
 [server.go](../../internal/bastion/server/server.go) builds every component from the role's configuration when `server.New` runs, so that a defect

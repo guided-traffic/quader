@@ -1296,6 +1296,37 @@ publishes, *derived* one that follows from a measured count and the protocol or 
 | Generic | a download of a JDK, of a Go toolchain | 208 MB, 71 MB | none: no remote class | documented, the download lists of Adoptium and go.dev |
 | every format | an act refused because the token may not read, or has expired | none | none | derived: at most the requests the client holds open, 15 for npm (R-LIM-041); docker and a NuGet restore stop at their first refused request (the tag, the feed's service index) |
 
+**Counted through a remote, on 2026-12-04** (#102): each format's client, anonymous, against a remote of a main installation whose
+upstream was that format's counting stub of `test/` (`npmstub`, `nugetstub`, `ocistub`, `debstub`, `ansiblestub`, run as processes over
+TLS on loopback), every cache cold. Content of bytes, so the counts are the point and the bytes are the stubs'. *Upstream* is what the
+stub counted, every HTTP request; *charged* is the caller's `upstreamRequests` and `uncachedBytes` in `/api/v1/usage` (an exchange with its
+handshake and redirects is one, R-LIM-006). Client versions as on developer/bastion.md (npm 11.21.1, .NET SDK 10.0.403, Docker 29.9.3,
+APT 3.0.4, ansible-core 2.17.14).
+
+| Format | Act | Client requests, at once | Upstream requests, at once | Charged to the caller | Afterwards, not charged to the caller |
+|---|---|---|---|---|---|
+| npm | `npm ci` of 475 packages | 475, 15 | 951, 7: 475 package documents, 475 tarballs, the registry's signing keys once | 950; 2.8 MB | none |
+| npm | `npm install` of the same 475 without a lockfile | 950, 15 | 951, 3 | 950 | none |
+| NuGet | `dotnet restore` of 200 packages from one feed | 401, 200 | 401, 5: the service index, 200 version lists, 200 packages | 401; 255 kB | 200 registration indexes, one per package |
+| OCI | `docker pull` of a tag whose index names linux/amd64, linux/arm64 and an attestation of each, two layers each | 11, 3 | 29, 1: a token, 7 manifests (the tag twice, its first answer `401`), 10 blobs each answered `307` to the CDN host and fetched there (20), a referrers query | 24; 36,222 bytes, every platform's blobs, of which the client read 18,989 | 3 manifests and a referrers query |
+| Debian | `apt-get update` of a suite of three indexes and `apt-get install` of four packages | 8, 1 | 11, 1: `InRelease`, each index twice by hash (SHA256 and SHA512), four packages | 8; 11 kB | none |
+| Ansible Galaxy | `ansible-galaxy collection install` of a collection with one dependency | 9, 1 | 13, 1: the API root, per collection its document twice, the version list, the version, the archive and its documentation | 11; 9 kB | 4 charged to the system |
+
+Where the counts differ from the first table (derived from them):
+
+- **OCI downloads every platform of `oci.platforms` ahead** (`linux/amd64` and `linux/arm64` by default, R-OCI-026) and charges the
+  caller for it: the first pull of an image of 1 GB per platform costs the caller 2 GB and about 95 upstream requests when the image has
+  both platforms (40 layers and a config each, the attestations, about ten manifests and queries), not 1 GB and 46. A registry that
+  redirects blobs to a CDN sees about twice the requests. Anonymous then holds ten such first pulls an hour by bytes, not twenty, and
+  its use "ten first pulls of 1 GB images at once" of R-LIM-010 reaches its 20 GB, so the last pull is refused partway; a single-platform
+  image costs what the first table says.
+- **Galaxy is about 6 upstream requests a collection, not 4**: twelve collections about 73, so Anonymous holds 41 such installs an hour,
+  not 62.
+- **NuGet**: the caller's 401 match; the upstream sees 601, the background's 200 registration indexes included.
+- **npm** and **Debian** match: 950 for 475 packages; an index costs two upstream requests, a package one.
+- Not counted: a public registry itself (Docker Hub's counting of manifest requests, Galaxy's paging of a long version list), NuGet over
+  several feeds, a real Debian suite (H-2264). Changing a figure or the charge of the download ahead is the owner's decision.
+
 What one act met in the built-in profiles before Q-LIM-296, and how many of it each holds within an hour now:
 
 | Format and act | Met before | Now |
@@ -4172,12 +4203,14 @@ answers 429, the remote's circuit opens, and every caller gets 503 `upstream_rat
 closes. What closes it for an installation: credentials of a paid Docker Hub account on the remote, or the remote's anonymous ceiling
 set to what the account allows; the default does neither.
 
-### H-2264 · The upstream requests of an act are derived, not counted at an upstream behind a remote
+### H-2264 · The upstream cost of an act was counted at the test stubs, and a two-platform image costs its caller twice the first table
 
 Component: the column *First time through a remote* of R-LIM-042, from which the upstream figures of Q-LIM-296 are set. Subject: every
-built-in profile's `upstreamRequestsPerHour`. Live. What makes it real: the counts follow from Q-LIM-59's measurement of the clients'
-requests and from the remotes' code (an npm tarball's miss fetches its document first, R-NPM-025); no client ran through a remote whose
-stub upstream counted the exchanges. An OCI index with more attestations, Galaxy's paging of a long version list or a NuGet restore over
-several feeds costs more than the table says. The figures hold a third or more of room above every promised use, which covers the known
-differences; a format whose act costs more than that is met first. What would close it: one run per format of its client through a remote
-against a counting stub, written into R-LIM-042.
+built-in profile's `upstreamRequestsPerHour` and `uncachedBytesPerHour`. Live. Counted on 2026-12-04, one run per format through a remote
+against its counting stub (R-LIM-042's second table): npm, NuGet and Debian cost the caller what the first table says; Galaxy about 6
+upstream requests a collection instead of 4; an OCI first pull downloads every platform of `oci.platforms` ahead and charges its caller for
+it, so a first pull of an image of 1 GB per platform with both default platforms costs 2 GB and about 95 requests, and Anonymous' promised
+ten such pulls an hour reach its 20 GB. What makes it real: images of both platforms pulled first through a remote; a public registry
+that counts differently from its stub (Docker Hub's counting of manifest requests, Galaxy's paging of a long version list), a NuGet restore
+over several feeds, a real Debian suite. What would close it: the owner's decision whether the download ahead is charged to the caller or
+the figures price it, and a run against the public registries, which the measurement does not do.

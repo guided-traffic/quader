@@ -880,9 +880,9 @@ marked [derived] are calculated from the defaults, not measured.
 - [H-2272](../spec/bastion.md#h-2272--a-churn-of-distinct-artifacts-still-evicts-the-working-set-and-crosses-the-transfer-network): a churn
   of distinct artifacts crosses the transfer network (live wherever a caller can read more distinct content than the cache holds; the
   owner's case of W-34); since E11 it no longer evicts what was served twice, unless the attacker requests each artifact twice (H-2290);
-- [H-2276](../spec/bastion.md#h-2276--the-busiest-second-of-an-npm-ci-and-the-requests-in-flight-of-a-large-dotnet-restore-are-not-measured):
-  the edge's defaults are set from averages; a large `dotnet restore` on Linux may hold more requests in flight than `edgeLimit.connections`
-  (live, a refusal of a legitimate client, not a weakness against a flood);
+- [H-2276](../spec/bastion.md#h-2276--a-dotnet-restore-of-more-than-256-packages-from-one-address-is-refused-at-the-edge-and-an-anonymous-one-of-500-by-the-flood-figures):
+  a `dotnet restore` holds one request in flight per package, so one of more than 256 packages passes `edgeLimit.connections`, and an
+  anonymous one of 500 the Internet preset's flood figures (measured; live, a refusal of a legitimate client, not a weakness against a flood);
 - [H-2277](../spec/bastion.md#h-2277--many-clients-with-credentials-behind-one-address-are-held-to-one-persons-figures):
   many clients with credentials behind one address are held to one person's figures, and the remedy, `exempt_cidrs`, takes every limit off
   that address.
