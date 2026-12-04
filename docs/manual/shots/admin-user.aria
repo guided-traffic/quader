@@ -81,6 +81,9 @@
 - heading "Sessions" [level=2]:
   - button "Sessions"
 - paragraph: Open sessions of this user.
+- heading "Connected accounts" [level=2]:
+  - button "Connected accounts"
+- paragraph: Accounts this user connected at CI providers to pick pipelines.
 - heading "Advanced" [level=2]:
   - button "Advanced"
 - paragraph: Revoke all tokens, disable, unlock or delete this account.

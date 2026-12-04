@@ -15697,7 +15697,7 @@
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:131</note>
         <note category="location">src/app/features/repositories/upstream-test-result.ts:170</note>
         <note category="location">src/app/shared/copy-button.ts:36</note>
-        <note category="location">src/app/shared/error-notice.ts:417</note>
+        <note category="location">src/app/shared/error-notice.ts:419</note>
       </notes>
       <segment>
         <source>Copied to the clipboard.</source>
@@ -15709,7 +15709,7 @@
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:133</note>
         <note category="location">src/app/features/repositories/upstream-test-result.ts:172</note>
         <note category="location">src/app/shared/copy-button.ts:39</note>
-        <note category="location">src/app/shared/error-notice.ts:419</note>
+        <note category="location">src/app/shared/error-notice.ts:421</note>
       </notes>
       <segment>
         <source>The clipboard is not available. Select the text and copy it.</source>
@@ -37352,7 +37352,7 @@
     <unit id="error.copy-report">
       <notes>
         <note category="location">src/app/features/repositories/upstream-test-result.ts:81,82</note>
-        <note category="location">src/app/shared/error-notice.ts:206,207</note>
+        <note category="location">src/app/shared/error-notice.ts:208,209</note>
       </notes>
       <segment>
         <source>Copy report</source>
@@ -65035,7 +65035,7 @@
     </unit>
     <unit id="error.retry">
       <notes>
-        <note category="location">src/app/shared/error-notice.ts:202,204</note>
+        <note category="location">src/app/shared/error-notice.ts:204,206</note>
       </notes>
       <segment>
         <source>Retry</source>
@@ -65044,7 +65044,7 @@
     </unit>
     <unit id="error.copy-request-id">
       <notes>
-        <note category="location">src/app/shared/error-notice.ts:306</note>
+        <note category="location">src/app/shared/error-notice.ts:308</note>
       </notes>
       <segment>
         <source>Copy request ID</source>
@@ -65053,7 +65053,7 @@
     </unit>
     <unit id="error.trying">
       <notes>
-        <note category="location">src/app/shared/error-notice.ts:362</note>
+        <note category="location">src/app/shared/error-notice.ts:364</note>
       </notes>
       <segment>
         <source>Trying again.</source>
@@ -65062,7 +65062,7 @@
     </unit>
     <unit id="error.tries-again">
       <notes>
-        <note category="location">src/app/shared/error-notice.ts:364</note>
+        <note category="location">src/app/shared/error-notice.ts:366</note>
       </notes>
       <segment>
         <source>This page tries again by itself in <ph id="0" equiv="wait" disp="secondsText(Math.round(retryWaitMs(this.error()) / 1000))"/>.</source>

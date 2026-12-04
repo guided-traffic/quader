@@ -101,7 +101,9 @@ export function retryWaitMs(error: ApiError): number {
             @if (calls().length > 0) {
               <dt>{{ calls().length > 1 ? words.calls : words.call }}</dt>
               <dd>
-                @for (c of calls(); track c) {
+                <!-- By place, as the request IDs below: a notice that stays while its view reads again gets the next failure's call and
+                     ID, a new string at the same place, which a track by the string itself would destroy and create anew (NG0956). -->
+                @for (c of calls(); track $index) {
                   <code class="call" translate="no">{{ c }}</code>
                 }
               </dd>
@@ -111,7 +113,7 @@ export function retryWaitMs(error: ApiError): number {
             @if (requestIds().length > 0) {
               <dt>{{ words.requestId }}</dt>
               <dd>
-                @for (id of requestIds(); track id) {
+                @for (id of requestIds(); track $index) {
                   <span class="request">
                     <code translate="no">{{ id }}</code>
                     <quader-copy-button [value]="id" [label]="copyIdLabel" [quiet]="true" />
