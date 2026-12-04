@@ -120,6 +120,11 @@ export interface GroupTable {
   readonly ids: readonly string[];
   readonly extents: TableExtents;
   readonly prefer: number;
+  /**
+   * The table stacks with the others of its group that say so (R-UI-277, the CI view's tables of one issuer each): where one of them
+   * stacks, every one does, so the page shows them all as tables or all as blocks, decided by the widest.
+   */
+  readonly together?: boolean;
 }
 
 /** The widths a table of a group takes (null for its own layout), the x they are counted from, and how far they are shared. */
@@ -273,11 +278,14 @@ export class TableGroups {
    */
   private settle(group: Map<object, Member>): void {
     const members = [...group.values()];
-    const shown = members.filter((m) => !m.extents.stacks);
+    // The tables that stack together stack all where one of them has to (`together`).
+    const together = members.some((m) => m.together && m.extents.stacks);
+    const stacks = (m: Member): boolean => !!m.extents.stacks || (together && !!m.together);
+    const shown = members.filter((m) => !stacks(m));
     const lines = groupLines(shown);
     const start = groupStart(shown.map((m) => m.extents));
     for (const m of members) {
-      const l = m.extents.stacks ? undefined : lines[shown.indexOf(m)];
+      const l = stacks(m) ? undefined : lines[shown.indexOf(m)];
       if (l) m.apply(l.widths, l.start, l.scope);
       else m.apply(null, start, 'group');
     }

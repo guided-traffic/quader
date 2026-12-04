@@ -13095,7 +13095,7 @@
     <unit id="ci.mappings.disabled">
       <notes>
         <note category="location">src/app/features/ci/mapping-list.ts:73,74</note>
-        <note category="location">src/app/features/ci/pipeline-list.ts:150,151</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:151,152</note>
       </notes>
       <segment>
         <source>Disabled</source>
@@ -13105,7 +13105,7 @@
       <notes>
         <note category="location">src/app/features/ci/mapping-list.ts:77,78</note>
         <note category="location">src/app/features/ci/mapping-list.ts:166</note>
-        <note category="location">src/app/features/ci/pipeline-list.ts:153,154</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:154,155</note>
       </notes>
       <segment>
         <source>Suspended</source>
@@ -13131,7 +13131,7 @@
     <unit id="ci.mappings.delete">
       <notes>
         <note category="location">src/app/features/ci/mapping-list.ts:111,112</note>
-        <note category="location">src/app/features/ci/pipeline-list.ts:198,199</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:199,200</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -13260,7 +13260,7 @@
     <unit id="ci.mappings.delete-title">
       <notes>
         <note category="location">src/app/features/ci/mapping-list.ts:241</note>
-        <note category="location">src/app/features/ci/pipeline-list.ts:601</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:602</note>
       </notes>
       <segment>
         <source>Delete mapping <ph id="0" equiv="name" disp="m.name"/>?</source>
@@ -13269,7 +13269,7 @@
     <unit id="ci.mappings.delete-text">
       <notes>
         <note category="location">src/app/features/ci/mapping-list.ts:243</note>
-        <note category="location">src/app/features/ci/pipeline-list.ts:603</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:604</note>
       </notes>
       <segment>
         <source>The tokens issued through this mapping are revoked at once, and its principal is deleted with the grants that policies gave it. A mapping created later under the same name inherits nothing.</source>
@@ -13278,7 +13278,7 @@
     <unit id="ci.mappings.delete-confirm">
       <notes>
         <note category="location">src/app/features/ci/mapping-list.ts:245</note>
-        <note category="location">src/app/features/ci/pipeline-list.ts:605</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:606</note>
       </notes>
       <segment>
         <source>Delete mapping</source>
@@ -13287,7 +13287,7 @@
     <unit id="ci.mappings.deleted">
       <notes>
         <note category="location">src/app/features/ci/mapping-list.ts:251</note>
-        <note category="location">src/app/features/ci/pipeline-list.ts:613</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:614</note>
       </notes>
       <segment>
         <source>Mapping deleted.</source>
@@ -60648,7 +60648,7 @@
     </unit>
     <unit id="table.loading">
       <notes>
-        <note category="location">src/app/shared/ui/data-table.ts:213</note>
+        <note category="location">src/app/shared/ui/data-table.ts:214</note>
       </notes>
       <segment>
         <source>Loading.</source>
@@ -60656,7 +60656,7 @@
     </unit>
     <unit id="table.empty">
       <notes>
-        <note category="location">src/app/shared/ui/data-table.ts:216</note>
+        <note category="location">src/app/shared/ui/data-table.ts:217</note>
       </notes>
       <segment>
         <source>Nothing to show.</source>

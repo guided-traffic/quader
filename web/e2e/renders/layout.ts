@@ -2213,7 +2213,8 @@ export function innerScroll(): LayoutFinding[] {
  * has, as the table decides in it: a long list makes the page scroll whether it stacks or not, and the panel's scrollbar takes its width
  * from the room. In the window the render grows to the page's length, a list whose blocks reach past the render's cap kept the scrollbar,
  * and taken out of its blocks it no longer did: the folder of 200 files at 1,024 px needed 709 px and was measured against 712, where
- * the person's window gives it 697 (2026-11-27).
+ * the person's window gives it 697 (2026-11-27). Tables of a group that stack together (`data-stack-together`, R-UI-277) stand as blocks
+ * with the one of them whose columns do not fit: such a table is no finding while a fellow of its group needs more room than it has.
  */
 export function stackedFits(): LayoutFinding[] {
   function pathOf(el: Element): string {
@@ -2234,10 +2235,8 @@ export function stackedFits(): LayoutFinding[] {
     }
     return parts.join(' > ');
   }
-  const found = new Map<string, LayoutFinding & { count: number }>();
-  for (const host of Array.from(
-    document.querySelectorAll<HTMLElement>('.quader-data-table.stacked'),
-  )) {
+  /** What a stacked table's columns need at their least widths, measured as a table and set back in the same task, and its room. */
+  function measure(host: HTMLElement): { need: number; has: number } | null {
     const table = host.querySelector<HTMLElement>('table.data');
     const region = host.querySelector<HTMLElement>('.table-scroll');
     const box = host.getBoundingClientRect();
@@ -2249,15 +2248,34 @@ export function stackedFits(): LayoutFinding[] {
       host.closest('.visually-hidden, .cdk-visually-hidden, [hidden]') ||
       getComputedStyle(host).visibility === 'hidden'
     )
-      continue;
+      return null;
     host.classList.remove('stacked');
     const width = table.style.inlineSize;
     table.style.inlineSize = '0px';
     const need = table.getBoundingClientRect().width;
     table.style.inlineSize = width;
-    const has = region.clientWidth;
     host.classList.add('stacked');
+    return { need, has: region.clientWidth };
+  }
+  const found = new Map<string, LayoutFinding & { count: number }>();
+  const stacked = Array.from(document.querySelectorAll<HTMLElement>('.quader-data-table.stacked'));
+  const measured = new Map(stacked.map((h) => [h, measure(h)] as const));
+  // The groups that stack together and hold a table whose columns do not fit: their tables stand as blocks with it.
+  const together = new Set(
+    stacked
+      .filter((h) => h.hasAttribute('data-stack-together'))
+      .filter((h) => {
+        const m = measured.get(h);
+        return m != null && m.need > m.has;
+      })
+      .map((h) => h.getAttribute('data-table-group') ?? ''),
+  );
+  for (const host of stacked) {
+    const m = measured.get(host);
+    if (!m) continue;
+    const { need, has } = m;
     if (need > has) continue;
+    if (host.hasAttribute('data-stack-together') && together.has(host.getAttribute('data-table-group') ?? '')) continue;
     const what = pathOf(host);
     const known = found.get(what);
     if (known) known.count++;

@@ -63,6 +63,22 @@ describe('Table groups', () => {
     expect(got.get('wide')![1]).toBe('table');
   });
 
+  it('R-UI-277 tables that stack together stack all where one of them has to, and share again once none has to', () => {
+    const groups = new TableGroups();
+    const got = new Map<string, readonly number[] | null>();
+    const tables: Record<string, object> = { a: {}, b: {} };
+    const report = (name: string, t: TableExtents): void =>
+      groups.report('g', tables[name]!, { ...member('a b', t), together: true }, (w) => got.set(name, w));
+    report('a', table(1000, [300, 300], [100, 100]));
+    report('b', { ...table(300, [250, 250], [100, 100]), stacks: true });
+    // b does not fit its room: a, which fits, stacks with it.
+    expect(got.get('a')).toBeNull();
+    expect(got.get('b')).toBeNull();
+    report('b', table(1000, [250, 250], [100, 100]));
+    expect(got.get('a')).toEqual([750, 250]);
+    expect(got.get('b')).toEqual([750, 250]);
+  });
+
   it("R-UI-277 a hidden column (a narrow column given away) keeps no room; the px of the rounding go to the widest column", () => {
     const widths = groupWidths([table(301, [100, 100], [0, 0], [100, 100])]);
     expect(widths![1]).toBe(0);

@@ -1238,6 +1238,26 @@ test.describe("the shared patterns with the app's stylesheet (R-UI-176)", () => 
     expect(narrow, describe(narrow)).toEqual([]);
   });
 
+  // R-UI-277: tables that stack together (the CI view's tables of one issuer each) stand as blocks with the one that does not fit.
+  test('R-UI-277 a table that stacks together with a fellow of its group that does not fit is no finding; alone in its group it is', async ({
+    page,
+  }) => {
+    const list = (px: number, caption: string, group: string): string =>
+      `<div class="quader-data-table stacked" data-table-group="${group}" data-stack-together style="inline-size:${px}px"><div class="table-frame"><div class="table-scroll"><table class="data">
+        <caption class="visually-hidden">${caption}</caption>
+        <thead><tr><th scope="col">Name</th><th scope="col">Size</th></tr></thead>
+        <tbody><tr><th scope="row">icon.svg</th><td data-label="Size">14 B</td></tr></tbody></table></div></div></div>`;
+    await check(page, list(600, 'Fits', 'g') + list(80, 'Narrow', 'g'), '', true);
+    const fellows = await page.evaluate(stackedFits);
+    expect(fellows, describe(fellows)).toEqual([]);
+    await check(page, list(600, 'Fits', 'g') + list(80, 'Narrow', 'h'), '', true);
+    const apart = await page.evaluate(stackedFits);
+    expect(
+      apart.map((f) => `${f.check} ${f.text}`),
+      describe(apart),
+    ).toEqual(['stacked-fits Fits']);
+  });
+
   // The owner's page (2026-11-29, System status › Replicas by role): a table per role, the same columns, other values.
   const roleTable = (role: string, node: string, widths: readonly string[] = [], heads = ['Name', 'Node', 'State']): string =>
     `<div class="quader-data-table" data-table-group="replicas"><div class="table-frame"><div class="table-scroll"><table class="data">

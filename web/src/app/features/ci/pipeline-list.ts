@@ -110,6 +110,7 @@ export interface PipelineLinkFilters {
           </h3>
           <quader-data-table
             group="ci-pipelines"
+            [stackTogether]="true"
             [caption]="captionOf(g)"
             [columns]="columns()"
             [loaded]="true"
@@ -328,7 +329,7 @@ export interface PipelineLinkFilters {
       flex-wrap: wrap;
       align-items: center;
       gap: var(--quader-space-1) var(--quader-space-2);
-      overflow-wrap: anywhere;
+      overflow-wrap: break-word;
     }
     .mapping-line + .mapping-line {
       margin-block-start: var(--quader-space-2);
