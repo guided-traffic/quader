@@ -95,9 +95,6 @@ describe('The versions table of a package (R-UI-110)', () => {
     expect(order(sortVersions(rows, DEFAULT_VERSION_SORT))).toEqual(['3.0.0-rc.1', '2.1.0', '2.0.0', '1.0.0']);
     expect(order(sortVersions(rows, { column: 'version', direction: 'asc' }))).toEqual(['1.0.0', '2.0.0', '2.1.0', '3.0.0-rc.1']);
     expect(order(sortVersions(rows, { column: 'published', direction: 'desc' }))).toEqual(['3.0.0-rc.1', '2.0.0', '2.1.0', '1.0.0']);
-    // Equal sizes: 2.0.0 before 1.0.0 in both directions.
-    expect(order(sortVersions(rows, { column: 'size', direction: 'asc' }))).toEqual(['2.1.0', '2.0.0', '1.0.0', '3.0.0-rc.1']);
-    expect(order(sortVersions(rows, { column: 'size', direction: 'desc' }))).toEqual(['3.0.0-rc.1', '2.0.0', '1.0.0', '2.1.0']);
     // Worst first; a version without a grade ranks lowest.
     expect(order(sortVersions(rows, { column: 'vulnerabilities', direction: 'desc' }))).toEqual(['2.0.0', '1.0.0', '2.1.0', '3.0.0-rc.1']);
     // Never fetched is the oldest time.
@@ -112,7 +109,7 @@ describe('The versions table of a package (R-UI-110)', () => {
     ]);
   });
 
-  it('R-API-080 a size that is not known stays null and sorts below every known one; a partial size keeps its mark', () => {
+  it('R-API-080 a size that is not known stays null; a partial size keeps its mark', () => {
     const sized = versionRows(
       [summary('1.0.0', { sizeBytes: null }), summary('2.0.0', { sizeBytes: 0 }), summary('3.0.0', { sizeBytes: 9, sizePartial: true })],
       new Map(),
@@ -123,13 +120,14 @@ describe('The versions table of a package (R-UI-110)', () => {
       ['2.0.0', 0, false],
       ['3.0.0', 9, true],
     ]);
-    expect(order(sortVersions(sized, { column: 'size', direction: 'asc' }))).toEqual(['1.0.0', '2.0.0', '3.0.0']);
   });
 
   it('R-UI-110 R-UI-003 the sort of the address reads back; the default and anything unknown are the version, highest first', () => {
-    for (const raw of ['version', '-size', 'published', '-fetched', 'vulnerabilities']) {
+    for (const raw of ['version', 'published', '-fetched', 'vulnerabilities']) {
       expect(versionSortParam(parseVersionSort(raw))).toBe(raw);
     }
+    // The size has no column and sorts nothing (H-2173): its address is the default.
+    expect(parseVersionSort('-size')).toEqual(DEFAULT_VERSION_SORT);
     expect(parseVersionSort(undefined)).toEqual(DEFAULT_VERSION_SORT);
     expect(parseVersionSort('-name')).toEqual(DEFAULT_VERSION_SORT);
     expect(versionSortParam(DEFAULT_VERSION_SORT)).toBeNull();

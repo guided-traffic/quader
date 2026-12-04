@@ -71,11 +71,9 @@
   }
 }
 
-// A size keeps its number and unit together, a time its words, a grade its counts ("44 findings · 22 fixable"): with the column of a
-// row's command the grade's words broke into two lines at 1,440 px while the column of versions had room to spare (R-UI-269).
-.size,
-.time,
-.grade-cell {
+// A time keeps its words together. A grade's counts ("44 findings · 22 fixable") may wrap between their parts (H-2173): kept on one
+// line they set the column's least width.
+.time {
   white-space: nowrap;
 }
 
@@ -108,8 +106,9 @@
   color: var(--quader-text-muted);
 }
 
-// An image's digest under its tags, as a file's hash under its path (R-UI-222): twelve characters on one line.
-th .secondary.digest-line {
+// An image's digest and size under its tags, as a file's hash under its path (R-UI-222), a version's size under it (H-2173): one line.
+th .secondary.digest-line,
+th .secondary.size-line {
   white-space: nowrap;
 }
 

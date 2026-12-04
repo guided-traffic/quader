@@ -1,4 +1,5 @@
 import { Component, LOCALE_ID, computed, effect, inject, input, resource, untracked } from '@angular/core';
+import { SecurityCell, securityColumn } from '../../shared/vulnerability/security-cell';
 import { formatNumber } from '@angular/common';
 import { LIVE_FAST_MS, live, refreshResource } from '../../core/live-refresh';
 import { RouterLink } from '@angular/router';
@@ -46,7 +47,7 @@ export const OPENED_OTHER_TAGS = 4;
  */
 @Component({
   selector: 'quader-repository-item-versions',
-  imports: [TimeAgo, RouterLink, CopyButton, DataTable, DeprecationMark, GradeLabel, MalwareMark, NoValue, ClientCommandMenu, VersionSize, ImageTags],
+  imports: [TimeAgo, RouterLink, CopyButton, DataTable, DeprecationMark, GradeLabel, MalwareMark, NoValue, ClientCommandMenu, SecurityCell, VersionSize, ImageTags],
   template: `
     <quader-data-table
       [caption]="caption()"
@@ -83,6 +84,8 @@ export const OPENED_OTHER_TAGS = 4;
               }
               <quader-deprecation-mark [deprecation]="v.deprecation" [unlisted]="v.unlisted" />
             }
+            <!-- Its size under it, muted, as on the package's page (H-2173): the size has no column of its own. -->
+            <span class="secondary size-line"><quader-version-size [bytes]="v.sizeBytes ?? null" [partial]="v.sizePartial" /></span>
           </th>
           @if (shape().digest) {
             <!-- The digest and its copy button on one line: at 1,024 px the button went under the digest (R-UI-175). -->
@@ -95,11 +98,15 @@ export const OPENED_OTHER_TAGS = 4;
               }
             </td>
           }
-          <td class="num"><quader-version-size [bytes]="v.sizeBytes ?? null" [partial]="v.sizePartial" /></td>
           <td>
             <quader-time-ago [at]="v.publishedAt" absolute="title" />
           </td>
-          @if (malwareCells()) {
+          @if (malwareCells() && scanned()) {
+            <!-- The grade and the malware scan's word under it in one column, as on the package's page (H-2173). -->
+            <td>
+              <quader-security-cell [grade]="gradeOf(v.version)" [malware]="v.malware" kind="version" [image]="pkg().format === 'oci'" [format]="pkg().format" />
+            </td>
+          } @else if (malwareCells()) {
             <td>
               @if (v.malware; as m) {
                 <quader-malware-mark [malware]="m" kind="version" [image]="pkg().format === 'oci'" />
@@ -107,8 +114,7 @@ export const OPENED_OTHER_TAGS = 4;
                 <quader-no-value />
               }
             </td>
-          }
-          @if (scanned()) {
+          } @else if (scanned()) {
             <td>
               @if (gradeOf(v.version); as g) {
                 <quader-grade [grade]="g" [image]="pkg().format === 'oci'" [format]="pkg().format" />
@@ -150,8 +156,13 @@ export const OPENED_OTHER_TAGS = 4;
       padding: var(--quader-space-3) var(--quader-space-4);
       border-block-end: 1px solid var(--quader-border);
     }
-    .digest-cell {
+    .digest-cell,
+    .size-line {
       white-space: nowrap;
+    }
+    /* The size, a line of its own under the version and its marks (H-2173). */
+    .size-line {
+      display: block;
     }
     code.ellipsis {
       display: inline-block;
@@ -240,12 +251,11 @@ export class RepositoryItemVersions {
     const s = this.shape();
     const columns: TableColumn[] = [{ id: 'version', label: s.versionLabel }];
     if (s.digest) columns.push({ id: 'digest', label: $localize`:@@repo.content.col.digest:Digest` });
-    columns.push(
-      { id: 'size', label: $localize`:@@repo.content.col.size:Size`, numeric: true },
-      { id: 'published', label: s.publishedLabel },
-    );
-    if (this.malwareCells()) columns.push(malwareColumn('version'));
-    if (this.scanned()) {
+    columns.push({ id: 'published', label: s.publishedLabel });
+    // The grade and the malware scan in one column (H-2173); a table with only one of them keeps its own.
+    if (this.malwareCells() && this.scanned()) columns.push(securityColumn('version', 'security', false));
+    else if (this.malwareCells()) columns.push(malwareColumn('version'));
+    else if (this.scanned()) {
       columns.push({ id: 'vulnerabilities', label: $localize`:@@repo.content.col.vulnerabilities:Vulnerabilities`, help: gradeColumnHelp('version') });
     }
     if (!this.closed()) columns.push({ id: 'actions', label: $localize`:@@repo.col.actions:Actions`, hideLabel: true });

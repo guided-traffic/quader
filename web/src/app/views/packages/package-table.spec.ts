@@ -1,6 +1,7 @@
 import { PackageSummary } from '../../api/packages-api';
 import { FakePackagesApi } from '../../api/testing/fakes-packages';
 import { sampleGrade } from '../../api/testing/fakes-vulnerabilities';
+import { malwareSummary } from '../../api/testing/fakes-malware';
 import { PagedResource } from '../../shared/paged-resource';
 import { renderScreen, text } from '../../testing/screen';
 import { PackageTable } from './package-table';
@@ -32,5 +33,34 @@ describe('The table of a list of packages (R-UI-094)', () => {
     // A list without grades has no column (Q-UI-377): a caller or a format the installation does not scan.
     const plain = await table([a!, b!]);
     expect([...plain.root.querySelectorAll('thead th')].map((th) => text(th)).some((h) => h.startsWith('Vulnerabilities'))).toBe(false);
+  });
+});
+
+describe('The column Security of a list of packages (H-2173)', () => {
+  it("R-UI-094 R-UI-255 a list whose rows carry grades and malware states shows both in one column, the grade over the malware scan's word", async () => {
+    const [a, b] = new FakePackagesApi().packages.slice(0, 2);
+    const both = await table([
+      { ...a!, vulnerabilityGrade: sampleGrade('C', { high: 2 }), malware: malwareSummary() },
+      // A format without grades in a list of several (a Debian package): the dash on the grade's line, its word under it.
+      { ...b!, vulnerabilityGrade: undefined, malware: malwareSummary() },
+    ]);
+    const headers = [...both.root.querySelectorAll('thead th')].map((th) => text(th));
+    const column = headers.findIndex((h) => h.startsWith('Security'));
+    expect(column).toBeGreaterThan(0);
+    expect(headers.some((h) => h.startsWith('Vulnerabilities') || h.startsWith('Malware scan'))).toBe(false);
+    // Sorted on the server by the grade, as the column Vulnerabilities was (Q-UI-373), and explained for every row (Q-UI-1500).
+    const head = both.root.querySelectorAll('thead th')[column]!;
+    expect(head.querySelector('button.th-sort')).not.toBeNull();
+    expect(head.querySelector('quader-help')).not.toBeNull();
+    const lines = (i: number) => [...both.root.querySelectorAll('tbody tr')[i]!.children[column]!.querySelectorAll('.security-line')];
+    expect(lines(0).map((l) => [!!l.querySelector('quader-grade'), !!l.querySelector('quader-malware-mark')])).toEqual([
+      [true, false],
+      [false, true],
+    ]);
+    expect(lines(1)[0]!.querySelector('quader-no-value')).not.toBeNull();
+    expect(lines(1)[1]!.querySelector('quader-malware-mark')).not.toBeNull();
+    // Only malware states: the list keeps the column Malware scan.
+    const marks = await table([{ ...a!, vulnerabilityGrade: undefined, malware: malwareSummary() }]);
+    expect([...marks.root.querySelectorAll('thead th')].map((th) => text(th)).some((h) => h.startsWith('Malware scan'))).toBe(true);
   });
 });

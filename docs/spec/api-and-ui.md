@@ -7813,8 +7813,11 @@ their severity (R-VULN-022). The list shows the grade; the bar and the facts are
 - **A list of packages shows its newest versions' grades and malware scans** (the owner, 2026-11-29, on his Bastion's project tab
   Packages: "Wieso sehe ich im Bastion die Vulnerabilities nicht mehr? … Im Allgemeinen sollen auf der Übersichtsseite immer die
   Vulnerabilities und Malware-Analyse der neusten veröffentlichten Version stehen"): every list of packages, at the main installation
-  and at a Bastion, has the column **Vulnerabilities** beside **Malware scan** (R-UI-255), one help for both lists' rows
-  (`packageGradeColumn` of [grade-words.ts](../../web/src/app/shared/vulnerability/grade-words.ts)). With it a list of packages is a
+  and at a Bastion, shows both in one column **Security**, the grade over the malware scan's word (R-UI-255), sorted by the grade, one help
+  for every list's rows (`packageSecurityColumns` of [security-cell.ts](../../web/src/app/shared/vulnerability/security-cell.ts); the
+  owner's "#114: Option e" of 2026-12-04, H-2173). A list with grades and no malware states keeps **Vulnerabilities**
+  (`packageGradeColumn` of [grade-words.ts](../../web/src/app/shared/vulnerability/grade-words.ts)); a repository's opened versions show
+  the same column with the size under the version. With it a list of packages is a
   table at 1,440 px and stacks at 1,024 px, the Bastion's too, as a repository's list does
   ([Q-UI-1666](#q-ui-1666--a-repositorys-image-and-package-list-is-a-table-at-1440-px-in-both-languages-a-header-longer-than-its-values-may-wrap-and-the-name-takes-10-rem-at-least)).
 
@@ -7823,8 +7826,10 @@ shared with `repository-items.ts`. English and German.
 
 Acceptance criteria:
 
-- Unit ([package-table.spec.ts](../../web/src/app/views/packages/package-table.spec.ts), one case, about 0.1 s): a list of packages
-  shows the column after **Latest** with its help, a row's grade and the dash for a row without one, and no column without grades.
+- Unit ([package-table.spec.ts](../../web/src/app/views/packages/package-table.spec.ts), two cases, about 0.2 s): a list of packages
+  shows the column after **Latest** with its help, a row's grade and the dash for a row without one, and no column without grades; with
+  grades and malware states one column **Security**, sortable and with its help, the grade's line over the word's, the dash on the grade's
+  line of a row without a grade, and **Malware scan** alone where no row has a grade.
 - Unit: the repository content list shows `<quader-grade>` for each row and sorts by grade, worst first, on its second click; the
   opened row grades each version, for a visitor without a session too; the version page's grade links to the tab, the tab shows one card per repository and the
   package page's versions table a grade per version; the tab asks the findings API for 25 open findings of the version, worst first, says their
@@ -8191,7 +8196,13 @@ owner's reference screen's; its look is Quader's own.
   **Version** (a link to the version's page, R-UI-111; after it its npm tags as badges, `latest` first and the others by name, at most
   three and "+N more", each saying in its tooltip what it is, the badge and the words of the tab Upstream
   ([Q-UI-1190](#q-ui-1190--an-npm-tag-is-a-badge-on-the-row-of-the-version-it-names-with-a-tooltip-that-says-what-it-is),
-  [Q-UI-1191](#q-ui-1191--a-version-shows-three-tags-and-n-more-whose-tooltip-names-the-others)), and the mark **Pre-release**), **Size** (R-API-080: a size that is not known is the shared no-value with a title that says why, a partial size has **≥** before it and a title that says what it counts), **Vulnerabilities** (R-UI-112; only when the answer carries a grade other than N/A: a format that is not scanned and a package of internal names are N/A in every row, Q-UI-377), **Published** (an image's
+  [Q-UI-1191](#q-ui-1191--a-version-shows-three-tags-and-n-more-whose-tooltip-names-the-others)), and the mark **Pre-release**; under
+  them the version's size as a muted line, an image's beside its digest, with no column and no sort of its own (R-API-080: a size that is
+  not known is the shared no-value with a title that says why, a partial size has **≥** before it and a title that says what it counts)),
+  **Security** (the grade of R-UI-112 on the row's first line and the malware scan's word of R-UI-255 under it, each opening its own
+  details; it sorts by the grade; the grade's counts wrap between their parts. A table without grades keeps **Malware scan** alone (an
+  Ansible collection, a Debian package), one without malware states **Vulnerabilities** alone; grades show only when the answer carries
+  one other than N/A: a format that is not scanned and a package of internal names are N/A in every row, Q-UI-377), **Published** (an image's
   **Pushed**, or **Fetched** where only remote repositories hold its newest version, [Q-UI-1314](#q-ui-1314--an-images-date-is-pushed-or-fetched-on-every-screen)),
   **Last download** (R-API-065, R-API-079; "Never" for a version no client downloaded, with a help text and a title, Q-API-342), under
   it the version's downloads ("410 downloads", [R-UI-222](#r-ui-222--every-table-of-versions-says-each-versions-downloads-and-an-images-digest)), and **Repositories** only when the versions differ in the
@@ -8201,8 +8212,8 @@ owner's reference screen's; its look is Quader's own.
   whose panel reads the row's version when it opens ([R-UI-269](#r-ui-269--every-list-of-things-a-client-fetches-offers-its-command),
   [Q-UI-1633](#q-ui-1633--every-list-of-things-a-client-fetches-offers-its-command-in-both-applications)).
 - **Sort**: the highest version first by the format's precedence (the server's order); every column but Repositories sorts both
-  ways in the browser over the whole list; equal keys keep the highest version first. The sort is the address's `sort`
-  (`-published`, `vulnerabilities`, …), the default left out ([Q-UI-452](#q-ui-452--the-versions-are-searched-sorted-and-paged-in-the-browser-over-the-whole-list)).
+  ways in the browser over the whole list, **Security** by the grade; equal keys keep the highest version first. The sort is the
+  address's `sort` (`-published`, `vulnerabilities`, …), the default left out ([Q-UI-452](#q-ui-452--the-versions-are-searched-sorted-and-paged-in-the-browser-over-the-whole-list)).
 - **Search**: a field **Filter versions** above the table, 18 rem wide, narrows the rows to those whose version or one of whose tags
   holds the typed text, case-insensitive, at once and without a request; the address's `q` follows without a new history entry,
   and "N of M versions" says how many match.
@@ -8216,7 +8227,8 @@ Acceptance criteria:
 - Unit: of 120 versions the table shows 50, then 100 after **Load more**, and 50 again after a new search; `beta` narrows to the
   pre-release, `latest` to the version the tag points at; each column's sort orders the rows and is the address's; the grade cell
   of `E` with 1,145 findings and 112 with a fix reads "1,145 findings · 112 fixable" beside its shield (R-UI-091: the letter is
-  the shield's and is not written again).
+  the shield's and is not written again); with grades and malware states the column **Security** holds the grade over the malware
+  scan's word and sorts by the grade, and the size stands under the version (`package-detail.spec.ts`, `package-versions-model.spec.ts`).
 - Rendered (rule 11): the package pages of npm (`@acme/ui-kit`, the many-version `chart-render-kit` filtered and sorted by grade,
   `image-convert-tools`, the longest name), the image `portal/web`, the NuGet, Debian and Ansible packages of the seed, as plain
   user, power user and administrator; the image `tools/agent` of the remote `platform/image-cache`, whose tags show a known size, a
@@ -12090,7 +12102,8 @@ es heute von diesem Scanner gibt? Welche Version hat der Stand heute und wann ha
   remote's stored versions in the tab Upstream, the tab Downloads for a row that names a stored version); in a folder of files (a file's
   row; a folder has none); on a version's page beside its grade, in its **Files** tab per file and in an image's parts per manifest,
   config and layer; at the end of each line of **Used by**; and on a file's page as its fact **Malware scan**, with the sentence it had.
-  A list shows the column while its answer carries the member, which it does while the scanning is on (Q-MAL-130); the ClamAV
+  A list of packages or versions that shows grades too has the mark under the grade in one column **Security** (the owner's "#114: Option
+  e" of 2026-12-04, R-UI-110, R-UI-094). A list shows the column while its answer carries the member, which it does while the scanning is on (Q-MAL-130); the ClamAV
   definitions, a `.deb`'s files and an upstream's search hits carry none (R-MAL-001, nothing stored). A row of such a list whose answer
   carries no member (a folder, a version not stored) shows the dash in the column
   (`<quader-no-value>`, R-UI-146), never an empty cell.
@@ -21159,6 +21172,14 @@ agent** — selected from the options below; it stands until the owner objects.
 
 **Choice:** (a). **Rationale:** the owner named the facts and their order; Downloads moved to the version's facts and the package's
 Details. The development agent revisits Downloads as a column if the walkthrough asks for it. **Applied in the spec:** R-UI-110.
+
+*Revised by the owner on 2026-12-04* ("#114: Option e", of the directions for the table at 1,024 px,
+[H-2173](#h-2173--the-table-of-versions-stands-as-blocks-at-1024-px)): the size is a muted line under the version, an image's beside its
+digest, with no column and no sort; the grade and the malware scan are one column **Security**, the grade over the word, sorted by the
+grade (a table without grades keeps **Malware scan**); the grade's counts wrap; a sortable header wraps
+([Q-UI-1666](#q-ui-1666--a-repositorys-image-and-package-list-is-a-table-at-1440-px-in-both-languages-a-header-longer-than-its-values-may-wrap-and-the-name-takes-10-rem-at-least));
+the row's command is an icon ([Q-UI-1633](#q-ui-1633--every-list-of-things-a-client-fetches-offers-its-command-in-both-applications)).
+A row is now the version with its size, its security and two times.
 
 ### Q-UI-451 · A version's address is the package's with `@` and the version
 

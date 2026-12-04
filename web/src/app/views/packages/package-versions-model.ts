@@ -54,7 +54,7 @@ export interface VersionRow {
 }
 
 /** The sortable columns, by the name the address carries (`?sort=-published`). */
-export const VERSION_SORT_COLUMNS = ['version', 'size', 'vulnerabilities', 'published', 'fetched'] as const;
+export const VERSION_SORT_COLUMNS = ['version', 'vulnerabilities', 'published', 'fetched'] as const;
 export type VersionSortColumn = (typeof VERSION_SORT_COLUMNS)[number];
 
 /** The table opens on the highest version first (Q-UI-452). */
@@ -122,9 +122,6 @@ export function filterVersions(rows: readonly VersionRow[], text: string): reado
 
 function key(r: VersionRow, column: string): number {
   switch (column) {
-    case 'size':
-      // A size that is not known sorts below every known one.
-      return r.sizeBytes ?? -1;
     case 'vulnerabilities':
       return gradeRank(r.grade);
     case 'published':

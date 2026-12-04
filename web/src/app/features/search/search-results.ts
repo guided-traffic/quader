@@ -32,10 +32,11 @@ import { packageCommands } from '../packages/package-links';
 import { projectRoleLabel } from '../projects/project-roles';
 import { classIcon, classLabel, classTip, repositoryVisibilityColumn, shownClass } from '../repositories/repository-class';
 import { Tooltip } from '../../shared/ui/tooltip';
-import { MalwareMark, malwareColumn, malwareShown } from '../../shared/malware/malware-mark';
+import { MalwareMark, malwareShown } from '../../shared/malware/malware-mark';
 import { MalwareSignaturesStore } from '../../core/malware-signatures';
 import { GradeLabel } from '../../shared/vulnerability/grade';
-import { gradesShown, packageGradeColumn } from '../../shared/vulnerability/grade-words';
+import { gradesShown } from '../../shared/vulnerability/grade-words';
+import { SecurityCell, packageSecurityColumns } from '../../shared/vulnerability/security-cell';
 
 /** The tabs of the page, in their order (R-UI-098). */
 export const RESULT_KINDS = ['repository', 'package', 'project', 'documentation'] as const;
@@ -66,7 +67,7 @@ const whereColumn: TableColumn = { id: 'where', label: $localize`:@@search.col.w
   selector: 'quader-search-results',
   imports: [
     GradeLabel,
-    MalwareMark,
+    MalwareMark, SecurityCell,
     RouterLink,
     DataTable,
     DeprecationMark,
@@ -192,7 +193,19 @@ const whereColumn: TableColumn = { id: 'where', label: $localize`:@@search.col.w
                 </td>
                 <td translate="no">{{ row.latestVersion }}</td>
                 <!-- The newest version's grade (R-UI-094) and malware scan in one word, its details on demand (R-UI-255). -->
-                @if (graded()) {
+                @if (graded() && malware()) {
+                  <!-- Both in one column (H-2173): the grade, the malware scan's word under it. -->
+                  <td>
+                    <quader-security-cell
+                      [grade]="row.vulnerabilityGrade"
+                      [malware]="row.malware"
+                      kind="package"
+                      [newest]="row.latestVersion"
+                      [image]="row.format === 'oci'"
+                      [format]="row.format"
+                    />
+                  </td>
+                } @else if (graded()) {
                   <td>
                     @if (row.vulnerabilityGrade; as g) {
                       <quader-grade [grade]="g" [image]="row.format === 'oci'" [format]="row.format" />
@@ -200,8 +213,7 @@ const whereColumn: TableColumn = { id: 'where', label: $localize`:@@search.col.w
                       <quader-no-value />
                     }
                   </td>
-                }
-                @if (malware()) {
+                } @else if (malware()) {
                   <td>
                     @if (row.malware; as m) {
                       <quader-malware-mark [malware]="m" kind="package" [newest]="row.latestVersion" [image]="row.format === 'oci'" />
@@ -417,8 +429,7 @@ export class SearchResults {
       help: $localize`:@@pkg.help.latest:The highest stable version you may see. A pre-release is shown only while no stable version exists.`,
     },
     // The server sorts the whole result by the stored grade (Q-UI-373); without a chosen header the best match comes first.
-    ...(this.graded() ? [packageGradeColumn(true)] : []),
-    ...(this.malware() ? [malwareColumn('package')] : []),
+    ...packageSecurityColumns(this.graded(), this.malware(), true),
     {
       id: 'updatedAt',
       label: $localize`:@@pkg.col.updated:Updated`,

@@ -7,10 +7,11 @@ import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
 import { DeprecationMark } from '../../shared/ui/deprecation-mark';
 import { RowDescription } from '../../shared/ui/row-description';
 import { TimeAgo } from '../../shared/ui/time-ago';
-import { MalwareMark, malwareColumn, malwareShown } from '../../shared/malware/malware-mark';
+import { MalwareMark, malwareShown } from '../../shared/malware/malware-mark';
 import { NoValue } from '../../shared/ui/no-value';
 import { GradeLabel } from '../../shared/vulnerability/grade';
-import { gradesShown, packageGradeColumn } from '../../shared/vulnerability/grade-words';
+import { gradesShown } from '../../shared/vulnerability/grade-words';
+import { SecurityCell, packageSecurityColumns } from '../../shared/vulnerability/security-cell';
 import { MalwareSignaturesStore } from '../../core/malware-signatures';
 import { packageCommands } from '../../features/packages/package-links';
 import { clientsOf } from '../../features/setup/clients';
@@ -26,7 +27,7 @@ import { versionCommandReads } from './version-command';
  */
 @Component({
   selector: 'quader-package-table',
-  imports: [ClientCommandMenu, DataTable, DeprecationMark, FormatIconView, GradeLabel, MalwareMark, NoValue, PackageName, PackageTags, RowDescription, SignatureBadge, TimeAgo],
+  imports: [ClientCommandMenu, DataTable, DeprecationMark, FormatIconView, GradeLabel, MalwareMark, NoValue, PackageName, PackageTags, RowDescription, SecurityCell, SignatureBadge, TimeAgo],
   template: `
     <quader-data-table
       [caption]="tableCaption"
@@ -78,7 +79,19 @@ import { versionCommandReads } from './version-command';
           <td translate="no">{{ row.latestVersion }}</td>
           <!-- The newest version's grade (R-UI-094) and malware scan (R-UI-255), the owner's "Übersichtsseite" of 2026-11-29; a row of
                a format the installation does not scan has no grade and shows the dash. -->
-          @if (graded()) {
+          @if (graded() && malware()) {
+            <!-- Both in one column (H-2173): the grade, the malware scan's word under it. -->
+            <td>
+              <quader-security-cell
+                [grade]="row.vulnerabilityGrade"
+                [malware]="row.malware"
+                kind="package"
+                [newest]="row.latestVersion"
+                [image]="row.format === 'oci'"
+                [format]="row.format"
+              />
+            </td>
+          } @else if (graded()) {
             <td>
               @if (row.vulnerabilityGrade; as g) {
                 <quader-grade [grade]="g" [image]="row.format === 'oci'" [format]="row.format" />
@@ -86,8 +99,7 @@ import { versionCommandReads } from './version-command';
                 <quader-no-value />
               }
             </td>
-          }
-          @if (malware()) {
+          } @else if (malware()) {
             <td>
               @if (row.malware; as m) {
                 <quader-malware-mark [malware]="m" kind="package" [newest]="row.latestVersion" [image]="row.format === 'oci'" />
@@ -159,8 +171,7 @@ export class PackageTable {
       help: $localize`:@@pkg.help.latest:The highest stable version you may see. A pre-release is shown only while no stable version exists.`,
     },
     // Sorted on the server over the whole list by the stored grade (Q-UI-373).
-    ...(this.graded() ? [packageGradeColumn(true)] : []),
-    ...(this.malware() ? [malwareColumn('package')] : []),
+    ...packageSecurityColumns(this.graded(), this.malware(), true),
     {
       id: 'updatedAt',
       label: $localize`:@@pkg.col.updated:Updated`,

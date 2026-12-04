@@ -88,6 +88,8 @@ export const ANSIBLE_REPOSITORIES: readonly Repository[] = [
 
 interface FakeVersion extends PackageVersion {
   readme: PackageReadme | null;
+  /** The malware state the list of versions answers for it (R-MAL-039); none by default. */
+  listMalware?: PackageVersionSummary['malware'];
 }
 
 function sha(n: number): string {
@@ -799,6 +801,7 @@ export class FakePackagesApi extends PackagesApi {
             ...(filters.include?.includes('kind') && typeof v.metadata['kind'] === 'string' ? { kind: v.metadata['kind'] } : {}),
             ...(v.deprecation ? { deprecation: v.deprecation } : {}),
             ...(v.unlisted ? { unlisted: true } : {}),
+            ...(v.listMalware ? { malware: v.listMalware } : {}),
           };
           return { digest, summary };
         })

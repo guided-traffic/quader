@@ -1,8 +1,9 @@
 import { Component, computed, effect, inject, input, resource, untracked } from '@angular/core';
-import { MalwareMark, malwareColumn, malwareShown } from '../../shared/malware/malware-mark';
+import { MalwareMark, malwareShown } from '../../shared/malware/malware-mark';
 import { NoValue } from '../../shared/ui/no-value';
 import { GradeLabel } from '../../shared/vulnerability/grade';
-import { gradesShown, packageGradeColumn } from '../../shared/vulnerability/grade-words';
+import { gradesShown } from '../../shared/vulnerability/grade-words';
+import { SecurityCell, packageSecurityColumns } from '../../shared/vulnerability/security-cell';
 import { RowDescription } from '../../shared/ui/row-description';
 import { MalwareSignaturesStore } from '../../core/malware-signatures';
 import { Router, RouterLink } from '@angular/router';
@@ -36,7 +37,7 @@ const NAMESPACE_SORTS: readonly string[] = ['name', '-name', 'updatedAt', '-upda
  */
 @Component({
   selector: 'quader-namespace-page',
-  imports: [DataTable, DeprecationMark, ErrorNotice, GradeLabel, Loading, MalwareMark, NoValue, PackageName, PackageTags, PageHeader, ProjectLink, RouterLink, RowDescription, SignatureBadge, TimeAgo],
+  imports: [DataTable, DeprecationMark, ErrorNotice, GradeLabel, Loading, MalwareMark, SecurityCell, NoValue, PackageName, PackageTags, PageHeader, ProjectLink, RouterLink, RowDescription, SignatureBadge, TimeAgo],
   templateUrl: './namespace-page.html',
   styleUrl: './namespace-page.scss',
 })
@@ -104,8 +105,7 @@ export class NamespacePage {
       label: $localize`:@@pkg.col.latest:Latest`,
       help: $localize`:@@pkg.help.latest:The highest stable version you may see. A pre-release is shown only while no stable version exists.`,
     },
-    ...(this.graded() ? [packageGradeColumn(true)] : []),
-    ...(this.malware() ? [malwareColumn('package')] : []),
+    ...packageSecurityColumns(this.graded(), this.malware(), true),
     {
       id: 'updatedAt',
       label: $localize`:@@pkg.col.updated:Updated`,

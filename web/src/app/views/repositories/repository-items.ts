@@ -10,10 +10,11 @@ import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
 import { DeprecationMark } from '../../shared/ui/deprecation-mark';
 import { RowDescription } from '../../shared/ui/row-description';
 import { GradeLabel } from '../../shared/vulnerability/grade';
-import { MalwareMark, malwareColumn, malwareShown } from '../../shared/malware/malware-mark';
+import { MalwareMark, malwareShown } from '../../shared/malware/malware-mark';
 import { NoValue } from '../../shared/ui/no-value';
 import { MalwareSignaturesStore } from '../../core/malware-signatures';
-import { gradesShown, packageGradeColumn } from '../../shared/vulnerability/grade-words';
+import { gradesShown } from '../../shared/vulnerability/grade-words';
+import { SecurityCell, packageSecurityColumns } from '../../shared/vulnerability/security-cell';
 import { systemClosed } from '../../core/system-clients';
 import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
 import { ClientCommandMenu } from '../packages/client-command-menu';
@@ -39,7 +40,7 @@ export type ItemSort = PackageSort;
  */
 @Component({
   selector: 'quader-repository-items',
-  imports: [TimeAgo, DecimalPipe, RouterLink, DataTable, DeprecationMark, GradeLabel, RowDescription, MalwareMark, NoValue, RepositoryItemVersions, ClientCommandMenu],
+  imports: [TimeAgo, DecimalPipe, RouterLink, DataTable, DeprecationMark, GradeLabel, RowDescription, MalwareMark, SecurityCell, NoValue, RepositoryItemVersions, ClientCommandMenu],
   template: `
     <div class="toolbar">
       <div class="filter">
@@ -100,14 +101,25 @@ export type ItemSort = PackageSort;
           </th>
           <td translate="no">{{ p.latestVersion }}</td>
           <td class="num">{{ p.versionCount | number }}</td>
-          @if (graded()) {
+          @if (graded() && malware()) {
+            <!-- Both in one column (H-2173): the grade, the malware scan's word under it. -->
+            <td>
+              <quader-security-cell
+                [grade]="p.vulnerabilityGrade"
+                [malware]="p.malware"
+                kind="package"
+                [newest]="p.latestVersion"
+                [image]="p.format === 'oci'"
+                [format]="p.format"
+              />
+            </td>
+          } @else if (graded()) {
             <td>
               @if (p.vulnerabilityGrade; as g) {
                 <quader-grade [grade]="g" [image]="p.format === 'oci'" [format]="p.format" />
               }
             </td>
-          }
-          @if (malware()) {
+          } @else if (malware()) {
             <td>
               @if (p.malware; as m) {
                 <quader-malware-mark [malware]="m" kind="package" [newest]="p.latestVersion" [image]="p.format === 'oci'" />
@@ -215,8 +227,7 @@ export class RepositoryItems {
       { id: 'latest', label: $localize`:@@repo.content.col.latest:Latest` },
       { id: 'versions', label: s.versionsLabel, numeric: true },
     ];
-    if (this.graded()) columns.push(packageGradeColumn(true));
-    if (this.malware()) columns.push(malwareColumn('package'));
+    columns.push(...packageSecurityColumns(this.graded(), this.malware(), true));
     columns.push({ id: 'updatedAt', label: $localize`:@@repo.content.col.updated:Updated`, sortable: true });
     if (this.downloads()) columns.push({ id: 'downloads', label: $localize`:@@repo.content.col.downloads:Downloads`, numeric: true });
     if (!this.closed()) columns.push({ id: 'actions', label: $localize`:@@repo.col.actions:Actions`, hideLabel: true });

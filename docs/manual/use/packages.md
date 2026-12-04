@@ -13,10 +13,10 @@ hold it, counted only from the versions you may see. Generic files have no packa
 |---|---|
 | **Filter packages** | Keeps the packages whose name or description holds the text |
 | **Filters** | A panel: **Package type**, **Repository** (a virtual one stands for its members), **Keyword**, **State** (**Deprecated only**), **Created** (a period); each set filter becomes a chip |
-| The headings **Package**, **Updated**, **Vulnerabilities** | Sort the whole list; a second click reverses (**Vulnerabilities** twice for the worst first). The search's packages and a namespace's page sort the same way |
+| The headings **Package**, **Updated**, **Security** | Sort the whole list; a second click reverses (**Security** twice for the worst grade first). The search's packages and a namespace's page sort the same way |
 | **Recently opened** | Your last 10 packages, in this browser |
 | **Saved views** | Up to 8 named filters and sorts, in this browser; **Make default** opens **Packages** with one |
-| **Vulnerabilities**, **Malware scan** at a row | The latest version's [grade](../security/vulnerabilities.md) and [malware scan](../security/malware-scanning.md); open either for its details |
+| **Security** at a row | The latest version's [grade](../security/vulnerabilities.md) and under it its [malware scan](../security/malware-scanning.md); open either for its details. Without grades the column is **Malware scan** |
 | **Install**, **Pull** at a row | The command of the latest version ([below](#the-command-of-a-version)) |
 
 Filters, sort and tab stand in the address, so a link shows a colleague the same list of what they may read.
@@ -31,13 +31,12 @@ The address is `/ui/<locale>/projects/<project>/packages/<format>/<name>`.
 | OCI, Debian | The table of every version, `…/<name>/-/versions` |
 
 The table of versions lists the versions you may see, highest first, 50 at a time. **Filter versions** matches a version or a tag
-(`4.0`, `rc`, `latest`); sort by a heading, **Vulnerabilities** twice for the worst first.
+(`4.0`, `rc`, `latest`); sort by a heading, **Security** twice for the worst grade first.
 
 | Column | Shows |
 |---|---|
-| **Version** (**Tag** for an image) | Opens the version; npm tags and **Pre-release** as badges |
-| **Size** | **≥** where an image's platforms are fetched only in part, a dash before any |
-| **Vulnerabilities** | The [grade](../security/vulnerabilities.md#grades), the open findings and how many have a fix |
+| **Version** (**Tag** for an image) | Opens the version; npm tags and **Pre-release** as badges; under it the size (beside an image's digest), **≥** where an image's platforms are fetched only in part, a dash before any |
+| **Security** | The [grade](../security/vulnerabilities.md#grades) with the open findings and how many have a fix, and under it the [malware scan](../security/malware-scanning.md); Ansible and Debian, which have no grades, show **Malware scan** |
 | **Published** (**Pushed**, **Fetched**) | When; point at it for the exact time |
 | **Last download** | When and how often a client fetched the version's installable file: the tarball, the package, the image manifest; metadata reads do not count |
 | **Repositories** | Which hold it, when not all hold every version |

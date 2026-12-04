@@ -32,6 +32,7 @@ import {
 } from './package-versions-model';
 import { GradeLabel } from '../../shared/vulnerability/grade';
 import { gradeColumnHelp } from '../../shared/vulnerability/grade-words';
+import { SecurityCell, securityColumn } from '../../shared/vulnerability/security-cell';
 import { VersionSize } from './version-size';
 import { DistTags } from './dist-tags';
 import { SignatureBadge } from '../signatures/signature-badge';
@@ -77,6 +78,7 @@ function sameVersion(a: { id: string; version: string } | undefined, b: { id: st
     StatusBadgeMenu,
     MalwareMark,
     NoValue,
+    SecurityCell,
     NamespaceOf,
     SignatureBadge,
     DecimalPipe,
@@ -254,11 +256,15 @@ export class PackageDetailView {
       label: this.images() ? $localize`:@@pkg.ver.tag:Tag` : $localize`:@@pkg.ver.version:Version`,
       sortable: true,
     },
-    { id: 'size', label: $localize`:@@pkg.ver.size:Size`, numeric: true, sortable: true },
-    ...(this.graded()
-      ? [{ id: 'vulnerabilities', label: $localize`:@@pkg.ver.vulnerabilities:Vulnerabilities`, help: gradeColumnHelp('version'), sortable: true }]
-      : []),
-    ...(this.malwareShown() ? [malwareColumn('version')] : []),
+    // The grade and the malware scan in one column, sorted by the grade (H-2173); a table with only one of them keeps its own column (an
+    // Ansible collection or a Debian package has no grade).
+    ...(this.graded() && this.malwareShown()
+      ? [securityColumn('version', 'vulnerabilities', true)]
+      : this.graded()
+        ? [{ id: 'vulnerabilities', label: $localize`:@@pkg.ver.vulnerabilities:Vulnerabilities`, help: gradeColumnHelp('version'), sortable: true }]
+        : this.malwareShown()
+          ? [malwareColumn('version')]
+          : []),
     { id: 'published', label: this.arrived(), sortable: true },
     ...(this.downloads()
       ? [

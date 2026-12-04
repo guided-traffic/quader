@@ -312,7 +312,7 @@
       <notes>
         <note category="location">src/app/app.routes.ts:87</note>
         <note category="location">src/app/app.routes.ts:88</note>
-        <note category="location">src/app/features/search/search-results.ts:374</note>
+        <note category="location">src/app/features/search/search-results.ts:386</note>
       </notes>
       <segment>
         <source>Search</source>
@@ -12286,10 +12286,10 @@
         <note category="location">src/app/features/system/job-table.ts:151</note>
         <note category="location">src/app/features/system/tasks-card.ts:123</note>
         <note category="location">src/app/views/files/folder-view.ts:211</note>
-        <note category="location">src/app/views/packages/package-detail-view.ts:274</note>
-        <note category="location">src/app/views/packages/package-table.ts:170</note>
-        <note category="location">src/app/views/repositories/repository-item-versions.ts:251</note>
-        <note category="location">src/app/views/repositories/repository-items.ts:222</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:280</note>
+        <note category="location">src/app/views/packages/package-table.ts:181</note>
+        <note category="location">src/app/views/repositories/repository-item-versions.ts:261</note>
+        <note category="location">src/app/views/repositories/repository-items.ts:233</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -14264,7 +14264,7 @@
       <notes>
         <note category="location">src/app/features/guides/guide-format.ts:161</note>
         <note category="location">src/app/features/repositories/repository-list.ts:404</note>
-        <note category="location">src/app/features/search/search-results.ts:392</note>
+        <note category="location">src/app/features/search/search-results.ts:404</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -14291,7 +14291,7 @@
         <note category="location">src/app/features/repositories/repository-list.html:69</note>
         <note category="location">src/app/features/repositories/repository-list.ts:339</note>
         <note category="location">src/app/features/repositories/repository-list.ts:411</note>
-        <note category="location">src/app/features/search/search-results.ts:397</note>
+        <note category="location">src/app/features/search/search-results.ts:409</note>
       </notes>
       <segment>
         <source>Class</source>
@@ -14301,7 +14301,7 @@
       <notes>
         <note category="location">src/app/features/guides/guide-format.ts:168</note>
         <note category="location">src/app/features/repositories/repository-list.ts:412</note>
-        <note category="location">src/app/features/search/search-results.ts:398</note>
+        <note category="location">src/app/features/search/search-results.ts:410</note>
       </notes>
       <segment>
         <source>Local repositories hold what you upload, remote repositories fetch and cache from another registry, virtual repositories combine other repositories behind one address.</source>
@@ -17919,7 +17919,7 @@
     <unit id="pkg.list.loading">
       <notes>
         <note category="location">src/app/features/packages/namespace-page.html:35,36</note>
-        <note category="location">src/app/views/packages/package-table.ts:37,38</note>
+        <note category="location">src/app/views/packages/package-table.ts:38,39</note>
       </notes>
       <segment>
         <source>Loading the packages.</source>
@@ -17927,7 +17927,7 @@
     </unit>
     <unit id="ns.publishing.loading">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.html:89,90</note>
+        <note category="location">src/app/features/packages/namespace-page.html:100,101</note>
       </notes>
       <segment>
         <source>Reading who may publish into the name.</source>
@@ -17935,7 +17935,7 @@
     </unit>
     <unit id="ns.publishing.heading">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.html:94,95</note>
+        <note category="location">src/app/features/packages/namespace-page.html:105,106</note>
       </notes>
       <segment>
         <source>Who may publish into the name</source>
@@ -17943,7 +17943,7 @@
     </unit>
     <unit id="ns.publishing.intro">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.html:96,99</note>
+        <note category="location">src/app/features/packages/namespace-page.html:107,110</note>
       </notes>
       <segment>
         <source> Whoever may publish into a local <ph id="0" equiv="INTERPOLATION" disp="{{ formatLabel() }}"/> repository may publish a package whose name starts with <pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION_1" disp="{{ prefix() }}"/></pc> there. Claims decide which repository a virtual repository serves such a name from. </source>
@@ -17951,7 +17951,7 @@
     </unit>
     <unit id="ns.publishing.none">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.html:100,102</note>
+        <note category="location">src/app/features/packages/namespace-page.html:111,113</note>
       </notes>
       <segment>
         <source>No local repository of this format whose settings you may read.</source>
@@ -17959,7 +17959,7 @@
     </unit>
     <unit id="ns.publishing.who">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.html:107,110</note>
+        <note category="location">src/app/features/packages/namespace-page.html:118,121</note>
       </notes>
       <segment>
         <source> Who may publish here: the developers, maintainers and owners among the <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [routerLink]=&quot;[&apos;/projects&apos;, r.project, &apos;members&apos;]&quot;&gt;" dispEnd="&lt;/a&gt;">members of <ph id="1" equiv="INTERPOLATION" disp="{{ r.project }}"/></pc>, and whoever a <pc id="2" equivStart="START_LINK_1" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [routerLink]=&quot;[&apos;/projects&apos;, r.project, &apos;policies&apos;]&quot;&gt;" dispEnd="&lt;/a&gt;">permission policy</pc> gives the right to publish. </source>
@@ -17967,7 +17967,7 @@
     </unit>
     <unit id="ns.publishing.enforce">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.html:113,114</note>
+        <note category="location">src/app/features/packages/namespace-page.html:124,125</note>
       </notes>
       <segment>
         <source>Package ownership is enforced: whoever publishes a new name first owns it, and a later version needs one of its owners or the right to manage the repository.</source>
@@ -17975,7 +17975,7 @@
     </unit>
     <unit id="ns.publishing.off">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.html:115,117</note>
+        <note category="location">src/app/features/packages/namespace-page.html:126,128</note>
       </notes>
       <segment>
         <source>Package ownership is off: whoever may publish here may publish every name.</source>
@@ -17983,7 +17983,7 @@
     </unit>
     <unit id="ns.publishing.claim">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.html:122</note>
+        <note category="location">src/app/features/packages/namespace-page.html:133</note>
       </notes>
       <segment>
         <source>Claims</source>
@@ -17991,7 +17991,7 @@
     </unit>
     <unit id="ns.publishing.no-claim">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.html:128,130</note>
+        <note category="location">src/app/features/packages/namespace-page.html:139,141</note>
       </notes>
       <segment>
         <source>No claim of this repository covers a name of it.</source>
@@ -17999,7 +17999,7 @@
     </unit>
     <unit id="ns.publishing.auto-on">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.html:133,134</note>
+        <note category="location">src/app/features/packages/namespace-page.html:144,145</note>
       </notes>
       <segment>
         <source>A first publish of a new name claims that name for this repository.</source>
@@ -18007,7 +18007,7 @@
     </unit>
     <unit id="ns.publishing.auto-off">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.html:135,137</note>
+        <note category="location">src/app/features/packages/namespace-page.html:146,148</note>
       </notes>
       <segment>
         <source>A first publish claims nothing.</source>
@@ -18015,7 +18015,7 @@
     </unit>
     <unit id="ns.description.project">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:80</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:81</note>
       </notes>
       <segment>
         <source>The <ph id="0" equiv="format" disp="this.formatLabel()"/> packages of the name in <ph id="1" equiv="project" disp="where"/> that you may read.</source>
@@ -18023,7 +18023,7 @@
     </unit>
     <unit id="ns.description.all">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:81</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:82</note>
       </notes>
       <segment>
         <source>The <ph id="0" equiv="format" disp="this.formatLabel()"/> packages of the name in every project that you may read.</source>
@@ -18031,9 +18031,9 @@
     </unit>
     <unit id="pkg.col.package">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:100</note>
-        <note category="location">src/app/features/search/search-results.ts:411</note>
-        <note category="location">src/app/views/packages/package-table.ts:153</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:101</note>
+        <note category="location">src/app/features/search/search-results.ts:423</note>
+        <note category="location">src/app/views/packages/package-table.ts:165</note>
       </notes>
       <segment>
         <source>Package</source>
@@ -18041,10 +18041,10 @@
     </unit>
     <unit id="projects.col.project">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:101</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:102</note>
         <note category="location">src/app/features/projects/projects-home.ts:237</note>
-        <note category="location">src/app/features/search/search-results.ts:393</note>
-        <note category="location">src/app/features/search/search-results.ts:436</note>
+        <note category="location">src/app/features/search/search-results.ts:405</note>
+        <note category="location">src/app/features/search/search-results.ts:447</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -18052,9 +18052,9 @@
     </unit>
     <unit id="pkg.col.latest">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:104</note>
-        <note category="location">src/app/features/search/search-results.ts:416</note>
-        <note category="location">src/app/views/packages/package-table.ts:158</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:105</note>
+        <note category="location">src/app/features/search/search-results.ts:428</note>
+        <note category="location">src/app/views/packages/package-table.ts:170</note>
       </notes>
       <segment>
         <source>Latest</source>
@@ -18062,9 +18062,9 @@
     </unit>
     <unit id="pkg.help.latest">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:105</note>
-        <note category="location">src/app/features/search/search-results.ts:417</note>
-        <note category="location">src/app/views/packages/package-table.ts:159</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:106</note>
+        <note category="location">src/app/features/search/search-results.ts:429</note>
+        <note category="location">src/app/views/packages/package-table.ts:171</note>
       </notes>
       <segment>
         <source>The highest stable version you may see. A pre-release is shown only while no stable version exists.</source>
@@ -18073,8 +18073,8 @@
     <unit id="pkg.col.updated">
       <notes>
         <note category="location">src/app/features/packages/namespace-page.ts:111</note>
-        <note category="location">src/app/features/search/search-results.ts:424</note>
-        <note category="location">src/app/views/packages/package-table.ts:166</note>
+        <note category="location">src/app/features/search/search-results.ts:435</note>
+        <note category="location">src/app/views/packages/package-table.ts:177</note>
       </notes>
       <segment>
         <source>Updated</source>
@@ -18083,8 +18083,8 @@
     <unit id="pkg.help.updated">
       <notes>
         <note category="location">src/app/features/packages/namespace-page.ts:112</note>
-        <note category="location">src/app/features/search/search-results.ts:425</note>
-        <note category="location">src/app/views/packages/package-table.ts:168</note>
+        <note category="location">src/app/features/search/search-results.ts:436</note>
+        <note category="location">src/app/views/packages/package-table.ts:179</note>
       </notes>
       <segment>
         <source>When the latest version you may see was published.</source>
@@ -21604,7 +21604,7 @@
     <unit id="projects.built-in">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:84,86</note>
-        <note category="location">src/app/features/search/search-results.ts:244,246</note>
+        <note category="location">src/app/features/search/search-results.ts:256,258</note>
       </notes>
       <segment>
         <source>Built-in</source>
@@ -21685,7 +21685,7 @@
     <unit id="projects-home.col.description">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:239</note>
-        <note category="location">src/app/features/search/search-results.ts:437</note>
+        <note category="location">src/app/features/search/search-results.ts:448</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -21695,7 +21695,7 @@
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:240</note>
         <note category="location">src/app/features/repositories/repository-class.ts:11</note>
-        <note category="location">src/app/features/search/search-results.ts:438</note>
+        <note category="location">src/app/features/search/search-results.ts:449</note>
         <note category="location">src/app/features/upstream/upstream-registries.ts:366</note>
         <note category="location">src/app/features/upstream/upstream-registries.ts:392</note>
       </notes>
@@ -21706,7 +21706,7 @@
     <unit id="projects.col.role">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:243</note>
-        <note category="location">src/app/features/search/search-results.ts:441</note>
+        <note category="location">src/app/features/search/search-results.ts:452</note>
       </notes>
       <segment>
         <source>Your role</source>
@@ -21715,7 +21715,7 @@
     <unit id="projects.help.role">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:244</note>
-        <note category="location">src/app/features/search/search-results.ts:442</note>
+        <note category="location">src/app/features/search/search-results.ts:453</note>
       </notes>
       <segment>
         <source>Your role in the project; a dash when you see it through a system role and are no member.</source>
@@ -21732,7 +21732,7 @@
     <unit id="projects.col.repositories">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:248</note>
-        <note category="location">src/app/features/search/search-results.ts:445</note>
+        <note category="location">src/app/features/search/search-results.ts:456</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -21741,7 +21741,7 @@
     <unit id="projects.col.members">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:249</note>
-        <note category="location">src/app/features/search/search-results.ts:446</note>
+        <note category="location">src/app/features/search/search-results.ts:457</note>
       </notes>
       <segment>
         <source>Members</source>
@@ -22802,7 +22802,7 @@
     <unit id="repo.content.loading">
       <notes>
         <note category="location">src/app/features/repositories/content/repository-content.html:101,103</note>
-        <note category="location">src/app/views/repositories/repository-items.ts:68,69</note>
+        <note category="location">src/app/views/repositories/repository-items.ts:69,70</note>
       </notes>
       <segment>
         <source>Loading the repository&apos;s content.</source>
@@ -34941,7 +34941,7 @@
     <unit id="search.group.repositories">
       <notes>
         <note category="location">src/app/features/search/search-model.ts:233</note>
-        <note category="location">src/app/features/search/search-results.ts:376</note>
+        <note category="location">src/app/features/search/search-results.ts:388</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -34950,7 +34950,7 @@
     <unit id="search.group.packages">
       <notes>
         <note category="location">src/app/features/search/search-model.ts:234</note>
-        <note category="location">src/app/features/search/search-results.ts:377</note>
+        <note category="location">src/app/features/search/search-results.ts:389</note>
       </notes>
       <segment>
         <source>Packages</source>
@@ -34959,7 +34959,7 @@
     <unit id="search.group.projects">
       <notes>
         <note category="location">src/app/features/search/search-model.ts:235</note>
-        <note category="location">src/app/features/search/search-results.ts:378</note>
+        <note category="location">src/app/features/search/search-results.ts:390</note>
       </notes>
       <segment>
         <source>Projects</source>
@@ -34968,7 +34968,7 @@
     <unit id="search.group.documentation">
       <notes>
         <note category="location">src/app/features/search/search-model.ts:236</note>
-        <note category="location">src/app/features/search/search-results.ts:379</note>
+        <note category="location">src/app/features/search/search-results.ts:391</note>
       </notes>
       <segment>
         <source>Documentation</source>
@@ -35040,7 +35040,7 @@
     </unit>
     <unit id="search.col.where">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:54</note>
+        <note category="location">src/app/features/search/search-results.ts:55</note>
       </notes>
       <segment>
         <source>Where</source>
@@ -35048,10 +35048,10 @@
     </unit>
     <unit id="search.results.loading">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:101,102</note>
-        <note category="location">src/app/features/search/search-results.ts:154,155</note>
-        <note category="location">src/app/features/search/search-results.ts:226,227</note>
-        <note category="location">src/app/features/search/search-results.ts:289,290</note>
+        <note category="location">src/app/features/search/search-results.ts:102,103</note>
+        <note category="location">src/app/features/search/search-results.ts:155,156</note>
+        <note category="location">src/app/features/search/search-results.ts:238,239</note>
+        <note category="location">src/app/features/search/search-results.ts:301,302</note>
       </notes>
       <segment>
         <source>Searching.</source>
@@ -35059,7 +35059,7 @@
     </unit>
     <unit id="search.results.description">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:382</note>
+        <note category="location">src/app/features/search/search-results.ts:394</note>
       </notes>
       <segment>
         <source>What you may read that matches “<ph id="0" equiv="text" disp="this.term()"/>”.</source>
@@ -35067,7 +35067,7 @@
     </unit>
     <unit id="search.results.too-short">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:386</note>
+        <note category="location">src/app/features/search/search-results.ts:398</note>
       </notes>
       <segment>
         <source>Type at least two characters.</source>
@@ -35075,7 +35075,7 @@
     </unit>
     <unit id="search.results.none">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:387</note>
+        <note category="location">src/app/features/search/search-results.ts:399</note>
       </notes>
       <segment>
         <source>Nothing you may read matches “<ph id="0" equiv="text" disp="this.term()"/>”.</source>
@@ -35083,8 +35083,8 @@
     </unit>
     <unit id="pkg.col.format">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:413</note>
-        <note category="location">src/app/views/packages/package-table.ts:154</note>
+        <note category="location">src/app/features/search/search-results.ts:425</note>
+        <note category="location">src/app/views/packages/package-table.ts:166</note>
       </notes>
       <segment>
         <source>Format</source>
@@ -35092,7 +35092,7 @@
     </unit>
     <unit id="search.col.entry">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:430</note>
+        <note category="location">src/app/features/search/search-results.ts:441</note>
       </notes>
       <segment>
         <source>Entry</source>
@@ -35100,7 +35100,7 @@
     </unit>
     <unit id="search.col.collection">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:431</note>
+        <note category="location">src/app/features/search/search-results.ts:442</note>
       </notes>
       <segment>
         <source>Collection</source>
@@ -59807,7 +59807,7 @@
     <unit id="repo.content.col.vulnerabilities">
       <notes>
         <note category="location">src/app/shared/vulnerability/grade-words.ts:336</note>
-        <note category="location">src/app/views/repositories/repository-item-versions.ts:249</note>
+        <note category="location">src/app/views/repositories/repository-item-versions.ts:259</note>
       </notes>
       <segment>
         <source>Vulnerabilities</source>
@@ -59955,6 +59955,30 @@
       </notes>
       <segment>
         <source>The scanner went away during the scan</source>
+      </segment>
+    </unit>
+    <unit id="security.col.help.package">
+      <notes>
+        <note category="location">src/app/shared/vulnerability/security-cell.ts:65</note>
+      </notes>
+      <segment>
+        <source>The newest version&apos;s vulnerability grade, from S (no known vulnerabilities) to E (more than 5 Critical), and under it whether its files were checked for malware and how current the check is. Open the grade or the word for its details.</source>
+      </segment>
+    </unit>
+    <unit id="security.col.help.version">
+      <notes>
+        <note category="location">src/app/shared/vulnerability/security-cell.ts:66</note>
+      </notes>
+      <segment>
+        <source>The version&apos;s vulnerability grade, from S (no known vulnerabilities) to E (more than 5 Critical), and under it whether its files were checked for malware and how current the check is. Open the grade or the word for its details.</source>
+      </segment>
+    </unit>
+    <unit id="security.col">
+      <notes>
+        <note category="location">src/app/shared/vulnerability/security-cell.ts:67</note>
+      </notes>
+      <segment>
+        <source>Security</source>
       </segment>
     </unit>
     <unit id="vuln.bar.name">
@@ -60268,7 +60292,6 @@
     <unit id="repo.content.col.size">
       <notes>
         <note category="location">src/app/views/files/folder-view.ts:206</note>
-        <note category="location">src/app/views/repositories/repository-item-versions.ts:244</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -62418,7 +62441,7 @@
     <unit id="pkg.badge.prerelease">
       <notes>
         <note category="location">src/app/views/packages/image-tags.ts:46,48</note>
-        <note category="location">src/app/views/packages/package-detail-view.html:101,103</note>
+        <note category="location">src/app/views/packages/package-detail-view.html:104,106</note>
         <note category="location">src/app/views/packages/package-version-view.html:27,29</note>
         <note category="location">src/app/views/packages/version-switch.ts:55,57</note>
       </notes>
@@ -62573,7 +62596,7 @@
     </unit>
     <unit id="pkg.ver.never">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.html:145,147</note>
+        <note category="location">src/app/views/packages/package-detail-view.html:153,155</note>
       </notes>
       <segment>
         <source>Never</source>
@@ -62581,7 +62604,7 @@
     </unit>
     <unit id="pkg.ver.download-count">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.html:149,150</note>
+        <note category="location">src/app/views/packages/package-detail-view.html:157,158</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 download} other {<ph id="0" equiv="INTERPOLATION"/> downloads}}</source>
@@ -62589,7 +62612,7 @@
     </unit>
     <unit id="pkg.ansible-docs-link">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.html:182,184</note>
+        <note category="location">src/app/views/packages/package-detail-view.html:190,192</note>
       </notes>
       <segment>
         <source>Documentation of <ph id="0" equiv="INTERPOLATION" disp="{{ p.latestVersion }}"/></source>
@@ -62597,7 +62620,7 @@
     </unit>
     <unit id="pkg.readme-of">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.html:193</note>
+        <note category="location">src/app/views/packages/package-detail-view.html:201</note>
       </notes>
       <segment>
         <source>of</source>
@@ -62605,7 +62628,7 @@
     </unit>
     <unit id="pkg.fact.repositories">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.html:204,206</note>
+        <note category="location">src/app/views/packages/package-detail-view.html:212,214</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -62613,7 +62636,7 @@
     </unit>
     <unit id="pkg.meta.keywords">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.html:215,216</note>
+        <note category="location">src/app/views/packages/package-detail-view.html:223,224</note>
         <note category="location">src/app/views/packages/package-version-view.html:612,613</note>
       </notes>
       <segment>
@@ -62622,7 +62645,7 @@
     </unit>
     <unit id="pkg.fact.downloads">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.html:219,220</note>
+        <note category="location">src/app/views/packages/package-detail-view.html:227,228</note>
       </notes>
       <segment>
         <source>Downloads</source>
@@ -62630,7 +62653,7 @@
     </unit>
     <unit id="pkg.fact.first-published">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.html:222,223</note>
+        <note category="location">src/app/views/packages/package-detail-view.html:230,231</note>
       </notes>
       <segment>
         <source>First published</source>
@@ -62638,7 +62661,7 @@
     </unit>
     <unit id="pkg.ver.tag">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:254</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:256</note>
       </notes>
       <segment>
         <source>Tag</source>
@@ -62646,23 +62669,15 @@
     </unit>
     <unit id="pkg.ver.version">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:254</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:256</note>
       </notes>
       <segment>
         <source>Version</source>
       </segment>
     </unit>
-    <unit id="pkg.ver.size">
-      <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:257</note>
-      </notes>
-      <segment>
-        <source>Size</source>
-      </segment>
-    </unit>
     <unit id="pkg.ver.vulnerabilities">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:259</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:264</note>
       </notes>
       <segment>
         <source>Vulnerabilities</source>
@@ -62670,7 +62685,7 @@
     </unit>
     <unit id="pkg.ver.last-download">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:267</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:273</note>
       </notes>
       <segment>
         <source>Last download</source>
@@ -62678,7 +62693,7 @@
     </unit>
     <unit id="pkg.help.last-download">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:268</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:274</note>
       </notes>
       <segment>
         <source>When a client last downloaded this version through Quader. Never for a version nobody downloaded yet, such as one a mirror pass fetched.</source>
@@ -62686,7 +62701,7 @@
     </unit>
     <unit id="pkg.ver.repositories">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:273</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:279</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -62694,7 +62709,7 @@
     </unit>
     <unit id="pkg.ver.images">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:291</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:297</note>
       </notes>
       <segment>
         <source>Images</source>
@@ -62702,7 +62717,7 @@
     </unit>
     <unit id="pkg.ver.caption">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:292</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:298</note>
       </notes>
       <segment>
         <source>Versions</source>
@@ -62710,7 +62725,7 @@
     </unit>
     <unit id="pkg.ver.filter-tags">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:294</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:300</note>
       </notes>
       <segment>
         <source>Filter tags</source>
@@ -62718,7 +62733,7 @@
     </unit>
     <unit id="pkg.ver.filter">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:294</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:300</note>
       </notes>
       <segment>
         <source>Filter versions</source>
@@ -62726,7 +62741,7 @@
     </unit>
     <unit id="pkg.details">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:296</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:302</note>
       </notes>
       <segment>
         <source>Details</source>
@@ -62734,7 +62749,7 @@
     </unit>
     <unit id="pkg.details-hint-no-repositories">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:298</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:304</note>
       </notes>
       <segment>
         <source>The package&apos;s keywords and when it was first published.</source>
@@ -62742,7 +62757,7 @@
     </unit>
     <unit id="pkg.details-hint">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:300</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:306</note>
       </notes>
       <segment>
         <source>The repositories that hold the package, its keywords and its downloads.</source>
@@ -62750,7 +62765,7 @@
     </unit>
     <unit id="pkg.details-hint-no-downloads">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:301</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:307</note>
       </notes>
       <segment>
         <source>The repositories that hold the package and its keywords.</source>
@@ -62758,7 +62773,7 @@
     </unit>
     <unit id="pkg.ver.none-matching-tags">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:305</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:311</note>
       </notes>
       <segment>
         <source>No image has a tag that matches “<ph id="0" equiv="text" disp="this.draft().trim()"/>”.</source>
@@ -62766,7 +62781,7 @@
     </unit>
     <unit id="pkg.ver.none-matching">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:306</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:312</note>
       </notes>
       <segment>
         <source>No version matches “<ph id="0" equiv="text" disp="this.draft().trim()"/>”.</source>
@@ -62774,7 +62789,7 @@
     </unit>
     <unit id="pkg.ver.never-title">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:309</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:315</note>
         <note category="location">src/app/views/packages/package-version-view.ts:1066</note>
       </notes>
       <segment>
@@ -62823,7 +62838,7 @@
     </unit>
     <unit id="pkg.list.caption">
       <notes>
-        <note category="location">src/app/views/packages/package-table.ts:137</note>
+        <note category="location">src/app/views/packages/package-table.ts:149</note>
       </notes>
       <segment>
         <source>Packages</source>
@@ -64731,7 +64746,7 @@
     </unit>
     <unit id="repo.versions.loading">
       <notes>
-        <note category="location">src/app/views/repositories/repository-item-versions.ts:57,58</note>
+        <note category="location">src/app/views/repositories/repository-item-versions.ts:58,59</note>
       </notes>
       <segment>
         <source>Loading the versions.</source>
@@ -64739,7 +64754,7 @@
     </unit>
     <unit id="repo.content.prerelease">
       <notes>
-        <note category="location">src/app/views/repositories/repository-item-versions.ts:82,84</note>
+        <note category="location">src/app/views/repositories/repository-item-versions.ts:83,85</note>
       </notes>
       <segment>
         <source>Pre-release</source>
@@ -64747,7 +64762,7 @@
     </unit>
     <unit id="repo.content.copy-digest">
       <notes>
-        <note category="location">src/app/views/repositories/repository-item-versions.ts:217</note>
+        <note category="location">src/app/views/repositories/repository-item-versions.ts:228</note>
       </notes>
       <segment>
         <source>Copy digest</source>
@@ -64755,7 +64770,7 @@
     </unit>
     <unit id="repo.content.col.digest">
       <notes>
-        <note category="location">src/app/views/repositories/repository-item-versions.ts:242</note>
+        <note category="location">src/app/views/repositories/repository-item-versions.ts:253</note>
       </notes>
       <segment>
         <source>Digest</source>
@@ -64763,7 +64778,7 @@
     </unit>
     <unit id="repo.content.col.latest">
       <notes>
-        <note category="location">src/app/views/repositories/repository-items.ts:215</note>
+        <note category="location">src/app/views/repositories/repository-items.ts:227</note>
       </notes>
       <segment>
         <source>Latest</source>
@@ -64771,7 +64786,7 @@
     </unit>
     <unit id="repo.content.col.updated">
       <notes>
-        <note category="location">src/app/views/repositories/repository-items.ts:220</note>
+        <note category="location">src/app/views/repositories/repository-items.ts:231</note>
       </notes>
       <segment>
         <source>Updated</source>
@@ -64779,7 +64794,7 @@
     </unit>
     <unit id="repo.content.col.downloads">
       <notes>
-        <note category="location">src/app/views/repositories/repository-items.ts:221</note>
+        <note category="location">src/app/views/repositories/repository-items.ts:232</note>
       </notes>
       <segment>
         <source>Downloads</source>
@@ -64787,7 +64802,7 @@
     </unit>
     <unit id="repo.content.open-versions">
       <notes>
-        <note category="location">src/app/views/repositories/repository-items.ts:270</note>
+        <note category="location">src/app/views/repositories/repository-items.ts:281</note>
       </notes>
       <segment>
         <source>Show the versions of <ph id="0" equiv="name" disp="p.name"/></source>

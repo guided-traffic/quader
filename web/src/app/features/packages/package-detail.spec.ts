@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { PackagesApi } from '../../api/packages-api';
 import { FakePackagesApi, ansibleDocsFixture, ansibleFixture, debFixture, ociFixture, ociImagesFixture } from '../../api/testing/fakes-packages';
 import { clamavFixture } from '../../api/testing/fakes-clamav';
+import { malwareSummary } from '../../api/testing/fakes-malware';
 import { FakeVulnerabilitiesApi, sampleGrade } from '../../api/testing/fakes-vulnerabilities';
 import { VulnerabilitiesApi, VulnerabilityGrade } from '../../api/vulnerabilities-api';
 import { buttonByText, expectAccessible, inProject, renderScreen, settle, text } from '../../testing/screen';
@@ -69,7 +70,7 @@ describe('The package page: its versions (R-UI-110)', () => {
     expect(text(r.root.querySelector('h1')!)).toBe('@team-a/ui');
     expect(text(r.root.querySelector('.page-header-description')!)).toBe('Shared UI components');
     expect(versions(r)).toEqual(['1.5.0-beta.1', '1.4.0', '1.3.0']);
-    expect(headers(r)).toEqual(['Version', 'Size', 'Published', 'Last download', 'Actions']);
+    expect(headers(r)).toEqual(['Version', 'Published', 'Last download', 'Actions']);
     expect(r.root.querySelector('[role="tab"]')).toBeNull();
     expect(r.root.querySelector('select')).toBeNull();
     await expectAccessible(r.root);
@@ -88,16 +89,18 @@ describe('The package page: its versions (R-UI-110)', () => {
     expect(described).toMatch(/^npm tag “latest”: npm install \S+@latest installs this version\.$/);
   });
 
-  it('R-UI-110 R-API-065 R-UI-222 a row says how large the version is, when it was published, when a client last downloaded it, or that none did, and how often', async () => {
+  it('R-UI-110 R-API-065 R-UI-222 a row says how large the version is under it, when it was published, when a client last downloaded it, or that none did, and how often', async () => {
     const r = await open();
-    const cells = (v: string) => [...rows(r).find((tr) => text(tr.querySelector('th a')!) === v)!.querySelectorAll('td')];
-    const [size, published, fetched] = cells('1.4.0');
-    expect(text(size!)).toBe('47.1 KiB');
+    const row = (v: string) => rows(r).find((tr) => text(tr.querySelector('th a')!) === v)!;
+    const cells = (v: string) => [...row(v).querySelectorAll('td')];
+    const [published, fetched] = cells('1.4.0');
+    // The size is a muted line under the version, no column of its own (H-2173).
+    expect(text(row('1.4.0').querySelector('th .secondary.size-line')!)).toBe('47.1 KiB');
     // The downloads of every format's table, under the last download (R-UI-222).
     expect(text(fetched!.querySelector('[data-testid="version-downloads"]')!)).toBe('410 downloads');
     expect(published!.querySelector('time')?.getAttribute('datetime')).toBe('2026-10-20T09:12:44.512Z');
     expect(fetched!.querySelector('time')?.getAttribute('datetime')).toBe('2026-11-17T16:40:02.118Z');
-    expect(text(cells('1.3.0')[2]!.querySelector('.muted')!)).toBe('Never');
+    expect(text(cells('1.3.0')[1]!.querySelector('.muted')!)).toBe('Never');
   });
 
   it('R-UI-111 a version links to its own page, the version after an @ in the last segment of the address', async () => {
@@ -121,8 +124,8 @@ describe('The package page: its versions (R-UI-110)', () => {
         ],
       }),
     );
-    expect(headers(graded)).toEqual(['Version', 'Size', 'Vulnerabilities', 'Published', 'Last download', 'Actions']);
-    const cell = (v: string) => rows(graded).find((tr) => text(tr.querySelector('th a')!) === v)!.querySelectorAll('td')[1]!;
+    expect(headers(graded)).toEqual(['Version', 'Vulnerabilities', 'Published', 'Last download', 'Actions']);
+    const cell = (v: string) => rows(graded).find((tr) => text(tr.querySelector('th a')!) === v)!.querySelectorAll('td')[0]!;
     expect(text(cell('1.4.0').querySelector('.grade-text')!)).toBe('Grade E · 1,145 findings · 112 fixable');
     expect(text(cell('1.3.0').querySelector('.grade-text')!)).toBe('Grade N/A · Scanning off');
     await expectAccessible(graded.root);
@@ -162,6 +165,28 @@ describe('The package page: its versions (R-UI-110)', () => {
     expect(text(r.root.querySelector('.pkg-versions')!)).toContain('No version matches “zzz”.');
   });
 
+  it('R-UI-110 R-UI-255 with grades and malware states one column Security shows the grade over the malware scan\'s word and sorts by the grade', async () => {
+    const r = await open({}, (fake, v) => {
+      fake.versionList = fake.versionList.map((x) => ({ ...x, listMalware: malwareSummary() }));
+      v.packageReports.set('pkg_01JBQ6V7S3K9', {
+        packageId: 'pkg_01JBQ6V7S3K9',
+        versions: [{ version: '1.4.0', grade: sampleGrade('E', { critical: 13, high: 160 }, { fixable: 112 }) }],
+      });
+    });
+    expect(headers(r)).toEqual(['Version', 'Security', 'Published', 'Last download', 'Actions']);
+    const lines = (version: string) => [
+      ...rows(r).find((tr) => text(tr.querySelector('th a')!) === version)!.querySelectorAll('td')[0]!.querySelectorAll('.security-line'),
+    ];
+    expect(text(lines('1.4.0')[0]!.querySelector('.grade-text')!)).toBe('Grade E · 173 findings · 112 fixable');
+    expect(lines('1.4.0')[1]!.querySelector('quader-malware-mark')).not.toBeNull();
+    // A version without a grade: the dash on the grade's line, its malware scan's word under it.
+    expect(lines('1.3.0')[1]!.querySelector('quader-malware-mark')).not.toBeNull();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    [...r.root.querySelectorAll<HTMLButtonElement>('.pkg-versions thead button.th-sort')].find((b) => text(b).startsWith('Security'))!.click();
+    expect(navigate).toHaveBeenCalledWith([], { queryParams: { sort: 'vulnerabilities' }, queryParamsHandling: 'merge' });
+    await expectAccessible(r.root);
+  });
+
   it('R-UI-110 the columns sort in the browser and the sort is the address\'s; the default is left out of it', async () => {
     const r = await open();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -171,8 +196,10 @@ describe('The package page: its versions (R-UI-110)', () => {
     expect(navigate).toHaveBeenCalledWith([], { queryParams: { sort: 'published' }, queryParamsHandling: 'merge' });
     await set(r, { sort: '-fetched' });
     expect(versions(r)).toEqual(['1.4.0', '1.5.0-beta.1', '1.3.0']);
+    // The size has no column and no sort (H-2173): its old address is the default order.
     await set(r, { sort: 'size' });
     expect(versions(r)).toEqual(['1.5.0-beta.1', '1.4.0', '1.3.0']);
+    expect(r.root.querySelector('.pkg-versions th[aria-sort="ascending"], .pkg-versions th[aria-sort="descending"]')?.textContent).toContain('Version');
     sortButton('Version').click();
     // The second click on the sorted column turns it: the lowest version first.
     expect(navigate).toHaveBeenLastCalledWith([], { queryParams: { sort: 'version' }, queryParamsHandling: 'merge' });
@@ -280,10 +307,10 @@ describe('The package page: its versions (R-UI-110)', () => {
         throw new ApiError(502, null, null, null, { call: { method: 'GET', path: '/api/v1/packages/x/versions/5.4.7' } });
       };
     }, 'team/app');
-    expect(headers(failed)).toEqual(['Tag', 'Size', 'Published', 'Last download', 'Actions']);
+    expect(headers(failed)).toEqual(['Tag', 'Published', 'Last download', 'Actions']);
     expect(text(failed.root.querySelector('[data-testid="error-notice"]')!)).toContain('/versions/5.4.7');
     const read = await open({ format: 'oci' }, remoteOnly, 'team/app');
-    expect(headers(read)).toEqual(['Tag', 'Size', 'Fetched', 'Last download', 'Actions']);
+    expect(headers(read)).toEqual(['Tag', 'Fetched', 'Last download', 'Actions']);
   });
 
   it('R-UI-007 an unknown package shows the not-found error', async () => {
@@ -299,7 +326,7 @@ describe('The package page: its versions (R-UI-110)', () => {
     expect(r.fake.versionFilters.at(-1)).toEqual({ sort: '-version', group: 'content' });
     expect(text(r.root.querySelector('.pkg-meta .dot-separated')!)).toMatch(/^10 tags\s*Latest 5\.4\.7$/);
     // The image's digest as the repository's content lists it, and its date is Pushed (R-UI-222, Q-UI-1314).
-    expect(headers(r)).toEqual(['Tag', 'Size', 'Pushed', 'Last download', 'Actions']);
+    expect(headers(r)).toEqual(['Tag', 'Pushed', 'Last download', 'Actions']);
     expect(versions(r)).toEqual(['5.4.7', '5.4.6', '5.4.5']);
     const digest = rows(r)[0]!.querySelector('th .digest-line code')!;
     expect(text(digest)).toMatch(/^[0-9a-f]{12}$/);

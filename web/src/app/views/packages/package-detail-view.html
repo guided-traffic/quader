@@ -89,10 +89,13 @@
                 [signatures]="v.signatures"
               />
               <!-- The image's digest under its tags, as a file's hash stands under its path (R-UI-222, Q-UI-1318): the first twelve hex
-                   digits, the whole as its title; its copy button is the tag's page's, a button here put the table into blocks at 1,024 px. -->
-              @if (v.digest; as dg) {
-                <span class="secondary digest-line"><code translate="no" [attr.title]="dg">{{ shortDigest(dg) }}</code></span>
-              }
+                   digits, the whole as its title; its copy button is the tag's page's, a button here put the table into blocks at 1,024 px.
+                   The image's size beside it (H-2173): the size has no column of its own. -->
+              <span class="secondary digest-line">
+                @if (v.digest; as dg) {
+                  <code translate="no" [attr.title]="dg">{{ shortDigest(dg) }}</code>&ngsp;·&ngsp;
+                }<quader-version-size [bytes]="v.sizeBytes" [partial]="v.sizePartial" />
+              </span>
             } @else {
               <span class="version-cell">
                 <a [routerLink]="versionLink(v.version)" translate="no">{{ v.version }}</a>
@@ -112,11 +115,17 @@
                 <!-- The badge of the version's signatures (R-SIG-035); nothing for a state without one. -->
                 <quader-signature-badge [state]="v.signatures?.state" [stale]="v.signatures?.stale ?? false" />
               </span>
+              <!-- Its size under it, muted, as a file's size stands under its path (H-2173, Q-UI-1002): no column of its own. -->
+              <span class="secondary size-line"><quader-version-size [bytes]="v.sizeBytes" [partial]="v.sizePartial" /></span>
             }
           </th>
-          <td class="num size"><quader-version-size [bytes]="v.sizeBytes" [partial]="v.sizePartial" /></td>
-          @if (graded()) {
-            <td class="grade-cell">
+          @if (graded() && malwareShown()) {
+            <!-- One column of the version's security (H-2173): its grade, and its malware scan's word under it, each with its details. -->
+            <td>
+              <quader-security-cell [grade]="v.grade" [malware]="v.malware" kind="version" [image]="format() === 'oci'" [format]="format()" />
+            </td>
+          } @else if (graded()) {
+            <td>
               @if (v.grade; as g) {
                 <!-- No snippet of a search engine (R-UI-231). -->
                 <span data-nosnippet><quader-grade [grade]="g" [image]="format() === 'oci'" [format]="format()" /></span>
@@ -124,8 +133,7 @@
                 <span class="muted">–</span>
               }
             </td>
-          }
-          @if (malwareShown()) {
+          } @else if (malwareShown()) {
             <td>
               @if (v.malware; as m) {
                 <quader-malware-mark [malware]="m" kind="version" [image]="format() === 'oci'" />
