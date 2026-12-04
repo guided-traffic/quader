@@ -236,7 +236,7 @@ func TestR_BAS_093_TheContactReportsTheEdgeAndTheCatalogue(t *testing.T) {
 // TestR_BAS_103_TheCataloguePathGrammarRoundTrips: every form of a document's path is written and read back to the same value,
 // a value is percent-encoded once and only one spelling is read, and dot segments, encoded slashes, empty segments, other
 // spellings and unknown forms are refused. The forms of the project view (R-BAS-130) are among them: a project's and a repository's
-// index, an image's list by content and a package's set-up without a version.
+// index, an image's list by content and a package's set-up without a version; so is a generic file's report of its signatures.
 func TestR_BAS_103_TheCataloguePathGrammarRoundTrips(t *testing.T) {
 	for want, p := range map[string]iface.CataloguePath{
 		"index/0":                                                {Kind: iface.CatalogueIndex},
@@ -269,6 +269,7 @@ func TestR_BAS_103_TheCataloguePathGrammarRoundTrips(t *testing.T) {
 		"files/web/raw/folder/a%20b/c":                           {Kind: iface.CatalogueFolder, Project: "web", Repository: "raw", File: "a b/c"},
 		"files/web/raw/file/a/%C3%A4%25%3F.tgz":                  {Kind: iface.CatalogueFile, Project: "web", Repository: "raw", File: "a/ä%?.tgz"},
 		"files/web/raw/setup/curl/a/b.zip":                       {Kind: iface.CatalogueFileSetup, Project: "web", Repository: "raw", Client: "curl", File: "a/b.zip"},
+		"files/web/raw/signatures/a/b%20c.zip":                   {Kind: iface.CatalogueFileSignatures, Project: "web", Repository: "raw", File: "a/b c.zip"},
 	} {
 		if got := p.String(); got != want {
 			t.Errorf("%+v writes %q, want %q", p, got, want)
@@ -289,7 +290,7 @@ func TestR_BAS_103_TheCataloguePathGrammarRoundTrips(t *testing.T) {
 		"packages/p1/images/x", "packages/p1/versions/v1/images",
 		"state/x", "files/web/raw", "files/web/raw/file", "files/web/raw/setup/curl", "files/web/raw/folder/a/../b",
 		"files/web/raw/file/a%2Fb", "files/web/raw/file/a//b", "files/web/raw/other/a", "packages/p1/vulnerabilities/x",
-		"packages/p1/signatures",
+		"packages/p1/signatures", "files/web/raw/signatures", "files/web/raw/signatures/a/../b", "files/web/raw/signatures/a%2Fb",
 	} {
 		if p, err := iface.ParseCataloguePath(bad); err == nil {
 			t.Errorf("%q is read as %+v", bad, p)

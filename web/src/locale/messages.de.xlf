@@ -74564,7 +74564,7 @@
     </unit>
     <unit id="bastion.files.sentence">
       <notes>
-        <note category="location">src/bastion/pages/files-page.ts:81</note>
+        <note category="location">src/bastion/pages/files-page.ts:82</note>
       </notes>
       <segment>
         <source>The files published in this repository.</source>

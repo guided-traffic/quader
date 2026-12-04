@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { manyVersionsPackage } from './advisories';
-import { Api, expectStatus, lit, mainProject, nugetPackage, otherProject, patient, psql, repoId } from './seed';
+import { Api, expectStatus, lit, mainProject, nugetPackage, otherProject, patient, psql, publicDownloads, repoId } from './seed';
 import { anchorMaterial } from './signature-material';
 
 /**
@@ -502,6 +502,25 @@ const signatures: readonly Seeded[] = [
     source: 'sibling',
     location: siblings.jws.path,
     trust: { state: 'internal', anchors: ['example-code-signing'] },
+  },
+  // The public generic file the profile's Bastion shows (seed.ts publicDownloads): a pipeline's keyless signature, known by the
+  // company's Sigstore, whose report the Bastion's file page shows (bastion.md R-BAS-103, H-2328).
+  {
+    name: 'downloads-sigstore',
+    project: otherProject,
+    repo: publicDownloads.repo,
+    subjectPath: publicDownloads.file,
+    role: 'publisher',
+    scheme: 'sigstore-bundle',
+    mediaType: 'application/vnd.dev.sigstore.bundle.v0.3+json',
+    state: 'valid',
+    signer: gitlabJob('platform/agent', 'main', '5120334', 5),
+    keyIds: ['7a1e3c5b9d2f4e6a8c0b1d3f5e7a9c2b4d6f8e0a1c3b5d7f9e2a4c6b8d0f1e3a'],
+    timeProof: 'log',
+    hoursAgo: 5,
+    source: 'sibling',
+    location: `${publicDownloads.file}.sigstore.json`,
+    trust: { state: 'internal', anchors: ['company-sigstore'] },
   },
 ];
 

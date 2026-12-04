@@ -55,7 +55,7 @@ function versionPath(id: string, version: string): string {
 }
 
 /** The documents of a repository's files in the catalogue's grammar (R-BAS-103): `files/<project>/<key>/<kind>`. */
-function filesPath(repository: string, kind: 'folder' | 'file' | `setup/${string}`): string {
+function filesPath(repository: string, kind: 'folder' | 'file' | 'signatures' | `setup/${string}`): string {
   const { project, key } = splitRef(repository);
   return `files/${seg(project)}/${seg(key)}/${kind}`;
 }
@@ -272,9 +272,10 @@ export class BastionVulnerabilityReads extends VulnerabilityReads {
 }
 
 /**
- * The signature reads of the Bastion's application (R-UI-228): a version's report as the catalogue keeps it (W-35's B.9). A file's
- * report, the gate's releases and the receipt attestation's download are the main installation's; the views read none of them for a
- * reader who cannot act.
+ * The signature reads of the Bastion's application (R-UI-228): a version's report as the catalogue keeps it (W-35's B.9), and a signed
+ * generic file's (`files/<project>/<key>/signatures/<path…>`, bastion.md R-BAS-103), which the catalogue holds for no unsigned file. The
+ * gate's releases and the receipt attestation's download are the main installation's; the views read none of them for a reader who
+ * cannot act.
  */
 @Injectable()
 export class BastionSignatureReads extends SignatureReads {
@@ -285,8 +286,8 @@ export class BastionSignatureReads extends SignatureReads {
     return this.times.with(packageId, version, 'signatures', this.data.get<SignatureVersionReport>(`${versionPath(packageId, version)}/signatures`));
   }
 
-  override async file(): Promise<SignatureFileReport> {
-    throw notHeld();
+  override file(repository: string, path: string): Promise<SignatureFileReport> {
+    return this.data.get<SignatureFileReport>(`${filesPath(repository, 'signatures')}/${segments(path)}`);
   }
 
   override async releases(): Promise<readonly SignatureRelease[]> {

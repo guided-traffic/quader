@@ -6,6 +6,7 @@ import { Item } from '../app/api/file-reads';
 import { FileReads } from '../app/api/file-reads';
 import { ClientSetupReads } from '../app/api/package-reads';
 import { ApiError } from '../app/api/problem';
+import { fileReport, sigstoreEntry } from '../app/api/testing/fakes-signatures';
 import { bastionDataInterceptor } from './data/http';
 import { provideBastionReads } from './data/reads';
 import { FilesPage } from './pages/files-page';
@@ -136,6 +137,43 @@ describe("A generic repository's files at the Bastion (R-UI-229)", () => {
     expect(headings[0]).toContain('SHA-512');
     expect(headings[0]).not.toContain('Downloads');
     expect(headings[0]).not.toContain('quader_curl');
+  });
+
+  it("R-UI-229 a signed file's page offers Signatures, which reads the catalogue's report of the file once opened and shows its signer", async () => {
+    const http = setup();
+    const fixture = TestBed.createComponent(FilesPage);
+    fixture.componentRef.setInput('project', 'platform');
+    fixture.componentRef.setInput('key', 'downloads');
+    fixture.componentRef.setInput('filePath', 'tools/agent 1.9.tar.gz');
+    fixture.detectChanges();
+    http.expectOne('/ui/data/v1/files/platform/downloads/folder/tools').flush({ items: [{ path: 'agent 1.9.tar.gz', kind: 'file' }] });
+    await turn();
+    http.expectOne('/ui/data/v1/files/platform/downloads/file/tools/agent%201.9.tar.gz').flush({ ...agent, signatures: { state: 'verified_public', stale: false } });
+    await head(http, fixture);
+    const root = fixture.nativeElement as HTMLElement;
+    const sections = [...root.querySelectorAll('quader-disclosure')];
+    expect(sections.map((d) => d.querySelector('button > span:not(.chevron)')?.textContent?.trim())).toEqual(['Signatures', 'Details']);
+    // Closed, it reads nothing; opened, the report of the file in the catalogue's spelling.
+    const report = '/ui/data/v1/files/platform/downloads/signatures/tools/agent%201.9.tar.gz';
+    http.expectNone(report);
+    sections[0]?.querySelector('button')?.click();
+    fixture.detectChanges();
+    await turn();
+    // As the catalogue keeps it: no uploader, no time of a check (bastion.md R-BAS-106).
+    http.expectOne(report).flush(
+      fileReport({
+        repository: 'platform/downloads',
+        path: 'tools/agent 1.9.tar.gz',
+        state: 'verified_public',
+        signatures: [sigstoreEntry({ repository: 'platform/downloads', source: 'sibling', path: 'tools/agent 1.9.tar.gz', trust: null, state: 'valid' })],
+        origin: { kind: 'uploaded', at: '2026-11-21T08:42:00Z' },
+      }),
+    );
+    await settled(fixture);
+    const text = sections[0]?.textContent ?? '';
+    expect(text).toContain('https://gitlab.example.com/platform/portal//.gitlab-ci.yml@refs/heads/main');
+    expect(text).toContain('Uploaded');
+    expect(root.querySelector('quader-error-notice')).toBeNull();
   });
 
   it("R-UI-229 a folder is a folder by its parent's entry, without a read that answers 404: its entries, a row download on the Bastion, no upload and no delete", async () => {

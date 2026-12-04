@@ -211,7 +211,7 @@ export class FileView {
   readonly format = input('generic');
   /** The repository is disabled: the file has no address and no download (Q-UI-965). */
   readonly disabled = input(false);
-  /** The application reads a file's signature report: the section Signatures (the Bastion's catalogue holds none, Q-UI-1457). */
+  /** The application reads a file's signature report: the section Signatures (the Bastion's catalogue holds a signed file's alone). */
   readonly signatures = input(true);
   /** What Details holds, in a line under its heading: the checksums and whatever the page projects into it. */
   readonly detailsHint = input($localize`:@@files.details-hint-checksums:Every checksum of the file.`);

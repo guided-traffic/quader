@@ -85,4 +85,7 @@ package iface
 // Version 22 (R-BAS-075, H-1480): the status's [HandoverState] per connection, the replica's last read from the object store and
 // its last handover that did not end in one ([HandoverFailure]: the outcome, its time, the store's status and the reason), which the
 // Bastions screen shows.
-const InterfaceVersion = 22
+//
+// Version 23 (R-BAS-103, H-2328): the catalogue's kind [CatalogueFileSignatures], a signed generic file's report of its signatures
+// (files/<project>/<repo>/signatures/<path...>), which a Bastion's file page shows.
+const InterfaceVersion = 23

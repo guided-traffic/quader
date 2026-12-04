@@ -6738,6 +6738,7 @@ A document of the catalogue is named by a path of this grammar (`iface.Catalogue
 | `files/<project>/<repo>/folder[/<path...>]` | a folder's listing of a generic repository (the root without a path) |
 | `files/<project>/<repo>/file/<path...>` | a generic file's description |
 | `files/<project>/<repo>/setup/<client>/<path...>` | a generic file's set-up per client |
+| `files/<project>/<repo>/signatures/<path...>` | a signed generic file's report of its signatures: signer, anchor, time proof, origin (interface version 23) |
 | `signatures/objects/<sha256>` | a signature's original (64 lowercase hex) |
 | `signing/trusted-root.json`, `signing/chain.pem` | the anchors to verify signatures offline |
 
@@ -6768,7 +6769,7 @@ A document of the catalogue is named by a path of this grammar (`iface.Catalogue
   state's `engine` is ([H-2407](#h-2407--a-bastions-grade-in-a-list-says-nothing-of-when-and-against-which-database-it-was-checked)).
 
 *Built on 2026-11-26 (P5 with E7):* the grammar as pure functions. *Built on 2026-11-26 (P6):* the builder's documents and its duty
-above: every time member goes into the version's state by JSON pointer (R-BAS-106, Q-BAS-359; `TestR_BAS_103_NoDocumentCarriesATimeOfItsCheck`).
+above: every time member goes into the version's state by JSON pointer (R-BAS-106, Q-BAS-359; `TestR_BAS_103_NoDocumentCarriesATimeOfItsCheck`). *Built on 2026-12-04 (H-2328):* the form of a signed generic file's report, interface version 23.
 
 Acceptance criteria:
 
@@ -6829,7 +6830,9 @@ The priority is the one of R-BAS-101 to R-BAS-103.
   holds it ([Q-BAS-502](#q-bas-502--a-versions-set-up-is-built-in-every-public-repository-that-holds-it)), and its state; per image its
   list by content and its set-up without a version per holder and client (R-BAS-130); per public repository the set-up of every
   client; per generic repository (a format whose items are paths) every folder's
-  listing, every file's description and its set-up per client; the signature objects the signatures name; `signing/trusted-root.json` and
+  listing, every file's description and its set-up per client, and a signed file's report of its signatures (H-2328: a file whose
+  badge state is not `none`; an unsigned file's report, which says only where it came from, is not asked for); the signature objects
+  the signatures name; `signing/trusted-root.json` and
   `signing/chain.pem` where the installation has a signing identity; and the catalogue's `state` with today's malware signatures
   ([malware-scanning.md](malware-scanning.md) R-MAL-042). A set-up is rendered with
   `credentials=none` and `bastion=<name>`: the Bastion's addresses, no login line, no publish snippet; an OCI repository's Docker, Podman
@@ -6853,7 +6856,8 @@ Acceptance criteria:
 
 - Unit ([builder_test.go](../../internal/bastionmain/catalogue/builder_test.go), a fake management API, milliseconds, bytes):
   `TestR_BAS_104_TheBuilderRendersEveryDocumentOnTheBastionsBase` (every document of an npm package and a generic file, read on the
-  Bastion's base URL alone), `TestR_BAS_104_TheBaseURLIsAnEntryOfTheAdditionalBaseURLs`,
+  Bastion's base URL alone), `TestR_BAS_104_ASignedGenericFileGetsItsReportOfSignatures` (a signed file's report through the strip,
+  its original held; an unsigned file's neither asked nor kept), `TestR_BAS_104_TheBaseURLIsAnEntryOfTheAdditionalBaseURLs`,
   `TestR_BAS_104_NothingIsBuiltWhileTheDefaultEndpointRefusesAnonymousRequests` (a built catalogue emptied with its public set, a
   Bastion's cursor answered `reset`, the reason kept, a second run changing nothing, the endpoint opened again building it again);
   ([wire_bastion_catalogue_test.go](../../internal/app/wire_bastion_catalogue_test.go))
@@ -6904,7 +6908,8 @@ Priority: **P1** · Covers: quader-only
   is rendered again only when its fingerprint differs from the one it was rendered at. The fingerprint is read from the database in one
   statement per run, not rendered: the package's revision and versions, its findings (status, severity, what the page shows of them), its
   files' verdicts and releases, the Debian contents' state, its signatures with their trust, the Ansible documentation built for it, and its
-  image scans' outcome, never a time of a check; with the package's index entry and a salt of what changes every document at once (the
+  image scans' outcome, never a time of a check; a generic repository's: its files with their blobs, verdicts and releases and the
+  signatures of each with their trust (H-2328); with the package's index entry and a salt of what changes every document at once (the
   public set, `docs`, the base URL, the README renderer's policy, the builder's revision). Apart from it the same statement reads the
   unit's malware checks (each file's `scanned_at`, set and set's date). A change of them alone, a rescan, renders what carries them and
   keeps the rest of the unit: a package's versions, an image's list by content and every version's state, whose times of the version's
@@ -18629,3 +18634,6 @@ versions table's and a package list's grade open with the rule and the counts on
 ([malware-scanning.md](malware-scanning.md) Q-MAL-139). The analyser's version and the time the installation fetched today's database stay
 out everywhere (B.15 of W-36's plan). What would close it: the check's time and database of every version in a state of the package (a new
 kind of the catalogue's grammar), which a list then reads once.
+
+*Kept on 2026-12-04 by the development agent:* a list shows the grade, and the version's page shows when, by which unit and against which
+database. That split is the owner's "simple by default, details on demand" (R-UI-067), so the gap stays as it is.

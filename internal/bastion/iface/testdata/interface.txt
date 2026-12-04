@@ -1,4 +1,4 @@
-interface version 22
+interface version 23
 const APIPrefix = "/api/"
 const APIv1Prefix = "/api/v1/"
 const BearerScheme = "Bearer"
@@ -11,6 +11,7 @@ const CatalogueDocs CatalogueKind = "docs"
 const CatalogueDocumentMediaType = "application/gzip"
 const CatalogueFile CatalogueKind = "file"
 const CatalogueFileSetup CatalogueKind = "fileSetup"
+const CatalogueFileSignatures CatalogueKind = "fileSignatures"
 const CatalogueFolder CatalogueKind = "folder"
 const CatalogueIndex CatalogueKind = "index"
 const CataloguePackage CatalogueKind = "package"

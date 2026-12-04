@@ -220,11 +220,14 @@ const (
 	CatalogueVersionState CatalogueKind = "versionState" // packages/<id>/versions/<v>/state
 	// CatalogueState is the state of the catalogue as a whole, a [CatalogueStateDocument].
 	CatalogueState CatalogueKind = "state" // state
-	// The generic files of a raw repository (/files/): a folder's listing, a file's description and a file's set-up per client.
+	// The generic files of a raw repository (/files/): a folder's listing, a file's description, a file's set-up per client and a
+	// signed file's report of its signatures (the main installation's anonymous answer of
+	// GET /api/v1/projects/{p}/repositories/{r}/signatures?path=, only for a file whose badge state is not none).
 	// <path...> is the file's or folder's path in the repository, one segment per path segment.
-	CatalogueFolder    CatalogueKind = "folder"    // files/<project>/<repo>/folder[/<path...>]
-	CatalogueFile      CatalogueKind = "file"      // files/<project>/<repo>/file/<path...>
-	CatalogueFileSetup CatalogueKind = "fileSetup" // files/<project>/<repo>/setup/<client>/<path...>
+	CatalogueFolder         CatalogueKind = "folder"         // files/<project>/<repo>/folder[/<path...>]
+	CatalogueFile           CatalogueKind = "file"           // files/<project>/<repo>/file/<path...>
+	CatalogueFileSetup      CatalogueKind = "fileSetup"      // files/<project>/<repo>/setup/<client>/<path...>
+	CatalogueFileSignatures CatalogueKind = "fileSignatures" // files/<project>/<repo>/signatures/<path...>
 )
 
 // versionDoc is the version-scoped document of the last segment of its path after packages/<id>/versions/<v>/.
@@ -272,10 +275,10 @@ type CataloguePath struct {
 	EntryType string
 	EntryName string
 	// File is a documentation file's path (docFile), or a generic file's or folder's path in its repository (folder, file,
-	// fileSetup; empty for the root folder), its segments joined by "/".
+	// fileSetup, fileSignatures; empty for the root folder), its segments joined by "/".
 	File string
 	// Project, Repository, Client and, on demand, SetupPackage and SetupVersion are a set-up document's (setup), the first
-	// three a generic file's too (folder, file, fileSetup); SetupPackage
+	// three a generic file's too (folder, file, fileSetup, fileSignatures); SetupPackage
 	// is the package's catalogue ID, as Package is, since a name may hold a "/" (npm's scopes) that no segment holds. A set-up with
 	// SetupPackage and no SetupVersion is a package's without a version, the form a pull by digest starts from (R-BAS-130).
 	Project      string
@@ -334,6 +337,8 @@ func (p CataloguePath) String() string {
 		return "files/" + e(p.Project) + "/" + e(p.Repository) + "/file/" + escapePath(p.File)
 	case CatalogueFileSetup:
 		return "files/" + e(p.Project) + "/" + e(p.Repository) + "/setup/" + e(p.Client) + "/" + escapePath(p.File)
+	case CatalogueFileSignatures:
+		return "files/" + e(p.Project) + "/" + e(p.Repository) + "/signatures/" + escapePath(p.File)
 	case CatalogueDocEntry:
 		return version + "/docs/entries/" + e(p.EntryType) + "/" + e(p.EntryName)
 	case CatalogueDocFile:
@@ -462,6 +467,9 @@ func parseFilesPath(raw, segs []string, bad func() (CataloguePath, error)) (Cata
 		return p, nil
 	case raw[3] == "setup" && n >= 6:
 		p.Kind, p.Client, p.File = CatalogueFileSetup, segs[4], strings.Join(segs[5:], "/")
+		return p, nil
+	case raw[3] == "signatures" && n >= 5:
+		p.Kind, p.File = CatalogueFileSignatures, strings.Join(segs[4:], "/")
 		return p, nil
 	}
 	return bad()

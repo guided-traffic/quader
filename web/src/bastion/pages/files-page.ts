@@ -18,7 +18,8 @@ type At = { readonly path: string; readonly kind: 'folder' } | { readonly path: 
  * A public generic repository's folders and files at the Bastion (R-UI-229, Q-UI-1455), at the main installation's addresses: the
  * repository's own address is the root of its files, `…/files/<path…>` a folder or a file. The pages are the main installation's views
  * (views/files/, R-UI-223) without an act: the path with a file's **Download** through the Bastion's own package route and its
- * clients' commands, a folder's entries, a file's facts with its malware verdict and its signature as the catalogue keeps them, and its
+ * clients' commands, a folder's entries, a file's facts with its malware verdict and its signature as the catalogue keeps them, a signed
+ * file's section Signatures from the catalogue's report of it (bastion.md R-BAS-103; an unsigned file has none there), and its
  * checksums; no upload, no delete, no download statistics, no description by the management API (Q-UI-1457). A path its parent folder
  * does not list is read as a file, whose answer (not found) the notice shows whole. Its head is the repository page's (R-UI-273): the
  * key, the description or what the files are, the format and the class, **Set up client**; while the repositories are hidden its key
@@ -47,7 +48,7 @@ type At = { readonly path: string; readonly kind: 'folder' } | { readonly path: 
         }
         @case ('file') {
           @if (file(); as it) {
-            <quader-file-view [item]="it" format="generic" [signatures]="false" />
+            <quader-file-view [item]="it" format="generic" [signatures]="signed()" />
           }
         }
         @default {
@@ -109,5 +110,10 @@ export class FilesPage {
   protected readonly file = computed(() => {
     const at = this.current();
     return at?.kind === 'file' ? at.item : null;
+  });
+  /** The file names a signature: the catalogue holds its report, which the section Signatures reads once it is opened. */
+  protected readonly signed = computed(() => {
+    const state = this.file()?.signatures?.state;
+    return state !== undefined && state !== 'none';
   });
 }

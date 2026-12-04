@@ -367,7 +367,12 @@ func (q *Queries) BastionCatalogueRegistrations(ctx context.Context) ([]BastionC
 const bastionCatalogueRepositoryFacts = `-- name: BastionCatalogueRepositoryFacts :many
 SELECT (pr.key || '/' || r.key)::text AS repository,
        md5(COALESCE(string_agg(i.path || ' ' || encode(i.blob_sha256, 'hex') || ' ' || COALESCE(ms.state, '') || ' '
-                               || (mr.sha256 IS NOT NULL)::text, ',' ORDER BY i.path), '')) AS fingerprint,
+                               || (mr.sha256 IS NOT NULL)::text || ' '
+                               || COALESCE((SELECT string_agg(s.id::text || ' ' || s.state || ' ' || COALESCE(st.state, ''), ';'
+                                                              ORDER BY s.id, st.state)
+                                              FROM signatures s
+                                              LEFT JOIN signature_trust st ON st.signature_id = s.id
+                                             WHERE s.subject_sha256 = i.blob_sha256), ''), ',' ORDER BY i.path), '')) AS fingerprint,
        md5(COALESCE(string_agg(COALESCE(extract(epoch FROM ms.scanned_at)::text, '') || ' ' || COALESCE(ms.db_version, '') || ' '
                                || COALESCE(extract(epoch FROM ms.db_built_at)::text, ''), ',' ORDER BY i.path), '')) AS checks
   FROM repositories r
@@ -386,8 +391,9 @@ type BastionCatalogueRepositoryFactsRow struct {
 }
 
 // The fingerprint of every repository of a format whose items are paths (generic) by its qualified name: its live files with their
-// blobs, verdicts and releases; and apart from it their malware checks, which the folders' lists and the files' descriptions carry
-// (Q-MAL-133).
+// blobs, verdicts and releases, and the signatures of each with their trust, which a file's badge and its report of its signatures
+// show (H-2328), as the package's fingerprint holds them; and apart from it their malware checks, which the folders' lists and the
+// files' descriptions carry (Q-MAL-133).
 func (q *Queries) BastionCatalogueRepositoryFacts(ctx context.Context, formats []string) ([]BastionCatalogueRepositoryFactsRow, error) {
 	rows, err := q.db.Query(ctx, bastionCatalogueRepositoryFacts, formats)
 	if err != nil {

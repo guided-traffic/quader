@@ -1292,8 +1292,8 @@ func (r *run) setups(ctx context.Context, holder repo, f format, e entry, versio
 }
 
 // files renders a generic repository: every folder's listing, each row with its check's time and set (PrepareList), and with whole
-// every file's description and its set-up per client; without it (renderLists) the listings and the description of each file whose
-// check moved against its row in its folder's kept listing. A file whose path the grammar does not admit (a control character,
+// every file's description, a signed file's report of its signatures and its set-up per client; without it (renderLists) the
+// listings and the description of each file whose check moved against its row in its folder's kept listing. A file whose path the grammar does not admit (a control character,
 // invalid UTF-8) has no path and is left out (R-BAS-103).
 func (r *run) files(ctx context.Context, rp repo, whole bool) ([]rendered, error) {
 	at := "/api/v1/projects/" + esc(rp.project) + "/repositories/" + esc(rp.key)
@@ -1451,7 +1451,21 @@ func (r *run) fileDescription(ctx context.Context, rp repo, at, path string) (*r
 	return r.docKeeping(ctx, p, withQuery(at+"/items", "path", path), nil, &none, fileCheckRE.MatchString)
 }
 
-// file renders one generic file's description and its set-up per client.
+// signed reports whether a badge state names a signature: every state but none (and the empty one of an answer without it), the
+// verified ones, a signer no anchor knows, an invalid one, one not checked yet and one Quader does not read alike (R-SIG-009).
+func signed(state string) bool { return state != "" && state != "none" }
+
+// fileSignatures renders a signed generic file's report of its signatures (H-2328): the main installation's anonymous answer of the
+// file's signatures, its signers, the anchors that know them, what proves their time and where the file came from, through the strip
+// (R-BAS-106), which takes out who uploaded it, an internal anchor's title and the time of every check. nil for a file the main
+// installation answers none for.
+func (r *run) fileSignatures(ctx context.Context, rp repo, at, path string) (*rendered, error) {
+	var none []string
+	p := iface.CataloguePath{Kind: iface.CatalogueFileSignatures, Project: rp.project, Repository: rp.key, File: path}
+	return r.doc(ctx, p, withQuery(at+"/signatures", "path", path), nil, &none)
+}
+
+// file renders one generic file's description, its report of its signatures while it is signed, and its set-up per client.
 func (r *run) file(ctx context.Context, rp repo, f format, at, path string) ([]rendered, error) {
 	d, err := r.fileDescription(ctx, rp, at, path)
 	if err != nil || d == nil {
@@ -1462,8 +1476,20 @@ func (r *run) file(ctx context.Context, rp repo, f format, at, path string) ([]r
 		Digests struct {
 			SHA256 string `json:"sha256"`
 		} `json:"digests"`
+		Signatures *struct {
+			State string `json:"state"`
+		} `json:"signatures"`
 	}
 	_ = json.Unmarshal(d.body, &item)
+	if item.Signatures != nil && signed(item.Signatures.State) {
+		s, err := r.fileSignatures(ctx, rp, at, path)
+		if err != nil {
+			return nil, err
+		}
+		if s != nil {
+			out = append(out, *s)
+		}
+	}
 	var none []string
 	for _, c := range f.Clients {
 		sp := iface.CataloguePath{Kind: iface.CatalogueFileSetup, Project: rp.project, Repository: rp.key, Client: c.ID, File: path}

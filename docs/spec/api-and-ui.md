@@ -11746,8 +11746,10 @@ Priority: **P1** · Covers: quader-only
   ([Q-UI-1455](#q-ui-1455--a-generic-repositorys-files-have-the-main-installations-addresses-at-the-bastion)). The page is the views of
   R-UI-223 without an act: the path with a file's Download through the Bastion's package route (the `contentUrl` the catalogue writes, as a
   version's file's) and the panel of its address and its clients' commands; a folder's entries with each file's Download; a file's facts
-  with the malware verdict and the signature as the catalogue keeps them, and its checksums. No upload, no new folder, no delete, no
-  download statistics, no description by the management API, and no section Signatures: the catalogue holds no file's report
+  with the malware verdict and the signature as the catalogue keeps them, and its checksums. A signed file's section **Signatures** is
+  the main installation's, read-only, from the catalogue's report of the file (`files/<project>/<key>/signatures/<path…>`,
+  [bastion.md](bastion.md) R-BAS-103): an unsigned file has no report there and no section. No upload, no new folder, no delete, no
+  download statistics, no description by the management API
   ([Q-UI-1457](#q-ui-1457--a-folders-and-a-files-acts-and-the-management-apis-reads-are-the-pages-projected-content)). Its head is a
   repository page's (R-UI-273): the key, the description or "The files published in this repository.", the format and class badges and
   **Set up client**. A project's
@@ -11775,8 +11777,9 @@ Acceptance criteria:
 - Unit ([files.spec.ts](../../web/src/bastion/files.spec.ts), under a second): `R-UI-229 the file reads ask the repository's documents in
   the catalogue spelling, a folder in pages of the view's size` (a file, a folder cut into pages, a nested folder, a file's set-up, a
   folder's upload refused without a request), `R-UI-229 a file's page shows its path with Download through the
-  Bastion, …`, `R-UI-229 a folder is a folder when the path names no file …` and `R-UI-229 a project's packages lead to its repositories
-  with files, …`.
+  Bastion, …` (an unsigned file: no Signatures), `R-UI-229 a signed file's page offers Signatures, …` (closed it reads nothing, opened
+  the catalogue's report, the signer shown), `R-UI-229 a folder is a folder when the path names no file …` and `R-UI-229 a project's
+  packages lead to its repositories with files, …`.
 - Rendered (rule 11): see R-UI-230; the main installation's folder and file screens before and after the split (`files-*`, 34 screens and
   kinds, both schemes, three widths) compared picture by picture.
 - Unit ([visitor.spec.ts](../../web/src/bastion/visitor.spec.ts), under a second; W35-P9e): the package's grade per version from its
@@ -32732,12 +32735,13 @@ owner objects.
 
 Context: R-UI-223, Q-UI-1402. A folder's toolbar ends with Upload files (with the chevron of the upload's commands), New folder and the
 menu of Delete folder; a file's path row ends with Download and Delete; a file's Details holds its checksums, its download statistics and
-the file as the management API describes it with its curl requests. The Bastion's catalogue holds no download figure (Q-BAS-358) and no
-file's signature report, and a visitor has no API.
+the file as the management API describes it with its curl requests. The Bastion's catalogue holds no download figure (Q-BAS-358), and a
+visitor has no API. *Revised on 2026-12-04 (H-2328):* the catalogue holds a signed file's report, and the Bastion turns Signatures on for a
+signed file.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The views project `[folderActs]` at the toolbar's end, `[fileActs]` after a file's Download and `[fileDetails]` after the checksums; the section Signatures is an input of the file's view (chosen) | The main installation's page fills the three; the Bastion's fills none and turns Signatures off | The markup and its order are the screens' as before; the main installation's renders are the same picture by picture | Three slots of content beside the places of `acts.ts` |
+| (a) The views project `[folderActs]` at the toolbar's end, `[fileActs]` after a file's Download and `[fileDetails]` after the checksums; the section Signatures is an input of the file's view (chosen) | The main installation's page fills the three; the Bastion's fills none and turns Signatures on for a signed file alone | The markup and its order are the screens' as before; the main installation's renders are the same picture by picture | Three slots of content beside the places of `acts.ts` |
 | (b) Places of `acts.ts` (an injection token and a component per act) | As the gate's release | One mechanism for every act | Five small components for buttons and a menu that only one page draws; a dialog's result (a reload) crosses the component outlet |
 
 **Choice:** (a). **Applied in the spec:** R-UI-223, R-UI-229.

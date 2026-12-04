@@ -49,8 +49,9 @@ type fakeAPI struct {
 	oci bool
 	// second gives the generic repository a second file, in a folder, checked once at a time no rescan moves.
 	second bool
-	// described counts the reads of a generic file's description by its path.
+	// described counts the reads of a generic file's description by its path, reported those of its report of its signatures.
 	described map[string]int
+	reported  map[string]int
 	// unlisted makes the generic repository unlisted: the anonymous caller lists nothing of it (R-GENERIC-018).
 	unlisted bool
 	// disabled marks the npm repository disabled, as the management API still lists it (R-REPO-004).
@@ -60,7 +61,7 @@ type fakeAPI struct {
 func newFake() *fakeAPI {
 	return &fakeAPI{
 		now: "2026-11-26T10:00:00Z", bases: map[string]bool{}, bastions: map[string]bool{}, reads: map[string]int{}, latest: "1.0.0", daily: 28201,
-		described: map[string]int{},
+		described: map[string]int{}, reported: map[string]int{},
 	}
 }
 
@@ -177,10 +178,28 @@ func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 		p := u.Query().Get("path")
 		f.described[p]++
 		if p == "lib/old.bin" {
-			return `{"path":"lib/old.bin","digests":{"sha256":"bb"},"malware":{` + old + `}}`, true
+			return `{"path":"lib/old.bin","digests":{"sha256":"bb"},"malware":{` + old + `},"signatures":{"state":"none","stale":false}}`, true
 		}
 		return `{"path":"tool.bin","digests":{"sha256":"aa"},"upstreamUrl":"https://files.internal.corp/tool.bin","releasedBy":"user:carol",
-			"malware":{` + check + `}}`, true
+			"malware":{` + check + `},"signatures":{"state":"verified_internal","stale":false}}`, true
+	case "/api/v1/projects/acme/repositories/files/signatures":
+		// The main installation answers a report for every file it holds, an unsigned one's too (R-SIG-034).
+		p := u.Query().Get("path")
+		f.reported[p]++
+		if p == "lib/old.bin" {
+			return `{"repository":"acme/files","path":"lib/old.bin","sha256":"bb","state":"none","stale":false,"signatures":[],
+				"attestations":[],"receiptPending":false,"covering":[],"origin":{"kind":"uploaded","principalKind":"user","principalName":"carol",
+				"at":"2026-11-20T08:00:00Z"}}`, true
+		}
+		return `{"repository":"acme/files","path":"tool.bin","sha256":"aa","state":"verified_internal","stale":false,
+			"signatures":[{"id":11,"role":"publisher","scheme":"sigstore-bundle","state":"valid","checkedAt":"` + f.now + `",
+				"identity":"release@acme.example","timeProof":"log","provenAt":"2026-11-01T00:00:00Z",
+				"original":"` + base + `/api/v1/signatures/objects/` + sigObject + `",
+				"trust":{"state":"internal","computedAt":"` + f.now + `","anchors":[{"id":3,"title":"Company release CA","scope":"installation"},
+					{"id":1,"title":"Public Sigstore","scope":"shipped"}]}}],
+			"attestations":[],"receiptPending":false,"covering":[],
+			"origin":{"kind":"fetched","upstreamUrl":"https://files.internal.corp/tool.bin","principalKind":"user","principalName":"carol",
+				"ci":{"project_path":"acme/web"},"at":"2026-11-01T00:00:00Z"}}`, true
 	}
 	return "", false
 }
@@ -533,6 +552,44 @@ func TestR_BAS_105_ARescanWritesWhatCarriesTheMovedChecks(t *testing.T) {
 	api.set(func(f *fakeAPI) { f.daily = 28202 })
 	if rep := run(t, b, reg(true, true)); rep.Rendered != 0 || rep.Listed != 0 || rep.Documents != 1 {
 		t.Fatalf("a new set: %+v (want the catalogue's state alone written)", rep)
+	}
+}
+
+// TestR_BAS_104_ASignedGenericFileGetsItsReportOfSignatures: a generic file whose badge names a signature gets the main installation's
+// report of its signatures as a document of its own (H-2328): the signer, the anchor that knows it, what proves its time and where the
+// file came from, through the strip (no uploader, no internal anchor's title, no upstream that is no public registry, no time of a
+// check) and with its original on the Bastion, which the catalogue then holds. A file without a signature gets none, and its report is
+// not even asked for.
+func TestR_BAS_104_ASignedGenericFileGetsItsReportOfSignatures(t *testing.T) {
+	store, api := cataloguetest.New(), newFake()
+	api.set(func(f *fakeAPI) { f.second = true })
+	if rep := run(t, builder(store, api), reg(true, true)); rep.Failed != 0 {
+		t.Fatalf("report %+v", rep)
+	}
+	docs := store.Raw(regID)
+	sig := string(docs["files/acme/files/signatures/tool.bin"])
+	for _, want := range []string{
+		`"state":"verified_internal"`, `"identity":"release@acme.example"`, `"timeProof":"log"`, `"provenAt":"2026-11-01T00:00:00Z"`,
+		`"title":"Public Sigstore"`, `"scope":"installation"`, `"kind":"fetched"`, `"at":"2026-11-01T00:00:00Z"`,
+		`"original":"` + bastionURL + `/ui/data/v1/signatures/objects/` + sigObject + `"`,
+	} {
+		if !strings.Contains(sig, want) {
+			t.Errorf("the signed file's report lacks %s: %s", want, sig)
+		}
+	}
+	for _, bad := range []string{"carol", "principalKind", "Company release CA", "internal.corp", "acme/web", "checkedAt", "computedAt"} {
+		if strings.Contains(sig, bad) {
+			t.Errorf("the signed file's report holds %q: %s", bad, sig)
+		}
+	}
+	if _, ok := docs["signatures/objects/"+sigObject]; !ok {
+		t.Error("the catalogue does not hold the original the file's report names")
+	}
+	if _, ok := docs["files/acme/files/signatures/lib/old.bin"]; ok {
+		t.Error("the unsigned file has a report of signatures")
+	}
+	if api.reported["lib/old.bin"] != 0 || api.reported["tool.bin"] != 1 {
+		t.Errorf("the reports read: %v (want tool.bin's once and old.bin's never)", api.reported)
 	}
 }
 
