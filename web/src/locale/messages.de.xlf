@@ -2113,7 +2113,7 @@
       </notes>
       <segment>
         <source>Quader&apos;s malware scan found malware in this file, so it cannot be downloaded. An instance auditor can release it under Security audit › Malware.</source>
-        <target>Die Malware-Prüfung von Quader hat in dieser Datei Malware gefunden, daher kann sie nicht heruntergeladen werden. Ein Instanz-Auditor kann sie unter Sicherheitsaudit › Malware zum Download zulassen.</target>
+        <target>Die Malware-Prüfung von Quader hat in dieser Datei Malware gefunden, daher kann sie nicht heruntergeladen werden. Ein Instanz-Auditor kann sie unter Sicherheitsaudit › Malware zum Download freigeben.</target>
       </segment>
     </unit>
     <unit id="problem.malware_not_checked">
@@ -2122,7 +2122,7 @@
       </notes>
       <segment>
         <source>The malware scan could not check this file, and only checked artifacts can be downloaded here. An instance auditor can release it under Security audit › Malware.</source>
-        <target>Die Malware-Prüfung konnte diese Datei nicht prüfen, und hier können nur geprüfte Artefakte heruntergeladen werden. Ein Instanz-Auditor kann sie unter Sicherheitsaudit › Malware zum Download zulassen.</target>
+        <target>Die Malware-Prüfung konnte diese Datei nicht prüfen, und hier können nur geprüfte Artefakte heruntergeladen werden. Ein Instanz-Auditor kann sie unter Sicherheitsaudit › Malware zum Download freigeben.</target>
       </segment>
     </unit>
     <unit id="problem.malware_check_pending">
@@ -2149,7 +2149,7 @@
       </notes>
       <segment>
         <source>There is nothing to release: the file is not checked yet, or no malware was found in it.</source>
-        <target>Es gibt nichts zum Download zuzulassen: Die Datei ist noch nicht geprüft, oder in ihr wurde keine Malware gefunden.</target>
+        <target>Es gibt nichts zum Download freizugeben: Die Datei ist noch nicht geprüft, oder in ihr wurde keine Malware gefunden.</target>
       </segment>
     </unit>
     <unit id="problem.already_released">
@@ -2158,7 +2158,7 @@
       </notes>
       <segment>
         <source>These bytes are released already. Load the list again to see the release.</source>
-        <target>Diese Bytes sind bereits zum Download zugelassen. Laden Sie die Liste neu, um die Zulassung zu sehen.</target>
+        <target>Diese Bytes sind bereits zum Download freigegeben. Laden Sie die Liste neu, um die Freigabe zu sehen.</target>
       </segment>
     </unit>
     <unit id="problem.malware_not_enabled">
@@ -4610,7 +4610,7 @@
       </notes>
       <segment>
         <source>File released despite the malware scan</source>
-        <target>Datei trotz der Malware-Prüfung zum Download zugelassen</target>
+        <target>Datei trotz der Malware-Prüfung zum Download freigegeben</target>
       </segment>
     </unit>
     <unit id="audit.action.malware.release.withdrawn">
@@ -4619,7 +4619,7 @@
       </notes>
       <segment>
         <source>File&apos;s release despite the malware scan withdrawn</source>
-        <target>Zulassung einer Datei trotz der Malware-Prüfung zurückgezogen</target>
+        <target>Freigabe einer Datei trotz der Malware-Prüfung zurückgezogen</target>
       </segment>
     </unit>
     <unit id="audit.action.malware.settings.changed">
@@ -5258,7 +5258,7 @@
       </notes>
       <segment>
         <source>Artifact released for a repository&apos;s signature check</source>
-        <target>Artefakt für die Signaturprüfung eines Repositorys zugelassen</target>
+        <target>Artefakt für die Signaturprüfung eines Repositorys freigegeben</target>
       </segment>
     </unit>
     <unit id="audit.action.signature.release.withdrawn">
@@ -5267,7 +5267,7 @@
       </notes>
       <segment>
         <source>Release for a repository&apos;s signature check withdrawn</source>
-        <target>Zulassung für die Signaturprüfung eines Repositorys zurückgezogen</target>
+        <target>Freigabe für die Signaturprüfung eines Repositorys zurückgezogen</target>
       </segment>
     </unit>
     <unit id="audit.action.signature.settings.changed">
@@ -45686,7 +45686,7 @@
       </notes>
       <segment>
         <source>Quader has not counted yet how many artifacts have no verdict or could not be checked. They will wait or be refused until they are scanned or released.</source>
-        <target>Quader hat noch nicht gezählt, wie viele Artefakte kein Prüfergebnis haben oder nicht geprüft werden konnten. Sie warten oder werden abgelehnt, bis sie geprüft oder zugelassen sind.</target>
+        <target>Quader hat noch nicht gezählt, wie viele Artefakte kein Prüfergebnis haben oder nicht geprüft werden konnten. Sie warten oder werden abgelehnt, bis sie geprüft oder freigegeben sind.</target>
       </segment>
     </unit>
     <unit id="malware.settings.backlog-unchecked-one">
@@ -45731,7 +45731,7 @@
       </notes>
       <segment>
         <source><ph id="0" equiv="unchecked" disp="first"/> and <ph id="1" equiv="notCheckable" disp="second"/>. They will wait or be refused until they are scanned or released.</source>
-        <target><ph id="0" equiv="unchecked" disp="first"/> und <ph id="1" equiv="notCheckable" disp="second"/>. Sie warten oder werden abgelehnt, bis sie geprüft oder zugelassen sind.</target>
+        <target><ph id="0" equiv="unchecked" disp="first"/> und <ph id="1" equiv="notCheckable" disp="second"/>. Sie warten oder werden abgelehnt, bis sie geprüft oder freigegeben sind.</target>
       </segment>
     </unit>
     <unit id="malware.settings.confirm-title">
@@ -61266,7 +61266,7 @@
       </notes>
       <segment>
         <source>(released)</source>
-        <target>(zugelassen)</target>
+        <target>(freigegeben)</target>
       </segment>
     </unit>
     <unit id="malware.details.daily">
@@ -61340,7 +61340,7 @@
       </notes>
       <segment>
         <source>You can read the finds. Releasing one needs the permission to triage vulnerabilities.</source>
-        <target>Sie können die Malware-Befunde lesen. Einen zum Download zuzulassen erfordert die Berechtigung, Schwachstellen zu triagieren.</target>
+        <target>Sie können die Malware-Befunde lesen. Einen zum Download freizugeben erfordert die Berechtigung, Schwachstellen zu triagieren.</target>
       </segment>
     </unit>
     <unit id="malware.list.title">
@@ -61370,7 +61370,7 @@
       </notes>
       <segment>
         <source>Release</source>
-        <target>Zulassung</target>
+        <target>Freigabe</target>
       </segment>
     </unit>
     <unit id="malware.filter.any">
@@ -61389,7 +61389,7 @@
       </notes>
       <segment>
         <source>Released</source>
-        <target>Zugelassen</target>
+        <target>Freigegeben</target>
       </segment>
     </unit>
     <unit id="malware.filter.not-released">
@@ -61399,7 +61399,7 @@
       </notes>
       <segment>
         <source>Not released</source>
-        <target>Nicht zugelassen</target>
+        <target>Nicht freigegeben</target>
       </segment>
     </unit>
     <unit id="malware.filter.repository">
@@ -61476,7 +61476,7 @@
       </notes>
       <segment>
         <source>Released</source>
-        <target>Zugelassen</target>
+        <target>Freigegeben</target>
       </segment>
     </unit>
     <unit id="malware.released-by">
@@ -61509,7 +61509,7 @@
       </notes>
       <segment>
         <source>Reason of the release:</source>
-        <target>Grund der Zulassung:</target>
+        <target>Grund der Freigabe:</target>
       </segment>
     </unit>
     <unit id="malware.items.caption">
@@ -61629,7 +61629,7 @@
       </notes>
       <segment>
         <source>Withdraw release</source>
-        <target>Zulassung zurückziehen</target>
+        <target>Freigabe zurückziehen</target>
       </segment>
     </unit>
     <unit id="malware.release">
@@ -61638,7 +61638,7 @@
       </notes>
       <segment>
         <source>Release</source>
-        <target>Zum Download zulassen</target>
+        <target>Zum Download freigeben</target>
       </segment>
     </unit>
     <unit id="malware.released">
@@ -61647,7 +61647,7 @@
       </notes>
       <segment>
         <source><ph id="0" equiv="file" disp="findName(f)"/> is released in every repository that holds it.</source>
-        <target><ph id="0" equiv="file" disp="findName(f)"/> ist in jedem Repository, das es enthält, zum Download zugelassen.</target>
+        <target><ph id="0" equiv="file" disp="findName(f)"/> ist in jedem Repository, das es enthält, zum Download freigegeben.</target>
       </segment>
     </unit>
     <unit id="malware.withdraw.title">
@@ -61656,7 +61656,7 @@
       </notes>
       <segment>
         <source>Withdraw the release of <ph id="0" equiv="file" disp="findName(f)"/>?</source>
-        <target>Die Zulassung von <ph id="0" equiv="file" disp="findName(f)"/> zurückziehen?</target>
+        <target>Die Freigabe von <ph id="0" equiv="file" disp="findName(f)"/> zurückziehen?</target>
       </segment>
     </unit>
     <unit id="malware.withdraw.text">
@@ -61674,7 +61674,7 @@
       </notes>
       <segment>
         <source>The release of <ph id="0" equiv="file" disp="findName(f)"/> is withdrawn.</source>
-        <target>Die Zulassung von <ph id="0" equiv="file" disp="findName(f)"/> ist zurückgezogen.</target>
+        <target>Die Freigabe von <ph id="0" equiv="file" disp="findName(f)"/> ist zurückgezogen.</target>
       </segment>
     </unit>
     <unit id="malware.release.false-alarm-link">
@@ -61692,7 +61692,7 @@
       </notes>
       <segment>
         <source>Nothing has checked these bytes. A release serves them whatever they hold.</source>
-        <target>Nichts hat diese Bytes geprüft. Eine Zulassung liefert sie aus, was immer sie enthalten.</target>
+        <target>Nichts hat diese Bytes geprüft. Eine Freigabe liefert sie aus, was immer sie enthalten.</target>
       </segment>
     </unit>
     <unit id="malware.release.serves">
@@ -61701,7 +61701,7 @@
       </notes>
       <segment>
         <source>Releasing serves these bytes from every repository that holds them.</source>
-        <target>Eine Zulassung liefert diese Bytes aus jedem Repository aus, das sie enthält.</target>
+        <target>Eine Freigabe liefert diese Bytes aus jedem Repository aus, das sie enthält.</target>
       </segment>
     </unit>
     <unit id="malware.release.more-repositories">
@@ -61737,7 +61737,7 @@
       </notes>
       <segment>
         <source>Release</source>
-        <target>Zum Download zulassen</target>
+        <target>Zum Download freigeben</target>
       </segment>
     </unit>
     <unit id="malware.release.reason-hint">
@@ -61746,7 +61746,7 @@
       </notes>
       <segment>
         <source>Why these bytes may be downloaded, for example a signature that ClamAV withdrew. At most 1,000 characters; kept with the release.</source>
-        <target>Warum diese Bytes heruntergeladen werden dürfen, zum Beispiel eine Signatur, die ClamAV zurückgezogen hat. Höchstens 1.000 Zeichen; wird mit der Zulassung gespeichert.</target>
+        <target>Warum diese Bytes heruntergeladen werden dürfen, zum Beispiel eine Signatur, die ClamAV zurückgezogen hat. Höchstens 1.000 Zeichen; wird mit der Freigabe gespeichert.</target>
       </segment>
     </unit>
     <unit id="malware.release.title">
@@ -61755,7 +61755,7 @@
       </notes>
       <segment>
         <source>Release <ph id="0" equiv="file" disp="findName(this.find)"/>?</source>
-        <target><ph id="0" equiv="file" disp="findName(this.find)"/> zum Download zulassen?</target>
+        <target><ph id="0" equiv="file" disp="findName(this.find)"/> zum Download freigeben?</target>
       </segment>
     </unit>
     <unit id="malware.release.reason-required">
@@ -61764,7 +61764,7 @@
       </notes>
       <segment>
         <source>A release needs a reason.</source>
-        <target>Eine Zulassung braucht einen Grund.</target>
+        <target>Eine Freigabe braucht einen Grund.</target>
       </segment>
     </unit>
     <unit id="malware.release.reason-long">
@@ -66285,7 +66285,7 @@
       </notes>
       <segment>
         <source>Released</source>
-        <target>Zugelassen</target>
+        <target>Freigegeben</target>
       </segment>
     </unit>
     <unit id="malware.mark.malware">
@@ -66465,7 +66465,7 @@
       </notes>
       <segment>
         <source>Released by <ph id="0" equiv="INTERPOLATION" disp="{{ releasedBy() }}"/></source>
-        <target>Zugelassen von <ph id="0" equiv="INTERPOLATION" disp="{{ releasedBy() }}"/></target>
+        <target>Freigegeben von <ph id="0" equiv="INTERPOLATION" disp="{{ releasedBy() }}"/></target>
       </segment>
     </unit>
     <unit id="malware.details.released-found">

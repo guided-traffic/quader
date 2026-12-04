@@ -26463,8 +26463,10 @@ the word as the first line, in the status's colour, with the detail under it, as
 (`quader-finding-status`): a badge followed by a signature that wraps put the cell's first text line under the row's line (R-UI-172), and
 the render's check found it. The dashboard's list tells the two kinds of "could not be checked" apart, because its filter does: **Not
 checkable** (`unscannable`) and **Scan failed** (`failed`). A version's **Files** tab has the column **Malware scan** while the answer
-carries the member, so a version of an installation without the scanning has none. In German a release is "zum Download zulassen",
-its noun "Zulassung", withdrawing it "zurückziehen", a find "Malware-Befund", as the glossary has them ("freigeben" renders exposure). *Amended on 2026-11-27 (W-36 P4):* the lists and the Files tab show one word per state, **Checked**, **Malware**, **Not checkable**,
+carries the member, so a version of an installation without the scanning has none. In German a release is "zum Download freigeben",
+its noun "Freigabe", withdrawing it "zurückziehen", a find "Malware-Befund", as the glossary has them (*amended on 2026-12-05*: it was
+"zum Download zulassen" and "Zulassung" while the glossary kept "freigeben" for exposure; the signature gate's screens said "freigeben",
+the owner approved D12 with it, and the development agent made it every gate's word). *Amended on 2026-11-27 (W-36 P4):* the lists and the Files tab show one word per state, **Checked**, **Malware**, **Not checkable**,
 **Unchecked**, **Released**, with the glyphs of [Q-UI-1511](#q-ui-1511--the-tone-and-the-glyph-of-checked-say-how-current-the-check-is) and
 the details on demand ([Q-UI-1510](#q-ui-1510--one-word-per-state-checked-malware-not-checkable-unchecked-released)); **Checking** is gone. **Applied in the spec:** [malware-scanning.md](malware-scanning.md) R-MAL-024, R-MAL-025. Code:
 [malware-status.ts](../../web/src/app/shared/malware/malware-status.ts), [malware-words.ts](../../web/src/app/shared/malware/malware-words.ts).
@@ -33525,7 +33527,7 @@ Context: the owner, 2026-11-26: "vielleicht besser mit kurzem Text damit der Zus
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) One word per state: **Checked**, **Malware**, **Not checkable**, **Unchecked**, **Released** (German **Geprüft**, **Malware**, **Nicht prüfbar**, **Ungeprüft**, **Zugelassen**); how current a check is goes into the tone, the glyph, the accessible name and the details (chosen) | | The owner's "mit einem Wort"; fits a narrow column of every list; pairs with the switch's "Only checked artifacts …" | The age needs another carrier than the word (Q-UI-1511) |
+| (a) One word per state: **Checked**, **Malware**, **Not checkable**, **Unchecked**, **Released** (German **Geprüft**, **Malware**, **Nicht prüfbar**, **Ungeprüft**, **Freigegeben**, until 2026-12-05 **Zugelassen**); how current a check is goes into the tone, the glyph, the accessible name and the details (chosen) | | The owner's "mit einem Wort"; fits a narrow column of every list; pairs with the switch's "Only checked artifacts …" | The age needs another carrier than the word (Q-UI-1511) |
 | (b) The sentences of the file's fact (**No malware found**, **Could not be checked**, **Queued**) in every list | | Known words | Three or four words in a list's cell; a waiting file's three words of why |
 | (c) An icon alone | | Smallest | An icon alone says nothing to a screen reader, and the owner doubts it |
 

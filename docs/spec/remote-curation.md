@@ -1470,8 +1470,8 @@ style guide's; every screen is rendered in both schemes, wide and narrow, with r
   mirror, `remote.mirror.include` joins the section Mirror as **Mirror only these packages**. As built (R5b): the section stands after **Mirror** on
   every remote but a system repository, saves `remote.delivery` alone with the page's `ETag`, and links the tab **Upstream** for the
   rules ([Q-CUR-154](#q-cur-154--the-section-delivery-saves-remotedelivery-alone-and-leads-to-the-rules-on-the-tab-upstream)).
-- **German texts** follow the glossary (`web/src/locale/GLOSSARY.md`), without "du": allow `zulassen` is taken (a gate's release) and
-  `freigeben` renders exposure, so allow is **erlauben** (Erlaubt), block **sperren** (Gesperrt, named with "durch eine Regel" where a
+- **German texts** follow the glossary (`web/src/locale/GLOSSARY.md`), without "du": `freigeben` renders exposure and, since
+  2026-12-05, a gate's release, and `zulassen` admit, so allow is **erlauben** (Erlaubt), block **sperren** (Gesperrt, named with "durch eine Regel" where a
   vulnerability block could be meant), request **beantragen** (Antrag, the owner's word), decline **ablehnen**, discard **verwerfen**,
   download ahead **In den Cache laden**, the modes **Alles außer Gesperrtem** and **Nur Erlaubtes**; the glossary gains these rows.
 

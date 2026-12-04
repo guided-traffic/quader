@@ -69,7 +69,7 @@ unless the line is too short, and then breaks at the joint with a hyphen; withou
 | include / exclude pattern | Einschluss- / Ausschlussmuster |
 | load more | Mehr laden |
 | package, package name, owner (of a package) | Paket, Paketname, Eigentümer |
-| release (a package name) | zurückgeben (not "freigeben", which renders exposure) |
+| release (a package name) | zurückgeben (not "freigeben", which renders exposure and a gate's release) |
 | cache, upstream (of a remote repository) | Cache, Upstream |
 | package type | Pakettyp |
 | version (of a package) | Version |
@@ -119,7 +119,7 @@ unless the line is too short, and then breaks at the joint with a hyphen; withou
 | rate-limit wait, bound (of a mirror), discovery (of names) | Rate-Limit-Wartezeit, Grenze, Ermittlung |
 | download queue (of a remote repository), bulk download, download state (waiting, running, failed, done, cancelled), retry, attempt, probe (a client's question about a version that starts a download) | Download-Warteschlange, Sammeldownload, Wartet, Läuft, Fehlgeschlagen, Fertig, Abgebrochen, wiederholen, Versuch, Abfrage |
 | keep in sync, kept in sync, sync (a download that repeats, R-CUR-027), once, run (of a sync), run now, last run, next run, interval (of the syncs) | aktuell halten, aktuell gehalten, Synchronisierung, einmal, Lauf, jetzt ausführen, letzter Lauf, nächster Lauf, Intervall |
-| allow, allowed (a delivery rule; not a gate's release, which is "zulassen", nor exposure, which is "freigeben"), block, blocked (by a rule), not allowed | erlauben, Erlaubt, sperren, Gesperrt (where a vulnerability block could be meant: "durch eine Regel gesperrt"), Nicht erlaubt |
+| allow, allowed (a delivery rule; not a gate's release nor exposure, which are both "freigeben"), block, blocked (by a rule), not allowed | erlauben, Erlaubt, sperren, Gesperrt (where a vulnerability block could be meant: "durch eine Regel gesperrt"), Nicht erlaubt |
 | delivery mode (Everything except what is blocked, Only what is allowed), delivery rule, delivered, sub-section (a rule's name pattern) | Auslieferungsmodus (Alles außer Gesperrtem, Nur Erlaubtes), Auslieferungsregel, Ausgeliefert, Teilbereich |
 | request (an ask for an allow), requested, decline, withdraw (a request), discard (what was fetched for examination) | beantragen, Antrag, Beantragt, ablehnen, zurückziehen, verwerfen |
 | Deliver {name} {version} (a switch's name), a setting of its own (a version's rule), reset them (the version rules), Deliver only what is allowed?, change the mode | {name} {version} ausliefern, eigene Einstellung, zurücksetzen, Nur Erlaubtes ausliefern?, Modus ändern |
@@ -156,7 +156,7 @@ unless the line is too short, and then breaks at the joint with a hyphen; withou
 | account (of an upstream), archive keys, image scanning | Konto, Archivschlüssel, Image-Analyse |
 | system repository (a repository of the project upstream that Quader keeps for its own work), System (its badge among other repositories) | System-Repository (Plural System-Repositories), System |
 | malware, malware scan, find (a file in which the scan found malware), signatures (of the malware scan) | Malware, Malware-Prüfung, Malware-Befund, Malware-Signaturen |
-| release (a file the malware scan did not pass, for download; an artifact a repository's signature gate does not pass, for that repository), withdraw (a release) | zum Download zulassen (Zulassung; not "freigeben", which renders exposure), zurückziehen |
+| release (a file the malware scan did not pass, for download; an artifact a repository's signature gate does not pass, for that repository), withdraw (a release) | freigeben (Freigabe, freigegeben): zum Download freigeben (malware), für dieses Repository freigeben (signatures); zurückziehen. The screens' word, which the owner approved with the D12 dialog on 2026-12-03 ("D12 freigegeben"); it replaced "zum Download zulassen" (Zulassung). An exposure is "Freigabe" as well but always an endpoint's (Freigaberegel, Modus), while a gate's release names its download or its repository. "zulassen" stays for admit (a pattern admits a file, an endpoint admits client certificates) |
 | signature database, checked (an artifact with a verdict), verdict (of the malware scan) | Signaturdatenbank, geprüft, Prüfergebnis |
 | scanner replica, image scanner, tool (that a scanner runs), slots (of a scanner), scan listener, state changed | Scanner-Replikat, Image-Scanner, Werkzeug, Slots, Scan-Listener, Zustand geändert |
 | signature (of an artifact), signer, sign, invalid signature | Signatur, Signierer (never "Unterzeichner", which ten texts used beside the others; `formal-german.spec.ts` refuses it), signieren, ungültige Signatur |
