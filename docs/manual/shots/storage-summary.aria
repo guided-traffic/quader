@@ -6,7 +6,7 @@
     - link "Availability One store No copy elsewhere":
       - /url: /ui/admin/settings/storage#availability
   - listitem:
-    - link "Encryption Off <n> of <n> connections":
+    - link "Encryption Off <n> of <n> connection":
       - /url: /ui/admin/settings/storage#encryption
   - listitem:
     - link "Integrity <scrub> Scrub <n> % Last scrub <time>":
