@@ -1818,6 +1818,16 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   the legal bar's drawer load on demand (renders byte-identical).
 - **CI P1 follow-up, 2026-12-04:** an Entra issuer must name its audience (the client ID); the form makes the field required for that
   recipe with a hint, the API refuses it missing (422). Visible, so shown to the owner before it lands.
+- **The owner on the three open previews, 2026-12-04: "Alles offene Freigeben"** — lands: (1) "Limit versions …" of an opened
+  upstream package ends 16 px before the table's edge (the view's own layout, not the shared switch); (2) the Entra audience (field
+  required for that recipe, "Enter at least one audience.", the tenant ID a GUID's width, the form's notice keeps its room); (3) CI P3,
+  the instance's CI view with five tabs (Pipelines, Repositories, Issuers, Issuances, Provider connections), edits through the row's
+  and each grant's menu, the editor as a dialog that asks before discarding, tables of one group stacking together on every page, the
+  Provider connections tab's help opening P4's page.
+- **Finding, 2026-12-04 (run 47390306201 of c4d624730, not gating):** P4 landed without retaking the docs shots `ci-issuers` and
+  `admin-user` (its tab and its section changed their aria snapshots), and `session-ended-visitor` logs NG0956 (a list tracked by
+  identity); the landing gate had not run the renders of the touched screens. A builder retakes and fixes; landing gates of UI
+  packages run `make ui-renders` for their screens from now on.
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
