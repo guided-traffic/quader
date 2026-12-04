@@ -1,236 +1,1985 @@
 - heading "Audit log" [level=1]
+- group "Time range":
+  - button "Events of the last <time>": 24 h
+  - button "Events of the last <time>": 7 d
+  - button "Events of the last <time>" [pressed]: 30 d
+  - button "Events of the last <time>": 90 d
+  - button "Events of the <time>": <time>
 - button "Refresh"
+- search "Search the log by person, token or address":
+  - list "Searched for":
+    - listitem:
+      - text: "Actor: Priya Raman"
+      - button "Remove Actor Priya Raman"
+  - combobox "Search the log by person, token or address"
+  - status
 - button "Filters"
 - checkbox "Show times in UTC"
 - text: Show times in UTC
 - link "Export CSV":
-  - /url: /api/v1/audit/events/export?from=<time>&to=<time>&format=csv
+  - /url: /api/v1/audit/events/export?from=<time>&to=<time>&actor=priya&format=csv
 - link "Export JSON Lines":
-  - /url: /api/v1/audit/events/export?from=<time>&to=<time>&format=jsonl
+  - /url: /api/v1/audit/events/export?from=<time>&to=<time>&actor=priya&format=jsonl
+- text: Events per day
+- list "Events per cell by shade":
+  - listitem: "0"
+  - listitem: "1"
+  - listitem: 2–3
+  - listitem: "4"
+  - listitem: 5–6
+- 'img "Events per day: 132 events in this time range, the most <time> <time> – <time> <time>: 6 events."'
 - table "Audit events, newest first":
   - caption: Audit events, newest first
   - rowgroup:
-    - row "Time About the column Time Actor Action Target Outcome About the column Outcome":
+    - row "Target About the column Target Time About the column Time Actor Action Outcome About the column Outcome":
+      - columnheader "Target About the column Target":
+        - text: Target
+        - button "About the column Target"
       - columnheader "Time About the column Time":
         - text: Time
         - button "About the column Time"
       - columnheader "Actor"
       - columnheader "Action"
-      - columnheader "Target"
       - columnheader "Outcome About the column Outcome":
         - text: Outcome
         - button "About the column Outcome"
   - rowgroup:
-    - 'row "<time> for 10 s ci:gitlab-internal/platform-release 10. 40. 0. 12 Downloaded Show the items: Downloaded platform/release-tools 2026.11.26 web-frontend/ images platform/ release-tools 2026.11.26 · 6 items · 84.0 KiB Web frontend Success"':
-      - cell "<time> for 10 s":
-        - time: <time>
-        - text: for 10 s
-      - cell "ci:gitlab-internal/platform-release 10. 40. 0. 12"
-      - rowheader "Downloaded":
-        - button "Downloaded"
-      - 'cell "Show the items: Downloaded platform/release-tools 2026.11.26 web-frontend/ images platform/ release-tools 2026.11.26 · 6 items · 84.0 KiB Web frontend"':
-        - 'button "Show the items: Downloaded platform/release-tools 2026.11.26"'
-        - text: web-frontend/ images platform/ release-tools 2026.11.26 · 6 items · 84.0 KiB
-        - link "Web frontend":
-          - /url: /ui/projects/web-frontend
-      - cell "Success"
-    - row:
-      - cell
-    - row "<time> sam 10. 12. 9. 31 Download blocked by the malware scan malware.download_blocked web-frontend/npm-all/evil-pkg/-/evil-pkg-1.0.0.tgz Web frontend Denied":
-      - cell "<time>":
-        - time: <time>
-      - cell "sam 10. 12. 9. 31"
-      - rowheader "Download blocked by the malware scan malware.download_blocked":
-        - button "Download blocked by the malware scan"
-        - text: malware.download_blocked
-      - cell "web-frontend/npm-all/evil-pkg/-/evil-pkg-1.0.0.tgz Web frontend":
-        - text: web-frontend/npm-all/evil-pkg/-/evil-pkg-1.0.0.tgz
-        - link "Web frontend":
-          - /url: /ui/projects/web-frontend
-      - cell "Denied"
-    - 'row "<time> sam 10. 12. 9. 31 Downloaded Show the items: Downloaded react-dom 19.1.0 web-frontend/ npm-all react-dom 19.1.0 · 1 item · 1.2 MiB Web frontend Success"':
-      - cell "<time>":
-        - time: <time>
-      - cell "sam 10. 12. 9. 31"
-      - rowheader "Downloaded":
-        - button "Downloaded"
-      - 'cell "Show the items: Downloaded react-dom 19.1.0 web-frontend/ npm-all react-dom 19.1.0 · 1 item · 1.2 MiB Web frontend"':
-        - 'button "Show the items: Downloaded react-dom 19.1.0"'
-        - text: web-frontend/ npm-all react-dom 19.1.0 · 1 item · 1.2 MiB
-        - link "Web frontend":
-          - /url: /ui/projects/web-frontend
-      - cell "Success"
-    - row:
-      - cell
-    - 'row "<time> sam 10. 12. 9. 31 Downloaded Show the items: Downloaded left-pad 1.3.0 web-frontend/ npm-all left-pad 1.3.0 · 1 item · 2.1 KiB Web frontend Success"':
-      - cell "<time>":
-        - time: <time>
-      - cell "sam 10. 12. 9. 31"
-      - rowheader "Downloaded":
-        - button "Downloaded"
-      - 'cell "Show the items: Downloaded left-pad 1.3.0 web-frontend/ npm-all left-pad 1.3.0 · 1 item · 2.1 KiB Web frontend"':
-        - 'button "Show the items: Downloaded left-pad 1.3.0"'
-        - text: web-frontend/ npm-all left-pad 1.3.0 · 1 item · 2.1 KiB
-        - link "Web frontend":
-          - /url: /ui/projects/web-frontend
-      - cell "Success"
-    - row:
-      - cell
-    - 'row "<time> sam 10. 12. 9. 31 Downloaded Show the items: Downloaded @acme/ui 4.12.0 web-frontend/ npm-all @ acme/ ui 4.12.0 · 1 item · 47.1 KiB Web frontend Success"':
-      - cell "<time>":
-        - time: <time>
-      - cell "sam 10. 12. 9. 31"
-      - rowheader "Downloaded":
-        - button "Downloaded"
-      - 'cell "Show the items: Downloaded @acme/ui 4.12.0 web-frontend/ npm-all @ acme/ ui 4.12.0 · 1 item · 47.1 KiB Web frontend"':
-        - 'button "Show the items: Downloaded @acme/ui 4.12.0"'
-        - text: web-frontend/ npm-all @ acme/ ui 4.12.0 · 1 item · 47.1 KiB
-        - link "Web frontend":
-          - /url: /ui/projects/web-frontend
-      - cell "Success"
-    - row:
-      - cell
-    - 'row "<time> for 3 s anonymous 2001: db8: 85a3:: 8a2e: 370: 7334 Downloaded Show the items: Downloaded library/redis <digest> upstream/ docker-hub library/ redis <digest> · 4 items · 27.2 KiB Upstream Success"':
-      - cell "<time> for 3 s":
-        - time: <time>
-        - text: for 3 s
-      - 'cell "anonymous 2001: db8: 85a3:: 8a2e: 370: 7334"'
-      - rowheader "Downloaded":
-        - button "Downloaded"
-      - 'cell "Show the items: Downloaded library/redis <digest> upstream/ docker-hub library/ redis <digest> · 4 items · 27.2 KiB Upstream"':
-        - 'button "Show the items: Downloaded library/redis <digest>"'
-        - text: upstream/ docker-hub library/ redis <digest> · 4 items · 27.2 KiB
-        - link "Upstream":
-          - /url: /ui/projects/upstream
-      - cell "Success"
-    - row:
-      - cell
-    - 'row "<time> for 21 s priya 10. 12. 4. 7 Downloaded Show the items: Downloaded platform/checkout-service 2.3.1 web-frontend/ images platform/ checkout-service 2.3.1 · 32 items · 450.5 KiB Web frontend Success"':
-      - cell "<time> for 21 s":
-        - time: <time>
-        - text: for 21 s
-      - cell "priya 10. 12. 4. 7"
-      - rowheader "Downloaded":
-        - button "Downloaded"
-      - 'cell "Show the items: Downloaded platform/checkout-service 2.3.1 web-frontend/ images platform/ checkout-service 2.3.1 · 32 items · 450.5 KiB Web frontend"':
-        - 'button "Show the items: Downloaded platform/checkout-service 2.3.1"'
-        - text: web-frontend/ images platform/ checkout-service 2.3.1 · 32 items · 450.5 KiB
-        - link "Web frontend":
-          - /url: /ui/projects/web-frontend
-      - cell "Success"
-    - row:
-      - cell
-    - 'row "<time> for 6 s sam 10. 12. 9. 31 Uploaded Show the items: Uploaded releases/2026/11/ web-frontend/ generic-local releases/ 2026/ 11/ · 3 items · 46.0 MiB Web frontend Success"':
-      - cell "<time> for 6 s":
-        - time: <time>
-        - text: for 6 s
-      - cell "sam 10. 12. 9. 31"
-      - rowheader "Uploaded":
-        - button "Uploaded"
-      - 'cell "Show the items: Uploaded releases/2026/11/ web-frontend/ generic-local releases/ 2026/ 11/ · 3 items · 46.0 MiB Web frontend"':
-        - 'button "Show the items: Uploaded releases/2026/11/"'
-        - text: web-frontend/ generic-local releases/ 2026/ 11/ · 3 items · 46.0 MiB
-        - link "Web frontend":
-          - /url: /ui/projects/web-frontend
-      - cell "Success"
-    - row:
-      - cell
-    - 'row "<time> for 2 s priya 10. 12. 4. 7 Deleted Show the items: Deleted acme.legacy 3 versions web-frontend/ nuget-local acme. legacy 3 versions · 9 items · 287.1 KiB Web frontend Success"':
-      - cell "<time> for 2 s":
-        - time: <time>
-        - text: for 2 s
-      - cell "priya 10. 12. 4. 7"
-      - rowheader "Deleted":
-        - button "Deleted"
-      - 'cell "Show the items: Deleted acme.legacy 3 versions web-frontend/ nuget-local acme. legacy 3 versions · 9 items · 287.1 KiB Web frontend"':
-        - 'button "Show the items: Deleted acme.legacy 3 versions"'
-        - text: web-frontend/ nuget-local acme. legacy 3 versions · 9 items · 287.1 KiB
-        - link "Web frontend":
-          - /url: /ui/projects/web-frontend
-      - cell "Success"
-    - row:
-      - cell
-    - 'row "<time> for < 1 s sam 10. 12. 9. 31 Deleted Show the items: Deleted left-pad 1.3.0 web-frontend/ npm-local left-pad 1.3.0 · 2 items · 2.1 KiB Web frontend Success"':
-      - cell "<time> for < 1 s":
-        - time: <time>
-        - text: for < 1 s
-      - cell "sam 10. 12. 9. 31"
-      - rowheader "Deleted":
-        - button "Deleted"
-      - 'cell "Show the items: Deleted left-pad 1.3.0 web-frontend/ npm-local left-pad 1.3.0 · 2 items · 2.1 KiB Web frontend"':
-        - 'button "Show the items: Deleted left-pad 1.3.0"'
-        - text: web-frontend/ npm-local left-pad 1.3.0 · 2 items · 2.1 KiB
-        - link "Web frontend":
-          - /url: /ui/projects/web-frontend
-      - cell "Success"
-    - row:
-      - cell
-    - 'row "<time> for < 1 s ci:gitlab-internal/platform-release 10. 40. 0. 12 Pushed Show the items: Pushed acme.widgets 3.1.0 web-frontend/ nuget-local acme. widgets 3.1.0 · 3 items · 181.2 KiB Web frontend Success"':
-      - cell "<time> for < 1 s":
-        - time: <time>
-        - text: for < 1 s
-      - cell "ci:gitlab-internal/platform-release 10. 40. 0. 12"
-      - rowheader "Pushed":
-        - button "Pushed"
-      - 'cell "Show the items: Pushed acme.widgets 3.1.0 web-frontend/ nuget-local acme. widgets 3.1.0 · 3 items · 181.2 KiB Web frontend"':
-        - 'button "Show the items: Pushed acme.widgets 3.1.0"'
-        - text: web-frontend/ nuget-local acme. widgets 3.1.0 · 3 items · 181.2 KiB
-        - link "Web frontend":
-          - /url: /ui/projects/web-frontend
-      - cell "Success"
-    - row:
-      - cell
-    - 'row "<time> for 31 s priya 10. 12. 4. 7 Writes allowed Show the items: Writes allowed platform/checkout-service web-frontend/ images platform/ checkout-service · 25 items Web frontend Success"':
-      - cell "<time> for 31 s":
-        - time: <time>
-        - text: for 31 s
-      - cell "priya 10. 12. 4. 7"
-      - rowheader "Writes allowed":
-        - button "Writes allowed"
-      - 'cell "Show the items: Writes allowed platform/checkout-service web-frontend/ images platform/ checkout-service · 25 items Web frontend"':
-        - 'button "Show the items: Writes allowed platform/checkout-service"'
-        - text: web-frontend/ images platform/ checkout-service · 25 items
-        - link "Web frontend":
-          - /url: /ui/projects/web-frontend
-      - cell "Success"
-    - row:
-      - cell
-    - 'row "<time> for 34 s priya 10. 12. 4. 7 Pushed Show the items: Pushed platform/checkout-service 2.4.0 web-frontend/ images platform/ checkout-service 2.4.0 · 28 items · 2.3 MiB Web frontend Success"':
-      - cell "<time> for 34 s":
-        - time: <time>
-        - text: for 34 s
-      - cell "priya 10. 12. 4. 7"
-      - rowheader "Pushed":
-        - button "Pushed"
-      - 'cell "Show the items: Pushed platform/checkout-service 2.4.0 web-frontend/ images platform/ checkout-service 2.4.0 · 28 items · 2.3 MiB Web frontend"':
-        - 'button "Show the items: Pushed platform/checkout-service 2.4.0"'
-        - text: web-frontend/ images platform/ checkout-service 2.4.0 · 28 items · 2.3 MiB
-        - link "Web frontend":
-          - /url: /ui/projects/web-frontend
-      - cell "Success"
-    - row:
-      - cell
-    - row "<time> priya 10. 12. 4. 7 File downloaded artifact.downloaded web-frontend/generic-local/releases/2026/11/checkout-service-2.3.0.tar.gz Web frontend Success":
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab) <time> priya 10. 12. 4. 7 Package version published package.published Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+        - link "@web (opens in a new tab)":
+          - /url: /ui/projects/web/packages/-/namespaces/npm/@web
+          - text: "@ web"
+        - text: /
+        - link "ui-kit (opens in a new tab)":
+          - /url: /ui/projects/web/packages/npm/@web/ui-kit
+          - text: ui-kit
       - cell "<time>":
         - time: <time>
       - cell "priya 10. 12. 4. 7"
-      - rowheader "File downloaded artifact.downloaded":
-        - button "File downloaded"
-        - text: artifact.downloaded
-      - cell "web-frontend/generic-local/releases/2026/11/checkout-service-2.3.0.tar.gz Web frontend":
-        - text: web-frontend/generic-local/releases/2026/11/checkout-service-2.3.0.tar.gz
-        - link "Web frontend":
-          - /url: /ui/projects/web-frontend
-      - cell "Success"
-    - row "<time> sam 10. 12. 9. 31 File deployed artifact.deployed web-frontend/images/platform/checkout-service/_blobs/<digest> Web frontend Success":
+      - cell "Package version published package.published"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) <time> priya 10. 12. 4. 7 Repository changed repository.updated Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
       - cell "<time>":
         - time: <time>
-      - cell "sam 10. 12. 9. 31"
-      - rowheader "File deployed artifact.deployed":
-        - button "File deployed"
-        - text: artifact.deployed
-      - cell "web-frontend/images/platform/checkout-service/_blobs/<digest> Web frontend":
-        - text: web-frontend/images/platform/checkout-service/_blobs/<digest>
-        - link "Web frontend":
-          - /url: /ui/projects/web-frontend
-      - cell "Success"
+      - cell "priya 10. 12. 4. 7"
+      - cell "Repository changed repository.updated"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "qdr_pat_<hint> (opens in a new tab) token <time> priya 10. 12. 4. 7 Token created token.created Success Details of the event of <time>":
+      - rowheader "qdr_pat_<hint> (opens in a new tab) token":
+        - link "qdr_pat_<hint> (opens in a new tab)":
+          - /url: /ui/admin/tokens
+          - text: qdr_pat_<hint>
+        - text: token
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Token created token.created"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab) <time> priya 10. 12. 4. 7 Package version published package.published Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+        - link "@web (opens in a new tab)":
+          - /url: /ui/projects/web/packages/-/namespaces/npm/@web
+          - text: "@ web"
+        - text: /
+        - link "ui-kit (opens in a new tab)":
+          - /url: /ui/projects/web/packages/npm/@web/ui-kit
+          - text: ui-kit
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Package version published package.published"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) <time> priya 10. 12. 4. 7 Repository changed repository.updated Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Repository changed repository.updated"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "qdr_pat_<hint> (opens in a new tab) token <time> priya 10. 12. 4. 7 Token created token.created Success Details of the event of <time>":
+      - rowheader "qdr_pat_<hint> (opens in a new tab) token":
+        - link "qdr_pat_<hint> (opens in a new tab)":
+          - /url: /ui/admin/tokens
+          - text: qdr_pat_<hint>
+        - text: token
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Token created token.created"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab) <time> priya 10. 12. 4. 7 Package version published package.published Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+        - link "@web (opens in a new tab)":
+          - /url: /ui/projects/web/packages/-/namespaces/npm/@web
+          - text: "@ web"
+        - text: /
+        - link "ui-kit (opens in a new tab)":
+          - /url: /ui/projects/web/packages/npm/@web/ui-kit
+          - text: ui-kit
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Package version published package.published"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) <time> priya 10. 12. 4. 7 Repository changed repository.updated Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Repository changed repository.updated"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "qdr_pat_<hint> (opens in a new tab) token <time> priya 10. 12. 4. 7 Token created token.created Success Details of the event of <time>":
+      - rowheader "qdr_pat_<hint> (opens in a new tab) token":
+        - link "qdr_pat_<hint> (opens in a new tab)":
+          - /url: /ui/admin/tokens
+          - text: qdr_pat_<hint>
+        - text: token
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Token created token.created"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab) <time> priya 10. 12. 4. 7 Package version published package.published Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+        - link "@web (opens in a new tab)":
+          - /url: /ui/projects/web/packages/-/namespaces/npm/@web
+          - text: "@ web"
+        - text: /
+        - link "ui-kit (opens in a new tab)":
+          - /url: /ui/projects/web/packages/npm/@web/ui-kit
+          - text: ui-kit
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Package version published package.published"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) <time> priya 10. 12. 4. 7 Repository changed repository.updated Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Repository changed repository.updated"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "qdr_pat_<hint> (opens in a new tab) token <time> priya 10. 12. 4. 7 Token created token.created Success Details of the event of <time>":
+      - rowheader "qdr_pat_<hint> (opens in a new tab) token":
+        - link "qdr_pat_<hint> (opens in a new tab)":
+          - /url: /ui/admin/tokens
+          - text: qdr_pat_<hint>
+        - text: token
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Token created token.created"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab) <time> priya 10. 12. 4. 7 Package version published package.published Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+        - link "@web (opens in a new tab)":
+          - /url: /ui/projects/web/packages/-/namespaces/npm/@web
+          - text: "@ web"
+        - text: /
+        - link "ui-kit (opens in a new tab)":
+          - /url: /ui/projects/web/packages/npm/@web/ui-kit
+          - text: ui-kit
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Package version published package.published"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) <time> priya 10. 12. 4. 7 Repository changed repository.updated Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Repository changed repository.updated"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "qdr_pat_<hint> (opens in a new tab) token <time> priya 10. 12. 4. 7 Token created token.created Success Details of the event of <time>":
+      - rowheader "qdr_pat_<hint> (opens in a new tab) token":
+        - link "qdr_pat_<hint> (opens in a new tab)":
+          - /url: /ui/admin/tokens
+          - text: qdr_pat_<hint>
+        - text: token
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Token created token.created"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab) <time> priya 10. 12. 4. 7 Package version published package.published Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+        - link "@web (opens in a new tab)":
+          - /url: /ui/projects/web/packages/-/namespaces/npm/@web
+          - text: "@ web"
+        - text: /
+        - link "ui-kit (opens in a new tab)":
+          - /url: /ui/projects/web/packages/npm/@web/ui-kit
+          - text: ui-kit
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Package version published package.published"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) <time> priya 10. 12. 4. 7 Repository changed repository.updated Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Repository changed repository.updated"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "qdr_pat_<hint> (opens in a new tab) token <time> priya 10. 12. 4. 7 Token created token.created Success Details of the event of <time>":
+      - rowheader "qdr_pat_<hint> (opens in a new tab) token":
+        - link "qdr_pat_<hint> (opens in a new tab)":
+          - /url: /ui/admin/tokens
+          - text: qdr_pat_<hint>
+        - text: token
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Token created token.created"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab) <time> priya 10. 12. 4. 7 Package version published package.published Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+        - link "@web (opens in a new tab)":
+          - /url: /ui/projects/web/packages/-/namespaces/npm/@web
+          - text: "@ web"
+        - text: /
+        - link "ui-kit (opens in a new tab)":
+          - /url: /ui/projects/web/packages/npm/@web/ui-kit
+          - text: ui-kit
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Package version published package.published"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) <time> priya 10. 12. 4. 7 Repository changed repository.updated Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Repository changed repository.updated"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "qdr_pat_<hint> (opens in a new tab) token <time> priya 10. 12. 4. 7 Token created token.created Success Details of the event of <time>":
+      - rowheader "qdr_pat_<hint> (opens in a new tab) token":
+        - link "qdr_pat_<hint> (opens in a new tab)":
+          - /url: /ui/admin/tokens
+          - text: qdr_pat_<hint>
+        - text: token
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Token created token.created"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab) <time> priya 10. 12. 4. 7 Package version published package.published Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+        - link "@web (opens in a new tab)":
+          - /url: /ui/projects/web/packages/-/namespaces/npm/@web
+          - text: "@ web"
+        - text: /
+        - link "ui-kit (opens in a new tab)":
+          - /url: /ui/projects/web/packages/npm/@web/ui-kit
+          - text: ui-kit
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Package version published package.published"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) <time> priya 10. 12. 4. 7 Repository changed repository.updated Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Repository changed repository.updated"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "qdr_pat_<hint> (opens in a new tab) token <time> priya 10. 12. 4. 7 Token created token.created Success Details of the event of <time>":
+      - rowheader "qdr_pat_<hint> (opens in a new tab) token":
+        - link "qdr_pat_<hint> (opens in a new tab)":
+          - /url: /ui/admin/tokens
+          - text: qdr_pat_<hint>
+        - text: token
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Token created token.created"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab) <time> priya 10. 12. 4. 7 Package version published package.published Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+        - link "@web (opens in a new tab)":
+          - /url: /ui/projects/web/packages/-/namespaces/npm/@web
+          - text: "@ web"
+        - text: /
+        - link "ui-kit (opens in a new tab)":
+          - /url: /ui/projects/web/packages/npm/@web/ui-kit
+          - text: ui-kit
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Package version published package.published"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) <time> priya 10. 12. 4. 7 Repository changed repository.updated Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Repository changed repository.updated"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "qdr_pat_<hint> (opens in a new tab) token <time> priya 10. 12. 4. 7 Token created token.created Success Details of the event of <time>":
+      - rowheader "qdr_pat_<hint> (opens in a new tab) token":
+        - link "qdr_pat_<hint> (opens in a new tab)":
+          - /url: /ui/admin/tokens
+          - text: qdr_pat_<hint>
+        - text: token
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Token created token.created"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab) <time> priya 10. 12. 4. 7 Package version published package.published Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+        - link "@web (opens in a new tab)":
+          - /url: /ui/projects/web/packages/-/namespaces/npm/@web
+          - text: "@ web"
+        - text: /
+        - link "ui-kit (opens in a new tab)":
+          - /url: /ui/projects/web/packages/npm/@web/ui-kit
+          - text: ui-kit
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Package version published package.published"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) <time> priya 10. 12. 4. 7 Repository changed repository.updated Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Repository changed repository.updated"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "qdr_pat_<hint> (opens in a new tab) token <time> priya 10. 12. 4. 7 Token created token.created Success Details of the event of <time>":
+      - rowheader "qdr_pat_<hint> (opens in a new tab) token":
+        - link "qdr_pat_<hint> (opens in a new tab)":
+          - /url: /ui/admin/tokens
+          - text: qdr_pat_<hint>
+        - text: token
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Token created token.created"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab) <time> priya 10. 12. 4. 7 Package version published package.published Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+        - link "@web (opens in a new tab)":
+          - /url: /ui/projects/web/packages/-/namespaces/npm/@web
+          - text: "@ web"
+        - text: /
+        - link "ui-kit (opens in a new tab)":
+          - /url: /ui/projects/web/packages/npm/@web/ui-kit
+          - text: ui-kit
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Package version published package.published"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) <time> priya 10. 12. 4. 7 Repository changed repository.updated Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Repository changed repository.updated"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "qdr_pat_<hint> (opens in a new tab) token <time> priya 10. 12. 4. 7 Token created token.created Success Details of the event of <time>":
+      - rowheader "qdr_pat_<hint> (opens in a new tab) token":
+        - link "qdr_pat_<hint> (opens in a new tab)":
+          - /url: /ui/admin/tokens
+          - text: qdr_pat_<hint>
+        - text: token
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Token created token.created"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab) <time> priya 10. 12. 4. 7 Package version published package.published Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+        - link "@web (opens in a new tab)":
+          - /url: /ui/projects/web/packages/-/namespaces/npm/@web
+          - text: "@ web"
+        - text: /
+        - link "ui-kit (opens in a new tab)":
+          - /url: /ui/projects/web/packages/npm/@web/ui-kit
+          - text: ui-kit
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Package version published package.published"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) <time> priya 10. 12. 4. 7 Repository changed repository.updated Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Repository changed repository.updated"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "qdr_pat_<hint> (opens in a new tab) token <time> priya 10. 12. 4. 7 Token created token.created Success Details of the event of <time>":
+      - rowheader "qdr_pat_<hint> (opens in a new tab) token":
+        - link "qdr_pat_<hint> (opens in a new tab)":
+          - /url: /ui/admin/tokens
+          - text: qdr_pat_<hint>
+        - text: token
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Token created token.created"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab) <time> priya 10. 12. 4. 7 Package version published package.published Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+        - link "@web (opens in a new tab)":
+          - /url: /ui/projects/web/packages/-/namespaces/npm/@web
+          - text: "@ web"
+        - text: /
+        - link "ui-kit (opens in a new tab)":
+          - /url: /ui/projects/web/packages/npm/@web/ui-kit
+          - text: ui-kit
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Package version published package.published"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) <time> priya 10. 12. 4. 7 Repository changed repository.updated Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Repository changed repository.updated"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "qdr_pat_<hint> (opens in a new tab) token <time> priya 10. 12. 4. 7 Token created token.created Success Details of the event of <time>":
+      - rowheader "qdr_pat_<hint> (opens in a new tab) token":
+        - link "qdr_pat_<hint> (opens in a new tab)":
+          - /url: /ui/admin/tokens
+          - text: qdr_pat_<hint>
+        - text: token
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Token created token.created"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab) <time> priya 10. 12. 4. 7 Package version published package.published Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+        - link "@web (opens in a new tab)":
+          - /url: /ui/projects/web/packages/-/namespaces/npm/@web
+          - text: "@ web"
+        - text: /
+        - link "ui-kit (opens in a new tab)":
+          - /url: /ui/projects/web/packages/npm/@web/ui-kit
+          - text: ui-kit
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Package version published package.published"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) <time> priya 10. 12. 4. 7 Repository changed repository.updated Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Repository changed repository.updated"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "qdr_pat_<hint> (opens in a new tab) token <time> priya 10. 12. 4. 7 Token created token.created Success Details of the event of <time>":
+      - rowheader "qdr_pat_<hint> (opens in a new tab) token":
+        - link "qdr_pat_<hint> (opens in a new tab)":
+          - /url: /ui/admin/tokens
+          - text: qdr_pat_<hint>
+        - text: token
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Token created token.created"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab) <time> priya 10. 12. 4. 7 Package version published package.published Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+        - link "@web (opens in a new tab)":
+          - /url: /ui/projects/web/packages/-/namespaces/npm/@web
+          - text: "@ web"
+        - text: /
+        - link "ui-kit (opens in a new tab)":
+          - /url: /ui/projects/web/packages/npm/@web/ui-kit
+          - text: ui-kit
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Package version published package.published"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) <time> priya 10. 12. 4. 7 Repository changed repository.updated Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Repository changed repository.updated"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "qdr_pat_<hint> (opens in a new tab) token <time> priya 10. 12. 4. 7 Token created token.created Success Details of the event of <time>":
+      - rowheader "qdr_pat_<hint> (opens in a new tab) token":
+        - link "qdr_pat_<hint> (opens in a new tab)":
+          - /url: /ui/admin/tokens
+          - text: qdr_pat_<hint>
+        - text: token
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Token created token.created"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab) <time> priya 10. 12. 4. 7 Package version published package.published Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+        - link "@web (opens in a new tab)":
+          - /url: /ui/projects/web/packages/-/namespaces/npm/@web
+          - text: "@ web"
+        - text: /
+        - link "ui-kit (opens in a new tab)":
+          - /url: /ui/projects/web/packages/npm/@web/ui-kit
+          - text: ui-kit
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Package version published package.published"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) <time> priya 10. 12. 4. 7 Repository changed repository.updated Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Repository changed repository.updated"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "qdr_pat_<hint> (opens in a new tab) token <time> priya 10. 12. 4. 7 Token created token.created Success Details of the event of <time>":
+      - rowheader "qdr_pat_<hint> (opens in a new tab) token":
+        - link "qdr_pat_<hint> (opens in a new tab)":
+          - /url: /ui/admin/tokens
+          - text: qdr_pat_<hint>
+        - text: token
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Token created token.created"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab) <time> priya 10. 12. 4. 7 Package version published package.published Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+        - link "@web (opens in a new tab)":
+          - /url: /ui/projects/web/packages/-/namespaces/npm/@web
+          - text: "@ web"
+        - text: /
+        - link "ui-kit (opens in a new tab)":
+          - /url: /ui/projects/web/packages/npm/@web/ui-kit
+          - text: ui-kit
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Package version published package.published"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) <time> priya 10. 12. 4. 7 Repository changed repository.updated Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Repository changed repository.updated"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "qdr_pat_<hint> (opens in a new tab) token <time> priya 10. 12. 4. 7 Token created token.created Success Details of the event of <time>":
+      - rowheader "qdr_pat_<hint> (opens in a new tab) token":
+        - link "qdr_pat_<hint> (opens in a new tab)":
+          - /url: /ui/admin/tokens
+          - text: qdr_pat_<hint>
+        - text: token
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Token created token.created"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab) <time> priya 10. 12. 4. 7 Package version published package.published Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+        - link "@web (opens in a new tab)":
+          - /url: /ui/projects/web/packages/-/namespaces/npm/@web
+          - text: "@ web"
+        - text: /
+        - link "ui-kit (opens in a new tab)":
+          - /url: /ui/projects/web/packages/npm/@web/ui-kit
+          - text: ui-kit
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Package version published package.published"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) <time> priya 10. 12. 4. 7 Repository changed repository.updated Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Repository changed repository.updated"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "qdr_pat_<hint> (opens in a new tab) token <time> priya 10. 12. 4. 7 Token created token.created Success Details of the event of <time>":
+      - rowheader "qdr_pat_<hint> (opens in a new tab) token":
+        - link "qdr_pat_<hint> (opens in a new tab)":
+          - /url: /ui/admin/tokens
+          - text: qdr_pat_<hint>
+        - text: token
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Token created token.created"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab) <time> priya 10. 12. 4. 7 Package version published package.published Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+        - link "@web (opens in a new tab)":
+          - /url: /ui/projects/web/packages/-/namespaces/npm/@web
+          - text: "@ web"
+        - text: /
+        - link "ui-kit (opens in a new tab)":
+          - /url: /ui/projects/web/packages/npm/@web/ui-kit
+          - text: ui-kit
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Package version published package.published"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) <time> priya 10. 12. 4. 7 Repository changed repository.updated Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Repository changed repository.updated"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "qdr_pat_<hint> (opens in a new tab) token <time> priya 10. 12. 4. 7 Token created token.created Success Details of the event of <time>":
+      - rowheader "qdr_pat_<hint> (opens in a new tab) token":
+        - link "qdr_pat_<hint> (opens in a new tab)":
+          - /url: /ui/admin/tokens
+          - text: qdr_pat_<hint>
+        - text: token
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Token created token.created"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab) <time> priya 10. 12. 4. 7 Package version published package.published Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+        - link "@web (opens in a new tab)":
+          - /url: /ui/projects/web/packages/-/namespaces/npm/@web
+          - text: "@ web"
+        - text: /
+        - link "ui-kit (opens in a new tab)":
+          - /url: /ui/projects/web/packages/npm/@web/ui-kit
+          - text: ui-kit
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Package version published package.published"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) <time> priya 10. 12. 4. 7 Repository changed repository.updated Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Repository changed repository.updated"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "qdr_pat_<hint> (opens in a new tab) token <time> priya 10. 12. 4. 7 Token created token.created Success Details of the event of <time>":
+      - rowheader "qdr_pat_<hint> (opens in a new tab) token":
+        - link "qdr_pat_<hint> (opens in a new tab)":
+          - /url: /ui/admin/tokens
+          - text: qdr_pat_<hint>
+        - text: token
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Token created token.created"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab) <time> priya 10. 12. 4. 7 Package version published package.published Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+        - link "@web (opens in a new tab)":
+          - /url: /ui/projects/web/packages/-/namespaces/npm/@web
+          - text: "@ web"
+        - text: /
+        - link "ui-kit (opens in a new tab)":
+          - /url: /ui/projects/web/packages/npm/@web/ui-kit
+          - text: ui-kit
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Package version published package.published"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) <time> priya 10. 12. 4. 7 Repository changed repository.updated Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Repository changed repository.updated"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "qdr_pat_<hint> (opens in a new tab) token <time> priya 10. 12. 4. 7 Token created token.created Success Details of the event of <time>":
+      - rowheader "qdr_pat_<hint> (opens in a new tab) token":
+        - link "qdr_pat_<hint> (opens in a new tab)":
+          - /url: /ui/admin/tokens
+          - text: qdr_pat_<hint>
+        - text: token
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Token created token.created"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab) <time> priya 10. 12. 4. 7 Package version published package.published Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+        - link "@web (opens in a new tab)":
+          - /url: /ui/projects/web/packages/-/namespaces/npm/@web
+          - text: "@ web"
+        - text: /
+        - link "ui-kit (opens in a new tab)":
+          - /url: /ui/projects/web/packages/npm/@web/ui-kit
+          - text: ui-kit
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Package version published package.published"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) <time> priya 10. 12. 4. 7 Repository changed repository.updated Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Repository changed repository.updated"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "qdr_pat_<hint> (opens in a new tab) token <time> priya 10. 12. 4. 7 Token created token.created Success Details of the event of <time>":
+      - rowheader "qdr_pat_<hint> (opens in a new tab) token":
+        - link "qdr_pat_<hint> (opens in a new tab)":
+          - /url: /ui/admin/tokens
+          - text: qdr_pat_<hint>
+        - text: token
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Token created token.created"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab) <time> priya 10. 12. 4. 7 Package version published package.published Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+        - link "@web (opens in a new tab)":
+          - /url: /ui/projects/web/packages/-/namespaces/npm/@web
+          - text: "@ web"
+        - text: /
+        - link "ui-kit (opens in a new tab)":
+          - /url: /ui/projects/web/packages/npm/@web/ui-kit
+          - text: ui-kit
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Package version published package.published"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) <time> priya 10. 12. 4. 7 Repository changed repository.updated Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Repository changed repository.updated"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "qdr_pat_<hint> (opens in a new tab) token <time> priya 10. 12. 4. 7 Token created token.created Success Details of the event of <time>":
+      - rowheader "qdr_pat_<hint> (opens in a new tab) token":
+        - link "qdr_pat_<hint> (opens in a new tab)":
+          - /url: /ui/admin/tokens
+          - text: qdr_pat_<hint>
+        - text: token
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Token created token.created"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab) <time> priya 10. 12. 4. 7 Package version published package.published Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+        - link "@web (opens in a new tab)":
+          - /url: /ui/projects/web/packages/-/namespaces/npm/@web
+          - text: "@ web"
+        - text: /
+        - link "ui-kit (opens in a new tab)":
+          - /url: /ui/projects/web/packages/npm/@web/ui-kit
+          - text: ui-kit
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Package version published package.published"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) <time> priya 10. 12. 4. 7 Repository changed repository.updated Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Repository changed repository.updated"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "qdr_pat_<hint> (opens in a new tab) token <time> priya 10. 12. 4. 7 Token created token.created Success Details of the event of <time>":
+      - rowheader "qdr_pat_<hint> (opens in a new tab) token":
+        - link "qdr_pat_<hint> (opens in a new tab)":
+          - /url: /ui/admin/tokens
+          - text: qdr_pat_<hint>
+        - text: token
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Token created token.created"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab) <time> priya 10. 12. 4. 7 Package version published package.published Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+        - link "@web (opens in a new tab)":
+          - /url: /ui/projects/web/packages/-/namespaces/npm/@web
+          - text: "@ web"
+        - text: /
+        - link "ui-kit (opens in a new tab)":
+          - /url: /ui/projects/web/packages/npm/@web/ui-kit
+          - text: ui-kit
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Package version published package.published"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) <time> priya 10. 12. 4. 7 Repository changed repository.updated Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Repository changed repository.updated"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "qdr_pat_<hint> (opens in a new tab) token <time> priya 10. 12. 4. 7 Token created token.created Success Details of the event of <time>":
+      - rowheader "qdr_pat_<hint> (opens in a new tab) token":
+        - link "qdr_pat_<hint> (opens in a new tab)":
+          - /url: /ui/admin/tokens
+          - text: qdr_pat_<hint>
+        - text: token
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Token created token.created"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab) <time> priya 10. 12. 4. 7 Package version published package.published Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+        - link "@web (opens in a new tab)":
+          - /url: /ui/projects/web/packages/-/namespaces/npm/@web
+          - text: "@ web"
+        - text: /
+        - link "ui-kit (opens in a new tab)":
+          - /url: /ui/projects/web/packages/npm/@web/ui-kit
+          - text: ui-kit
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Package version published package.published"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) <time> priya 10. 12. 4. 7 Repository changed repository.updated Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Repository changed repository.updated"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "qdr_pat_<hint> (opens in a new tab) token <time> priya 10. 12. 4. 7 Token created token.created Success Details of the event of <time>":
+      - rowheader "qdr_pat_<hint> (opens in a new tab) token":
+        - link "qdr_pat_<hint> (opens in a new tab)":
+          - /url: /ui/admin/tokens
+          - text: qdr_pat_<hint>
+        - text: token
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Token created token.created"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab) <time> priya 10. 12. 4. 7 Package version published package.published Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+        - link "@web (opens in a new tab)":
+          - /url: /ui/projects/web/packages/-/namespaces/npm/@web
+          - text: "@ web"
+        - text: /
+        - link "ui-kit (opens in a new tab)":
+          - /url: /ui/projects/web/packages/npm/@web/ui-kit
+          - text: ui-kit
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Package version published package.published"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) <time> priya 10. 12. 4. 7 Repository changed repository.updated Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Repository changed repository.updated"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "qdr_pat_<hint> (opens in a new tab) token <time> priya 10. 12. 4. 7 Token created token.created Success Details of the event of <time>":
+      - rowheader "qdr_pat_<hint> (opens in a new tab) token":
+        - link "qdr_pat_<hint> (opens in a new tab)":
+          - /url: /ui/admin/tokens
+          - text: qdr_pat_<hint>
+        - text: token
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Token created token.created"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab) <time> priya 10. 12. 4. 7 Package version published package.published Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+        - link "@web (opens in a new tab)":
+          - /url: /ui/projects/web/packages/-/namespaces/npm/@web
+          - text: "@ web"
+        - text: /
+        - link "ui-kit (opens in a new tab)":
+          - /url: /ui/projects/web/packages/npm/@web/ui-kit
+          - text: ui-kit
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Package version published package.published"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) <time> priya 10. 12. 4. 7 Repository changed repository.updated Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Repository changed repository.updated"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "qdr_pat_<hint> (opens in a new tab) token <time> priya 10. 12. 4. 7 Token created token.created Success Details of the event of <time>":
+      - rowheader "qdr_pat_<hint> (opens in a new tab) token":
+        - link "qdr_pat_<hint> (opens in a new tab)":
+          - /url: /ui/admin/tokens
+          - text: qdr_pat_<hint>
+        - text: token
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Token created token.created"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab) <time> priya 10. 12. 4. 7 Package version published package.published Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+        - link "@web (opens in a new tab)":
+          - /url: /ui/projects/web/packages/-/namespaces/npm/@web
+          - text: "@ web"
+        - text: /
+        - link "ui-kit (opens in a new tab)":
+          - /url: /ui/projects/web/packages/npm/@web/ui-kit
+          - text: ui-kit
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Package version published package.published"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) <time> priya 10. 12. 4. 7 Repository changed repository.updated Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Repository changed repository.updated"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "qdr_pat_<hint> (opens in a new tab) token <time> priya 10. 12. 4. 7 Token created token.created Success Details of the event of <time>":
+      - rowheader "qdr_pat_<hint> (opens in a new tab) token":
+        - link "qdr_pat_<hint> (opens in a new tab)":
+          - /url: /ui/admin/tokens
+          - text: qdr_pat_<hint>
+        - text: token
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Token created token.created"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab) <time> priya 10. 12. 4. 7 Package version published package.published Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+        - link "@web (opens in a new tab)":
+          - /url: /ui/projects/web/packages/-/namespaces/npm/@web
+          - text: "@ web"
+        - text: /
+        - link "ui-kit (opens in a new tab)":
+          - /url: /ui/projects/web/packages/npm/@web/ui-kit
+          - text: ui-kit
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Package version published package.published"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) <time> priya 10. 12. 4. 7 Repository changed repository.updated Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Repository changed repository.updated"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "qdr_pat_<hint> (opens in a new tab) token <time> priya 10. 12. 4. 7 Token created token.created Success Details of the event of <time>":
+      - rowheader "qdr_pat_<hint> (opens in a new tab) token":
+        - link "qdr_pat_<hint> (opens in a new tab)":
+          - /url: /ui/admin/tokens
+          - text: qdr_pat_<hint>
+        - text: token
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Token created token.created"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab) <time> priya 10. 12. 4. 7 Package version published package.published Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+        - link "@web (opens in a new tab)":
+          - /url: /ui/projects/web/packages/-/namespaces/npm/@web
+          - text: "@ web"
+        - text: /
+        - link "ui-kit (opens in a new tab)":
+          - /url: /ui/projects/web/packages/npm/@web/ui-kit
+          - text: ui-kit
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Package version published package.published"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) <time> priya 10. 12. 4. 7 Repository changed repository.updated Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Repository changed repository.updated"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "qdr_pat_<hint> (opens in a new tab) token <time> priya 10. 12. 4. 7 Token created token.created Success Details of the event of <time>":
+      - rowheader "qdr_pat_<hint> (opens in a new tab) token":
+        - link "qdr_pat_<hint> (opens in a new tab)":
+          - /url: /ui/admin/tokens
+          - text: qdr_pat_<hint>
+        - text: token
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Token created token.created"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab) <time> priya 10. 12. 4. 7 Package version published package.published Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+        - link "@web (opens in a new tab)":
+          - /url: /ui/projects/web/packages/-/namespaces/npm/@web
+          - text: "@ web"
+        - text: /
+        - link "ui-kit (opens in a new tab)":
+          - /url: /ui/projects/web/packages/npm/@web/ui-kit
+          - text: ui-kit
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Package version published package.published"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) <time> priya 10. 12. 4. 7 Repository changed repository.updated Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Repository changed repository.updated"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "qdr_pat_<hint> (opens in a new tab) token <time> priya 10. 12. 4. 7 Token created token.created Success Details of the event of <time>":
+      - rowheader "qdr_pat_<hint> (opens in a new tab) token":
+        - link "qdr_pat_<hint> (opens in a new tab)":
+          - /url: /ui/admin/tokens
+          - text: qdr_pat_<hint>
+        - text: token
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Token created token.created"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab) <time> priya 10. 12. 4. 7 Package version published package.published Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+        - link "@web (opens in a new tab)":
+          - /url: /ui/projects/web/packages/-/namespaces/npm/@web
+          - text: "@ web"
+        - text: /
+        - link "ui-kit (opens in a new tab)":
+          - /url: /ui/projects/web/packages/npm/@web/ui-kit
+          - text: ui-kit
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Package version published package.published"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) <time> priya 10. 12. 4. 7 Repository changed repository.updated Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Repository changed repository.updated"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "qdr_pat_<hint> (opens in a new tab) token <time> priya 10. 12. 4. 7 Token created token.created Success Details of the event of <time>":
+      - rowheader "qdr_pat_<hint> (opens in a new tab) token":
+        - link "qdr_pat_<hint> (opens in a new tab)":
+          - /url: /ui/admin/tokens
+          - text: qdr_pat_<hint>
+        - text: token
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Token created token.created"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
+    - row "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab) <time> priya 10. 12. 4. 7 Package version published package.published Success Details of the event of <time>":
+      - rowheader "web (opens in a new tab) / npm-local (opens in a new tab) @web (opens in a new tab) / ui-kit (opens in a new tab)":
+        - link "web (opens in a new tab)":
+          - /url: /ui/projects/web
+          - text: web
+        - text: /
+        - link "npm-local (opens in a new tab)":
+          - /url: /ui/projects/web/repositories/npm-local
+          - text: npm-local
+        - link "@web (opens in a new tab)":
+          - /url: /ui/projects/web/packages/-/namespaces/npm/@web
+          - text: "@ web"
+        - text: /
+        - link "ui-kit (opens in a new tab)":
+          - /url: /ui/projects/web/packages/npm/@web/ui-kit
+          - text: ui-kit
+      - cell "<time>":
+        - time: <time>
+      - cell "priya 10. 12. 4. 7"
+      - cell "Package version published package.published"
+      - cell "Success Details of the event of <time>":
+        - text: Success
+        - link "Details of the event of <time>":
+          - /url: /ui/admin/audit?range=30d&actor=priya&event=<digest>-0000-7000-8000-<digest>
+          - text: Details
