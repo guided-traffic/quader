@@ -1586,6 +1586,14 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   when an address is not the format's API root, the verdict staying green as shown (#119); sorting by grade orders the whole list in a
   repository's, a project's, a namespace's and the search's package lists (#106, #106b); the search's packages show "Wo" as
   `project/repository` and stay a table beside the pinned side bar (#131).
+- **#102 measured (2026-12-04), and #102b decided by the development agent.** Through a Bastion, `npm ci` of 475 packages holds with
+  room; a `dotnet restore` asks every package's versions at once (in flight = package references), so above 256 packages it is refused
+  at the edge, and an anonymous restore of 500 already fails at the Internet preset's flood figures (NuGet resends each refusal at once).
+  Through an OCI remote, the download ahead of the tag's other platforms is charged to the caller, doubling R-LIM-042's price of a
+  two-platform first pull. Decided under the owner's rules: (a) "built-in limits sized generously from what real clients do at scale" —
+  `edgeLimit.connections` 256 → 1,024, `edgeLimit.requestsPerSecond` 1,000 → 2,500, the Internet preset's anonymous burst and misses per
+  minute 1,000 → 2,500; (b) #95's "Quader's own overhead must not drive a client into a limit" — the download ahead is charged to the
+  system, not the caller. Numbers in `docs/developer/bastion.md` and R-LIM-042.
 - **Finding, 2026-12-04, gating job red: web (Angular) of run 47242379738.** #94's test `bastions.spec.ts` (R-BAS-075) builds a date
   text from the real clock and fails across a day boundary (at 01:24); its earlier failure, put down to load, was the same. The job was
   re-run once for the release; the test is made independent of the time of day by #94's builder.
