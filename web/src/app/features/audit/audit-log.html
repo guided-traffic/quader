@@ -1,12 +1,14 @@
 <quader-page-header heading="Audit log" i18n-heading="@@audit.heading">
-  <!-- The horizon of the log and its strip, the storage page's periods (R-UI-037, R-UI-265): pressed is the one in the address. -->
+  <!-- The horizon of the log and its strip, the storage page's periods (R-UI-037, R-UI-265): pressed is the one in the address. A button
+       is named by its word ("24 h"; WCAG 2.5.3, the visible label is the name) in the group Time range; the whole phrase is its tooltip
+       and description. -->
   <div actions class="segmented horizon" role="group" [attr.aria-label]="horizonLabel">
     @for (h of horizons; track h) {
       <button
         class="btn btn-default btn-sm"
         type="button"
         [attr.aria-pressed]="preset() === h"
-        [attr.aria-label]="horizonTitle(h)"
+        [quaderTooltip]="horizonTitle(h)"
         (click)="setHorizon(h)"
       >
         {{ horizonWord(h) }}

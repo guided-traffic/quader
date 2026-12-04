@@ -686,6 +686,10 @@ describe('Audit log', () => {
       const { root, fixture, router } = await open();
       const pressed = () => [...root.querySelectorAll<HTMLButtonElement>('.horizon button[aria-pressed="true"]')].map((b) => text(b));
       expect(pressed()).toEqual(['24 h']);
+      // A button's name is its visible word (WCAG 2.5.3, axe's label-content-name-mismatch); the whole phrase describes it.
+      const day = root.querySelector<HTMLButtonElement>('.horizon button')!;
+      expect(day.getAttribute('aria-label')).toBeNull();
+      expect(document.getElementById(day.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Events of the last 24\u00a0hours');
       button(root, '30\u00a0d').click();
       await settle(fixture);
       const [, extras] = (router.navigate as ReturnType<typeof vi.fn>).mock.calls.at(-1)!;

@@ -31,6 +31,7 @@ import { FilterPanel } from '../../shared/ui/filter-panel';
 import { ListChip, ListHead } from '../../shared/ui/list-head';
 import { NoValue } from '../../shared/ui/no-value';
 import { TimeAgo } from '../../shared/ui/time-ago';
+import { Tooltip } from '../../shared/ui/tooltip';
 import { PagedResource, failureOf, valueOf } from '../../shared/paged-resource';
 import { actionSuggestions, auditActionLabel, categoryLabel, outcomeLabel } from './audit-labels';
 import { PageHeader } from '../../shared/ui/page-header';
@@ -122,6 +123,7 @@ export const DEFAULT_HORIZON = '24h';
     PartsText,
     StickyWhenFits,
     TimeAgo,
+    Tooltip,
   ],
   templateUrl: './audit-log.html',
   styleUrl: './audit-log.scss',

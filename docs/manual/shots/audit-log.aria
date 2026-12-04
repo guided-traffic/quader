@@ -1,10 +1,10 @@
 - heading "Audit log" [level=1]
 - group "Time range":
-  - button "Events of the last <time>": 24 h
-  - button "Events of the last <time>": 7 d
-  - button "Events of the last <time>" [pressed]: 30 d
-  - button "Events of the last <time>": 90 d
-  - button "Events of the <time>": <time>
+  - button "24 h"
+  - button "7 d"
+  - button "30 d" [pressed]
+  - button "90 d"
+  - button "<time>"
 - button "Refresh"
 - search "Search the log by person, token or address":
   - list "Searched for":
