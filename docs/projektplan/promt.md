@@ -1776,6 +1776,11 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   explains why not and points to a mapping that pins a group). Before landing, as the preview said: the read list in words instead of
   raw syntax, the public issuer's sentence, and the doubled "Test with claims". Lands after CI P1 and P2; its migration is numbered in
   landing order.
+- **The owner on CI P4's preview (version 3), 2026-12-04: "CI P4 freigegeben"** — connected accounts at CI providers, sealed to
+  the sign-in, found and disconnected in the user settings, reworked after his critique (the access badge says only "Active", second
+  lines muted with room, the providers to connect a list with one quiet "Connect" at each row's end like "Disconnect" and the tokens'
+  "Revoke", an address only where the name does not say it). Lands after CI P7, rebased onto main, its migration numbered in landing
+  order.
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
