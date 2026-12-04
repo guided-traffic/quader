@@ -1756,6 +1756,9 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   - **CI P4** (agent-aa2fe546fe0ebdf20): one commit (1fe217e82) and uncommitted work, at its renders.
   - **CI P7, P5, P6, P3** not started.
   - The builders' UI instances 2, 3 and 5 are stopped (containers kept); the owner's instance 1 runs.
+- **The owner, 2026-12-04: "Okay, wir können weiter machen, wieder voll Kraft voraus mit bis zu 4 Agents gleichzeitig"** — the
+  pause of new agents (above) is lifted. #114's check fix, CI P1 and CI P4 resume at their step; CI P7 starts in the fourth slot on
+  CI P1's commit (the plan's order: P7 after P1), its migration renumbered at landing.
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
