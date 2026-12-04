@@ -81,7 +81,7 @@ function namesOf(r: Pick<UpstreamRepository, 'listedBy' | 'listedByNames'>): str
   const shown = r.listedByNames.join(', ');
   const rest = r.listedBy - r.listedByNames.length;
   if (rest <= 0) return shown;
-  const more = rest === 1 ? $localize`:@@wellknown.status.more-one:and 1 more` : $localize`:@@wellknown.status.more:and ${rest}:count: more`;
+  const more = rest === 1 ? $localize`:@@wellknown.status.more-one:and 1\u00a0more` : $localize`:@@wellknown.status.more:and ${rest}:count:\u00a0more`;
   return shown ? `${shown} ${more}` : more;
 }
 
@@ -96,11 +96,11 @@ export function offListedHint(r: Pick<UpstreamRepository, 'state' | 'listedBy' |
   if (r.state === 'retired') {
     return n === 1
       ? $localize`:@@wellknown.status.retired-listed-one:No longer offered: the virtual repository ${names}:names: lists it and gets nothing from it. Remove it there.`
-      : $localize`:@@wellknown.status.retired-listed:No longer offered: the ${n}:count: virtual repositories that list it get nothing from it: ${names}:names:. Remove it there.`;
+      : $localize`:@@wellknown.status.retired-listed:No longer offered: the ${n}:count:\u00a0virtual repositories that list it get nothing from it: ${names}:names:. Remove it there.`;
   }
   return n === 1
     ? $localize`:@@wellknown.status.off-listed-one:Off: the virtual repository ${names}:names: lists it and gets nothing from it until it is on.`
-    : $localize`:@@wellknown.status.off-listed:Off: the ${n}:count: virtual repositories that list it get nothing from it until it is on: ${names}:names:.`;
+    : $localize`:@@wellknown.status.off-listed:Off: the ${n}:count:\u00a0virtual repositories that list it get nothing from it until it is on: ${names}:names:.`;
 }
 
 /**
@@ -113,8 +113,8 @@ export function offStoredHint(r: Pick<UpstreamRepository, 'state' | 'storedFiles
   const size = formatSize(r.storedBytes, locale);
   const files = r.storedFiles;
   return files === 1
-    ? $localize`:@@wellknown.status.off-stored-one:Off, and its cache still holds 1 file of ${size}:size:. It takes storage and could be deleted; switched on, the registry serves it again.`
-    : $localize`:@@wellknown.status.off-stored:Off, and its cache still holds ${files}:count: files of ${size}:size:. They take storage and could be deleted; switched on, the registry serves them again.`;
+    ? $localize`:@@wellknown.status.off-stored-one:Off, and its cache still holds 1\u00a0file of ${size}:size:. It takes storage and could be deleted; switched on, the registry serves it again.`
+    : $localize`:@@wellknown.status.off-stored:Off, and its cache still holds ${files}:count:\u00a0files of ${size}:size:. They take storage and could be deleted; switched on, the registry serves them again.`;
 }
 
 /** The accessible name of a row's switch: "Switch on Docker Hub" (R-UI-187). */
@@ -271,7 +271,7 @@ export function accountFilesWarning(files: AccountFiles, registry: string, fromS
     case 'empty':
       return $localize`:@@wellknown.account.warn.empty:A file of the account is empty on this server, so every request to ${registry}:registry: fails until it holds a value.`;
     case 'invalid':
-      return $localize`:@@wellknown.account.warn.invalid:A file of the account cannot be used on this server (it cannot be read, is larger than 8 KiB, holds a line break, or the username holds a colon), so every request to ${registry}:registry: fails until it is corrected.`;
+      return $localize`:@@wellknown.account.warn.invalid:A file of the account cannot be used on this server (it cannot be read, is larger than 8\u00a0KiB, holds a line break, or the username holds a colon), so every request to ${registry}:registry: fails until it is corrected.`;
   }
 }
 

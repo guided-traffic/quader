@@ -29,8 +29,8 @@ export const REPOSITORIES_NAMED = 5;
 export function distributedNote(repositories: number): string {
   if (repositories === 0) return $localize`:@@bastion.projects.note-zero:No repository distributed yet`;
   return repositories === 1
-    ? $localize`:@@bastion.projects.note-one:1 repository distributed`
-    : $localize`:@@bastion.projects.note:${repositories}:count: repositories distributed`;
+    ? $localize`:@@bastion.projects.note-one:1\u00a0repository distributed`
+    : $localize`:@@bastion.projects.note:${repositories}:count:\u00a0repositories distributed`;
 }
 
 /**
@@ -131,7 +131,7 @@ export function distributedNote(repositories: number): string {
       }
       @if (!page() && totals().projects > (rows()?.length ?? 0)) {
         <p class="all">
-          <a [routerLink]="pageLink()" data-testid="bastion-projects-all" i18n="@@bastion.projects.all">All {{ totals().projects }} projects</a>
+          <a [routerLink]="pageLink()" data-testid="bastion-projects-all" i18n="@@bastion.projects.all">All {{ totals().projects }}&nbsp;projects</a>
         </p>
       }
     </ng-template>
@@ -289,7 +289,7 @@ export class BastionProjects {
 
   protected moreText(p: BastionProject): string {
     const n = p.repositories.length - REPOSITORIES_NAMED;
-    return $localize`:@@bastion.projects.more:and ${n}:count: more`;
+    return $localize`:@@bastion.projects.more:and ${n}:count:\u00a0more`;
   }
 
   private pageSize(): number {
@@ -360,7 +360,7 @@ export class BastionProjects {
         ? $localize`:@@bastion.projects.remove-text-zero:None of its repositories is distributed there yet. Its owners can no longer choose this Bastion.`
         : n === 1
           ? $localize`:@@bastion.projects.remove-text-one:Its distributed repository is no longer served there, within seconds. Its owner's choice goes with it: allowing the project again distributes nothing until they choose again.`
-          : $localize`:@@bastion.projects.remove-text:Its ${n}:count: distributed repositories are no longer served there, within seconds. Their owners' choices go with it: allowing the project again distributes nothing until they choose again.`;
+          : $localize`:@@bastion.projects.remove-text:Its ${n}:count:\u00a0distributed repositories are no longer served there, within seconds. Their owners' choices go with it: allowing the project again distributes nothing until they choose again.`;
     const answer = await this.confirmer.ask({
       title: $localize`:@@bastion.projects.remove-title:Remove ${project}:project: from ${name}:name:?`,
       lines: [line],

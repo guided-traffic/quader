@@ -18,12 +18,12 @@ export function usedByText(p: LimitProfile, locale: string): string {
   const parts: string[] = [];
   const a = p.usedBy.assignments;
   const m = p.usedBy.projectMaximums;
-  if (a > 0) parts.push(a === 1 ? $localize`:@@limits.profiles.one-rule:1 rule` : $localize`:@@limits.profiles.rules:${formatCount(a, locale)}:count: rules`);
+  if (a > 0) parts.push(a === 1 ? $localize`:@@limits.profiles.one-rule:1\u00a0rule` : $localize`:@@limits.profiles.rules:${formatCount(a, locale)}:count:\u00a0rules`);
   if (m > 0)
     parts.push(
       m === 1
-        ? $localize`:@@limits.profiles.one-maximum:1 project maximum`
-        : $localize`:@@limits.profiles.maximums:${formatCount(m, locale)}:count: project maximums`,
+        ? $localize`:@@limits.profiles.one-maximum:1\u00a0project maximum`
+        : $localize`:@@limits.profiles.maximums:${formatCount(m, locale)}:count:\u00a0project maximums`,
     );
   return parts.join(', ');
 }

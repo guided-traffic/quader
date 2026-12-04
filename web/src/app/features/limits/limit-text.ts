@@ -45,9 +45,9 @@ export function formatBytes(bytes: number, locale: string): string {
     [1e3, 'kB'],
   ];
   for (const [size, unit] of units) {
-    if (Math.abs(bytes) >= size) return `${n(bytes / size, locale)} ${unit}`;
+    if (Math.abs(bytes) >= size) return `${n(bytes / size, locale)}\u00a0${unit}`;
   }
-  return `${n(bytes, locale, '1.0-0')} B`;
+  return `${n(bytes, locale, '1.0-0')}\u00a0B`;
 }
 
 /** A count with grouping ("50,000"). */
@@ -59,20 +59,20 @@ export function formatCount(value: number, locale: string): string {
 export function limitText(figure: Figure, value: number | null | undefined, locale: string): string {
   if (value === null || value === undefined) return $localize`:@@limits.unlimited:Unlimited`;
   const unit = unitOf(figure);
-  const amount = unit === 'count' ? formatCount(value, locale) : `${n(value / factorOf(figure), locale, '1.0-3')} ${unit === 'mb' ? 'MB' : 'GB'}`;
+  const amount = unit === 'count' ? formatCount(value, locale) : `${n(value / factorOf(figure), locale, '1.0-3')}\u00a0${unit === 'mb' ? 'MB' : 'GB'}`;
   switch (figure) {
     case 'requestsPerSecond':
     case 'cachedBytesPerSecond':
     case 'uncachedBytesPerSecond':
       return $localize`:@@limits.limit.per-second:${amount}:amount: per second`;
     case 'requestsBurst':
-      return $localize`:@@limits.limit.burst:${amount}:amount: burst`;
+      return $localize`:@@limits.limit.burst:${amount}:amount:\u00a0burst`;
     case 'bytesPerDay':
       return $localize`:@@limits.limit.per-day:${amount}:amount: per day`;
     case 'parallelTransfers':
       return value === 1
-        ? $localize`:@@limits.limit.parallel-one:1 transfer in parallel`
-        : $localize`:@@limits.limit.parallel:${amount}:amount: transfers in parallel`;
+        ? $localize`:@@limits.limit.parallel-one:1\u00a0transfer in parallel`
+        : $localize`:@@limits.limit.parallel:${amount}:amount:\u00a0transfers in parallel`;
     default:
       return $localize`:@@limits.limit.per-hour:${amount}:amount: per hour`;
   }

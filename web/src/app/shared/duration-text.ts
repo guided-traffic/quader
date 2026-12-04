@@ -8,10 +8,10 @@ export function durationText(seconds: number): string {
   const d = Math.floor(s / 86_400);
   const h = Math.floor((s % 86_400) / 3_600);
   const m = Math.floor((s % 3_600) / 60);
-  if (d > 0) return h > 0 ? `${d} d ${h} h` : `${d} d`;
-  if (h > 0) return m > 0 ? `${h} h ${m} min` : `${h} h`;
-  if (m > 0) return `${m} min`;
-  return `${s} s`;
+  if (d > 0) return h > 0 ? `${d}\u00a0d ${h}\u00a0h` : `${d}\u00a0d`;
+  if (h > 0) return m > 0 ? `${h}\u00a0h ${m}\u00a0min` : `${h}\u00a0h`;
+  if (m > 0) return `${m}\u00a0min`;
+  return `${s}\u00a0s`;
 }
 
 /**
@@ -19,11 +19,11 @@ export function durationText(seconds: number): string {
  * hour, then the two largest units as `durationText` writes them (`1 h 5 min`).
  */
 export function elapsedText(seconds: number): string {
-  if (seconds < 1) return '< 1 s';
+  if (seconds < 1) return '<\u00a01\u00a0s';
   const s = Math.round(seconds);
   if (s >= 3_600) return durationText(s);
   const m = Math.floor(s / 60);
   const rest = s % 60;
-  if (m === 0) return `${rest} s`;
-  return rest > 0 ? `${m} min ${rest} s` : `${m} min`;
+  if (m === 0) return `${rest}\u00a0s`;
+  return rest > 0 ? `${m}\u00a0min ${rest}\u00a0s` : `${m}\u00a0min`;
 }

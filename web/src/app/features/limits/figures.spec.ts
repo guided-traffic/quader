@@ -28,14 +28,14 @@ describe('Download limits: figures and callers (R-UI-178, R-UI-179)', () => {
     expect(compactFigures(PROFILE_FIGURES['unlimited']!, 'en-US')).toBe('Unlimited');
     // The day is a word of the language: German says "GB/Tag", never the English "day" (the glossary's "pro Tag").
     const target = (id: string): string => new RegExp(`<unit id="${id.replace(/\./g, '\\.')}">[\\s\\S]*?<target>([\\s\\S]*?)</target>`).exec(german)?.[1] ?? '';
-    expect(target('limits.compact.day')).toBe('<ph id="0" equiv="n" disp="gb(day)"/> GB/Tag');
+    expect(target('limits.compact.day')).toBe('<ph id="0" equiv="n" disp="gb(day)"/>\u00a0GB/Tag');
     expect(target('limits.window.day')).toBe('/Tag');
     expect(compactFigures({ ...PROFILE_FIGURES['standard']!, requestsBurst: null, refusedPerHour: null }, 'en-US')).not.toContain('burst');
   });
 
   it('R-LIM-041 names the parallel figure transfers and says what one pull or install holds where it is set', () => {
     expect(figureName('parallelTransfers')).toBe('Parallel transfers');
-    expect(limitText('parallelTransfers', 250, 'en-US')).toBe('250 transfers in parallel');
+    expect(limitText('parallelTransfers', 250, 'en-US')).toBe('250\u00a0transfers in parallel');
     const group = figureGroups().find((g) => g.figures.includes('parallelTransfers'));
     expect(group?.heading).toBe('Transfers');
     expect(group?.help).toContain('Each layer of an image and each package of an install is one transfer');
@@ -50,11 +50,11 @@ describe('Download limits: figures and callers (R-UI-178, R-UI-179)', () => {
   });
 
   it('R-UI-179 names the overrides after the profile, two at most, then how many more', () => {
-    expect(overridesSummary({ uncachedBytesPerHour: 20_000_000_000 }, 'en-US')).toEqual(['+ uncached 20 GB/h']);
+    expect(overridesSummary({ uncachedBytesPerHour: 20_000_000_000 }, 'en-US')).toEqual(['+ uncached 20\u00a0GB/h']);
     expect(overridesSummary({ requestsPerHour: 10, parallelTransfers: 100, bytesPerDay: null, refusedPerHour: 5 }, 'en-US')).toEqual([
       '+ requests 10/h',
       '+ parallel transfers 100',
-      '+ 2 more',
+      '+ 2\u00a0more',
     ]);
   });
 
@@ -89,8 +89,8 @@ describe('Download limits: figures and callers (R-UI-178, R-UI-179)', () => {
   it('R-UI-178 suggests a key from the name and formats amounts', () => {
     expect(keyFromName('Partners with a contract')).toBe('partners-with-a-contract');
     expect(keyFromName('2nd tier')).toBe('nd-tier');
-    expect(formatBytes(1_203_000_000, 'en-US')).toBe('1.2 GB');
-    expect(formatBytes(512, 'en-US')).toBe('512 B');
-    expect(limitText('cachedBytesPerHour', 300_000_000_000, 'en-US')).toBe('300 GB per hour');
+    expect(formatBytes(1_203_000_000, 'en-US')).toBe('1.2\u00a0GB');
+    expect(formatBytes(512, 'en-US')).toBe('512\u00a0B');
+    expect(limitText('cachedBytesPerHour', 300_000_000_000, 'en-US')).toBe('300\u00a0GB per hour');
   });
 });

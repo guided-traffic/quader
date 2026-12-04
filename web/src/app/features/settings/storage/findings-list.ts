@@ -70,7 +70,7 @@ export type FindingsShown = 'open' | 'all';
                     <a [routerLink]="itemLink(i)" translate="no">{{ i.project }}/{{ i.repository }}: {{ i.path }}</a>
                   }
                   @if (f.itemCount > 1) {
-                    &ngsp;<span class="secondary" i18n="@@storage.findings.more-items">+ {{ f.itemCount - 1 }} more</span>
+                    &ngsp;<span class="secondary" i18n="@@storage.findings.more-items">+ {{ f.itemCount - 1 }}&nbsp;more</span>
                   }
                 </span>
               }

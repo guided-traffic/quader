@@ -66,7 +66,7 @@ const PANEL_PAGE = 20;
                     <span>{{ a }}</span>
                   }
                   @if (r.refusals > 0) {
-                    <span i18n="@@requests.refusals">{r.refusals, plural, =1 {refused to clients once} other {refused to clients {{ r.refusals }} times}}</span>
+                    <span i18n="@@requests.refusals">{r.refusals, plural, =1 {refused to clients once} other {refused to clients {{ r.refusals }}&nbsp;times}}</span>
                   }
                   <span><quader-time-ago [at]="r.lastAt" absolute="title" /></span>
                 </p>
@@ -293,8 +293,8 @@ export class DeliveryRequestsPanel {
     const name = r.askers[0]?.name;
     if (r.askerCount === 1 && name) return $localize`:@@requests.asked-by-one:asked by ${name}:name:`;
     return r.askerCount === 1
-      ? $localize`:@@requests.asked-by-a-person:asked by 1 person`
-      : $localize`:@@requests.asked-by-many:asked by ${r.askerCount}:count: people`;
+      ? $localize`:@@requests.asked-by-a-person:asked by 1\u00a0person`
+      : $localize`:@@requests.asked-by-many:asked by ${r.askerCount}:count:\u00a0people`;
   }
 
   /** The askers' notes, for those who decide. */

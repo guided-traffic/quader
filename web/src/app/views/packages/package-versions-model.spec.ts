@@ -151,11 +151,11 @@ describe('The versions table of a package (R-UI-110)', () => {
 
   it('R-UI-112 the grade reads as its total and its fixable findings, in the language of the build', () => {
     expect(gradeSummaryText(sampleGrade('E', { critical: 13, high: 160, medium: 113, low: 14, none: 2, unknown: 843 }, { fixable: 112 }), 'en')).toBe(
-      '1,145 findings · 112 fixable',
+      '1,145\u00a0findings · 112\u00a0fixable',
     );
-    expect(gradeSummaryText(sampleGrade('A', { low: 1 }), 'en')).toBe('1 finding · 0 fixable');
+    expect(gradeSummaryText(sampleGrade('A', { low: 1 }), 'en')).toBe('1\u00a0finding · 0\u00a0fixable');
     expect(gradeSummaryText(sampleGrade('S'), 'en')).toBe('no findings');
     expect(gradeSummaryText(sampleGrade('N/A', {}, { state: 'no_scanner' }), 'en')).toBe('No scanner');
-    expect(gradeSummaryText(sampleGrade('C', { high: 1234 }, { fixable: 1000 }), 'de')).toBe('1.234 findings · 1.000 fixable');
+    expect(gradeSummaryText(sampleGrade('C', { high: 1234 }, { fixable: 1000 }), 'de')).toBe('1.234\u00a0findings · 1.000\u00a0fixable');
   });
 });

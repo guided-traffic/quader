@@ -85,7 +85,7 @@ describe('The security dashboard (R-VULN-022, R-UI-158, R-UI-159)', () => {
     expect(r.fake.listed.at(-1)?.project).toEqual([]);
     expect(r.fake.calls).toContain('summary');
     expect(r.fake.calls.some((c) => c.startsWith('trend'))).toBe(true);
-    expect(bar(r)).toContain('2 Critical');
+    expect(bar(r)).toContain('2\u00a0Critical');
     expect(r.root.querySelector('quader-vuln-trend')).toBeTruthy();
     await expectAccessible(r.root);
   });
@@ -145,9 +145,9 @@ describe('The security dashboard (R-VULN-022, R-UI-158, R-UI-159)', () => {
     expect(r.fake.listed.at(-1)?.project).toEqual(['shop']);
     expect(rows(r)).toHaveLength(1);
     expect(text(rows(r)[0]!)).toContain('minimist');
-    expect(bar(r)).toContain('1 Critical');
-    expect(bar(r)).toContain('0 High');
-    const critical = [...r.root.querySelectorAll<HTMLAnchorElement>('quader-severity-bar a')].find((a) => a.getAttribute('aria-label') === '1 Critical')!;
+    expect(bar(r)).toContain('1\u00a0Critical');
+    expect(bar(r)).toContain('0\u00a0High');
+    const critical = [...r.root.querySelectorAll<HTMLAnchorElement>('quader-severity-bar a')].find((a) => a.getAttribute('aria-label') === '1\u00a0Critical')!;
     expect(critical.getAttribute('href')).toContain('project=shop');
     expect(chipTexts(r.root)).toContain('Project: Online shop');
     const chip = [...r.root.querySelectorAll('.chip')].find((c) => text(c).includes('Project: Online shop'))!;

@@ -62,7 +62,7 @@ export function syncRunWords(s: RemoteDownloadSync, upstream: string | null): Sy
     case 'expanding':
       return word($localize`:@@syncs.run.finding:Finding what is new`, 'badge', 'sync');
     case 'queued':
-      return word($localize`:@@syncs.run.running:Downloading ${run.versionsQueued}:count: new`, 'badge', 'sync');
+      return word($localize`:@@syncs.run.running:Downloading ${run.versionsQueued}:count:\u00a0new`, 'badge', 'sync');
     case 'failed':
       return word($localize`:@@syncs.run.failed:Failed`, 'bad', 'error');
     case 'cancelled':
@@ -70,7 +70,7 @@ export function syncRunWords(s: RemoteDownloadSync, upstream: string | null): Sy
   }
   return run.versionsQueued === 0
     ? word($localize`:@@syncs.run.nothing-new:Nothing new`, 'ok', 'check_circle')
-    : word($localize`:@@syncs.run.downloaded:Downloaded ${run.versionsQueued}:count: new`, 'ok', 'check_circle');
+    : word($localize`:@@syncs.run.downloaded:Downloaded ${run.versionsQueued}:count:\u00a0new`, 'ok', 'check_circle');
 }
 
 /**

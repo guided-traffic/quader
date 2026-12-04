@@ -457,9 +457,9 @@ export class RemoteUpstream {
     if (this.listing() !== 'search' || p.total === null) return null;
     const window = this.caps()?.searchWindow ?? null;
     if (p.truncated && window !== null) {
-      return $localize`:@@upstream.results.total-window:${groupedCount(p.total)}:total: hits; the upstream shows at most the first ${groupedCount(window)}:window:`;
+      return $localize`:@@upstream.results.total-window:${groupedCount(p.total)}:total:\u00a0hits; the upstream shows at most the first ${groupedCount(window)}:window:`;
     }
-    return p.total === 1 ? $localize`:@@upstream.results.total-one:1 hit` : $localize`:@@upstream.results.total:${groupedCount(p.total)}:total: hits`;
+    return p.total === 1 ? $localize`:@@upstream.results.total-one:1\u00a0hit` : $localize`:@@upstream.results.total:${groupedCount(p.total)}:total:\u00a0hits`;
   }
 
   /** In mode `onlyAllowed` the hits a reader does not see (Q-CUR-14). */
@@ -467,8 +467,8 @@ export class RemoteUpstream {
     const n = p.withheld ?? 0;
     if (n <= 0) return null;
     return n === 1
-      ? $localize`:@@upstream.results.withheld-one:1 hit is not allowed in this repository; look a package up by its exact name to ask for it.`
-      : $localize`:@@upstream.results.withheld:${n}:count: hits are not allowed in this repository; look a package up by its exact name to ask for it.`;
+      ? $localize`:@@upstream.results.withheld-one:1\u00a0hit is not allowed in this repository; look a package up by its exact name to ask for it.`
+      : $localize`:@@upstream.results.withheld:${n}:count:\u00a0hits are not allowed in this repository; look a package up by its exact name to ask for it.`;
   }
 
   /** What the list reads while it loads a new question (R-UI-217). */

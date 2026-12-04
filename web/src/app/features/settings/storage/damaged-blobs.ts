@@ -64,7 +64,7 @@ export const DAMAGED_SHOWN = 20;
                 }
                 @if (b.itemCount > 1) {
                   &ngsp;<span class="secondary" i18n="@@storage.damaged.more-items"
-                    >{moreItems(b), plural, =1 {and 1 more} other {and {{ moreItems(b) }} more}}</span
+                    >{moreItems(b), plural, =1 {and 1&nbsp;more} other {and {{ moreItems(b) }}&nbsp;more}}</span
                   >
                 }
               } @else {

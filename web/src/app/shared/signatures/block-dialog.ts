@@ -71,13 +71,13 @@ export const BLOCK_RELEASES_SHOWN = 5;
                 <p data-testid="block-released-origin">
                   @if (i.releasedCount === 1) {
                     <ng-container i18n="@@sig.block.released-origin-one"
-                      >Someone released 1 artifact of this signer by hand with <strong>Release for this repository</strong>, at a refused
+                      >Someone released 1&nbsp;artifact of this signer by hand with <strong>Release for this repository</strong>, at a refused
                       download under Security audit › Signatures or on the artifact's page, because the repository did not pass it for its
                       signatures. A release lets an artifact through whatever its signatures say, so the block does not refuse it.</ng-container
                     >
                   } @else {
                     <ng-container i18n="@@sig.block.released-origin"
-                      >Someone released {{ i.releasedCount }} artifacts of this signer by hand with
+                      >Someone released {{ i.releasedCount }}&nbsp;artifacts of this signer by hand with
                       <strong>Release for this repository</strong>, at a refused download under Security audit › Signatures or on the
                       artifact's page, because the repository did not pass them for their signatures. A release lets an artifact through
                       whatever its signatures say, so the block does not refuse them.</ng-container
@@ -109,12 +109,12 @@ export const BLOCK_RELEASES_SHOWN = 5;
                 @if (i.released.length > shown) {
                   <p>
                     <a [routerLink]="releasesLink" [queryParams]="releasesQuery()" fragment="releases" target="_blank" i18n="@@sig.block.releases-all"
-                      >All {{ i.released.length }} releases of this signer</a
+                      >All {{ i.released.length }}&nbsp;releases of this signer</a
                     >
                   </p>
                 }
                 @if (i.releasedCount > i.released.length) {
-                  <p class="secondary" i18n="@@sig.block.releases-hidden">{{ i.releasedCount - i.released.length }} more in repositories you cannot read.</p>
+                  <p class="secondary" i18n="@@sig.block.releases-hidden">{{ i.releasedCount - i.released.length }}&nbsp;more in repositories you cannot read.</p>
                 }
                 <p data-testid="block-released-end">
                   @if (canWithdraw() && i.released.length > 0) {
@@ -268,9 +268,9 @@ export class BlockDialog {
       });
       this.notifier.status(
         released.length === 1
-          ? $localize`:@@sig.block.created-withdrawn-one:Signer blocked and 1 release withdrawn. Its signatures read "Signed · signer not trusted" once the trust is recomputed.`
+          ? $localize`:@@sig.block.created-withdrawn-one:Signer blocked and 1\u00a0release withdrawn. Its signatures read "Signed · signer not trusted" once the trust is recomputed.`
           : released.length > 0
-          ? $localize`:@@sig.block.created-withdrawn:Signer blocked and ${released.length}:count: releases withdrawn. Its signatures read "Signed · signer not trusted" once the trust is recomputed.`
+          ? $localize`:@@sig.block.created-withdrawn:Signer blocked and ${released.length}:count:\u00a0releases withdrawn. Its signatures read "Signed · signer not trusted" once the trust is recomputed.`
           : $localize`:@@sig.block.created:Signer blocked. Its signatures read "Signed · signer not trusted" once the trust is recomputed.`,
       );
       this.ref.close(created);

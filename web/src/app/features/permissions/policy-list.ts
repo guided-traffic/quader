@@ -168,6 +168,6 @@ export class PolicyList {
   protected repositorySummary(p: PermissionPolicy): string {
     const repos = p.resources.repositories ?? [];
     const shown = repos.slice(0, 3).join(', ');
-    return repos.length > 3 ? $localize`:@@policies.sum.more:${shown}:list: and ${repos.length - 3}:count: more` : shown;
+    return repos.length > 3 ? $localize`:@@policies.sum.more:${shown}:list: and ${repos.length - 3}:count:\u00a0more` : shown;
   }
 }

@@ -357,7 +357,7 @@
                   <p class="warning" role="note" data-testid="scanner-database-lag">
                     <span class="material-icons" aria-hidden="true">autorenew</span>
                     <span i18n="@@system.scanner.database-lag"
-                      >{lag.lagging, plural, =1 {1 of {{ lag.ready }} ready replicas does not hold the database in use yet: the detections it is asked for wait until it has loaded it.} other {{{ lag.lagging }} of {{ lag.ready }} ready replicas do not hold the database in use yet: the detections they are asked for wait until they have loaded it.}}</span
+                      >{lag.lagging, plural, =1 {1 of {{ lag.ready }}&nbsp;ready replicas does not hold the database in use yet: the detections it is asked for wait until it has loaded it.} other {{{ lag.lagging }} of {{ lag.ready }}&nbsp;ready replicas do not hold the database in use yet: the detections they are asked for wait until they have loaded it.}}</span
                     >
                   </p>
                 }
@@ -387,7 +387,7 @@
       <p>
         <span class="material-icons warn" aria-hidden="true">warning</span>
         <span i18n="@@system.valkey.summary.degraded"
-          >{v.liveReplicas, plural, =1 {Degraded on {{ v.degradedReplicas }} of 1 replica} other {Degraded on {{ v.degradedReplicas }} of {{ v.liveReplicas }} replicas}}</span
+          >{v.liveReplicas, plural, =1 {Degraded on {{ v.degradedReplicas }} of 1&nbsp;replica} other {Degraded on {{ v.degradedReplicas }} of {{ v.liveReplicas }}&nbsp;replicas}}</span
         >
         @if (v.reasons.length > 0) {
           <span> ({{ valkeyReasons(v.reasons) }})</span>

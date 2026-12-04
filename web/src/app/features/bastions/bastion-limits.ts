@@ -57,7 +57,7 @@ const MB = 1e6;
     @if (edge(); as e) {
       <p class="hint warn line" data-testid="bastion-edge-warning">
         <span class="material-icons inline" aria-hidden="true">warning</span
-        ><span i18n="@@bastion.limits.edge">{e, plural, =1 {The ingress refuses more than 1 request a second per address, below this Bastion's flood figures.} other {The ingress refuses more than {{ edgeText(e) }} requests a second per address, below this Bastion's flood figures.}}</span>
+        ><span i18n="@@bastion.limits.edge">{e, plural, =1 {The ingress refuses more than 1&nbsp;request a second per address, below this Bastion's flood figures.} other {The ingress refuses more than {{ edgeText(e) }}&nbsp;requests a second per address, below this Bastion's flood figures.}}</span>
       </p>
     }
     <quader-bastion-egress part="warnings" [bastion]="bastion()" (changed)="changed.emit()" />
@@ -158,7 +158,7 @@ const MB = 1e6;
           }
         </p>
       } @else {
-        <p class="muted state-line" data-testid="bastion-no-report" i18n="@@bastion.state.none">No report in the last 5 minutes</p>
+        <p class="muted state-line" data-testid="bastion-no-report" i18n="@@bastion.state.none">No report in the last 5&nbsp;minutes</p>
       }
     </quader-setting>
 
@@ -273,7 +273,7 @@ export class BastionLimits {
   protected readonly presetHelp = $localize`:@@bastion.help.preset:Internet: strict limits, administrators too. Partner network: the installation's own profiles. Internal: no limits, everything counted. A choice first shows what it replaces.`;
   protected readonly modeHelp = $localize`:@@bastion.help.mode:Enforce applies the download limits at this Bastion; Audit only counts them. Flood protection, ceiling, slots and throughput hold in both.`;
   protected readonly throughputHelp = $localize`:@@bastion.help.throughput:The Bastion's share of the link between the two networks: only what it does not hold crosses it. Several deployments divide it, the slots and the anonymous ceiling equally. Empty is unlimited.`;
-  protected readonly nowHelp = $localize`:@@bastion.help.now:What the Bastion's replicas reported in the last 5 minutes, added up.`;
+  protected readonly nowHelp = $localize`:@@bastion.help.now:What the Bastion's replicas reported in the last 5\u00a0minutes, added up.`;
 
   protected readonly canLimits = computed(() => this.session.has('limits:write'));
   protected readonly canReadRules = computed(() => this.session.has('limits:read'));

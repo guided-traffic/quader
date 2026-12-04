@@ -46,7 +46,7 @@ describe('The section Problems (R-UI-265)', () => {
     expect(rows[2]).toContain('Uploads refused');
     expect(rows[2]).toContain('2 uploads');
     expect(rows[2]).toContain('Ongoing');
-    expect(root.querySelector('button.cell[data-tone="warning"]')!.getAttribute('aria-label')).toContain('unreachable 1 h 12 min on 3 replicas');
+    expect(root.querySelector('button.cell[data-tone="warning"]')!.getAttribute('aria-label')).toContain('unreachable 1\u00a0h 12\u00a0min on 3\u00a0replicas');
   });
 });
 
@@ -58,7 +58,7 @@ describe('The period of Settings › Storage (R-UI-262)', () => {
     expect(text(group.querySelector('[aria-pressed="true"]')!)).toBe('30 d');
     expect(storage(get).overviewPeriods.at(-1)).toBe('30d');
     expect(storage(get).historyReads.at(-1)).toBe('30d');
-    button(group, '7 d').click();
+    button(group, '7\u00a0d').click();
     await settle(fixture);
     expect(get(Router).url).toContain('period=7d');
     fixture.componentRef.setInput('period', '7d');

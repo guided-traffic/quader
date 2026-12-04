@@ -276,11 +276,11 @@ export class ReportTrend {
   protected rangeLabel(r: TrendRange): string {
     switch (r) {
       case '30':
-        return $localize`:@@vuln.trend.range-30:30 days`;
+        return $localize`:@@vuln.trend.range-30:30\u00a0days`;
       case '90':
-        return $localize`:@@vuln.trend.range-90:90 days`;
+        return $localize`:@@vuln.trend.range-90:90\u00a0days`;
       default:
-        return $localize`:@@vuln.trend.range-365:365 days`;
+        return $localize`:@@vuln.trend.range-365:365\u00a0days`;
     }
   }
 }

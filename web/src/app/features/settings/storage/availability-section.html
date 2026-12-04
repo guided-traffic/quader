@@ -1,7 +1,7 @@
 @let o = overview();
 <p class="target-line">
   <span class="help-anchor" i18n="@@storage.availability.target"
-    >{o.availability.target, plural, =1 {Target 1 copy per blob} other {Target {{ o.availability.target }} copies per blob}} · written before
+    >{o.availability.target, plural, =1 {Target 1&nbsp;copy per blob} other {Target {{ o.availability.target }}&nbsp;copies per blob}} · written before
     answering: {{ o.availability.minCopies }}</span
   ><quader-help [text]="targetHelp" [about]="targetSubject" />
 </p>
@@ -19,7 +19,7 @@
         <li [attr.data-tone]="p.tone">
           <span class="swatch" aria-hidden="true"></span
           ><ng-container i18n="@@storage.availability.part"
-            >{p.copies, plural, =0 {no copy} =1 {1 copy} other {{{ p.copies }} copies}}: {{ p.blobs | number }} ({{ formatSize(p.bytes) }})</ng-container
+            >{p.copies, plural, =0 {no copy} =1 {1&nbsp;copy} other {{{ p.copies }}&nbsp;copies}}: {{ p.blobs | number }} ({{ formatSize(p.bytes) }})</ng-container
           >
         </li>
       }
@@ -38,13 +38,13 @@
     <p class="loss-line warn">
       <span class="material-icons" aria-hidden="true">warning</span
       ><span i18n="@@storage.loss.losing"
-        >Losing <span translate="no">{{ w.connection }}</span>: {w.blobs, plural, =1 {1 blob} other {{{ w.blobs | number }} blobs}} ({{
+        >Losing <span translate="no">{{ w.connection }}</span>: {w.blobs, plural, =1 {1&nbsp;blob} other {{{ w.blobs | number }}&nbsp;blobs}} ({{
           formatSize(w.bytes)
         }}) unavailable</span
       >
       @if (others().length > 0 && !othersOpen()) {
         &ngsp;<button type="button" class="btn btn-tertiary btn-sm" (click)="othersOpen.set(true)" i18n="@@storage.loss.more">
-          {others().length, plural, =1 {1 more} other {{{ others().length }} more}}
+          {others().length, plural, =1 {1&nbsp;more} other {{{ others().length }}&nbsp;more}}
         </button>
       }
     </p>
@@ -52,7 +52,7 @@
       <ul class="plain loss-others">
         @for (l of others(); track l.connection) {
           <li i18n="@@storage.loss.losing-other"
-            >Losing <span translate="no">{{ l.connection }}</span>: {l.blobs, plural, =1 {1 blob} other {{{ l.blobs | number }} blobs}} ({{
+            >Losing <span translate="no">{{ l.connection }}</span>: {l.blobs, plural, =1 {1&nbsp;blob} other {{{ l.blobs | number }}&nbsp;blobs}} ({{
               formatSize(l.bytes)
             }}) unavailable</li
           >
@@ -76,7 +76,7 @@
         @if (h !== null) {
           <span class="meter-line">
             <quader-storage-meter [ratio]="holdsRatio(c)" [label]="holdsLabel(c)" />
-            <span class="figure">{{ h }} %</span>
+            <span class="figure">{{ h }}&nbsp;%</span>
           </span>
         } @else {
           <quader-no-value />
@@ -93,15 +93,15 @@
         @if (backlogOf(c); as b) {
           <div class="lines">
             <span class="line"
-              ><span i18n="@@storage.backlog.blobs">{b.blobs, plural, =1 {1 blob} other {{{ b.blobs | number }} blobs}}</span>,&ngsp;@switch (b.age.unit) {
+              ><span i18n="@@storage.backlog.blobs">{b.blobs, plural, =1 {1&nbsp;blob} other {{{ b.blobs | number }}&nbsp;blobs}}</span>,&ngsp;@switch (b.age.unit) {
                 @case ('day') {
-                  <span i18n="@@storage.backlog.oldest-days">{b.age.n, plural, =1 {oldest 1 day} other {oldest {{ b.age.n }} days}}</span>
+                  <span i18n="@@storage.backlog.oldest-days">{b.age.n, plural, =1 {oldest 1&nbsp;day} other {oldest {{ b.age.n }}&nbsp;days}}</span>
                 }
                 @case ('hour') {
-                  <span i18n="@@storage.backlog.oldest-hours">{b.age.n, plural, =1 {oldest 1 hour} other {oldest {{ b.age.n }} hours}}</span>
+                  <span i18n="@@storage.backlog.oldest-hours">{b.age.n, plural, =1 {oldest 1&nbsp;hour} other {oldest {{ b.age.n }}&nbsp;hours}}</span>
                 }
                 @case ('minute') {
-                  <span i18n="@@storage.backlog.oldest-minutes">{b.age.n, plural, =1 {oldest 1 minute} other {oldest {{ b.age.n }} minutes}}</span>
+                  <span i18n="@@storage.backlog.oldest-minutes">{b.age.n, plural, =1 {oldest 1&nbsp;minute} other {oldest {{ b.age.n }}&nbsp;minutes}}</span>
                 }
                 @default {
                   <span i18n="@@storage.backlog.oldest-seconds">oldest less than a minute</span>
@@ -139,19 +139,19 @@
             <div class="lines">
               @if (s.readFallovers > 0) {
                 <span class="line" i18n="@@storage.absorbed.reads"
-                  >{s.readFallovers, plural, =1 {1 read from another copy} other {{{ s.readFallovers | number }} reads from another copy}}</span
+                  >{s.readFallovers, plural, =1 {1&nbsp;read from another copy} other {{{ s.readFallovers | number }}&nbsp;reads from another copy}}</span
                 >
               }
               @if (s.writeFallovers > 0) {
                 <span class="line" i18n="@@storage.absorbed.writes"
-                  >{s.writeFallovers, plural, =1 {1 write to the next connection} other {{{ s.writeFallovers | number }} writes to the next connection}}</span
+                  >{s.writeFallovers, plural, =1 {1&nbsp;write to the next connection} other {{{ s.writeFallovers | number }}&nbsp;writes to the next connection}}</span
                 >
               }
               @if (s.copiesFailed > 0) {
                 <span class="line warn"
                   ><span class="material-icons" aria-hidden="true">warning</span
                   ><ng-container i18n="@@storage.absorbed.copies-failed"
-                    >{s.copiesFailed, plural, =1 {1 copy failed} other {{{ s.copiesFailed | number }} copies failed}}</ng-container
+                    >{s.copiesFailed, plural, =1 {1&nbsp;copy failed} other {{{ s.copiesFailed | number }}&nbsp;copies failed}}</ng-container
                   ></span
                 >
               }

@@ -132,7 +132,7 @@ export function findingKindWord(kind: SignatureFindingKind): string {
               </span>
               <span class="secondary finding-text"
                 ><a [routerLink]="repositoryLink(f.firstRepository)" translate="no">{{ f.firstRepository }}</a
-                >@if (f.repositoryCount > 1) {&ngsp;<span i18n="@@sig.findings.more-repositories">and {{ f.repositoryCount - 1 }} more</span>}</span
+                >@if (f.repositoryCount > 1) {&ngsp;<span i18n="@@sig.findings.more-repositories">and {{ f.repositoryCount - 1 }}&nbsp;more</span>}</span
               >
             </span>
           </th>

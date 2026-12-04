@@ -4,7 +4,7 @@
 // is a reviewed exception below. Run by check-rules.mjs over src/locale/messages.xlf, tested by lint-rules.test.mjs.
 
 /** Words after a placeholder that make it no count before a noun: a verb or a word that follows a name. */
-const NOT_NOUN = new Set(
+export const NOT_NOUN = new Set(
   'is was has does applies allows stops waits starts limits fails becomes includes cannot in sync scanner updater instead its this ones lies takes refuses installs serves it'.split(
     ' ',
   ),
@@ -17,14 +17,10 @@ const GUARD = /===\s*1\b|!==\s*1\b|(?<![-=])>\s*1\b|<\s*2\b|>=\s*2\b|<=\s*1\b|\b
 const LOOKBACK = 15;
 
 /**
- * The texts whose count before a plural noun is never one, or is no count: each with the reason. A new entry needs a reason a reader
- * can check against the code it names.
+ * The texts whose placeholder before a plural noun is no count but a name: each with the reason. count-space-rule.mjs reads them too:
+ * a name before its noun needs no no-break space.
  */
-export const NEVER_ONE = new Map([
-  ['limits.wait.minutes', 'from 90 seconds on, so at least 2 minutes'],
-  ['bastion.replicas.ok-half', 'two addresses share the Bastion (sharing 2)'],
-  ['bastion.replicas.ok-part', 'more than two addresses share the Bastion'],
-  ['bastion.projects.all', 'shown when the projects are more than the rows shown'],
+export const NO_COUNT = new Map([
   ['guides.format.heading', "a format's name, no count"],
   ['ns.description.project', "a format's name, no count"],
   ['ns.description.all', "a format's name, no count"],
@@ -32,16 +28,28 @@ export const NEVER_ONE = new Map([
   ['repo.links.not-applicable', "a format's name, no count"],
   ['repo.list.ask', 'the owners by name, no count'],
   ['repo.format.heading-plain', "a format's name, no count"],
+  ['storage.tile.problems.worst-damaged', "a connection's ID, no count"],
+  ['storage.tile.problems.worst-uploads', "a connection's ID, no count"],
+  ['storage.tile.problems.worst-reads', "a connection's ID, no count"],
+  ['user.delete-text', "a user's name, no count"],
+  ['storage.tile.problems.worst-start-check', "a connection's ID, no count"],
+]);
+
+/**
+ * The texts whose count before a plural noun is never one: each with the reason. A new entry needs a reason a reader can check
+ * against the code it names.
+ */
+export const NEVER_ONE = new Map([
+  ['limits.wait.minutes', 'from 90 seconds on, so at least 2 minutes'],
+  ['bastion.replicas.ok-half', 'two addresses share the Bastion (sharing 2)'],
+  ['bastion.replicas.ok-part', 'more than two addresses share the Bastion'],
+  ['bastion.projects.all', 'shown when the projects are more than the rows shown'],
   ['general.banner.message-hint', 'a bound of characters, a constant'],
   ['general.mode.message-hint', 'a bound of characters, a constant'],
   ['upstream.results.total-window', 'shown when the hits pass the window, so at least 2'],
   ['audit.download.all', 'shown when the items are more than the rows shown'],
   ['audit.download.items-more', 'more than the rows shown, a count of at least one row and more'],
-  ['storage.tile.problems.worst-damaged', "a connection's ID, no count"],
-  ['storage.tile.problems.worst-uploads', "a connection's ID, no count"],
-  ['storage.tile.problems.worst-reads', "a connection's ID, no count"],
   ['storage.tile.availability.every', 'a target of one store is "No copy elsewhere", so at least 2'],
-  ['user.delete-text', "a user's name, no count"],
   ['document.shortened', 'the length of a shortened document, thousands of characters'],
   ['failure.body-cut', 'the length of a cut body, larger than the part shown'],
   ['list-head.more-label', 'shown when chips are hidden beside a shown one, so at least 2'],
@@ -69,7 +77,7 @@ const COUNT_NOUN = /\{\{PH\}\}\s+((?:[a-z-]+\s+){0,2}?)([a-z-]+s)\b/g;
 export function countsWithoutOne(xlf, lines) {
   const out = [];
   for (const [, id, body] of xlf.matchAll(UNIT)) {
-    if (id.endsWith('-one') || NEVER_ONE.has(id)) continue;
+    if (id.endsWith('-one') || NEVER_ONE.has(id) || NO_COUNT.has(id)) continue;
     const source = /<source>([\s\S]*?)<\/source>/.exec(body)?.[1] ?? '';
     if (/\bplural\s*,/.test(source)) continue;
     const plain = source

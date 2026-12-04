@@ -98,8 +98,8 @@ export function presetChanges(
       : changed === 0
         ? name(rule.profile)
         : changed === 1
-          ? $localize`:@@bastion.preset.profile-one-changed:${name(rule.profile)}:profile: with 1 changed figure`
-          : $localize`:@@bastion.preset.profile-changed:${name(rule.profile)}:profile: with ${changed}:count: changed figures`;
+          ? $localize`:@@bastion.preset.profile-one-changed:${name(rule.profile)}:profile: with 1\u00a0changed figure`
+          : $localize`:@@bastion.preset.profile-changed:${name(rule.profile)}:profile: with ${changed}:count:\u00a0changed figures`;
     kindChanges.push({ what: everyLabel(kind), from, to: name(wanted) });
   }
   const floodChanges = FLOOD_FIGURES.filter((f) => f.read(limits.flood) !== f.read(preset.flood)).map((f) => ({

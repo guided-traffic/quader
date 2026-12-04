@@ -65,12 +65,12 @@ export function limitQueueText(l: LimitFacts & { readonly waiting: number; reado
   const time = clockText(l.until, now);
   if (n === 1) {
     return l.hinted
-      ? $localize`:@@upstream-downloads.limit.one-hinted:1 download of ${repository}:repository: waits: ${upstream}:upstream: limits requests until ${time}:until:.`
-      : $localize`:@@upstream-downloads.limit.one:1 download of ${repository}:repository: waits: ${upstream}:upstream: limits requests; Quader asks again at ${time}:until:.`;
+      ? $localize`:@@upstream-downloads.limit.one-hinted:1\u00a0download of ${repository}:repository: waits: ${upstream}:upstream: limits requests until ${time}:until:.`
+      : $localize`:@@upstream-downloads.limit.one:1\u00a0download of ${repository}:repository: waits: ${upstream}:upstream: limits requests; Quader asks again at ${time}:until:.`;
   }
   return l.hinted
-    ? $localize`:@@upstream-downloads.limit.many-hinted:${n}:count: downloads of ${repository}:repository: wait: ${upstream}:upstream: limits requests until ${time}:until:.`
-    : $localize`:@@upstream-downloads.limit.many:${n}:count: downloads of ${repository}:repository: wait: ${upstream}:upstream: limits requests; Quader asks again at ${time}:until:.`;
+    ? $localize`:@@upstream-downloads.limit.many-hinted:${n}:count:\u00a0downloads of ${repository}:repository: wait: ${upstream}:upstream: limits requests until ${time}:until:.`
+    : $localize`:@@upstream-downloads.limit.many:${n}:count:\u00a0downloads of ${repository}:repository: wait: ${upstream}:upstream: limits requests; Quader asks again at ${time}:until:.`;
 }
 
 /**

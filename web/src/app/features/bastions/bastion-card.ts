@@ -701,8 +701,8 @@ export class BastionCard {
     const b = this.bastion();
     if (b.state !== 'disabling' || b.running <= 0) return '';
     return b.running === 1
-      ? $localize`:@@bastion.state.running-one:1 download still running`
-      : $localize`:@@bastion.state.running:${b.running}:count: downloads still running`;
+      ? $localize`:@@bastion.state.running-one:1\u00a0download still running`
+      : $localize`:@@bastion.state.running:${b.running}:count:\u00a0downloads still running`;
   });
 
   protected readonly contacts = computed<ContactHealth>(() => contactHealth(this.bastion(), this.now()));
@@ -728,7 +728,7 @@ export class BastionCard {
         if (s.replicas === 1) {
           return $localize`:@@bastion.replicas.per-replica-help-one:Without Valkey the one replica counts alone, at the whole of each figure.`;
         }
-        return $localize`:@@bastion.replicas.per-replica-help:Without Valkey each replica counts alone: each figure divided by ${s.replicas}:count: replicas, and a block holds only on the replica that set it. A Valkey of the Bastion's own shares them.`;
+        return $localize`:@@bastion.replicas.per-replica-help:Without Valkey each replica counts alone: each figure divided by ${s.replicas}:count:\u00a0replicas, and a block holds only on the replica that set it. A Valkey of the Bastion's own shares them.`;
       case 'unavailable':
         return $localize`:@@bastion.replicas.unavailable-help:While the Bastion's Valkey cannot be reached, each replica counts alone at its share of each figure.`;
       case 'refused':
@@ -849,13 +849,13 @@ export class BastionCard {
   private currentLine(h: Extract<ContactHealth, { kind: 'current' }>): string {
     const ago = this.ago(h.last);
     if (h.sharing === 2) {
-      return $localize`:@@bastion.replicas.ok-half:${h.deployments}:count: addresses · each holds half of the ceiling, slots and throughput · last contact ${ago}:time: · version ${h.release}:release:`;
+      return $localize`:@@bastion.replicas.ok-half:${h.deployments}:count:\u00a0addresses · each holds half of the ceiling, slots and throughput · last contact ${ago}:time: · version ${h.release}:release:`;
     }
     if (h.sharing > 2) {
-      return $localize`:@@bastion.replicas.ok-part:${h.deployments}:count: addresses · each holds 1/${h.sharing}:share: of the ceiling, slots and throughput · last contact ${ago}:time: · version ${h.release}:release:`;
+      return $localize`:@@bastion.replicas.ok-part:${h.deployments}:count:\u00a0addresses · each holds 1/${h.sharing}:share: of the ceiling, slots and throughput · last contact ${ago}:time: · version ${h.release}:release:`;
     }
     return h.deployments > 1
-      ? $localize`:@@bastion.replicas.ok-many:${h.deployments}:count: addresses · last contact ${ago}:time: · version ${h.release}:release:`
+      ? $localize`:@@bastion.replicas.ok-many:${h.deployments}:count:\u00a0addresses · last contact ${ago}:time: · version ${h.release}:release:`
       : $localize`:@@bastion.replicas.ok:Last contact ${ago}:time: · version ${h.release}:release:`;
   }
 
@@ -863,8 +863,8 @@ export class BastionCard {
   protected groupLabel(d: Deployment): string {
     const host = d.host || $localize`:@@bastion.replicas.no-base-url:No base URL reported`;
     return d.contacts.length === 1
-      ? $localize`:@@bastion.replicas.group-one:${host}:host: · 1 replica`
-      : $localize`:@@bastion.replicas.group:${host}:host: · ${d.contacts.length}:count: replicas`;
+      ? $localize`:@@bastion.replicas.group-one:${host}:host: · 1\u00a0replica`
+      : $localize`:@@bastion.replicas.group:${host}:host: · ${d.contacts.length}:count:\u00a0replicas`;
   }
 
   /** A token as the screen names it: the declared one by the screen's words, every other by its description. */
@@ -920,8 +920,8 @@ export class BastionCard {
       title: $localize`:@@bastion.disable-hard-title:Disable ${name}:name: hard?`,
       lines: [
         running === 1
-          ? $localize`:@@bastion.disable-hard-text-one:1 running download is cut.`
-          : $localize`:@@bastion.disable-hard-text:${running}:count: running downloads are cut.`,
+          ? $localize`:@@bastion.disable-hard-text-one:1\u00a0running download is cut.`
+          : $localize`:@@bastion.disable-hard-text:${running}:count:\u00a0running downloads are cut.`,
       ],
       confirmLabel: $localize`:@@bastion.disable-hard-confirm:Disable hard`,
     });

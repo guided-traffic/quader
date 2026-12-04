@@ -430,7 +430,7 @@ export class PolicyEditor {
 
   protected problemText(p: PolicyProblem): string {
     if (p.pointer === '/name' && p.code === 'invalid_name') {
-      return $localize`:@@policy.name-invalid:Use lower-case letters, digits, dots, hyphens and underscores, starting with a letter or digit, at most 128 characters.`;
+      return $localize`:@@policy.name-invalid:Use lower-case letters, digits, dots, hyphens and underscores, starting with a letter or digit, at most 128\u00a0characters.`;
     }
     return noPackagePathsMessage(p) ?? describeAccessProblem(p.code) ?? p.detail ?? p.code;
   }

@@ -82,7 +82,7 @@ export function previewStateLine(p: SignatureGatePreview): string {
   let head: string;
   if (p.complete) {
     const ofArtifacts =
-      p.artifacts === 1 ? $localize`:@@sig.gate.line.of-one:of 1 artifact` : $localize`:@@sig.gate.line.of:of ${of}:artifacts: artifacts`;
+      p.artifacts === 1 ? $localize`:@@sig.gate.line.of-one:of 1\u00a0artifact` : $localize`:@@sig.gate.line.of:of ${of}:artifacts:\u00a0artifacts`;
     const passes =
       p.pass === 1 ? $localize`:@@sig.gate.line.pass-one:1 ${ofArtifacts}:artifacts: passes.` : $localize`:@@sig.gate.line.pass:${pass}:pass: ${ofArtifacts}:artifacts: pass.`;
     const refusals =
@@ -92,7 +92,7 @@ export function previewStateLine(p: SignatureGatePreview): string {
     const first =
       p.artifacts === 1
         ? $localize`:@@sig.gate.line.first-one:Of the first artifact read`
-        : $localize`:@@sig.gate.line.first:Of the first ${of}:artifacts: artifacts read`;
+        : $localize`:@@sig.gate.line.first:Of the first ${of}:artifacts:\u00a0artifacts read`;
     const passes = p.pass === 1 ? $localize`:@@sig.gate.line.partial-pass-one:1 passes` : $localize`:@@sig.gate.line.partial-pass:${pass}:pass: pass`;
     const refusals =
       previewRefused(p) === 1 ? $localize`:@@sig.gate.line.partial-refused-one:1 is refused` : $localize`:@@sig.gate.line.partial-refused:${refused}:refused: are refused`;
@@ -123,8 +123,8 @@ export function previewQuestion(p: SignatureGatePreview): string {
   if (p.complete) {
     const ofArtifacts =
       p.artifacts === 1
-        ? $localize`:@@sig.gate.ask-of-one:of 1 artifact in this repository`
-        : $localize`:@@sig.gate.ask-of:of ${of}:artifacts: artifacts in this repository`;
+        ? $localize`:@@sig.gate.ask-of-one:of 1\u00a0artifact in this repository`
+        : $localize`:@@sig.gate.ask-of:of ${of}:artifacts:\u00a0artifacts in this repository`;
     head = one
       ? $localize`:@@sig.gate.ask-one:1 ${ofArtifacts}:artifacts: has no verified signature that this setting accepts and will be refused.`
       : $localize`:@@sig.gate.ask:${refused}:refused: ${ofArtifacts}:artifacts: have no verified signature that this setting accepts and will be refused.`;
@@ -132,7 +132,7 @@ export function previewQuestion(p: SignatureGatePreview): string {
     const ofFirst =
       p.artifacts === 1
         ? $localize`:@@sig.gate.ask-first-one:of the first artifact read in this repository`
-        : $localize`:@@sig.gate.ask-first:of the first ${of}:artifacts: artifacts read in this repository`;
+        : $localize`:@@sig.gate.ask-first:of the first ${of}:artifacts:\u00a0artifacts read in this repository`;
     head = one
       ? $localize`:@@sig.gate.ask-partial-one:At least 1 ${ofFirst}:artifacts: has no verified signature that this setting accepts and will be refused. The preview stopped before the end.`
       : $localize`:@@sig.gate.ask-partial:At least ${refused}:refused: ${ofFirst}:artifacts: have no verified signature that this setting accepts and will be refused. The preview stopped before the end.`;
@@ -152,30 +152,30 @@ export function previewReasonLines(p: SignatureGatePreview): readonly string[] {
 export function impactQuestion(i: SignatureImpact): string {
   // One artifact and one repository are words of their own; the repositories' count also decides the verb after them.
   const artifacts =
-    i.artifacts === 1 ? $localize`:@@sig.impact.artifacts-one:1 artifact` : $localize`:@@sig.impact.artifacts:${n(i.artifacts)}:count: artifacts`;
+    i.artifacts === 1 ? $localize`:@@sig.impact.artifacts-one:1\u00a0artifact` : $localize`:@@sig.impact.artifacts:${n(i.artifacts)}:count:\u00a0artifacts`;
   const repositories = n(i.repositories);
   if (i.repositories === 1) {
     if (i.bound === 'upper') {
-      return $localize`:@@sig.impact.upper-one:This change makes at most ${artifacts}:artifacts: in 1 repository that serves only verified artifacts refused:`;
+      return $localize`:@@sig.impact.upper-one:This change makes at most ${artifacts}:artifacts: in 1\u00a0repository that serves only verified artifacts refused:`;
     }
     return i.complete
-      ? $localize`:@@sig.impact.exact-one:This change makes ${artifacts}:artifacts: in 1 repository that serves only verified artifacts refused:`
-      : $localize`:@@sig.impact.partial-one:This change makes at least ${artifacts}:artifacts: in 1 repository that serves only verified artifacts refused:`;
+      ? $localize`:@@sig.impact.exact-one:This change makes ${artifacts}:artifacts: in 1\u00a0repository that serves only verified artifacts refused:`
+      : $localize`:@@sig.impact.partial-one:This change makes at least ${artifacts}:artifacts: in 1\u00a0repository that serves only verified artifacts refused:`;
   }
   if (i.bound === 'upper') {
-    return $localize`:@@sig.impact.upper:This change makes at most ${artifacts}:artifacts: in ${repositories}:repositories: repositories that serve only verified artifacts refused:`;
+    return $localize`:@@sig.impact.upper:This change makes at most ${artifacts}:artifacts: in ${repositories}:repositories:\u00a0repositories that serve only verified artifacts refused:`;
   }
   return i.complete
-    ? $localize`:@@sig.impact.exact:This change makes ${artifacts}:artifacts: in ${repositories}:repositories: repositories that serve only verified artifacts refused:`
-    : $localize`:@@sig.impact.partial:This change makes at least ${artifacts}:artifacts: in ${repositories}:repositories: repositories that serve only verified artifacts refused:`;
+    ? $localize`:@@sig.impact.exact:This change makes ${artifacts}:artifacts: in ${repositories}:repositories:\u00a0repositories that serve only verified artifacts refused:`
+    : $localize`:@@sig.impact.partial:This change makes at least ${artifacts}:artifacts: in ${repositories}:repositories:\u00a0repositories that serve only verified artifacts refused:`;
 }
 
 /** The repositories of an impact, "web/docker-local (120)", with "and N more" where the answer names 20 of more. */
 export function impactItems(i: SignatureImpact): readonly string[] {
   const out = i.byRepository.map((b) => `${b.repository} (${n(b.artifacts)})`);
   const more = i.repositories - i.byRepository.length;
-  if (more === 1) out.push($localize`:@@sig.impact.more-one:and 1 more repository`);
-  else if (more > 1) out.push($localize`:@@sig.impact.more:and ${n(more)}:count: more repositories`);
+  if (more === 1) out.push($localize`:@@sig.impact.more-one:and 1\u00a0more repository`);
+  else if (more > 1) out.push($localize`:@@sig.impact.more:and ${n(more)}:count:\u00a0more repositories`);
   return out;
 }
 

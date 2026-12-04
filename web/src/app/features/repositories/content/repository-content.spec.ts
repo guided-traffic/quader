@@ -88,7 +88,7 @@ describe('Repository content page', () => {
       });
       const notice = r.root.querySelector('[data-testid="error-notice"]')!;
       expect(notice.textContent).toContain('The server did not answer through the gateway in front of it.');
-      expect(notice.textContent).toContain('This page tries again by itself in 3 seconds.');
+      expect(notice.textContent).toContain('This page tries again by itself in 3\u00a0seconds.');
       vi.advanceTimersByTime(3_000);
       await settle(r.fixture);
       expect(r.root.querySelector('[data-testid="error-notice"]')).toBeNull();

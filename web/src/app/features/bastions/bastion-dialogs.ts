@@ -59,7 +59,7 @@ export class BastionCreateDialog {
   private readonly notifier = inject(Notifier);
   private readonly key = newIdempotencyKey();
 
-  protected readonly nameHint = $localize`:@@bastion-create.name-hint:Lower-case letters, digits and -, starting with a letter, one to 20 characters. It cannot be changed later.`;
+  protected readonly nameHint = $localize`:@@bastion-create.name-hint:Lower-case letters, digits and -, starting with a letter, one to 20\u00a0characters. It cannot be changed later.`;
   protected readonly name = signal('');
   protected readonly description = signal('');
   protected readonly busy = signal(false);
@@ -68,7 +68,7 @@ export class BastionCreateDialog {
   protected nameError(): string | null {
     const typed = this.name().trim();
     if (typed !== '' && !BASTION_NAME_PATTERN.test(typed)) {
-      return $localize`:@@bastion-create.name-invalid:The name must start with a lower-case letter and hold lower-case letters, digits and - only, at most 20 characters.`;
+      return $localize`:@@bastion-create.name-invalid:The name must start with a lower-case letter and hold lower-case letters, digits and - only, at most 20\u00a0characters.`;
     }
     return fieldErrorAt(this.error(), '/name');
   }

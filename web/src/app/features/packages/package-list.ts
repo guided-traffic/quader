@@ -273,9 +273,9 @@ export class PackageList {
   /** A format's name for the table's rows (R-UI-006). */
   protected readonly formatLabelOf = (name: string): string => this.formatLabel(name);
   protected readonly periods: readonly { value: CreatedPeriod; label: string }[] = [
-    { value: '7', label: $localize`:@@pkg.period.7:Last 7 days` },
-    { value: '30', label: $localize`:@@pkg.period.30:Last 30 days` },
-    { value: '90', label: $localize`:@@pkg.period.90:Last 90 days` },
+    { value: '7', label: $localize`:@@pkg.period.7:Last 7\u00a0days` },
+    { value: '30', label: $localize`:@@pkg.period.30:Last 30\u00a0days` },
+    { value: '90', label: $localize`:@@pkg.period.90:Last 90\u00a0days` },
     { value: 'custom', label: $localize`:@@pkg.period.custom:Custom period` },
   ];
 

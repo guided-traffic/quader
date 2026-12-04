@@ -53,7 +53,7 @@ export function nothingInDay(d: UsageDetail): boolean {
         <p class="mode-note" i18n="@@profile.usage.audit">Limits are counted, not applied yet.</p>
       }
       @if (empty()) {
-        <p class="hint" i18n="@@profile.usage.empty">You have not downloaded anything in the last 24 hours.</p>
+        <p class="hint" i18n="@@profile.usage.empty">You have not downloaded anything in the last 24&nbsp;hours.</p>
       }
 
       <section class="section" aria-labelledby="own-limits">

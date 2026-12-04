@@ -45,7 +45,7 @@
           }
           @if (p.kind === 'unreachable' && p.replicas > 0) {
             <span class="line state-words" i18n="@@storage.problems.replicas"
-              >{p.replicas, plural, =1 {on 1 replica} other {on {{ p.replicas }} replicas}}</span
+              >{p.replicas, plural, =1 {on 1&nbsp;replica} other {on {{ p.replicas }}&nbsp;replicas}}</span
             >
           }
           @if (p.kind === 'copies_damaged' && p.unavailable > 0) {
@@ -60,14 +60,14 @@
           @switch (p.kind) {
             @case ('copies_damaged') {
               <span class="line figure" i18n="@@storage.problems.copies"
-                >{p.count, plural, =1 {1 copy} other {{{ p.count | number }} copies}} ({{ size(p.bytes) }})</span
+                >{p.count, plural, =1 {1&nbsp;copy} other {{{ p.count | number }}&nbsp;copies}} ({{ size(p.bytes) }})</span
               >
             }
             @case ('uploads_refused') {
-              <span class="line figure" i18n="@@storage.problems.uploads">{p.count, plural, =1 {1 upload} other {{{ p.count | number }} uploads}}</span>
+              <span class="line figure" i18n="@@storage.problems.uploads">{p.count, plural, =1 {1&nbsp;upload} other {{{ p.count | number }}&nbsp;uploads}}</span>
             }
             @case ('reads_unavailable') {
-              <span class="line figure" i18n="@@storage.problems.reads">{p.count, plural, =1 {1 read} other {{{ p.count | number }} reads}}</span>
+              <span class="line figure" i18n="@@storage.problems.reads">{p.count, plural, =1 {1&nbsp;read} other {{{ p.count | number }}&nbsp;reads}}</span>
             }
             @default {
               <span class="line figure">{{ duration(p.seconds) }}</span>

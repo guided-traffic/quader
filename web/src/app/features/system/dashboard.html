@@ -159,7 +159,7 @@
               @if (l.p95Ms === null) {
                 <span class="muted" i18n="@@dashboard.none">none in the last period</span>
               } @else {
-                {{ l.p95Ms | number: '1.0-0' }} ms
+                {{ l.p95Ms | number: '1.0-0' }}&nbsp;ms
               }
             </dd>
           </div>
@@ -180,11 +180,11 @@
             <dd>
               @if (l.cpuLimitCores !== null) {
                 <ng-container i18n="@@dashboard.cpu.of"
-                  >{l.cpuLimitCores, plural, =1 {{{ l.cpuCores | number: '1.1-2' }} of 1 core} other {{{ l.cpuCores | number: '1.1-2' }} of {{ l.cpuLimitCores }} cores}}</ng-container
+                  >{l.cpuLimitCores, plural, =1 {{{ l.cpuCores | number: '1.1-2' }} of 1&nbsp;core} other {{{ l.cpuCores | number: '1.1-2' }} of {{ l.cpuLimitCores }}&nbsp;cores}}</ng-container
                 >
               } @else {
                 <ng-container i18n="@@dashboard.cpu.used"
-                  >{l.cpuCores, plural, =1 {1 core} other {{{ l.cpuCores | number: '1.1-2' }} cores}}</ng-container
+                  >{l.cpuCores, plural, =1 {1&nbsp;core} other {{{ l.cpuCores | number: '1.1-2' }}&nbsp;cores}}</ng-container
                 >
               }
               @if (percent(l.cpuCores, l.cpuLimitCores); as p) {
@@ -211,9 +211,9 @@
         @if (l.reporting < l.live) {
           <!-- The verb agrees with the replicas that reported, the noun with the live ones: one ICU each, never nested. -->
           @if (l.reporting === 1) {
-            <p class="note" i18n="@@dashboard.role.reporting-one">{l.live, plural, =1 {1 of 1 replica reported measurements.} other {1 of {{ l.live }} replicas reported measurements.}}</p>
+            <p class="note" i18n="@@dashboard.role.reporting-one">{l.live, plural, =1 {1 of 1&nbsp;replica reported measurements.} other {1 of {{ l.live }}&nbsp;replicas reported measurements.}}</p>
           } @else {
-            <p class="note" i18n="@@dashboard.role.reporting">{l.live, plural, =1 {{{ l.reporting }} of 1 replica reported measurements.} other {{{ l.reporting }} of {{ l.live }} replicas reported measurements.}}</p>
+            <p class="note" i18n="@@dashboard.role.reporting">{l.live, plural, =1 {{{ l.reporting }} of 1&nbsp;replica reported measurements.} other {{{ l.reporting }} of {{ l.live }}&nbsp;replicas reported measurements.}}</p>
           }
         }
       }
@@ -440,7 +440,7 @@
           <dd>{{ o.jobs.queued }}</dd>
         </div>
         <div>
-          <dt i18n="@@dashboard.jobs.failed">Jobs failed in 24 hours</dt>
+          <dt i18n="@@dashboard.jobs.failed">Jobs failed in 24&nbsp;hours</dt>
           <dd [class.bad-text]="o.jobs.failedLast24h > 0">{{ o.jobs.failedLast24h }}</dd>
         </div>
         <!-- The state of the backup from the Backups tab's summary, the time in a list's form; left out where it cannot be read
@@ -486,7 +486,7 @@
       </div>
     </section>
   </div>
-  <p class="note" i18n="@@dashboard.counted">{o.cacheSeconds, plural, =1 {Counted {{ o.computedAt | time: 'time' }}; the counts are reused for 1 second.} other {Counted {{ o.computedAt | time: 'time' }}; the counts are reused for {{ o.cacheSeconds }} seconds.}}</p>
+  <p class="note" i18n="@@dashboard.counted">{o.cacheSeconds, plural, =1 {Counted {{ o.computedAt | time: 'time' }}; the counts are reused for 1&nbsp;second.} other {Counted {{ o.computedAt | time: 'time' }}; the counts are reused for {{ o.cacheSeconds }}&nbsp;seconds.}}</p>
 }
 
 <!-- A dependency's readiness check over the live replicas: its state, and how long the slowest run took. -->
@@ -499,7 +499,7 @@
           ><ng-container i18n="@@dashboard.check.ok">Connected</ng-container></span
         >
         @if (c.maxMs !== null) {
-          <span class="muted">{{ c.maxMs | number: '1.0-1' }} ms</span>
+          <span class="muted">{{ c.maxMs | number: '1.0-1' }}&nbsp;ms</span>
         }
       </span>
     }
@@ -508,9 +508,9 @@
         ><span class="material-icons" aria-hidden="true">error</span
         ><!-- The verb agrees with the failing replicas, the noun with the reporting ones: one ICU each, never nested. -->
         @if (c.failing === 1) {
-          <ng-container i18n="@@dashboard.check.bad-one">{c.reporting, plural, =1 {1 of 1 replica fails} other {1 of {{ c.reporting }} replicas fails}}</ng-container>
+          <ng-container i18n="@@dashboard.check.bad-one">{c.reporting, plural, =1 {1 of 1&nbsp;replica fails} other {1 of {{ c.reporting }}&nbsp;replicas fails}}</ng-container>
         } @else {
-          <ng-container i18n="@@dashboard.check.bad">{c.reporting, plural, =1 {{{ c.failing }} of 1 replica fail} other {{{ c.failing }} of {{ c.reporting }} replicas fail}}</ng-container>
+          <ng-container i18n="@@dashboard.check.bad">{c.reporting, plural, =1 {{{ c.failing }} of 1&nbsp;replica fail} other {{{ c.failing }} of {{ c.reporting }}&nbsp;replicas fail}}</ng-container>
         }</span
       >
     }

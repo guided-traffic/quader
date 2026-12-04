@@ -182,7 +182,7 @@ export class DeprecationDialog {
     ? $localize`:@@pkg.deprecate.message:Message`
     : $localize`:@@pkg.deprecate.message-optional:Message (optional)`;
   protected readonly messageHint = this.npm
-    ? $localize`:@@pkg.deprecate.message-hint-npm:Plain text, at most 1,024 characters.`
+    ? $localize`:@@pkg.deprecate.message-hint-npm:Plain text, at most 1,024\u00a0characters.`
     : $localize`:@@pkg.deprecate.message-hint-quader:Plain text, shown on Quader's pages.`;
 
   protected choose(reason: string, on: boolean): void {

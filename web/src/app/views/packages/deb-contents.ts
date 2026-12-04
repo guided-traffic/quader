@@ -28,9 +28,9 @@ function reasonText(reason: string | undefined): string {
     case 'invalid_archive':
       return $localize`:@@deb.contents.why.invalid:its data archive is not a valid archive`;
     case 'too_large':
-      return $localize`:@@deb.contents.why.too-large:its data archive is larger than Quader reads (2 GiB unpacked)`;
+      return $localize`:@@deb.contents.why.too-large:its data archive is larger than Quader reads (2\u00a0GiB unpacked)`;
     case 'too_many_entries':
-      return $localize`:@@deb.contents.why.entries:its data archive holds more than 200,000 entries`;
+      return $localize`:@@deb.contents.why.entries:its data archive holds more than 200,000\u00a0entries`;
     case 'timeout':
       return $localize`:@@deb.contents.why.timeout:reading it took longer than two minutes`;
     case 'no_content':
@@ -68,7 +68,7 @@ function stateNote(c: PackageVersionContents): string | null {
       }
     } @else if (contents()?.changelog; as log) {
       @if (log.truncated) {
-        <p class="deb-note" i18n="@@deb.changelog.cut">The newest entries are shown: Quader keeps the first 64 KiB of the changelog.</p>
+        <p class="deb-note" i18n="@@deb.changelog.cut">The newest entries are shown: Quader keeps the first 64&nbsp;KiB of the changelog.</p>
       }
       <pre class="deb-text" translate="no" data-testid="deb-changelog">{{ log.text }}</pre>
     } @else if (contents()?.docLink; as link) {
@@ -121,7 +121,7 @@ export class DebChangelog {
     @if (contents(); as c) {
       @if (c.copyright; as cr) {
         @if (cr.truncated) {
-          <p class="deb-note" i18n="@@deb.copyright.cut">The beginning is shown: Quader keeps the first 64 KiB of the copyright file.</p>
+          <p class="deb-note" i18n="@@deb.copyright.cut">The beginning is shown: Quader keeps the first 64&nbsp;KiB of the copyright file.</p>
         }
         <pre class="deb-text" translate="no" data-testid="deb-copyright">{{ cr.text }}</pre>
       } @else if (note(); as n) {

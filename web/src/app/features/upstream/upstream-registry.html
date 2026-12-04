@@ -129,7 +129,7 @@
             }
             <!-- An installation without freshclam downloads the three files from fixed addresses (Q-CLAMAV-14). -->
             <quader-disclosure [inline]="true" [heading]="withoutHeading" data-testid="clamav-without">
-              <p class="hint" i18n="@@clamav.setup.without-text">An installation without freshclam downloads the three databases from fixed addresses, which always serve the version in use, and reloads clamd. Each run fetches the whole files, about 110 MiB.</p>
+              <p class="hint" i18n="@@clamav.setup.without-text">An installation without freshclam downloads the three databases from fixed addresses, which always serve the version in use, and reloads clamd. Each run fetches the whole files, about 110&nbsp;MiB.</p>
               <quader-client-command class="column" format="clamav" [content]="download()" [copyLabel]="copyScriptLabel" />
               @if (downloadCert(); as script) {
                 <p class="hint" i18n="@@clamav.setup.without-certificate">With a client certificate, on the endpoint that admits it:</p>

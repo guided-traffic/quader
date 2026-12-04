@@ -32,7 +32,7 @@ const CASES: readonly { name: string; over: Partial<UpstreamTestResult>; tone: s
     over: { verdict: 'answered', credential: 'none', probeUrl: 'https://registry.npmjs.org/-/ping' },
     tone: 'ok',
     sentence: 'The upstream answered.',
-    facts: { 'Address asked': 'https://registry.npmjs.org/-/ping', 'HTTP status': '200 OK', 'Credential sent': 'None', Duration: '184 ms' },
+    facts: { 'Address asked': 'https://registry.npmjs.org/-/ping', 'HTTP status': '200 OK', 'Credential sent': 'None', Duration: '184\u00a0ms' },
   },
   {
     name: 'a token registry without an account',
@@ -124,7 +124,7 @@ const CASES: readonly { name: string; over: Partial<UpstreamTestResult>; tone: s
     over: { verdict: 'unreachable', ...failed('timeout', 'The upstream did not answer in time.'), durationMs: 31000 },
     tone: 'error',
     sentence: 'The upstream could not be reached.',
-    facts: { Duration: '31,000 ms', Code: 'timeout' },
+    facts: { Duration: '31,000\u00a0ms', Code: 'timeout' },
   },
   {
     name: 'the egress policy refuses the address',
@@ -192,7 +192,7 @@ describe('The result of a connection test (R-UI-082, R-UI-216)', () => {
     expect(folded.querySelector('h1')).toBeNull();
     const report = upstreamTestReport(value, AT, 'en-US');
     expect(report).toContain('HTTP status: 502 Bad Gateway, the upstream failed');
-    expect(report).toContain('Size of the answer: 5,210 B');
+    expect(report).toContain('Size of the answer: 5,210\u00a0B');
     expect(report.endsWith(body.text)).toBe(true);
     await expectAccessible(r.root);
   });

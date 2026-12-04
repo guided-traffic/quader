@@ -284,8 +284,8 @@ export class UpstreamActions {
     );
     if (out === null) return;
     const versions =
-      out.versions.length === 1 ? $localize`:@@upstream.discard.versions-one:1 version` : $localize`:@@upstream.discard.versions:${out.versions.length}:count: versions`;
-    const files = out.files === 1 ? $localize`:@@upstream.discard.files-one:1 file` : $localize`:@@upstream.discard.files:${out.files}:count: files`;
+      out.versions.length === 1 ? $localize`:@@upstream.discard.versions-one:1\u00a0version` : $localize`:@@upstream.discard.versions:${out.versions.length}:count:\u00a0versions`;
+    const files = out.files === 1 ? $localize`:@@upstream.discard.files-one:1\u00a0file` : $localize`:@@upstream.discard.files:${out.files}:count:\u00a0files`;
     this.notifier.status($localize`:@@upstream.discard.done:Discarded: ${versions}:versions:, ${files}:files:.`);
   }
 }
@@ -319,5 +319,5 @@ function ownSettingsText(own: number, allow: number, block: number): string {
       ? $localize`:@@upstream.switch.own-one-allowed:One version has a setting of its own: it is allowed. It is kept unless you reset it.`
       : $localize`:@@upstream.switch.own-one-blocked:One version has a setting of its own: it is blocked. It is kept unless you reset it.`;
   }
-  return $localize`:@@upstream.switch.own-many:${own}:count: versions have settings of their own: ${allow}:allowed: allowed, ${block}:blocked: blocked. They are kept unless you reset them.`;
+  return $localize`:@@upstream.switch.own-many:${own}:count:\u00a0versions have settings of their own: ${allow}:allowed: allowed, ${block}:blocked: blocked. They are kept unless you reset them.`;
 }

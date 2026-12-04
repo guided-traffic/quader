@@ -35,19 +35,19 @@ export const FAILURE_WORDS = {
 /** "Showing the first 4,000 of 12,345 characters." */
 export function cutNote(shown: number, whole: number, locale: string): string {
   const n = new Intl.NumberFormat(locale);
-  return $localize`:@@failure.body-cut:Showing the first ${n.format(shown)}:shown: of ${n.format(whole)}:whole: characters.`;
+  return $localize`:@@failure.body-cut:Showing the first ${n.format(shown)}:shown: of ${n.format(whole)}:whole:\u00a0characters.`;
 }
 
 /** "30 seconds". */
 export function secondsText(seconds: number): string {
   return seconds === 1
-    ? $localize`:@@failure.one-second:1 second`
-    : $localize`:@@failure.seconds:${seconds}:seconds: seconds`;
+    ? $localize`:@@failure.one-second:1\u00a0second`
+    : $localize`:@@failure.seconds:${seconds}:seconds:\u00a0seconds`;
 }
 
 /** "4 times". */
 export function timesText(n: number): string {
-  return $localize`:@@failure.times:${n}:count: times`;
+  return $localize`:@@failure.times:${n}:count:\u00a0times`;
 }
 
 /** The status as the notice names it: "502 Bad Gateway"; null for no answer (status 0) and for a failure of the page. */

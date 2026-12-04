@@ -110,7 +110,7 @@ export function contentShapeOf(format: string, repositoryClass = ''): ContentSha
       commandVerb: $localize`:@@repo.content.oci.verb:Pull`,
       notScannedText: notScannedText(format),
       leadsWithDocumentation: leadsWithDocumentation(format),
-      allVersionsText: (count) => $localize`:@@repo.content.oci.all-versions:All ${count}:count: tags`,
+      allVersionsText: (count) => $localize`:@@repo.content.oci.all-versions:All ${count}:count:\u00a0tags`,
     };
   }
   const fetched = $localize`:@@repo.content.fill-remote:It fills as clients fetch through it; Set up client shows how.`;
@@ -147,7 +147,7 @@ export function contentShapeOf(format: string, repositoryClass = ''): ContentSha
     commandVerb: $localize`:@@repo.content.verb:Install`,
     notScannedText: notScannedText(format),
     leadsWithDocumentation: leadsWithDocumentation(format),
-    allVersionsText: (count) => $localize`:@@repo.content.all-versions:All ${count}:count: versions`,
+    allVersionsText: (count) => $localize`:@@repo.content.all-versions:All ${count}:count:\u00a0versions`,
   };
 }
 

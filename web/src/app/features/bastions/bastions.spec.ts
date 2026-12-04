@@ -1268,7 +1268,7 @@ describe("A Bastion's limits, throughput, switches and state on its card (R-UI-2
     expect(help['About Preset']).toBe(
       "Internet: strict limits, administrators too. Partner network: the installation's own profiles. Internal: no limits, everything counted. A choice first shows what it replaces.",
     );
-    expect(help['About Now']).toBe("What the Bastion's replicas reported in the last 5 minutes, added up.");
+    expect(help['About Now']).toBe("What the Bastion's replicas reported in the last 5\u00a0minutes, added up.");
     // Nothing that explains a setting is a paragraph: the web interface's row has no line under it.
     expect(rows[0]!.querySelector('[below]')).toBeNull();
     const body = text(partners);
@@ -2080,7 +2080,7 @@ describe("Whether a Bastion's limits are shared (R-BAS-137)", () => {
     expect(signs(section(root, 'partners'))[0]).toEqual(['About Replicas', "The replicas count every limit and block together, through the Bastion's own Valkey."]);
     expect(signs(section(root, 'edge'))[0]).toEqual([
       'About Replicas',
-      "Without Valkey each replica counts alone: each figure divided by 3 replicas, and a block holds only on the replica that set it. A Valkey of the Bastion's own shares them.",
+      "Without Valkey each replica counts alone: each figure divided by 3\u00a0replicas, and a block holds only on the replica that set it. A Valkey of the Bastion's own shares them.",
     ]);
     expect(signs(section(root, 'solo')).map(([name]) => name)).not.toContain('About Replicas');
     expect(await seriousViolations(root)).toEqual([]);

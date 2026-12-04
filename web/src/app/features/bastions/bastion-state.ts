@@ -141,12 +141,12 @@ export function blockReasonText(reason: string): string {
 
 /** "14.0 GB": one decimal, as the state line reads (R-UI-240). */
 export function gigabytes(bytes: number, locale: string): string {
-  return `${formatNumber(bytes / 1e9, locale, '1.1-1')} GB`;
+  return `${formatNumber(bytes / 1e9, locale, '1.1-1')}\u00a0GB`;
 }
 
 /** "41 MB/s": whole megabytes a second. */
 export function megabytesPerSecond(bytes: number, locale: string): string {
-  return `${formatNumber(bytes / 1e6, locale, '1.0-0')} MB/s`;
+  return `${formatNumber(bytes / 1e6, locale, '1.0-0')}\u00a0MB/s`;
 }
 
 /**
@@ -157,7 +157,7 @@ export function stateParts(s: BastionState, locale: string, withRead = true): st
   const used = formatNumber(s.cacheBytes / 1e9, locale, '1.1-1');
   const parts = [$localize`:@@bastion.state.cache:Cache ${used}:used: of ${gigabytes(s.capacityBytes, locale)}:capacity:`];
   if (s.hitRatio !== null) {
-    parts.push($localize`:@@bastion.state.hits:${formatNumber(s.hitRatio * 100, locale, '1.0-0')}:percent: % hits`);
+    parts.push($localize`:@@bastion.state.hits:${formatNumber(s.hitRatio * 100, locale, '1.0-0')}:percent:\u00a0% hits`);
   }
   parts.push($localize`:@@bastion.state.protected:${gigabytes(s.protectedBytes, locale)}:bytes: protected`);
   if (withRead) parts.push($localize`:@@bastion.state.read:${megabytesPerSecond(s.bytesPerSecond, locale)}:rate: from the main installation`);
@@ -167,15 +167,15 @@ export function stateParts(s: BastionState, locale: string, withRead = true): st
 /** "4 callers limited", "1 caller limited": the row says **Now**. */
 export function limitedText(n: number, locale: string): string {
   return n === 1
-    ? $localize`:@@bastion.state.limited-one:1 caller limited`
-    : $localize`:@@bastion.state.limited:${formatCount(n, locale)}:count: callers limited`;
+    ? $localize`:@@bastion.state.limited-one:1\u00a0caller limited`
+    : $localize`:@@bastion.state.limited:${formatCount(n, locale)}:count:\u00a0callers limited`;
 }
 
 /** "1 address blocked", "3 addresses blocked". */
 export function blockedText(n: number, locale: string): string {
   return n === 1
-    ? $localize`:@@bastion.state.blocked-one:1 address blocked`
-    : $localize`:@@bastion.state.blocked:${formatCount(n, locale)}:count: addresses blocked`;
+    ? $localize`:@@bastion.state.blocked-one:1\u00a0address blocked`
+    : $localize`:@@bastion.state.blocked:${formatCount(n, locale)}:count:\u00a0addresses blocked`;
 }
 
 /**

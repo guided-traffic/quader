@@ -185,11 +185,11 @@ export class ListHead {
   }
 
   protected moreText(): string {
-    return $localize`:@@list-head.more:+${this.hidden()}:count: more`;
+    return $localize`:@@list-head.more:+${this.hidden()}:count:\u00a0more`;
   }
 
   protected moreLabel(): string {
-    return $localize`:@@list-head.more-label:Show all ${this.chips().length}:count: filters`;
+    return $localize`:@@list-head.more-label:Show all ${this.chips().length}:count:\u00a0filters`;
   }
 
   /**

@@ -104,7 +104,7 @@ export interface IssuanceDetailData {
         @if (usage(); as u) {
           <dt i18n="@@ci.issuance.usage">Usage</dt>
           <dd>
-            <ng-container i18n="@@ci.issuance.usage-text">{u.requests, plural, =1 {1 request, last used} other {{{ u.requests }} requests, last used}}</ng-container>
+            <ng-container i18n="@@ci.issuance.usage-text">{u.requests, plural, =1 {1&nbsp;request, last used} other {{{ u.requests }}&nbsp;requests, last used}}</ng-container>
             {{ u.lastUsedAt ? (u.lastUsedAt | time) : '–' }}
             @if (u.packagesDeployed.length > 0) {
               <div translate="no">{{ u.packagesDeployed.join(', ') }}</div>
@@ -492,24 +492,24 @@ export class IssuanceList {
       const answer = await this.confirmer.ask(
         count === 1
           ? {
-              title: $localize`:@@ci.issuances.revoke-title-one:Revoke 1 token?`,
+              title: $localize`:@@ci.issuances.revoke-title-one:Revoke 1\u00a0token?`,
               lines: [
                 $localize`:@@ci.issuances.revoke-text-one:The active token that matches the applied filters stops working at once on every replica. A running job that uses it fails. This cannot be undone.`,
               ],
-              confirmLabel: $localize`:@@ci.issuances.revoke-confirm-one:Revoke 1 token`,
+              confirmLabel: $localize`:@@ci.issuances.revoke-confirm-one:Revoke 1\u00a0token`,
             }
           : {
-              title: $localize`:@@ci.issuances.revoke-title:Revoke ${count}:count: tokens?`,
+              title: $localize`:@@ci.issuances.revoke-title:Revoke ${count}:count:\u00a0tokens?`,
               lines: [
-                $localize`:@@ci.issuances.revoke-text:The ${count}:count: active tokens that match the applied filters stop working at once on every replica. Running jobs that use them fail. This cannot be undone.`,
+                $localize`:@@ci.issuances.revoke-text:The ${count}:count:\u00a0active tokens that match the applied filters stop working at once on every replica. Running jobs that use them fail. This cannot be undone.`,
               ],
-              confirmLabel: $localize`:@@ci.issuances.revoke-confirm:Revoke ${count}:count: tokens`,
+              confirmLabel: $localize`:@@ci.issuances.revoke-confirm:Revoke ${count}:count:\u00a0tokens`,
             },
       );
       if (answer === null) return;
       const revoked = await this.api.revokeIssuances(request);
       this.notifier.status(
-        revoked === 1 ? $localize`:@@ci.issuances.revoked-one:1 token revoked.` : $localize`:@@ci.issuances.revoked:${revoked}:count: tokens revoked.`,
+        revoked === 1 ? $localize`:@@ci.issuances.revoked-one:1\u00a0token revoked.` : $localize`:@@ci.issuances.revoked:${revoked}:count:\u00a0tokens revoked.`,
       );
       await this.apply();
     } catch (e) {

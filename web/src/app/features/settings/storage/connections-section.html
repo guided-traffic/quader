@@ -29,7 +29,7 @@
                 ><span class="material-icons" aria-hidden="true">error</span
                 ><ng-container i18n="@@storage.state.unreachable">Unreachable</ng-container></span
               >
-              <span class="state-words" i18n="@@storage.state.unreachable-on">{u.of, plural, =1 {on {{ u.open }} of 1 replica} other {on {{ u.open }} of {{ u.of }} replicas}}</span>
+              <span class="state-words" i18n="@@storage.state.unreachable-on">{u.of, plural, =1 {on {{ u.open }} of 1&nbsp;replica} other {on {{ u.open }} of {{ u.of }}&nbsp;replicas}}</span>
             </div>
           }
           <div class="state-line">
@@ -46,7 +46,7 @@
                   ><ng-container i18n="@@storage.state.filling">Filling</ng-container></span
                 >
                 @if (st.percent !== null) {
-                  <span class="state-words" i18n="@@storage.state.filling-share">{{ st.percent }} % of the blobs</span>
+                  <span class="state-words" i18n="@@storage.state.filling-share">{{ st.percent }}&nbsp;% of the blobs</span>
                 }
               }
               @case ('draining') {
@@ -56,7 +56,7 @@
                 >
                 @if (st.copiesLeft !== null) {
                   <span class="state-words" i18n="@@storage.state.draining-left"
-                    >{st.copiesLeft, plural, =1 {1 copy left} other {{{ st.copiesLeft | number }} copies left}}</span
+                    >{st.copiesLeft, plural, =1 {1&nbsp;copy left} other {{{ st.copiesLeft | number }}&nbsp;copies left}}</span
                   >
                 }
               }
@@ -73,7 +73,7 @@
                 >
                 @if (st.soleBlobs) {
                   <span class="state-words" i18n="@@storage.state.detached-sole"
-                    >{st.soleBlobs, plural, =1 {1 blob only here} other {{{ st.soleBlobs | number }} blobs only here}}</span
+                    >{st.soleBlobs, plural, =1 {1&nbsp;blob only here} other {{{ st.soleBlobs | number }}&nbsp;blobs only here}}</span
                   >
                 }
               }
@@ -83,7 +83,7 @@
             }
           </div>
           @if (partlyConfigured(c); as p) {
-            <span class="line state-words" i18n="@@storage.state.partly">{p.live, plural, =1 {Configured on {{ p.configured }} of 1 replica} other {Configured on {{ p.configured }} of {{ p.live }} replicas}}</span>
+            <span class="line state-words" i18n="@@storage.state.partly">{p.live, plural, =1 {Configured on {{ p.configured }} of 1&nbsp;replica} other {Configured on {{ p.configured }} of {{ p.live }}&nbsp;replicas}}</span>
           }
         </div>
       </td>
@@ -236,7 +236,7 @@
                     <dd>
                       @if (periodDays(c); as days) {
                         @let rate = formatSize(s.scrubBytesPerSecond);
-                        <ng-container i18n="@@storage.fold.scrub-short">{days, plural, =1 {every day} other {every {{ days }} days}}, at most {{ rate }}/s</ng-container>
+                        <ng-container i18n="@@storage.fold.scrub-short">{days, plural, =1 {every day} other {every {{ days }}&nbsp;days}}, at most {{ rate }}/s</ng-container>
                       }
                     </dd>
                     <dt><span i18n="@@storage.fold.capacity">Capacity</span>&ngsp;<code class="key" translate="no">capacity</code></dt>

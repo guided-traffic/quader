@@ -393,14 +393,14 @@ describe('Audit log', () => {
       const target = pull.querySelector('td.target')!;
       expect(target.querySelector('.subject-name')?.textContent).toBe('acme/app');
       expect(target.querySelector('.subject-version')?.textContent).toBe('1.4.0');
-      expect(target.textContent).toContain('13 items');
+      expect(target.textContent).toContain('13\u00a0items');
       // The row names the act in one word, and no key: its items name their actions (R-OPS-056).
       expect(pull.querySelector('th[scope="row"] button.link')?.textContent?.trim()).toBe('Downloaded');
       expect(pull.querySelector('th[scope="row"] .action-key')).toBeNull();
-      expect(target.textContent).toContain('12.8 KiB');
-      expect(pull.querySelector('td.nowrap .secondary')?.textContent?.trim()).toBe('for 12 s');
+      expect(target.textContent).toContain('12.8\u00a0KiB');
+      expect(pull.querySelector('td.nowrap .secondary')?.textContent?.trim()).toBe('for 12\u00a0s');
       // The anonymous pull names no tag: its first item's digest, cut to 12 hex digits.
-      const anon = rows.find((r) => r.textContent?.includes('2 items'))!;
+      const anon = rows.find((r) => r.textContent?.includes('2\u00a0items'))!;
       expect(anon.querySelector('.subject-version')?.textContent).toBe('sha256:003200320032');
       // The event before the unit is the event's row as before, without a chevron.
       expect(rows.at(-1)!.querySelector('[aria-expanded]')).toBeNull();
@@ -421,7 +421,7 @@ describe('Audit log', () => {
         expect(items()[0]!.querySelector('th a')?.textContent).toBe('acme/app/_tags/1.4.0');
         expect(items()[0]!.querySelector('code')?.getAttribute('title')).toBe('0'.repeat(64));
         const all = root.querySelector<HTMLAnchorElement>('.download-items a.all-items')!;
-        expect(all.textContent?.trim()).toBe('All 13 items');
+        expect(all.textContent?.trim()).toBe('All 13\u00a0items');
         (items()[1]!.querySelector('button.link') as HTMLButtonElement).click();
         const [, extras] = (router.navigate as ReturnType<typeof vi.fn>).mock.calls.at(-1)!;
         expect(extras.queryParams).toEqual({ event: audit.eventList[1]!.id });
@@ -431,7 +431,7 @@ describe('Audit log', () => {
         await settle(fixture);
         expect(root.querySelectorAll('td.target button[aria-expanded="true"]')).toHaveLength(1);
         expect(toggle.getAttribute('aria-expanded')).toBe('true');
-        expect(toggle.closest('td.target')?.textContent).toContain('14 items');
+        expect(toggle.closest('td.target')?.textContent).toContain('14\u00a0items');
         expect(items()).toHaveLength(10);
       } finally {
         vi.useRealTimers();
@@ -504,12 +504,12 @@ describe('Audit log', () => {
       const push = rows[2]!.querySelector('td.target')!;
       expect(push.querySelector('.subject-name')?.textContent).toBe('acme/app');
       expect(push.querySelector('.subject-version')?.textContent).toBe('1.4.0');
-      expect(push.textContent).toContain('4 items');
-      expect(push.textContent).toContain('7.0 KiB');
+      expect(push.textContent).toContain('4\u00a0items');
+      expect(push.textContent).toContain('7.0\u00a0KiB');
       const del = rows[0]!.querySelector('td.target')!;
       expect(del.querySelector('.subject-name')?.textContent).toBe('left-pad');
-      expect(del.querySelector('.subject-version')?.textContent).toBe('3 versions');
-      expect(del.textContent).toContain('6 items');
+      expect(del.querySelector('.subject-version')?.textContent).toBe('3\u00a0versions');
+      expect(del.textContent).toContain('6\u00a0items');
       await expectAccessible(root);
     });
 

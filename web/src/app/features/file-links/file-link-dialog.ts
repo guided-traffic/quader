@@ -90,7 +90,7 @@ export interface FileLinkDialogData {
                       &ngsp;<ng-container i18n="@@file-links.by">by</ng-container>&ngsp;<span translate="no" [attr.title]="l.createdBy">{{ person(l.createdBy) }}</span>
                     }</span
                   >
-                  <span i18n="@@file-links.downloads">{l.downloads, plural, =0 {Not used yet} =1 {1 download} other {{{ l.downloads }} downloads}}</span>
+                  <span i18n="@@file-links.downloads">{l.downloads, plural, =0 {Not used yet} =1 {1&nbsp;download} other {{{ l.downloads }}&nbsp;downloads}}</span>
                   @if (l.lastUsedAt; as at) {
                     <span><ng-container i18n="@@file-links.last-used">last</ng-container>&ngsp;<quader-time-ago [at]="at" /></span>
                   }

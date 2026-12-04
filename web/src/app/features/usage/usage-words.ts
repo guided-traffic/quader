@@ -69,9 +69,9 @@ export function periodLabel(period: UsagePeriod): string {
     case 'hour':
       return $localize`:@@usage.period.hour:Last hour`;
     case 'day':
-      return $localize`:@@usage.period.day:Last 24 hours`;
+      return $localize`:@@usage.period.day:Last 24\u00a0hours`;
     case '30d':
-      return $localize`:@@usage.period.30d:Last 30 days`;
+      return $localize`:@@usage.period.30d:Last 30\u00a0days`;
   }
 }
 
@@ -81,9 +81,9 @@ export function periodPhrase(period: UsagePeriod): string {
     case 'hour':
       return $localize`:@@usage.period.phrase-hour:in the last hour`;
     case 'day':
-      return $localize`:@@usage.period.phrase-day:in the last 24 hours`;
+      return $localize`:@@usage.period.phrase-day:in the last 24\u00a0hours`;
     case '30d':
-      return $localize`:@@usage.period.phrase-30d:in the last 30 days`;
+      return $localize`:@@usage.period.phrase-30d:in the last 30\u00a0days`;
   }
 }
 

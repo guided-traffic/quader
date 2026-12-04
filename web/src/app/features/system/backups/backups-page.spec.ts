@@ -422,10 +422,10 @@ describe('The failure codes of the backup job (R-UI-042)', () => {
   });
 
   it('R-UI-048 writes durations in abbreviated units', () => {
-    expect(durationText(12)).toBe('12 s');
-    expect(durationText(7 * 60)).toBe('7 min');
-    expect(durationText(2 * 3600 + 5 * 60)).toBe('2 h 5 min');
-    expect(durationText(86_400)).toBe('1 d');
-    expect(durationText(86_400 + 4 * 3600)).toBe('1 d 4 h');
+    expect(durationText(12)).toBe('12\u00a0s');
+    expect(durationText(7 * 60)).toBe('7\u00a0min');
+    expect(durationText(2 * 3600 + 5 * 60)).toBe('2\u00a0h 5\u00a0min');
+    expect(durationText(86_400)).toBe('1\u00a0d');
+    expect(durationText(86_400 + 4 * 3600)).toBe('1\u00a0d 4\u00a0h');
   });
 });

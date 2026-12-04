@@ -36,7 +36,7 @@ export interface BastionDisableDialogData {
           </span>
         </label>
       </fieldset>
-      <p i18n="@@bastion.disable-text">Its replicas stop within seconds. Clients get 503 Service Unavailable until you enable it again.</p>
+      <p i18n="@@bastion.disable-text">Its replicas stop within seconds. Clients get 503&nbsp;Service Unavailable until you enable it again.</p>
     </div>
     <div class="dialog-actions">
       <button class="btn btn-tertiary" type="button" quaderDialogClose i18n="@@bastion.disable-cancel">Cancel</button>

@@ -87,6 +87,6 @@ export class DistTags {
     return $localize`:@@pkg.dist-tag.title:npm tag “${tag}:tag:”: ${command}:command: installs this version.`;
   }
 
-  protected readonly moreText = computed(() => $localize`:@@pkg.dist-tag.more:+${this.view().hidden.length}:count: more`);
+  protected readonly moreText = computed(() => $localize`:@@pkg.dist-tag.more:+${this.view().hidden.length}:count:\u00a0more`);
   protected readonly othersText = computed(() => $localize`:@@pkg.dist-tag.others:Further npm tags of this version: ${this.view().hidden.join(', ')}:tags:`);
 }

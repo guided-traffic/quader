@@ -13,7 +13,7 @@ import { profileName } from './builtin-profiles';
 /** The title line of a closed section: "2 rules", "1 rule", with the maximum where there is one. */
 export function rulesNote(count: number | null, maximum: string | null): string {
   const parts: string[] = [];
-  if (count) parts.push(count === 1 ? $localize`:@@limits.section.one-rule:1 rule` : $localize`:@@limits.section.rules:${count}:count: rules`);
+  if (count) parts.push(count === 1 ? $localize`:@@limits.section.one-rule:1\u00a0rule` : $localize`:@@limits.section.rules:${count}:count:\u00a0rules`);
   if (maximum) parts.push($localize`:@@limits.section.maximum:Maximum: ${maximum}:profile:`);
   return parts.join(' · ');
 }

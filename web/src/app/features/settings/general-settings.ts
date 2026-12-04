@@ -223,8 +223,8 @@ export class GeneralSettings {
       : $localize`:@@general.base-url.request:Derived from the request, because config.server.base_url is not set. This is for development only.`;
   });
 
-  protected readonly messageHint = $localize`:@@general.banner.message-hint:Plain text. A link is written [text](https://example.com). Other links stay text. At most ${MESSAGE_MAX}:max: characters.`;
-  protected readonly modeMessageHint = $localize`:@@general.mode.message-hint:Shown to every user and sent with every refused write. At most ${MAINTENANCE_MESSAGE_MAX}:max: characters.`;
+  protected readonly messageHint = $localize`:@@general.banner.message-hint:Plain text. A link is written [text](https://example.com). Other links stay text. At most ${MESSAGE_MAX}:max:\u00a0characters.`;
+  protected readonly modeMessageHint = $localize`:@@general.mode.message-hint:Shown to every user and sent with every refused write. At most ${MAINTENANCE_MESSAGE_MAX}:max:\u00a0characters.`;
 
   constructor() {
     void this.load();

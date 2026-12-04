@@ -37,7 +37,7 @@ export function actLabel(act: AuditAct): string {
 export function groupSubject(g: AuditGroup): { readonly name: string; readonly reference: string; readonly title: string } {
   const name = g.package ?? g.unit;
   if (g.versions > 1) {
-    const reference = $localize`:@@audit.group.versions:${g.versions}:count: versions`;
+    const reference = $localize`:@@audit.group.versions:${g.versions}:count:\u00a0versions`;
     return { name, reference, title: `${name} ${reference}` };
   }
   if (g.version) return { name, reference: versionText(g.version), title: `${name} ${g.version}` };

@@ -132,7 +132,7 @@ describe('Image details', () => {
     expect(root.textContent).toContain('secret');
     expect(root.textContent).toContain('(cut)');
     expect(root.querySelector('code[title="' + D(6) + '"]')?.textContent).toBe(cutDigest(D(6)));
-    expect(root.textContent).toContain('3 more steps are not kept.');
+    expect(root.textContent).toContain('3\u00a0more steps are not kept.');
     await expectAccessible(root);
   });
 
@@ -151,7 +151,7 @@ describe('Image details', () => {
     const more = [...root.querySelectorAll('button')].find((b) => b.textContent?.includes('Show all'))!;
     more.click();
     await settle(TestBed.createComponent(Host));
-    expect(more.textContent?.trim()).toBe(`Show all ${HISTORY_SHOWN + 10} steps`);
+    expect(more.textContent?.trim()).toBe(`Show all ${HISTORY_SHOWN + 10}\u00a0steps`);
   });
 
   it('R-OCI-040 a reader who may not pull the image is told whom the configuration is shown to', async () => {

@@ -89,7 +89,7 @@ describe('Repository list', () => {
     const cell = (key: string): Element =>
       [...[...root.querySelectorAll('tbody tr')].find((tr) => text(tr).includes(key))!.querySelectorAll('th, td')][column]!;
     expect(text(cell('generic-local'))).toBe('700.0 MiB');
-    expect(cell('generic-local').getAttribute('title')).toBe('734,003,200 B');
+    expect(cell('generic-local').getAttribute('title')).toBe('734,003,200\u00a0B');
     expect(text(cell('releases'))).toBe('2.0 TiB');
     expect(cell('releases').classList.contains('num')).toBe(true);
   });

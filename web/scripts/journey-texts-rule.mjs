@@ -35,9 +35,10 @@ export function codeText(sources, id) {
   const element = new RegExp(`\\si18n="[^"]*@@${esc}"[^>]*>([^<{]*)<`);
   for (const code of sources) {
     const l = localize.exec(code);
-    if (l) return l[1];
+    // A no-break space is `\u00a0` in a $localize text and `&nbsp;` in a template (R-UI-045): the source holds the character.
+    if (l) return l[1].replaceAll('\\u00a0', '\u00a0');
     const e = element.exec(code);
-    if (e && e[1].trim() !== '') return e[1].replace(/\s+/g, ' ').trim();
+    if (e && e[1].trim() !== '') return e[1].replace(/[ \t\r\n]+/g, ' ').trim().replaceAll('&nbsp;', '\u00a0');
   }
   return null;
 }

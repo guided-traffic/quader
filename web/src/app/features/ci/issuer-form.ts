@@ -285,7 +285,7 @@ export class IssuerForm {
 
   protected readonly nameProblem = computed(() =>
     this.attempted() && !CI_NAME_PATTERN.test(this.name().trim())
-      ? $localize`:@@ci.form.name-invalid:Use two to 64 characters: lower-case letters, digits, dot, underscore or hyphen, starting with a letter or digit.`
+      ? $localize`:@@ci.form.name-invalid:Use two to 64\u00a0characters: lower-case letters, digits, dot, underscore or hyphen, starting with a letter or digit.`
       : null,
   );
   protected readonly urlProblem = computed(() =>

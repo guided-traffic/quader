@@ -68,7 +68,7 @@ interface Tile {
           @if (!compact()) {
             @for (u of o.connections.unreachable; track u.id) {
               <span class="figure muted" i18n="@@storage.tile.connections.unreachable-on"
-                >{u.configured, plural, =1 {<span translate="no">{{ u.id }}</span> unreachable on {{ u.circuitOpen }} of 1 replica} other {<span translate="no">{{ u.id }}</span> unreachable on {{ u.circuitOpen }} of {{ u.configured }} replicas}}</span
+                >{u.configured, plural, =1 {<span translate="no">{{ u.id }}</span> unreachable on {{ u.circuitOpen }} of 1&nbsp;replica} other {<span translate="no">{{ u.id }}</span> unreachable on {{ u.circuitOpen }} of {{ u.configured }}&nbsp;replicas}}</span
               >
             }
             @if (o.connections.detached.length > 0) {
@@ -81,7 +81,7 @@ interface Tile {
         @case ('availability') {
           @if (o.availability.belowTarget.blobs > 0) {
             <span class="figure" i18n="@@storage.tile.availability.below"
-              >{o.availability.belowTarget.blobs, plural, =1 {1 blob} other {{{ o.availability.belowTarget.blobs | number }} blobs}} ({{
+              >{o.availability.belowTarget.blobs, plural, =1 {1&nbsp;blob} other {{{ o.availability.belowTarget.blobs | number }}&nbsp;blobs}} ({{
                 size(o.availability.belowTarget.bytes)
               }}) below the target</span
             >
@@ -89,37 +89,37 @@ interface Tile {
             <span class="figure" i18n="@@storage.tile.availability.one">No copy elsewhere</span>
           } @else {
             <span class="figure" i18n="@@storage.tile.availability.every"
-              >Every blob on {{ o.availability.target }} connections</span
+              >Every blob on {{ o.availability.target }}&nbsp;connections</span
             >
           }
         }
         @case ('encryption') {
           <span class="figure" i18n="@@storage.tile.encryption.connections"
-            >{o.encryption.encrypted.length + o.encryption.plain.length, plural, =1 {{{ o.encryption.encrypted.length }} of 1 connection} other {{{ o.encryption.encrypted.length }} of {{ o.encryption.encrypted.length + o.encryption.plain.length }} connections}}</span
+            >{o.encryption.encrypted.length + o.encryption.plain.length, plural, =1 {{{ o.encryption.encrypted.length }} of 1&nbsp;connection} other {{{ o.encryption.encrypted.length }} of {{ o.encryption.encrypted.length + o.encryption.plain.length }}&nbsp;connections}}</span
           >
           @if (!compact() && o.encryption.encrypted.length > 0) {
-            <span class="figure muted" i18n="@@storage.tile.encryption.share">{{ percent(o.encryption.encryptedShare) }} % of the bytes</span>
+            <span class="figure muted" i18n="@@storage.tile.encryption.share">{{ percent(o.encryption.encryptedShare) }}&nbsp;% of the bytes</span>
           }
         }
         @case ('integrity') {
           @switch (o.integrity.state) {
             @case ('damaged') {
               <span class="figure" i18n="@@storage.tile.integrity.damaged-blobs"
-                >{o.integrity.damagedNow.blobs, plural, =1 {1 blob without a whole copy} other {{{ o.integrity.damagedNow.blobs | number }} blobs without a whole copy}}</span
+                >{o.integrity.damagedNow.blobs, plural, =1 {1&nbsp;blob without a whole copy} other {{{ o.integrity.damagedNow.blobs | number }}&nbsp;blobs without a whole copy}}</span
               >
             }
             @case ('repairing') {
               <span class="figure" i18n="@@storage.tile.integrity.damaged-copies"
-                >{o.integrity.damagedNow.copies, plural, =1 {1 damaged copy} other {{{ o.integrity.damagedNow.copies | number }} damaged copies}}</span
+                >{o.integrity.damagedNow.copies, plural, =1 {1&nbsp;damaged copy} other {{{ o.integrity.damagedNow.copies | number }}&nbsp;damaged copies}}</span
               >
             }
             @case ('behind') {
               <span class="figure" i18n="@@storage.tile.integrity.overdue"
-                >{o.integrity.scrub.overdue, plural, =1 {1 copy overdue} other {{{ o.integrity.scrub.overdue | number }} copies overdue}}</span
+                >{o.integrity.scrub.overdue, plural, =1 {1&nbsp;copy overdue} other {{{ o.integrity.scrub.overdue | number }}&nbsp;copies overdue}}</span
               >
             }
             @default {
-              <span class="figure" i18n="@@storage.tile.integrity.scrub">Scrub {{ percent(o.integrity.scrub.coverage) }} %</span>
+              <span class="figure" i18n="@@storage.tile.integrity.scrub">Scrub {{ percent(o.integrity.scrub.coverage) }}&nbsp;%</span>
             }
           }
           @if (!compact()) {
@@ -139,7 +139,7 @@ interface Tile {
             @case ('ongoing') {
               @if (o.integrity.damagedNow.blobs > 0) {
                 <span class="figure" i18n="@@storage.tile.problems.unavailable"
-                  >{o.integrity.damagedNow.blobs, plural, =1 {1 blob unavailable} other {{{ o.integrity.damagedNow.blobs | number }} blobs unavailable}}</span
+                  >{o.integrity.damagedNow.blobs, plural, =1 {1&nbsp;blob unavailable} other {{{ o.integrity.damagedNow.blobs | number }}&nbsp;blobs unavailable}}</span
                 >
               }
               @for (u of o.connections.unreachable; track u.id) {
@@ -151,11 +151,11 @@ interface Tile {
             }
             @case ('open') {
               <span class="figure" i18n="@@storage.tile.problems.open-findings"
-                >{pr.open, plural, =1 {1 damaged copy open} other {{{ pr.open | number }} damaged copies open}}</span
+                >{pr.open, plural, =1 {1&nbsp;damaged copy open} other {{{ pr.open | number }}&nbsp;damaged copies open}}</span
               >
             }
             @case ('resolved') {
-              <span class="figure" i18n="@@storage.tile.problems.resolved-count">{pr.count, plural, =1 {1 resolved} other {{{ pr.count }} resolved}}</span>
+              <span class="figure" i18n="@@storage.tile.problems.resolved-count">{pr.count, plural, =1 {1&nbsp;resolved} other {{{ pr.count }} resolved}}</span>
             }
           }
           @if (!compact()) {
@@ -171,7 +171,7 @@ interface Tile {
           <span class="figure strong">{{ size(o.stored.bytes) }}</span>
           @if (!compact()) {
             <span class="figure muted" i18n="@@storage.tile.stored.blobs"
-              >{o.stored.blobs, plural, =1 {in 1 blob} other {in {{ o.stored.blobs | number }} blobs}}</span
+              >{o.stored.blobs, plural, =1 {in 1&nbsp;blob} other {in {{ o.stored.blobs | number }}&nbsp;blobs}}</span
             >
           }
         }

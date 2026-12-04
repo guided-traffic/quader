@@ -103,7 +103,7 @@ export function stateInfo(status: MirrorStatus, canSetBound = false): StateInfo 
         sentence:
           status.errors.consecutiveFailures === 1
             ? $localize`:@@mirror.state.failing.text-one:The last pass failed.`
-            : $localize`:@@mirror.state.failing.text:The last passes failed ${status.errors.consecutiveFailures}:count: times in a row.`,
+            : $localize`:@@mirror.state.failing.text:The last passes failed ${status.errors.consecutiveFailures}:count:\u00a0times in a row.`,
       };
     default:
       return {

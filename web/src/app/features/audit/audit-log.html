@@ -35,9 +35,9 @@
     <label class="field-label" for="a-range" i18n="@@audit.filter.range">Time range</label>
     <select id="a-range" class="select-input" (change)="presetDraft.set($any($event.target).value)">
       <option value="1h" [selected]="presetDraft() === '1h'" i18n="@@audit.range.1h">Last hour</option>
-      <option value="24h" [selected]="presetDraft() === '24h'" i18n="@@audit.range.24h">Last 24 hours</option>
-      <option value="7d" [selected]="presetDraft() === '7d'" i18n="@@audit.range.7d">Last 7 days</option>
-      <option value="30d" [selected]="presetDraft() === '30d'" i18n="@@audit.range.30d">Last 30 days</option>
+      <option value="24h" [selected]="presetDraft() === '24h'" i18n="@@audit.range.24h">Last 24&nbsp;hours</option>
+      <option value="7d" [selected]="presetDraft() === '7d'" i18n="@@audit.range.7d">Last 7&nbsp;days</option>
+      <option value="30d" [selected]="presetDraft() === '30d'" i18n="@@audit.range.30d">Last 30&nbsp;days</option>
       <option value="custom" [selected]="presetDraft() === 'custom'" i18n="@@audit.range.custom">Custom</option>
     </select>
   </div>
@@ -217,9 +217,9 @@
                   <!-- The figures carry their dot in front, so a wrapped line never starts with one (`.dot-separated`). -->
                   <span class="secondary"><span class="dot-separated">
                     @if (gr.group.more) {
-                      <span class="figure" i18n="@@audit.download.items-more">more than {{ gr.group.items }} items</span>
+                      <span class="figure" i18n="@@audit.download.items-more">more than {{ gr.group.items }}&nbsp;items</span>
                     } @else {
-                      <span class="figure" i18n="@@audit.download.items">{gr.group.items, plural, =1 {1 item} other {{{ gr.group.items }} items}}</span>
+                      <span class="figure" i18n="@@audit.download.items">{gr.group.items, plural, =1 {1&nbsp;item} other {{{ gr.group.items }}&nbsp;items}}</span>
                     }
                     @if (size(gr.group); as bytes) {
                       <span class="figure">{{ bytes }}</span>
@@ -325,7 +325,7 @@
                           @if (gr.group.more) {
                             <ng-container i18n="@@audit.group.all-more">All items of the row</ng-container>
                           } @else {
-                            <ng-container i18n="@@audit.download.all">All {{ gr.group.items }} items</ng-container>
+                            <ng-container i18n="@@audit.download.all">All {{ gr.group.items }}&nbsp;items</ng-container>
                           }
                         </a>
                       }

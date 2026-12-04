@@ -258,7 +258,7 @@ export class UploadDialog {
             file,
             state: 'failed',
             loaded: 0,
-            message: $localize`:@@upload.too-large:Larger than ${Math.floor(UPLOAD_LIMIT_BYTES / 1048576)}:limit: MiB. Use a native client or curl for files this large.`,
+            message: $localize`:@@upload.too-large:Larger than ${Math.floor(UPLOAD_LIMIT_BYTES / 1048576)}:limit:\u00a0MiB. Use a native client or curl for files this large.`,
           };
         }
         return { file, state: 'queued', loaded: 0, message: '' };

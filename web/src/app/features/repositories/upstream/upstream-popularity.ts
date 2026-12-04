@@ -23,7 +23,7 @@ import { PackageTags } from '../../../views/packages/package-tags';
         }
         @if (count(); as n) {
           <span data-testid="upstream-downloads" i18n="@@upstream.downloads"
-            >{n, plural, =1 {1 download at the upstream} other {{{ n | number }} downloads at the upstream}}</span
+            >{n, plural, =1 {1&nbsp;download at the upstream} other {{{ n | number }}&nbsp;downloads at the upstream}}</span
           >
         } @else if (count() === 0) {
           <span data-testid="upstream-downloads" i18n="@@upstream.downloads-none">No download at the upstream</span>

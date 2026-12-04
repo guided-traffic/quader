@@ -118,7 +118,7 @@ export function upstreamTestFacts(r: UpstreamTestResult, at: Date, locale: strin
     if (ts.service) facts.push({ label: W.service, value: ts.service, code: true });
     facts.push(loginFact(r, ts));
   }
-  if (r.reachable || r.durationMs > 0) facts.push({ label: W.duration, value: `${new Intl.NumberFormat(locale).format(r.durationMs)} ms` });
+  if (r.reachable || r.durationMs > 0) facts.push({ label: W.duration, value: `${new Intl.NumberFormat(locale).format(r.durationMs)}\u00a0ms` });
   if (r.tls) {
     const until = formatTime(r.tls.notAfter, { part: 'date', locale });
     facts.push({
@@ -146,7 +146,7 @@ export function upstreamBodyFacts(r: UpstreamTestResult, locale: string): readon
   if (!b) return [];
   const facts: TestFact[] = [];
   if (b.contentType) facts.push({ label: FAILURE_WORDS.contentType, value: b.contentType, code: true });
-  facts.push({ label: W.size, value: `${new Intl.NumberFormat(locale).format(b.bytes)} B` });
+  facts.push({ label: W.size, value: `${new Intl.NumberFormat(locale).format(b.bytes)}\u00a0B` });
   if (b.cut) facts.push({ label: FAILURE_WORDS.body, value: cutNote(new TextEncoder().encode(b.text).length, b.bytes, locale) });
   return facts;
 }

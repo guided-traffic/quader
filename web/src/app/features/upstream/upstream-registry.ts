@@ -707,23 +707,23 @@ export class UpstreamRegistry {
   protected readonly size = formatSize;
   /** The exact bytes of a size, the title of its fact: "734,003,200 B". */
   protected exactBytes(bytes: number): string {
-    return `${formatNumber(bytes, this.locale, '1.0-0')} B`;
+    return `${formatNumber(bytes, this.locale, '1.0-0')}\u00a0B`;
   }
 
   /** "3 virtual repositories in 2 projects list it." (R-UI-188 Details: `listedBy` and `listedByProjects`, Q-API-363). */
   protected listedText(n: number, projects: number): string {
     if (n === 0) return $localize`:@@wellknown.listed.none:No virtual repository lists it.`;
-    if (n === 1) return $localize`:@@wellknown.listed.one:1 virtual repository lists it.`;
+    if (n === 1) return $localize`:@@wellknown.listed.one:1\u00a0virtual repository lists it.`;
     return projects === 1
-      ? $localize`:@@wellknown.listed.many-one-project:${n}:count: virtual repositories in 1 project list it.`
-      : $localize`:@@wellknown.listed.many:${n}:count: virtual repositories in ${projects}:projects: projects list it.`;
+      ? $localize`:@@wellknown.listed.many-one-project:${n}:count:\u00a0virtual repositories in 1\u00a0project list it.`
+      : $localize`:@@wellknown.listed.many:${n}:count:\u00a0virtual repositories in ${projects}:projects:\u00a0projects list it.`;
   }
 
   /** The virtual repositories the answer counts and does not name (at most 100 are named). */
   protected othersText(n: number): string {
     return n === 1
-      ? $localize`:@@wellknown.listed.other:And 1 more virtual repository.`
-      : $localize`:@@wellknown.listed.others:And ${n}:count: more virtual repositories.`;
+      ? $localize`:@@wellknown.listed.other:And 1\u00a0more virtual repository.`
+      : $localize`:@@wellknown.listed.others:And ${n}:count:\u00a0more virtual repositories.`;
   }
 
   /** A listing virtual repository's settings, where its members are: `<project>/<key>`. */

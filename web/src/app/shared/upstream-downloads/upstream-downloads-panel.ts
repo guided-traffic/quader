@@ -208,7 +208,7 @@ export class UpstreamDownloadsPanel {
   }
 
   protected moreText(n: number): string {
-    return $localize`:@@upstream-downloads.more:and ${n}:count: more running`;
+    return $localize`:@@upstream-downloads.more:and ${n}:count:\u00a0more running`;
   }
 
   protected hiddenText(n: number): string {

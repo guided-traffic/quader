@@ -90,7 +90,7 @@ describe('the error notice (R-UI-216)', () => {
     });
     expect(notice!.querySelector('quader-technical-details')).toBeNull();
     expect(buttons(notice!)).toEqual(['Retry', 'Copy report']);
-    expect(notice!.querySelector('.retry-note')!.textContent).toBe('This page tries again by itself in 3 seconds.');
+    expect(notice!.querySelector('.retry-note')!.textContent).toBe('This page tries again by itself in 3\u00a0seconds.');
     expect(await seriousViolations(root)).toEqual([]);
   });
 
@@ -103,7 +103,7 @@ describe('the error notice (R-UI-216)', () => {
     expect(details.querySelector('h1, script')).toBeNull();
     const pre = [...details.querySelectorAll('pre')].map((p) => p.textContent);
     expect(pre).toEqual(['content-type: text/html\nserver: edge', page]);
-    expect(details.textContent).toContain(`Showing the first ${page.length} of 9,000 characters.`);
+    expect(details.textContent).toContain(`Showing the first ${page.length} of 9,000\u00a0characters.`);
     expect(details.querySelector('pre')!.getAttribute('translate')).toBe('no');
   });
 
@@ -129,7 +129,7 @@ describe('the error notice (R-UI-216)', () => {
     expect(message.getAttribute('lang')).toBe('en');
     expect(message.getAttribute('translate')).toBe('no');
     expect(notice.querySelector('[aria-label="Copy request ID"]')).not.toBeNull();
-    expect(notice.querySelector('.retry-note')!.textContent).toBe('This page tries again by itself in 30 seconds.');
+    expect(notice.querySelector('.retry-note')!.textContent).toBe('This page tries again by itself in 30\u00a0seconds.');
   });
 
   it('R-UI-216 a validation answer lists its field problems under Technical details', async () => {

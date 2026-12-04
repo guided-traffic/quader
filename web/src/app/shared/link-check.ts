@@ -4,7 +4,7 @@ import { DownloadLinkReason } from '../api/download-links-api';
 /** A count of bytes in the reader's language: "2,048 bytes", "2.048 Bytes". */
 function bytesText(count: number): string {
   const n = formatNumber(count, buildLocale());
-  return count === 1 ? $localize`:@@links.check.byte:${n}:count: byte` : $localize`:@@links.check.bytes:${n}:count: bytes`;
+  return count === 1 ? $localize`:@@links.check.byte:${n}:count:\u00a0byte` : $localize`:@@links.check.bytes:${n}:count:\u00a0bytes`;
 }
 
 /** The locale of the build, as `$localize` was compiled for it. */

@@ -33,7 +33,7 @@ export function signingCheckText(check: string): string | null {
     case 'malformed':
       return $localize`:@@signing.check.malformed:This is not PEM, or a certificate in it does not parse.`;
     case 'chain_bounds':
-      return $localize`:@@signing.check.chain_bounds:The chain is too large: it holds at most 8 certificates of 16 KiB each.`;
+      return $localize`:@@signing.check.chain_bounds:The chain is too large: it holds at most 8\u00a0certificates of 16\u00a0KiB each.`;
     case 'key_type':
       return $localize`:@@signing.check.key_type:The key is not ECDSA on P-256, the one type npm's client accepts.`;
     case 'key_mismatch':
@@ -49,7 +49,7 @@ export function signingCheckText(check: string): string | null {
     case 'validity':
       return $localize`:@@signing.check.validity:The certificate is not valid now.`;
     case 'remaining_validity':
-      return $localize`:@@signing.check.remaining_validity:The certificate ends in less than 24 hours.`;
+      return $localize`:@@signing.check.remaining_validity:The certificate ends in less than 24\u00a0hours.`;
     case 'chain_root':
       return $localize`:@@signing.check.chain_root:The chain does not end in a self-signed root. Add the root certificate last, or in the field for the root.`;
     case 'chain_build':

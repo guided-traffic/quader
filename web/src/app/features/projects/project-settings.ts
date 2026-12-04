@@ -148,15 +148,15 @@ import { Loading } from '../../shared/ui/loading';
             <!-- Every count but the repositories comes only to a caller who may list what it counts (R-AUTHZ-026). -->
             <dd class="counts">
               @if (p.members !== undefined) {
-                <span i18n="@@project.count-members">{p.members, plural, =1 {1 member} other {{{ p.members }} members}}</span>
+                <span i18n="@@project.count-members">{p.members, plural, =1 {1&nbsp;member} other {{{ p.members }}&nbsp;members}}</span>
               }
-              <span i18n="@@project.count-repositories">{p.repositories, plural, =1 {1 repository} other {{{ p.repositories }} repositories}}</span>
+              <span i18n="@@project.count-repositories">{p.repositories, plural, =1 {1&nbsp;repository} other {{{ p.repositories }}&nbsp;repositories}}</span>
               @if (p.policies !== undefined) {
-                <span i18n="@@project.count-policies">{p.policies, plural, =1 {1 policy} other {{{ p.policies }} policies}}</span>
+                <span i18n="@@project.count-policies">{p.policies, plural, =1 {1&nbsp;policy} other {{{ p.policies }}&nbsp;policies}}</span>
               }
               @if (p.serviceAccounts !== undefined) {
                 <span i18n="@@project.count-service-accounts"
-                  >{p.serviceAccounts, plural, =1 {1 service account} other {{{ p.serviceAccounts }} service accounts}}</span
+                  >{p.serviceAccounts, plural, =1 {1&nbsp;service account} other {{{ p.serviceAccounts }}&nbsp;service accounts}}</span
                 >
               }
             </dd>
@@ -312,8 +312,8 @@ export class ProjectSettings {
   protected exactBytes(p: Project): string {
     const bytes = formatNumber(p.logicalBytes, this.locale, '1.0-0');
     return p.logicalBytes === 1
-      ? $localize`:@@project.size-title-one:1 byte, gross: every file in the project's repositories in full, also where the store keeps one copy for several.`
-      : $localize`:@@project.size-title:${bytes}:bytes: bytes, gross: every file in the project's repositories in full, also where the store keeps one copy for several.`;
+      ? $localize`:@@project.size-title-one:1\u00a0byte, gross: every file in the project's repositories in full, also where the store keeps one copy for several.`
+      : $localize`:@@project.size-title:${bytes}:bytes:\u00a0bytes, gross: every file in the project's repositories in full, also where the store keeps one copy for several.`;
   }
 
   constructor() {
@@ -380,8 +380,8 @@ export class ProjectSettings {
         result.lowered.length === 0
           ? $localize`:@@project.visibility-saved:Visibility saved.`
           : result.lowered.length === 1
-            ? $localize`:@@project.visibility-saved-lowered-one:Visibility saved. 1 repository was lowered with it.`
-            : $localize`:@@project.visibility-saved-lowered:Visibility saved. ${result.lowered.length}:count: repositories were lowered with it.`,
+            ? $localize`:@@project.visibility-saved-lowered-one:Visibility saved. 1\u00a0repository was lowered with it.`
+            : $localize`:@@project.visibility-saved-lowered:Visibility saved. ${result.lowered.length}:count:\u00a0repositories were lowered with it.`,
       );
     } catch (e) {
       this.visibilityError.set(asApiError(e));
@@ -421,7 +421,7 @@ export class ProjectSettings {
     const server = this.serverError('/displayName');
     if (server) return server;
     return this.attempted() && !this.displayNameValid()
-      ? $localize`:@@project-dialog.display-name-invalid:The display name is required, 1 to 128 characters.`
+      ? $localize`:@@project-dialog.display-name-invalid:The display name is required, 1 to 128\u00a0characters.`
       : null;
   }
 

@@ -63,7 +63,7 @@ export interface ModeDialogData {
           <quader-error-notice [error]="e" (retry)="loadPreview()" />
         } @else if (preview(); as p) {
           @if (p.subjects === 0) {
-            <p i18n="@@limits.mode.preview-none">In the last 24 hours no caller would have been limited.</p>
+            <p i18n="@@limits.mode.preview-none">In the last 24&nbsp;hours no caller would have been limited.</p>
           } @else {
             <ul class="facts">
               <li>{{ callersText(p.subjects) }}</li>
@@ -100,7 +100,7 @@ export interface ModeDialogData {
             <p class="consequence" i18n="@@limits.mode.consequence">From now on, limits refuse and slow requests on every replica within seconds.</p>
           }
         } @else {
-          <quader-loading i18n="@@limits.mode.preview-loading">Reading the last 24 hours…</quader-loading>
+          <quader-loading i18n="@@limits.mode.preview-loading">Reading the last 24&nbsp;hours…</quader-loading>
         }
       } @else if (data.bastion) {
         <p i18n="@@limits.mode.bastion-to-audit">In Audit this Bastion refuses and slows nothing by its download limits; every limit is counted and shown as "Would have been limited". Its flood protection per address, the anonymous ceiling, the slots and the throughput still hold.</p>
@@ -177,29 +177,29 @@ export class LimitModeDialog {
   protected callersText(n: number): string {
     const count = formatCount(n, this.locale);
     return n === 1
-      ? $localize`:@@limits.mode.one-caller:1 caller would have been limited.`
-      : $localize`:@@limits.mode.callers:${count}:count: callers would have been limited.`;
+      ? $localize`:@@limits.mode.one-caller:1\u00a0caller would have been limited.`
+      : $localize`:@@limits.mode.callers:${count}:count:\u00a0callers would have been limited.`;
   }
 
   protected refusedText(n: number): string {
     const count = formatCount(n, this.locale);
     return n === 1
-      ? $localize`:@@limits.mode.one-refused:1 request would have been refused.`
-      : $localize`:@@limits.mode.refused:${count}:count: requests would have been refused.`;
+      ? $localize`:@@limits.mode.one-refused:1\u00a0request would have been refused.`
+      : $localize`:@@limits.mode.refused:${count}:count:\u00a0requests would have been refused.`;
   }
 
   protected slowedText(n: number): string {
     const count = formatCount(n, this.locale);
     return n === 1
-      ? $localize`:@@limits.mode.one-slowed:1 download would have been slowed down.`
-      : $localize`:@@limits.mode.slowed:${count}:count: downloads would have been slowed down.`;
+      ? $localize`:@@limits.mode.one-slowed:1\u00a0download would have been slowed down.`
+      : $localize`:@@limits.mode.slowed:${count}:count:\u00a0downloads would have been slowed down.`;
   }
 
   protected blockedText(n: number): string {
     const count = formatCount(n, this.locale);
     return n === 1
-      ? $localize`:@@limits.mode.one-blocked:1 caller would have been blocked.`
-      : $localize`:@@limits.mode.blocked:${count}:count: callers would have been blocked.`;
+      ? $localize`:@@limits.mode.one-blocked:1\u00a0caller would have been blocked.`
+      : $localize`:@@limits.mode.blocked:${count}:count:\u00a0callers would have been blocked.`;
   }
 
   /** "9 callers, 3,260 times", "1 caller, 12 times". */
@@ -208,11 +208,11 @@ export class LimitModeDialog {
   }
 
   protected callerCount(n: number): string {
-    return n === 1 ? $localize`:@@limits.mode.caller-count-one:1 caller` : $localize`:@@limits.mode.caller-count:${formatCount(n, this.locale)}:count: callers`;
+    return n === 1 ? $localize`:@@limits.mode.caller-count-one:1\u00a0caller` : $localize`:@@limits.mode.caller-count:${formatCount(n, this.locale)}:count:\u00a0callers`;
   }
 
   private times(n: number): string {
-    return n === 1 ? $localize`:@@limits.mode.times-one:once` : $localize`:@@limits.mode.times:${formatCount(n, this.locale)}:count: times`;
+    return n === 1 ? $localize`:@@limits.mode.times-one:once` : $localize`:@@limits.mode.times:${formatCount(n, this.locale)}:count:\u00a0times`;
   }
 
   protected close(): void {

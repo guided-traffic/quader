@@ -28,28 +28,28 @@ export function periodColumns(): readonly TableColumn[] {
 export function periodWord(p: StoragePeriod): string {
   switch (p) {
     case '24h':
-      return $localize`:@@storage.period.24h:24 h`;
+      return $localize`:@@storage.period.24h:24\u00a0h`;
     case '7d':
-      return $localize`:@@storage.period.7d:7 d`;
+      return $localize`:@@storage.period.7d:7\u00a0d`;
     case '30d':
-      return $localize`:@@storage.period.30d:30 d`;
+      return $localize`:@@storage.period.30d:30\u00a0d`;
     case '90d':
-      return $localize`:@@storage.period.90d:90 d`;
+      return $localize`:@@storage.period.90d:90\u00a0d`;
   }
-  return $localize`:@@storage.period.1y:1 year`;
+  return $localize`:@@storage.period.1y:1\u00a0year`;
 }
 
 /** The period's name for a screen reader and a tooltip: "the last 30 days". */
 export function periodLong(p: StoragePeriod): string {
   switch (p) {
     case '24h':
-      return $localize`:@@storage.period.24h.long:the last 24 hours`;
+      return $localize`:@@storage.period.24h.long:the last 24\u00a0hours`;
     case '7d':
-      return $localize`:@@storage.period.7d.long:the last 7 days`;
+      return $localize`:@@storage.period.7d.long:the last 7\u00a0days`;
     case '30d':
-      return $localize`:@@storage.period.30d.long:the last 30 days`;
+      return $localize`:@@storage.period.30d.long:the last 30\u00a0days`;
     case '90d':
-      return $localize`:@@storage.period.90d.long:the last 90 days`;
+      return $localize`:@@storage.period.90d.long:the last 90\u00a0days`;
   }
   return $localize`:@@storage.period.1y.long:the last year`;
 }
@@ -60,9 +60,9 @@ export function durationText(seconds: number): string {
   const d = Math.floor(s / 86_400);
   const h = Math.floor((s % 86_400) / 3_600);
   const m = Math.floor((s % 3_600) / 60);
-  if (d > 0) return h > 0 ? $localize`:@@storage.duration.dh:${d}:days: d ${h}:hours: h` : $localize`:@@storage.duration.d:${d}:days: d`;
-  if (h > 0) return m > 0 ? $localize`:@@storage.duration.hm:${h}:hours: h ${m}:minutes: min` : $localize`:@@storage.duration.h:${h}:hours: h`;
-  if (m > 0) return $localize`:@@storage.duration.m:${m}:minutes: min`;
+  if (d > 0) return h > 0 ? $localize`:@@storage.duration.dh:${d}:days:\u00a0d ${h}:hours:\u00a0h` : $localize`:@@storage.duration.d:${d}:days:\u00a0d`;
+  if (h > 0) return m > 0 ? $localize`:@@storage.duration.hm:${h}:hours:\u00a0h ${m}:minutes:\u00a0min` : $localize`:@@storage.duration.h:${h}:hours:\u00a0h`;
+  if (m > 0) return $localize`:@@storage.duration.m:${m}:minutes:\u00a0min`;
   return $localize`:@@storage.duration.short:less than a minute`;
 }
 
@@ -218,8 +218,8 @@ export function cellParts(b: StorageHistoryBucket): readonly string[] {
     out.push(
       one(
         b.replicas,
-        $localize`:@@storage.cell.unreachable-one:unreachable ${duration}:duration: on 1 replica`,
-        $localize`:@@storage.cell.unreachable:unreachable ${duration}:duration: on ${b.replicas}:replicas: replicas`,
+        $localize`:@@storage.cell.unreachable-one:unreachable ${duration}:duration: on 1\u00a0replica`,
+        $localize`:@@storage.cell.unreachable:unreachable ${duration}:duration: on ${b.replicas}:replicas:\u00a0replicas`,
       ),
     );
   }
@@ -227,8 +227,8 @@ export function cellParts(b: StorageHistoryBucket): readonly string[] {
     out.push(
       one(
         b.startChecksFailed,
-        $localize`:@@storage.cell.start-checks-one:1 failed start check`,
-        $localize`:@@storage.cell.start-checks:${b.startChecksFailed}:count: failed start checks`,
+        $localize`:@@storage.cell.start-checks-one:1\u00a0failed start check`,
+        $localize`:@@storage.cell.start-checks:${b.startChecksFailed}:count:\u00a0failed start checks`,
       ),
     );
   }
@@ -237,8 +237,8 @@ export function cellParts(b: StorageHistoryBucket): readonly string[] {
     out.push(
       one(
         b.damagedCopies,
-        $localize`:@@storage.cell.damaged-one:1 copy damaged (${size}:size:)`,
-        $localize`:@@storage.cell.damaged:${b.damagedCopies}:count: copies damaged (${size}:size:)`,
+        $localize`:@@storage.cell.damaged-one:1\u00a0copy damaged (${size}:size:)`,
+        $localize`:@@storage.cell.damaged:${b.damagedCopies}:count:\u00a0copies damaged (${size}:size:)`,
       ),
     );
   }
@@ -246,8 +246,8 @@ export function cellParts(b: StorageHistoryBucket): readonly string[] {
     out.push(
       one(
         b.unavailableBlobs,
-        $localize`:@@storage.cell.unavailable-one:1 blob without another copy`,
-        $localize`:@@storage.cell.unavailable:${b.unavailableBlobs}:count: blobs without another copy`,
+        $localize`:@@storage.cell.unavailable-one:1\u00a0blob without another copy`,
+        $localize`:@@storage.cell.unavailable:${b.unavailableBlobs}:count:\u00a0blobs without another copy`,
       ),
     );
   }
@@ -255,8 +255,8 @@ export function cellParts(b: StorageHistoryBucket): readonly string[] {
     out.push(
       one(
         b.readsUnavailable,
-        $localize`:@@storage.cell.reads-unavailable-one:1 read not served`,
-        $localize`:@@storage.cell.reads-unavailable:${b.readsUnavailable}:count: reads not served`,
+        $localize`:@@storage.cell.reads-unavailable-one:1\u00a0read not served`,
+        $localize`:@@storage.cell.reads-unavailable:${b.readsUnavailable}:count:\u00a0reads not served`,
       ),
     );
   }
@@ -264,8 +264,8 @@ export function cellParts(b: StorageHistoryBucket): readonly string[] {
     out.push(
       one(
         b.uploadsRefused,
-        $localize`:@@storage.cell.uploads-refused-one:1 upload refused`,
-        $localize`:@@storage.cell.uploads-refused:${b.uploadsRefused}:count: uploads refused`,
+        $localize`:@@storage.cell.uploads-refused-one:1\u00a0upload refused`,
+        $localize`:@@storage.cell.uploads-refused:${b.uploadsRefused}:count:\u00a0uploads refused`,
       ),
     );
   }
@@ -273,8 +273,8 @@ export function cellParts(b: StorageHistoryBucket): readonly string[] {
     out.push(
       one(
         b.readFallovers,
-        $localize`:@@storage.cell.read-fallovers-one:1 read from another copy`,
-        $localize`:@@storage.cell.read-fallovers:${b.readFallovers}:count: reads from another copy`,
+        $localize`:@@storage.cell.read-fallovers-one:1\u00a0read from another copy`,
+        $localize`:@@storage.cell.read-fallovers:${b.readFallovers}:count:\u00a0reads from another copy`,
       ),
     );
   }
@@ -282,22 +282,22 @@ export function cellParts(b: StorageHistoryBucket): readonly string[] {
     out.push(
       one(
         b.writeFallovers,
-        $localize`:@@storage.cell.write-fallovers-one:1 write to the next connection`,
-        $localize`:@@storage.cell.write-fallovers:${b.writeFallovers}:count: writes to the next connection`,
+        $localize`:@@storage.cell.write-fallovers-one:1\u00a0write to the next connection`,
+        $localize`:@@storage.cell.write-fallovers:${b.writeFallovers}:count:\u00a0writes to the next connection`,
       ),
     );
   }
   if (b.copiesFailed > 0) {
     out.push(
-      one(b.copiesFailed, $localize`:@@storage.cell.copies-failed-one:1 copy failed`, $localize`:@@storage.cell.copies-failed:${b.copiesFailed}:count: copies failed`),
+      one(b.copiesFailed, $localize`:@@storage.cell.copies-failed-one:1\u00a0copy failed`, $localize`:@@storage.cell.copies-failed:${b.copiesFailed}:count:\u00a0copies failed`),
     );
   }
   if (b.readsRefused > 0) {
     out.push(
       one(
         b.readsRefused,
-        $localize`:@@storage.cell.reads-refused-one:1 read refused by the format`,
-        $localize`:@@storage.cell.reads-refused:${b.readsRefused}:count: reads refused by the format`,
+        $localize`:@@storage.cell.reads-refused-one:1\u00a0read refused by the format`,
+        $localize`:@@storage.cell.reads-refused:${b.readsRefused}:count:\u00a0reads refused by the format`,
       ),
     );
   }
@@ -317,6 +317,6 @@ export function stripSummary(buckets: readonly StorageHistoryBucket[]): string {
   const bad = buckets.filter((b) => b.tone === 'error').length;
   if (warn === 0 && bad === 0) return $localize`:@@storage.strip.quiet:Nothing happened in this period.`;
   return buckets.length === 1
-    ? $localize`:@@storage.strip.summary-one:1 cell: ${bad}:errors: with clients refused, ${warn}:warnings: absorbed by Quader.`
-    : $localize`:@@storage.strip.summary:${buckets.length}:cells: cells: ${bad}:errors: with clients refused, ${warn}:warnings: absorbed by Quader.`;
+    ? $localize`:@@storage.strip.summary-one:1\u00a0cell: ${bad}:errors: with clients refused, ${warn}:warnings: absorbed by Quader.`
+    : $localize`:@@storage.strip.summary:${buckets.length}:cells:\u00a0cells: ${bad}:errors: with clients refused, ${warn}:warnings: absorbed by Quader.`;
 }

@@ -161,19 +161,19 @@ export class ShadowingDialog {
     const n = this.data.shadowed.length;
     if (this.switchOn) {
       return n === 1
-        ? $localize`:@@shadowing.switch-on.served-one:1 name served from upstream as well`
-        : $localize`:@@shadowing.switch-on.served-many:${groupedCount(n)}:count: names served from upstream as well`;
+        ? $localize`:@@shadowing.switch-on.served-one:1\u00a0name served from upstream as well`
+        : $localize`:@@shadowing.switch-on.served-many:${groupedCount(n)}:count:\u00a0names served from upstream as well`;
     }
     return n === 1
-      ? $localize`:@@shadowing.shadowed-one:1 name replaced`
-      : $localize`:@@shadowing.shadowed-many:${groupedCount(n)}:count: names replaced`;
+      ? $localize`:@@shadowing.shadowed-one:1\u00a0name replaced`
+      : $localize`:@@shadowing.shadowed-many:${groupedCount(n)}:count:\u00a0names replaced`;
   });
 
   protected readonly uncheckedHead = computed(() => {
     const n = this.data.unchecked.length;
     return n === 1
-      ? $localize`:@@shadowing.unchecked-one:1 name not checked`
-      : $localize`:@@shadowing.unchecked-many:${groupedCount(n)}:count: names not checked`;
+      ? $localize`:@@shadowing.unchecked-one:1\u00a0name not checked`
+      : $localize`:@@shadowing.unchecked-many:${groupedCount(n)}:count:\u00a0names not checked`;
   });
 
   protected confirm(): void {

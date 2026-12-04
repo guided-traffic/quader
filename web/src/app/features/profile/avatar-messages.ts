@@ -12,11 +12,11 @@ export function avatarRefusalText(code: string | null): string | null {
     case 'unsupported_media_type':
       return $localize`:@@avatar.err.type:Only PNG, JPEG and WebP images are accepted.`;
     case 'payload_too_large':
-      return $localize`:@@avatar.err.size:The image is larger than 1 MiB.`;
+      return $localize`:@@avatar.err.size:The image is larger than 1\u00a0MiB.`;
     case 'animated_image':
       return $localize`:@@avatar.err.animated:Animated images are not accepted. Choose an image with a single frame.`;
     case 'invalid_dimensions':
-      return $localize`:@@avatar.err.dimensions:The image must be at least 32 by 32 pixels and at most 4,194,304 pixels in all.`;
+      return $localize`:@@avatar.err.dimensions:The image must be at least 32 by 32\u00a0pixels and at most 4,194,304\u00a0pixels in all.`;
     case 'undecodable_image':
       return $localize`:@@avatar.err.undecodable:The file could not be read as an image. It may be damaged or cut off.`;
     case 'too_complex':

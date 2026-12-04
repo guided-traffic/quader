@@ -10,9 +10,9 @@
       <span class="dot-separated muted">
         <!-- An image's count is its tags, while its table lists its images (R-UI-007, Q-UI-1130). -->
         @if (images()) {
-          <span i18n="@@pkg.tag-count">{p.versionCount, plural, =1 {1 tag} other {{{ p.versionCount | number }} tags}}</span>
+          <span i18n="@@pkg.tag-count">{p.versionCount, plural, =1 {1&nbsp;tag} other {{{ p.versionCount | number }}&nbsp;tags}}</span>
         } @else {
-          <span i18n="@@pkg.version-count">{p.versionCount, plural, =1 {1 version} other {{{ p.versionCount | number }} versions}}</span>
+          <span i18n="@@pkg.version-count">{p.versionCount, plural, =1 {1&nbsp;version} other {{{ p.versionCount | number }}&nbsp;versions}}</span>
         }
         <span
           ><ng-container i18n="@@pkg.latest">Latest</ng-container>&ngsp;<a [routerLink]="versionLink(p.latestVersion)" translate="no">{{
@@ -53,9 +53,9 @@
       </div>
       @if (draft().trim() !== '') {
         @if (images()) {
-          <p class="versions-count secondary-inline" role="status" i18n="@@pkg.ver.matching-images">{rows().length, plural, =1 {{{ matching().length | number }} of 1 image} other {{{ matching().length | number }} of {{ rows().length | number }} images}}</p>
+          <p class="versions-count secondary-inline" role="status" i18n="@@pkg.ver.matching-images">{rows().length, plural, =1 {{{ matching().length | number }} of 1&nbsp;image} other {{{ matching().length | number }} of {{ rows().length | number }}&nbsp;images}}</p>
         } @else {
-          <p class="versions-count secondary-inline" role="status" i18n="@@pkg.ver.matching">{rows().length, plural, =1 {{{ matching().length | number }} of 1 version} other {{{ matching().length | number }} of {{ rows().length | number }} versions}}</p>
+          <p class="versions-count secondary-inline" role="status" i18n="@@pkg.ver.matching">{rows().length, plural, =1 {{{ matching().length | number }} of 1&nbsp;version} other {{{ matching().length | number }} of {{ rows().length | number }}&nbsp;versions}}</p>
         }
       }
     </div>
@@ -146,7 +146,7 @@
               }
               <!-- How often clients downloaded it, under when they last did (R-UI-222, Q-UI-1318). -->
               <span class="secondary block" data-testid="version-downloads" i18n="@@pkg.ver.download-count"
-                >{v.downloadCount, plural, =1 {1 download} other {{{ v.downloadCount | number }} downloads}}</span
+                >{v.downloadCount, plural, =1 {1&nbsp;download} other {{{ v.downloadCount | number }}&nbsp;downloads}}</span
               >
             </td>
           }

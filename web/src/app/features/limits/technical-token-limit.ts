@@ -35,8 +35,8 @@ export function tokenLimitText(limit: TokenLimit | null, profiles: readonly Limi
   const n = limit.overrides;
   if (n === 0) return name;
   return n === 1
-    ? $localize`:@@limits.projects.one-change:${name}:profile: + 1 change`
-    : $localize`:@@limits.projects.changes:${name}:profile: + ${n}:count: changes`;
+    ? $localize`:@@limits.projects.one-change:${name}:profile: + 1\u00a0change`
+    : $localize`:@@limits.projects.changes:${name}:profile: + ${n}:count:\u00a0changes`;
 }
 
 /**
@@ -44,13 +44,13 @@ export function tokenLimitText(limit: TokenLimit | null, profiles: readonly Limi
  * for none (R-UI-181, Q-UI-761).
  */
 export function lastDayText(row: Pick<UsageRow, 'requests' | 'cachedBytes' | 'uncachedBytes'> | null, locale: string): string {
-  if (!row || row.requests === 0) return $localize`:@@limits.token.no-use-day:Not used in 24 h`;
+  if (!row || row.requests === 0) return $localize`:@@limits.token.no-use-day:Not used in 24\u00a0h`;
   const requests =
     row.requests === 1
-      ? $localize`:@@limits.token.one-request:1 request`
-      : $localize`:@@limits.token.requests:${formatCount(row.requests, locale)}:count: requests`;
+      ? $localize`:@@limits.token.one-request:1\u00a0request`
+      : $localize`:@@limits.token.requests:${formatCount(row.requests, locale)}:count:\u00a0requests`;
   const bytes = formatBytes(row.cachedBytes + row.uncachedBytes, locale);
-  return $localize`:@@limits.token.last-day:${requests}:requests: · ${bytes}:bytes: in 24 h`;
+  return $localize`:@@limits.token.last-day:${requests}:requests: · ${bytes}:bytes: in 24\u00a0h`;
 }
 
 /** The cell **Limit** of a token's row. */

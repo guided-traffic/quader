@@ -35,7 +35,7 @@ export function holdsLongString(value: unknown, limit = DOCUMENT_STRING_LIMIT): 
 export function lengthMark(locale: string): (count: number) => string {
   return (count) => {
     const n = formatNumber(count, locale);
-    return $localize`:@@document.shortened:(${n}:count: characters)`;
+    return $localize`:@@document.shortened:(${n}:count:\u00a0characters)`;
   };
 }
 

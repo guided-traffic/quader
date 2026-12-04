@@ -58,7 +58,8 @@ function memberOf(state: string) {
 
 describe('The status badges speak as the web does (R-VULN-055)', () => {
   it.each(gradeCases.map((c) => [c.text, c] as const))('R-VULN-055 R-VULN-038 the grade reads %s', (_, c) => {
-    expect(gradeText(sampleGrade(c.grade, c.open, { eosl: c.eosl, state: c.state }))).toBe(c.text);
+    // The screen keeps a count with its word by a no-break space (R-UI-045); the badge is one drawn line that never breaks.
+    expect(gradeText(sampleGrade(c.grade, c.open, { eosl: c.eosl, state: c.state })).replaceAll('\u00a0', ' ')).toBe(c.text);
   });
 
   it.each(looks.malware.map((r) => [r.state, r] as const))('R-MAL-043 R-UI-255 the malware scan in the state %s', (_, r) => {

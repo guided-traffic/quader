@@ -86,9 +86,9 @@ export class AcknowledgeDialog {
   protected readonly busy = signal(false);
   protected readonly error = signal<ApiError | null>(null);
 
-  protected readonly noteHint = $localize`:@@storage.ack.note-hint:Optional, at most 500 characters. Every reader of this page sees it.`;
+  protected readonly noteHint = $localize`:@@storage.ack.note-hint:Optional, at most 500\u00a0characters. Every reader of this page sees it.`;
   protected readonly noteError = computed(() => {
-    if (this.note().trim().length > ACKNOWLEDGE_NOTE_MAX) return $localize`:@@storage.ack.note-long:The note is longer than 500 characters.`;
+    if (this.note().trim().length > ACKNOWLEDGE_NOTE_MAX) return $localize`:@@storage.ack.note-long:The note is longer than 500\u00a0characters.`;
     return fieldErrorAt(this.error(), '/note');
   });
 

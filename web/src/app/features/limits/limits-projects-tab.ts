@@ -28,8 +28,8 @@ export function maximumText(row: ProjectLimitsRow, profiles: readonly LimitProfi
   const n = Object.keys(m.overrides).length;
   if (n === 0) return name;
   return n === 1
-    ? $localize`:@@limits.projects.one-change:${name}:profile: + 1 change`
-    : $localize`:@@limits.projects.changes:${name}:profile: + ${n}:count: changes`;
+    ? $localize`:@@limits.projects.one-change:${name}:profile: + 1\u00a0change`
+    : $localize`:@@limits.projects.changes:${name}:profile: + ${n}:count:\u00a0changes`;
 }
 
 /**

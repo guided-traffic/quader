@@ -260,7 +260,7 @@ export class FileView {
   protected readonly name = computed(() => nameOf(this.item().path));
   protected readonly size = computed(() => {
     const bytes = this.item().size ?? 0;
-    return bytes < 1024 ? formatSize(bytes) : `${formatSize(bytes)} (${bytes.toLocaleString()} B)`;
+    return bytes < 1024 ? formatSize(bytes) : `${formatSize(bytes)} (${bytes.toLocaleString()}\u00a0B)`;
   });
   /**
    * Who created or changed the file, named as the other pages name a person (`priya`), never in a principal's syntax (`user:priya`);

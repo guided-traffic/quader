@@ -110,6 +110,6 @@ export class ImageTags {
   protected readonly moreText = computed(() => {
     const v = this.view();
     if (v.more) return $localize`:@@pkg.ver.more-tags-unnamed:+ more`;
-    return v.hidden > 0 ? $localize`:@@repo.content.more-tags:+${v.hidden}:count: more` : null;
+    return v.hidden > 0 ? $localize`:@@repo.content.more-tags:+${v.hidden}:count:\u00a0more` : null;
   });
 }

@@ -281,7 +281,7 @@ export class SearchField {
   protected readonly status = computed<string | null>(() => {
     if (!this.live()) return null;
     const f = this.failure();
-    if (f?.kind === 'limited') return $localize`:@@search.limited:Too many searches. Suggestions return in ${f.seconds}:seconds: s.`;
+    if (f?.kind === 'limited') return $localize`:@@search.limited:Too many searches. Suggestions return in ${f.seconds}:seconds:\u00a0s.`;
     if (f?.kind === 'error') return $localize`:@@search.error:Suggestions are not available.`;
     if (this.pending()) return $localize`:@@search.searching:Searching…`;
     const a = this.answered();
@@ -521,7 +521,7 @@ export class SearchField {
         const seconds = Math.max(1, e.retryAfterSeconds ?? 1);
         this.retryAt = Date.now() + seconds * 1000;
         this.failure.set({ kind: 'limited', seconds });
-        this.announcement.set($localize`:@@search.limited:Too many searches. Suggestions return in ${seconds}:seconds: s.`);
+        this.announcement.set($localize`:@@search.limited:Too many searches. Suggestions return in ${seconds}:seconds:\u00a0s.`);
         this.timer = setTimeout(() => this.send(), seconds * 1000);
       } else {
         this.failure.set({ kind: 'error' });
@@ -543,8 +543,8 @@ export class SearchField {
       count === 0
         ? $localize`:@@search.announce-none:No suggestions.`
         : count === 1
-          ? $localize`:@@search.announce-one:1 suggestion.`
-          : $localize`:@@search.announce-many:${count}:count: suggestions.`,
+          ? $localize`:@@search.announce-one:1\u00a0suggestion.`
+          : $localize`:@@search.announce-many:${count}:count:\u00a0suggestions.`,
     );
   }
 

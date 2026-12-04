@@ -222,8 +222,8 @@ export class ReportSummary {
     // "1 internal name only": the count before a noun is said in the singular for one.
     const internal =
       c.internal === 1
-        ? $localize`:@@vuln.coverage.internal-one:1 internal name only`
-        : $localize`:@@vuln.coverage.internal:${c.internal}:count: internal names only`;
+        ? $localize`:@@vuln.coverage.internal-one:1\u00a0internal name only`
+        : $localize`:@@vuln.coverage.internal:${c.internal}:count:\u00a0internal names only`;
     return c.pendingDatabase > 0
       ? $localize`:@@vuln.coverage.with-database:Coverage of the repositories you can read: ${c.evaluated}:scanned: scanned, ${internal}:internal:, ${c.pendingData}:pending: waiting for advisory data, ${c.pendingDatabase}:pendingDatabase: waiting for the vulnerability database for images, ${c.notCovered}:notCovered: not covered.`
       : $localize`:@@vuln.coverage:Coverage of the repositories you can read: ${c.evaluated}:scanned: scanned, ${internal}:internal:, ${c.pendingData}:pending: waiting for advisory data, ${c.notCovered}:notCovered: not covered.`;
@@ -283,7 +283,7 @@ export function dataNotices(
         text:
           s.failures === 1
             ? $localize`:@@vuln.banner.failing-one:The last synchronisation of ${name}:ecosystem: failed.`
-            : $localize`:@@vuln.banner.failing:The last ${s.failures}:failures: synchronisations of ${name}:ecosystem: failed.`,
+            : $localize`:@@vuln.banner.failing:The last ${s.failures}:failures:\u00a0synchronisations of ${name}:ecosystem: failed.`,
       });
     }
   }

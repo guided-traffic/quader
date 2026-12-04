@@ -98,7 +98,7 @@ export class UpstreamDownloadsButton {
   protected readonly name = computed(() => {
     const n = this.count();
     return n > 0
-      ? $localize`:@@upstream-downloads.button.running:Downloads, ${n}:count: running`
+      ? $localize`:@@upstream-downloads.button.running:Downloads, ${n}:count:\u00a0running`
       : $localize`:@@upstream-downloads.button:Downloads`;
   });
 

@@ -176,7 +176,7 @@ export class RepositorySyncsSection {
     const n = this.minutesValue();
     return Number.isInteger(n) && n >= MIN_MINUTES && n <= MAX_MINUTES
       ? null
-      : $localize`:@@syncs.settings.interval-error:Enter a whole number of minutes from 5 to 43,200 (30 days).`;
+      : $localize`:@@syncs.settings.interval-error:Enter a whole number of minutes from 5 to 43,200 (30\u00a0days).`;
   });
   /** The interval the field says, as the dialog of a sync says it: "every hour", "every 6 hours". */
   protected readonly intervalText = computed(() =>
@@ -193,7 +193,7 @@ export class RepositorySyncsSection {
     const b = this.bytesValue();
     return b === null || (Number.isFinite(b) && b >= 1024 * 1024)
       ? null
-      : $localize`:@@syncs.settings.max-bytes-error:Enter a size of at least 0.001 GiB (1 MiB), or leave the field empty.`;
+      : $localize`:@@syncs.settings.max-bytes-error:Enter a size of at least 0.001\u00a0GiB (1\u00a0MiB), or leave the field empty.`;
   });
   protected readonly dirty = computed(() => {
     const c = this.current();

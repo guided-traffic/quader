@@ -546,7 +546,7 @@ export class PrincipalField {
     const s = this.state();
     if (s && this.matches().length === 0) return s.text;
     const n = this.matches().length;
-    return n === 1 ? $localize`:@@principal-field.one-match:1 match.` : $localize`:@@principal-field.matches:${n}:count: matches.`;
+    return n === 1 ? $localize`:@@principal-field.one-match:1\u00a0match.` : $localize`:@@principal-field.matches:${n}:count:\u00a0matches.`;
   });
 
   constructor() {

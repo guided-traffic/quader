@@ -31,17 +31,17 @@
         @if (filtered()) {
           <!-- The verb agrees with the files that match, the noun with the files kept: one ICU each, never nested. -->
           @if (f.matched === 1) {
-            <ng-container i18n="@@deb.files.matching-one">{f.kept, plural, =1 {1 of 1 file matches} other {1 of {{ f.kept | number }} files matches}}</ng-container>
+            <ng-container i18n="@@deb.files.matching-one">{f.kept, plural, =1 {1 of 1&nbsp;file matches} other {1 of {{ f.kept | number }}&nbsp;files matches}}</ng-container>
           } @else {
-            <ng-container i18n="@@deb.files.matching">{f.kept, plural, =1 {{{ f.matched | number }} of 1 file match} other {{{ f.matched | number }} of {{ f.kept | number }} files match}}</ng-container>
+            <ng-container i18n="@@deb.files.matching">{f.kept, plural, =1 {{{ f.matched | number }} of 1&nbsp;file match} other {{{ f.matched | number }} of {{ f.kept | number }}&nbsp;files match}}</ng-container>
           }
         } @else {
-          <ng-container i18n="@@deb.files.count">{f.total, plural, =1 {1 file} other {{{ f.total | number }} files}}</ng-container>
+          <ng-container i18n="@@deb.files.count">{f.total, plural, =1 {1&nbsp;file} other {{{ f.total | number }}&nbsp;files}}</ng-container>
         }
       </p>
     </div>
     @if (f.kept < f.total) {
-      <p class="deb-note" i18n="@@deb.files.cut">The package installs {{ f.total | number }} files; Quader keeps the first {{ f.kept | number }} of the list, in the order of the package file. The filter searches those.</p>
+      <p class="deb-note" i18n="@@deb.files.cut">The package installs {{ f.total | number }}&nbsp;files; Quader keeps the first {{ f.kept | number }} of the list, in the order of the package file. The filter searches those.</p>
     }
     @if (pageFailure(); as e) {
       <quader-error-notice [error]="e" (retry)="pageFailure.retry()" />

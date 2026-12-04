@@ -87,7 +87,7 @@ export class UsagePlaces {
     { id: 'place', label: $localize`:@@usage.places.col-place:Place`, width: '10rem', prefer: true },
     { id: 'requests', label: $localize`:@@usage.places.col-requests:Requests in the last hour`, numeric: true },
     { id: 'uncached', label: $localize`:@@usage.places.col-uncached:From the upstream in the last hour`, numeric: true },
-    { id: 'day', label: $localize`:@@usage.places.col-day:Bytes in the last 24 hours`, numeric: true },
+    { id: 'day', label: $localize`:@@usage.places.col-day:Bytes in the last 24\u00a0hours`, numeric: true },
   ];
 
   protected count(n: number): string {

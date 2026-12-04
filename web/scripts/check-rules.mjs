@@ -35,6 +35,8 @@
 //    <span class="with-stop">, in a template and in a German target (with-stop-rule.mjs).
 //  - R-UI-047: a count before a plural noun is said in the singular for one: an ICU plural in a template, a choice by the count in
 //    the code, or a reviewed exception of the rule (plural-rule.mjs).
+//  - R-UI-045: a count and its noun or unit stand together: a no-break space between them in the translation source, the German
+//    targets and the code's values with a unit (count-space-rule.mjs).
 //  - a test's name carries a requirement ID, never a decision's number: no `describe`, `it` or `test` title of a spec, a journey or
 //    a script's test names a `Q-…` or an `ADR-…` (test-names-rule.mjs).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -58,6 +60,7 @@ import { viewFindings } from './views-rule.mjs';
 import { directTimeFormatting } from './time-format-rule.mjs';
 import { unwrappedStops, unwrappedStopsInTargets } from './with-stop-rule.mjs';
 import { countsWithoutOne } from './plural-rule.mjs';
+import { brokenCounts, brokenCountsInTargets, brokenUnitsInCode } from './count-space-rule.mjs';
 
 const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 
@@ -285,6 +288,25 @@ for (const file of sources.filter((p) => p.endsWith('.ts'))) {
   for (const { id, words } of countsWithoutOne(source, lines)) {
     failed = true;
     console.error(`R-UI-047: ${id}: "${words}" says "1 …s" for one; use an ICU plural or choose a text for one by the count (plural-rule.mjs)`);
+  }
+}
+
+// A count never breaks away from its noun or unit ("1 replica", "12 min"): a no-break space between them (R-UI-045).
+{
+  for (const { id, words } of brokenCounts(readFileSync(join(root, 'src/locale/messages.xlf'), 'utf8'))) {
+    failed = true;
+    console.error(`R-UI-045: ${id}: "${words}" can break between the count and its word; write &nbsp; in a template, \\u00a0 in $localize (count-space-rule.mjs)`);
+  }
+  for (const { id, words } of brokenCountsInTargets(readFileSync(join(root, 'src/locale/messages.de.xlf'), 'utf8'))) {
+    failed = true;
+    console.error(`R-UI-045: src/locale/messages.de.xlf: unit ${id}: "${words}" can break between the count and its word; put a no-break space (U+00A0) between them`);
+  }
+  const code = sources.filter((p) => /\.(ts|html)$/.test(p) && !p.endsWith('.spec.ts') && !relative(root, p).split(sep).join('/').startsWith('src/app/testing/'));
+  for (const file of code) {
+    for (const { line, text } of brokenUnitsInCode(readFileSync(file, 'utf8'))) {
+      failed = true;
+      console.error(`R-UI-045: ${relative(root, file)}:${line}: a value and its unit can break apart; write \\u00a0 (or &nbsp; in a template) between them: ${text}`);
+    }
   }
 }
 

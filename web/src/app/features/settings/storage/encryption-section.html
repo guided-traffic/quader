@@ -16,7 +16,7 @@
             @if (share !== null) {
               <span class="line meter-line">
                 <quader-storage-meter [ratio]="share" [tone]="share < 1 ? 'warn' : 'neutral'" [label]="formatLabel(c)" />
-                <span class="figure" i18n="@@storage.quader.in-format">{{ percent(share) }} % in the format</span>
+                <span class="figure" i18n="@@storage.quader.in-format">{{ percent(share) }}&nbsp;% in the format</span>
               </span>
               @if (share < 1) {
                 <span class="line warn"
@@ -89,7 +89,7 @@
                 (click)="toggleKeys(c)"
               >
                 <span class="material-icons expand-chevron" aria-hidden="true">expand_more</span
-                ><ng-container i18n="@@storage.keys.all">{c.storageKeys.length, plural, =1 {1 key} other {{{ c.storageKeys.length }} keys}}</ng-container>
+                ><ng-container i18n="@@storage.keys.all">{c.storageKeys.length, plural, =1 {1&nbsp;key} other {{{ c.storageKeys.length }}&nbsp;keys}}</ng-container>
               </button>
             </span>
             @if (keysOpen().has(c.id)) {
@@ -97,7 +97,7 @@
                 @for (k of c.storageKeys; track k.id) {
                   <li>
                     <code translate="no">{{ k.id }}</code>&ngsp;<span class="secondary" i18n="@@storage.keys.item"
-                      >{k.copies, plural, =1 {generation {{ k.generation }}, {{ keyState(k.state) }}, created {{ k.createdAt | time: 'date' }}, 1 copy} other {generation {{ k.generation }}, {{ keyState(k.state) }}, created {{ k.createdAt | time: 'date' }}, {{ k.copies === null ? '–' : (k.copies | number) }} copies}}</span
+                      >{k.copies, plural, =1 {generation {{ k.generation }}, {{ keyState(k.state) }}, created {{ k.createdAt | time: 'date' }}, 1&nbsp;copy} other {generation {{ k.generation }}, {{ keyState(k.state) }}, created {{ k.createdAt | time: 'date' }}, {{ k.copies === null ? '–' : (k.copies | number) }}&nbsp;copies}}</span
                     >
                   </li>
                 }
@@ -130,7 +130,7 @@
   <p class="root-key">
     <span class="pair-label" i18n="@@storage.root-key">Root key</span>&ngsp;<code translate="no">{{ k.activeKeyId }}</code>&ngsp;<span
       i18n="@@storage.root-key.count"
-      >{k.keys.length, plural, =1 {1 key} other {{{ k.keys.length }} keys}}</span
+      >{k.keys.length, plural, =1 {1&nbsp;key} other {{{ k.keys.length }}&nbsp;keys}}</span
     >&ngsp;·&ngsp;@if (k.ringsCompatible) {
       <span class="ok"
         ><span class="material-icons" aria-hidden="true">check_circle</span><ng-container i18n="@@storage.root-key.agree">Rings agree</ng-container></span

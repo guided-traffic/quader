@@ -17,9 +17,22 @@ export function relativeTime(iso: string, locale: string, now: number = Date.now
   const diff = Date.parse(iso) - now;
   const format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
   for (const [unit, ms] of UNITS) {
-    if (Math.abs(diff) >= ms) return format.format(Math.trunc(diff / ms), unit);
+    if (Math.abs(diff) >= ms) return keptWithUnit(format, Math.trunc(diff / ms), unit);
   }
   return format.format(0, 'second');
+}
+
+/** A relative time whose count stands with its unit on one line (R-UI-045): "4 minutes ago" with a no-break space after the 4. */
+function keptWithUnit(format: Intl.RelativeTimeFormat, value: number, unit: Intl.RelativeTimeFormatUnit): string {
+  let afterCount = false;
+  return format
+    .formatToParts(value, unit)
+    .map((part) => {
+      const text = afterCount && part.type === 'literal' ? part.value.replace(/^ /, '\u00a0') : part.value;
+      afterCount = part.type !== 'literal';
+      return text;
+    })
+    .join('');
 }
 
 /** The largest count of each unit that `relativeTime` writes: 59 minutes, 23 hours, 6 days, 4 weeks, 12 months; a year's is open. */
@@ -38,8 +51,8 @@ export function relativeTimeWords(locale: string): readonly string[] {
   const found = new Set<string>([format.format(0, 'second')]);
   for (const [unit] of UNITS) {
     for (const n of [1, 2, MOST[unit] ?? 1]) {
-      found.add(format.format(-n, unit));
-      found.add(format.format(n, unit));
+      found.add(keptWithUnit(format, -n, unit));
+      found.add(keptWithUnit(format, n, unit));
     }
   }
   const list = [...found];

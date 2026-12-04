@@ -108,7 +108,7 @@ describe('The start page holds what the admin area\'s list of projects held (R-U
     const web = rows.find((x) => text(x).includes('Web platform'))!;
     expect(text(cells(data)[column]!)).toBe('0 B');
     expect(text(cells(web)[column]!)).toBe('3.0 GiB');
-    expect(cells(web)[column]!.getAttribute('title')).toBe('3,221,225,472 B');
+    expect(cells(web)[column]!.getAttribute('title')).toBe('3,221,225,472\u00a0B');
   });
 
   it('R-UI-041 the choice of the Owners is kept for the viewer, and a plain user is offered no Owners', async () => {
@@ -131,7 +131,7 @@ describe('The start page holds what the admin area\'s list of projects held (R-U
     expect(headsOf(plain.root)).toEqual(['Project', 'Description', 'Visibility', 'Your role', 'Repositories', 'Members', 'Size']);
     const cell = plain.root.querySelector('tbody tr')!.querySelectorAll('td.num')[2]!;
     expect(text(cell)).toBe('1.2 KiB');
-    expect(cell.getAttribute('title')).toBe('1,200 B');
+    expect(cell.getAttribute('title')).toBe('1,200\u00a0B');
     const help = [...plain.root.querySelectorAll<HTMLElement>('.help-sign')].find((b) => b.getAttribute('aria-label') === 'About the column Size')!;
     const described = (help.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent ?? '');
     expect(described.join(' ')).toContain("the project's repositories you can read");
@@ -207,7 +207,7 @@ describe('Project settings (R-UI-041)', () => {
     expect(size).toBeTruthy();
     const value = size!.nextElementSibling!;
     expect(text(value)).toBe('1.5 GiB');
-    expect(value.getAttribute('title')).toContain('1,610,612,736 bytes, gross');
+    expect(value.getAttribute('title')).toContain('1,610,612,736\u00a0bytes, gross');
     expect(value.getAttribute('title')).toContain('also where the store keeps one copy for several');
   });
 

@@ -47,7 +47,7 @@ export function rangeErrorText(error: ApiError | null, pointer: RangePointer, at
     case 'out_of_range':
       return pointer === '/toVersion'
         ? $localize`:@@upstream.preview.range.empty:No version lies between the two versions. Type an upper version above the lower one.`
-        : $localize`:@@upstream.preview.range.too-long:A version has at most 256 characters.`;
+        : $localize`:@@upstream.preview.range.too-long:A version has at most 256\u00a0characters.`;
     default:
       return problem.detail ?? problem.code;
   }
@@ -166,7 +166,7 @@ function count(n: number): string {
                 <span i18n="@@upstream.preview.size-unknown">Not told by the upstream</span>
               }
               @if (p.sizeUnknown > 0) {
-                <span [class.secondary]="p.bytes !== null && p.bytes > 0" i18n="@@upstream.preview.size-unknown-of">{p.sizeUnknown, plural, =1 {Size of 1 version not told by the upstream; the bound of {{ size(p.bounds.maxBytes) }} stops the download when it is reached.} other {Size of {{ p.sizeUnknown }} versions not told by the upstream; the bound of {{ size(p.bounds.maxBytes) }} stops the download when it is reached.}}</span>
+                <span [class.secondary]="p.bytes !== null && p.bytes > 0" i18n="@@upstream.preview.size-unknown-of">{p.sizeUnknown, plural, =1 {Size of 1&nbsp;version not told by the upstream; the bound of {{ size(p.bounds.maxBytes) }} stops the download when it is reached.} other {Size of {{ p.sizeUnknown }}&nbsp;versions not told by the upstream; the bound of {{ size(p.bounds.maxBytes) }} stops the download when it is reached.}}</span>
               }
             </dd>
             <dt i18n="@@upstream.preview.stored">Stored already</dt>

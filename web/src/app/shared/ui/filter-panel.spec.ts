@@ -172,13 +172,13 @@ describe('Filter drawer and the head of a list', () => {
     const { root, host, settle } = await render();
     host.chips.set([{ key: 'format', label: 'Format', value: 'OCI (Docker)' }]);
     await settle();
-    expect(root.querySelector('.filter-count')?.getAttribute('aria-label')).toBe('1 filter active');
+    expect(root.querySelector('.filter-count')?.getAttribute('aria-label')).toBe('1\u00a0filter active');
     host.chips.set([
       { key: 'format', label: 'Format', value: 'OCI (Docker)' },
       { key: 'class', label: 'Class', value: 'Remote' },
     ]);
     await settle();
-    expect(root.querySelector('.filter-count')?.getAttribute('aria-label')).toBe('2 filters active');
+    expect(root.querySelector('.filter-count')?.getAttribute('aria-label')).toBe('2\u00a0filters active');
   });
 
   it('R-UI-100 a set filter is a chip beside Filters with its name, its value and a button that removes it', async () => {

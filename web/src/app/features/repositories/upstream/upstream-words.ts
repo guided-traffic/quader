@@ -118,7 +118,7 @@ export function searchHintText(hint: SearchHint | null | undefined): string | nu
     case 'ociRegistry':
       return $localize`:@@upstream.hint.oci-registry:This registry offers no search; enter an image's full name.`;
     case 'npmRegistry':
-      return $localize`:@@upstream.hint.npm-registry:Search for a package name, a keyword or a maintainer, for example express; a search takes 2 to 64 characters.`;
+      return $localize`:@@upstream.hint.npm-registry:Search for a package name, a keyword or a maintainer, for example express; a search takes 2 to 64\u00a0characters.`;
     case 'npmNoSearch':
       return $localize`:@@upstream.hint.npm-no-search:This registry offers no search; enter a package's exact name, for example express.`;
     case 'nugetSearch':
@@ -311,7 +311,7 @@ export function catalogueState(error: ApiError, what: 'package' | 'list' = 'list
       return $localize`:@@upstream.state.offline-mode:This repository is in offline mode: it asks its upstream nothing.`;
     case 'catalogue_budget_exhausted':
       return wait !== null
-        ? $localize`:@@upstream.state.budget-wait:The upstream catalogue's budget is used up; try again in ${wait}:seconds: s.`
+        ? $localize`:@@upstream.state.budget-wait:The upstream catalogue's budget is used up; try again in ${wait}:seconds:\u00a0s.`
         : $localize`:@@upstream.state.budget:The upstream catalogue's budget is used up; try again in a minute.`;
     case 'catalogue_answer_too_large':
       return what === 'package'

@@ -91,7 +91,7 @@ export class ServiceAccountCreateDialog {
     ? $localize`:@@sa-create.name-hint-repository:Unique within the repository ${this.project}:project:/${this.repository}:repository: and cannot be changed later. Lower-case letters, digits and -.`
     : this.project
       ? $localize`:@@sa-create.name-hint-project:Unique within the project ${this.project}:project: and cannot be changed later. Lower-case letters, digits and -.`
-      : $localize`:@@sa-create.name-hint:Lower-case letters, digits and -, two to 63 characters`;
+      : $localize`:@@sa-create.name-hint:Lower-case letters, digits and -, two to 63\u00a0characters`;
   protected readonly name = signal('');
   protected readonly description = signal('');
   /** The rights of a repository's account; Read is ticked (R-UI-181). */

@@ -338,7 +338,7 @@ export function classSentence(c: RemoteDownloadFailureClass, host: string | null
       return plain($localize`:@@downloads.why.class.auth:The upstream refused the repository's credentials. A Maintainer or Owner checks them in the repository's settings.`);
     case 'upstream_rate_limited':
       return retryAfter
-        ? plain($localize`:@@downloads.why.class.rate-limited-wait:The upstream limits how often Quader may ask it and asked to wait ${retryAfter}:seconds: s; the next attempt waits that long.`)
+        ? plain($localize`:@@downloads.why.class.rate-limited-wait:The upstream limits how often Quader may ask it and asked to wait ${retryAfter}:seconds:\u00a0s; the next attempt waits that long.`)
         : plain($localize`:@@downloads.why.class.rate-limited:The upstream limits how often Quader may ask it; the next attempt waits.`);
     case 'upstream_error':
       return plain($localize`:@@downloads.why.class.upstream-error:The upstream answered with an error of its own. A later attempt may succeed.`);
@@ -382,12 +382,12 @@ export function syncIntervalSentence(seconds: number): string {
   if (Number.isInteger(days)) {
     return days === 1
       ? $localize`:@@sync.interval.day:Quader downloads what is new every day, the interval of this repository.`
-      : $localize`:@@sync.interval.days:Quader downloads what is new every ${days}:count: days, the interval of this repository.`;
+      : $localize`:@@sync.interval.days:Quader downloads what is new every ${days}:count:\u00a0days, the interval of this repository.`;
   }
   if (Number.isInteger(hours)) {
     return hours === 1
       ? $localize`:@@sync.interval.hour:Quader downloads what is new every hour, the interval of this repository.`
-      : $localize`:@@sync.interval.hours:Quader downloads what is new every ${hours}:count: hours, the interval of this repository.`;
+      : $localize`:@@sync.interval.hours:Quader downloads what is new every ${hours}:count:\u00a0hours, the interval of this repository.`;
   }
-  return $localize`:@@sync.interval.minutes:Quader downloads what is new every ${minutes}:count: minutes, the interval of this repository.`;
+  return $localize`:@@sync.interval.minutes:Quader downloads what is new every ${minutes}:count:\u00a0minutes, the interval of this repository.`;
 }

@@ -64,20 +64,20 @@ describe('package links', () => {
 
   it('R-UI-006 the updated time is relative in the language of the build; a time within a minute reads "now"', () => {
     const now = Date.parse('2026-10-30T12:00:00Z');
-    expect(relativeTime('2026-10-27T12:00:00Z', 'en', now)).toBe('3 days ago');
-    expect(relativeTime('2026-10-30T09:00:00Z', 'en', now)).toBe('3 hours ago');
-    expect(relativeTime('2026-08-30T12:00:00Z', 'en', now)).toBe('2 months ago');
+    expect(relativeTime('2026-10-27T12:00:00Z', 'en', now)).toBe('3\u00a0days ago');
+    expect(relativeTime('2026-10-30T09:00:00Z', 'en', now)).toBe('3\u00a0hours ago');
+    expect(relativeTime('2026-08-30T12:00:00Z', 'en', now)).toBe('2\u00a0months ago');
     expect(relativeTime('2026-10-30T11:59:40Z', 'en', now)).toBe('now');
-    expect(relativeTime('2026-10-27T12:00:00Z', 'de', now)).toBe('vor 3 Tagen');
+    expect(relativeTime('2026-10-27T12:00:00Z', 'de', now)).toBe('vor 3\u00a0Tagen');
   });
 
   it('R-UI-007 R-UI-045 sizes are shown in binary units with the decimal mark of the locale', () => {
-    expect(formatSize(0)).toBe('0 B');
-    expect(formatSize(1023)).toBe('1023 B');
-    expect(formatSize(48213)).toBe('47.1 KiB');
-    expect(formatSize(5 * 1024 * 1024)).toBe('5.0 MiB');
+    expect(formatSize(0)).toBe('0\u00a0B');
+    expect(formatSize(1023)).toBe('1023\u00a0B');
+    expect(formatSize(48213)).toBe('47.1\u00a0KiB');
+    expect(formatSize(5 * 1024 * 1024)).toBe('5.0\u00a0MiB');
     // The decimal mark is the locale's (seen in the German renders of the tab Downloads: "46.0 MiB").
-    expect(formatSize(48213, 'de')).toBe('47,1 KiB');
-    expect(formatSize(1023.95 * 1024 * 1024, 'de')).toBe('1024,0 MiB');
+    expect(formatSize(48213, 'de')).toBe('47,1\u00a0KiB');
+    expect(formatSize(1023.95 * 1024 * 1024, 'de')).toBe('1024,0\u00a0MiB');
   });
 });

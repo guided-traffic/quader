@@ -181,7 +181,7 @@ export class TriageDialog {
   protected readonly results = signal<VulnerabilitySetStatusResult | null>(null);
   protected readonly missingReason = signal(false);
 
-  protected readonly commentHint = $localize`:@@vuln.triage.comment-hint:Optional, at most 4,000 characters. The comment is kept in the history of the finding.`;
+  protected readonly commentHint = $localize`:@@vuln.triage.comment-hint:Optional, at most 4,000\u00a0characters. The comment is kept in the history of the finding.`;
 
   protected readonly statusOptions = computed(() =>
     (this.data.choices ?? [this.data.status]).map((s) => ({ value: s, label: statusLabel(s) })),
@@ -197,7 +197,7 @@ export class TriageDialog {
   );
   protected readonly commentError = computed(() =>
     this.comment().length > 4000
-      ? $localize`:@@vuln.triage.comment-long:The comment is longer than 4,000 characters.`
+      ? $localize`:@@vuln.triage.comment-long:The comment is longer than 4,000\u00a0characters.`
       : fieldErrorAt(this.error(), '/comment'),
   );
 
@@ -225,7 +225,7 @@ export class TriageDialog {
     const n = this.data.targets.length;
     return n === 1
       ? $localize`:@@vuln.triage.selected-one:One finding is selected.`
-      : $localize`:@@vuln.triage.selected-many:${n}:count: findings are selected.`;
+      : $localize`:@@vuln.triage.selected-many:${n}:count:\u00a0findings are selected.`;
   }
 
   /** The warning before a block is set (R-VULN-022): who is refused. */

@@ -14,7 +14,8 @@ import { separatorsOutsideTheRules } from './separator-rule.mjs';
 import { ownMonospace } from './mono-rule.mjs';
 import { LONG_WORD, compare, longWords, rewrite, shapes } from './i18n-check.mjs';
 import { countsWithoutOne } from './plural-rule.mjs';
-import { journeyTextFindings } from './journey-texts-rule.mjs';
+import { codeText, journeyTextFindings } from './journey-texts-rule.mjs';
+import { NBSP, brokenCounts, brokenCountsInTargets, brokenUnitsInCode } from './count-space-rule.mjs';
 import { decisionNumbersInTestNames } from './test-names-rule.mjs';
 import { tabStripFindings } from './tab-strip-rule.mjs';
 import { serverTextBindings, serverTextFindings } from './server-text-rule.mjs';
@@ -290,6 +291,66 @@ test('R-UI-047 a count before a plural noun without a choice for one is named; a
     countsWithoutOne(source, (f) => files[f] ?? []).map((f) => f.id),
     ['bare', 'of'],
   );
+});
+
+test('R-UI-045 a count and its noun or unit with a plain space between them are named; a no-break space, a name and a preposition pass', () => {
+  const ph = (id, name) => `<ph id="${id}" equiv="${name}" disp="${name}"/>`;
+  const source = xliff('', [
+    ['noun', 'src/a.ts:1', `on ${ph('0', 'count')} replicas`],
+    ['kept', 'src/b.ts:1', `on ${ph('0', 'count')}${NBSP}replicas`],
+    ['icu', 'src/c.html:1', `{VAR_PLURAL, plural, =1 {on 1 replica} other {on ${ph('0', 'INTERPOLATION')}${NBSP}replicas}}`],
+    ['unit', 'src/d.ts:1', `${ph('0', 'minutes')} min`],
+    ['severity', 'src/e.ts:1', `${ph('0', 'count')} Critical`],
+    ['between', 'src/f.ts:1', `${ph('0', 'count')} new files`],
+    ['name', 'src/g.ts:1', `${ph('0', 'name')} is released beside its files.`],
+    ['of', 'src/h.ts:1', `1 of ${ph('0', 'total')}${NBSP}files`],
+    ['number', 'src/i.html:1', 'Last 30 days'],
+    ['repo.list.ask', 'src/j.ts:1', `Ask ${ph('0', 'owners')} owners`],
+  ]);
+  assert.deepEqual(
+    brokenCounts(source).map((f) => `${f.id}: ${f.words}`),
+    ['noun: {count} replicas', 'icu: 1 replica', 'unit: {minutes} min', 'severity: {count} Critical', 'between: {count} new', 'number: 30 days'],
+  );
+});
+
+test('R-UI-045 a German target keeps a count with its noun: a capitalised noun, a unit and a word its source keeps are named', () => {
+  const ph = (id, name) => `<ph id="${id}" equiv="${name}" disp="${name}"/>`;
+  const german = xliff('de', [
+    ['noun', 'src/a.ts:1', `on ${ph('0', 'count')}${NBSP}replicas`, `auf ${ph('0', 'count')} Replikaten`],
+    ['one', 'src/b.ts:1', `on 1${NBSP}replica`, `auf 1 Replikat`],
+    ['kept', 'src/c.ts:1', `${ph('0', 'count')}${NBSP}more hits`, `${ph('0', 'count')} weitere Treffer`],
+    ['unit', 'src/d.ts:1', `${ph('0', 'h')}${NBSP}h`, `${ph('0', 'h')} Std`],
+    ['fine', 'src/e.ts:1', `1 of ${ph('0', 'n')}${NBSP}files`, `1 von ${ph('0', 'n')}${NBSP}Dateien`],
+    ['name', 'src/f.ts:1', `${ph('0', 'name')} is released.`, `${ph('0', 'name')} ist freigegeben.`],
+    ['storage.tile.problems.worst-uploads', 'src/g.ts:1', `Worst: ${ph('0', 'id')}, uploads refused`, `Schwerstes: ${ph('0', 'id')} Uploads abgelehnt`],
+  ]);
+  assert.deepEqual(
+    brokenCountsInTargets(german).map((f) => `${f.id}: ${f.words}`),
+    ['noun: {count} Replikaten', 'one: 1 Replikat', 'kept: {count} weitere', 'unit: {h} Std'],
+  );
+});
+
+test('R-UI-045 a value and its unit in code with a plain space between them are named; a no-break space and a comment pass', () => {
+  const code = [
+    'return `${formatNumber(bytes, locale)} B`;',
+    'return `${n}\\u00a0KiB`;',
+    '<span class="muted">{{ c.maxMs | number }} ms</span>',
+    '<span class="muted">{{ c.maxMs | number }}&nbsp;ms</span>',
+    'return `${number} ${UNITS[unit]}`;',
+    '// a value such as `${n} KiB` in a comment',
+    'return `${name} is ready`;',
+  ].join('\n');
+  assert.deepEqual(
+    brokenUnitsInCode(code).map((f) => f.line),
+    [1, 3, 5],
+  );
+});
+
+test("R-UI-045 a journey reads a text with a no-break space as the code writes it: `\\u00a0` in $localize, `&nbsp;` in a template", () => {
+  const code = ['x = $localize`:@@a.one:1\\u00a0token revoked.`;', '<p i18n="@@a.many">{{ n }}&nbsp;tokens revoked.</p>'];
+  assert.equal(codeText(code, 'a.one'), `1${NBSP}token revoked.`);
+  assert.equal(codeText(code, 'a.many'), null);
+  assert.equal(codeText(['<p i18n="@@a.text">Last 30&nbsp;days</p>'], 'a.text'), `Last 30${NBSP}days`);
 });
 
 test('R-UI-047 the rewrite takes the extraction\'s order and notes and keeps every target and a changed source', () => {

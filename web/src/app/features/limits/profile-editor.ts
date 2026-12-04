@@ -230,14 +230,14 @@ export class LimitProfileEditor {
     const server = this.fieldError('/name');
     if (server) return server;
     const n = this.name().trim().length;
-    return this.attempted() && (n < 1 || n > 64) ? $localize`:@@limits.profile.name-invalid:A name of 1 to 64 characters.` : null;
+    return this.attempted() && (n < 1 || n > 64) ? $localize`:@@limits.profile.name-invalid:A name of 1 to 64\u00a0characters.` : null;
   }
 
   protected keyError(): string | null {
     const server = this.fieldError('/key');
     if (server) return server;
     return this.attempted() && !PROFILE_KEY_PATTERN.test(this.keyText())
-      ? $localize`:@@limits.profile.key-invalid:2 to 32 lower case letters, digits and hyphens, starting with a letter.`
+      ? $localize`:@@limits.profile.key-invalid:2 to 32\u00a0lower case letters, digits and hyphens, starting with a letter.`
       : null;
   }
 

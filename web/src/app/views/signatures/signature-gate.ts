@@ -110,9 +110,9 @@ export interface GateSigning {
               <div class="gate-platform-decisions" data-testid="gate-platform-decisions">
                 <p class="gate-platforms-head">
                   @if (passingPlatforms() === 1) {
-                    <span i18n="@@sig.gate.platforms-pass-one">{ps.length, plural, =1 {1 of 1 platform passes.} other {1 of {{ ps.length }} platforms passes.}}</span>
+                    <span i18n="@@sig.gate.platforms-pass-one">{ps.length, plural, =1 {1 of 1&nbsp;platform passes.} other {1 of {{ ps.length }}&nbsp;platforms passes.}}</span>
                   } @else {
-                    <span i18n="@@sig.gate.platforms-pass">{ps.length, plural, =1 {{{ passingPlatforms() }} of 1 platform pass.} other {{{ passingPlatforms() }} of {{ ps.length }} platforms pass.}}</span>
+                    <span i18n="@@sig.gate.platforms-pass">{ps.length, plural, =1 {{{ passingPlatforms() }} of 1&nbsp;platform pass.} other {{{ passingPlatforms() }} of {{ ps.length }}&nbsp;platforms pass.}}</span>
                   }
                   @if (passingPlatforms() > 0) {
                     &ngsp;<span i18n="@@sig.gate.platforms-by-digest">A platform that passes is still served when a client pulls it by its digest.</span>
@@ -155,7 +155,7 @@ export interface GateSigning {
                 </ul>
                 @if (shownPlatforms().length < ps.length) {
                   <button type="button" class="btn btn-tertiary" data-testid="gate-platforms-all" (click)="allPlatforms.set(true)">
-                    <ng-container i18n="@@sig.gate.platforms-all">Show all {{ ps.length }} platforms</ng-container>
+                    <ng-container i18n="@@sig.gate.platforms-all">Show all {{ ps.length }}&nbsp;platforms</ng-container>
                   </button>
                 }
               </div>

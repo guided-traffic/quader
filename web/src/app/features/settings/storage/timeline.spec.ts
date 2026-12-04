@@ -34,7 +34,7 @@ describe('The strip of a period (R-UI-265)', () => {
     expect(cells[3]!.dataset['tone']).toBe('warning');
     expect(cells[10]!.dataset['tone']).toBe('error');
     expect(cells[0]!.dataset['tone']).toBe('none');
-    expect(cells[3]!.getAttribute('aria-label')).toContain('unreachable 1 h 12 min on 3 replicas, 310 reads from another copy');
+    expect(cells[3]!.getAttribute('aria-label')).toContain('unreachable 1\u00a0h 12\u00a0min on 3\u00a0replicas, 310\u00a0reads from another copy');
     expect(cells[0]!.getAttribute('aria-label')).toContain(': nothing');
     cells[3]!.click();
     await settle(fixture);
@@ -57,13 +57,13 @@ describe('The strip of a period (R-UI-265)', () => {
   it('R-UI-265 the words: a length in its two largest units, a cell of a day by its date', () => {
     expect([durationText(30), durationText(240), durationText(4_320), durationText(3_600), durationText(97_200)]).toEqual([
       'less than a minute',
-      '4 min',
-      '1 h 12 min',
-      '1 h',
-      '1 d 3 h',
+      '4\u00a0min',
+      '1\u00a0h 12\u00a0min',
+      '1\u00a0h',
+      '1\u00a0d 3\u00a0h',
     ]);
     const day = sampleHistory('30d', ['default'], { default: { 0: { damagedCopies: 3, damagedBytes: 3 * 1024 ** 2 } } });
-    expect(cellSummary(day.connections[0]!.buckets[0]!, day.bucketSeconds)).toMatch(/^\d\d\.\d\d\.2026 \(\w+\.\): 3 copies damaged \(3\.0 MiB\)$/);
+    expect(cellSummary(day.connections[0]!.buckets[0]!, day.bucketSeconds)).toMatch(/^\d\d\.\d\d\.2026 \(\w+\.\): 3\u00a0copies damaged \(3\.0\u00a0MiB\)$/);
     expect(stripSummary(day.connections[0]!.buckets)).toBe('Nothing happened in this period.');
   });
 });

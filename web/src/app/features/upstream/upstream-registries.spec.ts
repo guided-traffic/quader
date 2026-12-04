@@ -271,16 +271,16 @@ describe('Upstream registries: the column Status (R-UI-187)', () => {
     expect(row(root, 'Quay').querySelector('td.status-cell > quader-no-value')).not.toBeNull();
     // Off and listed: the first three names and the rest counted.
     expect(symbols(root, 'npm public registry')).toEqual([
-      'Off: the 5 virtual repositories that list it get nothing from it until it is on: ops/npm-all, web/npm-all, web/npm-build and 2 more.',
+      'Off: the 5\u00a0virtual repositories that list it get nothing from it until it is on: ops/npm-all, web/npm-all, web/npm-build and 2\u00a0more.',
     ]);
     // Off with a cache: how much it takes.
     expect(symbols(root, 'nuget.org')).toEqual([
-      'Off, and its cache still holds 12 files of 1.5 GiB. They take storage and could be deleted; switched on, the registry serves them again.',
+      'Off, and its cache still holds 12\u00a0files of 1.5\u00a0GiB. They take storage and could be deleted; switched on, the registry serves them again.',
     ]);
     // Both, one virtual repository and one file.
     expect(symbols(root, 'Debian')).toEqual([
       'Off: the virtual repository web/apt-all lists it and gets nothing from it until it is on.',
-      'Off, and its cache still holds 1 file of 2.0 KiB. It takes storage and could be deleted; switched on, the registry serves it again.',
+      'Off, and its cache still holds 1\u00a0file of 2.0\u00a0KiB. It takes storage and could be deleted; switched on, the registry serves it again.',
     ]);
     // Never switched on and listed: the same hint; on and listed: none.
     expect(symbols(root, 'GitHub (ghcr.io)')).toEqual(['Off: the virtual repository web/oci-all lists it and gets nothing from it until it is on.']);
@@ -300,7 +300,7 @@ describe('Upstream registries: the column Status (R-UI-187)', () => {
     const stored = row(root, 'nuget.org').querySelector<HTMLElement>('[data-testid="status-off-stored"]')!;
     stored.dispatchEvent(new Event('focus'));
     await settle(fixture);
-    expect(document.querySelector('quader-tooltip')?.textContent).toContain('12 files of 1.5 GiB');
+    expect(document.querySelector('quader-tooltip')?.textContent).toContain('12\u00a0files of 1.5\u00a0GiB');
     const help = [...root.querySelectorAll<HTMLElement>('.help-sign')].find((b) => b.getAttribute('aria-label') === 'About the column Status')!;
     const described = (help.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent ?? '');
     expect(described).toEqual([
@@ -314,12 +314,12 @@ describe('Upstream registries: the column Status (R-UI-187)', () => {
     const sizeOf = (name: string): HTMLElement => row(root, name).querySelectorAll<HTMLElement>('th, td')[heads.indexOf('Size')]!;
     // On with a cache, off with a cache, off and empty: the figure of storedBytes in the form of every list of repositories.
     expect(text(sizeOf('Docker Hub'))).toBe('8.6 MiB');
-    expect(sizeOf('Docker Hub').getAttribute('title')).toBe('9,000,000 B');
+    expect(sizeOf('Docker Hub').getAttribute('title')).toBe('9,000,000\u00a0B');
     expect(text(sizeOf('nuget.org'))).toBe('1.5 GiB');
     expect(sizeOf('nuget.org').classList.contains('num')).toBe(true);
     expect(text(sizeOf('Quay'))).toBe('0 B');
     // The size of the symbol's sentence and of the column are one figure.
-    expect(symbols(root, 'nuget.org')[0]).toContain('of 1.5 GiB');
+    expect(symbols(root, 'nuget.org')[0]).toContain('of 1.5\u00a0GiB');
     const help = [...root.querySelectorAll<HTMLElement>('.help-sign')].find((b) => b.getAttribute('aria-label') === 'About the column Size')!;
     const described = (help.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent ?? '');
     expect(described).toEqual(["The gross size of what the registry's cache holds: every file in full, also where the store keeps one copy for several."]);

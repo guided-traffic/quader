@@ -310,7 +310,7 @@ export class UpstreamRegistries {
   private readonly locale = inject(LOCALE_ID);
   /** The exact bytes of a size, the title of its cell: "734,003,200 B". */
   protected exactBytes(bytes: number): string {
-    return `${formatNumber(bytes, this.locale, '1.0-0')} B`;
+    return `${formatNumber(bytes, this.locale, '1.0-0')}\u00a0B`;
   }
 
   protected readonly canWrite = computed(() => this.session.has('repositories:write-config'));

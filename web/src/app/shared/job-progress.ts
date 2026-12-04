@@ -114,7 +114,7 @@ export class JobProgress {
     const p = this.job()?.progress;
     if (!p) return '';
     const of = p.total === null ? '' : `/${p.total}`;
-    return `${p.done}${of} ${p.unit ?? ''}`.trim();
+    return `${p.done}${of}\u00a0${p.unit ?? ''}`.trim();
   });
   protected readonly stateText = computed(() => {
     const j = this.job();

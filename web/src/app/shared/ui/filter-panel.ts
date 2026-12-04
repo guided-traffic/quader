@@ -36,7 +36,7 @@ export class FilterToggle {
 
   protected countLabel(): string {
     const count = this.activeCount();
-    return count === 1 ? $localize`:@@filters.active-count-one:1 filter active` : $localize`:@@filters.active-count:${count}:count: filters active`;
+    return count === 1 ? $localize`:@@filters.active-count-one:1\u00a0filter active` : $localize`:@@filters.active-count:${count}:count:\u00a0filters active`;
   }
 }
 

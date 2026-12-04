@@ -188,6 +188,6 @@ export class UsedBy {
 
   protected moreText(n: number): string {
     const count = new Intl.NumberFormat($localize.locale || 'en-US').format(n);
-    return $localize`:@@pkg.used-by.more:and ${count}:count: more.`;
+    return $localize`:@@pkg.used-by.more:and ${count}:count:\u00a0more.`;
   }
 }

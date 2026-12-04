@@ -18,7 +18,7 @@
                   @if (share !== null && share < 1) {
                     <span class="warn"
                       ><span class="material-icons" aria-hidden="true">warning</span
-                      ><ng-container i18n="@@storage.check.in-format">{{ percent(share) }} % in the format</ng-container></span
+                      ><ng-container i18n="@@storage.check.in-format">{{ percent(share) }}&nbsp;% in the format</ng-container></span
                     >
                   }
                 }
@@ -34,15 +34,15 @@
             <span class="line meter-line">
               <quader-storage-meter [ratio]="cov" [label]="coverageLabel(c)" />
               @if (periodDays(c); as days) {
-                <span class="figure" i18n="@@storage.scrub.coverage">{days, plural, =1 {{{ percent(cov) }} % within 1 day} other {{{ percent(cov) }} % within {{ days }} days}}</span>
+                <span class="figure" i18n="@@storage.scrub.coverage">{days, plural, =1 {{{ percent(cov) }}&nbsp;% within 1&nbsp;day} other {{{ percent(cov) }}&nbsp;% within {{ days }}&nbsp;days}}</span>
               } @else {
-                <span class="figure">{{ percent(cov) }} %</span>
+                <span class="figure">{{ percent(cov) }}&nbsp;%</span>
               }
             </span>
             @if (c.summary && c.summary.scrubOverdue > 0) {
               <span class="line warn"
                 ><span class="material-icons" aria-hidden="true">warning</span
-                ><ng-container i18n="@@storage.scrub.overdue">{c.summary.scrubOverdue, plural, =1 {1 copy overdue} other {{{ c.summary.scrubOverdue | number }} copies overdue}}</ng-container></span
+                ><ng-container i18n="@@storage.scrub.overdue">{c.summary.scrubOverdue, plural, =1 {1&nbsp;copy overdue} other {{{ c.summary.scrubOverdue | number }}&nbsp;copies overdue}}</ng-container></span
               >
             }
           }
@@ -82,7 +82,7 @@
                 @let open = (h.findings.byOutcome['open'] ?? 0);
                 @let acked = (h.findings.byOutcome['acknowledged'] ?? 0);
                 <span class="line figure" i18n="@@storage.damaged.count"
-                  >{h.findings.count, plural, =1 {1 copy} other {{{ h.findings.count | number }} copies}} ({{ size(h.findings.bytes) }})</span
+                  >{h.findings.count, plural, =1 {1&nbsp;copy} other {{{ h.findings.count | number }}&nbsp;copies}} ({{ size(h.findings.bytes) }})</span
                 >
                 @if (open > 0) {
                   <span class="line warn"
@@ -97,7 +97,7 @@
               }
               @if (unknown > 0) {
                 <span class="line state-words" i18n="@@storage.damaged.unknown-key"
-                  >{unknown, plural, =1 {1 read refused: unknown key} other {{{ unknown | number }} reads refused: unknown key}}</span
+                  >{unknown, plural, =1 {1&nbsp;read refused: unknown key} other {{{ unknown | number }}&nbsp;reads refused: unknown key}}</span
                 >
               }
             </div>

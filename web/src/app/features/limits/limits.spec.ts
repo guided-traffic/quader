@@ -319,14 +319,14 @@ describe('A technical token’s limit and last 24 hours (R-UI-181)', () => {
   it('R-UI-181 names the limit and the last 24 hours of a token', async () => {
     expect(tokenLimitText(null, [], 'Technical')).toBe('Default (Technical)');
     expect(tokenLimitText({ rule: '0193f2a6-0000-7000-8000-000000000001', profile: 'restricted', overrides: 1 }, [], 'Technical')).toBe(
-      'restricted + 1 change',
+      'restricted + 1\u00a0change',
     );
     expect(tokenLimitText({ rule: 'r', profile: 'technical', overrides: 0 }, [{ key: 'technical', name: 'Technical' } as LimitProfile], 'Technical')).toBe(
       'Technical',
     );
-    expect(lastDayText({ requests: 1204, cachedBytes: 3_000_000_000, uncachedBytes: 200_000_000 }, 'en-US')).toBe('1,204 requests · 3.2 GB in 24 h');
-    expect(lastDayText(null, 'en-US')).toBe('Not used in 24 h');
-    expect(lastDayText({ requests: 0, cachedBytes: 0, uncachedBytes: 0 }, 'en-US')).toBe('Not used in 24 h');
+    expect(lastDayText({ requests: 1204, cachedBytes: 3_000_000_000, uncachedBytes: 200_000_000 }, 'en-US')).toBe('1,204\u00a0requests · 3.2\u00a0GB in 24\u00a0h');
+    expect(lastDayText(null, 'en-US')).toBe('Not used in 24\u00a0h');
+    expect(lastDayText({ requests: 0, cachedBytes: 0, uncachedBytes: 0 }, 'en-US')).toBe('Not used in 24\u00a0h');
     const { root } = await renderScreen(TokenLastDayCell, { inputs: { usage: { requests: 1, cachedBytes: 10, uncachedBytes: 0 } } });
     expect(text(root)).toBe('1 request · 10 B in 24 h');
     const cell = await renderScreen(TokenLimitCell, { inputs: { limit: null } });

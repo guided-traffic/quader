@@ -144,7 +144,7 @@ export class AuditLog {
   protected readonly caption = $localize`:@@audit.caption:Audit events, newest first`;
   protected readonly groupCaption = $localize`:@@audit.group.caption:The events of one row, in the order they were written`;
   /** The log of the default 24 hours without a filter says there is none; a filtered one that nothing matches (Q-UI-565). */
-  protected readonly noEvent = $localize`:@@audit.empty-none:There is no event in the last 24 hours.`;
+  protected readonly noEvent = $localize`:@@audit.empty-none:There is no event in the last 24\u00a0hours.`;
   protected readonly noMatch = $localize`:@@audit.empty:No event matches.`;
   /**
    * No sort control: the log is always newest first, and the API takes no sort parameter. Five columns that fit 1,024 px, and the log
@@ -423,9 +423,9 @@ export class AuditLog {
       case '1h':
         return $localize`:@@audit.range.1h:Last hour`;
       case '7d':
-        return $localize`:@@audit.range.7d:Last 7 days`;
+        return $localize`:@@audit.range.7d:Last 7\u00a0days`;
       case '30d':
-        return $localize`:@@audit.range.30d:Last 30 days`;
+        return $localize`:@@audit.range.30d:Last 30\u00a0days`;
       case 'custom':
         return `${this.from() ?? '…'} – ${this.to() ?? '…'}`;
       default:

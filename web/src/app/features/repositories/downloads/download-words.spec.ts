@@ -67,7 +67,7 @@ describe('The sentence of a download failure', () => {
     expect(says({ class: 'circuit_open', code: 'not_cached_offline' })).toContain('The repository is offline');
     expect(says({ class: 'storage', code: 'spool_busy' })).toContain('waits for room');
     expect(says({ class: 'upstream_rate_limited', code: 'preempted' })).toContain("A client's fetch took");
-    expect(says({ class: 'upstream_rate_limited', code: 'upstream_rate_limited', retryAfter: 240 })).toContain('asked to wait 240 s');
+    expect(says({ class: 'upstream_rate_limited', code: 'upstream_rate_limited', retryAfter: 240 })).toContain('asked to wait 240\u00a0s');
     expect(says({ class: 'upstream_rate_limited', code: 'upstream_rate_limited' })).not.toContain('asked to wait');
     expect(says({ class: 'upstream_error', code: 'a_code_of_tomorrow' })).toBe('The upstream answered with an error of its own. A later attempt may succeed.');
     for (const c of DOWNLOAD_FAILURE_CLASSES) {
@@ -92,7 +92,7 @@ describe('The sentence of a download failure', () => {
         'Der Upstream verweist auf hub.docker.com, der weder der Upstream noch einer der weiteren Hosts des Repositorys ist; Quader hat dorthin keine Anfrage gesendet. Wenn Sie diesem Host vertrauen, tragen Sie ihn bei den weiteren Hosts des Repositorys ein.',
       );
       expect(says({ class: 'upstream_rate_limited', code: 'upstream_rate_limited', retryAfter: 90 })).toBe(
-        'Der Upstream begrenzt, wie oft Quader ihn fragen darf, und bat, 90 s zu warten; der nächste Versuch wartet so lange.',
+        'Der Upstream begrenzt, wie oft Quader ihn fragen darf, und bat, 90\u00a0s zu warten; der nächste Versuch wartet so lange.',
       );
       expect(says({ class: 'bound', code: 'bulk_max_versions' })).toBe(
         'Der Sammeldownload hat so viele Versionen eingereiht, wie seine Grenze erlaubt, und reiht keine weiteren ein.',
@@ -119,10 +119,10 @@ describe('The range of a bulk in words', () => {
 describe('The interval of a sync in words', () => {
   it('R-CUR-027 the repository\'s interval is said as a person reads it: every hour, every 6 hours, every day, in days or minutes', () => {
     expect(syncIntervalSentence(3600)).toBe('Quader downloads what is new every hour, the interval of this repository.');
-    expect(syncIntervalSentence(21_600)).toBe('Quader downloads what is new every 6 hours, the interval of this repository.');
+    expect(syncIntervalSentence(21_600)).toBe('Quader downloads what is new every 6\u00a0hours, the interval of this repository.');
     expect(syncIntervalSentence(86_400)).toBe('Quader downloads what is new every day, the interval of this repository.');
-    expect(syncIntervalSentence(2_592_000)).toBe('Quader downloads what is new every 30 days, the interval of this repository.');
-    expect(syncIntervalSentence(300)).toBe('Quader downloads what is new every 5 minutes, the interval of this repository.');
-    expect(syncIntervalSentence(5_400)).toBe('Quader downloads what is new every 90 minutes, the interval of this repository.');
+    expect(syncIntervalSentence(2_592_000)).toBe('Quader downloads what is new every 30\u00a0days, the interval of this repository.');
+    expect(syncIntervalSentence(300)).toBe('Quader downloads what is new every 5\u00a0minutes, the interval of this repository.');
+    expect(syncIntervalSentence(5_400)).toBe('Quader downloads what is new every 90\u00a0minutes, the interval of this repository.');
   });
 });

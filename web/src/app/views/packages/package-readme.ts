@@ -74,7 +74,7 @@ export function headingSlug(heading: string, seen: Map<string, number>): string 
         </p>
       } @else if (r.externalImagesBlocked > 1) {
         <p class="readme-note" role="note" i18n="@@pkg.readme.images-blocked">
-          {{ r.externalImagesBlocked }} external images are shown as links.
+          {{ r.externalImagesBlocked }}&nbsp;external images are shown as links.
         </p>
       }
       <div class="readme" translate="no" [innerHTML]="r.html"></div>

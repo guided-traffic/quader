@@ -54,7 +54,7 @@ export function keyOf(title: string): string {
         @switch (kind()) {
           @case ('ca') {
             <quader-text-field width="full" type="textarea" i18n-label="@@sig.form.certificates" label="Certificates (PEM)" name="certificates" [(value)]="certificates" [required]="true"
-              [error]="err('/ca/certificates')" i18n-hint="@@sig.form.certificates-hint" hint="1 to 16 CA certificates, or the signer's own certificate to pin it." />
+              [error]="err('/ca/certificates')" i18n-hint="@@sig.form.certificates-hint" hint="1 to 16&nbsp;CA certificates, or the signer's own certificate to pin it." />
             <quader-disclosure [inline]="true" i18n-heading="@@sig.form.more" heading="More options">
               <quader-select-field i18n-label="@@sig.form.use" label="Use" name="use" [options]="useOptions" [(value)]="use" />
               <p class="hint" i18n="@@sig.form.subject-hint">Only signers whose certificate subject has these values (all optional):</p>
@@ -70,7 +70,7 @@ export function keyOf(title: string): string {
           }
           @case ('openpgp') {
             <quader-text-field width="full" type="textarea" i18n-label="@@sig.form.openpgp" label="Public keys (armored)" name="keys" [(value)]="openpgpKeys" [required]="true"
-              [error]="err('/openpgp/keys')" i18n-hint="@@sig.form.openpgp-hint" hint="1 to 32 public keys, as gpg --armor --export writes them." />
+              [error]="err('/openpgp/keys')" i18n-hint="@@sig.form.openpgp-hint" hint="1 to 32&nbsp;public keys, as gpg --armor --export writes them." />
           }
           @case ('public-key') {
             <quader-text-field width="full" type="textarea" i18n-label="@@sig.form.pem" label="Public key (PEM)" name="pem" [(value)]="pem" [required]="true"

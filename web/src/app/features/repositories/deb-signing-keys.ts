@@ -53,7 +53,7 @@ export function keyErrorText(error: ApiError): string | null {
     case 'deb_key_in_use':
       return $localize`:@@deb.key.err.in-use:This key is already known to Quader, in this or another repository, in some state. A retired or withheld key cannot come back by import.`;
     case 'deb_key_unsupported':
-      return $localize`:@@deb.key.err.unsupported:Quader cannot use this key. It needs an EdDSALegacy (Ed25519) or RSA primary key of at least 3072 bits that can sign, is not revoked, has no expiry, was not created in the future and has no signing subkeys.`;
+      return $localize`:@@deb.key.err.unsupported:Quader cannot use this key. It needs an EdDSALegacy (Ed25519) or RSA primary key of at least 3072\u00a0bits that can sign, is not revoked, has no expiry, was not created in the future and has no signing subkeys.`;
     case 'deb_key_state':
       return $localize`:@@deb.key.err.state:The key is not in a state that allows this. Reload the list and try again.`;
     case 'deb_no_next_key':

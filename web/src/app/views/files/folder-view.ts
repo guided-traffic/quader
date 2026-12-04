@@ -57,7 +57,7 @@ export const FILES_PAGE = 200;
     </div>
     @if (filter() && list.hasMore()) {
       <p class="content-note filter-note" role="note" i18n="@@files.filter-partial">
-        The filter searches the {{ list.items().length }} entries loaded so far. Load more to search the rest.
+        The filter searches the {{ list.items().length }}&nbsp;entries loaded so far. Load more to search the rest.
       </p>
     }
     <quader-data-table

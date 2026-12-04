@@ -42,10 +42,10 @@ export function describeLimitsProblem(code: string | null): string | null {
 export function waitText(seconds: number): string {
   if (seconds >= 90) {
     const minutes = Math.round(seconds / 60);
-    return $localize`:@@limits.wait.minutes:${minutes}:count: minutes`;
+    return $localize`:@@limits.wait.minutes:${minutes}:count:\u00a0minutes`;
   }
-  if (seconds >= 60) return $localize`:@@limits.minute:1 minute`;
-  return seconds === 1 ? $localize`:@@limits.wait.second:1 second` : $localize`:@@limits.wait.seconds:${seconds}:count: seconds`;
+  if (seconds >= 60) return $localize`:@@limits.minute:1\u00a0minute`;
+  return seconds === 1 ? $localize`:@@limits.wait.second:1\u00a0second` : $localize`:@@limits.wait.seconds:${seconds}:count:\u00a0seconds`;
 }
 
 const FIGURES: readonly string[] = [
@@ -95,8 +95,8 @@ export function limitNotice(problem: Partial<Problem> | null, retryAfter: number
         // Transfers, not downloads: a pull or an install of another client of the caller holds several (R-LIM-007, Q-LIM-293).
         return (
           (limit === 1
-            ? $localize`:@@limits.notice.parallel-one:You have 1 transfer running, the most you may have at once; each layer of an image and each package of an install is one.`
-            : $localize`:@@limits.notice.parallel:You have ${limit}:count: transfers running, the most you may have at once; each layer of an image and each package of an install is one.`) + again
+            ? $localize`:@@limits.notice.parallel-one:You have 1\u00a0transfer running, the most you may have at once; each layer of an image and each package of an install is one.`
+            : $localize`:@@limits.notice.parallel:You have ${limit}:count:\u00a0transfers running, the most you may have at once; each layer of an image and each package of an install is one.`) + again
         );
       }
       break;

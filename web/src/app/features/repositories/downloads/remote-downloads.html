@@ -265,7 +265,7 @@
           {{ originText(r) }}
         }
         @if (r.origin === 'client' && r.occurrences > 1) {
-          <span class="secondary"><ng-container i18n="@@downloads.occurrences">{{ r.occurrences }} times</ng-container></span>
+          <span class="secondary"><ng-container i18n="@@downloads.occurrences">{{ r.occurrences }}&nbsp;times</ng-container></span>
         }
       </td>
       <td class="keep">
@@ -385,7 +385,7 @@
                     }
                     @if (f.retryAfter) {
                       <dt i18n="@@downloads.failure.retry-after">Retry-After</dt>
-                      <dd i18n="@@downloads.failure.seconds">{{ f.retryAfter }} s</dd>
+                      <dd i18n="@@downloads.failure.seconds">{{ f.retryAfter }}&nbsp;s</dd>
                     }
                     @if (f.headers; as h) {
                       <dt i18n="@@downloads.failure.headers">Headers of the limit</dt>

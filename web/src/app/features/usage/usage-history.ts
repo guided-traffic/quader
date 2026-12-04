@@ -79,7 +79,7 @@ export function historyChart(points: readonly UsagePoint[], series: HistorySerie
   template: `
     <section class="history" aria-labelledby="history-title">
       <div class="history-head">
-        <h2 id="history-title" i18n="@@usage.history.title">Last 24 hours</h2>
+        <h2 id="history-title" i18n="@@usage.history.title">Last 24&nbsp;hours</h2>
         <button
           class="btn btn-tertiary"
           type="button"
@@ -106,11 +106,11 @@ export function historyChart(points: readonly UsagePoint[], series: HistorySerie
             tabindex="0"
             role="region"
             i18n-aria-label="@@usage.history.table-label"
-            aria-label="Five-minute points of the last 24 hours"
+            aria-label="Five-minute points of the last 24&nbsp;hours"
           >
             <quader-data-table
               class="points"
-              caption="Five-minute points of the last 24 hours"
+              caption="Five-minute points of the last 24&nbsp;hours"
               i18n-caption="@@usage.history.table-label"
               [columns]="tableColumns"
             >
@@ -367,7 +367,7 @@ export class UsageHistory {
   private readonly locale = inject(LOCALE_ID);
 
   readonly points = input.required<readonly UsagePoint[]>();
-  readonly emptyText = input($localize`:@@usage.history.empty:No downloads in the last 24 hours.`);
+  readonly emptyText = input($localize`:@@usage.history.empty:No downloads in the last 24\u00a0hours.`);
   protected readonly tableColumns: readonly TableColumn[] = [
     { id: 'time', label: $localize`:@@usage.history.col-time:Time` },
     { id: 'requests', label: $localize`:@@usage.col.requests:Requests`, numeric: true },
@@ -413,16 +413,16 @@ export class UsageHistory {
     const p = i === null ? null : this.points()[i];
     if (!p) return '';
     const parts = [
-      p.requests === 1 ? $localize`:@@usage.history.read-requests-one:1 request` : $localize`:@@usage.history.read-requests:${this.count(p.requests)}:n: requests`,
+      p.requests === 1 ? $localize`:@@usage.history.read-requests-one:1\u00a0request` : $localize`:@@usage.history.read-requests:${this.count(p.requests)}:n:\u00a0requests`,
       $localize`:@@usage.history.read-cached:${this.bytes(p.cachedBytes)}:n: from the cache`,
       $localize`:@@usage.history.read-uncached:${this.bytes(p.uncachedBytes)}:n: from the upstream`,
     ];
     if (p.refused > 0)
-      parts.push($localize`:@@usage.history.read-refused:${this.count(p.refused)}:n: refused`);
+      parts.push($localize`:@@usage.history.read-refused:${this.count(p.refused)}:n:\u00a0refused`);
     const events = p.limitedEvents + p.wouldLimitEvents;
     if (events > 0)
       parts.push(
-        events === 1 ? $localize`:@@usage.history.read-events-one:1 limit event` : $localize`:@@usage.history.read-events:${this.count(events)}:n: limit events`,
+        events === 1 ? $localize`:@@usage.history.read-events-one:1\u00a0limit event` : $localize`:@@usage.history.read-events:${this.count(events)}:n:\u00a0limit events`,
       );
     return `${this.time(p.start)}: ${parts.join(' · ')}`;
   });

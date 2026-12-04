@@ -179,7 +179,7 @@ export class IssuerDetail {
         ...(count === 1
           ? [$localize`:@@ci.issuer.delete-mappings-one:Its mapping and its principal are deleted with it.`]
           : count > 1
-            ? [$localize`:@@ci.issuer.delete-mappings:Its ${count}:count: mappings and their principals are deleted with it.`]
+            ? [$localize`:@@ci.issuer.delete-mappings:Its ${count}:count:\u00a0mappings and their principals are deleted with it.`]
             : []),
       ],
       confirmLabel: $localize`:@@ci.issuer.delete-confirm:Delete issuer`,

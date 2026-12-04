@@ -107,7 +107,7 @@ export class AnsibleImportTasks {
   protected readonly caption = $localize`:@@ansible.imports.caption:Import tasks of this repository, newest first`;
   /** The toggle of a row's messages names how many there are: "1 message", "3 messages". */
   protected messagesOf(count: number): string {
-    return count === 1 ? $localize`:@@ansible.imports.one-message:1 message` : $localize`:@@ansible.imports.messages:${count}:count: messages`;
+    return count === 1 ? $localize`:@@ansible.imports.one-message:1\u00a0message` : $localize`:@@ansible.imports.messages:${count}:count:\u00a0messages`;
   }
   protected readonly emptyText = $localize`:@@ansible.imports.empty:No collection has been published to this repository yet, or the tasks have been deleted.`;
   protected readonly columns: readonly TableColumn[] = [

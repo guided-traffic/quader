@@ -226,7 +226,7 @@ export class TechnicalTokenTable {
             id: 'limit',
             label: $localize`:@@tt-table.limit:Limit`,
             help: this.limits()?.lastDay
-              ? $localize`:@@tt-table.help.limit-day:The download limit of this token: its own rule at the account's place, or the default of technical tokens. Below it, what the token downloaded in the last 24 hours.`
+              ? $localize`:@@tt-table.help.limit-day:The download limit of this token: its own rule at the account's place, or the default of technical tokens. Below it, what the token downloaded in the last 24\u00a0hours.`
               : $localize`:@@tt-table.help.limit:The download limit of this token: its own rule at the account's place, or the default of technical tokens.`,
           },
         ]

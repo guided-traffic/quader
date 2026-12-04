@@ -60,7 +60,7 @@ import { versionCommands, versionsCommands } from '../../features/packages/packa
         }
         <div class="menu-divider" role="separator"></div>
         <a class="menu-item" cdkMenuItem [routerLink]="allLink()" i18n="@@pkg.switch.all"
-          >{count(), plural, =1 {All versions} other {All {{ count() | number }} versions}}</a
+          >{count(), plural, =1 {All versions} other {All {{ count() | number }}&nbsp;versions}}</a
         >
       </div>
     </ng-template>

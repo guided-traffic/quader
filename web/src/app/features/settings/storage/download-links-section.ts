@@ -225,7 +225,7 @@ export class DownloadLinksSection {
   protected readonly minSizeError = computed(() => {
     const v = Number(this.minSize().trim());
     if (this.minSize().trim() === '' || !Number.isFinite(v) || v < 0 || v > MAX_MIN_SIZE_MIB) {
-      return $localize`:@@links.min-size.invalid:Enter a size from 0 to 1,048,576 MiB.`;
+      return $localize`:@@links.min-size.invalid:Enter a size from 0 to 1,048,576\u00a0MiB.`;
     }
     return null;
   });

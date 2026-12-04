@@ -41,7 +41,7 @@ export function describeCiProblem(code: string | null): string | null {
     case 'template_unanchored':
       return $localize`:@@problem.ci.template-unanchored:A template in a repository pattern needs literal text next to the claim, for example a fixed suffix after it.`;
     case 'condition_invalid':
-      return $localize`:@@problem.ci.condition-invalid:The condition is not valid: an empty list, too deep (4 levels), too many conditions (64), too many values (256), or a pattern that does not compile.`;
+      return $localize`:@@problem.ci.condition-invalid:The condition is not valid: an empty list, too deep (4\u00a0levels), too many conditions (64), too many values (256), or a pattern that does not compile.`;
     case 'mapping_limit_reached':
       return $localize`:@@problem.ci.mapping-limit-reached:This issuer has the maximum number of mappings. Delete one first.`;
     case 'priority_taken':

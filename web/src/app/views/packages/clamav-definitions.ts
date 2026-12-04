@@ -133,19 +133,19 @@ export function outdatedBadge(): string {
   return $localize`:@@clamav.outdated:Outdated`;
 }
 export function outdatedNote(): string {
-  return $localize`:@@clamav.outdated.note:ClamAV warns about a database older than 7 days.`;
+  return $localize`:@@clamav.outdated.note:ClamAV warns about a database older than 7\u00a0days.`;
 }
 
 /** The age of a database as the value of the column **Age**: "under a day", "1 day", "8 days". */
 export function ageText(days: number): string {
   if (days === 0) return $localize`:@@clamav.age.col.under-day:under a day`;
-  return days === 1 ? $localize`:@@clamav.age.col.one:1 day` : $localize`:@@clamav.age.col.many:${days}:days: days`;
+  return days === 1 ? $localize`:@@clamav.age.col.one:1\u00a0day` : $localize`:@@clamav.age.col.many:${days}:days:\u00a0days`;
 }
 
 /** The age of a version after its build time, as running text: "under a day old", "1 day old", "8 days old". */
 export function ageOldText(days: number): string {
   if (days === 0) return $localize`:@@clamav.age.under-day:under a day old`;
-  return days === 1 ? $localize`:@@clamav.age.one:1 day old` : $localize`:@@clamav.age.many:${days}:days: days old`;
+  return days === 1 ? $localize`:@@clamav.age.one:1\u00a0day old` : $localize`:@@clamav.age.many:${days}:days:\u00a0days old`;
 }
 
 /** The badge of a version's state (R-UI-194): **In use**, **Previous**, **Superseded**, **Files removed**. */

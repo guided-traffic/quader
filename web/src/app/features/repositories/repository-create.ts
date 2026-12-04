@@ -690,7 +690,7 @@ export class RepositoryCreate implements HasUnsavedChanges {
 
 /** What to type into the key, in words (R-UI-086). */
 export function keyShapeText(): string {
-  return $localize`:@@repo.key.shape:Use 2 to 64 lower-case letters and digits, with ., _, __ or - between them.`;
+  return $localize`:@@repo.key.shape:Use 2 to 64\u00a0lower-case letters and digits, with ., _, __ or - between them.`;
 }
 
 /** What a missing upstream URL asks for, the words of the upstream section's own error (R-UI-082, R-UI-086). */

@@ -1440,6 +1440,11 @@ from the `h1` to the end of step 2, code excluded, as the power user, measured o
 - **Missing translation fails the build** (`i18nMissingTranslation: error`): every UI text carries an
   `i18n` attribute or `$localize` with an `@@id`; ids are dotted (`shell.nav`). Add the German
   target in the same change and any new product term to the glossary.
+- **A count stays with its noun or unit** (R-UI-045): `{{ n }}&nbsp;replicas` in a template (an ICU branch too),
+  `${n}:count:\u00a0replicas` in `$localize`, `` `${n}\u00a0KiB` `` in code, the character U+00A0 in a German target. `npm run lint`
+  names a plain space there ([count-space-rule.mjs](../../web/scripts/count-space-rule.mjs)); a placeholder that is a name, not a count,
+  goes into `NO_COUNT` of [plural-rule.mjs](../../web/scripts/plural-rule.mjs) with its reason. `text()` of `testing/screen.ts` folds the
+  no-break space into a space; `textContent`, an attribute and `button()` keep it, so their expectations write `\u00a0`.
 - **Bundle budget** (R-UI-001): `build:embed` fails when the gzip size of the scripts that
   `index.html` loads exceeds 400 kB. Angular's own budget measures raw bytes, so `angular.json`
   keeps a loose raw guard (warning 800 kB, error 1500 kB). What only some pages need stays out of the first page's chunk: a route

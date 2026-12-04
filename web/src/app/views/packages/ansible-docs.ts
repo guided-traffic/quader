@@ -191,13 +191,13 @@ export class AnsibleDocs {
   protected readonly matchText = computed(() => {
     const t = this.tree();
     const n = this.narrowed();
-    if (this.tooShort()) return $localize`:@@docs.search.too-short:Enter at least 2 characters to search.`;
+    if (this.tooShort()) return $localize`:@@docs.search.too-short:Enter at least 2\u00a0characters to search.`;
     if (this.searchPending()) return $localize`:@@docs.search.pending:Searching.`;
     if (!t || !n || n.matchCount === undefined) return '';
     const total = (t.groups ?? []).reduce((sum, g) => sum + g.count, 0);
     return total === 1
-      ? $localize`:@@docs.search.count-one:${n.matchCount}:matches: of 1 entry`
-      : $localize`:@@docs.search.count:${n.matchCount}:matches: of ${total}:total: entries`;
+      ? $localize`:@@docs.search.count-one:${n.matchCount}:matches: of 1\u00a0entry`
+      : $localize`:@@docs.search.count:${n.matchCount}:matches: of ${total}:total:\u00a0entries`;
   });
   protected readonly noMatch = computed(() => {
     const n = this.narrowed();

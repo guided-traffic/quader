@@ -14,8 +14,8 @@ import { Busy } from '../../shared/ui/busy';
 export function minutesText(seconds: number, locale: string): string {
   const minutes = Math.round(seconds / 60);
   return minutes === 1
-    ? $localize`:@@limits.minute:1 minute`
-    : $localize`:@@limits.minutes:${formatCount(minutes, locale)}:count: minutes`;
+    ? $localize`:@@limits.minute:1\u00a0minute`
+    : $localize`:@@limits.minutes:${formatCount(minutes, locale)}:count:\u00a0minutes`;
 }
 
 /**

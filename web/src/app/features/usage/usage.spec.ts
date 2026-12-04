@@ -363,15 +363,15 @@ describe('What a limited caller sees (R-UI-186)', () => {
 
   it('R-UI-186 builds the notice from the problem in the reader’s words', () => {
     expect(limitNotice({ code: 'download_limit_reached', figure: 'cachedBytesPerHour', limit: 300_000_000_000, retryAfterSeconds: 840 }, null, 'en-US')).toBe(
-      'Your download limit of 300 GB per hour is used up. Try again in 14 minutes.',
+      'Your download limit of 300\u00a0GB per hour is used up. Try again in 14\u00a0minutes.',
     );
     expect(limitNotice({ code: 'caller_blocked' }, 60, 'en-US', Date.parse('2026-11-20T10:54:00'))).toMatch(
       /^Downloads are paused for you until 10:55:00 after too many refused requests\.$/,
     );
     expect(limitNotice({ code: 'too_many_parallel_transfers', figure: 'parallelTransfers', limit: 4 }, 1, 'en-US')).toBe(
-      'You have 4 transfers running, the most you may have at once; each layer of an image and each package of an install is one. Try again in 1 second.',
+      'You have 4\u00a0transfers running, the most you may have at once; each layer of an image and each package of an install is one. Try again in 1\u00a0second.',
     );
-    expect(waitText(30)).toBe('30 seconds');
+    expect(waitText(30)).toBe('30\u00a0seconds');
   });
 
   it('R-UI-186 a refused download shows the notice with See your usage, and the page stays', async () => {
@@ -388,7 +388,7 @@ describe('What a limited caller sees (R-UI-186)', () => {
     expect(fetchMock.mock.calls[0]![1]).toMatchObject({ headers: { Range: 'bytes=0-0' } });
     const notice = get(Notifier).notices().at(-1)!;
     expect(notice.kind).toBe('alert');
-    expect(notice.text).toBe('You have 20 transfers running, the most you may have at once; each layer of an image and each package of an install is one. Try again in 1 second.');
+    expect(notice.text).toBe('You have 20\u00a0transfers running, the most you may have at once; each layer of an image and each package of an install is one. Try again in 1\u00a0second.');
     expect(notice.action?.label).toBe('See your usage');
     // The link leads to Usage of the user settings (R-UI-029).
     const navigate = vi.spyOn(get(Router), 'navigateByUrl').mockResolvedValue(true);

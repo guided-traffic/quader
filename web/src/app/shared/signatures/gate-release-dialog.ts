@@ -99,12 +99,12 @@ export class GateReleaseDialog {
   private readonly submitted = signal(false);
 
   protected readonly sentence = gateReasonSentence(this.data.reason);
-  protected readonly reasonHint = $localize`:@@sig.release.reason-hint:Why this artifact may be downloaded from this repository without a verified signature, for example a vendor who signs from the next release on. At most 1,000 characters; kept with the release.`;
+  protected readonly reasonHint = $localize`:@@sig.release.reason-hint:Why this artifact may be downloaded from this repository without a verified signature, for example a vendor who signs from the next release on. At most 1,000\u00a0characters; kept with the release.`;
   protected readonly title = computed(() => $localize`:@@sig.release.title:Release ${this.data.artifact}:artifact: for this repository?`);
   protected readonly reasonError = computed(() => {
     const text = this.reason().trim();
     if (this.submitted() && text === '') return $localize`:@@sig.release.reason-required:A release needs a reason.`;
-    if (text.length > GATE_RELEASE_REASON_MAX) return $localize`:@@sig.release.reason-long:The reason is longer than 1,000 characters.`;
+    if (text.length > GATE_RELEASE_REASON_MAX) return $localize`:@@sig.release.reason-long:The reason is longer than 1,000\u00a0characters.`;
     return fieldErrorAt(this.error(), '/reason');
   });
   /** The two conflicts in the gate's words. */

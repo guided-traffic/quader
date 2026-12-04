@@ -291,7 +291,7 @@ export class LimitRuleDialog {
 
   protected readonly overriddenNote = computed(() => {
     const n = this.overridden().size;
-    return n === 0 ? '' : n === 1 ? $localize`:@@limits.rule.one-changed:1 changed` : $localize`:@@limits.rule.n-changed:${n}:count: changed`;
+    return n === 0 ? '' : n === 1 ? $localize`:@@limits.rule.one-changed:1\u00a0changed` : $localize`:@@limits.rule.n-changed:${n}:count:\u00a0changed`;
   });
 
   protected readonly figureErrors = computed<Partial<Record<Figure, string>>>(() => {

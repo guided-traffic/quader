@@ -598,7 +598,7 @@ describe('Data table', () => {
       expect(heads.map((h) => h.classList.contains('time-column'))).toEqual([false, true, false, true]);
       // The widest wordings of the language, measured once: their width is every such column's least.
       const words = [...root.querySelectorAll(':scope quader-data-table > .time-widths span')].map((s) => s.textContent);
-      expect(words).toEqual(expect.arrayContaining(['now', '59 minutes ago', 'in 59 minutes', '12 months ago', 'in 4 weeks']));
+      expect(words).toEqual(expect.arrayContaining(['now', '59\u00a0minutes ago', 'in 59\u00a0minutes', '12\u00a0months ago', 'in 4\u00a0weeks']));
       expect(root.querySelector('.time-widths')!.getAttribute('aria-hidden')).toBe('true');
       expect(table.style.getPropertyValue('--quader-time-width')).toBe('98px');
       // A declared width stays the column's least as an inline style, which the stylesheet's least of a column of times yields to.

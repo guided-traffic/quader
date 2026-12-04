@@ -541,10 +541,10 @@ export class RepositoryContent {
         const { count, capped } = await this.files.countBelow(repo, path, TYPE_TO_CONFIRM_ABOVE);
         lines.push(
           capped
-            ? $localize`:@@files.delete.folder-many:The folder holds more than ${TYPE_TO_CONFIRM_ABOVE}:limit: items. They are deleted for good.`
+            ? $localize`:@@files.delete.folder-many:The folder holds more than ${TYPE_TO_CONFIRM_ABOVE}:limit:\u00a0items. They are deleted for good.`
             : count === 1
-              ? $localize`:@@files.delete.folder-one:The folder holds 1 item. It is deleted for good.`
-              : $localize`:@@files.delete.folder:The folder holds ${count}:count: items. They are deleted for good.`,
+              ? $localize`:@@files.delete.folder-one:The folder holds 1\u00a0item. It is deleted for good.`
+              : $localize`:@@files.delete.folder:The folder holds ${count}:count:\u00a0items. They are deleted for good.`,
         );
         if (capped) typeToConfirm = nameOf(path);
       } catch (e) {

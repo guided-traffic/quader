@@ -94,7 +94,7 @@ export function describeProblem(error: ApiError): ProblemText {
     case 'repository_referenced':
       return known($localize`:@@problem.repository_referenced:Other repositories still include this one.`);
     case 'invalid_key':
-      return known($localize`:@@problem.invalid_key:The key must have 2 to 64 characters: lower-case letters and digits, separated by a single dot or underscore, a double underscore or hyphens; it starts and ends with a letter or digit.`);
+      return known($localize`:@@problem.invalid_key:The key must have 2 to 64\u00a0characters: lower-case letters and digits, separated by a single dot or underscore, a double underscore or hyphens; it starts and ends with a letter or digit.`);
     case 'reserved_name':
       return known($localize`:@@problem.reserved_name:This name is reserved.`);
     case 'invalid_pattern':
@@ -126,7 +126,7 @@ export function describeProblem(error: ApiError): ProblemText {
     case 'dimension_not_supported':
       return known($localize`:@@problem.dimension_not_supported:This format has no such filter.`);
     case 'invalid_audit_range':
-      return known($localize`:@@problem.invalid_audit_range:The export needs a start and an end, at most 400 days apart.`);
+      return known($localize`:@@problem.invalid_audit_range:The export needs a start and an end, at most 400\u00a0days apart.`);
     case 'key_ring_incompatible':
       return known($localize`:@@problem.key_ring_incompatible:The replicas do not hold the same key IDs, so the secrets cannot be re-encrypted yet.`);
     // <<< M1 ui-a
@@ -210,8 +210,8 @@ function ansibleProblem(error: ApiError): ProblemText | null {
 /** The sentence of a rate limit, with its wait where the answer named one; one second is singular (Q-UI-1198). */
 function rateLimited(seconds: number | null): string {
   if (seconds === null) return $localize`:@@problem.rate_limited:Too many requests. Wait a moment and try again.`;
-  if (seconds === 1) return $localize`:@@problem.rate_limited_wait_one:Too many requests. Try again in 1 second.`;
-  return $localize`:@@problem.rate_limited_wait:Too many requests. Try again in ${seconds}:seconds: seconds.`;
+  if (seconds === 1) return $localize`:@@problem.rate_limited_wait_one:Too many requests. Try again in 1\u00a0second.`;
+  return $localize`:@@problem.rate_limited_wait:Too many requests. Try again in ${seconds}:seconds:\u00a0seconds.`;
 }
 
 /**

@@ -27,7 +27,7 @@
         @case ('soon') {
           &ngsp;<span class="badge warn" data-testid="signing-expiring"
             ><span class="material-icons" aria-hidden="true">schedule</span
-            ><ng-container i18n="@@signing.expires-in">{daysLeft(i), plural, =1 {expires in 1 day} other {expires in {{ daysLeft(i) }} days}}</ng-container></span
+            ><ng-container i18n="@@signing.expires-in">{daysLeft(i), plural, =1 {expires in 1&nbsp;day} other {expires in {{ daysLeft(i) }}&nbsp;days}}</ng-container></span
           >
         }
       }
@@ -135,13 +135,13 @@
       } @else {
         <!-- Each count is a plural of its own (no ICU nested in a sentence): "Waiting to be signed:", the npm versions, "and", the receipts. -->
         <ng-container i18n="@@signing.backlog.due">Waiting to be signed:</ng-container>&ngsp;<ng-container i18n="@@signing.backlog.npm"
-          >{b.npm, plural, =1 {1 npm version} other {{{ b.npm | number }} npm versions}}</ng-container
+          >{b.npm, plural, =1 {1&nbsp;npm version} other {{{ b.npm | number }}&nbsp;npm versions}}</ng-container
         >&ngsp;<ng-container i18n="@@signing.backlog.and">and</ng-container>&ngsp;<ng-container i18n="@@signing.backlog.receipts"
-          >{b.receipts, plural, =1 {1 receipt attestation} other {{{ b.receipts | number }} receipt attestations}}</ng-container
+          >{b.receipts, plural, =1 {1&nbsp;receipt attestation} other {{{ b.receipts | number }}&nbsp;receipt attestations}}</ng-container
         >@if (b.oldest; as oldest) {<span>, <ng-container i18n="@@signing.backlog.oldest">the oldest since</ng-container>&ngsp;<quader-time-ago [at]="oldest" absolute="title" /></span>}.
         @if (b.failed > 0) {
           &ngsp;<ng-container i18n="@@signing.backlog.failed"
-            >{b.failed, plural, =1 {1 reached its last attempt; the job tries again once a day.} other {{{ b.failed | number }} reached their last attempt; the job tries again once a day.}}</ng-container
+            >{b.failed, plural, =1 {1&nbsp;reached its last attempt; the job tries again once a day.} other {{{ b.failed | number }} reached their last attempt; the job tries again once a day.}}</ng-container
           >
         }
       }

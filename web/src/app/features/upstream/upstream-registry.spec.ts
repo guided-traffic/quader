@@ -309,8 +309,8 @@ describe("A well-known repository's page (R-UI-188)", () => {
 
   it('R-UI-188 R-STOR-049 Details shows the gross size of the cache beside Virtual, on or off, in the form and with the figure of the list', async () => {
     for (const [state, bytes, shown, exact] of [
-      ['active', 9_000_000, '8.6 MiB', '9,000,000 B'],
-      ['switched-off', 1_610_612_736, '1.5 GiB', '1,610,612,736 B'],
+      ['active', 9_000_000, '8.6 MiB', '9,000,000\u00a0B'],
+      ['switched-off', 1_610_612_736, '1.5 GiB', '1,610,612,736\u00a0B'],
     ] as const) {
       const { fixture, root } = await render('nuget-org', { setup: (a) => a.set('nuget-org', { state, storedFiles: 12, storedBytes: bytes }) });
       button(root, /Details/).click();

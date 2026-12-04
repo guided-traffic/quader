@@ -218,8 +218,8 @@ export function receiptVulnerabilityWords(v: SignatureReceipt['vulnerabilities']
       return open === 0
         ? $localize`:@@sig.receipt.vuln-none:Grade ${grade}:grade:, no open finding`
         : open === 1
-        ? $localize`:@@sig.receipt.vuln-open-one:Grade ${grade}:grade:, 1 open finding`
-        : $localize`:@@sig.receipt.vuln-open:Grade ${grade}:grade:, ${open}:count: open findings`;
+        ? $localize`:@@sig.receipt.vuln-open-one:Grade ${grade}:grade:, 1\u00a0open finding`
+        : $localize`:@@sig.receipt.vuln-open:Grade ${grade}:grade:, ${open}:count:\u00a0open findings`;
     }
     case 'pending_scan':
     case 'pending_data':
@@ -293,7 +293,7 @@ export function signatureReason(reason: string | null): string {
     case 'attribute_missing':
       return $localize`:@@sig.reason.attribute:a signed attribute the scheme requires is missing`;
     case 'weak_algorithm':
-      return $localize`:@@sig.reason.weak:a weak algorithm (SHA-1, or RSA below 2048 bits)`;
+      return $localize`:@@sig.reason.weak:a weak algorithm (SHA-1, or RSA below 2048\u00a0bits)`;
     case 'scheme_unknown':
       return $localize`:@@sig.reason.scheme:a scheme Quader does not read`;
     case 'version_unsupported':
@@ -369,14 +369,14 @@ export function certificateWords(
   if (e.certificateNotBefore) {
     const minutes = Math.round((end - Date.parse(e.certificateNotBefore)) / 60000);
     if (minutes === 1) {
-      if (e.timeProof === 'log') return $localize`:@@sig.cert.short-log-one:valid for 1 minute at signing; covered by the log entry`;
-      if (e.timeProof === 'timestamp') return $localize`:@@sig.cert.short-timestamp-one:valid for 1 minute at signing; covered by the timestamp`;
-      return $localize`:@@sig.cert.short-one:valid for 1 minute at signing`;
+      if (e.timeProof === 'log') return $localize`:@@sig.cert.short-log-one:valid for 1\u00a0minute at signing; covered by the log entry`;
+      if (e.timeProof === 'timestamp') return $localize`:@@sig.cert.short-timestamp-one:valid for 1\u00a0minute at signing; covered by the timestamp`;
+      return $localize`:@@sig.cert.short-one:valid for 1\u00a0minute at signing`;
     }
     if (minutes > 0 && minutes <= 60) {
-      if (e.timeProof === 'log') return $localize`:@@sig.cert.short-log:valid for ${minutes}:minutes: minutes at signing; covered by the log entry`;
-      if (e.timeProof === 'timestamp') return $localize`:@@sig.cert.short-timestamp:valid for ${minutes}:minutes: minutes at signing; covered by the timestamp`;
-      return $localize`:@@sig.cert.short:valid for ${minutes}:minutes: minutes at signing`;
+      if (e.timeProof === 'log') return $localize`:@@sig.cert.short-log:valid for ${minutes}:minutes:\u00a0minutes at signing; covered by the log entry`;
+      if (e.timeProof === 'timestamp') return $localize`:@@sig.cert.short-timestamp:valid for ${minutes}:minutes:\u00a0minutes at signing; covered by the timestamp`;
+      return $localize`:@@sig.cert.short:valid for ${minutes}:minutes:\u00a0minutes at signing`;
     }
   }
   const when = date(after);

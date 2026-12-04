@@ -315,10 +315,10 @@ export class TokenForm {
 
   protected readonly lifetimeOptions = computed<readonly SelectOption[]>(() => [
     { value: 'default', label: $localize`:@@token-form.life.default:Server default` },
-    { value: 'd7', label: $localize`:@@token-form.life.d7:7 days` },
-    { value: 'd30', label: $localize`:@@token-form.life.d30:30 days` },
-    { value: 'd90', label: $localize`:@@token-form.life.d90:90 days` },
-    { value: 'd365', label: $localize`:@@token-form.life.d365:1 year` },
+    { value: 'd7', label: $localize`:@@token-form.life.d7:7\u00a0days` },
+    { value: 'd30', label: $localize`:@@token-form.life.d30:30\u00a0days` },
+    { value: 'd90', label: $localize`:@@token-form.life.d90:90\u00a0days` },
+    { value: 'd365', label: $localize`:@@token-form.life.d365:1\u00a0year` },
     { value: 'custom', label: $localize`:@@token-form.life.custom:Custom date` },
     ...(this.allowNonExpiring()
       ? [{ value: 'never', label: $localize`:@@token-form.life.never:Never expires` }]

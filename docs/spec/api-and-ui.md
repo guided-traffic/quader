@@ -6805,6 +6805,18 @@ Priority: **MVP** · Covers: quader-only
   orders them; the noun follows the count before it, the verb its subject's count ("1 of 3 files matches"). `npm run lint` refuses a
   text of the source with a count before a plural noun and no such choice ([plural-rule.mjs](../../web/scripts/plural-rule.mjs),
   its reviewed exceptions each with the reason the count is never one).
+- A count never breaks away from its noun or unit ("on 1 replica", "12 min", "1.0 KiB" stay on one line at 390 px): the space between
+  them is a no-break space (U+00A0), `&nbsp;` in a template, `\u00a0` in a `$localize` text and in the code that writes a value with
+  its unit (`formatSize`, `durationText`, `relativeTime`), the character in a German target. It lives in the text, so it holds in an
+  ICU branch, an attribute and a text of the code alike, and needs no element a translator has to keep; a screen reader, a copy and
+  the browser's search read it as a space. `npm run lint` names a plain space there ([count-space-rule.mjs](../../web/scripts/count-space-rule.mjs)):
+
+  | Where | A count | Its word |
+  |---|---|---|
+  | Source (`messages.xlf`) | a number | any word but a preposition, a conjunction or a verb ("1 of 3" breaks) |
+  | Source | a placeholder | a plural noun, a unit, a capitalised word ("3 Critical"), `more`; any word after one named `count`, `n`, `total` …; not where the unit names no count (`NO_COUNT` of plural-rule.mjs) |
+  | German target | a number or a placeholder | a capitalised word or a unit; any word after a placeholder its source keeps ("3 weitere Treffer") |
+  | Code (`.ts`, `.html`) | `${…}`, `{{ … }}` | a unit (`B`, `KiB`, `ms`, `min`, `GB/h` …) or a variable named `unit` |
 - Mechanism (Q-UI-5): Angular's compile-time i18n (`@angular/localize`,
   [Angular i18n](https://angular.dev/guide/i18n)) with one build per locale, served at `/ui/en/` and
   `/ui/de/` (R-UI-001). No runtime translation library is used; switching the language reloads the
@@ -6847,6 +6859,8 @@ Acceptance criteria:
 - Unit test (`formal-german.spec.ts`): no German target uses "Token" as a masculine noun.
 - Lint test (`lint-rules.test.mjs`): a count before a plural noun without a choice for one is named; an ICU plural, a choice by the
   count in the code and a name before a noun pass.
+- Lint test (`lint-rules.test.mjs`): a count and its noun or unit with a plain space between them are named in the source, in a
+  German target and in the code; a no-break space, a name before a verb and "1 of 3" pass.
 
 ### R-UI-046 · State management with signals
 Priority: **MVP** · Covers: quader-only

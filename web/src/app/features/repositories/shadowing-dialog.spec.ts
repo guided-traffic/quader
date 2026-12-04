@@ -49,7 +49,7 @@ describe('Confirming a configuration change that shadows packages (R-REPO-048)',
     await until(() => items('shadowing-shadowed').length > 0);
     expect(items('shadowing-shadowed')).toEqual(shadowed);
     expect(items('shadowing-unchecked')).toEqual(['flaky']);
-    expect(heads()).toEqual(['86 names replaced', '1 name not checked']);
+    expect(heads()).toEqual(['86\u00a0names replaced', '1\u00a0name not checked']);
     expect(document.body.textContent).not.toContain('more name');
     const box = document.querySelector<HTMLElement>('[data-testid="shadowing-shadowed"]')!;
     expect(box.getAttribute('role')).toBe('region');
@@ -69,7 +69,7 @@ describe('Confirming a configuration change that shadows packages (R-REPO-048)',
     document.querySelector<HTMLButtonElement>('[data-testid="shadowing-confirm"]')!.click();
     await until(() => !!document.querySelector('[data-testid="shadowing-changed"]'));
     await until(() => items('shadowing-shadowed').length === 87);
-    expect(heads()).toEqual(['87 names replaced']);
+    expect(heads()).toEqual(['87\u00a0names replaced']);
     document.querySelector<HTMLButtonElement>('[data-testid="shadowing-confirm"]')!.click();
     expect(await result).toBe('saved');
     expect(sends).toEqual([null, 'a'.repeat(64), 'b'.repeat(64)]);

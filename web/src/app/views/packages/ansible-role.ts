@@ -81,7 +81,7 @@ function readmeSentence(f: RoleFacts): string {
     case 'unavailable':
       switch (f.readmeReason) {
         case 'too_large':
-          return $localize`:@@pkg.role.readme.too-large:The upstream's README of this role is larger than Quader keeps (512 KiB).`;
+          return $localize`:@@pkg.role.readme.too-large:The upstream's README of this role is larger than Quader keeps (512\u00a0KiB).`;
         case 'invalid_document':
           return $localize`:@@pkg.role.readme.invalid:The upstream answered something Quader cannot read as the README of this role.`;
         default:

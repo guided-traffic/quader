@@ -351,7 +351,7 @@ export class MemberPicker {
     this.announcement.set(
       keys.length === 1
         ? $localize`:@@virtual.announce.added:${last}:key: added at position ${total}:position: of ${total}:total:`
-        : $localize`:@@virtual.announce.added-many:${keys.length}:count: repositories added, ${total}:total: members in all`,
+        : $localize`:@@virtual.announce.added-many:${keys.length}:count:\u00a0repositories added, ${total}:total:\u00a0members in all`,
     );
     this.added.emit(keys);
   }
@@ -366,8 +366,8 @@ export class MemberPicker {
     const left = this.members().length;
     const text =
       left === 1
-        ? $localize`:@@virtual.announce.removed-one:${key}:key: removed, 1 member left`
-        : $localize`:@@virtual.announce.removed:${key}:key: removed, ${left}:total: members left`;
+        ? $localize`:@@virtual.announce.removed-one:${key}:key: removed, 1\u00a0member left`
+        : $localize`:@@virtual.announce.removed:${key}:key: removed, ${left}:total:\u00a0members left`;
     this.announcement.set(note ? `${text} ${note}` : text);
     this.removed.emit(key);
   }

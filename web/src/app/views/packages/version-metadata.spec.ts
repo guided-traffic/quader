@@ -48,7 +48,7 @@ describe('The facts of a version, per format (R-UI-221)', () => {
     ).toEqual([
       ['Required runtimes', 'node >=20'],
       ['Types', 'index.d.ts'],
-      ['Unpacked size', '1.5 MiB'],
+      ['Unpacked size', '1.5\u00a0MiB'],
       ['Files', '1,200'],
       ['Install script', 'Runs a script of the package when it is installed'],
       ['Publisher', 'ada'],
@@ -57,7 +57,7 @@ describe('The facts of a version, per format (R-UI-221)', () => {
   });
 
   it('R-UI-221 Debian\'s Installed size in the unit a person reads, and none for a field that is no number', () => {
-    expect(Object.fromEntries(debFacts({ installedSize: '18432' }))['Installed size']).toBe('18.0 MiB');
+    expect(Object.fromEntries(debFacts({ installedSize: '18432' }))['Installed size']).toBe('18.0\u00a0MiB');
     expect(Object.fromEntries(debFacts({ installedSize: 'many' }))['Installed size']).toBeUndefined();
   });
 

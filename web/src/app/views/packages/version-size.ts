@@ -43,7 +43,7 @@ export class VersionSize {
   protected readonly text = computed(() => formatSize(this.bytes() ?? 0));
   protected readonly partialTitle = computed(
     () =>
-      $localize`:@@pkg.size.partial-title:${this.bytes() ?? 0}:bytes: B: the platforms of this image fetched so far. The others are not counted until a client fetches them.`,
+      $localize`:@@pkg.size.partial-title:${this.bytes() ?? 0}:bytes:\u00a0B: the platforms of this image fetched so far. The others are not counted until a client fetches them.`,
   );
   protected readonly unknownTitle = $localize`:@@pkg.size.unknown-title:Not known yet: no platform of this image has been fetched, and the size of a platform is known only once it is.`;
 }

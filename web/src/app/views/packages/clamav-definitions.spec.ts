@@ -15,8 +15,8 @@ describe('The ClamAV definitions on the package screens (R-UI-194, R-CLAMAV-003)
     expect(isOutdated('bytecode', at(8 * DAY), now)).toBe(false);
     expect(ageDays(at(8 * DAY), now)).toBe(8);
     // The column's value reads beside its label Age; the version's page says it after the build time.
-    expect([0, 1, 8].map(ageText)).toEqual(['under a day', '1 day', '8 days']);
-    expect([0, 1, 8].map(ageOldText)).toEqual(['under a day old', '1 day old', '8 days old']);
+    expect([0, 1, 8].map(ageText)).toEqual(['under a day', '1\u00a0day', '8\u00a0days']);
+    expect([0, 1, 8].map(ageOldText)).toEqual(['under a day old', '1\u00a0day old', '8\u00a0days old']);
   });
 
   it('R-CLAMAV-003 reads every field of the metadata, the members by name, and skips what has the wrong type', () => {

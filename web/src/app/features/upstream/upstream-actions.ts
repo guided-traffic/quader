@@ -101,10 +101,10 @@ export class UpstreamActions {
         title: $localize`:@@wellknown.off.title:Switch off ${r.displayName}:name:?`,
         lines: [
           n === 1
-            ? $localize`:@@wellknown.off.one:1 virtual repository lists it. It skips it until it is on again; nothing of its own changes.`
+            ? $localize`:@@wellknown.off.one:1\u00a0virtual repository lists it. It skips it until it is on again; nothing of its own changes.`
             : projects === 1
-              ? $localize`:@@wellknown.off.many-one-project:${n}:count: virtual repositories in 1 project list it. They skip it until it is on again; nothing of theirs changes.`
-              : $localize`:@@wellknown.off.many:${n}:count: virtual repositories in ${projects}:projects: projects list it. They skip it until it is on again; nothing of theirs changes.`,
+              ? $localize`:@@wellknown.off.many-one-project:${n}:count:\u00a0virtual repositories in 1\u00a0project list it. They skip it until it is on again; nothing of theirs changes.`
+              : $localize`:@@wellknown.off.many:${n}:count:\u00a0virtual repositories in ${projects}:projects:\u00a0projects list it. They skip it until it is on again; nothing of theirs changes.`,
         ],
         confirmLabel: $localize`:@@wellknown.off.confirm:Switch off`,
       });
@@ -174,8 +174,8 @@ export class UpstreamActions {
     const answer = await this.confirm.ask({
       title:
         n === 1
-          ? $localize`:@@wellknown.all-on.title-one:Switch on 1 registry?`
-          : $localize`:@@wellknown.all-on.title:Switch on ${n}:count: registries?`,
+          ? $localize`:@@wellknown.all-on.title-one:Switch on 1\u00a0registry?`
+          : $localize`:@@wellknown.all-on.title:Switch on ${n}:count:\u00a0registries?`,
       lines: [
         $localize`:@@wellknown.all-on.text:Each is Internal once it is on: everyone signed in who is not marked external, people and their pipelines and service accounts, can pull through it, directly and through every virtual repository that lists it. Quader contacts each registry when a client asks for something it has not stored.`,
       ],
@@ -190,8 +190,8 @@ export class UpstreamActions {
     const changed = result.items.length;
     this.notifier.status(
       changed === 1
-        ? $localize`:@@wellknown.all-on.done-one:1 registry switched on.`
-        : $localize`:@@wellknown.all-on.done:${changed}:count: registries switched on.`,
+        ? $localize`:@@wellknown.all-on.done-one:1\u00a0registry switched on.`
+        : $localize`:@@wellknown.all-on.done:${changed}:count:\u00a0registries switched on.`,
     );
     return result;
   }

@@ -59,7 +59,7 @@ export const HISTORY_SHOWN = 50;
             </quader-data-table>
           }
           @if (c.omitted.env > 0) {
-            <p class="hint" i18n="@@pkg.config.env-more">{c.omitted.env, plural, =1 {1 more variable is not shown.} other {{{ c.omitted.env }} more variables are not shown.}}</p>
+            <p class="hint" i18n="@@pkg.config.env-more">{c.omitted.env, plural, =1 {1&nbsp;more variable is not shown.} other {{{ c.omitted.env }}&nbsp;more variables are not shown.}}</p>
           }
           <h3 i18n="@@pkg.config.labels">Labels</h3>
           @if (c.labels.length === 0) {
@@ -80,7 +80,7 @@ export const HISTORY_SHOWN = 50;
             </quader-data-table>
           }
           @if (c.omitted.labels > 0) {
-            <p class="hint" i18n="@@pkg.config.labels-more">{c.omitted.labels, plural, =1 {1 more label is not shown.} other {{{ c.omitted.labels }} more labels are not shown.}}</p>
+            <p class="hint" i18n="@@pkg.config.labels-more">{c.omitted.labels, plural, =1 {1&nbsp;more label is not shown.} other {{{ c.omitted.labels }}&nbsp;more labels are not shown.}}</p>
           }
         }
         @case ('held') {
@@ -96,7 +96,7 @@ export const HISTORY_SHOWN = 50;
           <p class="hint" i18n="@@pkg.config.not-stored">The image's configuration is read when the image is pulled through this repository.</p>
         }
         @case ('too-large') {
-          <p class="hint" i18n="@@pkg.config.too-large">The configuration is larger than 1 MiB and is not read.</p>
+          <p class="hint" i18n="@@pkg.config.too-large">The configuration is larger than 1&nbsp;MiB and is not read.</p>
         }
         @default {
           <p class="hint" i18n="@@pkg.config.invalid">The configuration cannot be read: it is not the JSON of an image's configuration, or it names a key twice.</p>
@@ -133,7 +133,7 @@ export const HISTORY_SHOWN = 50;
         }
       </quader-data-table>
       @if (part().moreLayers > 0) {
-        <p class="hint" i18n="@@pkg.layers.more">{part().moreLayers, plural, =1 {1 more layer is not shown.} other {{{ part().moreLayers }} more layers are not shown.}}</p>
+        <p class="hint" i18n="@@pkg.layers.more">{part().moreLayers, plural, =1 {1&nbsp;more layer is not shown.} other {{{ part().moreLayers }}&nbsp;more layers are not shown.}}</p>
       }
     }
 
@@ -177,12 +177,12 @@ export const HISTORY_SHOWN = 50;
         @if (hiddenSteps() > 0) {
           <p class="more-steps">
             <button type="button" class="btn btn-default btn-sm" (click)="all.set(true)" i18n="@@pkg.history.show-all">
-              Show all {{ history().length }} steps
+              Show all {{ history().length }}&nbsp;steps
             </button>
           </p>
         }
         @if (omittedSteps() > 0) {
-          <p class="hint" i18n="@@pkg.history.more">{omittedSteps(), plural, =1 {1 more step is not kept.} other {{{ omittedSteps() }} more steps are not kept.}}</p>
+          <p class="hint" i18n="@@pkg.history.more">{omittedSteps(), plural, =1 {1&nbsp;more step is not kept.} other {{{ omittedSteps() }}&nbsp;more steps are not kept.}}</p>
         }
       }
     }

@@ -765,8 +765,8 @@ export class RemoteDownloads {
     // The noun follows the versions found, the verb the versions queued: "1 of 3 versions found is queued".
     const found =
       b.versionsFound === 1
-        ? $localize`:@@downloads.bulk.found-one:of 1 version found`
-        : $localize`:@@downloads.bulk.found:of ${b.versionsFound}:found: versions found`;
+        ? $localize`:@@downloads.bulk.found-one:of 1\u00a0version found`
+        : $localize`:@@downloads.bulk.found:of ${b.versionsFound}:found:\u00a0versions found`;
     return b.versionsQueued === 1
       ? $localize`:@@downloads.bulk.counts-one:1 ${found}:found: is queued`
       : $localize`:@@downloads.bulk.counts:${b.versionsQueued}:queued: ${found}:found: are queued`;
@@ -781,12 +781,12 @@ export class RemoteDownloads {
     const bytes = formatSize(b.bounds.maxBytes);
     if (b.bounds.maxVersions === 1) {
       return b.bounds.includePrereleases
-        ? $localize`:@@downloads.bulk.bounds-one:At most 1 version and ${bytes}:bytes:, pre-releases included`
-        : $localize`:@@downloads.bulk.bounds-no-pre-one:At most 1 version and ${bytes}:bytes:, without pre-releases`;
+        ? $localize`:@@downloads.bulk.bounds-one:At most 1\u00a0version and ${bytes}:bytes:, pre-releases included`
+        : $localize`:@@downloads.bulk.bounds-no-pre-one:At most 1\u00a0version and ${bytes}:bytes:, without pre-releases`;
     }
     return b.bounds.includePrereleases
-      ? $localize`:@@downloads.bulk.bounds:At most ${b.bounds.maxVersions}:versions: versions and ${bytes}:bytes:, pre-releases included`
-      : $localize`:@@downloads.bulk.bounds-no-pre:At most ${b.bounds.maxVersions}:versions: versions and ${bytes}:bytes:, without pre-releases`;
+      ? $localize`:@@downloads.bulk.bounds:At most ${b.bounds.maxVersions}:versions:\u00a0versions and ${bytes}:bytes:, pre-releases included`
+      : $localize`:@@downloads.bulk.bounds-no-pre:At most ${b.bounds.maxVersions}:versions:\u00a0versions and ${bytes}:bytes:, without pre-releases`;
   }
 
   protected bulkRows(b: RemoteDownloadBulk): readonly { readonly state: RemoteDownloadState; readonly n: number }[] {

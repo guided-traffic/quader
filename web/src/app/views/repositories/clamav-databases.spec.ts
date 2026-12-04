@@ -36,7 +36,7 @@ describe('The databases of the ClamAV definitions (R-UI-194)', () => {
     });
     const daily = root.querySelector('tbody tr:nth-child(2)')!;
     expect(text(daily.querySelector('th')!)).toContain('ClamAV warns about a database older than 7 days.');
-    expect(daily.querySelector('.badge.warn')!.getAttribute('title')).toBe('ClamAV warns about a database older than 7 days.');
+    expect(daily.querySelector('.badge.warn')!.getAttribute('title')).toBe('ClamAV warns about a database older than 7\u00a0days.');
     expect(root.querySelectorAll('.badge.warn')).toHaveLength(1);
   });
 

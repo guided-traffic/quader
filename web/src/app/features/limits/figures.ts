@@ -63,7 +63,7 @@ export function figureGroups(): readonly FigureGroup[] {
       // figure as images or installs at once. The numbers are the clients' measured at Q-LIM-293.
       id: 'transfers',
       heading: $localize`:@@limits.group.transfers:Transfers`,
-      help: $localize`:@@limits.group.transfers-help:Each layer of an image and each package of an install is one transfer: a pull runs 3 to 6 at once, an npm, pnpm or Yarn install 8 to 64, a NuGet restore one per package. A further transfer waits up to 10 seconds, then is refused, or at once while a server holds many waiting transfers.`,
+      help: $localize`:@@limits.group.transfers-help:Each layer of an image and each package of an install is one transfer: a pull runs 3 to 6 at once, an npm, pnpm or Yarn install 8 to 64, a NuGet restore one per package. A further transfer waits up to 10\u00a0seconds, then is refused, or at once while a server holds many waiting transfers.`,
       figures: ['parallelTransfers', 'bytesPerDay'],
     },
     {
@@ -238,37 +238,36 @@ export function compactFigures(figures: Figures | FigureOverrides, locale: strin
   const rps = v('requestsPerSecond');
   if (rps !== null) parts.push(`${c(rps)}/s`);
   const burst = v('requestsBurst');
-  if (burst !== null) parts.push($localize`:@@limits.compact.burst:${c(burst)}:n: burst`);
+  if (burst !== null) parts.push($localize`:@@limits.compact.burst:${c(burst)}:n:\u00a0burst`);
   const rph = v('requestsPerHour');
   if (rph !== null) parts.push(`${c(rph)}/h`);
   const cache: string[] = [];
   const cs = v('cachedBytesPerSecond');
-  if (cs !== null) cache.push(`${mb(cs)} MB/s`);
+  if (cs !== null) cache.push(`${mb(cs)}\u00a0MB/s`);
   const ch = v('cachedBytesPerHour');
-  if (ch !== null) cache.push(`${gb(ch)} GB/h`);
+  if (ch !== null) cache.push(`${gb(ch)}\u00a0GB/h`);
   if (cache.length) parts.push($localize`:@@limits.compact.cache:cache ${cache.join(', ')}:values:`);
   const up: string[] = [];
   const us = v('uncachedBytesPerSecond');
-  if (us !== null) up.push(`${mb(us)} MB/s`);
+  if (us !== null) up.push(`${mb(us)}\u00a0MB/s`);
   const uh = v('uncachedBytesPerHour');
-  if (uh !== null) up.push(`${gb(uh)} GB/h`);
+  if (uh !== null) up.push(`${gb(uh)}\u00a0GB/h`);
   const ur = v('upstreamRequestsPerHour');
-  if (ur !== null) up.push($localize`:@@limits.compact.upstream-requests:${c(ur)}:n: req/h`);
+  if (ur !== null) up.push($localize`:@@limits.compact.upstream-requests:${c(ur)}:n:\u00a0req/h`);
   if (up.length) parts.push($localize`:@@limits.compact.upstream:upstream ${up.join(', ')}:values:`);
   const par = v('parallelTransfers');
   // The figure's words stay on one line ("64 parallel transfers" never breaks before its last word).
   if (par !== null) {
     const words =
-      par === 1 ? $localize`:@@limits.compact.parallel-one:1 parallel transfer` : $localize`:@@limits.compact.parallel:${c(par)}:n: parallel transfers`;
-    parts.push(words.replace(/ /g, ' '));
+      par === 1 ? $localize`:@@limits.compact.parallel-one:1\u00a0parallel transfer` : $localize`:@@limits.compact.parallel:${c(par)}:n:\u00a0parallel transfers`;
+    parts.push(words.replace(/ /g, '\u00a0'));
   }
   const day = v('bytesPerDay');
   // The day is a word of the language ("GB/Tag"); the hour and the second keep their units' signs, which German writes alike.
-  if (day !== null) parts.push($localize`:@@limits.compact.day:${gb(day)}:n: GB/day`);
+  if (day !== null) parts.push($localize`:@@limits.compact.day:${gb(day)}:n:\u00a0GB/day`);
   const ref = v('refusedPerHour');
-  if (ref !== null) parts.push($localize`:@@limits.compact.refused:${c(ref)}:n: refused/h`);
-  // A number keeps its unit on its line ("100 GB/day" never breaks between the two).
-  return parts.length ? parts.join(' · ').replace(/(\d) (?=\p{L})/gu, '$1 ') : $localize`:@@limits.unlimited:Unlimited`;
+  if (ref !== null) parts.push($localize`:@@limits.compact.refused:${c(ref)}:n:\u00a0refused/h`);
+  return parts.length ? parts.join(' · ') : $localize`:@@limits.unlimited:Unlimited`;
 }
 
 /** One override as the rule table names it after the profile: "+ uncached 20 GB/h", "+ requests unlimited". */
@@ -277,7 +276,7 @@ export function overrideText(figure: Figure, value: number | null, locale: strin
   if (value === null) return $localize`:@@limits.override.unlimited:+ ${what}:figure: unlimited`;
   const unit = unitOf(figure);
   const amount =
-    unit === 'count' ? formatCount(value, locale) : unit === 'mb' ? `${n(value / MB, locale, '1.0-3')} MB` : `${n(value / GB, locale, '1.0-3')} GB`;
+    unit === 'count' ? formatCount(value, locale) : unit === 'mb' ? `${n(value / MB, locale, '1.0-3')}\u00a0MB` : `${n(value / GB, locale, '1.0-3')}\u00a0GB`;
   return `+ ${what} ${amount}${windowSuffix(figure)}`;
 }
 
@@ -325,6 +324,6 @@ function shortName(figure: Figure): string {
 export function overridesSummary(overrides: FigureOverrides, locale: string): string[] {
   const set = FIGURES.filter((f) => f in overrides);
   const shown = set.slice(0, 2).map((f) => overrideText(f, overrides[f] ?? null, locale));
-  if (set.length > 2) shown.push($localize`:@@limits.override.more:+ ${set.length - 2}:count: more`);
+  if (set.length > 2) shown.push($localize`:@@limits.override.more:+ ${set.length - 2}:count:\u00a0more`);
   return shown;
 }

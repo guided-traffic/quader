@@ -50,7 +50,7 @@ import { Busy } from '../../shared/ui/busy';
           [required]="true"
           [error]="keyError()"
           i18n-hint="@@project-dialog.key-hint"
-          hint="Lower-case letters, digits and -, two to 32 characters, starting with a letter and ending with a letter or digit. Cannot be changed later."
+          hint="Lower-case letters, digits and -, two to 32&nbsp;characters, starting with a letter and ending with a letter or digit. Cannot be changed later."
         />
         <quader-text-field
           width="name"
@@ -160,7 +160,7 @@ export class ProjectDialog {
     const server = fieldErrorAt(this.error(), '/displayName');
     if (server) return server;
     return this.attempted() && !this.displayNameValid()
-      ? $localize`:@@project-dialog.display-name-invalid:The display name is required, 1 to 128 characters.`
+      ? $localize`:@@project-dialog.display-name-invalid:The display name is required, 1 to 128\u00a0characters.`
       : null;
   }
 

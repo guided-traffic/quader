@@ -43,8 +43,8 @@ describe("A Bastion's projects on its card and its page (R-UI-240, R-BAS-134)", 
     expect(text(toggle(root, 'standby'))).toBe('chevron_rightProjectsNo project may distribute through it yet.');
     expect([distributedNote(0), distributedNote(1), distributedNote(5)]).toEqual([
       'No repository distributed yet',
-      '1 repository distributed',
-      '5 repositories distributed',
+      '1\u00a0repository distributed',
+      '5\u00a0repositories distributed',
     ]);
     // The section stands between Limits' rows and Details.
     const order = [...card(root, 'partners').querySelectorAll('quader-bastion-limits .sections > quader-bastion-projects, quader-bastion-limits .sections > quader-disclosure.details')];

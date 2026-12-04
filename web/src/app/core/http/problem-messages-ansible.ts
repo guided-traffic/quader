@@ -19,7 +19,7 @@ export function describeAnsibleProblem(code: string | null): string | null {
     case 'signature_invalid':
       return $localize`:@@problem.signature_invalid:The file is not a signature of this version: Quader takes one ASCII-armored OpenPGP signature of the collection's MANIFEST.json.`;
     case 'signature_limit_reached':
-      return $localize`:@@problem.signature_limit_reached:This version holds 16 signatures, the most it takes. Remove one before adding another.`;
+      return $localize`:@@problem.signature_limit_reached:This version holds 16\u00a0signatures, the most it takes. Remove one before adding another.`;
     default:
       return null;
   }

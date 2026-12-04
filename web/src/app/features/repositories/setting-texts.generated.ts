@@ -70,7 +70,7 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
     },
     '/deb/origin': {
       title: $localize`:@@format-setting.deb.origin.title:Origin`,
-      description: $localize`:@@format-setting.deb.origin.description:The origin apt reports for this repository, which pinning rules can match. Up to 64 characters, no colon.`,
+      description: $localize`:@@format-setting.deb.origin.description:The origin apt reports for this repository, which pinning rules can match. Up to 64\u00a0characters, no colon.`,
     },
     '/deb/suites': {
       title: $localize`:@@format-setting.deb.suites.title:Suites`,
@@ -78,7 +78,7 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
     },
     '/deb/upstreamKeys': {
       title: $localize`:@@format-setting.deb.upstreamKeys.title:Upstream keys`,
-      description: $localize`:@@format-setting.deb.upstreamKeys.description:The upstream's public signing keys, pasted as one armored OpenPGP block of up to 32 keys. With them Quader checks every release before storing it; a mirror and a member of a virtual repository need them.`,
+      description: $localize`:@@format-setting.deb.upstreamKeys.description:The upstream's public signing keys, pasted as one armored OpenPGP block of up to 32\u00a0keys. With them Quader checks every release before storing it; a mirror and a member of a virtual repository need them.`,
     },
     '/npm/audit': {
       title: $localize`:@@format-setting.npm.audit.title:Security audit`,
@@ -86,7 +86,7 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
     },
     '/npm/audit/maxBodySize': {
       title: $localize`:@@format-setting.npm.audit.maxBodySize.title:Largest audit request`,
-      description: $localize`:@@format-setting.npm.audit.maxBodySize.description:The largest audit request Quader accepts, 1 KiB to 10 MiB, written like 1MiB. Raise it if the audits of very large projects are refused.`,
+      description: $localize`:@@format-setting.npm.audit.maxBodySize.description:The largest audit request Quader accepts, 1\u00a0KiB to 10\u00a0MiB, written like 1MiB. Raise it if the audits of very large projects are refused.`,
     },
     '/npm/audit/mode': {
       title: $localize`:@@format-setting.npm.audit.mode.title:Mode`,
@@ -103,7 +103,7 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
     },
     '/npm/audit/timeout': {
       title: $localize`:@@format-setting.npm.audit.timeout.title:Timeout`,
-      description: $localize`:@@format-setting.npm.audit.timeout.description:Only when forwarding: how long to wait for the answer, 1 to 300 seconds, written like 30s.`,
+      description: $localize`:@@format-setting.npm.audit.timeout.description:Only when forwarding: how long to wait for the answer, 1 to 300\u00a0seconds, written like 30s.`,
     },
     '/npm/distTagStrategy': {
       title: $localize`:@@format-setting.npm.distTagStrategy.title:Dist-tag strategy`,

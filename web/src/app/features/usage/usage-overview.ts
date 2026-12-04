@@ -210,7 +210,7 @@ export class UsageOverview {
       return $localize`:@@usage.empty.filtered:No caller matches.`;
     }
     if (this.scope() === 'project' && !this.repository() && q.period === 'day') {
-      return $localize`:@@usage.empty.project:Nobody downloaded from this project in the last 24 hours.`;
+      return $localize`:@@usage.empty.project:Nobody downloaded from this project in the last 24\u00a0hours.`;
     }
     return $localize`:@@usage.empty:No downloads ${periodPhrase(q.period ?? 'day')}:period:.`;
   });
@@ -411,7 +411,7 @@ export class UsageOverview {
   }
 
   protected exactBytes(n: number): string {
-    return n === 1 ? $localize`:@@usage.exact-bytes-one:1 byte` : $localize`:@@usage.exact-bytes:${formatCount(n, this.locale)}:bytes: bytes`;
+    return n === 1 ? $localize`:@@usage.exact-bytes-one:1\u00a0byte` : $localize`:@@usage.exact-bytes:${formatCount(n, this.locale)}:bytes:\u00a0bytes`;
   }
 
   /** The meter's tooltip: "From the cache per hour at the instance: 82 %". */
@@ -419,7 +419,7 @@ export class UsageOverview {
     const u = r.utilisation;
     if (!u) return '';
     const percent = Math.round(u.ratio * 100);
-    return $localize`:@@usage.meter-tooltip:${figureName(u.figure)}:figure: ${placeText(u.place)}:place:: ${percent}:percent: % of the limit`;
+    return $localize`:@@usage.meter-tooltip:${figureName(u.figure)}:figure: ${placeText(u.place)}:place:: ${percent}:percent:\u00a0% of the limit`;
   }
 
   protected meterLabel(r: UsageRow): string {

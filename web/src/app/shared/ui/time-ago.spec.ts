@@ -11,13 +11,13 @@ describe('Time ago', () => {
   it.each([
     [0, 'now'],
     [59_000, 'now'],
-    [60_000, '1 minute ago'],
-    [59 * 60_000, '59 minutes ago'],
-    [60 * 60_000, '1 hour ago'],
-    [23 * 3_600_000 + 59 * 60_000, '23 hours ago'],
+    [60_000, '1\u00a0minute ago'],
+    [59 * 60_000, '59\u00a0minutes ago'],
+    [60 * 60_000, '1\u00a0hour ago'],
+    [23 * 3_600_000 + 59 * 60_000, '23\u00a0hours ago'],
     [24 * 3_600_000, 'yesterday'],
     [45 * 86_400_000, 'last month'],
-    [-29 * 86_400_000, 'in 4 weeks'],
+    [-29 * 86_400_000, 'in 4\u00a0weeks'],
   ] as const)('R-UI-093 R-UI-103 a time %d ms ago reads "%s", the one wording of a relative time', (ms, words) => {
     expect(timeAgo(before(ms), NOW)).toBe(words);
   });
@@ -25,9 +25,9 @@ describe('Time ago', () => {
   it('R-UI-103 the widest wordings of a relative time in a language are the ones a column of times holds', () => {
     // The largest count of each unit relativeTime writes, before and after now, and the words of one and two (Q-UI-1069).
     const en = relativeTimeWords('en-US');
-    expect(en).toEqual(expect.arrayContaining(['now', '59 minutes ago', 'in 59 minutes', '23 hours ago', '6 days ago', 'in 4 weeks', '12 months ago', 'yesterday']));
+    expect(en).toEqual(expect.arrayContaining(['now', '59\u00a0minutes ago', 'in 59\u00a0minutes', '23\u00a0hours ago', '6\u00a0days ago', 'in 4\u00a0weeks', '12\u00a0months ago', 'yesterday']));
     expect(new Set(en).size).toBe(en.length);
-    expect(relativeTimeWords('de')).toEqual(expect.arrayContaining(['jetzt', 'vor 59 Minuten', 'in 59 Minuten', 'vor 23 Stunden', 'vor 12 Monaten', 'vorgestern', 'übermorgen']));
+    expect(relativeTimeWords('de')).toEqual(expect.arrayContaining(['jetzt', 'vor 59\u00a0Minuten', 'in 59\u00a0Minuten', 'vor 23\u00a0Stunden', 'vor 12\u00a0Monaten', 'vorgestern', 'übermorgen']));
   });
 
   it('R-UI-093 R-UI-250 shows the relative time and the absolute time after a dot, never brackets inside brackets, with the machine-readable time', async () => {

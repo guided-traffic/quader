@@ -126,7 +126,7 @@
               <span [attr.title]="neverTitle" i18n="@@pkg.fact.never">never</span>
             }</span
           >
-          <span i18n="@@pkg.fact.download-count">{d.downloadCount, plural, =1 {1 download} other {{{ d.downloadCount | number }} downloads}}</span>
+          <span i18n="@@pkg.fact.download-count">{d.downloadCount, plural, =1 {1&nbsp;download} other {{{ d.downloadCount | number }}&nbsp;downloads}}</span>
         }
         <!-- The licence is a fact of every format; its address, where the version declares one, is the licence's link (R-UI-221). -->
         @if (licenseHref(); as href) {
@@ -394,7 +394,7 @@
               @if (chartValues(); as v) {
                 <quader-code-window class="chart-values" [content]="v.text" language="yaml" fileName="values.yaml" [downloadable]="false" [copyLabel]="copyValues" />
                 @if (v.cut) {
-                  <p class="hint" i18n="@@pkg.chart.values-cut">The values are longer than 64 KiB; the rest is not shown.</p>
+                  <p class="hint" i18n="@@pkg.chart.values-cut">The values are longer than 64&nbsp;KiB; the rest is not shown.</p>
                 }
               }
             }
@@ -525,7 +525,7 @@
                   <dt i18n="@@clamav.signature">Detached signature</dt>
                   <dd>
                     @if (c.detachedSignature.present) {
-                      <span i18n="@@clamav.signature.present">{c.detachedSignature.signatures ?? 0, plural, =1 {Present, 1 signature. Quader passes it on; ClamAV checks it.} other {Present, {{ c.detachedSignature.signatures ?? 0 }} signatures. Quader passes it on; ClamAV checks it.}}</span>
+                      <span i18n="@@clamav.signature.present">{c.detachedSignature.signatures ?? 0, plural, =1 {Present, 1&nbsp;signature. Quader passes it on; ClamAV checks it.} other {Present, {{ c.detachedSignature.signatures ?? 0 }}&nbsp;signatures. Quader passes it on; ClamAV checks it.}}</span>
                     } @else {
                       <span i18n="@@clamav.signature.none">None</span>
                     }

@@ -63,10 +63,10 @@ describe('Profile avatar (R-UI-051)', () => {
 
   it.each([
     [{ status: 415, code: 'unsupported_media_type', field: '' }, 'Only PNG, JPEG and WebP images are accepted.'],
-    [{ status: 413, code: 'payload_too_large', field: '' }, 'The image is larger than 1 MiB.'],
+    [{ status: 413, code: 'payload_too_large', field: '' }, 'The image is larger than 1\u00a0MiB.'],
     [{ status: 400, code: 'malformed_request', field: '' }, 'The file is empty.'],
     [{ status: 422, code: 'validation_failed', field: 'animated_image' }, 'Animated images are not accepted.'],
-    [{ status: 422, code: 'validation_failed', field: 'invalid_dimensions' }, 'at least 32 by 32 pixels'],
+    [{ status: 422, code: 'validation_failed', field: 'invalid_dimensions' }, 'at least 32 by 32\u00a0pixels'],
     [{ status: 422, code: 'validation_failed', field: 'undecodable_image' }, 'could not be read as an image'],
     [{ status: 422, code: 'validation_failed', field: 'too_complex' }, 'takes too long to process'],
     [{ status: 503, code: 'server_busy', field: '' }, 'The server is busy processing other images.'],
@@ -92,7 +92,7 @@ describe('Profile avatar (R-UI-051)', () => {
 
   it.each([
     ['a type that is not an image the server takes', () => png(2048, 'image/gif'), undefined, 'Only PNG, JPEG and WebP'],
-    ['a file over 1 MiB', () => png(AVATAR_MAX_BYTES + 1), undefined, 'larger than 1 MiB'],
+    ['a file over 1 MiB', () => png(AVATAR_MAX_BYTES + 1), undefined, 'larger than 1\u00a0MiB'],
     ['an empty file', () => png(0), undefined, 'The file is empty.'],
     ['an image under 32 pixels', () => png(), async () => ({ width: 31, height: 400 }), 'at least 32 by 32'],
     ['an image over 4,194,304 pixels', () => png(), async () => ({ width: 2049, height: 2049 }), 'at most 4,194,304'],

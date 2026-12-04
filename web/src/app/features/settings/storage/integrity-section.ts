@@ -72,7 +72,7 @@ export class IntegritySection {
       label: $localize`:@@storage.col.checks:Checks`,
       width: '15rem',
       prefer: true,
-      help: $localize`:@@storage.col.checks.help:Every upload's digests are kept. A whole download is checked against them (storage.download.verify). On an encrypted connection Quader's format authenticates every 64 KiB of every read.`,
+      help: $localize`:@@storage.col.checks.help:Every upload's digests are kept. A whole download is checked against them (storage.download.verify). On an encrypted connection Quader's format authenticates every 64\u00a0KiB of every read.`,
     },
     {
       id: 'scrub',

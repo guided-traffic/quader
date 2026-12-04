@@ -168,8 +168,8 @@ export class VirtualMembers {
     if (names.length === 0) return '';
     const list = names.join(', ');
     return names.length === 1
-      ? $localize`:@@wellknown.skipped.one:1 member takes no part: ${list}:names:.`
-      : $localize`:@@wellknown.skipped.many:${names.length}:count: members take no part: ${list}:names:.`;
+      ? $localize`:@@wellknown.skipped.one:1\u00a0member takes no part: ${list}:names:.`
+      : $localize`:@@wellknown.skipped.many:${names.length}:count:\u00a0members take no part: ${list}:names:.`;
   });
 
   /** The repositories that may be members: same project and format, local or remote, not this one, not being deleted. */

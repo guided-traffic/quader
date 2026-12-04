@@ -16,7 +16,7 @@ export function formatSize(bytes: number, locale: string = buildLocale()): strin
     value /= 1024;
     unit++;
   }
-  if (unit === 0) return `${value} B`;
+  if (unit === 0) return `${value}\u00a0B`;
   const number = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }).format(value);
-  return `${number} ${UNITS[unit]}`;
+  return `${number}\u00a0${UNITS[unit]}`;
 }

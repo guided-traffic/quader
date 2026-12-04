@@ -471,7 +471,7 @@ export class RepositorySignaturesSection {
   });
   protected readonly fetchName = $localize`:@@repo.signatures.fetch:Fetch the upstream's signatures`;
   /** What the fetch does and when to switch it off, behind its help sign (R-UI-267). */
-  protected readonly fetchHelp = $localize`:@@repo.signatures.help:Quader asks the upstream in the background for the signatures of what this repository stores, at most 600 requests an hour. Switch it off for an upstream with tight rate limits, such as Docker Hub without an account.`;
+  protected readonly fetchHelp = $localize`:@@repo.signatures.help:Quader asks the upstream in the background for the signatures of what this repository stores, at most 600\u00a0requests an hour. Switch it off for an upstream with tight rate limits, such as Docker Hub without an account.`;
   /** The gate refuses images whose signatures are not fetched: the one line that stays under the fetch's box. */
   protected readonly fetchOffWarns = computed(() => this.onlyVerified() && !this.fetch() && this.format() === 'oci');
 }

@@ -48,13 +48,13 @@ describe('The Downloads button of the top bar', () => {
     const busy = await open({ running: 3 });
     const c = theButton(busy.root)!;
     expect(c.querySelector('.downloads-count')?.textContent?.trim()).toBe('3');
-    expect(c.getAttribute('aria-label')).toBe('Downloads, 3 running');
+    expect(c.getAttribute('aria-label')).toBe('Downloads, 3\u00a0running');
   });
 
   it('R-UI-210 above 99 the badge reads 99+ and the name keeps the number', async () => {
     const { root } = await open({ running: 140 });
     expect(theButton(root)!.querySelector('.downloads-count')?.textContent?.trim()).toBe('99+');
-    expect(theButton(root)!.getAttribute('aria-label')).toBe('Downloads, 140 running');
+    expect(theButton(root)!.getAttribute('aria-label')).toBe('Downloads, 140\u00a0running');
   });
 
   it('R-UI-210 the count is read every 10 s while the window is seen, not while it is hidden, and at once when it is seen again', async () => {
