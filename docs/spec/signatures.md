@@ -74,7 +74,7 @@ guarantee ([H-1171](../security/artifact-signatures.md#h-1171--a-verified-signat
 | Debian's releases, their verification and the indexes | [formats/debian.md](formats/debian.md) R-DEB-016, R-DEB-019, R-DEB-020, R-DEB-023 |
 | Ansible Galaxy's version document | [formats/ansible.md](formats/ansible.md) R-ANS-013 |
 | Generic files | [formats/generic.md](formats/generic.md) |
-| CI tokens and their issuance records | [gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-013, R-CI-020 |
+| CI tokens and their issuance records | [ci-federation.md](ci-federation.md) R-CI-013, R-CI-020 |
 | System roles and capabilities, the restricted visibility levels the switch is modelled on | [authorization.md](authorization.md) R-AUTHZ-010, R-AUTHZ-037 |
 | Usage and limits of system work | [usage-and-limits.md](usage-and-limits.md) R-LIM-001, R-LIM-015 |
 | The admin area, the security dashboard | [api-and-ui.md](api-and-ui.md) R-UI-002, R-UI-158 |
@@ -517,7 +517,7 @@ The owner's decision ([Q-SIG-12](#q-sig-12--quader-signs-in-a-publishers-name)):
 uploaded, for an upload from CI the verified claims of the pipeline, and shows it as origin.
 
 - **What is kept today, verified on 2026-11-21:** `items.created_by` and `package_versions.created_by` name the principal; a CI token's
-  principal is its identity mapping (kind `ci_mapping`, [gitlab-ci-oidc.md](gitlab-ci-oidc.md) "No user subject"), not the job. The job's
+  principal is its identity mapping (kind `ci_mapping`, [ci-federation.md](ci-federation.md) "No user subject"), not the job. The job's
   verified claims stay only in `ci_token_issuances`, keyed by the token and deleted `ci.issuances.retention` (one year by default) after
   the token expired, and in the audit events, which carry the token's ID and have their own retention. Nothing at a version names the
   pipeline ([Q-SIG-40](#q-sig-40--the-origin-of-an-upload-is-a-snapshot-at-the-item)).
@@ -535,7 +535,7 @@ uploaded, for an upload from CI the verified claims of the pipeline, and shows i
   );
   ```
 
-  `ci` holds the issuer's name and the allowlisted claims of the issuance record ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-020):
+  `ci` holds the issuer's name and the allowlisted claims of the issuance record ([ci-federation.md](ci-federation.md) R-CI-020):
   `project_path`, `project_id`, `namespace_path`, `pipeline_id`, `job_id`, `ref`, `ref_type`, `ref_protected`, `pipeline_source`,
   `environment`, `sha`, `user_login`; never `user_email`. A remote's fill writes no row: its origin is the remote's upstream and the
   fill's time, which the screens read from the item (R-SIG-035).

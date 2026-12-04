@@ -1,21 +1,24 @@
-# GitLab CI OIDC federation
+# CI OIDC federation
 
-Status: implemented in beta phase 5 (2026-11-03) for R-CI-001 to R-CI-021 and R-CI-028 to R-CI-030 — see the contract
-page [ci-oidc.md](../developer/ci-oidc.md); R-CI-022 to R-CI-027 stay P1 and P2 as marked.
+Status: built in beta phase 5 (2026-11-03) for GitLab: R-CI-001 to R-CI-021 and R-CI-028 to R-CI-030, see the contract page
+[ci-federation.md](../developer/ci-federation.md). Specified and not built: GitHub, Bitbucket and every other CI system
+(R-CI-025, R-CI-026, R-CI-031 to R-CI-034), the issuers available to projects (R-CI-035), the CI view (R-CI-036), the provider
+connections and the pipeline picker (R-CI-037, R-CI-038) and the read of every job of an issuer (R-CI-039), each marked with the
+package that builds it; R-CI-023, R-CI-024 and R-CI-027 beyond GitLab stay P1. R-CI-022 is withdrawn by the owner
+([Q-CI-71](#q-ci-71--a-pipeline-signs-in-with-its-jobs-oidc-id-token-only)).
 
-This page specifies how a CI job gets Quader permissions without a stored secret. A GitLab job
-asks GitLab for an OIDC ID token addressed to Quader. It exchanges that token at
-`POST /api/v1/auth/oidc/token` for a short-lived `qdr_cit_` token (INV-8, INV-10). With that
-token it installs dependencies and publishes the packages it builds. The page covers the trusted
-issuer configuration, ID-token validation, identity mappings (the ordered rules that turn
-verified claims into grants), grant templating and package-ownership binding, token lifetime,
-replay protection, audit, the optional `CI_JOB_TOKEN` fallback (P2), and GitHub Actions and generic
-OIDC issuers as later uses of the same mechanism. Every `web` replica serves the exchange and every
+This page specifies how a CI job gets Quader permissions without a stored secret. The job asks its CI system for an OIDC ID
+token addressed to Quader and exchanges it at `POST /api/v1/auth/oidc/token` for a short-lived `qdr_cit_` token (INV-8,
+INV-10). With that token it installs dependencies and publishes the packages it builds. The page covers the trusted issuers
+and the CI systems they stand for (GitLab, GitHub and Bitbucket as named kinds, every other system through a generic issuer
+with a recipe), ID-token validation, identity mappings (the ordered rules that turn verified claims into grants), grant
+templating and package-ownership binding, token lifetime, replay protection, audit, which issuers projects may use, the
+instance-wide CI view, and picking a pipeline at its provider. Every `web` replica serves the exchange and every
 `worker` replica runs its background tasks (INV-2); R-CI-029 states where each piece of CI state
 lives, so that any replica can answer any request (INV-18) and a Valkey outage or a restore changes
 no security property (INV-3, INV-19). The page specifies only the CI side of these
-features. Other spec pages own the token store and token presentation
-([identity-and-authentication.md](identity-and-authentication.md)), the permission model,
+features. Other spec pages own the token store and token presentation, and the accounts a user connects at a CI provider
+([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-047), the permission model,
 permission policies and the package-ownership store ([authorization.md](authorization.md)), the
 audit pipeline ([operations-and-observability.md](operations-and-observability.md)), API
 conventions and the UI ([api-and-ui.md](api-and-ui.md)), and client-IP and proxy handling
@@ -27,32 +30,33 @@ the CI-related entries of [access-tokens.md](../features/access-tokens.md) and
 [api-admin-operations.md](../features/api-admin-operations.md) (ADMAPI-028 to ADMAPI-031), and
 the CI identity screen gap in [ui-inventory.md](../features/ui-inventory.md) (UI-049).
 
-## Two GitLab credentials, only one of them is OIDC
+## A job's two credentials, only one of them is accepted
 
-A GitLab job can hold two different credentials. They are often mixed up, and only the first is
-the subject of the OIDC path:
+A CI job can hold two different credentials. They are often mixed up, and Quader accepts only the first (the owner,
+2026-12-04, [Q-CI-71](#q-ci-71--a-pipeline-signs-in-with-its-jobs-oidc-id-token-only)):
 
-| | ID token (`id_tokens:` keyword) | `CI_JOB_TOKEN` |
+| | OIDC ID token | The CI system's native job token |
 |---|---|---|
-| What it is | An OIDC ID token: a JWT that GitLab signs with RS256 using the instance's dedicated signing key | A GitLab credential for calling GitLab itself (API, registries, Git) with the triggering user's access level, restricted to a fixed set of GitLab endpoints |
-| Audience | Set by the job (`aud`); Quader accepts only its own audience | None. Nothing ties it to a relying party. |
-| How a third party verifies it | Offline: signature against the issuer's published JWKS, plus `iss`, `aud`, `exp`, `nbf`, `iat` ([RFC 7519](https://www.rfc-editor.org/rfc/rfc7519)) | Only by calling GitLab (`GET /api/v4/job` with the token), while the job is running |
-| Format | JWT (compact JWS) | GitLab-internal. Since GitLab 19.0 job tokens use a JWT format by default (a group can switch back until 20.0), but GitLab documents neither claims nor verification keys for third parties. Observed on GitLab 19.0.1 on 2026-11-02: `glcbt-` followed by three dot-separated parts, 756 to 758 characters, in every recorded pipeline; the instance's key set does not list `ci_job_token_signing_key`, the key setting of job tokens. Quader treats it as an opaque string and recognizes it by the prefix (R-CI-004 step 2). |
-| Lifetime | Expires at the job's timeout, or after 5 minutes if no timeout is set | Valid while the job runs; revoked when the job finishes |
-| Quader use | The normal path, MVP (R-CI-001 to R-CI-021) | Optional fallback, P2, off by default (R-CI-022, Q-CI-5) |
+| Examples | GitLab `id_tokens:`, GitHub `ACTIONS_ID_TOKEN_REQUEST_*`, Bitbucket `BITBUCKET_STEP_OIDC_TOKEN`, CircleCI `CIRCLE_OIDC_TOKEN_V3`, Buildkite `oidc request-token`, Forgejo `enable-openid-connect` | GitLab `CI_JOB_TOKEN`, GitHub `GITHUB_TOKEN`, Azure DevOps `System.AccessToken` |
+| What it is | A JWT that the CI system signs with its published key; it names the job, the repository and the ref in its claims | A credential for calling the CI system itself (API, registries, Git) with the job's or the triggering user's rights |
+| Audience | Set by the job (`aud`) where the system lets it choose; Quader accepts only its own audiences (R-CI-004) | None. Nothing ties it to a relying party. |
+| How a third party verifies it | Offline: signature against the issuer's published JWKS, plus `iss`, `aud`, `exp`, `nbf`, `iat` ([RFC 7519](https://www.rfc-editor.org/rfc/rfc7519)) | Only by calling the CI system while the job runs, where it documents such a call at all (GitLab `GET /api/v4/job`; GitHub and Azure DevOps document none) |
+| Format | JWT (compact JWS) | System-internal. GitLab documents its JWT job-token format as the default for top-level groups created since GitLab 17.10 and as planned for all projects, with no milestone set ([CI/CD job token](https://docs.gitlab.com/ci/jobs/ci_job_token/), read 2026-12-04); it documents neither claims nor verification keys for third parties. Observed on GitLab 19.0.1 on 2026-11-02: `glcbt-` followed by three dot-separated parts, 756 to 758 characters, in every recorded pipeline; the instance's key set does not list `ci_job_token_signing_key`, the key setting of job tokens. Quader recognizes it by the prefix and refuses it (R-CI-004 step 2). |
+| Quader use | The only path (R-CI-001 to R-CI-021, R-CI-025, R-CI-026, R-CI-031 to R-CI-034) | **Not accepted** (R-CI-022 withdrawn): a leaked native token is a credential for the CI system, not for Quader, and Quader never holds one |
 
-Sources: [ID token authentication](https://docs.gitlab.com/ci/secrets/id_token_authentication/),
-[CI/CD job token](https://docs.gitlab.com/ci/jobs/ci_job_token/),
-[Jobs API, retrieve a job by job token](https://docs.gitlab.com/api/jobs/#retrieve-a-job-by-job-token)
-(all read on 2026-10-28).
+Sources: [ID token authentication](https://docs.gitlab.com/ci/secrets/id_token_authentication/) (read on 2026-10-28),
+[CI/CD job token](https://docs.gitlab.com/ci/jobs/ci_job_token/) (read on 2026-12-04),
+[GitHub OIDC reference](https://docs.github.com/en/actions/reference/security/oidc),
+[GITHUB_TOKEN](https://docs.github.com/en/actions/concepts/security/github_token),
+[Azure DevOps job access tokens](https://learn.microsoft.com/en-us/azure/devops/pipelines/process/access-tokens) (read on 2026-12-04).
 
 ## Flow
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant GL as GitLab instance
-    participant J as GitLab job (runner)
+    participant GL as CI system (the issuer)
+    participant J as CI job (runner)
     participant A as Quader (any web replica)
     participant VK as Valkey
     participant PG as PostgreSQL
@@ -83,12 +87,12 @@ make Quader accept one (R-CI-029, [architecture.md](architecture.md) R-ARCH-030)
 
 Terms used on this page:
 
-- **CI issuer**: a trusted external token issuer (one GitLab instance, GitHub Actions, or
+- **CI issuer**: a trusted external token issuer (one GitLab instance, GitHub Actions, one Bitbucket workspace, or
   another OIDC issuer) and its validation settings. This is not the same as the OIDC provider
   that humans log in through (INV-7).
 - **Identity mapping**: an ordered rule of one CI issuer. It has a claim condition and a grant
   specification.
-- **Subject token**: the token the job presents (RFC 8693 term): normally the GitLab ID token.
+- **Subject token**: the token the job presents (RFC 8693 term): the job's OIDC ID token.
 - **CI token**: the `qdr_cit_` token that Quader issues.
 - **Issuance record**: the stored link between a CI token and the verified job identity it was
   issued to.
@@ -131,7 +135,7 @@ cannot be mixed up):
 | `max_ttl_seconds` | Upper bound for CI tokens of this issuer, between `ci.token.min_ttl` and `ci.token.max_ttl` ([Q-CI-47](#q-ci-47--a-project-tier-changes-only-what-its-own-tier-gives-a-token)) | `null` (global bound only) # default (proposed) |
 | `ca_bundle_ref` | Reference to a PEM bundle for instances behind a private CA: `file:<absolute path>` or `env:QUADER_CIC_<NAME>`, a variable that holds the PEM text ([Q-CI-31](#q-ci-31--the-syntax-of-ca_bundle_ref-and-the-trust-an-issuers-fetches-use)). It adds to the installation's trust (system roots and `proxy.outbound.tls.ca_files`), never replaces it | `null` # default (proposed) |
 | `use_outbound_proxy` | Route discovery, key and GitLab API calls through the system outbound proxy ([repositories-and-proxy.md](repositories-and-proxy.md)) | `false` # default (proposed) |
-| `job_token_fallback` | R-CI-022 settings (P2) | `{"enabled": false}` # default (proposed) |
+| `job_token_fallback` | Refused when enabled; withdrawn with R-CI-022 ([Q-CI-71](#q-ci-71--a-pipeline-signs-in-with-its-jobs-oidc-id-token-only)), the field goes with package P1 | `{"enabled": false}` # default (proposed) |
 | `enabled` | Disabled issuers reject every exchange | `true` # default (proposed) |
 | `description` | Free text | `""` |
 
@@ -200,7 +204,7 @@ ci:
   documents (P1, below) are the declarative way for mappings.
 - A list element of the configuration holds scalars, pointers to scalars (a key left out is "not set" and takes its
   default) and lists of strings, so an entry carries every field of the table above except `job_token_fallback`, which
-  is P2 and refused until R-CI-022 is built (Q-CI-22).
+  is refused (Q-CI-22) and goes with R-CI-022's withdrawal (package P1).
 
 **Data model**
 
@@ -638,7 +642,7 @@ replaces step 7.
 - A token with `exp = now - 30` is accepted with a 60-second skew. A token with `exp = now - 61`
   is rejected.
 
-### R-CI-005 · Several GitLab instances and public issuers
+### R-CI-005 · Several instances and public issuers
 Priority: **MVP** · Covers: CIOIDC-001, CIOIDC-002, CIOIDC-033
 
 - Each GitLab instance is its own CI issuer with its own mappings. A token from one instance can
@@ -646,8 +650,7 @@ Priority: **MVP** · Covers: CIOIDC-001, CIOIDC-002, CIOIDC-033
   exact `iss` and verified with that issuer's keys only.
 - The exchange request MAY name the CI issuer (`ci_issuer` parameter, R-CI-007). When it does,
   the name MUST match the issuer selected by `iss`, otherwise [`issuer_mismatch`]. The parameter
-  exists for clarity in scripts and is required only for the job-token fallback (R-CI-022),
-  whose subject token carries no `iss`.
+  exists for clarity in scripts.
 - Claim values such as `project_id` and `namespace_id` are only unique within one GitLab
   instance. Everything that stores them stores the CI issuer with them: issuance records,
   ownership owner keys (R-CI-015) and delegations (R-CI-023).
@@ -753,8 +756,8 @@ job timeout, schedule, API, same-project and fork merge requests;
   `audience_invalid`.
 - A subject token in the shape of GitLab's `CI_JOB_TOKEN` (`glcbt-` followed by a JWT, as recorded
   from GitLab 19.0.1; the double's job token), sent with the ID-token type, gets 400
-  `wrong_subject_token_type` (R-CI-004 step 2). The legacy format, which a group can switch back to
-  until GitLab 20.0, is not recorded. Without the prefix, the same value gets
+  `wrong_subject_token_type` (R-CI-004 step 2). The older format, which GitLab still issues where the JWT format is
+  not the default (the table above), is not recorded. Without the prefix, the same value gets
   `subject_token_malformed`, `unknown_issuer`, `unknown_signing_key`, `signature_invalid` or
   `audience_invalid`. It never gets a 5xx and never gets a token.
 
@@ -783,8 +786,8 @@ parses it (`TestR_CI_007_TheBodyOfAnExchange`: a body of 1 GiB is refused after 
 | Parameter | Required | Accepted values |
 |---|---|---|
 | `grant_type` | yes | `urn:ietf:params:oauth:grant-type:token-exchange` |
-| `subject_token` | yes | The GitLab ID token (or, R-CI-022, the job token) |
-| `subject_token_type` | yes | `urn:ietf:params:oauth:token-type:id_token` or `urn:ietf:params:oauth:token-type:jwt` (equivalent); `urn:quader:token-type:gitlab-job-token` only with R-CI-022 enabled |
+| `subject_token` | yes | The job's OIDC ID token |
+| `subject_token_type` | yes | `urn:ietf:params:oauth:token-type:id_token` or `urn:ietf:params:oauth:token-type:jwt` (equivalent); any other type, a CI system's native job token included, answers `unsupported_subject_token_type` (R-CI-022 is withdrawn) |
 | `requested_token_type` | no | Absent or `urn:ietf:params:oauth:token-type:access_token` |
 | `scope` | no | Narrows the grants: space-delimited items `<action>` or `<action>:<repository selector>`, e.g. `read:web/npm-all deploy:web/npm-internal` (grammar below, Q-CI-2) |
 | `audience`, `resource` | no | When present, MUST equal Quader's configured base URL (a trailing slash aside); otherwise 400 `invalid_target` [`audience_not_this_server`] |
@@ -832,7 +835,7 @@ Processing order:
 4. Classify the subject token as cross-project or not (R-CI-012).
 5. Select mappings (R-CI-009).
 6. Render grants (R-CI-013, R-CI-014).
-7. Apply caps per matched mapping (cross-project opt-in, R-CI-012; fallback, R-CI-022).
+7. Apply caps per matched mapping (cross-project opt-in, R-CI-012).
 8. Intersect with `scope`.
 9. Compute the TTL (R-CI-016).
 10. Issue the token.
@@ -988,7 +991,7 @@ response header (R-API-019) and links the answer to the audit event:
 
 - Every reason code in the table has an integration test that triggers it and asserts status,
   `error` and `reason`, except the four no consistent installation of the MVP can produce: `job_token_rejected`,
-  `job_not_running` and `gitlab_unreachable` belong to the fallback of R-CI-022 (P2), and `configuration_changed`
+  `job_not_running` and `gitlab_unreachable` belonged to the withdrawn R-CI-022 and go with package P1, and `configuration_changed`
   is the second mismatch inside one transaction, which the lock protocol of this page rules out; a unit test with a
   store that disagrees with itself proves it ([Q-CI-43](#q-ci-43--the-reasons-the-integration-tier-cannot-reach)).
 - No response body or log line produced by these tests contains the subject token or any
@@ -1004,7 +1007,7 @@ An identity mapping belongs to one CI issuer and consists of:
   project; it carries no project prefix;
 - a `priority`, a positive integer that is unique within the issuer's tier;
 - `enabled`;
-- `subject_kinds`: `["id_token"]` by default; R-CI-022 (P2) adds `job_token`;
+- `subject_kinds`: `["id_token"]`, the only kind since R-CI-022 is withdrawn; the field goes with package P1;
 - a condition `match` (R-CI-010);
 - a grant specification `grants` (R-CI-013);
 - an optional `max_ttl_seconds`;
@@ -2173,7 +2176,7 @@ ownership conflict through the buffer (Q-CI-22):
 | `ci.mapping.created`, `ci.mapping.updated`, `ci.mapping.disabled`, `ci.mapping.enabled`, `ci.mapping.deleted` | Create; `PUT` (below); delete, including the cascades of an issuer or delegation deletion | before and after record |
 | `ci.keys.refreshed`, `ci.keys.refresh_failed` | R-CI-003 | `kid` list, error |
 | `ci.package_ownership.claimed`, `ci.package_ownership.conflict` | R-CI-015 | repository, package, owner, `token_id` |
-| `ci.job_token.lookup` | R-CI-022 | outcome, GitLab status, latency |
+| `ci.job_token.lookup` | R-CI-022, withdrawn; the event goes with package P1 | outcome, GitLab status, latency |
 
 A `PUT` of an issuer or mapping writes exactly one event, chosen by `enabled`: `.disabled` when it
 changes `true` to `false`, `.enabled` when it changes `false` to `true`, and `.updated` otherwise.
@@ -2292,8 +2295,8 @@ keeps); a record the API would refuse proves nothing, so the update rule suspend
 - `quader_ci_tokens_active{issuer}`: unexpired, unrevoked CI tokens, a gauge read from PostgreSQL
   under the same rule (evaluated once per `metrics.db_gauge_interval` per replica, aggregated with
   `max`, never summed across replicas)
-- `quader_ci_job_token_lookups_total{issuer,outcome}`
-- `quader_ci_job_token_lookup_duration_seconds{issuer}`
+- `quader_ci_job_token_lookups_total{issuer,outcome}` and `quader_ci_job_token_lookup_duration_seconds{issuer}`: declared, never
+  written, since R-CI-022 is withdrawn; they go with package P1
 
 **Configuration**
 
@@ -2351,8 +2354,7 @@ bounded:
   - `ci_exchange_subject`: per CI issuer and subject, checked after the subject token has passed
     R-CI-004 and before the exchange transaction (R-CI-007). The subject is the value of the
     first claim of the issuer's `pin_claims` that the token carries (`project_id` for GitLab,
-    `repository_id` for GitHub), or `sub` when it carries none; in the job-token fallback (P2) it
-    is the synthesized `project_id`. Forged tokens never reach this limiter. On a public issuer,
+    `repository_id` for GitHub), or `sub` when it carries none. Forged tokens never reach this limiter. On a public issuer,
     an outsider's own project spends only its own budget, never that of the projects Quader
     serves. The limiter also bounds the PostgreSQL writes that one runaway pipeline can cause.
   - Exceeding either answers 429 `slow_down` [`rate_limited`] with `Retry-After`. Both run before
@@ -2409,123 +2411,19 @@ when it is set and names the key and its replacement.
   than 100 audit rows.
 
 ### R-CI-022 · `CI_JOB_TOKEN` fallback
-Priority: **P2** · Covers: CIOIDC-038, CIOIDC-039, CIOIDC-040
+Priority: **Out of scope** · Covers: CIOIDC-038, CIOIDC-039, CIOIDC-040
 
-An optional mode for jobs that present `CI_JOB_TOKEN` instead of an ID token. It is off by
-default (INV-10). It is deferred to P2 and built only when a concrete population of pipelines
-cannot add an `id_tokens:` block (Q-CI-5). Until then, builds without the mode:
+Withdrawn by the owner on 2026-12-04 ("OPTION A", [Q-CI-71](#q-ci-71--a-pipeline-signs-in-with-its-jobs-oidc-id-token-only)): a
+pipeline signs in with its job's OIDC ID token only, and no CI system's native job token (`CI_JOB_TOKEN`, `GITHUB_TOKEN`,
+`System.AccessToken`) is accepted. Such a token is a credential for the CI system itself and has no audience, so any service a job
+hands it to could replay it, and Quader would hold a live credential of the CI system. Only GitLab documents a call that tells a third
+party which job a native token belongs to, and that call names no ref protection, so the mode could never have granted a write.
 
-- answer the job-token subject type with `unsupported_subject_token_type`;
-- refuse a CI issuer with `job_token_fallback.enabled: true` and a mapping whose `subject_kinds`
-  contains `job_token`, with 422 `job_token_fallback_not_available`;
-- refuse to start when `ci.job_token_fallback.enabled` is `true`, with a message that names the
-  key.
-
-Once built, the mode is enabled only when both the global
-`ci.job_token_fallback.enabled` and the CI issuer's `job_token_fallback.enabled` are `true`, and
-only for `gitlab` issuers.
-
-```mermaid
-sequenceDiagram
-    participant J as GitLab job
-    participant A as Quader
-    participant GL as GitLab API
-    J->>A: POST /api/v1/auth/oidc/token (subject_token_type = gitlab-job-token, ci_issuer = gitlab-internal)
-    A->>GL: GET /api/v4/job with header JOB-TOKEN
-    GL-->>A: 200 job JSON (status running) or 401
-    A->>A: synthesize claims, evaluate job_token mappings, cap to read
-    A-->>J: 200 qdr_cit_... (short TTL)
-```
-
-Behavior:
-
-- Request: `subject_token_type=urn:quader:token-type:gitlab-job-token` (a Quader-private
-  identifier; RFC 8693 §3 allows other URIs), `subject_token=$CI_JOB_TOKEN`, and `ci_issuer`
-  (required, since the token carries no issuer Quader can read).
-- Quader calls `GET <issuer>/api/v4/job` with header `JOB-TOKEN: <token>`. It never uses the
-  query-string form, which ends up in proxy logs. The URL comes only from the CI issuer record
-  (no SSRF). TLS, CA bundle and outbound proxy are as in R-CI-003. Timeout
-  `ci.job_token_fallback.request_timeout`; one retry only on connection errors. GitLab 401/403 →
-  [`job_token_rejected`]; other errors or a timeout → 503 [`gitlab_unreachable`].
-- The response must have `status = "running"`, otherwise [`job_not_running`]. GitLab documents
-  this endpoint only through an example response, with no field descriptions
-  ([Jobs API, retrieve a job by job token](https://docs.gitlab.com/api/jobs/#retrieve-a-job-by-job-token),
-  read 2026-10-28). Quader synthesizes claims only from fields of that example whose meaning is
-  unambiguous:
-
-  | Synthesized claim | Source field |
-  |---|---|
-  | `job_id` | `id` |
-  | `pipeline_id` | `pipeline.id` |
-  | `project_id` | `pipeline.project_id` |
-  | `ref` | `ref` |
-  | `ref_type` | `tag` (`true` → `tag`, else `branch`) |
-  | `sha` | `pipeline.sha` |
-  | `user_id`, `user_login` | `user.id`, `user.username` |
-  | `iss` | the CI issuer's issuer URL (not from GitLab) |
-
-  The example contains no project path (only inside `web_url`, which Quader does not parse), no
-  namespace, no ref protection and no `job_project_*` or `source_project_*` fields; its `project`
-  object holds only `ci_job_token_scope_enabled`. `project_path`, `namespace_*`,
-  `ref_protected`, `environment*`, `job_project_*`, `source_project_*` and `jti` are therefore
-  absent, and conditions on them behave as R-CI-010 defines for missing claims.
-- The example also carries `source` (`"push"`). Its meaning is not documented for this endpoint;
-  Quader assumes it holds the pipeline-source values of `CI_PIPELINE_SOURCE` (not verified against
-  a GitLab instance). Because that meaning is an assumption, Quader never synthesizes
-  `pipeline_source` from it, so no mapping can grant on it. It uses the field only to refuse: a
-  job whose `source` is absent,
-  `merge_request_event` or `external_pull_request_event` counts as cross-project, because the
-  fallback cannot tell a fork pipeline run in the parent project from a same-project one (H-29).
-  The cross-project rule of R-CI-012 then applies per matched mapping: only a `job_token`
-  mapping that sets `cross_project_source: read_only` contributes, and without one the exchange
-  fails [`cross_project_source_denied`].
-- Only mappings with `job_token` in `subject_kinds` are evaluated. ID-token mappings never match
-  fallback claims by accident. The pinning rule applies to `project_id`.
-- Fallback grants are always capped to `read`. Without `ref_protected`, Quader cannot tell a
-  protected release pipeline from any branch push, so no write is possible in this mode.
-- TTL: `min(ci.job_token_fallback.max_ttl, other bounds of R-CI-016 except the subject exp)`.
-- Replay key: `jti = "job:" + hex(SHA-256(token))`. The raw token is never stored. Concurrent
-  exchanges of the same token on one replica share one GitLab call (single-flight). Lookups are
-  not cached across exchanges, so every exchange confirms that the job is still running. Exchanges
-  of the same token that reach different replicas each make their own call; nothing about a job
-  token is shared through Valkey or kept for a later request (INV-18).
-
-Risks, per case, and their mitigations:
-
-| Risk | When it is real | Mitigation |
-|---|---|---|
-| Quader receives a GitLab credential that also works on GitLab's packages, releases, deployments, environments, repository-file and job-artifact APIs with the triggering user's access level | Every fallback exchange, while the job runs | Off by default. Token used in memory for one request and never stored or logged. `JOB-TOKEN` redacted in the HTTP client. A leak in Quader would expose GitLab data (H-28). |
-| A service that the job sends its job token to (another tool, a misconfigured upstream) can exchange it at Quader | Fallback enabled and some job sends its job token elsewhere. The token has no audience, so nothing stops this. | Grants capped to `read`. Short TTL. Mappings pinned by `project_id`. Single use available through the replay key. |
-| Dependency on GitLab's availability: GitLab down means no exchange | Every fallback exchange | 503 `gitlab_unreachable`. The ID-token path stays offline-verifiable and unaffected. |
-| Latency: one GitLab round trip per exchange | Every fallback exchange | 5-second timeout, single-flight, metrics `quader_ci_job_token_lookup_duration_seconds`. Exchanges happen once per job step, not per package request. |
-| GitLab-side scoping (job token allowlist, fine-grained permissions) does not apply to Quader | Always: the allowlist governs access to GitLab resources only | Quader's own mappings are the only gate. Documented in the CI issuer's UI help text. |
-
-**Configuration**
-
-```yaml
-ci:
-  job_token_fallback:
-    enabled: false        # default (proposed); the CI issuer must enable it too
-    max_ttl: 10m          # default (proposed)
-    request_timeout: 5s   # default (proposed)
-```
-
-**Acceptance criteria**
-
-- With the mode disabled (default), `subject_token_type=urn:quader:token-type:gitlab-job-token`
-  answers 400 `unsupported_subject_token_type` and Quader makes no call to GitLab.
-- In a build without the mode, `PUT` of a CI issuer with `"job_token_fallback": {"enabled": true}`
-  answers 422 `job_token_fallback_not_available`.
-- With the mode enabled and a mapping `{"claim": "project_id", "equals": "4242"}` with
-  `subject_kinds: ["job_token"]`, a running job of project 4242 gets a token whose `scope` holds
-  only `read:` items. `npm install` works and `npm publish` gets 403.
-- After the job has finished, an exchange with its job token answers `job_token_rejected` or
-  `job_not_running`.
-- A merge request pipeline job of project 4242 gets `cross_project_source_denied` under the
-  default settings, and a token with only `read:` items once the mapping sets
-  `cross_project_source: read_only`.
-- A packet capture of the GitLab call shows the token only in the `JOB-TOKEN` header, and no
-  Quader log line contains it.
+What stays: the exchange answers a native job-token subject type with `unsupported_subject_token_type` and a `glcbt-` value sent as an
+ID token with `wrong_subject_token_type` (R-CI-004 step 2). Until package P1 removes them, the code keeps the refusals of the withdrawn
+mode: the issuer field `job_token_fallback` and the configuration key `ci.job_token_fallback.enabled` refused when enabled, the mapping
+field `subject_kinds`, the unreachable reasons `job_token_rejected`, `job_not_running` and `gitlab_unreachable`, and their metrics.
+The gaps of the mode (the former H-28 and H-29) went with it; their numbers are not reused.
 
 ### R-CI-023 · Delegated mapping management
 Priority: **P1** · Covers: CIOIDC-006, CIOIDC-015, ADMAPI-030
@@ -2534,21 +2432,23 @@ Projects exist (R-AUTHZ-026) and their Owners manage the CI mappings of their pr
 What stays P1 is delegation to a user or group *outside* a project, tied to a CI issuer and to explicit bounds:
 
 - A system administrator creates a *delegation* on a CI issuer for a user or group. It lists:
-  - the GitLab `project_id`s and/or `namespace_id`s the delegate may write mappings for;
+  - the repository IDs and/or tenant IDs the delegate may write mappings for, in the normalised identity of the issuer's
+    profile (R-CI-031): a GitLab `project_id` or `namespace_id`, a GitHub `repository_id` or `repository_owner_id`, a
+    Bitbucket `repositoryUuid` or `workspaceUuid`;
   - the repositories the delegate may grant on, as selectors of an instance context (`web/npm-team-*`,
     [authorization.md](authorization.md) R-AUTHZ-004);
   - the maximum actions (a subset of `read`, `annotate`, `deploy`, `overwrite`, `delete`);
   - a maximum TTL.
 - The delegate manages mappings in the delegation's own tier through the same mapping API, with
   `?tier=delegation:<id>`. A delegated mapping:
-  - MUST pin, at the top level, one of the delegation's IDs;
+  - MUST pin, at the top level, one of the delegation's IDs on the profile's repository or tenant claim;
   - may contain inline grants only, within the delegation's repositories and actions;
   - MUST NOT reference policies or groups;
   - is subject to every save-time rule of R-CI-010 and R-CI-011.
 
   A violation answers 403 `outside_delegation`.
 - Evaluation: first match within each tier, union across tiers (R-CI-009). A delegate can
-  therefore only add grants within their bounds for their own GitLab projects. They can neither
+  therefore only add grants within their bounds for their own repositories. They can neither
   shadow nor reduce what system mappings give.
 - Visibility: delegates list only the mappings of their own delegations. The catalog's switch for
   hiding global mappings (CIOIDC-016, IAM-040) is therefore unnecessary.
@@ -2563,15 +2463,15 @@ CREATE TABLE ci_delegations (
   issuer_id              uuid NOT NULL REFERENCES ci_issuers(id) ON DELETE CASCADE,
   principal_kind         text NOT NULL CHECK (principal_kind IN ('user', 'group')),
   principal_id           uuid NOT NULL,
-  allowed_project_ids    text[] NOT NULL DEFAULT '{}',
-  allowed_namespace_ids  text[] NOT NULL DEFAULT '{}',
+  allowed_repository_ids text[] NOT NULL DEFAULT '{}',
+  allowed_tenant_ids     text[] NOT NULL DEFAULT '{}',
   allowed_repositories   text[] NOT NULL,
   allowed_actions        text[] NOT NULL,
   max_ttl                interval,
   version                bigint NOT NULL DEFAULT 1,      -- ETag, R-API-012
   created_by             text NOT NULL,
   created_at             timestamptz NOT NULL DEFAULT now(),
-  CHECK (cardinality(allowed_project_ids) + cardinality(allowed_namespace_ids) >= 1),
+  CHECK (cardinality(allowed_repository_ids) + cardinality(allowed_tenant_ids) >= 1),
   CHECK (NOT ('manage' = ANY (allowed_actions)))
 );
 ```
@@ -2618,7 +2518,9 @@ which narrows:
   ([token payload](https://docs.gitlab.com/ci/secrets/id_token_authentication/#token-payload)).
 - `triggering_user: {"login_provider": "<human OIDC provider name>", "if_unknown": "deny"}`:
   - Quader looks up the user whose login identity is (that provider's issuer, `sub` = the
-    token's `user_id`). GitLab's OIDC `sub` for a user is the user ID
+    token's actor-ID claim, which the issuer's profile names: GitLab `user_id`, GitHub `actor_id`; R-CI-031). Under a
+    profile without an actor-ID claim (Bitbucket and most generic recipes) no user is found, and `if_unknown` decides.
+    GitLab's OIDC `sub` for a user is the user ID
     ([OpenID Connect provider](https://docs.gitlab.com/integration/openid_connect_provider/)),
     so this works when the same GitLab instance is also the human login provider (INV-7). The
     named login provider's issuer MUST equal the CI issuer's `issuer`; otherwise the save answers
@@ -2628,7 +2530,7 @@ which narrows:
     own permissions at use time, so a job can do no more than the person who triggered it.
   - `if_unknown: deny` fails the exchange [`no_matching_mapping`] when no such user exists;
     `mapping_only` skips the intersection.
-  - The match uses the immutable `user_id`, never `user_login`.
+  - The match uses the immutable actor ID, never the login (`user_login`, `actor`).
   - Quader deliberately offers no "act as the user" mode, which would give every job the
     triggering person's full rights.
 
@@ -2643,14 +2545,26 @@ which narrows:
   `login_provider_issuer_mismatch`.
 
 ### R-CI-025 · GitHub Actions as a CI issuer
-Priority: **P1** · Covers: CIOIDC-003
+Priority: **MVP** · Covers: CIOIDC-003
 
-Same mechanism, kind `github`:
+Not built (package P1). One of the named kinds of the owner's launch set (2026-12-04,
+[Q-CI-72](#q-ci-72--gitlab-github-and-bitbucket-are-named-kinds-every-other-ci-system-is-a-generic-issuer-with-a-recipe)).
+Same mechanism, kind `github`, with the profile of R-CI-031:
 
-- Issuer `https://token.actions.githubusercontent.com` (the default for this kind). Discovery
-  publishes `jwks_uri` `https://token.actions.githubusercontent.com/.well-known/jwks` and RS256
-  (fetched 2026-10-28). An enterprise with its own issuer URL configures that URL instead.
-- Preset: `public_issuer: true`; `pin_claims`: `repository_id`, `repository_owner_id`;
+- Issuer, by the host the administrator picks ([GitHub OIDC reference](https://docs.github.com/en/actions/reference/security/oidc),
+  [GHEC OIDC reference](https://docs.github.com/en/enterprise-cloud@latest/actions/reference/security/oidc), read 2026-12-04):
+
+  | Host | Issuer URL |
+  |---|---|
+  | github.com (the default) | `https://token.actions.githubusercontent.com` |
+  | Enterprise Cloud with a unique issuer (`include_enterprise_slug: true`) | `https://token.actions.githubusercontent.com/<enterpriseSlug>` |
+  | Enterprise Cloud with data residency (GHE.com) | `https://token.actions.<subdomain>.ghe.com` |
+  | Enterprise Server | `https://<host>/_services/token` |
+
+  Discovery of github.com publishes `jwks_uri` `https://token.actions.githubusercontent.com/.well-known/jwks` and RS256
+  (fetched 2026-10-28).
+- Preset: `public_issuer: true` (an Enterprise Server where only trusted people create repositories may switch it off,
+  R-CI-005); `pin_claims`: `repository_id`, `repository_owner_id`, `enterprise_id`;
   `required_claims`: `iss`, `sub`, `aud`, `exp`, `iat`, `jti`, `repository`, `repository_id`,
   `repository_owner`, `repository_owner_id`, `ref`, `ref_type`, `event_name`, `run_id`;
   `single_use_subject_tokens: true` (R-CI-018). `repository_owner_id` plays the role of an
@@ -2661,9 +2575,15 @@ Same mechanism, kind `github`:
   exactly `npm:${new URL(registry).hostname}`, and posts it to the exchange route of
   [formats/npm.md](formats/npm.md) R-NPM-022. The default `allowed_audiences` of R-CI-001 contains
   that value for a registry URL on Quader's base URL, so no audience setting is needed for it.
-- The `unprotected_write` rule uses GitHub's `ref_protected` claim (listed in GitHub's
-  discovery `claims_supported`). For reusable workflows, `job_workflow_ref` can pin the called
-  workflow.
+- The profile names `ref_protected` the protection claim, so the `unprotected_write` rule reads it (R-CI-011).
+  **Correction (2026-12-04):** the claim is in the live discovery document's `claims_supported` but absent from GitHub's
+  documented claim table. A recorded token of package P1 must show it; an absent claim never equals `true`, so a token
+  without it matches no write mapping. GitHub's `ref` is the full ref (`refs/heads/main`). For reusable workflows,
+  `job_workflow_ref` can pin the called workflow.
+- Quader never reads `sub` (R-CI-006). Repositories created after 2026-07-15 carry the immutable default
+  `repo:OWNER@OWNER-ID/REPO@REPO-ID:ref:refs/heads/BRANCH` (not on Enterprise Server); older ones `repo:OWNER/REPO:ref:…`.
+- GitHub has no fork claim: a fork's pull request in a public repository gets no ID token, and `pull_request_target`
+  runs in the base repository's context. The profile's fork rule is R-CI-012's (package P1).
 - Workflow side ([GitHub OIDC](https://docs.github.com/en/actions/concepts/security/openid-connect)):
 
   ```yaml
@@ -2697,22 +2617,24 @@ Same mechanism, kind `github`:
   second exchange of the same ID token answers 400 `subject_token_replayed`.
 
 ### R-CI-026 · Generic OIDC issuers
-Priority: **P1** · Covers: CIOIDC-002, CIOIDC-004
+Priority: **MVP** · Covers: CIOIDC-002, CIOIDC-004
 
-Kind `generic` accepts any issuer that publishes OIDC discovery or a configured `jwks_uri` and
-signs with an allowed asymmetric algorithm. Examples are Azure DevOps service connections,
-Kubernetes service-account token issuers, and other CI systems.
+Not built (package P1). Every CI system that is not a named kind (Q-CI-72). Kind `generic` accepts any issuer that
+publishes OIDC discovery or a configured `jwks_uri` and signs with an allowed asymmetric algorithm. The recipes of
+R-CI-034 prefill it per CI system.
 
 - The administrator sets `required_claims` (at least `iss`, `aud`, `exp`, `sub`) and
   `pin_claims`. With `public_issuer: true`, `pin_claims` must not be empty.
-- Azure DevOps (facts as recorded in catalog CIOIDC-004, not re-verified here):
-  - issuer `https://vstoken.dev.azure.com/<organization-guid>`;
-  - `sub` `sc://<organization>/<project>/<service-connection>`;
-  - audience `api://AzureADTokenExchange`.
-
-  Because that audience is shared with every other relying party of the same issuer, Quader
-  cannot rely on it for exclusivity. Mappings should pin `sub` exactly. `generic` issuers
-  therefore default to `single_use_subject_tokens: true` (R-CI-018, Q-CI-4).
+- **Correction (2026-12-04): Azure DevOps.** The issuer `https://vstoken.dev.azure.com/<organization id>` that catalog
+  CIOIDC-004 records is deprecated since 2026-07-01 and reaches its end of life on 2027-07-01; its tokens carry the shared
+  audience `api://AzureADTokenExchange`, and new service connections use Entra, whose federated tokens can only be
+  exchanged for Entra access tokens ([retirement](https://devblogs.microsoft.com/devops/retirement-of-azure-devops-issuer-in-workload-identity-federation-service-connections/),
+  read 2026-12-04). The path Quader takes is an Entra access token for Quader's own app registration: the pipeline's
+  workload-identity service connection obtains it, the issuer is `https://login.microsoftonline.com/<tenant>/v2.0`, and a
+  mapping pins the service principal. The token names the service connection, not a repository or a branch (R-CI-032).
+  Recipe in R-CI-034.
+- An issuer whose audience is shared with other relying parties cannot give exclusivity through `aud`; mappings pin the
+  identity exactly, and `generic` issuers default to `single_use_subject_tokens: true` (R-CI-018, Q-CI-4).
 - Microsoft Entra applications that sign with application-specific keys are supported by setting
   `jwks_uri` explicitly. No separate application-ID setting exists.
 
@@ -2807,7 +2729,6 @@ state needs a row here before it ships.
 | Exchange rate-limit counters | Valkey, cluster scope | Fallback buckets | Per-replica shares of each budget | Counters restart: at most one extra window of budget | New keyspace; counters start empty | R-CI-021 |
 | Unknown-`kid` re-read and refetch throttles | Replica memory; a different answer on another replica lasts at most `cluster.epoch_poll_interval` (re-read) or `unknown_kid_refresh_interval` (fetch) | — | Unaffected | Unaffected | Starts empty with the replica | R-CI-003 |
 | Denial aggregation buffer | Replica memory; requests write it and never read it | — | Unaffected | Unaffected | Starts empty with the replica | R-CI-021 |
-| Job-token lookups (P2) | Nowhere; concurrent exchanges on one replica share one call | — | Unaffected | Unaffected | — | R-CI-022 |
 
 - Valkey holds no signing key, mapping, replay entry, CI token or token hash, and no exchange reads
   a positive result from it ([architecture.md](architecture.md) R-ARCH-030). This page's only
@@ -2887,6 +2808,240 @@ maintenance:
   exactly once by the next `ci-keys-refresh` run.
 - The node of the worker running `ci-replay-cleanup` over 100,000 expired rows is drained. The job
   is released, another worker finishes it, and no expired row remains when it ends.
+
+### R-CI-031 · Provider profiles and the normalised job identity
+Priority: **MVP** · Covers: CIOIDC-002, CIOIDC-003
+
+Not built (package P1). Every CI system names the same things with different claims. A **profile** per issuer kind and per
+generic recipe (R-CI-034) absorbs the difference in one table, so a further CI system adds a row, a recorded token and its test,
+never a code path.
+
+```mermaid
+flowchart LR
+    T[verified ID token] --> C[raw claims]
+    C -->|mapping conditions read the provider's claim names| M[R-CI-009 evaluation]
+    C -->|the issuer's profile| N[normalised identity]
+    N --> U[issuance record, package owner, signature origin, CI view, fork guard, R-CI-032, picker]
+```
+
+- **Conditions stay on raw claims.** A mapping condition names the claims the provider documents (`project_id`, `repository_id`,
+  `workspaceUuid`); the condition grammar of R-CI-010 and every stored mapping stay as they are. The profile adds a normalised
+  identity beside them, computed once per exchange from the verified claims, and every use of Quader's own reads that identity.
+- **Roles.** The profile maps claims to roles. A `—` is a role the system's token does not carry:
+
+  | Role | `gitlab` | `github` | `bitbucket` (R-CI-033) |
+  |---|---|---|---|
+  | tenant ID | `namespace_id` | `repository_owner_id` (`enterprise_id` on an enterprise issuer) | `workspaceUuid` |
+  | repository ID, path | `project_id`, `project_path` | `repository_id`, `repository` | `repositoryUuid`, — |
+  | ref, ref type | `ref` (bare name), `ref_type` | `ref` (`refs/heads/<branch>`), `ref_type` | `branchName`, — |
+  | protection | `ref_protected` | `ref_protected` (R-CI-025) | — |
+  | environment | `environment` | `environment` | — |
+  | run, job | `pipeline_id`, `job_id` | `run_id`, `check_run_id` | `pipelineRunUuid`, `stepUuid` |
+  | actor ID, login | `user_id`, `user_login` | `actor_id`, `actor` | — |
+  | event | `pipeline_source` | `event_name` | — |
+  | workflow | `ci_config_ref_uri` | `workflow_ref` | `pipelineUuid` |
+
+  A profile also holds the issuer URL templates of its hosts, `pin_claims`, `required_claims`, the default of
+  `single_use_subject_tokens`, the fork rule (R-CI-012), sample claims and claim suggestions with one line of help each.
+- **Issuer fields.** `protection_claim`, `repository_claim`, `ref_claim` and `environment_claim` are fixed by the profile for a
+  named kind and set by the administrator for a `generic` issuer, prefilled from its recipe. `tolerated_audiences` (a list of
+  globs) names audiences that may stand beside Quader's own in `aud` without making a token non-exclusive (Bitbucket's workspace
+  audience, R-CI-033): R-CI-004 step 7 then requires at least one element in `allowed_audiences` and every other element in
+  `allowed_audiences` or matching `tolerated_audiences`. A tolerated audience never satisfies the check alone.
+- **Uses of the identity.** The issuance record (R-CI-020) stores the normalised columns (`repository_id`, `repository_path`,
+  `tenant_id`, `run_id`, `job_id`, `ref`, `ref_type`, `ref_protected`, `event`, `environment`, `sha`, `actor_id`, `actor_login`,
+  `workflow`); the package owner key is `ci:<issuer>:repo:<repository id>` (R-CI-015); a signature's CI origin, the CI view
+  (R-CI-036), the cross-project guard and the rule of R-CI-032 read the same roles.
+- `GET /api/v1/ci/profiles` (`ci:read`) lists the profiles and recipes with their roles, hosts, suggestions and sample claims; the
+  issuer editor and the condition builder read it ([api-and-ui.md](api-and-ui.md) R-UI-035).
+- The issuer double (test/oidcstub) serves one issuer per profile on its listener and mints from the profile's recorded or
+  documented claim set; each fixture names its source (`recorded <date> on <system and version>` or `documented <url>`).
+
+**Acceptance criteria**
+
+- For each profile and recipe, its fixture's claims resolve every role the profile names, and the required claims are present.
+- A GitHub token and a GitLab token of the same repository number produce different package owner keys, because the key carries
+  the issuer.
+- A Bitbucket token with `aud: ["ari:cloud:bitbucket::workspace/<uuid>", "https://packages.example.com"]` exchanges; one with the
+  workspace audience alone answers `audience_invalid`.
+
+### R-CI-032 · Writes where the CI system asserts no protection
+Priority: **MVP** · Covers: quader-only
+
+Not built (package P1). The owner's decisions of 2026-12-04 ([Q-CI-73](#q-ci-73--a-write-where-the-ci-system-asserts-no-protection-pins-repository-and-branch),
+[Q-CI-86](#q-ci-86--a-write-where-the-token-names-no-repository-or-branch-pins-the-identity)). On an issuer whose profile
+names no protection claim (`protection_claim` null: Bitbucket, CircleCI, Buildkite, Jenkins and every recipe without one),
+R-CI-011's `unprotected_write` cannot apply, and `allow_unprotected_refs` lifts nothing. A mapping whose grants include `deploy`,
+`overwrite` or `delete` instead:
+
+| The token names | The write mapping MUST pin, with `equals` in its top-level `all` | Note saved and shown |
+|---|---|---|
+| a repository and a branch | the repository claim (its immutable ID) and the ref claim (the exact branch), plus the environment claim where the profile names one | "The CI system does not confirm that this branch is protected: everyone who can push to it can publish." |
+| no repository or branch (Azure DevOps via Entra, Kubernetes service accounts) | the profile's identity claim: the service principal, or `kubernetes.io.namespace` and `kubernetes.io.serviceaccount.uid` as path leaves | "The CI system names no repository or branch: every pipeline that may use this identity can publish." |
+
+- A write mapping without the pins answers 422 `unconfirmed_write_unpinned`.
+- The mapping resource carries the derived `unconfirmedProtection: true` and the note's case; the mapping list (R-UI-035) and the CI
+  view (R-CI-036) show the note at the mapping. The gaps are H-2572 and H-2573 of
+  [security/ci-federation.md](../security/ci-federation.md#what-this-does-not-cover).
+
+**Acceptance criteria**
+
+- On a Bitbucket issuer, a write mapping pinned only on `workspaceUuid` answers 422 `unconfirmed_write_unpinned`; pinned on
+  `repositoryUuid` and `branchName` it is saved with `unconfirmedProtection: true`.
+- On a Kubernetes recipe issuer, a write mapping without the namespace and service-account pin is refused, and saved with them,
+  with the second note.
+
+### R-CI-033 · Bitbucket Pipelines as a CI issuer
+Priority: **MVP** · Covers: quader-only
+
+Not built (package P1). A named kind of the owner's launch set (Q-CI-72), kind `bitbucket`:
+
+- One issuer per workspace: `https://api.bitbucket.org/2.0/workspaces/<workspace>/pipelines-config/identity/oidc`; its discovery
+  appears once OIDC is on and one pipeline ran. A step gets its token with `oidc: true` in `BITBUCKET_STEP_OIDC_TOKEN`; custom
+  audiences come from `oidc.audiences`.
+- Every token carries the workspace audience `ari:cloud:bitbucket::workspace/<workspace uuid>` beside the custom ones. The issuer
+  keeps `exclusive_audience: true` and lists the workspace audience in `tolerated_audiences` (R-CI-031).
+- Preset: `public_issuer: true` (bitbucket.org: anyone can create a repository in a workspace they own); `pin_claims`:
+  `repositoryUuid`, `workspaceUuid`; no protection, tag, actor or event claim, so writes follow R-CI-032.
+- The claims are documented only by third parties and as an image on Atlassian's page
+  ([Integrate Pipelines with resource servers using OIDC](https://support.atlassian.com/bitbucket-cloud/docs/integrate-pipelines-with-resource-servers-using-oidc/),
+  read 2026-12-04); the fixture says so, and the first real token replaces it. Whether the token carries `jti` is not documented:
+  the profile turns `single_use_subject_tokens` on only if the recorded token shows one.
+
+**Acceptance criteria**
+
+- A Bitbucket token from the double with both audiences exchanges against a mapping pinned on `repositoryUuid`; the same mapping
+  without a pin answers `pin_required`.
+
+### R-CI-034 · Recipes of generic issuers and their recorded tokens
+Priority: **MVP** · Covers: CIOIDC-002, CIOIDC-004
+
+Not built (package P1). Every CI system outside the named kinds is a `generic` issuer (Q-CI-72). A **recipe** prefills the issuer
+form (issuer URL template, `required_claims`, `pin_claims`, the role claims of R-CI-031) and documents the job side on the
+system's manual section. Each recipe has one token, recorded or documented (Q-CI-25's rule that tests run against the double
+holds):
+
+| Recipe | Issuer | Tenant / repository | Ref, protection | Token of the fixture |
+|---|---|---|---|---|
+| Forgejo, Codeberg (Forgejo v15 and its runner) | `<instance>/api/actions` | `repository_owner_id` / `repository_id` | `ref`, `ref_protected` | recorded (local container) |
+| Jenkins (plugin `oidc-provider`) | `https://<jenkins>/oidc`, or the configured URL | from the recommended claim template | from the template; no protection claim | recorded (local container) |
+| CircleCI | `https://oidc.circleci.com/org/<organization id>` | `oidc.circleci.com/org-id` / `oidc.circleci.com/project-id` | `oidc.circleci.com/checkout-ref`; none | documented |
+| Buildkite | `https://agent.buildkite.com` (shared: public) | `organization_id` / `pipeline_id` | `build_branch`; none | documented |
+| Azure DevOps via Entra | `https://login.microsoftonline.com/<tenant>/v2.0` | `tid` / none | none (R-CI-032: the service principal) | documented |
+| Kubernetes service accounts (Tekton, Argo Workflows) | the cluster's `--service-account-issuer`, keys at `/openid/v1/jwks` | `kubernetes.io.namespace` / none | none (R-CI-032: namespace and service account) | recorded (kind cluster) |
+
+- A recipe is a prefill, not a kind: the administrator may change every value, and the issuer stays `generic`.
+- CircleCI's `oidc.circleci.com/ssh-rerun: true` marks a job a person has a shell in; the recipe suggests
+  `{"claim": "oidc.circleci.com/ssh-rerun", "equals": false}` for write mappings.
+- A recipe on a documented token says "not yet recorded" on its manual section; the first real token replaces its fixture.
+
+**Acceptance criteria**
+
+- Each recipe's fixture exchanges against an issuer created from the recipe and a mapping on its pin claim.
+
+### R-CI-035 · Issuers available to projects
+Priority: **P1** · Covers: CIOIDC-006
+
+Not built (package P2). An administrator decides which CI systems projects may use (the owner's "Nur freigegebene Instanzen können
+dann in Repos referenziert werden", [Q-CI-74](#q-ci-74--an-administrator-makes-an-issuer-available-to-projects)):
+
+- Each issuer has `available_to_projects` (default `false`; a declared issuer carries it in the values). An Owner's list of
+  issuers (`GET /api/v1/projects/{key}/ci/issuers`) shows only enabled issuers that are available.
+- A project-tier mapping write on any other issuer answers 422 `issuer_not_available`.
+- Switching availability off suspends the project-tier mappings of that issuer in evaluation (they stay stored) and revokes the
+  tokens their contributions carry, with a revocation-journal entry so a restore replays it (R-CI-020). Switching it on again
+  restores them.
+
+**Acceptance criteria**
+
+- An Owner sees only available issuers; a write on another answers 422 `issuer_not_available`; switching availability off ends a
+  project's contribution and its token, and on again restores the mapping.
+
+### R-CI-036 · The CI view: every mapping by pipeline and by repository, with its effective grants
+Priority: **P1** · Covers: quader-only
+
+Not built (package P3). The instance-wide view the owner asked for ("welche Befugnisse in welchen Pipelines freigeschaltet sind",
+[Q-CI-75](#q-ci-75--one-instance-wide-ci-view-lists-and-edits-every-mapping)):
+
+- **By pipeline:** one row per issuer and the repository pin of a mapping's top-level `all` (or its tenant pin: "every
+  repository of <tenant>"), ref and environment, named by the picker's label (R-CI-038), else the newest issuance's repository
+  path, else the ID. Per row: the mappings (tier, project, name, enabled), the effective grants (inline grants, the policies'
+  entries and the groups' policies resolved to actions per Quader repository), the notes (R-CI-032, `allow_unprotected_refs`,
+  cross-project opt-in) and the last exchange. An `every-job` mapping (R-CI-039) heads its issuer's group.
+- **By repository:** each Quader repository with the pipelines that reach it and their actions; an `internal` repository adds
+  "every CI token: read" (H-1052 of [security/visibility.md](../security/visibility.md)).
+- Edits in place go through the existing mapping `PUT` with `If-Match`. `GET /api/v1/ci/view/pipelines` and
+  `GET /api/v1/ci/view/repositories` (`ci:read`) answer keyset pages; each row carries its mapping's route and ETag. The effective
+  grants come from the authorization index, not from a query per row.
+
+**Acceptance criteria**
+
+- On a seed of three mappings, two policies and four repositories, both views list every grant once; an edit with a stale ETag
+  answers 412; a page costs a constant number of queries.
+
+### R-CI-037 · Provider connections
+Priority: **P1** · Covers: quader-only
+
+Not built (package P4). A provider connection is an app registration at one provider instance, so users can connect their account
+for browsing (R-CI-038, [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-047,
+[Q-CI-76](#q-ci-76--browsing-uses-a-read-only-login-per-provider-registered-once-by-an-administrator)):
+
+- Declared in the values only (`ci.providers`: `name`, `kind` `github`, `gitlab`, `bitbucket` or `forgejo`, `web_url`, `api_url`
+  with a default per kind, `client_id`, `client_secret_file`, `ca_bundle_ref`, `use_outbound_proxy`), applied by `quader migrate`,
+  read-only in the API and the UI. The client secret is a file mounted into `api` pods only, never in PostgreSQL. `forgejo` has no
+  client: its users paste a scoped token.
+- Scopes are fixed per kind (GitHub App user token: Metadata, Contents and Actions read; GitLab `read_api`; Bitbucket the consumer's
+  read scopes). A connection removed from the values deletes its connected accounts in the same transaction.
+- `GET /api/v1/ci/providers` (`ci:read`) lists them with the callback URL to register at the provider.
+
+**Acceptance criteria**
+
+- A provider declared in the values is listed read-only with its callback URL; removing it from the values deletes its accounts.
+
+### R-CI-038 · Picking a pipeline at the provider
+Priority: **P1** · Covers: quader-only
+
+Not built (package P5). In the mapping editor, a user picks tenant, repository, branch and environment at the provider with their
+connected account (R-AUTH-047), and the pick becomes the mapping's pins, so nobody types an ID:
+
+- Offered where a pick can become a pin: GitHub, GitLab, Bitbucket (their logins) and Forgejo or Codeberg (a pasted token). Not
+  for Azure DevOps: its tokens name no repository or branch (R-CI-032).
+- `POST /api/v1/ci/issuers/{issuer}/conditions:from-pick` turns a pick into top-level leaves per profile: the repository claim
+  `equals` its ID, the ref claim `equals` the ref in the profile's form, `ref_type equals branch` where present, the protection
+  claim `equals true` for a write where the issuer has one, the environment where picked. A tenant without a repository gives the
+  tenant pin alone, the broadest mapping on a public issuer (R-CI-005). The mapping keeps `labels` (claim value → display text,
+  never evaluated, at most 16 entries of 256 characters).
+- The browse calls (`GET /api/v1/me/ci-accounts/{id}/browse/…`) accept the session only (403 `session_required` otherwise) and
+  answer 409 `connect_required` with the start URL when this sign-in holds no access; one page per request, never a full
+  enumeration; through the outbound client with the connection's CA and proxy.
+
+**Acceptance criteria**
+
+- A pick of repository, branch and environment on a GitHub issuer saves a write mapping whose condition holds the four pins; the
+  same pick by a personal access token answers 403 `session_required`.
+
+### R-CI-039 · Every job of an issuer reads
+Priority: **P1** · Covers: quader-only
+
+Not built (package P7). The owner's "weiter gefasste Freigaben" (2026-12-04,
+[Q-CI-87](#q-ci-87--every-valid-job-of-a-private-issuer-may-read-a-set-of-repositories-named-once)): every valid job of an
+instance reads a set of repositories named once, without a grant per repository.
+
+- A tier `every-job` beside `system`, `delegation:…` and `project:…`, with at most one mapping per issuer, named `every-job`, with
+  the condition `{"everyJob": true}`. Tiers combine by union (R-CI-009), so it never shadows a system mapping.
+- Its grants are `read` only, inline or through policies; any other action answers 422 `every_job_read_only`, also when a later
+  policy or group write would add one (409 `mappings_widened`).
+- Only on an issuer with `public_issuer: false`: otherwise 422 `every_job_on_public_issuer`, and switching an issuer to public
+  while it has one answers 409. On a public issuer the broadest mapping is every job of one tenant, a pin on its tenant claim alone
+  (R-CI-005).
+- The node `{"everyJob": true}` anywhere else, or another condition in the tier, answers 422 `every_job_tier_only`.
+- `GET|PUT|DELETE /api/v1/ci/issuers/{issuer}/every-job` (`ci:read`, `ci:write`, `If-Match`). The gap is H-2574 of
+  [security/ci-federation.md](../security/ci-federation.md#what-this-does-not-cover).
+
+**Acceptance criteria**
+
+- On a private issuer, a job no other mapping matches exchanges and reads an `upstream` repository, and its publish answers 403.
+- A job that a system deploy mapping also matches gets both contributions.
 
 ## Examples
 
@@ -3143,13 +3298,13 @@ Notes on the examples:
   distribution features.
 - CIOIDC-025 (P2): exchange command of a companion CLI. No CLI is planned; the `curl` steps and
   snippets (R-CI-027) cover it.
-- CIOIDC-026 (P2): GitHub App onboarding with generated pull requests.
+- CIOIDC-026 (P2): GitHub App onboarding with generated pull requests. The GitHub App of R-CI-037 only reads.
 - CIOIDC-027 (P2): binding a cloud IAM role to a user.
 - CIOIDC-028 (P2): exchange of a signed cloud caller-identity request.
 - CIOIDC-029 (P2): passwordless image pulls for Kubernetes workloads. This depends on the
   container formats (P1) and on CIOIDC-027 and CIOIDC-028.
-- CIOIDC-038 to CIOIDC-040 (P2): the `CI_JOB_TOKEN` fallback. R-CI-022 specifies it; it is built
-  only when a concrete need appears (Q-CI-5).
+- CIOIDC-038 to CIOIDC-040 (Out of scope): the `CI_JOB_TOKEN` fallback. The owner withdrew R-CI-022 on 2026-12-04: no
+  native job token is accepted ([Q-CI-71](#q-ci-71--a-pipeline-signs-in-with-its-jobs-oidc-id-token-only)).
 - Revocation of CI tokens on job end through GitLab job webhooks, or through a job-scoped revoke
   call that presents the ID token (Q-CI-7). Not planned; the TTL bound and self-revocation apply.
 
@@ -3162,7 +3317,7 @@ Notes on the examples:
   - unpinned writes without ownership binding on any issuer (`unpinned_write`);
   - writes from unprotected refs (`unprotected_write`);
   - `manage` in CI grants (`action_not_allowed`).
-- GitLab.com and GitHub Actions are public issuers. A validly signed token with the right
+- GitLab.com, GitHub Actions, Bitbucket and Buildkite are public issuers. A validly signed token with the right
   audience proves only that some job on that platform requested it. Only conditions on
   immutable IDs bind it to an organization.
 - Subject tokens and CI tokens are bearer credentials. Both are kept out of logs, error bodies
@@ -3179,8 +3334,8 @@ Notes on the examples:
   - the key type must match the algorithm;
   - no keys taken from token headers;
   - `kid` used only as a lookup key.
-- Outbound calls go to administrator-configured URLs only: discovery, keys, and the GitLab Jobs
-  API in fallback mode (P2). Tokens cannot make Quader fetch other URLs.
+- Outbound calls go to administrator-configured URLs only: discovery and keys, and the provider APIs of the declared
+  connections (R-CI-037). Tokens cannot make Quader fetch other URLs.
 - Package ownership (R-CI-015) keeps overlapping name patterns and reused project paths from
   turning into package takeover.
 - Rate limits count cluster-wide (R-CI-021), so adding `web` replicas does not multiply an
@@ -3335,7 +3490,8 @@ R-CI-026 keeps the generic default. H-25 states where single use is on.
 
 ### Q-CI-5 · Build the `CI_JOB_TOKEN` fallback at all
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the owner on 2026-12-04** — option (c), replacing the development agent's (b) of 2026-10-28: R-CI-022 is
+withdrawn ([Q-CI-71](#q-ci-71--a-pipeline-signs-in-with-its-jobs-oidc-id-token-only)). The block below is the record of (b).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3343,7 +3499,8 @@ Status: **Decided by the development agent** — selected from the options below
 | (b) Keep the specification, move it to P2 | R-CI-022 stays specified and reviewed, but is built only when a concrete population of pipelines needs it. | No exposure and no effort until there is a need; the design is ready when it comes. | A pipeline that cannot add `id_tokens:` has no CI path to Quader until then; it uses a service-account token. |
 | (c) Drop it | Remove R-CI-022. | Smallest surface. | Throws away a worked-out design; a later need would start from zero. |
 
-**Choice:** (b) — R-CI-022 stays specified, priority P2, built only on a concrete need.
+**Choice:** (c), the owner's decision of 2026-12-04 ("OPTION A" of his CI decision 1); the development agent had chosen (b), R-CI-022
+specified at P2 and built only on a concrete need, and the rationale below is that record.
 
 **Rationale:** The owner constraint asks for an OIDC procedure, and every supported GitLab version
 issues ID tokens (the predecessors were removed in GitLab 17.0, CIOIDC-030). Because Quader never
@@ -3363,6 +3520,9 @@ key stops startup, so no configuration suggests a mode that does not exist; new 
 criterion. R-CI-009 marks `job_token` as P2. The credential comparison table, the security notes
 and the Deferred section mark it P2. INV-10 is not changed: it already calls the fallback optional
 and off by default.
+
+**Applied on 2026-12-04 for option (c):** R-CI-022 withdrawn (priority Out of scope), H-28 and H-29 deleted, the credential
+table, the Deferred section and INV-10 rewritten; the reasons are [Q-CI-71](#q-ci-71--a-pipeline-signs-in-with-its-jobs-oidc-id-token-only).
 
 ### Q-CI-6 · How a CI project acquires package ownership
 
@@ -4223,7 +4383,7 @@ stay in `errors[]` with the pointer of the member.
 unchanged. The development agent would revisit this if a client needs every violation of a request as a top-level code.
 
 **Applied in the spec:** R-CI-002 (the representation list names the shape). Code: `internal/ci/issuers_validate.go`
-(`validationError`), [docs/developer/ci-oidc.md](../developer/ci-oidc.md) (the contract for W3).
+(`validationError`), [docs/developer/ci-federation.md](../developer/ci-federation.md) (the contract for W3).
 
 ### Q-CI-31 · The syntax of `ca_bundle_ref` and the trust an issuer's fetches use
 
@@ -4971,12 +5131,194 @@ replay). Code: `internal/ci/revoke.go` (`RevokeMappingTx`, `endContribution`), `
 `TestR_CI_017_AnEndedContributionIsRefusedBeforeTheIndexKnowsTheEnd`, `TestR_CI_017_AContributionEntryRevokesNothingOnReplay`,
 `TestR_CI_017_TheOwnersEndPassesATwoProjectTokenToTheOtherProject` (`test/integration/ci/tiers_test.go`).
 
+### Q-CI-71 · A pipeline signs in with its job's OIDC ID token only
+
+Status: **Decided by the owner on 2026-12-04** — "OPTION A" (his CI decision 1).
+
+Context: the owner's request of 2026-12-04: "Die Pipeline-Aktivitäten wollen wir so unterstützen, dass die Pipeline sich bei uns mit
+dem derzeitigen JOB_TOKEN anmelden kann, wir über den Provider sicherstellen, dass das Job_TOKEN valide ist und zu welchem Job/Branch
+es gehört und danach die Berechtigungen vergeben." A job holds two tokens (the table at the top of this page); only the OIDC ID token
+is verified offline against the provider's published keys and names the job and the branch in signed claims. The first row is the
+choice; the other rows are the alternatives the research weighed, not the wording put to the owner, which the repository does not
+keep.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The job's OIDC ID token only (chosen) | Every CI system signs in with its ID token; `CI_JOB_TOKEN`, `GITHUB_TOKEN` and `System.AccessToken` are refused; R-CI-022 is withdrawn | Verified "über den Provider" by its signature, bound to Quader by `aud`, names job and branch; Quader never holds a credential of the CI system | A pipeline adds an `id_tokens:` block or `id-token: write` |
+| (b) Keep R-CI-022 for GitLab | GitLab's job token through `GET /api/v4/job`, read-only, off by default | No change in GitLab pipelines that only read | A live GitLab credential in Quader, no audience, no fork detection, never a write |
+| (c) Native tokens wherever a provider offers a check | As (b), per provider | — | Only GitLab documents such a check; GitHub and Azure DevOps document none, and Microsoft calls its tokens "not meant to be sent to external services" |
+
+**Choice:** (a), the owner's decision.
+
+Decided with it by the development agent, under his words "Sollte der nutzer persönlich Credentials bereitstellen um eine CI zu
+durchsuchen, müssen die Credentials kryptografisch an seinen Account gebunden werden, so dass niemand anders darauf zugriff
+bekommen/erschleichen kann": a user's access at a provider for browsing (R-CI-038) is held only for the current sign-in, sealed with a
+key derived from the session cookie; no refresh token and no pasted token is kept beyond it; a passkey-protected store is not built
+(not asked). The gap that remains, code running inside a replica during the session, is H-2571 of
+[security/connected-accounts.md](../security/connected-accounts.md#h-2571--code-running-inside-an-api-replica-sees-the-provider-access-of-the-sessions-it-serves).
+
+**Rationale:** the owner's decision. The development agent records no revisit condition.
+
+**Applied in the spec:** the credential table, R-CI-022 (withdrawn), R-CI-005, R-CI-007, R-CI-008, R-CI-009, R-CI-020, R-CI-029,
+the Deferred section, Q-CI-5, H-28 and H-29 deleted, INV-10 ([README.md](README.md#design-invariants)),
+[identity-and-authentication.md](identity-and-authentication.md) R-AUTH-047.
+
+### Q-CI-72 · GitLab, GitHub and Bitbucket are named kinds; every other CI system is a generic issuer with a recipe
+
+Status: **Decided by the owner on 2026-12-04** — "Option A, wunderbar!" (his CI decision 2).
+
+Context: the owner asked which providers Quader should support at least: "ich denke gerade an Gitlab.com, github.com, bitbucket.org
+und Namenhafte andere CI-Pipeline derivate. Außerdem müssen wir natürlich unterstützen, dass Firmen ihre Instanzen selbst hosten wie
+ein eigenes Gitlab, das muss ebenfalls konfigurierbar sein." The first row is the choice; the others are the alternatives the research
+weighed.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Named kinds GitLab (gitlab.com and self-managed), GitHub (github.com, Enterprise Cloud with `*.ghe.com`, Enterprise Server) and Bitbucket (one issuer per workspace); every other system a `generic` issuer with a documented recipe and one recorded token each (chosen) | A profile per kind and per recipe (R-CI-031); recipes for Forgejo/Codeberg, Jenkins, CircleCI, Buildkite, Azure DevOps via Entra, Kubernetes service accounts for Tekton and Argo (R-CI-034) | The three the owner named are one click; a further system is a recipe, not code | A recipe's system is not offered as a kind |
+| (b) A named kind for every system | One profile each | Each looks first-class | Every kind is code, tests and screens; several systems have no repository or protection claim to name |
+| (c) GitLab and GitHub named, the rest `generic` without recipes | Smallest | — | bitbucket.org, which the owner named, becomes a hand-made issuer |
+
+**Choice:** (a), the owner's decision. Each recipe's token is recorded where an agent can reach the system, else taken from the
+provider's documentation and marked so (package P1).
+
+**Rationale:** the owner's decision. The development agent records no revisit condition.
+
+**Applied in the spec:** R-CI-025, R-CI-026 (MVP), R-CI-031, R-CI-033, R-CI-034.
+
+### Q-CI-73 · A write where the CI system asserts no protection pins repository and branch
+
+Status: **Decided by the owner on 2026-12-04** — "Decision 3: A" (his CI decision 3).
+
+Context: only GitLab, GitHub and Forgejo carry a protected-ref claim. On Bitbucket, CircleCI, Buildkite, Jenkins and Azure DevOps,
+R-CI-011's `unprotected_write` would forbid every write. The first row is the choice; the others are the alternatives the research
+weighed.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A write mapping pins the repository by its immutable ID and the exact branch (and the environment where the system has one), saved with a visible note (chosen) | R-CI-032 | Writes possible, consciously, per mapping; the missing guarantee is shown where it is decided | Everyone who can push the pinned branch at the provider can publish (H-2572) |
+| (b) Read only on such issuers | No write | Nothing unconfirmed is trusted | bitbucket.org, which the owner named, could never publish |
+| (c) Treat a pinned branch as protected | No note | Simplest | Hides the gap |
+
+**Choice:** (a), the owner's decision: the note says that the CI system does not confirm the branch's protection, in the mapping list
+and the CI view.
+
+**Rationale:** the owner's decision. The development agent records no revisit condition.
+
+**Applied in the spec:** R-CI-011, R-CI-032, H-2572 of [security/ci-federation.md](../security/ci-federation.md#what-this-does-not-cover).
+
+### Q-CI-74 · An administrator makes an issuer available to projects
+
+Status: **Decided by the development agent under the owner's words of 2026-12-04** ("Ein Admin muss zentral festlegen können, welche
+Remote-Instanzen aktuell unterstützt und verfügbar sein sollen. Nur freigegebene Instanzen können dann in Repos referenziert
+werden.") — selected from the options below; it stands until the owner objects.
+
+Context: only a system administrator or the values file creates an issuer, but every issuer is offered to every project's Owner,
+disabled ones included (`Choices` of [issuers_read.go](../../internal/ci/issuers_read.go)).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A switch `available_to_projects` per issuer, off by default (chosen) | Projects see and use only available issuers; withdrawing suspends their mappings | One decision per CI system, where the owner placed it | A new issuer is offered to nobody until switched on |
+| (b) A list of projects per issuer | Exact per project | — | An enterprise with hundreds of projects lists each; the owner spoke of instances, not projects |
+| (c) Every enabled issuer is available | No switch | — | The administrator cannot approve an instance for system use without offering it to every project |
+
+**Choice:** (a). Withdrawing availability suspends the project mappings of that issuer and revokes their tokens, without deleting
+them; switching it on again restores them (package P2).
+
+**Rationale:** a withdrawn approval must end the reference at once, and an administrator's switch must not destroy an Owner's work.
+The development agent would revisit (a) if an installation needs an issuer for some projects only.
+
+**Applied in the spec:** R-CI-035; [api-and-ui.md](api-and-ui.md) R-UI-035.
+
+### Q-CI-75 · One instance-wide CI view lists and edits every mapping
+
+Status: **Decided by the development agent under the owner's words of 2026-12-04** ("Es muss eine CI-Sicht geben, bei der man
+Instanzweit sehen kann, welche Befugnisse in welchen Pipelines freigeschaltet sind und muss dann ggf. modifikationen daran vornehmen
+können.") — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The CI view lists every mapping by pipeline and by repository with its effective grants, and edits them in place (chosen) | R-CI-036, R-UI-279 | Answers both questions an administrator asks: what may this pipeline do, who may write here | Effective grants need the authorization index |
+| (b) The issuer's Mappings tab, across issuers | A list of mappings | Small | Shows policy names, not what they give; nothing per repository |
+
+**Choice:** (a). Every edit is the mapping's existing `PUT` with `If-Match`; the view adds no write of its own (package P3).
+
+**Rationale:** "welche Befugnisse" are the actions a pipeline ends up with, so the view resolves policies and groups; the reverse
+view answers who can write to a repository. The development agent would revisit (a) if the grant resolution cost more than a
+constant number of queries per page.
+
+**Applied in the spec:** R-CI-036; [api-and-ui.md](api-and-ui.md) R-UI-279.
+
+### Q-CI-76 · Browsing uses a read-only login per provider, registered once by an administrator
+
+Status: **Decided by the development agent under the owner's words of 2026-12-04** ("Um einer neuen Pipeline Rechte einzuräumen, muss
+es für einen User möglich sein, freigeschaltete Remote-CI-Provider zu durchsuchen, für private Pipelines dann ggf. auch mit einem Login
+des Users.") — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Per provider the read-only login the provider offers first, registered once per provider instance by an administrator in the values; a pasted read-only token where a provider has no such login (chosen) | GitHub App user token, GitLab trusted OAuth application, Bitbucket OAuth consumer; Forgejo a scoped token (R-CI-037) | No secret for the user to handle; the provider's administrator keeps the switch; read scopes only | An administrator registers an app per provider instance |
+| (b) Personal access tokens only | The user pastes one | No registration | A long-lived secret the user handles, often with more scope than browsing needs |
+| (c) Quader's own credential at the provider | One token for everyone | No user login | Shows a user repositories they cannot see at the provider |
+
+**Choice:** (a). An Entra app for Azure DevOps is not built: its tokens name no repository or branch, so nothing picked there could
+become a pin (R-CI-038). "Connected accounts" in the user settings lists and disconnects the accounts, revoking at the provider where
+it has an API ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-047).
+
+**Rationale:** the pick only writes ID-pinned conditions; the user's own read view at the provider is the right bound. The
+development agent would revisit (a) for a provider whose administrators refuse app registrations.
+
+**Applied in the spec:** R-CI-037, R-CI-038; R-AUTH-047; [api-and-ui.md](api-and-ui.md) R-UI-280, R-UI-281.
+
+### Q-CI-86 · A write where the token names no repository or branch pins the identity
+
+Status: **Decided by the owner on 2026-12-04** — "CI decision 4: Option b." (his CI decision 4).
+
+Context: tokens of Azure DevOps via Entra and of Kubernetes service accounts (Tekton, Argo) name a service connection or a namespace
+and service account, but no repository or branch, so Q-CI-73's pin cannot apply. The chosen row is his; the other is the alternative
+the plan weighed.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Read only on such issuers | No write | Nothing unconfirmed is trusted | Azure DevOps and Kubernetes pipelines could never publish |
+| (b) A write mapping pins the exact service connection, or namespace and service account, by ID, saved with a visible note (chosen) | R-CI-032, second row | Writes possible, consciously | Every pipeline that may use that identity can publish (H-2573) |
+
+**Choice:** (b), the owner's decision: the note says that the CI system names no repository or branch and every pipeline that may use
+that identity can write; the gap gets an H-entry.
+
+**Rationale:** the owner's decision. The development agent records no revisit condition.
+
+**Applied in the spec:** R-CI-032, R-CI-034, H-2573 of [security/ci-federation.md](../security/ci-federation.md#what-this-does-not-cover).
+
+### Q-CI-87 · Every valid job of a private issuer may read a set of repositories named once
+
+Status: **Decided by the development agent under the owner's words of 2026-12-04** ("Da fällt mir gerade noch ein. Es muss auch weiter
+gefasste Freigaben geben. So muss ich in der Lage sein, zu konfigurieren, dass jeder valide Gitlab-Job auf Instanz XY berechtigt ist
+unsere Upstream Repos zu lesen, ohne dann jedem Repo dieses Recht erneut einzuräumen.") and the pin rule of R-CI-005 — selected from
+the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A tier `every-job` with one mapping per issuer, condition `{"everyJob": true}`, `read` only, on an issuer that is not public (chosen) | R-CI-039 | His words exactly: every valid job of his instance reads what is named once; a tier of its own only adds, never shadows | A new tier in evaluation, journal and frozen bundle |
+| (b) An always-matching mapping in the system tier | No new tier | — | First match within a tier: it would shadow every system mapping after it, and a publishing pipeline would lose its `deploy` |
+| (c) Allow the empty condition | No new node | — | An accidentally empty condition would be saved; `catch_all_condition` exists to refuse it |
+
+**Choice:** (a). Never writes ("lesen"), and only on an issuer that is not public: on gitlab.com, github.com or bitbucket.org
+"every job" would be every account on the internet, so there the broadest mapping is every job of one group, organisation or
+workspace, pinned by its ID (R-CI-005). Package P7 builds it.
+
+**Rationale:** one mapping per issuer gives one line per issuer in the CI view and a fixed principal `ci:<issuer>/every-job` for
+policies. Because every job of the issuer becomes an internal subject, it also reads every `internal` repository (H-1052,
+H-2574). The development agent would revisit (a) if the owner wants such a mapping to write.
+
+**Applied in the spec:** R-CI-005, R-CI-009, R-CI-010, R-CI-013, R-CI-039, H-2574 of
+[security/ci-federation.md](../security/ci-federation.md#what-this-does-not-cover).
+
 ## What this does not cover
 
-### H-24 · Trust in the GitLab instance and its signing key
+### H-24 · Trust in the CI system and its signing key
 
-Quader trusts every token signed with the issuer's published keys. A GitLab administrator, a
-compromise of GitLab's signing key, or a takeover of the issuer's domain or TLS can mint ID tokens
+Quader trusts every token signed with the issuer's published keys. An administrator of the CI system, a
+compromise of its signing key, or a takeover of the issuer's domain or TLS can mint ID tokens
 for any project, ref and protection state. Quader cannot detect this. Mappings can narrow
 whose tokens count, but not whether the issuer itself is honest. Exposure is bounded by the
 CI token TTL, package ownership (R-CI-015), and the audit trail that links each publish to the
@@ -5018,45 +5360,6 @@ those ID lists current is a manual task. Resolving a group's ID to its subgroups
 [FULL.md](../projektplan/FULL.md#m10--identity-access-and-ci-breadth) as a topic the owner wants to discuss first
 (2026-11-02), not as a decided feature: a lookup with a credential of Quader's own could show a user groups and projects
 that the user cannot see in GitLab, so each user would likely bring their own GitLab token.
-
-### H-28 · The fallback hands Quader a GitLab credential
-
-With R-CI-022 enabled, every fallback exchange gives Quader a live `CI_JOB_TOKEN`. That token
-can call GitLab's API with the triggering user's access level, within the job-token resource
-list, until the job ends. A memory disclosure or a logging defect in Quader would turn into
-GitLab access. Mitigations (in-memory only, header redaction, off by default) reduce but do not
-remove this. The mode is dormant unless an administrator enables it globally and on the CI
-issuer.
-
-### H-29 · The job-token fallback cannot recognize fork pipelines
-
-Component: the `CI_JOB_TOKEN` fallback (R-CI-022, P2). Subject: a merge request pipeline from a
-fork that a member of the parent project runs in the parent project. Dormant: the fallback is not
-built before P2, and once built it is live only when it is enabled globally and on a CI issuer and
-a `job_token` mapping matches the parent's `project_id`.
-
-The response of `GET /api/v4/job` carries no `job_project_*` or `source_project_*` fields and no
-project path. Verified on 2026-10-28 against the example response of
-[Jobs API, retrieve a job by job token](https://docs.gitlab.com/api/jobs/#retrieve-a-job-by-job-token),
-the only description GitLab gives of that response. Its `project` object holds only
-`ci_job_token_scope_enabled`. The ID-token claims that do separate the two projects are documented
-only for ID tokens
-([token payload](https://docs.gitlab.com/ci/secrets/id_token_authentication/#token-payload):
-`job_project_*` since GitLab 18.4, `source_project_*` since 19.5). So the cross-project guard of
-R-CI-012 cannot compare projects, and the synthesized `project_id` (`pipeline.project_id`) names
-the parent.
-
-R-CI-022 narrows this with the response's `source` field: a job whose `source` is absent or a
-merge-request source counts as cross-project and is denied unless a mapping opts into
-`read_only`. Two cases remain:
-
-- A mapping that opts in hands the fork author's CI configuration the parent's read grants. The
-  fallback's cap to `read` does not help, because reading is the exposure.
-- `source` is undocumented for this endpoint. If GitLab reports a fork pipeline under another
-  value, the guard does not fire.
-
-What makes it real: a parent project that runs fork pipelines in its own context, plus a fallback
-mapping on that project, and either an opt-in or a change in what GitLab reports as `source`.
 
 ### H-30 · Path-only read mappings on private issuers follow released paths
 

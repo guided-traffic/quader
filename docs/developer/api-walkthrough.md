@@ -67,7 +67,7 @@ the job exchange its ID token (the steps are those of [GitLab CI pipelines](../m
 curl -s -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' -d '{"name":"gitlab-main","kind":"gitlab","issuer":"https://gitlab.example.com"}' \
   https://quader.example.com/api/v1/ci/issuers                                                             # example
 curl -s -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' -d @mapping.json \
-  https://quader.example.com/api/v1/ci/issuers/gitlab-main/mappings                                        # example: mapping.json as in docs/spec/gitlab-ci-oidc.md
+  https://quader.example.com/api/v1/ci/issuers/gitlab-main/mappings                                        # example: mapping.json as in docs/spec/ci-federation.md
 ```
 
 ```yaml

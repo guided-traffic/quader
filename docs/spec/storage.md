@@ -7320,7 +7320,7 @@ RET-023 and RET-037 (P1) need build records (catalog `BLD`), but no spec page ow
 | (a) New page `builds.md` | A spec page with prefix `R-BLD` owns build records, their API and their lifecycle; this page keeps only the cleanup mechanics (R-STOR-043) | One owner per model; matches the conclusion of [authorization.md](authorization.md) (Q-AUTHZ-8) and [api-and-ui.md](api-and-ui.md) (Q-API-5); storage needs only a narrow contract | One more page to write before M9 |
 | (b) This page | storage.md also specifies build records | No new page | Mixes two subjects; publishing, promotion and CI integration have nothing to do with blob storage |
 | (c) Defer | RET-023 and RET-037 move to P2 together with build metadata | Less P1 scope | Leaves 15 P1 `BLD` entries and two P1 `RET` entries unmet |
-| (d) In [gitlab-ci-oidc.md](gitlab-ci-oidc.md) | GitLab CI is the main producer, so its page owns build records | Close to the main producer | Ties a format-neutral model to one CI system and to an authentication page |
+| (d) In [ci-federation.md](ci-federation.md) | GitLab CI is the main producer, so its page owns build records | Close to the main producer | Ties a format-neutral model to one CI system and to an authentication page |
 
 **Choice:** (a) — build records get their own page `builds.md` (`R-BLD`); R-STOR-043 stays here
 and is written against a fixed contract.

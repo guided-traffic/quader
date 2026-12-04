@@ -919,7 +919,7 @@ they produce.
 
 - **E4.1** R-CI-028 passes in the end-to-end suite against the issuer double, with the pipeline's
   exchange and client steps and the claim sets recorded from GitLab
-  ([Q-CI-25](../spec/gitlab-ci-oidc.md#q-ci-25--gitlabs-behaviour-is-validated-against-a-real-instance-the-tests-run-against-the-double)):
+  ([Q-CI-25](../spec/ci-federation.md#q-ci-25--gitlabs-behaviour-is-validated-against-a-real-instance-the-tests-run-against-the-double)):
   - on a protected tag, both packages are published;
   - on an unprotected branch, both publishes get `403`;
   - the issuance list shows the right `project_id`, `ref` and `sha`;
@@ -957,7 +957,7 @@ they produce.
   the revocation journal (R-CI-020).
 
 WP4.5 (mapping API, dry run and UI) follows WP4.3. WP4.6 sets up the test environment and its
-validation ([Q-CI-25](../spec/gitlab-ci-oidc.md#q-ci-25--gitlabs-behaviour-is-validated-against-a-real-instance-the-tests-run-against-the-double), owner 2026-11-02):
+validation ([Q-CI-25](../spec/ci-federation.md#q-ci-25--gitlabs-behaviour-is-validated-against-a-real-instance-the-tests-run-against-the-double), owner 2026-11-02):
 
 - integration and end-to-end tests, per change and in the full run, use the issuer double
   (`test/oidcstub`), which signs GitLab-shaped tokens with rotating keys; the reference pipeline
@@ -973,7 +973,7 @@ GitLab's documentation, 19.5 adds `source_project_*`.
 
 **Not in M4:** the delegations of R-CI-023, and GitHub Actions and generic issuers (M10). Built in the beta beyond M4: the
 project tier of CI mappings, which a project's Owner manages
-([Q-CI-26](../spec/gitlab-ci-oidc.md#q-ci-26--project-administrators-manage-the-ci-mappings-of-their-project),
+([Q-CI-26](../spec/ci-federation.md#q-ci-26--project-administrators-manage-the-ci-mappings-of-their-project),
 `test/integration/ci/project_mappings_test.go`, journey `13-ci`). The
 `CI_JOB_TOKEN` fallback (R-CI-022) is P2 and is built only when a concrete population of pipelines
 needs it (Q-CI-5).
@@ -1430,7 +1430,7 @@ as a walkthrough. What the walkthrough was to show is shown by tests:
 |---|---|
 | OIDC sign-in, users, groups, tokens and the policy editor | `TestE1_01Login`, `TestE1_11Scatter`, the journeys `01-sign-in`, `03-access`, `04-tokens` in `TestE1_11Journeys` (set `access-long`); integration `identity`, `authz`, `login`, `apikey` |
 | npm and NuGet clients against local, remote and virtual repositories | `TestNPMMatrix`, `TestNPMClients` (set `npm`); `TestNuGetPush`, `TestNuGetRestore`, `TestNuGetExe` (nuget.exe on Mono), `TestNuGetRemote`, `TestNuGetVirtual` (set `nuget`) |
-| The GitLab reference pipeline (R-CI-028) | `TestCIPipeline` (set `ci`) against the issuer double, held to the recording of a real GitLab ([Q-CI-25](../spec/gitlab-ci-oidc.md#q-ci-25--gitlabs-behaviour-is-validated-against-a-real-instance-the-tests-run-against-the-double)); `TestCIHADrain`, `TestCIHAValkeyStopped` (nightly `ci-ha`) |
+| The GitLab reference pipeline (R-CI-028) | `TestCIPipeline` (set `ci`) against the issuer double, held to the recording of a real GitLab ([Q-CI-25](../spec/ci-federation.md#q-ci-25--gitlabs-behaviour-is-validated-against-a-real-instance-the-tests-run-against-the-double)); `TestCIHADrain`, `TestCIHAValkeyStopped` (nightly `ci-ha`) |
 | The vulnerability report, a blocked malicious version, the npm and .NET audits (R-VULN-022, R-VULN-015, R-VULN-017, R-VULN-018) | `TestVuln_R_VULN_022_Journeys`, `TestVuln_R_VULN_015_NPMBlockedInstallMalicious`, `TestVuln_R_VULN_015_NuGetBlockedRestoreInTriage`, `TestVuln_R_VULN_017_NPMAuditThroughEveryRepository`, `TestVuln_R_VULN_018_NuGetRestoreAudit` (set `vuln`) |
 | A node drain and a PostgreSQL and a Valkey failover under client load (R-HA-059, R-HA-057) | `TestE14Drain` (set `push`); `TestNPMHA`, `TestNuGetHA`, `TestDrainLoad`, `TestDrainLoadPooler`, `TestE13Failover`, `TestHAFaults_*` (nightly) |
 | A backup by the CronJob and its restore into an empty namespace (R-HA-060) | `TestBackupDrill`, `TestBackupDrain`, `TestBackupJournal` (nightly `backup`): a Job made from `cronjob/quader-backup` as `kubectl create job --from` makes it, restored into a second namespace; `TestR_HA_060_BackupCronJob` (chart) |

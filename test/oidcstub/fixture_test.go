@@ -15,7 +15,7 @@ import (
 )
 
 // The fixtures in testdata were recorded from a real GitLab by cmd/record-gitlab (make
-// oidc-fixtures; Q-CI-25 of docs/spec/gitlab-ci-oidc.md). The tests in this file check the double
+// oidc-fixtures; Q-CI-25 of docs/spec/ci-federation.md). The tests in this file check the double
 // against them. They are evidence that the double is GitLab-shaped, not evidence for quader's
 // requirements, so their names carry no requirement ID; the requirement each one concerns is named
 // in its comment.

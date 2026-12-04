@@ -44,7 +44,7 @@ owns. This page provides only the mechanism the owner builds on.
 | RMT-* settings, collapsing misses, negative cache, metadata rewriting, merged-metadata cache | [repositories-and-proxy.md](repositories-and-proxy.md) | Request order (R-ARCH-013, R-ARCH-015), `FlightLock` on Valkey (R-ARCH-033), negative-cache keys (R-ARCH-030), change areas and signals (R-ARCH-018) |
 | HA-022 to HA-071 except those listed below | [ha-and-helm.md](ha-and-helm.md) | Process model, roles, lifecycle, the connection classes behind the connection formula (R-ARCH-019), the Valkey client settings (R-ARCH-031) |
 | Long-running operations, client setup snippets, UI baseline | [api-and-ui.md](api-and-ui.md) (R-API-015, R-API-033, R-UI-001) | Job columns (R-ARCH-016), snippet templates in the format contract (R-ARCH-008) |
-| BEYOND-030 and the login and exchange limits (rate limits) | [api-and-ui.md](api-and-ui.md) R-API-016, [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-038, [gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-021 | Cluster-wide counters with a per-replica fallback (R-ARCH-034) |
+| BEYOND-030 and the login and exchange limits (rate limits) | [api-and-ui.md](api-and-ui.md) R-API-016, [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-038, [ci-federation.md](ci-federation.md) R-CI-021 | Cluster-wide counters with a per-replica fallback (R-ARCH-034) |
 | Backup and restore (INV-19) | [backup-and-restore.md](backup-and-restore.md) | The `backup` role and its connection class (R-ARCH-001, R-ARCH-019), the export classes of this page's tables (R-ARCH-016, R-ARCH-018), the revision registry entry of `rev_seq` (R-ARCH-009), the runner's restore mode (R-ARCH-026) |
 
 <details>
@@ -405,7 +405,7 @@ flowchart LR
 | Component | Package | Responsibility | Behaviour specified in |
 |---|---|---|---|
 | httpserver | `internal/httpserver` | Listeners, top-level routing, middleware, client address | R-ARCH-005, R-ARCH-006 |
-| auth | `internal/auth/{oidc,session,token,ciexchange}` | Principal resolution, OIDC login, tokens, CI exchange | [identity-and-authentication.md](identity-and-authentication.md), [gitlab-ci-oidc.md](gitlab-ci-oidc.md) |
+| auth | `internal/auth/{oidc,session,token,ciexchange}` | Principal resolution, OIDC login, tokens, CI exchange | [identity-and-authentication.md](identity-and-authentication.md), [ci-federation.md](ci-federation.md) |
 | authz | `internal/authz` | Permission decisions | [authorization.md](authorization.md) |
 | scope | `internal/auth/scope` | The value type of a token's scope (leaf), shared by the stage, the token service and the decision point | R-AUTH-024 |
 | jws | `internal/auth/jws` | Compact-JWS parsing and verification and JWK sets (leaf), shared by the login and the subject-token validation of the CI exchange | R-AUTH-006, R-CI-004, Q-CI-19 |
@@ -507,7 +507,7 @@ connection through an edge proxy that balances per request.
 | Metadata-bytes cache, keyed by blob digest ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-025) | Until evicted | Self-validating: which digest a request serves is always read from PostgreSQL, and the key is the content address, so every replica serves the same bytes. |
 | Negative cache of unknown repository names, a project key with a repository key (R-ARCH-011 step 2) | Until evicted, at most `SafetyTTL` | A copy of a PostgreSQL miss. Every `repo_config` change evicts it on every replica within the bound of R-ARCH-018, so a new repository answers `404` on a replica only if that replica missed the name shortly before the creation, and for at most that bound ([api-and-ui.md](api-and-ui.md) R-API-052). |
 | Negative-cache L1 (R-ARCH-030) | At most the checked lifetime of the Valkey entry it copies | A copy of an upstream `404` or `410`, not of PostgreSQL state. Any replica may answer from such an entry or ask the upstream within `notFoundTtlSeconds` ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-028), so both answers are the same contract; an invalidation applies to the L1 as to Valkey. |
-| Caches of external documents: OIDC discovery and JWKS of the login providers ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-004) | Until their refresh | A copy of what the provider publishes. An unknown `kid` makes the replica refetch, at most once per provider and replica per 60 s, so right after a provider signs with a new key, one replica may reject a login that another accepts, for at most that throttle. A provider that publishes a key before signing with it never opens this window. The GitLab issuer keys live in PostgreSQL and are a registered cache above ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-003). On an unknown `kid`, a CI issuer re-reads its `ci_issuer_keys` row at most once per issuer and replica per `cluster.epoch_poll_interval`, then refetches under the same kind of per-replica throttle (`ci.signing_keys.unknown_kid_refresh_interval`). A key that any replica has stored is accepted on every replica within one poll interval, and a forged `kid` costs no PostgreSQL query of its own ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-003, Q-CI-12). |
+| Caches of external documents: OIDC discovery and JWKS of the login providers ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-004) | Until their refresh | A copy of what the provider publishes. An unknown `kid` makes the replica refetch, at most once per provider and replica per 60 s, so right after a provider signs with a new key, one replica may reject a login that another accepts, for at most that throttle. A provider that publishes a key before signing with it never opens this window. The GitLab issuer keys live in PostgreSQL and are a registered cache above ([ci-federation.md](ci-federation.md) R-CI-003). On an unknown `kid`, a CI issuer re-reads its `ci_issuer_keys` row at most once per issuer and replica per `cluster.epoch_poll_interval`, then refetches under the same kind of per-replica throttle (`ci.signing_keys.unknown_kid_refresh_interval`). A key that any replica has stored is accepted on every replica within one poll interval, and a forged `kid` costs no PostgreSQL query of its own ([ci-federation.md](ci-federation.md) R-CI-003, Q-CI-12). |
 | The tokens of upstream handshakes and the last challenge of each repository, the registered caches `proxy_upstream_tokens` and `proxy_upstream_challenges` ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-033, [formats/oci.md](formats/oci.md) R-OCI-021, [Q-ARCH-350](#q-arch-350--the-tokens-of-upstream-handshakes-are-a-registered-per-replica-cache-never-stored)) | A token until 10 s before the lifetime the token service named (60 s when it named none), at most one hour; a challenge 5 minutes, or until evicted or invalidated | The token authenticates the repository's request to its upstream; any replica may use its own or ask the token service for another, so both answers meet the same contract. The key carries the repository's configuration version, a digest of the token service and of the credential in effect, and a change of `repo_config` drops the entries of the older versions. A challenge is a hint and never the answer: it is learned from the origin only, after its token was accepted, and forgotten when it fails. Both caches are shared by the repositories of the replica, bounded by count ([H-613](../security/remote-repositories.md#h-613--one-upstream-can-evict-the-tokens-of-other-repositories-from-a-replicas-cache)). Neither is written to PostgreSQL or Valkey. |
 | Pass-through answers of remote repositories, the registered cache `proxy_query_results` (R-ARCH-013 step 6, Q-ARCH-270): the forwarded NuGet search results ([formats/nuget.md](formats/nuget.md) R-NUGET-016) | At most the period the format asks (`nuget.search.remote_result_ttl`), and never more than one hour | A copy of an upstream answer, stored unfiltered; patterns, claims and permissions are applied on every use. Any replica may answer from its copy or ask the upstream within the period, so both answers meet the same contract. |
 | Local administrator verifier and OIDC client secrets read from Secret files, and the loaded local administrator file content ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-004, R-AUTH-014) | Until the file changes | Replicas switch at different moments on a rotation. The session end of a local administrator rotation is one PostgreSQL transaction, so no replica keeps a session that another has ended (R-AUTH-014, Q-AUTH-14). |
@@ -517,7 +517,7 @@ connection through an edge proxy that balances per request.
 | Spool and temporary files (`emptyDir` or a generic ephemeral volume, INV-13) | One request or one job | Deleted on every path and at process start ([storage.md](storage.md) R-STOR-004). |
 | Write-only buffers: download statistics (R-ARCH-011), `lastActivityAt` ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-012), metadata `last_used_at` (R-REPO-046, P1), token last-used times ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-031) | Until the next batch flush (the last-used buffer: 60 s) | Requests write them and never read them. They are flushed at shutdown (R-ARCH-024 step 6); a crash loses at most one batch, which the next use records again. |
 | Asynchronous audit buffer and the audit deduplication windows with their open denial summaries ([operations-and-observability.md](operations-and-observability.md) R-OPS-015) | Until the next batch or deduplication window | Written by requests, never read by one; flushed at shutdown. A crash loses what they hold, normally under one second of events, at most `audit.async_buffer`. |
-| Denial aggregation buffer of the CI exchange ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-021) | One minute | Requests write it and never read it; the first denial of an address and reason in a minute is written at once, so a crash loses at most one minute of counts. |
+| Denial aggregation buffer of the CI exchange ([ci-federation.md](ci-federation.md) R-CI-021) | One minute | Requests write it and never read it; the first denial of an address and reason in a minute is written at once, so a crash loses at most one minute of counts. |
 | De-duplication of `auth.csrf_failed` events ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-041) | One minute | Bounds log volume only; no answer depends on it. |
 | Log ring buffer ([operations-and-observability.md](operations-and-observability.md) R-OPS-009) | The last `log.ring_buffer_records` records | Read only by the replica's own support-bundle part; no request's answer depends on it, and the records also go to the platform's log stack. |
 | Cached values of the gauges read from PostgreSQL ([operations-and-observability.md](operations-and-observability.md) R-OPS-007, Q-OPS-18) | At most `metrics.db_gauge_interval` | A copy of PostgreSQL state served to scrapes only; an age gauge states how old it is. |
@@ -3078,7 +3078,7 @@ type PackageWriter interface {
   - `packages.rev_seq` is registered first, by this page. The owning pages register their own:
     the repository and claims revisions and the revision of the proxy-offline switch of
     [repositories-and-proxy.md](repositories-and-proxy.md), the revision columns of
-    [gitlab-ci-oidc.md](gitlab-ci-oidc.md), and `cluster_epoch.epoch` (R-ARCH-018).
+    [ci-federation.md](ci-federation.md), and `cluster_epoch.epoch` (R-ARCH-018).
   - The registry is frozen at start-up like the other registries (R-ARCH-032), and the restore
     reads it ([backup-and-restore.md](backup-and-restore.md) R-BAK-021 step 6). No second list of
     revision columns exists.
@@ -4342,7 +4342,7 @@ The owning page may move one of its areas to the other class. Until it does, thi
 | `support`, `webhooks` | [operations-and-observability.md](operations-and-observability.md) | change | Support bundles, webhook configuration. The read-only mode and the banner travel in the area `cache` with the kind `system_state` ([Q-OPS-207](operations-and-observability.md#q-ops-207--the-banner-and-the-maintenance-mode-propagate-through-the-change-area-cache-and-no-migration-adds-an-area)) |
 | `events` | [operations-and-observability.md](operations-and-observability.md) | signal | Outbox dispatch wake-up (R-OPS-035, P1); outbox rows are written in publish and cache-fill transactions, and a five-second poll covers lost signals |
 | `deliveries` | [operations-and-observability.md](operations-and-observability.md) | signal | Wakes the delivery-log follow stream (R-OPS-044, P1); the payload carries delivery record IDs. The stream's own poll covers lost signals ([api-and-ui.md](api-and-ui.md) R-API-051). |
-| `ci_issuer_keys`, `ci_mappings` | [gitlab-ci-oidc.md](gitlab-ci-oidc.md) | change | Key-set reload, written only when a stored key set changes (R-CI-003). Issuer and mapping reload, written by every issuer, mapping and delegation write (R-CI-002, R-CI-009). A mapping disable revokes. The exchange does not depend on the timing of either: it re-reads the key row on an unknown `kid` (throttled per replica), and it re-reads the issuer row and checks its `version` and `mappings_version` (R-CI-007). |
+| `ci_issuer_keys`, `ci_mappings` | [ci-federation.md](ci-federation.md) | change | Key-set reload, written only when a stored key set changes (R-CI-003). Issuer and mapping reload, written by every issuer, mapping and delegation write (R-CI-002, R-CI-009). A mapping disable revokes. The exchange does not depend on the timing of either: it re-reads the key row on an unknown `kid` (throttled per replica), and it re-reads the issuer row and checks its `version` and `mappings_version` (R-CI-007). |
 | `vuln_data` | [vulnerability-scanning.md](vulnerability-scanning.md) | change | From M4b: the state of the advisory data per source and ecosystem (complete, stale, data epoch), written once per sync run that changed records. It invalidates the caches `vuln_source_state` (`SafetyTTL` 60 s) and `vuln_nuget_page`, whose key carries the `vuln_data`, `claims` and `repo_config` epochs (R-VULN-018, R-VULN-027). |
 
 The channel `quader_proxy_fetch` of the earlier design no longer exists: fill completion uses the
@@ -4592,7 +4592,7 @@ The keys are shown with the default prefix `quader:`.
 | Token, session, permission, CI-mapping and issuer-key caches | In-process only; Valkey carries only their change messages | — | The owner's `SafetyTTL` | Unaffected: the change-log poll keeps the bound | Unaffected | R-AUTH-023, R-AUTHZ-028, R-CI-003 |
 | Browser login flows, npm web login and device login polling, UI sessions | PostgreSQL | — | — | Unaffected | Unaffected | R-AUTH-006, R-AUTH-010, R-AUTH-034, R-AUTH-036 |
 | Job queue, scheduler slots, named and singleton leases, migration lock, configuration locks | PostgreSQL | — | — | Unaffected | Unaffected | R-ARCH-016, R-ARCH-017 |
-| Replica registry, local administrator lockout and password ledger (R-AUTH-014, R-AUTH-038), multi-request upload sessions (P1), download statistics, CI subject-token replay set, its restore cut-off and CI issuance records | PostgreSQL | — | — | Unaffected | Unaffected | R-OPS-003, R-AUTH-014, R-AUTH-038, R-STOR-011, [storage.md](storage.md), [gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-018, R-CI-020 |
+| Replica registry, local administrator lockout and password ledger (R-AUTH-014, R-AUTH-038), multi-request upload sessions (P1), download statistics, CI subject-token replay set, its restore cut-off and CI issuance records | PostgreSQL | — | — | Unaffected | Unaffected | R-OPS-003, R-AUTH-014, R-AUTH-038, R-STOR-011, [storage.md](storage.md), [ci-federation.md](ci-federation.md) R-CI-018, R-CI-020 |
 | Live downloads from upstreams and the last 100 finished | PostgreSQL | `upstream_download_live`, `upstream_download_finished` | three publication intervals; 100 rows | Unaffected | Unaffected | [operations-and-observability.md](operations-and-observability.md) R-OPS-050, R-OPS-051 |
 
 `<ks>` is the keyspace: the first 12 hex digits of `system_state.keyspace_id` after its dashes are removed
@@ -4889,7 +4889,7 @@ Priority: **MVP** · Covers: quader-only
 The owning pages define the limit classes, their bucket keys and their values
 ([api-and-ui.md](api-and-ui.md) R-API-016,
 [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-038,
-[gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-021). This requirement provides the limiter they use
+[ci-federation.md](ci-federation.md) R-CI-021). This requirement provides the limiter they use
 (Q-ARCH-17).
 
 - **The download limits' counters** ([usage-and-limits.md](usage-and-limits.md) R-LIM-017, R-LIM-018) use the same arithmetic with
@@ -5158,8 +5158,8 @@ Q-REPO-495), which a rotation of the ring reseals without changing a fingerprint
 
 - Algorithm: AES-256-GCM with a random 96-bit nonce.
   - Ciphertext format: `v1:<key id>:<base64(nonce ‖ ciphertext ‖ tag)>`.
-  - The additional authenticated data is the number of primary-key parts, then the strings `quader/sealed/v1`,
-    the table, the column and each primary-key part, every string prefixed with its length (an unsigned
+  - The additional authenticated data is the strings `quader/sealed/v1`, the table and the column, then the
+    number of primary-key parts, then each primary-key part; every string is prefixed with its length (an unsigned
     varint). A composite key is registered as `repository_id,name` and passed as `secrets.Row(parts...)`; a
     row key whose part count differs from the registered key fails with `ErrRowKey`, and two row keys that
     differ only in where a separator falls encode differently. A database writer cannot move a ciphertext to
@@ -6909,7 +6909,7 @@ replicas without session connections.
   R-HA-004 (rewritten onto the change log) and R-HA-001;
   [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-023;
   [authorization.md](authorization.md) R-AUTHZ-028; [repositories-and-proxy.md](repositories-and-proxy.md)
-  R-REPO-045; [gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-003 and R-CI-009.
+  R-REPO-045; [ci-federation.md](ci-federation.md) R-CI-003 and R-CI-009.
 
 ### Q-ARCH-16 · What Valkey may hold
 
@@ -6991,7 +6991,7 @@ the degraded mode while Valkey is unavailable, which makes cluster-wide limits t
 - Cross-page: [api-and-ui.md](api-and-ui.md) Q-API-3, R-API-016 and H-43 (per-replica budgets only
   while Valkey is unavailable); [identity-and-authentication.md](identity-and-authentication.md)
   R-AUTH-038 (the failed-credential throttle and the start limits count cluster-wide);
-  [gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-021.
+  [ci-federation.md](ci-federation.md) R-CI-021.
 
 ### Q-ARCH-18 · Transfers that outlast the termination grace period
 

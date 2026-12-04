@@ -125,7 +125,7 @@ type CiExchangeLockMappingsRow struct {
 }
 
 // Queries of the token exchange (R-CI-007, R-CI-018, R-CI-020), the statements of work package W4
-// (docs/developer/ci-oidc.md). They run on the exchange's one transaction: the re-read of the matched
+// (docs/developer/ci-federation.md). They run on the exchange's one transaction: the re-read of the matched
 // mappings FOR SHARE (the issuer row is re-read by ci_issuers.sql CiIssuerByIDShare, the issuer service's
 // LockShareTx), the replay upsert, the restore cut-off, the issuance record. The token row is written
 // through internal/auth/token (IssueCITx), not from here.

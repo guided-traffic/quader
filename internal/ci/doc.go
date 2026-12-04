@@ -1,8 +1,8 @@
-// Package ci is the domain of the GitLab CI OIDC federation (docs/spec/gitlab-ci-oidc.md, beta
+// Package ci is the domain of the GitLab CI OIDC federation (docs/spec/ci-federation.md, beta
 // phase 5): CI issuers and their signing keys, identity mappings, the token exchange, the issuance
 // records and the revocation of CI tokens.
 //
-// This file set is the contract of the work packages of docs/developer/ci-oidc.md. It holds the
+// This file set is the contract of the work packages of docs/developer/ci-federation.md. It holds the
 // domain types (types.go, issuance.go, exchange.go), the service interfaces that the work packages
 // implement (services.go) and the typed not-implemented answer of the stubs the composition root
 // wires until they are built (stubs.go). The built services: the issuers and keys of W1 (issuers*.go,

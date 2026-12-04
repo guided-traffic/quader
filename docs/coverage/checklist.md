@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 806 specified, 1,433 open. 1,442 spec requirements:
-813 cover catalog features, 629 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 806 specified, 1,433 open. 1,455 spec requirements:
+816 cover catalog features, 639 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -722,46 +722,46 @@ Catalog page: [oidc-ci-integration.md](../features/oidc-ci-integration.md) · sp
 
 | ID | Feature | Priority | Status | Covered by |
 |---|---|---|---|---|
-| CIOIDC-001 | OIDC provider configuration | MVP | specified | [R-CI-001](../spec/gitlab-ci-oidc.md), [R-CI-005](../spec/gitlab-ci-oidc.md) |
-| CIOIDC-002 | Generic OpenID Connect provider type | MVP | specified | [R-CI-001](../spec/gitlab-ci-oidc.md), [R-CI-005](../spec/gitlab-ci-oidc.md), [R-CI-026](../spec/gitlab-ci-oidc.md) |
-| CIOIDC-003 | GitHub Actions provider type with organization restriction | P1 | specified | [R-CI-025](../spec/gitlab-ci-oidc.md) |
-| CIOIDC-004 | Azure DevOps provider type | P1 | specified | [R-CI-026](../spec/gitlab-ci-oidc.md) |
-| CIOIDC-005 | Provider configuration management operations | MVP | specified | [R-CI-002](../spec/gitlab-ci-oidc.md) |
-| CIOIDC-006 | Project association of provider configurations | P1 | specified | [R-CI-023](../spec/gitlab-ci-oidc.md) |
-| CIOIDC-007 | Identity mapping | MVP | specified | [R-CI-009](../spec/gitlab-ci-oidc.md), [R-CI-016](../spec/gitlab-ci-oidc.md) |
-| CIOIDC-008 | Claims filter matching | MVP | specified | [R-CI-010](../spec/gitlab-ci-oidc.md) |
-| CIOIDC-009 | Mapping evaluation order | MVP | specified | [R-CI-009](../spec/gitlab-ci-oidc.md) |
-| CIOIDC-010 | Mapped token subject kinds and their combinations | MVP | specified | [R-CI-013](../spec/gitlab-ci-oidc.md), [R-CI-017](../spec/gitlab-ci-oidc.md), [R-CI-024](../spec/gitlab-ci-oidc.md) |
-| CIOIDC-011 | Dynamic mapping pattern language | MVP | specified | [R-CI-014](../spec/gitlab-ci-oidc.md) |
-| CIOIDC-012 | Dynamic user and group subjects | P1 | specified | [R-CI-024](../spec/gitlab-ci-oidc.md) |
-| CIOIDC-013 | Dynamic resource scope from a claim | MVP | specified | [R-AUTHZ-014](../spec/authorization.md), [R-CI-013](../spec/gitlab-ci-oidc.md), [R-CI-014](../spec/gitlab-ci-oidc.md), [R-CI-015](../spec/gitlab-ci-oidc.md) |
-| CIOIDC-014 | Transient users from user-subject mappings | P1 | specified | [R-AUTHZ-014](../spec/authorization.md), [R-CI-013](../spec/gitlab-ci-oidc.md), [R-CI-017](../spec/gitlab-ci-oidc.md) |
-| CIOIDC-015 | Project-scoped identity mappings | P1 | specified | [R-CI-023](../spec/gitlab-ci-oidc.md) |
+| CIOIDC-001 | OIDC provider configuration | MVP | specified | [R-CI-001](../spec/ci-federation.md), [R-CI-005](../spec/ci-federation.md) |
+| CIOIDC-002 | Generic OpenID Connect provider type | MVP | specified | [R-CI-001](../spec/ci-federation.md), [R-CI-005](../spec/ci-federation.md), [R-CI-026](../spec/ci-federation.md), [R-CI-031](../spec/ci-federation.md), [R-CI-034](../spec/ci-federation.md) |
+| CIOIDC-003 | GitHub Actions provider type with organization restriction | P1 | specified | [R-CI-025](../spec/ci-federation.md), [R-CI-031](../spec/ci-federation.md) |
+| CIOIDC-004 | Azure DevOps provider type | P1 | specified | [R-CI-026](../spec/ci-federation.md), [R-CI-034](../spec/ci-federation.md) |
+| CIOIDC-005 | Provider configuration management operations | MVP | specified | [R-CI-002](../spec/ci-federation.md) |
+| CIOIDC-006 | Project association of provider configurations | P1 | specified | [R-CI-023](../spec/ci-federation.md), [R-CI-035](../spec/ci-federation.md) |
+| CIOIDC-007 | Identity mapping | MVP | specified | [R-CI-009](../spec/ci-federation.md), [R-CI-016](../spec/ci-federation.md) |
+| CIOIDC-008 | Claims filter matching | MVP | specified | [R-CI-010](../spec/ci-federation.md) |
+| CIOIDC-009 | Mapping evaluation order | MVP | specified | [R-CI-009](../spec/ci-federation.md) |
+| CIOIDC-010 | Mapped token subject kinds and their combinations | MVP | specified | [R-CI-013](../spec/ci-federation.md), [R-CI-017](../spec/ci-federation.md), [R-CI-024](../spec/ci-federation.md) |
+| CIOIDC-011 | Dynamic mapping pattern language | MVP | specified | [R-CI-014](../spec/ci-federation.md) |
+| CIOIDC-012 | Dynamic user and group subjects | P1 | specified | [R-CI-024](../spec/ci-federation.md) |
+| CIOIDC-013 | Dynamic resource scope from a claim | MVP | specified | [R-AUTHZ-014](../spec/authorization.md), [R-CI-013](../spec/ci-federation.md), [R-CI-014](../spec/ci-federation.md), [R-CI-015](../spec/ci-federation.md) |
+| CIOIDC-014 | Transient users from user-subject mappings | P1 | specified | [R-AUTHZ-014](../spec/authorization.md), [R-CI-013](../spec/ci-federation.md), [R-CI-017](../spec/ci-federation.md) |
+| CIOIDC-015 | Project-scoped identity mappings | P1 | specified | [R-CI-023](../spec/ci-federation.md) |
 | CIOIDC-016 | Hiding global identity mappings from project administrators | P2 | open | – |
-| CIOIDC-017 | Identity mapping management operations | MVP | specified | [R-CI-019](../spec/gitlab-ci-oidc.md) |
-| CIOIDC-018 | OIDC token exchange operation | MVP | specified | [R-NPM-022](../spec/formats/npm.md), [R-CI-007](../spec/gitlab-ci-oidc.md), [R-CI-008](../spec/gitlab-ci-oidc.md), [R-CI-017](../spec/gitlab-ci-oidc.md), [R-CI-018](../spec/gitlab-ci-oidc.md), [R-CI-020](../spec/gitlab-ci-oidc.md), [R-CI-021](../spec/gitlab-ci-oidc.md) |
-| CIOIDC-019 | ID-token verification during exchange | MVP | specified | [R-CI-003](../spec/gitlab-ci-oidc.md), [R-CI-004](../spec/gitlab-ci-oidc.md), [R-CI-018](../spec/gitlab-ci-oidc.md) |
+| CIOIDC-017 | Identity mapping management operations | MVP | specified | [R-CI-019](../spec/ci-federation.md) |
+| CIOIDC-018 | OIDC token exchange operation | MVP | specified | [R-CI-007](../spec/ci-federation.md), [R-CI-008](../spec/ci-federation.md), [R-CI-017](../spec/ci-federation.md), [R-CI-018](../spec/ci-federation.md), [R-CI-020](../spec/ci-federation.md), [R-CI-021](../spec/ci-federation.md), [R-NPM-022](../spec/formats/npm.md) |
+| CIOIDC-019 | ID-token verification during exchange | MVP | specified | [R-CI-003](../spec/ci-federation.md), [R-CI-004](../spec/ci-federation.md), [R-CI-018](../spec/ci-federation.md) |
 | CIOIDC-020 | Reference token in the exchange response | P2 | open | – |
 | CIOIDC-021 | Explicit identity-mapping selection on exchange | P2 | open | – |
 | CIOIDC-022 | Application-scoped exchange | Later | open | – |
-| CIOIDC-023 | CI run metadata on exchange | P2 | specified | [R-CI-020](../spec/gitlab-ci-oidc.md) |
-| CIOIDC-024 | Workflow snippet generator | P2 | specified | [R-UI-035](../spec/api-and-ui.md), [R-CI-027](../spec/gitlab-ci-oidc.md) |
+| CIOIDC-023 | CI run metadata on exchange | P2 | specified | [R-CI-020](../spec/ci-federation.md) |
+| CIOIDC-024 | Workflow snippet generator | P2 | specified | [R-UI-035](../spec/api-and-ui.md), [R-CI-027](../spec/ci-federation.md) |
 | CIOIDC-025 | Companion CLI token exchange | P2 | open | – |
 | CIOIDC-026 | GitHub App onboarding mode | P2 | open | – |
 | CIOIDC-027 | Cloud IAM role binding to a user | P2 | open | – |
 | CIOIDC-028 | Signed cloud caller-identity token exchange | P2 | open | – |
 | CIOIDC-029 | Passwordless image pulls for Kubernetes workloads | P2 | open | – |
-| CIOIDC-030 | `id_tokens` keyword | MVP | specified | [R-NPM-022](../spec/formats/npm.md), [R-CI-006](../spec/gitlab-ci-oidc.md), [R-CI-028](../spec/gitlab-ci-oidc.md) |
-| CIOIDC-031 | ID-token signing, issuer, keys and lifetime | MVP | specified | [R-CI-003](../spec/gitlab-ci-oidc.md), [R-CI-004](../spec/gitlab-ci-oidc.md), [R-CI-006](../spec/gitlab-ci-oidc.md), [R-CI-016](../spec/gitlab-ci-oidc.md) |
-| CIOIDC-032 | Standard JWT claims in GitLab ID tokens | MVP | specified | [R-CI-004](../spec/gitlab-ci-oidc.md), [R-CI-006](../spec/gitlab-ci-oidc.md) |
-| CIOIDC-033 | GitLab-specific ID-token claims | MVP | specified | [R-CI-005](../spec/gitlab-ci-oidc.md), [R-CI-006](../spec/gitlab-ci-oidc.md) |
-| CIOIDC-034 | `sub` claim format and customization | MVP | specified | [R-CI-006](../spec/gitlab-ci-oidc.md), [R-CI-012](../spec/gitlab-ci-oidc.md) |
-| CIOIDC-035 | Pipeline source values | MVP | specified | [R-CI-011](../spec/gitlab-ci-oidc.md) |
-| CIOIDC-036 | Fork and merge request pipelines | MVP | specified | [R-CI-012](../spec/gitlab-ci-oidc.md) |
-| CIOIDC-037 | Protected refs and protected environments | MVP | specified | [R-CI-011](../spec/gitlab-ci-oidc.md) |
-| CIOIDC-038 | `CI_JOB_TOKEN` properties | P1 | specified | [R-CI-022](../spec/gitlab-ci-oidc.md) |
-| CIOIDC-039 | API endpoints that accept `CI_JOB_TOKEN` | P1 | specified | [R-CI-022](../spec/gitlab-ci-oidc.md) |
-| CIOIDC-040 | Job-token allowlist and scope | P1 | specified | [R-CI-022](../spec/gitlab-ci-oidc.md) |
+| CIOIDC-030 | `id_tokens` keyword | MVP | specified | [R-CI-006](../spec/ci-federation.md), [R-CI-028](../spec/ci-federation.md), [R-NPM-022](../spec/formats/npm.md) |
+| CIOIDC-031 | ID-token signing, issuer, keys and lifetime | MVP | specified | [R-CI-003](../spec/ci-federation.md), [R-CI-004](../spec/ci-federation.md), [R-CI-006](../spec/ci-federation.md), [R-CI-016](../spec/ci-federation.md) |
+| CIOIDC-032 | Standard JWT claims in GitLab ID tokens | MVP | specified | [R-CI-004](../spec/ci-federation.md), [R-CI-006](../spec/ci-federation.md) |
+| CIOIDC-033 | GitLab-specific ID-token claims | MVP | specified | [R-CI-005](../spec/ci-federation.md), [R-CI-006](../spec/ci-federation.md) |
+| CIOIDC-034 | `sub` claim format and customization | MVP | specified | [R-CI-006](../spec/ci-federation.md), [R-CI-012](../spec/ci-federation.md) |
+| CIOIDC-035 | Pipeline source values | MVP | specified | [R-CI-011](../spec/ci-federation.md) |
+| CIOIDC-036 | Fork and merge request pipelines | MVP | specified | [R-CI-012](../spec/ci-federation.md) |
+| CIOIDC-037 | Protected refs and protected environments | MVP | specified | [R-CI-011](../spec/ci-federation.md) |
+| CIOIDC-038 | `CI_JOB_TOKEN` properties | P1 | specified | [R-CI-022](../spec/ci-federation.md) |
+| CIOIDC-039 | API endpoints that accept `CI_JOB_TOKEN` | P1 | specified | [R-CI-022](../spec/ci-federation.md) |
+| CIOIDC-040 | Job-token allowlist and scope | P1 | specified | [R-CI-022](../spec/ci-federation.md) |
 
 </details>
 
@@ -1419,7 +1419,7 @@ Catalog page: [ui-inventory.md](../features/ui-inventory.md) · specified by pri
 | UI-046 | Webhooks screen | P1 | specified | [R-UI-039](../spec/api-and-ui.md) |
 | UI-047 | Webhook editor | P1 | specified | [R-UI-039](../spec/api-and-ui.md) |
 | UI-048 | Webhook troubleshooting tab | P2 | open | – |
-| UI-049 | CI identity integration screen | MVP | specified | [R-UI-035](../spec/api-and-ui.md), [R-CI-027](../spec/gitlab-ci-oidc.md) |
+| UI-049 | CI identity integration screen | MVP | specified | [R-UI-035](../spec/api-and-ui.md), [R-CI-027](../spec/ci-federation.md) |
 | UI-050 | Projects overview | MVP | specified | [R-UI-041](../spec/api-and-ui.md) |
 | UI-051 | Create and edit project dialog | MVP | specified | [R-UI-041](../spec/api-and-ui.md) |
 | UI-052 | Project storage quota indicators | P2 | open | – |
@@ -1649,10 +1649,10 @@ Catalog page: [api-admin-operations.md](../features/api-admin-operations.md) · 
 | ADMAPI-025 | Older permission interface with resource sections | P2 | open | – |
 | ADMAPI-026 | Oldest repository-only permission interface | P2 | open | – |
 | ADMAPI-027 | Webhook management rights and webhook token scope | P1 | specified | [R-API-041](../spec/api-and-ui.md), [R-AUTHZ-012](../spec/authorization.md), [R-OPS-039](../spec/operations-and-observability.md) |
-| ADMAPI-028 | OIDC provider configuration operations | MVP | specified | [R-API-035](../spec/api-and-ui.md), [R-CI-002](../spec/gitlab-ci-oidc.md) |
-| ADMAPI-029 | Identity mapping operations | MVP | specified | [R-API-035](../spec/api-and-ui.md), [R-CI-019](../spec/gitlab-ci-oidc.md) |
-| ADMAPI-030 | Project-scoped identity mappings | P1 | specified | [R-API-035](../spec/api-and-ui.md), [R-CI-023](../spec/gitlab-ci-oidc.md) |
-| ADMAPI-031 | OIDC token exchange | MVP | specified | [R-API-035](../spec/api-and-ui.md), [R-CI-007](../spec/gitlab-ci-oidc.md) |
+| ADMAPI-028 | OIDC provider configuration operations | MVP | specified | [R-API-035](../spec/api-and-ui.md), [R-CI-002](../spec/ci-federation.md) |
+| ADMAPI-029 | Identity mapping operations | MVP | specified | [R-API-035](../spec/api-and-ui.md), [R-CI-019](../spec/ci-federation.md) |
+| ADMAPI-030 | Project-scoped identity mappings | P1 | specified | [R-API-035](../spec/api-and-ui.md), [R-CI-023](../spec/ci-federation.md) |
+| ADMAPI-031 | OIDC token exchange | MVP | specified | [R-API-035](../spec/api-and-ui.md), [R-CI-007](../spec/ci-federation.md) |
 | ADMAPI-032 | SAML configuration operations | P2 | open | – |
 | ADMAPI-033 | Directory (LDAP) connection operations | P2 | open | – |
 | ADMAPI-034 | Directory group settings, search and import operations | P2 | open | – |
@@ -2969,7 +2969,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>629 requirements</summary>
+<summary>639 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3142,6 +3142,9 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-UI-276 | The documentation's illustrations stay current | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-UI-277 | Tables stacked on one page share the column lines they agree on | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-UI-278 | Share by link | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
+| R-UI-279 | The CI view | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
+| R-UI-280 | Connected accounts | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
+| R-UI-281 | Picking a pipeline at the provider | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-UI-220 | The page of a name: a namespace, a scope or a path prefix, in every format that has one | P1 | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-ARCH-037 | The scan listener of `packages` | P1 | [architecture.md](../spec/architecture.md) |
 | R-ARCH-003 | Go module and package layout | MVP | [architecture.md](../spec/architecture.md) |
@@ -3279,6 +3282,14 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-BAS-135 | A pair of deployments under one registration | P1 | [bastion.md](../spec/bastion.md) |
 | R-BAS-138 | The deployments of one registration share its ceiling, slots and throughput | P1 | [bastion.md](../spec/bastion.md) |
 | R-BAS-139 | A Bastion serves a link to one file and refuses it as the main installation does | P1 | [bastion.md](../spec/bastion.md) |
+| R-CI-029 | CI state across replicas, Valkey outages and restores | MVP | [ci-federation.md](../spec/ci-federation.md) |
+| R-CI-030 | Background tasks of the CI exchange | MVP | [ci-federation.md](../spec/ci-federation.md) |
+| R-CI-032 | Writes where the CI system asserts no protection | MVP | [ci-federation.md](../spec/ci-federation.md) |
+| R-CI-033 | Bitbucket Pipelines as a CI issuer | MVP | [ci-federation.md](../spec/ci-federation.md) |
+| R-CI-036 | The CI view: every mapping by pipeline and by repository, with its effective grants | P1 | [ci-federation.md](../spec/ci-federation.md) |
+| R-CI-037 | Provider connections | P1 | [ci-federation.md](../spec/ci-federation.md) |
+| R-CI-038 | Picking a pipeline at the provider | P1 | [ci-federation.md](../spec/ci-federation.md) |
+| R-CI-039 | Every job of an issuer reads | P1 | [ci-federation.md](../spec/ci-federation.md) |
 | R-EP-002 | Endpoint identity comes from the listener | MVP | [endpoints.md](../spec/endpoints.md) |
 | R-EP-004 | TLS on endpoint listeners: certificates by SNI, wildcard certificates, reload | MVP | [endpoints.md](../spec/endpoints.md) |
 | R-EP-006 | Host-root binding: the reserved mechanism | MVP | [endpoints.md](../spec/endpoints.md) |
@@ -3373,8 +3384,6 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-OCI-038 | The upstream catalogue and the delivery rules of an OCI remote | P1 | [formats/oci.md](../spec/formats/oci.md) |
 | R-OCI-039 | The description, the licence and the links from annotations and labels | P1 | [formats/oci.md](../spec/formats/oci.md) |
 | R-OCI-041 | The version page's head, the commands and the files of an image | P1 | [formats/oci.md](../spec/formats/oci.md) |
-| R-CI-029 | CI state across replicas, Valkey outages and restores | MVP | [gitlab-ci-oidc.md](../spec/gitlab-ci-oidc.md) |
-| R-CI-030 | Background tasks of the CI exchange | MVP | [gitlab-ci-oidc.md](../spec/gitlab-ci-oidc.md) |
 | R-HA-067 | Where the scanner runs outside the chart | P1 | [ha-and-helm.md](../spec/ha-and-helm.md) |
 | R-HA-069 | The updater Deployment `malware-updater-freshclam` | P1 | [ha-and-helm.md](../spec/ha-and-helm.md) |
 | R-HA-071 | The signing identity's Secret, in the worker pods only | P1 | [ha-and-helm.md](../spec/ha-and-helm.md) |
@@ -3389,6 +3398,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-AUTH-012 | CSRF protection for cookie-authenticated requests | MVP | [identity-and-authentication.md](../spec/identity-and-authentication.md) |
 | R-AUTH-044 | Who is external: the user's own flag or a group that marks its members external | MVP | [identity-and-authentication.md](../spec/identity-and-authentication.md) |
 | R-AUTH-021 | Dormant-user deactivation | P1 | [identity-and-authentication.md](../spec/identity-and-authentication.md) |
+| R-AUTH-047 | Connected accounts at CI providers | P1 | [identity-and-authentication.md](../spec/identity-and-authentication.md) |
 | R-AUTH-043 | Scheduled authentication tasks | MVP | [identity-and-authentication.md](../spec/identity-and-authentication.md) |
 | R-IMP-001 | The command, and what it is | P1 | [import.md](../spec/import.md) |
 | R-IMP-002 | The source and the credentials | P1 | [import.md](../spec/import.md) |

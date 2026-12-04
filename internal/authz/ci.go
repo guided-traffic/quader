@@ -13,7 +13,7 @@ import (
 )
 
 // CI tokens in the evaluator (R-AUTHZ-014, R-CI-012, R-CI-013, R-CI-015), the seam of Q-CI-17, built by work
-// package W5 of docs/developer/ci-oidc.md.
+// package W5 of docs/developer/ci-federation.md.
 //
 // What a CI token carries is [claims.Frozen], read by the token validator from api_token.ci_context into the
 // token cache entry (internal/auth/token.Info.CI) and handed down as Subject.CI. The evaluator never queries

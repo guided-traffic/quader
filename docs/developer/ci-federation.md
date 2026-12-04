@@ -1,6 +1,6 @@
-# GitLab CI OIDC federation
+# CI OIDC federation
 
-Spec [gitlab-ci-oidc.md](../spec/gitlab-ci-oidc.md) (R-CI-001 to R-CI-030), beta phase 5 (M4). The page is the contract between the work packages
+Spec [ci-federation.md](../spec/ci-federation.md) (R-CI-001 to R-CI-039), beta phase 5 (M4) for GitLab. The page is the contract between the work packages
 that build the federation in parallel, in the shape of [projects.md](projects.md). The decisions behind it are
 [Q-CI-17 to Q-CI-22, Q-CI-26, from W2 Q-CI-27 to Q-CI-29, from W3 Q-CI-35 to Q-CI-37, from W5 Q-CI-38 to Q-CI-40, from W4 Q-CI-41 to Q-CI-43 and, from the fix wave A of the security audit, Q-CI-47 to Q-CI-51](../decisions.md) with [ADR-147](../decisions.md#adr-147--a-ci-token-carries-its-frozen-grants-in-its-cache-entry-and-the-management-api-refuses-ci-tokens-by-default).
 
@@ -8,7 +8,9 @@ Status: built. W1 (issuers and keys, [below](#w1-issuers-and-signing-keys)), W2 
 validation and the shared JWS leaf, [below](#w2-the-claim-engine-and-the-validation)), W3 (the mappings, the dry run and the snippet,
 [below](#w3-the-mappings)), W4 (the token exchange, [below](#w4-the-exchange)), W5 (CI tokens at use time, [below](#w5-use-time)) and W6
 (the admin UI) and W7 ([below](#w7-the-end-to-end-tests-on-kind)) are built. The issuer double the tests exchange against is
-test/oidcstub.
+test/oidcstub. Specified and not built: the other CI systems, the CI view, provider connections, the picker and the read of every
+job of an issuer (R-CI-031 to R-CI-039, packages P1 to P7); each package adds its section here. R-CI-022 is withdrawn; its refusals
+leave the code with package P1.
 
 ## What has to be in your head
 
@@ -154,7 +156,7 @@ the evidence comes from the tests of each work package.
 | Test | What it pins |
 |---|---|
 | `TestACITokenIsRefusedOnTheManagementAPIByDefault`, `TestOnlyTheCurrentTokenOperationsAdmitACIToken` ([ci_gate_test.go](../../internal/api/v1/ci_gate_test.go)) | the gate |
-| `TestTheCISectionDefaults`, `TestTheLifetimeCeilingIsOne`, `TestThePerIssuerBucketIsRetired`, `TestTheJobTokenFallbackIsRefusedByName` (R-CI-022, P2, refused), `TestIssuersFromTheConfiguration` ([ci_test.go](../../internal/config/ci_test.go)) | defaults, refusals, declared issuers |
+| `TestTheCISectionDefaults`, `TestTheLifetimeCeilingIsOne`, `TestThePerIssuerBucketIsRetired`, `TestTheJobTokenFallbackIsRefusedByName` (R-CI-022, withdrawn, refused), `TestIssuersFromTheConfiguration` ([ci_test.go](../../internal/config/ci_test.go)) | defaults, refusals, declared issuers |
 | `TestCIMigration` ([test/integration/postgres/ci_test.go](../../test/integration/postgres/ci_test.go)) | schema, classes, areas, every CI statement |
 | `TestDeclaredCIIssuersReachTheMigrationJob` ([test/chart/ci_test.go](../../test/chart/ci_test.go)) | `config.ci.*` reaches the migration Job and the replicas |
 | the document tests of [internal/api/v1](../../internal/api/v1) | declarations, recent authentication, reserved names, problem responses |
@@ -192,7 +194,7 @@ What the later work packages need to know:
   `subject.ErrKeysUnavailable`; a token without kid for an issuer with no stored set counts as an unknown kid. `Resolve` answers from
   the copy of all issuers; a miss or a disabled hit re-reads them at most once per replica and `cluster.epoch_poll_interval`
   (`rereadIssuers`, Q-CI-51), so an unknown `iss` costs at most one query per interval. The JWK rules are `jws.ParseJWKS`'s
-  ([Q-CI-42](../spec/gitlab-ci-oidc.md#q-ci-42--one-implementation-of-the-key-rules-the-shared-leaf)): keys_jwks.go reduces a fetched set
+  ([Q-CI-42](../spec/ci-federation.md#q-ci-42--one-implementation-of-the-key-rules-the-shared-leaf)): keys_jwks.go reduces a fetched set
   entry by entry with it (a usable key keeps its public members, an ignored one its `kid`, `kty`, `alg` and the reason) and reads the
   stored form with it again; the candidates of a token are `jws.Candidates`, so the key status and the validation cannot disagree.
 - **The metric** `quader_ci_signing_keys_refresh_total{issuer,trigger,outcome}` is incremented by every fetch; the gauge
@@ -214,7 +216,7 @@ waits is listed here with what it waits for; none of it has a test behind a tag.
 |---|---|
 | R-AUTHZ-014 "`POST /api/v1/authz/explain` lists the inline grants with `source.kind` `ci-inline`": the decision's sources already name them (`ci-inline:<issuer>/<mapping>#<n>`); the explainer is not built (Q-AUTHZ-27) | the explainer |
 | R-CI-030's drained cleanup over 100,000 rows (a node drained under the worker): W7 checks where the three tasks run, not a drain under one | a test with 100,000 expired rows and a worker node drained |
-| R-CI-008's `job_token_rejected`, `job_not_running`, `gitlab_unreachable` | R-CI-022 (P2, Q-CI-5); [Q-CI-43](../spec/gitlab-ci-oidc.md#q-ci-43--the-reasons-the-integration-tier-cannot-reach) |
+| R-CI-008's `job_token_rejected`, `job_not_running`, `gitlab_unreachable` | nothing: R-CI-022 is withdrawn ([Q-CI-71](../spec/ci-federation.md#q-ci-71--a-pipeline-signs-in-with-its-jobs-oidc-id-token-only)), and the reasons leave the code with package P1; [Q-CI-43](../spec/ci-federation.md#q-ci-43--the-reasons-the-integration-tier-cannot-reach) |
 
 The tests of W1 itself are [test/integration/ci](../../test/integration/ci) (`issuers_test.go`, `keys_test.go`, `declared_test.go`,
 `tasks_test.go`) and the unit tests of [internal/ci](../../internal/ci).
@@ -228,9 +230,9 @@ The tests of W1 itself are [test/integration/ci](../../test/integration/ci) (`is
 
 Built: the subject-token validation of R-CI-004, the claim engine of R-CI-010 to R-CI-014 with the save-time rules and the nine
 warnings, the pure part of R-CI-007's scope grammar, and the shared leaf `internal/auth/jws` with the login moved onto it. Decided on the
-way: [Q-CI-27](../spec/gitlab-ci-oidc.md#q-ci-27--the-reason-of-a-missing-or-malformed-time-claim) (the reason of a missing or malformed
-time claim), [Q-CI-28](../spec/gitlab-ci-oidc.md#q-ci-28--what-a-condition-accepts-where-r-ci-010-sets-no-rule) (depth, numbers, glob
-length, `ignoreCase`), [Q-CI-29](../spec/gitlab-ci-oidc.md#q-ci-29--what-a-template-substitution-may-render) (empty values, segments,
+way: [Q-CI-27](../spec/ci-federation.md#q-ci-27--the-reason-of-a-missing-or-malformed-time-claim) (the reason of a missing or malformed
+time claim), [Q-CI-28](../spec/ci-federation.md#q-ci-28--what-a-condition-accepts-where-r-ci-010-sets-no-rule) (depth, numbers, glob
+length, `ignoreCase`), [Q-CI-29](../spec/ci-federation.md#q-ci-29--what-a-template-substitution-may-render) (empty values, segments,
 anchors), and the per-mapping bundle (Q-CI-17 as amended).
 
 ### Files
@@ -306,10 +308,10 @@ go test ./internal/ci/claims -run '^$' -fuzz '^FuzzR_CI_014_Template$' -fuzztime
 Built: the mapping store with its principals and the issuer's `mappings_version`, the save-time rules of R-CI-010 to R-CI-014 on every
 write, the policy binding of R-CI-013, the per-replica copy of the mapping sets, `Select`, the dry run, the snippet, the project tier
 with its bounds and its routes, and the delete check of a project. Decided on the way:
-[Q-CI-35](../spec/gitlab-ci-oidc.md#q-ci-35--what-a-mapping-save-writes-into-a-policys-principal-list) (what a save writes into a
+[Q-CI-35](../spec/ci-federation.md#q-ci-35--what-a-mapping-save-writes-into-a-policys-principal-list) (what a save writes into a
 policy's principal list),
-[Q-CI-36](../spec/gitlab-ci-oidc.md#q-ci-36--what-the-dry-run-answers-where-it-cannot-know) (what the dry run answers where it cannot know),
-[Q-CI-37](../spec/gitlab-ci-oidc.md#q-ci-37--the-edges-of-a-projects-mapping-the-policies-it-sees-the-project-lock-and-a-system-administrators-edit)
+[Q-CI-36](../spec/ci-federation.md#q-ci-36--what-the-dry-run-answers-where-it-cannot-know) (what the dry run answers where it cannot know),
+[Q-CI-37](../spec/ci-federation.md#q-ci-37--the-edges-of-a-projects-mapping-the-policies-it-sees-the-project-lock-and-a-system-administrators-edit)
 (the edges of a project's mapping).
 
 ### Files
@@ -382,10 +384,10 @@ then calls `Revoker.RevokeMappingTx` in the same transaction.
 Built: `POST /api/v1/auth/oidc/token` (R-CI-007, R-CI-008), the lifetime (R-CI-016), the replay set and the restore cut-off (R-CI-018),
 the issuance record and the events and metrics of an exchange (R-CI-020), the two budgets and the denial aggregation (R-CI-021), the
 one implementation of the key rules (Q-CI-42). Decided on the way:
-[Q-CI-41](../spec/gitlab-ci-oidc.md#q-ci-41--the-reason-of-a-request-that-cannot-succeed-by-its-own-parameters) (the reason of a
+[Q-CI-41](../spec/ci-federation.md#q-ci-41--the-reason-of-a-request-that-cannot-succeed-by-its-own-parameters) (the reason of a
 request that cannot succeed by its own parameters: `ttl_below_minimum`, an empty `subject_token`),
-[Q-CI-42](../spec/gitlab-ci-oidc.md#q-ci-42--one-implementation-of-the-key-rules-the-shared-leaf) and
-[Q-CI-43](../spec/gitlab-ci-oidc.md#q-ci-43--the-reasons-the-integration-tier-cannot-reach) (the reasons the integration tier cannot
+[Q-CI-42](../spec/ci-federation.md#q-ci-42--one-implementation-of-the-key-rules-the-shared-leaf) and
+[Q-CI-43](../spec/ci-federation.md#q-ci-43--the-reasons-the-integration-tier-cannot-reach) (the reasons the integration tier cannot
 reach). The gaps are H-419 and H-420 of [ci-federation.md](../security/ci-federation.md#what-this-does-not-cover).
 
 ### Files
@@ -470,9 +472,9 @@ sent or a `qdr_cit_` value, and that no log line holds a CI token an answer issu
 Built: R-AUTHZ-014 in the evaluator, the ownership of a GitLab project (R-CI-015), the revocation of CI tokens (R-CI-017), the
 issuance API with the project's view (R-CI-020, Q-CI-26), the two retention tasks (R-CI-030), the gauge `quader_ci_tokens_active`, and
 `IssueCITx` (moved from W4 so that the tests have real CI tokens). Decided on the way:
-[Q-CI-38](../spec/gitlab-ci-oidc.md#q-ci-38--the-revocation-reason-of-a-ci-tokens-row-and-the-events-of-a-revocation) (the row reason
-and the events of a revocation), [Q-CI-39](../spec/gitlab-ci-oidc.md#q-ci-39--a-refused-install-of-a-ci-token-answers-as-every-refused-read)
-(a refused install is a `404` under `hide_existence`), [Q-CI-40](../spec/gitlab-ci-oidc.md#q-ci-40--what-a-ci-publish-claims-when-several-grants-allow-it-and-what-an-added-ci-project-owner-shows)
+[Q-CI-38](../spec/ci-federation.md#q-ci-38--the-revocation-reason-of-a-ci-tokens-row-and-the-events-of-a-revocation) (the row reason
+and the events of a revocation), [Q-CI-39](../spec/ci-federation.md#q-ci-39--a-refused-install-of-a-ci-token-answers-as-every-refused-read)
+(a refused install is a `404` under `hide_existence`), [Q-CI-40](../spec/ci-federation.md#q-ci-40--what-a-ci-publish-claims-when-several-grants-allow-it-and-what-an-added-ci-project-owner-shows)
 (a `bind_project` grant decides the claim; an added project owner's display). H-415 and H-417 of that time are closed
 ([below](#issued-tokens-follow-a-narrowing)), H-416 stays on [ci-federation.md](../security/ci-federation.md#what-this-does-not-cover).
 
@@ -543,12 +545,12 @@ and the events of a revocation), [Q-CI-39](../spec/gitlab-ci-oidc.md#q-ci-39--a-
 
 The findings of the security audit and the code review of phase 5 (2026-11-03) on the tiers, the declared issuers, the cost of an
 exchange and the edges of the exchange and the issuer writes. Decided on the way:
-[Q-CI-47](../spec/gitlab-ci-oidc.md#q-ci-47--a-project-tier-changes-only-what-its-own-tier-gives-a-token) (a project tier changes only
+[Q-CI-47](../spec/ci-federation.md#q-ci-47--a-project-tier-changes-only-what-its-own-tier-gives-a-token) (a project tier changes only
 its own contribution),
-[Q-CI-48](../spec/gitlab-ci-oidc.md#q-ci-48--a-declared-issuers-issuer-url-and-kind-never-change-under-its-name) (a declared issuer's
-identity), [Q-CI-49](../spec/gitlab-ci-oidc.md#q-ci-49--what-bounds-the-cost-of-an-exchange) (the cost bounds),
-[Q-CI-50](../spec/gitlab-ci-oidc.md#q-ci-50--an-issuer-change-that-moves-trust-resets-the-keys-or-is-refused) (key location and pin
-changes), [Q-CI-51](../spec/gitlab-ci-oidc.md#q-ci-51--what-the-exchange-tells-a-caller-and-when-a-replica-learns-an-issuer) (the scope
+[Q-CI-48](../spec/ci-federation.md#q-ci-48--a-declared-issuers-issuer-url-and-kind-never-change-under-its-name) (a declared issuer's
+identity), [Q-CI-49](../spec/ci-federation.md#q-ci-49--what-bounds-the-cost-of-an-exchange) (the cost bounds),
+[Q-CI-50](../spec/ci-federation.md#q-ci-50--an-issuer-change-that-moves-trust-resets-the-keys-or-is-refused) (key location and pin
+changes), [Q-CI-51](../spec/ci-federation.md#q-ci-51--what-the-exchange-tells-a-caller-and-when-a-replica-learns-an-issuer) (the scope
 answer, the prefix order, the replay margin, the issuer re-read). The gaps are H-426 and H-427 of
 [ci-federation.md](../security/ci-federation.md#what-this-does-not-cover); H-413 is corrected there, H-418 closed.
 
@@ -597,8 +599,8 @@ answer, the prefix order, the replay margin, the issuer re-read). The gaps are H
 
 ## Issued tokens follow a narrowing
 
-The owner's choice D5 (c) of 2026-11-30 closes three gaps where each arises ([R-CI-013](../spec/gitlab-ci-oidc.md#r-ci-013--grant-specification),
-[R-CI-017](../spec/gitlab-ci-oidc.md#r-ci-017--ci-token-identity-presentation-and-revocation),
+The owner's choice D5 (c) of 2026-11-30 closes three gaps where each arises ([R-CI-013](../spec/ci-federation.md#r-ci-013--grant-specification),
+[R-CI-017](../spec/ci-federation.md#r-ci-017--ci-token-identity-presentation-and-revocation),
 [R-AUTHZ-002](../spec/authorization.md#r-authz-002--principals-and-the-principal-set-of-a-request)); no setting was added.
 
 | Gap | What holds now | Where |

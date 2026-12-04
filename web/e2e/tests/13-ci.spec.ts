@@ -6,7 +6,7 @@ import { bobPassword, expect, expectAccessible, applyFilters, openFilters, quali
 // reads the issuance of an exchange and revokes it; an Owner of a project manages a mapping of its project. Every screen is
 // checked with axe in both colour schemes.
 //
-// TestE1_11Journeys mints the two ID tokens (a protected tag of acme/billing/invoice-api, as docs/spec/gitlab-ci-oidc.md writes
+// TestE1_11Journeys mints the two ID tokens (a protected tag of acme/billing/invoice-api, as docs/spec/ci-federation.md writes
 // it) and passes them with the issuer URL: QUADER_E2E_OIDCSTUB_ISSUER, QUADER_E2E_CI_TOKEN_PASTE, QUADER_E2E_CI_TOKEN_EXCHANGE.
 
 function env(name: string): string {
@@ -32,7 +32,7 @@ const projectRepo = `${run}-prj-repo`;
 const projectGroup = `${run}-leads`;
 const projectMapping = `${run}-publish`; // a project mapping's name is unique within the project (R-CI-009)
 
-// The condition of the reference mapping (docs/spec/gitlab-ci-oidc.md, Examples).
+// The condition of the reference mapping (docs/spec/ci-federation.md, Examples).
 const match = {
   all: [
     { claim: 'namespace_id', equals: '4711' },

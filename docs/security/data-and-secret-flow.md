@@ -227,9 +227,9 @@ A sealed value is stored as `v1:<key ID>:<base64(nonce ‖ ciphertext ‖ tag)>`
 - AES-256-GCM with a random 96-bit nonce per value, from `crypto/rand`;
 - the key ID is in clear, so a value under an old key is found and re-sealed by its ID, and an unknown ID names only the ID
   (`ErrUnknownKey`);
-- the additional data binds the value to its row and column. It is the count of primary-key parts, then the strings
-  `quader/sealed/v1`, the table name, the column name and each primary-key part, every string prefixed with its length as
-  an unsigned varint ([keyring.go](../../internal/secrets/keyring.go), `aad`). A value moved to another row or column fails
+- the additional data binds the value to its row and column. It is the strings `quader/sealed/v1`, the table name and the
+  column name, then the count of primary-key parts, then each primary-key part, every string prefixed with its length as an
+  unsigned varint ([keyring.go](../../internal/secrets/keyring.go), `aad`). A value moved to another row or column fails
   authentication (`ErrAuthentication`), and two different row keys do not encode alike (`("a:b")` and `("a", "b")` differ);
 - a row key with the wrong number of parts is refused (`ErrRowKey`), and a column that is not registered cannot be sealed or
   opened (`ErrUnregistered`).

@@ -28,7 +28,7 @@ import { Versioned } from '../repositories-api';
 
 /*
  * In-memory fake of the CI service (R-UI-035, R-UI-036, R-UI-047 component tier), written against the
- * contract of docs/developer/ci-oidc.md. It models what the screens
+ * contract of docs/developer/ci-federation.md. It models what the screens
  * depend on: the `ETag` of a replace (412), a configuration issuer that refuses writes, the
  * validation codes of an issuer, the save-time rules and warnings of a mapping, a priority that is
  * taken (409), the bounds of a project's mapping, a dry run that evaluates the stored mappings in

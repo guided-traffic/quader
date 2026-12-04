@@ -18,7 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/observability"
 )
 
-// The wiring of the CI federation (docs/developer/ci-oidc.md): the issuer and key service (W1), the mapping store
+// The wiring of the CI federation (docs/developer/ci-federation.md): the issuer and key service (W1), the mapping store
 // (W3), the revoker and the issuance service (W5) on every role, the token exchange (W4) on a replica with a client
 // listener, the three tasks and the metrics.
 
@@ -40,7 +40,7 @@ const (
 	DefaultCIIssuanceRetentionSchedule = "40 3 * * *"
 )
 
-// AreaCI is the CI federation's services (docs/developer/ci-oidc.md). Every role builds it: a web replica
+// AreaCI is the CI federation's services (docs/developer/ci-federation.md). Every role builds it: a web replica
 // resolves issuers and keys for the exchange, a worker replica runs the tasks.
 const AreaCI Area = "ci"
 

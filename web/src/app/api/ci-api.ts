@@ -6,7 +6,7 @@ import { Versioned } from './repositories-api';
 import { Schema } from './types';
 
 /*
- * GitLab CI identity (R-UI-035, R-UI-036, R-API-035; docs/developer/ci-oidc.md). The system routes
+ * GitLab CI identity (R-UI-035, R-UI-036, R-API-035; docs/developer/ci-federation.md). The system routes
  * belong to the administrators, the project routes (`/projects/{key}/ci/…`, Q-CI-26) to the
  * administrators of a project. Every method takes the project key of the scope or null for the
  * system tier, so one screen serves both. An issuer, a mapping and a replace carry an `ETag`; the

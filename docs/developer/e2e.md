@@ -2715,8 +2715,8 @@ and Visual Studio, and the drain and failover part of E3.6 (phase 7).
 ## The OIDC issuer double
 
 [test/oidcstub](../../test/oidcstub) plays a GitLab instance as an OpenID Connect issuer for the tests of GitLab CI OIDC (M4, WP4.6;
-[R-CI-003](../spec/gitlab-ci-oidc.md#r-ci-003--discovery-signing-keys-caching-and-rotation) to
-[R-CI-006](../spec/gitlab-ci-oidc.md#r-ci-006--gitlab-job-configuration-contract), R-CI-018, R-CI-021). It signs GitLab-shaped ID
+[R-CI-003](../spec/ci-federation.md#r-ci-003--discovery-signing-keys-caching-and-rotation) to
+[R-CI-006](../spec/ci-federation.md#r-ci-006--gitlab-job-configuration-contract), R-CI-018, R-CI-021). It signs GitLab-shaped ID
 tokens with keys that rotate, serves them over TLS with its own CA, fails on command, and counts what it was asked. It depends on the
 standard library only (it must not import `internal/ci`: a test of the validation must not share code with it).
 
@@ -2797,7 +2797,7 @@ non-integer NumericDate), `Remove` drops claims. For the negative cases of R-CI-
 | Option | Case |
 |---|---|
 | `Alg` `RS256`/`RS384`/`RS512`/`PS256`/`ES256`/`EdDSA` | the algorithm (the key family follows) |
-| `Alg` `HS256`/`HS384`/`HS512` | the algorithm-confusion token: the HMAC secret is the PEM of the newest RSA public key ([Q-CI-24](../spec/gitlab-ci-oidc.md#q-ci-24--the-secret-of-the-algorithm-confusion-token)), or `HMACSecret` |
+| `Alg` `HS256`/`HS384`/`HS512` | the algorithm-confusion token: the HMAC secret is the PEM of the newest RSA public key ([Q-CI-24](../spec/ci-federation.md#q-ci-24--the-secret-of-the-algorithm-confusion-token)), or `HMACSecret` |
 | `Alg` `none` | an unsecured JWT (`header.payload.` with an empty signature) |
 | `JWE` | a five-part value in the shape of a compact JWE |
 | `KID`, `NoKID`, `HeaderKID` | the signing key, no `kid` in the header, a `kid` of your choice (unknown, or 300 characters) |
@@ -2854,7 +2854,7 @@ library against its JWKS, and show each fault doing what it says.
 ### Control API
 
 For the tests on kind. A second TLS listener (`-control-listen`, 8444; why it is separate:
-[Q-CI-23](../spec/gitlab-ci-oidc.md#q-ci-23--where-the-issuer-doubles-control-api-listens)) that needs `Authorization: Bearer <token>`; the token is
+[Q-CI-23](../spec/ci-federation.md#q-ci-23--where-the-issuer-doubles-control-api-listens)) that needs `Authorization: Bearer <token>`; the token is
 read from the environment variable `OIDCSTUB_CONTROL_TOKEN` (or `-control-token-file`), and without one the listener is off. All bodies are JSON;
 the requests are never counted and no fault touches them.
 
@@ -2894,7 +2894,7 @@ the default egress policy admits the pod address of the double (Quader fetched d
 ### Validating the double against a real GitLab
 
 The CI tests run against the double only, never against a real GitLab or gitlab.com
-([Q-CI-25](../spec/gitlab-ci-oidc.md#q-ci-25--gitlabs-behaviour-is-validated-against-a-real-instance-the-tests-run-against-the-double), owner
+([Q-CI-25](../spec/ci-federation.md#q-ci-25--gitlabs-behaviour-is-validated-against-a-real-instance-the-tests-run-against-the-double), owner
 2026-11-02). What keeps the double honest is a recording of what a real instance issues. `make oidc-fixtures` makes that recording, and
 [fixture_test.go](../../test/oidcstub/fixture_test.go) checks the double against it in every `go test` run.
 
@@ -2919,7 +2919,7 @@ document and key set were fetched by hand: the same members and the same caching
 
 In every case: all claims are strings except `aud`, `exp`, `iat`, `nbf` and `runner_id`; `jti` is a UUID; `nbf = iat - 5`; the header is
 `{"kid","typ":"JWT","alg":"RS256"}`. No claim names an ancestor group by ID
-([H-27](../spec/gitlab-ci-oidc.md#h-27--group-hierarchies-cannot-be-pinned-by-immutable-id)). The other two files hold the instance-wide facts:
+([H-27](../spec/ci-federation.md#h-27--group-hierarchies-cannot-be-pinned-by-immutable-id)). The other two files hold the instance-wide facts:
 
 - `issuer.json`: the discovery document, GitLab's caching headers, and three keys. Those are the OpenID Connect key (4096 bits), the CI key
   (2048 bits), which signed the token that was checked (RS256, RSASSA-PKCS1-v1_5), and a Cloud Connector key. Every `kid` is the key's RFC 7638
@@ -3412,7 +3412,7 @@ included) and the clients' audits read what they wrote.
 
 ## The CI tests
 
-The tests of GitLab CI OIDC (M4, [R-CI-028](../spec/gitlab-ci-oidc.md#r-ci-028--reference-pipeline-npm-and-nuget-from-gitlab-ci), roadmap E4.1 and E4.4 to
+The tests of GitLab CI OIDC (M4, [R-CI-028](../spec/ci-federation.md#r-ci-028--reference-pipeline-npm-and-nuget-from-gitlab-ci), roadmap E4.1 and E4.4 to
 E4.7) run the reference pipeline of the specification's Examples with the real npm and .NET clients of the [npm](#the-npm-client-matrix) and
 [NuGet](#the-nuget-clients) client pods, against the [issuer double](#the-oidc-issuer-double) and a chart-installed Quader in the scatter profile
 (three `web` replicas, every request to another one). No test runs against a real GitLab (Q-CI-25).
@@ -3435,12 +3435,12 @@ an outage take minutes (owner, [promt.md](../projektplan/promt.md) step 4). A re
 
 ### How a job runs
 
-The pipeline is not typed again in the tests. `specExamples` reads [docs/spec/gitlab-ci-oidc.md](../spec/gitlab-ci-oidc.md), section Examples: the
+The pipeline is not typed again in the tests. `specExamples` reads [docs/spec/ci-federation.md](../spec/ci-federation.md), section Examples: the
 issuer and mapping bodies (the issuer's URL becomes the double's, with `ca_bundle_ref` naming the dev CA), the `.gitlab-ci.yml` (the hidden job's
 `before_script` and the `script` of `publish-npm` and `push-nuget`, run in one `bash -e -o pipefail` as the runner does) and the `nuget.config`;
 the example host becomes `localhost:<edge port>`. A job gets its variables (`QUADER_URL`, `CI_*` from the claims), its ID token as a variable
 (never a line of the log), a checkout of the repository (`package.json`, the lockfile, the solution and the project) and runs inside the client
-pod, whose forwarder carries `https://localhost:<port>` to the edge. The pod has `curl` and `jq` ([Q-CI-45](../spec/gitlab-ci-oidc.md#q-ci-45--curl-and-jq-in-the-client-images-of-the-end-to-end-tests));
+pod, whose forwarder carries `https://localhost:<port>` to the edge. The pod has `curl` and `jq` ([Q-CI-45](../spec/ci-federation.md#q-ci-45--curl-and-jq-in-the-client-images-of-the-end-to-end-tests));
 `npm` is the row `npm11`. The ID token is minted by the double with the claim set of a recorded fixture ([testdata](../../test/oidcstub/testdata)),
 whose IDs and paths are those of the Examples. After the script the harness copies `$QUADER_TOKEN` into a file of the pod, so that a test can try the
 token the job revoked; the file is outside the log. The job's log goes to `.out/e2e/ci-job-<name>-<run>-<id>.log`.
@@ -3466,7 +3466,7 @@ token the job revoked; the file is outside the log. The job's log goes to `.out/
 
 - **The Example's `dotnet nuget push` got 401 on the service index** of an installation that does not serve anonymous requests: the client fetches the index before it
   sends the API key, and only the source `quader` (`nuget-all`) had credentials. The `nuget.config` of the Examples now names `nuget-internal` as a source with the same
-  credentials ([Q-CI-44](../spec/gitlab-ci-oidc.md#q-ci-44--the-examples-nugetconfig-names-the-push-source)); the user manual has the same file.
+  credentials ([Q-CI-44](../spec/ci-federation.md#q-ci-44--the-examples-nugetconfig-names-the-push-source)); the user manual has the same file.
 - **A job names the instance UID of its replica**, not the pod name; `TestCITasks` maps it through the replica list.
 - **The double must not be evicted by a drain**: its keys and counters are in memory, so `oidcstub.yaml` pins it to the control-plane node like the driver and the client pods. The first run
   of `ci-ha` found it on the drained node.

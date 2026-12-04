@@ -5,7 +5,7 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 )
 
-// The CI federation's handlers (R-API-035, docs/developer/ci-oidc.md), one file per work package:
+// The CI federation's handlers (R-API-035, docs/developer/ci-federation.md), one file per work package:
 //
 //	ci_issuers_api.go     W1  issuers and signing keys
 //	ci_mappings_api.go    W3  mappings and the dry run

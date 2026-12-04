@@ -1,5 +1,5 @@
 -- Queries of the identity mappings (R-CI-009, R-CI-017, R-CI-019, Q-CI-10, Q-CI-15), the statements of
--- work package W3 (docs/developer/ci-oidc.md). Identifiers are read as text and written through
+-- work package W3 (docs/developer/ci-federation.md). Identifiers are read as text and written through
 -- text::uuid (R-ARCH-002). Every write runs on the caller's meta.Tx after CiIssuerLock took the
 -- issuer's row FOR UPDATE; it increments the issuer's mappings_version (CiIssuerBumpMappings) and
 -- notifies the area ci_mappings. The match, grants and options columns hold the wire form of

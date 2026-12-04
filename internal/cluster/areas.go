@@ -122,7 +122,7 @@ func init() {
 	RegisterArea(Area{Name: AreaMetadataChanged, Owner: "R-REPO-020", Class: SignalArea})
 	// <<< M2 schema
 	//
-	// The areas of the CI federation (gitlab-ci-oidc.md, R-CI-002, R-CI-003, R-CI-009). Their
+	// The areas of the CI federation (ci-federation.md, R-CI-002, R-CI-003, R-CI-009). Their
 	// cluster_epoch rows are seeded by 00026_ci_oidc.
 	// >>> M4 ci
 	RegisterArea(Area{Name: AreaCIMappings, Owner: "R-CI-009", Class: ChangeArea, PayloadVersion: 1})

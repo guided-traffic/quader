@@ -258,15 +258,15 @@ administrators included (Q-EP-12); an endpoint without exposure rules (`exposure
 endpoint's default) adds none. System administration is a separate role, not a repository action.
 Every authorization decision can be audited.
 
-**INV-10 · CI identity (GitLab).** A GitLab job authenticates with a GitLab-issued OIDC ID token
-(`id_tokens:` keyword, audience = Quader's base URL) and exchanges it at
-`POST /api/v1/auth/oidc/token` for a short-lived `qdr_cit_` token. Quader validates the
-signature against the JWKS of the configured GitLab issuer, and `iss`, `aud`, `exp`, `nbf`,
-`iat`. Identity mappings then match claims (`project_path`, `namespace_path`, `ref`, `ref_type`,
-`ref_protected`, `environment`, `pipeline_source`, `user_login`, …) and grant permissions; a grant
-may be templated from claims (e.g. a package-name pattern derived from `project_path`). Verifying
-a raw `CI_JOB_TOKEN` against the GitLab API is an optional fallback mode, off by default;
-specified as P2 in [gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-022.
+**INV-10 · CI identity.** A CI job authenticates with an OIDC ID token that its CI system issues
+(GitLab's `id_tokens:` keyword, GitHub's `id-token: write`, Bitbucket's `oidc: true`, a generic issuer's
+equivalent; audience = Quader's base URL) and exchanges it at `POST /api/v1/auth/oidc/token` for a
+short-lived `qdr_cit_` token. Quader validates the signature against the JWKS of the configured CI
+issuer, and `iss`, `aud`, `exp`, `nbf`, `iat`. Identity mappings then match claims (`project_id`,
+`ref`, `ref_protected`, `environment`, `pipeline_source`, …, as the CI system names them) and grant
+permissions; a grant may be templated from claims (e.g. a package-name pattern derived from
+`project_path`). A CI system's native job token (`CI_JOB_TOKEN`, `GITHUB_TOKEN`) is never accepted
+(the owner, 2026-12-04, [ci-federation.md](ci-federation.md#q-ci-71--a-pipeline-signs-in-with-its-jobs-oidc-id-token-only)).
 
 **INV-11 · Pull-through proxy.** A remote repository fetches from its upstream on a cache miss, and
 fetches ahead only for a reason: the content of a version a client probed (named exactly that
@@ -451,7 +451,7 @@ acceptance criteria.
 | [storage.md](storage.md) | `R-STOR` | Blob store on S3, metadata schema, upload/download pipeline, garbage collection, quotas, cleanup, storage work per role and across replicas, storage state in backups |
 | [identity-and-authentication.md](identity-and-authentication.md) | `R-AUTH` | OIDC login, sessions, users, groups, service accounts, tokens, client authentication |
 | [authorization.md](authorization.md) | `R-AUTHZ` | Permission model, visibility levels and the wiki, evaluation, package ownership, administration roles |
-| [gitlab-ci-oidc.md](gitlab-ci-oidc.md) | `R-CI` | GitLab CI OIDC token exchange, identity mappings, `CI_JOB_TOKEN` fallback |
+| [ci-federation.md](ci-federation.md) | `R-CI` | CI OIDC token exchange for GitLab, GitHub, Bitbucket and generic issuers, provider profiles, identity mappings, the CI view, picking a pipeline at its provider |
 | [formats/npm.md](formats/npm.md) | `R-NPM` | npm registry protocol, local/remote/virtual behavior |
 | [formats/nuget.md](formats/nuget.md) | `R-NUGET` | NuGet v3 protocol, symbols, local/remote/virtual behavior |
 | [formats/oci.md](formats/oci.md) | `R-OCI` | OCI distribution API under `/v2/` for container images and other OCI content (Docker image manifests included): token service, uploads across replicas, indexes, referrers, deletion, remote in both modes with the mirror's discovery of images, tags and platforms, virtual resolution, bound hosts (phase T-16) |

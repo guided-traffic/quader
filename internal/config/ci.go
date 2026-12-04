@@ -12,7 +12,7 @@ import (
 // CI is the ci section (R-CI-001, R-CI-003, R-CI-007, R-CI-009, R-CI-016, R-CI-018, R-CI-020,
 // R-CI-021, R-CI-022): the GitLab CI OIDC federation's limits, lifetimes, retention and the issuers
 // the configuration declares. The defaults are the specification's (proposed). The behaviour is
-// docs/developer/ci-oidc.md's.
+// docs/developer/ci-federation.md's.
 type CI struct {
 	SigningKeys CISigningKeys `yaml:"signing_keys"`
 	Exchange    CIExchange    `yaml:"exchange"`

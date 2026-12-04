@@ -1,7 +1,7 @@
 # Identity and authentication
 
 Status: built, except R-AUTH-034 (npm web login), R-AUTH-035 (npm legacy login and logout), R-AUTH-036 (the browser login handoff for
-other command-line tools) and R-AUTH-039 (SCIM 2.0 provisioning), all P1.
+other command-line tools), R-AUTH-039 (SCIM 2.0 provisioning) and R-AUTH-047 (connected accounts at CI providers), all P1.
 
 This page specifies how Quader establishes who is calling. It covers the browser login of humans
 through OpenID Connect, the server-side UI session, the local administrator, and the
@@ -14,7 +14,7 @@ The neighbouring pages own the rest:
 
 - What an authenticated principal may do is in [authorization.md](authorization.md).
 - How a GitLab job exchanges its ID token for a `qdr_cit_` token is in
-  [gitlab-ci-oidc.md](gitlab-ci-oidc.md).
+  [ci-federation.md](ci-federation.md).
 - Where audit events are stored and queried is in
   [operations-and-observability.md](operations-and-observability.md).
 - The npm and NuGet endpoints that carry the credentials are in [formats/npm.md](formats/npm.md)
@@ -43,14 +43,14 @@ Covers: this page draws on these catalog pages:
 | UI session | user, local administrator | OIDC login (R-AUTH-006), local form (R-AUTH-014) | `__Host-qdr_session` cookie | idle 1 h, absolute 12 h |
 | `qdr_pat_…` | user | UI or API (R-AUTH-027), npm web login (R-AUTH-034), device login (R-AUTH-036) | Bearer, Basic password, NuGet API key | default 90 days, maximum 365 days |
 | `qdr_sat_…` | service account | administrator API or `quader admin` (R-AUTH-015, R-AUTH-027) | same | default 90 days, maximum 365 days |
-| `qdr_cit_…` | CI identity mapping | CI exchange ([gitlab-ci-oidc.md](gitlab-ci-oidc.md)) | same | at most 6 h |
+| `qdr_cit_…` | CI identity mapping | CI exchange ([ci-federation.md](ci-federation.md)) | same | at most 6 h |
 
 ```text
  browser ──/auth/oidc/{p}/start──► IdP ──code──► /auth/oidc/{p}/callback ──► ui_session ──► __Host-qdr_session cookie
                                                      │ JIT user, group sync
  browser (session) ──POST /api/v1/tokens──────────────────────────────────► api_token (PAT, hash only)
  npm login ──/-/v1/login──► approval page (session) ──► poll doneUrl ──────► api_token (PAT)
- GitLab job ──POST /api/v1/auth/oidc/token──────────────────────────────────► api_token (CIT)   [gitlab-ci-oidc.md]
+ GitLab job ──POST /api/v1/auth/oidc/token──────────────────────────────────► api_token (CIT)   [ci-federation.md]
  any client ──Bearer | Basic(any:token) | X-NuGet-ApiKey──► R-AUTH-001 pipeline ──► principal + scope ──► authorization.md
 ```
 
@@ -149,9 +149,8 @@ Normative rules:
 - `Bearer` and Basic credentials MUST be Quader tokens (R-AUTH-022), or, as `Bearer` below `/v2/`, registry
   tokens (item 2). Any other value MUST be rejected without a database lookup; so MUST a registry token
   whose MAC, expiry or endpoint does not verify. This covers identity-provider access tokens and ID tokens,
-  JWTs in general, and passwords, including the local administrator's password. There is one extension
-  point: when [gitlab-ci-oidc.md](gitlab-ci-oidc.md)'s optional job-token fallback is enabled,
-  the stage hands a Basic credential whose username is `gitlab-ci-token` to that verifier.
+  JWTs in general, CI systems' native job tokens ([ci-federation.md](ci-federation.md) R-CI-022 is withdrawn),
+  and passwords, including the local administrator's password.
 - **Endpoint rules.** After selecting the credential, the stage applies the rules of the endpoint
   the request arrived on ([endpoints.md](endpoints.md) R-EP-010): the session cookie is evaluated
   only on an endpoint whose surface holds `ui` (the default endpoint) and is ignored elsewhere; a
@@ -180,7 +179,7 @@ Normative rules:
   these exact routes the stage MUST NOT evaluate the `Authorization` header: the request reaches
   the handler as unauthenticated, and the rule above that rejects every non-token `Bearer` value
   with 401 does not apply. The handler validates the ID token exactly as the CI exchange does
-  ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-004). The header is still redacted in logs (below).
+  ([ci-federation.md](ci-federation.md) R-CI-004). The header is still redacted in logs (below).
 - A storage outage during validation MUST answer 503, not 401, so clients do not discard or
   re-prompt for working credentials.
 - Valkey being unavailable or emptied MUST NOT turn a rejection into an acceptance, and MUST NOT
@@ -897,7 +896,7 @@ Priority: **MVP** · Covers: AUTHN-007, AUTHN-037
   (R-AUTH-014); the parameter also waives `auto_redirect` for that visit (Q-UI-125).
 
 **A provider removed from `auth.oidc.providers`** ends what it created, as a disabled local administrator ends its sessions
-(R-AUTH-014) and a CI issuer removed from `ci.issuers` revokes its tokens ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-001, R-CI-017):
+(R-AUTH-014) and a CI issuer removed from `ci.issuers` revokes its tokens ([ci-federation.md](ci-federation.md) R-CI-001, R-CI-017):
 
 | What | When | Recorded |
 |---|---|---|
@@ -1446,7 +1445,7 @@ Priority: **MVP** · Covers: IAM-001, IAM-003, IAM-004, IAM-009, ADMAPI-004, ADM
 [authorization.md](authorization.md) can bind policies to `principal.id` uniformly. The kind
 `anonymous` has exactly one built-in row (R-AUTH-037), the actor of a request without a credential, which no policy entry,
 role binding, membership or owner record may name ([authorization.md](authorization.md) Q-AUTHZ-279). The
-`ci_mapping` subtype is owned by [gitlab-ci-oidc.md](gitlab-ci-oidc.md):
+`ci_mapping` subtype is owned by [ci-federation.md](ci-federation.md):
 
 - Its principal `name` is `<CI issuer name>/<mapping name>` for a mapping of the system tier, for
   example `gitlab-com/acme-release-publish` (Q-CI-10), and `<CI issuer name>/<projectKey>/<mapping name>`
@@ -1457,7 +1456,7 @@ role binding, membership or owner record may name ([authorization.md](authorizat
   its parts: two parts name a system mapping, three a project's.
 - It is never renamed, because its parts are immutable.
 - The row is created and deleted together with the mapping, in the same transaction
-  ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-009).
+  ([ci-federation.md](ci-federation.md) R-CI-009).
 
 **User record:**
 
@@ -2074,7 +2073,7 @@ Priority: **MVP** · Covers: TOK-002, TOK-004, TOK-006
 |---|---|---|---|
 | Personal access token (PAT) | `qdr_pat_` | user | the user (UI, API, npm web login, device login) |
 | Service-account token (SAT) | `qdr_sat_` | service account; each SAT is a secret of one technical token (R-AUTH-045), which the UI and the API name a technical token | administrators, Owners of the account's project, owners (P1), `quader admin` |
-| CI token (CIT) | `qdr_cit_` | CI identity mapping | the CI exchange only ([gitlab-ci-oidc.md](gitlab-ci-oidc.md)) |
+| CI token (CIT) | `qdr_cit_` | CI identity mapping | the CI exchange only ([ci-federation.md](ci-federation.md)) |
 | Bastion token (BST) | `qdr_bst_` | Bastion registration (principal kind `bastion`) | holders of `endpoints:write`, `quader admin bastion token create`; accepted only by the Bastion interface ([bastion.md](bastion.md) R-BAS-004, R-BAS-005; phase 5b) |
 | Link to a stored file (LNK) | `qdr_lnk_` | none: the link subject of one file | whoever may deploy to the file's path; read only from the path of `/files/-/<link>/<name>`, an unknown token in a header ([storage.md](storage.md) R-STOR-112, R-STOR-113); shown again from its sealed copy ([Q-STOR-535](storage.md#q-stor-535--a-link-is-stored-sealed-and-shown-again)), the one exception to "exactly once" below |
 
@@ -2397,7 +2396,7 @@ CREATE TABLE api_token (
   last_used_addr     inet,
   rejection_logged_at timestamptz,                                   -- step 4: token.rejected once per hour, cluster-wide
   expiry_notified_at timestamptz,
-  ci_context         jsonb,                                          -- owned by gitlab-ci-oidc.md
+  ci_context         jsonb,                                          -- owned by ci-federation.md
   CHECK (type = 'sat' OR expires_at IS NOT NULL)
 );
 CREATE INDEX api_token_principal_active ON api_token (principal_id) WHERE revoked_at IS NULL;
@@ -2509,13 +2508,13 @@ from it (Q-AUTH-199). The package owner changes and the cancellation of a job ha
   `packages` and `paths` ([authorization.md](authorization.md) Q-AUTHZ-9).
 - Scopes are immutable after creation. Rotation keeps the scope; changing it means a new token.
 - The default for PATs and SATs is `{"inherit": true}`.
-- A CIT uses the same structure. The identity mappings of [gitlab-ci-oidc.md](gitlab-ci-oidc.md)
+- A CIT uses the same structure. The identity mappings of [ci-federation.md](ci-federation.md)
   decide what its owner holds; the stored scope only narrows that, as for every token:
   - without `scope` in the exchange request, the stored scope is `{"inherit": true}`;
   - with `scope`, it is `{"inherit": false, "repositories": [...]}`, translated item by item from
     that OAuth scope string: each item `<action>:<selector>` becomes one grant
     `{"repositories": [<selector>], "actions": [<action>]}`, and an item without selector stands
-    for `@any` ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-007, Q-CI-2). For example,
+    for `@any` ([ci-federation.md](ci-federation.md) R-CI-007, Q-CI-2). For example,
     `read:web/npm-all deploy:web/npm-internal` is stored as
     `{"inherit": false, "repositories": [{"repositories": ["web/npm-all"], "actions": ["read"]},
     {"repositories": ["web/npm-internal"], "actions": ["deploy"]}]}`.
@@ -2595,7 +2594,7 @@ Priority: **MVP** · Covers: TOK-017, TOK-018, TOK-019, IAM-038, ADMAPI-042
 |---|---|---|---|
 | PAT | 2160 h (90 days) | 8760 h (365 days) | never |
 | SAT | 2160 h | 8760 h | only if `sat.allow_non_expiring` is true (default false), and only by an administrator |
-| CIT | set by [gitlab-ci-oidc.md](gitlab-ci-oidc.md) | 6 h (hard ceiling) | never |
+| CIT | set by [ci-federation.md](ci-federation.md) | 6 h (hard ceiling) | never |
 
 **Requests (TOK-017):**
 
@@ -2633,7 +2632,7 @@ included. Every default is a finite duration; there is no "no default forced" se
 | npm web login (R-AUTH-034), device login (R-AUTH-036) | `cli_login.token_ttl`, capped by the PAT maximum; the approver may shorten it |
 | `quader admin token create` (R-AUTH-015) | 15 min |
 | Rotation (R-AUTH-030) | The original lifetime, capped by the current maximum |
-| CI exchange | Set by [gitlab-ci-oidc.md](gitlab-ci-oidc.md), at most `cit.max_ttl` |
+| CI exchange | Set by [ci-federation.md](ci-federation.md), at most `cit.max_ttl` |
 
 **Who the caps bind (TOK-019).** The maximum binds every creator: users, service-account owners
 (P1), Owners of projects, administrators and `quader admin`. There is no separate cap for
@@ -2663,7 +2662,7 @@ auth:
       max_ttl: 8760h          # default (proposed)
       allow_non_expiring: false  # default (proposed)
     cit:
-      max_ttl: 6h             # default (proposed); hard ceiling, gitlab-ci-oidc.md sets the issued TTL
+      max_ttl: 6h             # default (proposed); hard ceiling, ci-federation.md sets the issued TTL
     max_active_per_principal:
       pat: 50                 # default (proposed)
       sat: 20                 # default (proposed); technical tokens with a live secret per service account (R-AUTH-045)
@@ -2834,7 +2833,7 @@ own tokens, and absent for anyone else, such as a holder of `tokens:read` alone
 **Record fields:** `id`, `type`, `hint`, `owner`, `description`, `scope`, `createdAt`,
 `createdBy`, `createdVia`, `expiresAt`, `lastUsedAt`, `lastUsedAddr`, `state`, `revokedAt`,
 `revokedBy`, `revocationReason`, `rotatedFrom`, `selfRotatable`. CITs add `ciContext` as
-defined by [gitlab-ci-oidc.md](gitlab-ci-oidc.md). Neither the secret nor its hash is ever
+defined by [ci-federation.md](ci-federation.md). Neither the secret nor its hash is ever
 returned.
 
 **Not visible.** A token the caller may not see answers 404, not 403, so that IDs cannot be
@@ -2898,12 +2897,12 @@ already rotated value revoke the live successor; that is deliberate. Its rules:
   token.
 - Revoking an already revoked or expired token answers 204, so the operation is idempotent.
 - Every revocation writes `token.revoked` with reason and actor. The revocations of CI tokens by a
-  mapping, an issuer or the bulk revoke of [gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-020 write
+  mapping, an issuer or the bulk revoke of [ci-federation.md](ci-federation.md) R-CI-020 write
   `ci.token.revoked` instead, at most 1,000 token IDs per event, with the cause; one CI token revoked
-  through the endpoints above writes both ([Q-CI-38](gitlab-ci-oidc.md#q-ci-38--the-revocation-reason-of-a-ci-tokens-row-and-the-events-of-a-revocation)).
+  through the endpoints above writes both ([Q-CI-38](ci-federation.md#q-ci-38--the-revocation-reason-of-a-ci-tokens-row-and-the-events-of-a-revocation)).
 - **Self-revocation.** `DELETE /api/v1/tokens/current` revokes the presenting token of every
   type, CI tokens included, with revocation reason `owner`; `revoked_by` is the token's owner
-  principal. [gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-028 asserts this reason for the
+  principal. [ci-federation.md](ci-federation.md) R-CI-028 asserts this reason for the
   self-revocation that ends each job's `script` (Q-CI-7).
 - **The line of a narrowed token.** A caller that revokes a token as its owner through a token whose scope does not
   inherit the owner's rights (`inherit: false`, also with `admin: true`) reaches only the presenting token and its
@@ -2912,7 +2911,7 @@ already rotated value revoke the live successor; that is deliberate. Its rules:
   unless the scope holds `tokens:revoke`, which admits the caller for every owner's token. A session and an
   inheriting token revoke every token of the owner. The rule holds for PATs and SATs alike (Q-AUTH-199).
 - CITs are revoked by administrators, by themselves through `current` (above), or by disabling or
-  deleting their identity mapping or CI issuer ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-017).
+  deleting their identity mapping or CI issuer ([ci-federation.md](ci-federation.md) R-CI-017).
 - Creating a token never revokes another one.
 - Token rows are removed only by the retention job (R-AUTH-023), or by deleting the owner.
 
@@ -3782,6 +3781,52 @@ Acceptance criteria:
 - `GET /api/v1/scim/v2/Users?filter=userName%20eq%20%22bob%22` returns a ListResponse with
   `totalResults: 1`.
 
+## Connected accounts at CI providers
+
+### R-AUTH-047 · Connected accounts at CI providers
+Priority: **P1** · Covers: quader-only
+
+Not built (package P4). A user connects an account at a CI provider to pick pipelines there ([ci-federation.md](ci-federation.md)
+R-CI-038). The account is not an authorization input: what the user picks becomes a mapping's condition, and the mapping's authority
+is the user's right in Quader. The owner's rule (2026-12-04): "Sollte der nutzer persönlich Credentials bereitstellen um eine CI zu
+durchsuchen, müssen die Credentials kryptografisch an seinen Account gebunden werden, so dass niemand anders darauf zugriff
+bekommen/erschleichen kann. Es muss für den Nutzer einfach sein, in seinen User-Settings eingepflegte Accounts zu finden und die
+Löschung dieser durchzuführen." The mechanism is decided in
+[ci-federation.md](ci-federation.md#q-ci-71--a-pipeline-signs-in-with-its-jobs-oidc-id-token-only) Q-CI-71.
+
+```
+ browser (session S, cookie s)      api replica                                      provider
+ "Connect" ──/auth/connect/{p}/start──► sealed flow cookie (as Q-AUTH-611), PKCE ──► authorize
+           ◄──/auth/connect/{p}/callback── code → access token (client secret file); refresh token dropped
+                                        K = HKDF(s, salt = key ring part, info = session ‖ principal ‖ provider ‖ account)
+                                        seal(access token, K, AAD = table, column, session, account, principal)
+ browse (session S) ─────────────────► open with s of this request → provider call (R-CI-038)
+```
+
+- **The account link** persists and holds no secret: principal, provider connection (R-CI-037), the provider's immutable account
+  ID, login, how it was connected (authorized app or pasted token), connected and last used.
+- **The access** is held only for the current sign-in: the provider's access token, sealed with a key derived from the session
+  cookie and the key ring, in a row that ends with the session (backup class `transient`). A refresh token is never written; a
+  pasted token (Forgejo, or a provider without an app registration) is checked by one call to the provider's user endpoint and
+  sealed the same way. Only the UI session opens it: a personal access token, a service-account token, a CI token or a job carries no
+  cookie.
+- **End:** logout, the session's expiry and a re-authentication (R-AUTH-011) end the access; logout also revokes it at the provider
+  where the provider has an API. The user disconnects an account in the user settings ("Connected accounts",
+  [api-and-ui.md](api-and-ui.md) R-UI-280), an administrator on the user's page (`identities:write`); a disconnect revokes at the
+  provider where it can.
+- Neither the token nor the pasted value appears in an API answer, an audit event, a log line or an error text. Audit events:
+  `ci_account.connected`, `ci_account.disconnected`, `ci_account.used`, `ci_account.provider_revocation`.
+- API: `GET /api/v1/me/ci-providers`, `GET|DELETE /api/v1/me/ci-accounts[/{id}]`, `POST /api/v1/me/ci-accounts` (a pasted token),
+  `GET|DELETE /api/v1/users/{username}/ci-accounts[/{id}]` (`identities:read`, `identities:write`).
+- The gap that remains is H-2571 of
+  [security/connected-accounts.md](../security/connected-accounts.md#h-2571--code-running-inside-an-api-replica-sees-the-provider-access-of-the-sessions-it-serves).
+
+**Acceptance criteria**
+
+- After connecting, a second session of the same user cannot open the first session's access and is sent through the connect flow.
+- Logout deletes the access and calls the provider's revocation; a failed revocation does not fail the logout.
+- A personal access token at `/api/v1/me/ci-accounts/{id}/browse/…` answers 403 `session_required`.
+
 ## Settings and audit
 
 ### R-AUTH-040 · Runtime authentication settings
@@ -4180,7 +4225,7 @@ Handed to other pages, not deferred:
 - [authorization.md](authorization.md): IAM-006, IAM-007, IAM-008 (administration and
   scan-related roles); IAM-019 to IAM-033 (permission policies); IAM-034 (anonymous grants by
   delegated managers); IAM-051 to IAM-068 (projects, roles and environments, P2 and Later).
-- [gitlab-ci-oidc.md](gitlab-ci-oidc.md): IAM-040 (hiding global identity mappings from the Owners of
+- [ci-federation.md](ci-federation.md): IAM-040 (hiding global identity mappings from the Owners of
   projects, P2).
 - No page in the ownership table claims IAM-046 to IAM-049 (signing key pairs, external secret
   managers, JAR signing keystore, trusted public keys; P2 and Later). They are package and
@@ -5039,7 +5084,7 @@ Status: **Decided by the development agent** — selected from the options below
 | (b) A minimal verifier on the standard library | Compact JWS only; `RS256/384/512`, `PS256/384/512`, `ES256`, `ES384`; keys from the JWK Set by `kid`, of the algorithm's type and curve | About 250 lines that refuse everything else by construction: no `none`, no HMAC, no JWE, no `crit`, no key whose type or curve does not fit, no RSA key below 2048 bits | Quader maintains the parser; a provider that signs only with `EdDSA` or `ES512` cannot be used |
 
 **Choice:** (b) — [internal/auth/oidc/jws.go](../../internal/auth/oidc/jws.go) verifies ID tokens with the standard library
-only. Since [Q-CI-19](gitlab-ci-oidc.md#q-ci-19--the-jws-code-of-the-subject-token-validation-and-the-order-of-its-steps) the
+only. Since [Q-CI-19](ci-federation.md#q-ci-19--the-jws-code-of-the-subject-token-validation-and-the-order-of-its-steps) the
 verifier is the leaf [internal/auth/jws](../../internal/auth/jws), which the subject-token validation of the CI exchange shares;
 the login keeps its algorithm list and its key selection.
 

@@ -34,7 +34,7 @@ The technical tokens on three levels, which decision 12 asks for, are identity: 
 | The general rate-limit classes of the management API, which stay | [api-and-ui.md](api-and-ui.md) R-API-016 |
 | The endpoint's own rate-limit class, which stays | [endpoints.md](endpoints.md) R-EP-015 |
 | Login and token-validation throttles, which stay | [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-038 |
-| The CI exchange's own limiters, which stay | [gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-021 |
+| The CI exchange's own limiters, which stay | [ci-federation.md](ci-federation.md) R-CI-021 |
 | The remote request path, the collapsing protocol, stale serving | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-025, R-REPO-026, R-REPO-029 |
 | The mirror's own bounds and its throttling of the upstream | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-052 to R-REPO-055 |
 | Download statistics per item (not per caller) | [storage.md](storage.md) R-STOR-015 |
@@ -2381,7 +2381,7 @@ pipeline's project.
 lookup on the request. The development agent would revisit this if a CI issuer without a project claim is added (P1 issuers fall
 back to `sub`, as R-CI-021 does).
 
-**Applied in the spec:** R-LIM-001, R-LIM-011 (`ciProject`); [gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-017.
+**Applied in the spec:** R-LIM-001, R-LIM-011 (`ciProject`); [ci-federation.md](ci-federation.md) R-CI-017.
 
 ### Q-LIM-2 · A request through a virtual repository is decided at the repository the client addressed
 

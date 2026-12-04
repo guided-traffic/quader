@@ -190,7 +190,7 @@ func TestR_CI_018_TheRestoreCutOff(t *testing.T) {
 }
 
 // R-CI-018 with Valkey stopped: 1,000 single-use ID tokens, each sent to two replicas at once, yield exactly one 200 each and
-// no 5xx. The Sentinel failover and FLUSHALL parts of the criterion need a stack of their own (docs/developer/ci-oidc.md,
+// no 5xx. The Sentinel failover and FLUSHALL parts of the criterion need a stack of their own (docs/developer/ci-federation.md,
 // "Pending criteria"); with Valkey stopped no replica can consult it at all, which is the case the replay set must not need.
 func TestR_CI_018_OneThousandSingleUseTokensOnTwoReplicasWithValkeyStopped(t *testing.T) {
 	x := newXEnv(t, options{valkey: false, env: []string{

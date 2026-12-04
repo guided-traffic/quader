@@ -807,7 +807,7 @@ operation of its own ([Q-REPO-217](#q-repo-217--a-repository-moves-to-another-pr
 - **Only while nothing of the source project names it.** The move is refused with 409 `repository_in_use` while a virtual
   repository of the source project lists the repository as a member or as its deployment target (R-REPO-017, R-REPO-021),
   a key selector of a policy of the source project names it ([authorization.md](authorization.md) R-AUTHZ-004), an inline
-  grant of a CI mapping of the source project's tier names it ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-013), or its
+  grant of a CI mapping of the source project's tier names it ([ci-federation.md](ci-federation.md) R-CI-013), or its
   `ownershipDomain` names a shared ownership domain of the source project ([authorization.md](authorization.md)
   R-AUTHZ-020, P1). A virtual repository moves only without the members and the deployment target that are repositories of the
   source project; its members of the project `upstream` move with it, valid in every project (R-REPO-071,
@@ -4008,7 +4008,7 @@ Priority: **P1** · Covers: RMT-016, RMT-048, RMT-049
   proxy only, never to targets), host patterns that bypass the proxy, and the scopes it is the
   default for: `repositories` (remote repositories) and `system` (every other service that uses the
   system outbound proxy, such as webhooks in [R-OPS-042](operations-and-observability.md) or GitLab
-  discovery in [gitlab-ci-oidc.md](gitlab-ci-oidc.md)). At most one definition is the default per
+  discovery in [ci-federation.md](ci-federation.md)). At most one definition is the default per
   scope.
 - The remote repository of an Owner without `repositories:write-config` takes `default`; `direct`, and a `named` proxy once it
   exists, stay an administrator's choice ([Q-REPO-128](#q-repo-128--a-project-administrators-remote-repository-takes-the-installations-outbound-path)).

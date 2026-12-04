@@ -20,7 +20,7 @@ semantics live on the owner pages and are referenced, not repeated.
 | Blob store, packages, versions and items tables, upload pipeline, trash can, garbage collection | [storage.md](../storage.md) |
 | Credential sources, 401 challenges, tokens, anonymous access, npm web login, legacy login and logout | [identity-and-authentication.md](../identity-and-authentication.md) |
 | Actions per npm operation, virtual gate, 403/404 decisions, package ownership | [authorization.md](../authorization.md) |
-| GitLab ID-token validation and identity mappings | [gitlab-ci-oidc.md](../gitlab-ci-oidc.md) |
+| GitLab ID-token validation and identity mappings | [ci-federation.md](../ci-federation.md) |
 | Audit event storage, jobs, metrics conventions | [operations-and-observability.md](../operations-and-observability.md) |
 | Client setup dialog, management API conventions | [api-and-ui.md](../api-and-ui.md) |
 | Format plug-in interface, configured public base URL, trusted reverse proxies, process roles, in-process caches and the change log, Valkey usage and degradation, cross-replica request collapsing, no state between requests, graceful shutdown | [architecture.md](../architecture.md) |
@@ -1286,10 +1286,10 @@ the published packages:
   posts the ID token whenever `NPM_ID_TOKEN` is set in GitLab CI, so this is what keeps it from
   reaching another service on a shared host.
 - Validation and identity mappings are exactly those of the generic exchange
-  ([gitlab-ci-oidc.md](../gitlab-ci-oidc.md), INV-10); this is a second entry point into the same
+  ([ci-federation.md](../ci-federation.md), INV-10); this is a second entry point into the same
   code, not a second trust path. The audience is checked against the CI issuer's
   `allowed_audiences`, whose default holds the base URL and `npm:<host name of the base URL>`
-  ([gitlab-ci-oidc.md](../gitlab-ci-oidc.md)). The second value is the audience pnpm requires on
+  ([ci-federation.md](../ci-federation.md)). The second value is the audience pnpm requires on
   `NPM_ID_TOKEN` and the one npm requests itself on GitHub Actions
   (`npm:${new URL(registry).hostname}`); like the base URL, it names this installation and no
   other recipient. The setup instructions use it, so one GitLab job works with npm, pnpm and Yarn
@@ -1298,7 +1298,7 @@ the published packages:
   with the package include pattern equal to `{name}` and the actions `read` and `deploy`, so the
   token can publish and tag that one package and nothing else. `{name}` MUST satisfy the rules for
   new names of R-NPM-002 (400 otherwise) and is inserted as a literal pattern, escaped as
-  [gitlab-ci-oidc.md](../gitlab-ci-oidc.md) R-CI-014 escapes claim values, so a path such as
+  [ci-federation.md](../ci-federation.md) R-CI-014 escapes claim values, so a path such as
   `@acme%2F*` cannot widen the token to a whole scope. If the mapping's grants do not allow
   `deploy` on `{name}` in any npm local repository, the answer is 403 and no token is issued.
 - Response 201 `{"token": "qdr_cit_…"}`; errors 400 malformed, 401 invalid ID token, 403 no
@@ -2327,7 +2327,7 @@ publish:
 ```
 
 GitLab CI for clients without a native exchange (npm 10, pnpm 10 on top of npm 10, Yarn 1): the
-generic exchange of [gitlab-ci-oidc.md](../gitlab-ci-oidc.md) R-CI-007 as a pipeline step, with the
+generic exchange of [ci-federation.md](../ci-federation.md) R-CI-007 as a pipeline step, with the
 ID token in `QUADER_ID_TOKEN`, so a newer npm in the same job does not also exchange it:
 
 ```yaml
@@ -5447,7 +5447,7 @@ transaction with one revision.
 
 The npm exchange routes (R-NPM-022) let every GitLab job whose identity mapping grants `deploy` on
 a package publish it without a stored token. The token is package-bound and short-lived, but the
-decision rests entirely on the identity mappings of [gitlab-ci-oidc.md](../gitlab-ci-oidc.md); a
+decision rests entirely on the identity mappings of [ci-federation.md](../ci-federation.md); a
 mapping that matches too many projects or unprotected refs lets those jobs publish. Quader does
 not add a second check (such as protected-ref-only publishing) on top of the mapping. Dormant:
 R-NPM-022 is P1 and not built, so its paths issue no token

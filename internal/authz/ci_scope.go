@@ -10,7 +10,7 @@ import (
 )
 
 // The questions the token exchange asks the index about the bundle it is about to issue (R-CI-007, steps 8 and
-// 10, work package W4 of docs/developer/ci-oidc.md): whether the token's grants hold an item that the text of the
+// 10, work package W4 of docs/developer/ci-federation.md): whether the token's grants hold an item that the text of the
 // inline grants cannot decide (a policy or group
 // grant, a class or a format filter against a key), and which `<action>:<selector>` items the policy and group
 // grants give, for the `scope` member of the answer. The answers are the index's, in memory: the exchange asks

@@ -2567,7 +2567,7 @@ applied twice as `applied` twice.
 name and repository, and acting only when all of them agree is what "identity by ID" of R-AUTHZ-031 means for a rule addressed by name.
 A deletion of a rule that is not there leaves the state the entry recorded, which is what `already in effect` says; an update that is
 already reflected changes nothing either. The CI handlers report an update whose after-state the object already has the same way
-([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-020). The development agent would revisit this if rules become movable between
+([ci-federation.md](ci-federation.md) R-CI-020). The development agent would revisit this if rules become movable between
 repositories (Q-EP-18), which would make the repository ID a mutable field.
 **Applied:** R-EP-020 ("Subject"); `internal/authz/journal_replay_exposure.go`.
 

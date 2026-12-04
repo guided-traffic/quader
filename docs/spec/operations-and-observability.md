@@ -1434,7 +1434,7 @@ Rules for every metric family, including families that format pages and other sp
   | `class` | `local`, `remote`, `virtual` |
   | `repo` | Repository, as its qualified name `<projectKey>/<repoKey>` (`web/npm-all`); capped, see below. Format pages that write `repository` in a label set (for example [formats/nuget.md](formats/nuget.md) R-NUGET-028) mean this label (cross-page) |
   | `subscription` | Webhook subscription key; capped, see below |
-  | `issuer` | Configured CI issuer names ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-002); bounded by configuration |
+  | `issuer` | Configured CI issuer names ([ci-federation.md](ci-federation.md) R-CI-002); bounded by configuration |
   | `connection` | Configured object-store connection ids, at most eight ([storage.md](storage.md) R-STOR-050); bounded by configuration |
   | `operation`, `kind`, `result`, `outcome`, `task`, `cache`, `state`, `status`, `direction`, `auth_method`, `query`, `name`, `reason`, `mode`, `family`, `label`, `source`, `check`, `action`, `trigger`, `via`, `limit` | Enumerations fixed in code; `action` takes the repository actions and capabilities of [authorization.md](authorization.md) (INV-9, R-AUTHZ-010) |
   | `area` | Change and signal areas registered in `internal/cluster/areas.go` ([architecture.md](architecture.md) R-ARCH-018) |
@@ -1478,7 +1478,7 @@ Rules for every metric family, including families that format pages and other sp
   narrows `repository_label_include` (Q-OPS-10).
 - **Values read from PostgreSQL** (Q-OPS-18). Inventory, queue, backup-run and registry gauges, and
   the CI gauges `quader_ci_tokens_active{issuer}` and `quader_ci_signing_keys_age_seconds{issuer}`
-  ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-020), are
+  ([ci-federation.md](ci-federation.md) R-CI-020), are
   read from PostgreSQL by every `web` and `worker` replica, so every replica reports the same value.
   Dashboards and alerts aggregate them with `max`, not `sum`, and their help text says so. A replica
   evaluates them in the background once per `metrics.db_gauge_interval`, on its request pool and
@@ -1952,7 +1952,7 @@ consumers can rely on every key being present.
 | `response_bytes` | Body bytes sent, `-1` if unknown |
 | `duration_ms` | Processing time, with microsecond fraction |
 | `user_agent` | Client user agent |
-| `principal` | User name, service-account name, `ci:<CI issuer name>/<mapping name>` ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-009), a client certificate's subject as an RFC 4514 string of at most 255 bytes ([formats/clamav.md](formats/clamav.md) R-CLAMAV-010) or `anonymous` |
+| `principal` | User name, service-account name, `ci:<CI issuer name>/<mapping name>` ([ci-federation.md](ci-federation.md) R-CI-009), a client certificate's subject as an RFC 4514 string of at most 255 bytes ([formats/clamav.md](formats/clamav.md) R-CLAMAV-010) or `anonymous` |
 | `principal_type` | `user`, `service_account`, `ci`, `breakglass`, `certificate`, `anonymous` |
 | `principal_id` | Opaque principal ID, `null` for anonymous callers |
 | `token_id` | ID of the token used (never the token), `null` if none |
@@ -2496,7 +2496,7 @@ asynchronous. "Hook" marks events that webhooks may select (R-OPS-037).
 | `auth.login.succeeded` | A | — | Browser OIDC login or local administrator login succeeded (INV-7) | `method` (`oidc`, `breakglass`), `issuer`, `session_id` |
 | `auth.login.failed` | A | — | Login failed | `reason` (`oidc_error`, `state_mismatch`, `user_disabled`, `breakglass_disabled`, `bad_credentials`) |
 | `auth.logout` | A | — | Session ended by the user | `session_id` |
-| `ci.exchange.succeeded`, `.denied`, `.replayed`, `.repeated` | T, A, A, A | — | A CI token exchange (INV-10): issued, refused, a used single-use `jti`, a `jti` exchanged more often than `ci.replay.warn_after_exchanges`; the full table is [gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-020 (it replaces the earlier `auth.ci_exchange_denied`) | `issuer`, `reason`, `token_id`, `mappings`, the claim snapshot after verification |
+| `ci.exchange.succeeded`, `.denied`, `.replayed`, `.repeated` | T, A, A, A | — | A CI token exchange (INV-10): issued, refused, a used single-use `jti`, a `jti` exchanged more often than `ci.replay.warn_after_exchanges`; the full table is [ci-federation.md](ci-federation.md) R-CI-020 (it replaces the earlier `auth.ci_exchange_denied`) | `issuer`, `reason`, `token_id`, `mappings`, the claim snapshot after verification |
 | `token.rejected` | A | — | A well-formed Quader token (valid checksum) was unknown, revoked or expired | `token_id` if known, `token_type`, `reason`, `count`, `repeat_of` (summaries only) |
 | `auth.registry_token.denied` | A | — | The OCI token service refused a token request with 401 ([formats/oci.md](formats/oci.md) R-OCI-034); the endpoint in the event's column; deduplicated per client address, endpoint, reason and credential | `reason`, `credential`, `count`, `repeat_of` (summaries only) |
 | `token.created` | T | — | Any Quader token was issued, including CI exchanges | `token_type`, `scope`, `expires_at`, `ci_mapping`, `ci_claims` |
@@ -2525,7 +2525,7 @@ asynchronous. "Hook" marks events that webhooks may select (R-OPS-037).
 | `endpoint.exposure.created`, `endpoint.exposure.updated`, `endpoint.exposure.deleted` | T | — | Exposure rule change of an endpoint ([endpoints.md](endpoints.md) R-EP-016); updates and deletions carry the journal flag (R-EP-020) | `changes`, `endpoint`, `before`, `after` |
 | `authz.denied` | A | — | An authenticated principal was refused an action; with `audit.record_anonymous_denials`, also an anonymous caller, deduplicated per client address (R-OPS-015) | `operation`, `required_action`, `count`, `repeat_of` (summaries only) |
 | `oidc_provider.created`, `oidc_provider.updated`, `oidc_provider.deleted` | T | — | Trusted issuer change | `changes` |
-| `ci.issuer.created`, `.updated`, `.disabled`, `.enabled`, `.deleted`, `ci.mapping.created`, `.updated`, `.disabled`, `.enabled`, `.deleted` | T | — | CI issuer and identity mapping change ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-020; they replace the earlier `oidc_provider.*` and `identity_mapping.*` rows for CI); `.updated`, `.disabled` and `.deleted` carry the journal flag | `before`, `after` |
+| `ci.issuer.created`, `.updated`, `.disabled`, `.enabled`, `.deleted`, `ci.mapping.created`, `.updated`, `.disabled`, `.enabled`, `.deleted` | T | — | CI issuer and identity mapping change ([ci-federation.md](ci-federation.md) R-CI-020; they replace the earlier `oidc_provider.*` and `identity_mapping.*` rows for CI); `.updated`, `.disabled` and `.deleted` carry the journal flag | `before`, `after` |
 | `repository.created`, `repository.updated`, `repository.deleted` | T | — | Repository configuration change; `repository.deleted` carries the journal flag ([authorization.md](authorization.md) R-AUTHZ-031, Q-AUTHZ-239). For a well-known repository of the project `upstream` ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-067 to R-REPO-069): the reconcile's create and update with the actor `system:catalog` and `reason: catalog` (`accountRemoved` when it removed an account), an administrator's switch-on with `reason: switched_on`, a bulk write with `bulkId`; the removal of a system repository the catalog no longer declares, both events of the deletion with `reason: retired` and the actor `system:catalog` (R-REPO-067 step 5, Q-REPO-490); `quader migrate` applying an account of `repositories.upstream_accounts` with the actor `system:configuration`, `reason: configuration` or `configuration_removed` and `account: {source: configuration, authMode}` (R-REPO-077), never a value or a fingerprint | `changes`, and for a well-known repository `reason`, `accountRemoved`, `bulkId`, `account` |
 | `repository.disabled` | T | — | An update set `disabled` ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-004), recorded next to its `repository.updated`; journal flag (R-AUTHZ-031, Q-AUTHZ-238). A well-known repository switched off (`reason: switched_off`, with `listedBy`, the qualified names of the virtual repositories that list it, at most 100, and `listedByCount`) or retired by the reconcile (`reason: retired`, actor `system:catalog`) (R-REPO-067, R-REPO-068) | `class`, `format`, `project`, and for a well-known repository `reason`, `listedBy`, `listedByCount`, `bulkId` |
 | `repository.narrowed` | T | — | An update narrowed what the repository serves (patterns, `autoClaim`, virtual members, pin rules, a stronger `vulnerabilities` member), recorded next to its `repository.updated`; journal flag ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-061, Q-REPO-245) | `class`, `format`, `project`, `parts` |
@@ -3030,7 +3030,7 @@ requirement: the MVP registers `gc`, `gc-full`, `audit-retention`, `replica-regi
 (among them `session-cleanup`, `token-cleanup` and `token-expiry-notice` of
 [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-043, and
 `ci-keys-refresh`, `ci-replay-cleanup` and `ci-issuance-retention` of
-[gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-030, and from M4b the four tasks of
+[ci-federation.md](ci-federation.md) R-CI-030, and from M4b the four tasks of
 [vulnerability-scanning.md](vulnerability-scanning.md)); P1 requirements add theirs when they ship (the download queue of remote
 repositories adds `remote-downloads-dispatch`, [remote-curation.md](remote-curation.md) R-CUR-011, and the requests for an allow
 `remote-examination-cleanup`, R-CUR-016).
@@ -3099,9 +3099,9 @@ shared key is offered again on the next scheduler tick, so it is postponed, neve
 | `token-expiry-notice` | [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-043, R-AUTH-032: writes `token.expiring` for tokens entering the notice period | `0 6 * * *` (identity-and-authentication.md) |
 | `user-dormancy` | [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-043, R-AUTH-021: disables dormant users and emits the dormancy warnings | `30 4 * * *` (identity-and-authentication.md) |
 | `idempotency-cleanup` | [api-and-ui.md](api-and-ui.md) R-API-014: deletes the expired rows of `api_idempotency_keys` | `13 * * * *` |
-| `ci-keys-refresh` | [gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-030, R-CI-003 | `*/5 * * * *` (gitlab-ci-oidc.md) |
-| `ci-replay-cleanup` | [gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-030, R-CI-018 | `7 * * * *` (gitlab-ci-oidc.md) |
-| `ci-issuance-retention` | [gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-030, R-CI-020 | `40 3 * * *` (gitlab-ci-oidc.md) |
+| `ci-keys-refresh` | [ci-federation.md](ci-federation.md) R-CI-030, R-CI-003 | `*/5 * * * *` (ci-federation.md) |
+| `ci-replay-cleanup` | [ci-federation.md](ci-federation.md) R-CI-030, R-CI-018 | `7 * * * *` (ci-federation.md) |
+| `ci-issuance-retention` | [ci-federation.md](ci-federation.md) R-CI-030, R-CI-020 | `40 3 * * *` (ci-federation.md) |
 | `secrets-reencrypt` | [architecture.md](architecture.md) R-ARCH-021: re-seals every stored secret with the active key; its job kind has the same name ([api-and-ui.md](api-and-ui.md) R-API-049) | manual only; precondition: the key rings of all live replicas are compatible (R-OPS-003), else `409` `key_ring_incompatible` |
 | `cluster-change-prune` | [architecture.md](architecture.md) R-ARCH-016 and R-ARCH-018: deletes change-log rows older than `cluster.change_retention` | `*/10 * * * *` (architecture.md) |
 | `proxy-invalidation-fold` | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-045: folds the cache invalidations into the metadata entries and deletes the rows that no reader needs any more (Q-OPS-153); one run at a time | `*/5 * * * *` |
@@ -3186,9 +3186,9 @@ maintenance:
     token-expiry-notice: {enabled: true, schedule: "0 6 * * *"}        # default (proposed); owned by identity-and-authentication.md R-AUTH-043
     user-dormancy: {enabled: true, schedule: "30 4 * * *"}             # default; owned by identity-and-authentication.md R-AUTH-021
     idempotency-cleanup: {enabled: true, schedule: "13 * * * *"}      # default (proposed); owned by api-and-ui.md R-API-014
-    ci-keys-refresh: {enabled: true, schedule: "*/5 * * * *"}          # default (proposed); owned by gitlab-ci-oidc.md R-CI-030
-    ci-replay-cleanup: {enabled: true, schedule: "7 * * * *"}          # default (proposed); owned by gitlab-ci-oidc.md R-CI-030
-    ci-issuance-retention: {enabled: true, schedule: "40 3 * * *"}     # default (proposed); owned by gitlab-ci-oidc.md R-CI-030
+    ci-keys-refresh: {enabled: true, schedule: "*/5 * * * *"}          # default (proposed); owned by ci-federation.md R-CI-030
+    ci-replay-cleanup: {enabled: true, schedule: "7 * * * *"}          # default (proposed); owned by ci-federation.md R-CI-030
+    ci-issuance-retention: {enabled: true, schedule: "40 3 * * *"}     # default (proposed); owned by ci-federation.md R-CI-030
     vuln-sync-osv: {enabled: true, schedule: "*/15 * * * *"}           # default (proposed); from M4b, owned by vulnerability-scanning.md R-VULN-025
     vuln-sync-osv-full: {enabled: true, schedule: "17 3 * * 0"}        # default (proposed); from M4b, owned by vulnerability-scanning.md R-VULN-025
     vuln-sync-kev: {enabled: true, schedule: "41 */6 * * *"}           # default (proposed); from M4b, owned by vulnerability-scanning.md R-VULN-025
@@ -3462,7 +3462,7 @@ MVP requirements keep keys in it from the first release:
   starts; a restore replaces both with new random UUIDs (R-BAK-022);
 - `restore_in_progress`, present only while a restore runs, and `restored_from`, written by a
   restore ([backup-and-restore.md](backup-and-restore.md) R-BAK-021, R-BAK-022);
-- `restored_at` ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-018).
+- `restored_at` ([ci-federation.md](ci-federation.md) R-CI-018).
 
 The keys `maintenance_mode` and `banner` are written by the operations of this requirement and R-OPS-025 (built for R-UI-033, [Q-OPS-207](#q-ops-207--the-banner-and-the-maintenance-mode-propagate-through-the-change-area-cache-and-no-migration-adds-an-area), [Q-OPS-208](#q-ops-208--the-read-only-mode-is-refused-at-four-places-by-a-default-of-refusal-and-the-banner-write-is-refused-with-the-rest)); `log_level_override` arrives with its P1 requirement.
 The owning page of a key defines its value.
@@ -3835,7 +3835,7 @@ sections it owns, in the requirements above and below.
 | `storage`, `retention` | [storage.md](storage.md) |
 | `auth` | [identity-and-authentication.md](identity-and-authentication.md) |
 | `authz` | [authorization.md](authorization.md) |
-| `ci` | [gitlab-ci-oidc.md](gitlab-ci-oidc.md) |
+| `ci` | [ci-federation.md](ci-federation.md) |
 | `proxy` (including `proxy.outbound`), `repositories` | [repositories-and-proxy.md](repositories-and-proxy.md) |
 | `npm`, `nuget` | [formats/npm.md](formats/npm.md), [formats/nuget.md](formats/nuget.md) |
 | `api`, `ui` | [api-and-ui.md](api-and-ui.md) |
@@ -3946,7 +3946,7 @@ spec:
   projects:                        # key, display name, description; members are set by Owners, never by a document
     - key: web
       displayName: Web
-  ciIssuers:                       # trusted issuers for the CI exchange (gitlab-ci-oidc.md); not login providers
+  ciIssuers:                       # trusted issuers for the CI exchange (ci-federation.md); not login providers
     - name: gitlab
       issuer: https://gitlab.example.com
       audiences: ["https://quader.example.com"]
@@ -4007,7 +4007,7 @@ page:
 | `repositories` | [repositories-and-proxy.md](repositories-and-proxy.md) |
 | `permissionPolicies` | [authorization.md](authorization.md) |
 | `groups`, `serviceAccounts` | [identity-and-authentication.md](identity-and-authentication.md) |
-| `ciIssuers`, `ciMappings` | [gitlab-ci-oidc.md](gitlab-ci-oidc.md) |
+| `ciIssuers`, `ciMappings` | [ci-federation.md](ci-federation.md) |
 | `retentionPolicies` | [storage.md](storage.md) |
 | `webhooks` | R-OPS-038 |
 

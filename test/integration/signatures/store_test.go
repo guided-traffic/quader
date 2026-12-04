@@ -134,7 +134,7 @@ func TestR_SIG_010_TheOriginOfAnUploadIsASnapshot(t *testing.T) {
 		t.Fatalf("origin = %q", got)
 	}
 
-	// The credential's issuance record, as the CI exchange writes one (gitlab-ci-oidc.md R-CI-020).
+	// The credential's issuance record, as the CI exchange writes one (ci-federation.md R-CI-020).
 	issuer := e.count(`INSERT INTO ci_issuers (id, name, kind, issuer, allowed_audiences, required_claims, pin_claims, single_use_subject_tokens, public_issuer)
 		VALUES (gen_random_uuid(), 'gitlab-main', 'gitlab', 'https://gitlab.example', '{https://quader.test}', '{}', '{project_id}', false, false)
 		RETURNING id::text`)

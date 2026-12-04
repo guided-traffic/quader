@@ -1,5 +1,5 @@
 -- Queries of the CI issuers and their signing keys (R-CI-001 to R-CI-005, Q-CI-12, Q-CI-16), the
--- statements of work package W1 (docs/developer/ci-oidc.md). Identifiers are read as text and written
+-- statements of work package W1 (docs/developer/ci-federation.md). Identifiers are read as text and written
 -- through text::uuid, so the domain package never imports the driver types (R-ARCH-002). Statements
 -- that return at most one row are :many, so the caller never meets the driver's no-rows error.
 -- Intervals are read and written as seconds. Every write of an issuer runs on the caller's meta.Tx, in

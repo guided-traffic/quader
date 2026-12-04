@@ -15,7 +15,7 @@ what is audited, and the management API for all of it. How a caller proves its i
 login, sessions, users, groups, service accounts, tokens and the scope structure) is specified in
 [identity-and-authentication.md](identity-and-authentication.md). How a GitLab ID token is
 verified, which identity mapping applies and how its grants are rendered is specified in
-[gitlab-ci-oidc.md](gitlab-ci-oidc.md). How a request is classified and resolved through virtual
+[ci-federation.md](ci-federation.md). How a request is classified and resolved through virtual
 and remote repositories is specified in [repositories-and-proxy.md](repositories-and-proxy.md).
 This page starts where those end: with an authenticated subject and a classified request.
 
@@ -43,7 +43,7 @@ claims). It also covers the permission entries of
 | Artifacts, wiki | The two parts of a repository: what package clients resolve, install and download, and the documentation of its packages that Quader serves or shows apart from their files (R-AUTHZ-034). A coordinate names its part (`Part`). |
 | Subject | What authentication hands to authorization for one request: the principal set, the system roles the credential may exercise, whether the credential carries project roles (a UI session or a personal access token, Q-AUTHZ-215), the token scope and, for CI tokens, the frozen inline grants and the job's project identity. |
 | Permission policy | A named, stored object: one resource set, and entries that give actions on that resource set to principals (R-AUTHZ-021). |
-| Grant | One policy entry seen from the evaluator: principal × resource set × actions. CI inline grants ([gitlab-ci-oidc.md](gitlab-ci-oidc.md), R-CI-013) have the same shape. |
+| Grant | One policy entry seen from the evaluator: principal × resource set × actions. CI inline grants ([ci-federation.md](ci-federation.md), R-CI-013) have the same shape. |
 | Resource set | Repository selectors plus optional package-name and path patterns (R-AUTHZ-004, R-AUTHZ-005). Policies, token scopes and CI inline grants all use it. |
 | Coordinate | The authorization view of the request descriptor of [repositories-and-proxy.md](repositories-and-proxy.md) (R-REPO-003): repository (its project and key), class, format, request kind, canonical path, normalized package name, the part (artifacts or wiki, R-AUTHZ-034), and the actions the operation needs. |
 | Project, member, role | A project holds repositories, each in exactly one project, and its own policies, service accounts and CI mappings; users and groups are its members, each with one of the roles `reader`, `developer`, `maintainer`, `owner`, which grant actions on the project's repositories and, for an Owner, its administration (R-AUTHZ-026). |
@@ -54,7 +54,7 @@ claims). It also covers the permission entries of
  credential ──► authenticate ─────────► subject
                 (identity-and-            principal set, roles, scope,
                  authentication.md,       CI inline grants, CI project identity
-                 gitlab-ci-oidc.md)                │
+                 ci-federation.md)                │
                                                    ▼
  request ────► format plug-in ──► coordinate ──► evaluate (R-AUTHZ-015) ──► decision
                (R-REPO-003)       repo, class,    │ compiled grant index      │
@@ -103,7 +103,7 @@ narrowed only by:
 
 1. exclude patterns inside the same resource set (R-AUTHZ-005);
 2. the token scope (R-AUTHZ-013) and, for CI tokens, the caps and the triggering-user bound of
-   [gitlab-ci-oidc.md](gitlab-ci-oidc.md) (R-CI-013, R-CI-024), except for a read that a `public` level admits, which needs
+   [ci-federation.md](ci-federation.md) (R-CI-013, R-CI-024), except for a read that a `public` level admits, which needs
    no credential at all (R-AUTHZ-035);
 3. the exposure of the endpoint the request arrived on ([endpoints.md](endpoints.md) R-EP-013): a
    ceiling of the same kind, which binds every subject, `content:bypass` included, and never grants;
@@ -147,7 +147,7 @@ Principal kinds and their reference syntax in this page's API:
 | User | `user:<username>` | [identity-and-authentication.md](identity-and-authentication.md) (R-AUTH-016) |
 | Group | `group:<name>` | [identity-and-authentication.md](identity-and-authentication.md) (R-AUTH-018) |
 | Service account | `sa:<name>` for an account of no project, `sa:<projectKey>/<name>` for a project's | [identity-and-authentication.md](identity-and-authentication.md) (R-AUTH-020); a name is unique within its project or among the accounts of no project (Q-AUTHZ-209) |
-| CI identity mapping | `ci:<issuer>/<mapping>` for the system tier, `ci:<issuer>/<projectKey>/<mapping>` for a project's tier | [gitlab-ci-oidc.md](gitlab-ci-oidc.md) (R-CI-009); mapping names are unique per CI issuer and tier only, hence the issuer and the project ([Q-AUTHZ-214](#q-authz-214--a-projects-ci-mappings-are-named-within-the-project-like-its-policies-and-service-accounts)) |
+| CI identity mapping | `ci:<issuer>/<mapping>` for the system tier, `ci:<issuer>/<projectKey>/<mapping>` for a project's tier | [ci-federation.md](ci-federation.md) (R-CI-009); mapping names are unique per CI issuer and tier only, hence the issuer and the project ([Q-AUTHZ-214](#q-authz-214--a-projects-ci-mappings-are-named-within-the-project-like-its-policies-and-service-accounts)) |
 | Bastion | `bastion:<name>` | [bastion.md](bastion.md) R-BAS-004 (phase 5b): owns Bastion tokens only; never holds a grant, a role, an owner record or a membership (`422 principal_not_allowed`) |
 
 - `anonymous`, the subject of a request without a credential (R-AUTHZ-003), and `authenticated` are no principals a
@@ -163,7 +163,7 @@ Principal kinds and their reference syntax in this page's API:
   translates them. Renaming keeps the grants. Deleting a principal deletes its policy entries,
   role bindings, memberships and owner entries through the foreign keys (audited, R-AUTHZ-029); a CI mapping's group list
   drops a deleted group, whose ID then holds no grant in the tokens the mapping issued. A principal created later under a
-  reused name inherits nothing, a CI mapping's group list included ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-013, since
+  reused name inherits nothing, a CI mapping's group list included ([ci-federation.md](ci-federation.md) R-CI-013, since
   2026-11-30).
 - For each request, the subject's principal set is computed from the credential:
 
@@ -172,7 +172,7 @@ Principal kinds and their reference syntax in this page's API:
 | UI session of user `u` | `user:u` plus every group of `u`; carries the project roles of `u`; internal unless `u` is external (R-AUTHZ-030, R-AUTH-044) |
 | Personal access token (`qdr_pat_`) of `u` | the same, resolved when the token is used; carries the project roles of `u` within its scope |
 | Service-account token (`qdr_sat_`) of `s` | `sa:s` plus every group of `s` (a project's account has none). Internal (R-AUTHZ-030); never a project role. |
-| CI token (`qdr_cit_`) | `ci:<issuer>/<m>` for every mapping `m` recorded as the token's mapping at exchange, plus the groups those mappings list, by principal ID (R-CI-013); the token additionally carries its frozen inline grants and, from P1, the service accounts of R-CI-024. For a cross-project subject token, a matched mapping without the `read_only` opt-in contributes nothing and is not recorded ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-012), so policies naming it never reach that token. Internal (R-AUTHZ-030). |
+| CI token (`qdr_cit_`) | `ci:<issuer>/<m>` for every mapping `m` recorded as the token's mapping at exchange, plus the groups those mappings list, by principal ID (R-CI-013); the token additionally carries its frozen inline grants and, from P1, the service accounts of R-CI-024. For a cross-project subject token, a matched mapping without the `read_only` opt-in contributes nothing and is not recorded ([ci-federation.md](ci-federation.md) R-CI-012), so policies naming it never reach that token. Internal (R-AUTHZ-030). |
 | Client certificate on an endpoint with `auth.client_certificates` ([endpoints.md](endpoints.md) R-EP-010) | none: the certificate subject below, which reads by its fixed rule only |
 | A link (`qdr_lnk_`) in the path of `/files/-/<link>/<name>` ([storage.md](storage.md) R-STOR-113) | none: the link subject, which reads its one file by its fixed rule only (R-AUTHZ-044) |
 | No credential | none: the subject `anonymous`, which reads only what a `public` level admits, on an endpoint that admits requests without a credential (R-AUTHZ-003) |
@@ -719,7 +719,7 @@ Project keys match `^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters) and r
 the characters `/`, `*`, `?`, `@` and `:` never occur in a key and make the selector kinds unambiguous.
 
 **Instance contexts** select repositories of any project: global policies, token scopes (R-AUTHZ-013), the
-system tier of CI mappings ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-013), exposure rules and host-root
+system tier of CI mappings ([ci-federation.md](ci-federation.md) R-CI-013), exposure rules and host-root
 bindings ([endpoints.md](endpoints.md) R-EP-006, R-EP-012) and configuration keys that name repositories.
 
 | Selector | Example | Matches |
@@ -1524,7 +1524,7 @@ requirement fixes how the evaluator applies a scope:
   disappears from the token at once (within the bound of R-AUTHZ-028); a right it gains appears
   only as far as the scope admits it.
 - **CI tokens** carry `{"inherit": true}` over their CI grants, unless the exchange request
-  narrowed them with `scope` ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-007), in which case the
+  narrowed them with `scope` ([ci-federation.md](ci-federation.md) R-CI-007), in which case the
   token carries the translated repository grants as its scope (`{"inherit": false,
   "repositories": [...]}`, one element per scope item); the caps of R-CI-013 act as a further
   ceiling of the same kind.
@@ -1564,7 +1564,7 @@ Acceptance criteria:
 Priority: **MVP** · Covers: CIOIDC-013, CIOIDC-014, TOK-015
 
 How mappings match, how inline grants are templated and escaped, and what the issuance record
-stores are specified in [gitlab-ci-oidc.md](gitlab-ci-oidc.md) (R-CI-009, R-CI-013, R-CI-014,
+stores are specified in [ci-federation.md](ci-federation.md) (R-CI-009, R-CI-013, R-CI-014,
 R-CI-020). This requirement fixes how the evaluator treats a CI token:
 
 - **Rights.** The union of: policies whose entries name one of the token's mappings
@@ -1587,14 +1587,14 @@ R-CI-020). This requirement fixes how the evaluator treats a CI token:
   issuance record and every explanation shows the effective value. A mapping that wants several
   GitLab projects to share the names they publish says `"ownership": "none"` explicitly; the
   mapping then becomes the owner of those names (R-AUTHZ-018 rule 2), and the save succeeds with
-  the warning `shared_ownership` ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-010, R-CI-013).
+  the warning `shared_ownership` ([ci-federation.md](ci-federation.md) R-CI-010, R-CI-013).
 - **No `manage`.** CI tokens never hold `manage` (R-CI-013). A policy entry that gives a CI mapping
   `manage` is rejected with 422 `action_not_allowed`.
 - **Project identity.** The issuance record's issuer and `project_id` give the token the owner
   identity `ci:<issuer>:project:<project_id>` (R-CI-015), which package ownership uses
   (R-AUTHZ-018). The token carries them, the frozen inline grants, the caps and the mappings in its cache entry
   (`api_token.ci_context`, read with the token for authentication), so the evaluator queries nothing for them
-  (R-AUTHZ-015, [gitlab-ci-oidc.md](gitlab-ci-oidc.md) Q-CI-17).
+  (R-AUTHZ-015, [ci-federation.md](ci-federation.md) Q-CI-17).
 - **Lifecycle.** Disabling or deleting a mapping or CI issuer revokes its tokens (R-CI-017).
   Editing a mapping leaves the frozen inline grants of issued tokens unchanged until they expire;
   policy and group grants follow live changes.
@@ -1942,7 +1942,7 @@ Package ownership makes "a CI job may write the packages it produces" hold even 
 principals hold `deploy` on overlapping name patterns: the first publish claims the name for the
 owner its grant designates, and later changes are reserved to the owners and to holders of
 `manage`. The CI side (which grants claim for a GitLab project, and the CI owner identity) is
-specified in [gitlab-ci-oidc.md](gitlab-ci-oidc.md) (R-CI-015); the store, the general rules and the
+specified in [ci-federation.md](ci-federation.md) (R-CI-015); the store, the general rules and the
 administration operations are specified here.
 
 When ownership is checked:
@@ -2540,7 +2540,7 @@ of its partners without a system administrator. Delegation per policy (`manage`,
   policies, service accounts or CI mappings, it is not deleted, and its repositories are the product's; R-AUTHZ-041 states what
   this requirement's rules become for it.
 - A project holds its repositories, its members, its policies, its service accounts and the CI mappings of its tier
-  `project:<projectKey>` ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-009). The names of its policies, service accounts
+  `project:<projectKey>` ([ci-federation.md](ci-federation.md) R-CI-009). The names of its policies, service accounts
   and CI mappings are unique among the objects of the project, and among those of no project; the same name may exist in
   two projects and once instance-wide. There is no prefix rule and no overlap rule between keys and names.
 - **A project's figures count only what the caller may list.** The `Project` representation (list, read, the answers of
@@ -2603,7 +2603,7 @@ What the Owner may do, within its project and nowhere else:
 | Visibility | Set the levels of the project's repositories, artifacts and wiki, up to the project's level (R-AUTHZ-033); the project's own level is the administrator's |
 | Service accounts | Create, change, disable, enable and delete the project's service accounts and the service accounts of its repositories with their actions (R-AUTHZ-039); issue, renew and revoke their technical tokens within the bounds below ([Q-AUTHZ-177](#q-authz-177--what-a-project-administrator-may-do-with-service-accounts-and-their-tokens), [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-045, R-AUTH-046) |
 | Download limits | Rules at the project and its repositories, capped by the instance's values and the project's maximum; the ceilings of its remote repositories; lift the blocks of its places; read the usage of its repositories, with the names and addresses of their callers ([usage-and-limits.md](usage-and-limits.md) R-LIM-016, R-LIM-029) |
-| CI mappings | Manage the mappings of the tier `project:<projectKey>`, dry-run them and read the issuances of tokens through them, with the bounds of a project policy: the project's repositories only, its policies only, no groups, never `manage` ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-019) |
+| CI mappings | Manage the mappings of the tier `project:<projectKey>`, dry-run them and read the issuances of tokens through them, with the bounds of a project policy: the project's repositories only, its policies only, no groups, never `manage` ([ci-federation.md](ci-federation.md) R-CI-019) |
 | Settings | Change the display name and the description; read the project's level |
 
 An Owner cannot bind system roles, see policies of no project (unless it holds `policies:read`), see or change anything of
@@ -2746,7 +2746,7 @@ Operations of other pages below a project, each declared with `project: path.pro
 | `GET/POST /projects/{projectKey}/policies`, `GET/PUT/PATCH/DELETE …/policies/{name}` (R-AUTHZ-021) | `policies:read` or `policies:write`, `projectRole: owner` | An Owner |
 | `POST /authz/validate-policy` with `"project": "<projectKey>"` | `policies:read`; the handler admits an Owner of the named project | An Owner |
 | `/projects/{projectKey}/service-accounts[/{name}[/disable\|/enable\|/tokens]]` ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-020) | `identities:read`, `identities:write` or `tokens:revoke`, `projectRole: owner` | An Owner, with the token rules above |
-| `/projects/{projectKey}/ci/…` ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-019) | `ci:read` or `ci:write`, `projectRole: owner` | An Owner |
+| `/projects/{projectKey}/ci/…` ([ci-federation.md](ci-federation.md) R-CI-019) | `ci:read` or `ci:write`, `projectRole: owner` | An Owner |
 | `GET /tokens`, `GET/DELETE /tokens/{id}` | `authenticated` | Also the tokens of the project's service accounts, for an Owner |
 
 - `PUT /api/v1/projects/{projectKey}` follows [api-and-ui.md](api-and-ui.md) R-API-012 and Q-API-2: without `If-Match` it
@@ -2958,7 +2958,7 @@ table and `LISTEN/NOTIFY` on a dedicated connection per replica; both are gone (
   - group memberships, principal status, tokens and sessions, which
     [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-023 caches and
     invalidates through the area `auth`;
-  - CI mappings and issuance records ([gitlab-ci-oidc.md](gitlab-ci-oidc.md), areas `ci_mappings`
+  - CI mappings and issuance records ([ci-federation.md](ci-federation.md), areas `ci_mappings`
     and `ci_issuer_keys`);
   - ownership rows, which are read in the write transaction, so no replica decides ownership on a
     cached copy.
@@ -3768,7 +3768,7 @@ Shared read access is a policy that names the mappings as principals:
 ```
 
 The mappings use the condition, grant and template syntax of
-[gitlab-ci-oidc.md](gitlab-ci-oidc.md) (R-CI-010, R-CI-013, R-CI-014) on a self-managed issuer
+[ci-federation.md](ci-federation.md) (R-CI-010, R-CI-013, R-CI-014) on a self-managed issuer
 `gitlab-internal`. Path claims are used here for readability; pinning by group ID is limited by
 GitLab's hierarchy (H-27 of that page). Because the only write comes from an inline grant with
 `ownership: bind_project`, the unpinned `acme-publish` passes the `unpinned_write` rule (R-CI-010)
@@ -3821,7 +3821,7 @@ takes over its old path, the new project renders the same names but has a differ
 so it cannot publish versions of packages 4711 owns.
 
 Job (the hidden job `.quader` that exchanges the ID token is the one in the examples of
-[gitlab-ci-oidc.md](gitlab-ci-oidc.md)):
+[ci-federation.md](ci-federation.md)):
 
 ```yaml
 publish-npm:
@@ -4072,9 +4072,9 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Choice:** (b) — a writing inline grant that omits `ownership` is saved as `bind_project`, and any other inline grant as `none`.
 
-**Rationale:** (b) makes the secure outcome the default and keeps it visible: the default is applied and stored at save time, so mapping reads, issuance records and explanations all show the effective value, and nothing is inferred at evaluation time. (a) fails silently in exactly the setup the CI examples use, a mapping that matches a whole GitLab group. (c) buys no safety over (b), because the default already is the safe value. Sharing stays visible too: an explicit `none` on a writing grant is saved with the warning `shared_ownership` ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-010), so the administrator sees the co-ownership at the moment of choosing it. Grants without a package name (paths only, formats without names) store the value without effect, because ownership needs a name (R-AUTHZ-018). This depends on claim-on-first-publish staying the CI acquisition rule (Q-CI-6 in [gitlab-ci-oidc.md](gitlab-ci-oidc.md)). The development agent would revisit this if many installations publish one package family from several GitLab projects; a mapping-level default could then be added.
+**Rationale:** (b) makes the secure outcome the default and keeps it visible: the default is applied and stored at save time, so mapping reads, issuance records and explanations all show the effective value, and nothing is inferred at evaluation time. (a) fails silently in exactly the setup the CI examples use, a mapping that matches a whole GitLab group. (c) buys no safety over (b), because the default already is the safe value. Sharing stays visible too: an explicit `none` on a writing grant is saved with the warning `shared_ownership` ([ci-federation.md](ci-federation.md) R-CI-010), so the administrator sees the co-ownership at the moment of choosing it. Grants without a package name (paths only, formats without names) store the value without effect, because ownership needs a name (R-AUTHZ-018). This depends on claim-on-first-publish staying the CI acquisition rule (Q-CI-6 in [ci-federation.md](ci-federation.md)). The development agent would revisit this if many installations publish one package family from several GitLab projects; a mapping-level default could then be added.
 
-**Applied in the spec:** R-AUTHZ-014: new bullet "Ownership default (Q-AUTHZ-6)", which also names the warning `shared_ownership` for an explicit `none`, and an acceptance criterion. R-AUTHZ-018: the "when ownership is checked" list refers to the default. The decision table at the top of the page states it. R-CI-013 on [gitlab-ci-oidc.md](gitlab-ci-oidc.md) already specifies the same default and the warning, so the two pages agree.
+**Applied in the spec:** R-AUTHZ-014: new bullet "Ownership default (Q-AUTHZ-6)", which also names the warning `shared_ownership` for an explicit `none`, and an acceptance criterion. R-AUTHZ-018: the "when ownership is checked" list refers to the default. The decision table at the top of the page states it. R-CI-013 on [ci-federation.md](ci-federation.md) already specifies the same default and the warning, so the two pages agree.
 
 ### Q-AUTHZ-7 · CI delegations and P1 projects
 
@@ -4090,7 +4090,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Rationale:** Both features are P1 and do not affect the MVP prototype. (a) keeps each bound explicit: what a CI delegate may grant is exactly what an administrator wrote into the delegation, and nothing widens it implicitly. The duplicate repository list is small and visible. The development agent would revisit this when projects gain roles in P2. A delegation could then reference a project, but its repository bound would be copied from the project when an administrator saves the delegation, not followed live, so the bound still changes only through an administrator's action.
 
-**Applied in the spec:** R-AUTHZ-026 states that CI mapping delegation is independent of projects in P1. No change to [gitlab-ci-oidc.md](gitlab-ci-oidc.md) is needed.
+**Applied in the spec:** R-AUTHZ-026 states that CI mapping delegation is independent of projects in P1. No change to [ci-federation.md](ci-federation.md) is needed.
 
 ### Q-AUTHZ-8 · Spec page for build metadata
 
@@ -6052,7 +6052,7 @@ gets an instance-wide view of vulnerabilities to search and triage
 **Applied in the spec:** R-AUTHZ-026 (the role table, the Owner's table, what others see, the declaration),
 R-AUTHZ-031 (member changes in the journal); [api-and-ui.md](api-and-ui.md) R-API-008 (`projectRole`), R-API-047,
 R-UI-041; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-009 to R-REPO-013, R-REPO-056;
-[gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-019; the last Owner is
+[ci-federation.md](ci-federation.md) R-CI-019; the last Owner is
 [Q-AUTHZ-217](#q-authz-217--the-last-owner-of-a-project-is-removed-or-demoted-only-by-an-administrator-of-quader);
 [ADR-156](../decisions.md#adr-156--projects-own-their-repositories-members-hold-roles-names-are-scoped-to-the-project).
 
@@ -6088,7 +6088,7 @@ Status: **Decided by the development agent** — selected from the options below
 Context: the owner named a project's policies and service accounts within the project and removed their `<projectKey>-`
 prefix ([Q-AUTHZ-209](#q-authz-209--a-projects-policies-and-service-accounts-are-named-within-the-project-administrators-keep-instance-wide-ones)).
 The CI mappings of a project's tier `project:<projectKey>` are a third kind of named object of a project
-([gitlab-ci-oidc.md](gitlab-ci-oidc.md) Q-CI-26): their names are unique per CI issuer, carry the same prefix, which the
+([ci-federation.md](ci-federation.md) Q-CI-26): their names are unique per CI issuer, carry the same prefix, which the
 create checks before the name is looked up (Q-CI-51), and are referenced as `ci:<issuer>/<name>`. The owner's decision does
 not name them. The prefix and its overlap checks (`project_key_overlap`, `project_prefix_required`) can only go when no
 object of a project keeps a prefixed name.
@@ -6099,7 +6099,7 @@ object of a project keeps a prefixed name.
 | (b) Keep the prefix for CI mappings only | As today | No change to the CI references | The overlap rule between project keys and names stays alive for one kind of object; an Owner names policies and accounts one way and mappings another |
 | (c) Unique per issuer, no prefix, no project in the reference | `ci:<issuer>/<name>` for every tier | Short references | Two projects cannot both name a mapping `release`, and a name taken by one project tells another that it exists, which is what the prefix was introduced to avoid |
 
-**Choice:** (a). [Q-CI-26](gitlab-ci-oidc.md#q-ci-26--project-administrators-manage-the-ci-mappings-of-their-project) is
+**Choice:** (a). [Q-CI-26](ci-federation.md#q-ci-26--project-administrators-manage-the-ci-mappings-of-their-project) is
 superseded in part.
 
 **Rationale:** the prefix existed to keep names unique per issuer across projects without a coordination step (Q-CI-26).
@@ -6110,7 +6110,7 @@ mappings had to move between projects (then a stored name that carries the proje
 consumer of principal references (the explanation trace, the Bastion's feed) could not take a third part.
 
 **Applied in the spec:** R-AUTHZ-002 (the reference table), R-AUTHZ-026 (the project's objects);
-[gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-007, R-CI-009, R-CI-019, R-CI-020 (names and references), Q-CI-26 and Q-CI-51
+[ci-federation.md](ci-federation.md) R-CI-007, R-CI-009, R-CI-019, R-CI-020 (names and references), Q-CI-26 and Q-CI-51
 (marked); [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-016, R-AUTH-033 (the rendered name).
 
 ### Q-AUTHZ-215 · A member's role acts through its session and personal tokens within their scope, and service accounts are not members
@@ -6184,7 +6184,7 @@ revisit this when a global policy needs every repository of one class in one pro
 selectors must cover projects by a property other than their key.
 
 **Applied in the spec:** R-AUTHZ-004, R-AUTHZ-013 (examples), R-AUTHZ-026 (project policies);
-[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-017, R-REPO-021; [gitlab-ci-oidc.md](gitlab-ci-oidc.md)
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-017, R-REPO-021; [ci-federation.md](ci-federation.md)
 R-CI-007, R-CI-013, R-CI-014; [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-024;
 [endpoints.md](endpoints.md) R-EP-006, R-EP-012; [operations-and-observability.md](operations-and-observability.md)
 R-OPS-007; [storage.md](storage.md) R-STOR-037, R-STOR-038.

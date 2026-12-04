@@ -1395,7 +1395,7 @@ Quader MUST behave as in this table. Each row is exercised by the failure-inject
 | Migration Job fails | Helm sees the hook Job fail | Old pods keep running on the unchanged or expanded schema; new pods are never created (pre-upgrade runs before the new manifests are applied) | None | Fix the cause, re-run `helm upgrade` (R-HA-019) |
 | Encryption key set differs on a new replica | Startup check (R-HA-027) | The new replica refuses to start | None (old replicas keep serving; the rollout stalls) | Fix the Secret |
 | OIDC provider unreachable | Login fails | Browser logins fail; sessions, PATs, service-account and CI tokens keep working, because Quader validates its own tokens (INV-8) | Only new browser logins fail | Automatic |
-| GitLab JWKS unreachable | Exchange fails or uses cached keys | Per [gitlab-ci-oidc.md](gitlab-ci-oidc.md) | CI token exchange may fail | Automatic |
+| GitLab JWKS unreachable | Exchange fails or uses cached keys | Per [ci-federation.md](ci-federation.md) | CI token exchange may fail | Automatic |
 | Upstream registry unreachable | Upstream circuit | Stale metadata is served (INV-11, [repositories-and-proxy.md](repositories-and-proxy.md)) | Cached content keeps working | Automatic |
 | Edge proxy pod loss | Platform | Not Quader's; the controller must run highly available | Depends on the controller | Platform |
 
@@ -3765,7 +3765,7 @@ keyspace.
      does. A Valkey flush instead would leave the revision counters uncovered: a client holding an
      `ETag` from after *t* would get `304` for different content, and an `If-Match` would match it;
    - sets the `system_state` key `restored_at` to the current time; single-use CI issuers refuse
-     subject tokens issued up to `clock_skew` after it ([gitlab-ci-oidc.md](gitlab-ci-oidc.md)
+     subject tokens issued up to `clock_skew` after it ([ci-federation.md](ci-federation.md)
      R-CI-018);
    - runs `quader admin storage verify` over every live blob (no `--since`, Q-HA-213) and prints the
      number of referenced blobs whose objects are missing;
@@ -3865,7 +3865,7 @@ Priority: **P1** · Covers: OPS-033
   `post-restore` would keep the old keyspace until they restart. Operators who scaled up first
   restart both roles after `post-restore` (`kubectl rollout restart`). The CI restore cut-off
   `restored_at` does not depend on the order, because the token exchange reads it in its own
-  transaction ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-018).
+  transaction ([ci-federation.md](ci-federation.md) R-CI-018).
 - The Quader backups of R-HA-060 are a second way back when both the database replica and the
   bucket replica are unusable: their target SHOULD be in a third location, or at least not at the
   primary site.
@@ -3972,7 +3972,7 @@ to this mechanism. At least these events are flagged:
 
 | Audit event | Owner | Replay |
 |---|---|---|
-| `token.revoked`, `ci.token.revoked` | [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-029, [gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-017 | Revoke the token, with the cascade of R-AUTH-029. A disable or deletion that revokes a principal's tokens (a user's or service account's with `revokeTokens` or on deletion, a Bastion registration's on deletion) records one `token.revoked` per token as well ([Q-AUTH-198](identity-and-authentication.md#q-auth-198--a-disable-or-deletion-journals-every-token-it-revokes-and-clearing-auto-join-is-journaled)). A `ci.token.revoked` of the cause `contribution` names tokens a mapping's end did not revoke and is skipped ([gitlab-ci-oidc.md](gitlab-ci-oidc.md#q-ci-70--a-mappings-end-ends-its-contribution-within-the-revocation-bound-and-the-token-passes-to-the-longest-remaining-one) Q-CI-70) |
+| `token.revoked`, `ci.token.revoked` | [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-029, [ci-federation.md](ci-federation.md) R-CI-017 | Revoke the token, with the cascade of R-AUTH-029. A disable or deletion that revokes a principal's tokens (a user's or service account's with `revokeTokens` or on deletion, a Bastion registration's on deletion) records one `token.revoked` per token as well ([Q-AUTH-198](identity-and-authentication.md#q-auth-198--a-disable-or-deletion-journals-every-token-it-revokes-and-clearing-auto-join-is-journaled)). A `ci.token.revoked` of the cause `contribution` names tokens a mapping's end did not revoke and is skipped ([ci-federation.md](ci-federation.md#q-ci-70--a-mappings-end-ends-its-contribution-within-the-revocation-bound-and-the-token-passes-to-the-longest-remaining-one) Q-CI-70) |
 | `token.rotated` | identity R-AUTH-030 | Set the predecessor's `expires_at` to the earlier of its current and its journaled value; revoke it when the overlap was 0 |
 | `user.disabled`, `user.deleted` | identity R-AUTH-016, R-AUTH-021, R-AUTH-039 | Disable the user |
 | `user.updated` (the pending identity links it removed) | identity R-AUTH-016, R-AUTH-041 | Remove the pending link of each journaled provider from the user; never a linked identity ([Q-AUTH-205](identity-and-authentication.md#q-auth-205--userupdated-carries-the-pending-identity-links-it-removed-and-the-replay-removes-them)) |
@@ -3995,7 +3995,7 @@ to this mechanism. At least these events are flagged:
 | `repository.narrowed` | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-061, [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-002 | Re-apply each narrowing part to the restored repository: keep the include patterns both lists hold, add the exclude patterns, switch `autoClaim` on, take the members out, add or reduce the pin rules, take the more blocking `vulnerabilities` values. Where a part could widen (an empty include list, a removed member whose `members` claim would leave effect beside another member, a pin rule that a claim or another rule overlaps), disable the repository instead (`suspended`) |
 | `repository.claims_changed` | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-023, R-REPO-061 | Create each added claim, or widen it to `global`; an auto claim not where another repository's claim covers the name; a manual claim that overlaps a claim of another repository in effect together with it is created and its repository disabled (`suspended`). An entry with no added claim is `already in effect` |
 | `group.updated` (the auto-join flag and a rename) | identity R-AUTH-019, R-AUTH-041 | Update rule below: clear the flag, never set it (Q-AUTH-198). A rename keeps the restored name and detaches the group from group synchronization ([Q-AUTH-206](identity-and-authentication.md#q-auth-206--a-group-renamed-after-the-restore-point-is-detached-from-group-synchronization-not-renamed)) |
-| `ci.issuer.*` and `ci.mapping.*` disables and deletions | gitlab-ci R-CI-002, R-CI-019, R-CI-020 | Disable the issuer or mapping. Disabling a mapping that was enabled also suspends every later enabled mapping of its tier, so no job falls through to a mapping that grants more ([Q-CI-11](gitlab-ci-oidc.md#q-ci-11--replaying-a-mapping-disable-under-first-match)) |
+| `ci.issuer.*` and `ci.mapping.*` disables and deletions | gitlab-ci R-CI-002, R-CI-019, R-CI-020 | Disable the issuer or mapping. Disabling a mapping that was enabled also suspends every later enabled mapping of its tier, so no job falls through to a mapping that grants more ([Q-CI-11](ci-federation.md#q-ci-11--replaying-a-mapping-disable-under-first-match)) |
 | `authz.policy.updated`, `authz.project.member_changed`; `ci.issuer.*` and `ci.mapping.*` updates; `settings.auth.changed` (the token lifetime maxima, R-AUTH-040) and `authz.settings.changed` (the repository settings, the visibility levels among them, R-AUTHZ-031) | the pages above | Update rule below; the lifetime maxima value by value to the smaller ([Q-AUTH-207](identity-and-authentication.md#q-auth-207--the-token-lifetime-maxima-are-journaled-and-the-replay-lowers-each-to-the-smaller-value)) |
 | `endpoint.exposure.deleted`; `endpoint.exposure.updated` | [endpoints.md](endpoints.md) R-EP-020 | Delete the rule; the update rule below with the exposure comparator of R-EP-020, whose suspension disables the rule |
 | `npm.unpublish` | [formats/npm.md](formats/npm.md) R-NPM-017, R-NPM-047 | Withhold the version: tombstone it and apply the dist-tag rule, leaving its items stored and unserved, when the restored repository holds it live with the journaled integrity (`applied`); `already in effect` when it is tombstoned; otherwise `subject unknown`. Nothing is deleted; `quader admin npm reinstate` reverses it |
@@ -5006,7 +5006,7 @@ config:
     login_page:
       auto_redirect: true               # true: with exactly one OIDC provider the sign-in page goes straight to it; /ui/login?auto_sign_in=false still shows the page with the local administrator form. false: the page lists the providers
   authz: {}                             # empty; authorization.md
-  ci: {}                                # empty; gitlab-ci-oidc.md
+  ci: {}                                # empty; ci-federation.md
   # The signatures on artifacts (docs/spec/signatures.md R-SIG-040). Every key has a default and is rendered only when set here; the
   # chart reads enabled, which renders the four QuaderSignature* alerts. The anchors are declared in signatures.anchors (below
   # trustedCA), never here.
@@ -7277,7 +7277,7 @@ the restore of a Quader backup; R-HA-031 drops the P1 mark; H-37 and the Securit
 MVP state; R-HA-052 adds the quader-backup restore drill with a revoked token. Cross-page:
 [authorization.md](authorization.md) R-AUTHZ-031 to MVP; the journal entries of
 [identity-and-authentication.md](identity-and-authentication.md) and
-[gitlab-ci-oidc.md](gitlab-ci-oidc.md) to MVP; [backup-and-restore.md](backup-and-restore.md)
+[ci-federation.md](ci-federation.md) to MVP; [backup-and-restore.md](backup-and-restore.md)
 replays the journal; the roadmap moves the journal from M11 to M5.
 
 ### Q-HA-10 · Default of the egress NetworkPolicy

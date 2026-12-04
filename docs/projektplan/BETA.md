@@ -383,7 +383,7 @@ Bastion serves those parties. Phase 5 then maps GitLab pipelines into projects.
 
 ## Phase 5 · GitLab CI OIDC (M4)
 
-Details: [roadmap M4](../coverage/roadmap.md#m4--gitlab-ci-oidc) · spec: [gitlab-ci-oidc.md](../spec/gitlab-ci-oidc.md)
+Details: [roadmap M4](../coverage/roadmap.md#m4--gitlab-ci-oidc) · spec: [ci-federation.md](../spec/ci-federation.md)
 
 **Open findings, worked off first (2026-11-02)**
 - 🟢 F-32: a move of a repository between projects names the expected current owner (`?from=<key>`, empty for unassigned)
@@ -441,7 +441,7 @@ Details: [roadmap M4](../coverage/roadmap.md#m4--gitlab-ci-oidc) · spec: [gitla
 - 🟢 The exchange: a `ttl` below `ci.token.min_ttl` answered `subject_token_expires_too_soon`, which names the wrong cause; an
   empty `subject_token` had no stated reason; `ci.exchange.enabled: false` answering 404 was only in the code; the 405 of
   R-CI-007 was not in OpenAPI (W4). A requested `ttl` below the floor is the caller's `ttl_below_minimum` at step 1 and an empty
-  `subject_token` a missing parameter, `malformed_request` ([Q-CI-41](../spec/gitlab-ci-oidc.md#q-ci-41--the-reason-of-a-request-that-cannot-succeed-by-its-own-parameters)),
+  `subject_token` a missing parameter, `malformed_request` ([Q-CI-41](../spec/ci-federation.md#q-ci-41--the-reason-of-a-request-that-cannot-succeed-by-its-own-parameters)),
   and R-CI-007 and the OpenAPI operation state the 404 and the 405 (`TestR_CI_007_TheEndpointsOtherAnswers`)
 - 🟢 The reference pipeline's error line (R-CI-028) printed no `requestId`, which the administrator needs to find the refusal;
   the error line of the examples, the snippet and the manual prints `error`, `error_description`, `reason` and `requestId`, and
@@ -453,7 +453,7 @@ Details: [roadmap M4](../coverage/roadmap.md#m4--gitlab-ci-oidc) · spec: [gitla
 - 🟢 Two implementations of R-CI-003's key rules: W1's `internal/ci/keys_jwks.go` (built while the shared leaf did not exist)
   and W2's `jws.ParseJWKS`; one of them goes, so the key status and the validation cannot disagree (W4). The key store stores and
   reads its sets through `jws.ParseJWKS` and selects with `jws.Candidates`, its own rules are gone
-  ([Q-CI-42](../spec/gitlab-ci-oidc.md#q-ci-42--one-implementation-of-the-key-rules-the-shared-leaf), `TestR_CI_003_TheKeyStatusAndTheValidationAgree`)
+  ([Q-CI-42](../spec/ci-federation.md#q-ci-42--one-implementation-of-the-key-rules-the-shared-leaf), `TestR_CI_003_TheKeyStatusAndTheValidationAgree`)
 - 🟢 Test and Release run 41525937899 failed in `integration (shard b)`: since W1, `quader migrate` applies `ci.issuers` on
   every run, and the test helper `testenv.DeclareRoleBindings` built a bare configuration without the CI caches' SafetyTTL
   (`cache: "ci_issuers" needs a SafetyTTL`); the helper sets them as `config.Load` does
@@ -605,7 +605,7 @@ Details: [roadmap M4](../coverage/roadmap.md#m4--gitlab-ci-oidc) · spec: [gitla
 - 🟢 Contracts: schema (migrations `00026` to `00028`), packages (`internal/ci`, `claims`, `subject`, `reason`), every
   operation of R-API-035 and the project routes in OpenAPI (answering 501 until built), configuration `ci.*`, the audit
   events, change areas, limiters, tasks, metrics, and the seam between the CI token and the evaluator (`claims.Frozen` on
-  the token, the gate for CI tokens) ([ci-oidc.md](../developer/ci-oidc.md), Q-CI-17 to Q-CI-22, ADR-147); the GitLab-shaped
+  the token, the gate for CI tokens) ([ci-federation.md](../developer/ci-federation.md), Q-CI-17 to Q-CI-22, ADR-147); the GitLab-shaped
   issuer double `test/oidcstub` (Q-CI-23, Q-CI-24)
 - 🟢 GitLab as trusted issuer: discovery, signing keys, key rotation; several GitLab instances side by side (R-CI-005).
   Built (W1): the issuer API, the key fetch through the egress policy with the issuer's own CA, the shared key row and the
@@ -613,7 +613,7 @@ Details: [roadmap M4](../coverage/roadmap.md#m4--gitlab-ci-oidc) · spec: [gitla
   (`test/integration/ci`, [ci-federation.md](../security/ci-federation.md), Q-CI-30 to Q-CI-32); the criteria that
   needed the exchange and the revoker pass since W4 and W5, and end to end in the set `ci` (W7)
 - 🟢 GitLab issuers declared in the Helm values (`config.ci.issuers`), applied by `quader migrate`, shown in Quader and
-  read-only there ([Q-CI-16](../spec/gitlab-ci-oidc.md#q-ci-16--ci-issuers-provisioned-through-the-helm-values-are-read-only-in-quader), owner 2026-11-02); built (`ApplyDeclared` in `quader migrate`, `TestR_CI_001_*` in `test/integration/ci`); removing an
+  read-only there ([Q-CI-16](../spec/ci-federation.md#q-ci-16--ci-issuers-provisioned-through-the-helm-values-are-read-only-in-quader), owner 2026-11-02); built (`ApplyDeclared` in `quader migrate`, `TestR_CI_001_*` in `test/integration/ci`); removing an
   issuer that has issuance records disables it and revokes its tokens (W5), and a changed URL or kind stops the migration (Q-CI-48)
 - 🟢 Token exchange: GitLab ID token (`id_tokens:` with Quader as audience) in, short-lived CI token (`qdr_cit_`) out;
   `CI_JOB_TOKEN` is not accepted (owner 2026-11-02; its fallback stays P2, R-CI-022). Built (W4): `POST /api/v1/auth/oidc/token` with
@@ -634,7 +634,7 @@ Details: [roadmap M4](../coverage/roadmap.md#m4--gitlab-ci-oidc) · spec: [gitla
   [admin/gitlab-ci.md](../manual/administer/gitlab-ci.md) and [user/gitlab-ci-pipelines.md](../manual/use/gitlab-ci-pipelines.md);
   W7 removed the "not available yet" notes and the 501 paragraphs, added the section on the screens, checked the labels against
   `web/src/app/features/ci` and the nuget.config of the pipeline against the run (Q-CI-44), and removed the "not released yet"
-  wording of the related pages ([ci-oidc.md](../developer/ci-oidc.md#the-manual-pages))
+  wording of the related pages ([ci-federation.md](../developer/ci-federation.md#the-manual-pages))
 - 🟢 Project administrators manage the CI mappings of their project (owner, 2026-11-02; Q-CI-26): a mapping tier per
   project, grants only over the project's repositories and policies, the save-time rules unchanged; issuers stay the
   system administrators'. Built (W3): the project routes with the narrowing, the bounds, the dry run and the snippet of the
@@ -676,7 +676,7 @@ Details: [roadmap M4](../coverage/roadmap.md#m4--gitlab-ci-oidc) · spec: [gitla
   E4.4 to E4.6: protected tag and unprotected branch with the real npm and .NET clients, the fork's merge request, the dry run against the
   issuances, expiry and the 2 s revocation, the tasks on workers) and `make e2e SET=ci-ha` nightly (E4.7: a drained node, Valkey stopped
   with every replica ready and `degraded: [valkey]`, 250 single-use tokens across a Sentinel failover and `FLUSHALL`, a `web` pod deleted
-  under 50 exchanging jobs); the results are in [e2e.md](../developer/e2e.md#the-ci-tests) ([Q-CI-25](../spec/gitlab-ci-oidc.md#q-ci-25--gitlabs-behaviour-is-validated-against-a-real-instance-the-tests-run-against-the-double), owner 2026-11-02)
+  under 50 exchanging jobs); the results are in [e2e.md](../developer/e2e.md#the-ci-tests) ([Q-CI-25](../spec/ci-federation.md#q-ci-25--gitlabs-behaviour-is-validated-against-a-real-instance-the-tests-run-against-the-double), owner 2026-11-02)
 - 🟢 GitLab's behaviour validated by hand on GitLab 19.0.1 and recorded as fixtures that the issuer double reproduces: ID tokens of 16
   cases, the key set and its caching, `CI_JOB_TOKEN`'s shape (`make oidc-fixtures`, `test/oidcstub/testdata`); a fork merge request
   opened by a parent member runs in the parent, no claim pins an ancestor group (H-27)

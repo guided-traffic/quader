@@ -8,7 +8,7 @@ policies), R-API-044 (configuration as code), R-API-045 (diagnostics), R-API-046
 the operations are built), R-UI-002 (the session expiry warning), R-UI-008 (images embedded in a README), R-UI-011 (the control that
 invalidates a cache), R-UI-013 (copy and move dialog), R-UI-014 (trash can), R-UI-015 (file search), R-UI-023 (quick setup),
 R-UI-028 (explainer), R-UI-032 (the page `/admin/settings/sign-in`), R-UI-034 (trash can and offline mode in the storage settings),
-R-UI-039 (webhooks) and R-UI-040 (builds); the decision blocks record the state at the time of their decision.
+R-UI-039 (webhooks), R-UI-040 (builds) and R-UI-279 to R-UI-281 (the CI view, connected accounts, picking a pipeline); the decision blocks record the state at the time of their decision.
 
 This page specifies Quader's management HTTP API and the Angular UI built on it. Part A fixes the
 conventions every management endpoint follows: base path and versioning, the OpenAPI 3.1 contract,
@@ -673,7 +673,7 @@ Priority: **MVP** · Covers: quader-only
   backup's snapshot, therefore never matches different content of the same number, and a stale
   `PUT` cannot overwrite a record its sender never saw, for example a permission policy or a CI
   mapping another administrator has narrowed since. This generalizes what
-  [gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-001 states for the CI tables and
+  [ci-federation.md](ci-federation.md) R-CI-001 states for the CI tables and
   [authorization.md](authorization.md) for `authz_policy.version` and `project.version`. This
   page's own revisioned table, `user_preferences` (R-API-021), is registered too. R-BAK-022's unit
   test fails on an unregistered `bigint` column named `rev_seq`, `*_version`, `revision` or
@@ -866,7 +866,7 @@ thirty. Protecting one replica's own CPU and memory is the job of `server.max_in
 ([architecture.md](architecture.md) R-ARCH-005), which stays per replica. The limits for login,
 token validation and token revocation are R-AUTH-038 in
 [identity-and-authentication.md](identity-and-authentication.md); those of the CI exchange are
-R-CI-021 in [gitlab-ci-oidc.md](gitlab-ci-oidc.md); the class a further endpoint applies to every
+R-CI-021 in [ci-federation.md](ci-federation.md); the class a further endpoint applies to every
 request on it, package protocols included, is R-EP-015 in [endpoints.md](endpoints.md).
 
 **The border** (owner's decisions of 2026-11-19, W-26; [Q-API-344](#q-api-344--the-management-api-keeps-its-classes-on-the-protocol-paths-only-package_write-stays-in-enforce)).
@@ -1308,7 +1308,7 @@ Priority: **MVP** · Covers: quader-only
 | `/api/v1/users`, `/api/v1/groups`, `/api/v1/service-accounts`, `/api/v1/projects/{projectKey}/service-accounts…`, `/api/v1/tokens` | Identities and tokens | R-API-031, R-API-032 | [identity-and-authentication.md](identity-and-authentication.md) |
 | `/api/v1/permission-policies`, `/api/v1/projects/{projectKey}/policies…`, `/api/v1/roles`, `/api/v1/role-bindings`, `/api/v1/authz/…` | Authorization | R-API-033, R-API-034 | [authorization.md](authorization.md) |
 | `/api/v1/auth/cli-logins/…`, `/api/v1/auth/device/…` | Command-line login approval and device flow (P1; screens in R-UI-004) | R-AUTH-034, R-AUTH-036 | [identity-and-authentication.md](identity-and-authentication.md) |
-| `/api/v1/ci/…`, `/api/v1/projects/{projectKey}/ci/…`, `/api/v1/auth/oidc/token` | CI identity | R-API-035 | [gitlab-ci-oidc.md](gitlab-ci-oidc.md) |
+| `/api/v1/ci/…`, `/api/v1/projects/{projectKey}/ci/…`, `/api/v1/auth/oidc/token` | CI identity | R-API-035 | [ci-federation.md](ci-federation.md) |
 | `/api/v1/settings/…`, `/api/v1/system/banner`, `/api/v1/system/maintenance`, `/api/v1/system/proxy-offline` | Settings | R-API-037 | the page per setting |
 | `/api/v1/system/…` | Version, information, replicas, jobs, tasks, diagnostics, cache flush (P1), stored-secret key ring, backup runs | R-API-038, R-API-024, R-API-045, R-API-049, R-API-050 | [operations-and-observability.md](operations-and-observability.md), [architecture.md](architecture.md), [backup-and-restore.md](backup-and-restore.md) |
 | `/api/v1/audit/…` | Audit events | R-API-039 | [operations-and-observability.md](operations-and-observability.md) |
@@ -3288,8 +3288,8 @@ grammar, lifetimes, revocation):
 | POST | `/api/v1/tokens` | Create a personal token for the caller | user with session (recent authentication) or a PAT under the derivation rule |
 | POST | `…/service-accounts/{name}/technical-tokens`, `…/technical-tokens/{tokenName}/secrets` at the instance, a project or a repository | Create a technical token of a service account with its first secret, or a new secret of one ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-045, R-API-082); for an Owner without `identities:write` never non-expiring, `admin: false`, no `system` item ([authorization.md](authorization.md) R-AUTHZ-026, Q-AUTHZ-177) | `admin`, or Owner of the project of a project's or a repository's account; recent authentication for sessions |
 | GET | `/api/v1/tokens` | List own tokens; all with `tokens:read`; an Owner also the tokens of its project's service accounts (`project=<key>`) | `self`, `tokens:read`, Owner |
-| GET | `/api/v1/tokens/{id}`, `/api/v1/tokens/current` | Read one token | `{id}`: owner, `tokens:read`; `current`: the presenting token itself, CI tokens included ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-013) |
-| DELETE | `/api/v1/tokens/{id}`, `/api/v1/tokens/current` | Revoke | `{id}`: owner, owners of the service account (P1), an Owner of the project of the service account, `tokens:revoke`, `admin`; `current`: the presenting token itself, of every type, CI tokens (`qdr_cit_`) included (R-AUTH-029; [gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-013) |
+| GET | `/api/v1/tokens/{id}`, `/api/v1/tokens/current` | Read one token | `{id}`: owner, `tokens:read`; `current`: the presenting token itself, CI tokens included ([ci-federation.md](ci-federation.md) R-CI-013) |
+| DELETE | `/api/v1/tokens/{id}`, `/api/v1/tokens/current` | Revoke | `{id}`: owner, owners of the service account (P1), an Owner of the project of the service account, `tokens:revoke`, `admin`; `current`: the presenting token itself, of every type, CI tokens (`qdr_cit_`) included (R-AUTH-029; [ci-federation.md](ci-federation.md) R-CI-013) |
 | DELETE | `/api/v1/users/me/tokens` | Revoke all own tokens | `self` |
 | DELETE | `/api/v1/service-accounts/{name}/tokens` | Revoke all tokens of a service account of no project | `admin` |
 | DELETE | `/api/v1/projects/{projectKey}/service-accounts/{name}/tokens` | Revoke all tokens of a project's service account | `admin`, `tokens:revoke`, or Owner of the project |
@@ -3366,7 +3366,7 @@ Acceptance criteria:
 ### R-API-035 · CI identity
 Priority: **MVP** · Covers: ADMAPI-028, ADMAPI-029, ADMAPI-030, ADMAPI-031
 
-Owned by [gitlab-ci-oidc.md](gitlab-ci-oidc.md):
+Owned by [ci-federation.md](ci-federation.md):
 
 | Method | Path | Purpose | Permission |
 |---|---|---|---|
@@ -3400,7 +3400,7 @@ responses ([RFC 6749 §5.2](https://www.rfc-editor.org/rfc/rfc6749#section-5.2),
 `Content-Type: application/json`, `Cache-Control: no-store`) with `error` and
 `error_description` plus Quader's members `reason` (left out under
 `ci.exchange.expose_reason: false`) and `requestId`, not problem details (R-API-009). A rejected
-subject token answers 400 `invalid_request` ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-008,
+subject token answers 400 `invalid_request` ([ci-federation.md](ci-federation.md) R-CI-008,
 Q-CI-8).
 
 Acceptance criteria:
@@ -5055,7 +5055,7 @@ it serves, so the user picks by the client in the job image:
 | Variant | Label | ID token | Priority |
 |---|---|---|---|
 | Native exchange | "npm 11.5.1 and later, pnpm 11 and 12, Yarn 4" | `NPM_ID_TOKEN` with `aud: "npm:<host>"` (here `npm:quader.example.com`); the client exchanges it itself (R-NPM-022) | P1, with R-NPM-022 |
-| Generic exchange | "npm 10, pnpm 10 on npm 10, Yarn 1" | `QUADER_ID_TOKEN` with `aud` set to the base URL; a pipeline step exchanges it at `POST /api/v1/auth/oidc/token` ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-007), and the job revokes the token as its last step | MVP |
+| Generic exchange | "npm 10, pnpm 10 on npm 10, Yarn 1" | `QUADER_ID_TOKEN` with `aud` set to the base URL; a pipeline step exchanges it at `POST /api/v1/auth/oidc/token` ([ci-federation.md](ci-federation.md) R-CI-007), and the job revokes the token as its last step | MVP |
 
 The dialog offers both variants for every installation and never chooses between them by the base
 URL's path: `server.base_url` is an origin without a path (R-OPS-005 in
@@ -5711,7 +5711,7 @@ Priority: **MVP** · Covers: UI-053, AUTHN-039, AUTHN-040
   identity provider at every login (R-AUTH-016 maps the catalog's "profile updatable" option to
   this). Nobody changes a password through Quader. An administrator's correction of email or
   display name through `PATCH /api/v1/users/{username}` (R-API-031) lasts until the user's next
-  login. SSH keys and linked accounts are P2 on the identity page and not shown.
+  login. SSH keys are P2 on the identity page and not shown; connected accounts at CI providers are R-UI-280.
 - An empty token list says what is missing: "No active tokens." while the revoked and expired ones are hidden, "No tokens yet." with them (the
   administrator's list says "There is no active token yet." unfiltered and "No token matches." filtered, Q-UI-565).
 - Personal tokens: list with the token (description and hint), the scope summary, the two sharing the room the others leave by
@@ -5972,7 +5972,7 @@ Priority: **MVP** · Covers: UI-049, CIOIDC-024
 
 - Issuers: name, type, issuer URL, audiences, number of mappings, key status (last fetch or error)
   with "Refresh keys".
-- Issuer editor per [gitlab-ci-oidc.md](gitlab-ci-oidc.md); creation validates discovery and keys.
+- Issuer editor per [ci-federation.md](ci-federation.md); creation validates discovery and keys.
 - Mappings per issuer in evaluation order, with conditions summary (`namespace_path in [4711]`,
   `ref_protected = true`), grants summary and maximum token lifetime.
 - Mapping editor: conditions with suggestions of GitLab claim names (`project_path`,
@@ -5985,6 +5985,13 @@ Priority: **MVP** · Covers: UI-049, CIOIDC-024
   project may read) for the chosen format (npm or NuGet) with a copy button. This covers the GitLab counterpart of
   CIOIDC-024 ([GitLab ID tokens](https://docs.gitlab.com/ci/secrets/id_token_authentication/)).
 - Delegations (P1) and issuances (R-UI-030) are tabs of the issuer.
+- Specified, not built: the issuer editor per kind of [ci-federation.md](ci-federation.md) R-CI-031 (title "New GitHub issuer", the
+  hosts as one-click choices, a recipe chooser for "Other CI system", **Test connection** before save, advanced settings behind
+  the disclosure), suggestions and sample claims from the issuer's profile, and the note of R-CI-032 in the mapping list (package
+  P1). **Correction:** the editor's pin hints come from the issuer's own `pinClaims`; its fixed list `project_id`, `namespace_id`,
+  `root_namespace_id` differs from the server's and goes (package P1). The switch "Available to projects" (R-CI-035) and, as a
+  **correction**, a project-tier row of an issuer's Mappings tab links to the project's route, not to
+  `/admin/ci/{issuer}/mappings/{name}`, which reads the system tier (package P2).
 - An issuer of the Helm configuration (Q-CI-16) shows its settings as read-only fields under the mark **Helm configuration** with its help,
   and its **Delete issuer** unavailable with the key as its tooltip until it leaves the configuration (R-UI-270).
 - An Owner of a project reaches the project's CI mappings from the project (the project route family of
@@ -13286,6 +13293,65 @@ Acceptance criteria:
   each state, one shown again, one created; power and admin, German as power), `files-share-link-plain` (no act), `files-share-link-row`,
   and a version's files of npm, NuGet, Ansible and Debian (`package-version-*-share-link`); the manual's shot `file-share-link`.
 
+### R-UI-279 · The CI view
+Priority: **P1** · Covers: quader-only
+
+Not built (package P3). The screen of [ci-federation.md](ci-federation.md) R-CI-036 ([Q-CI-75](ci-federation.md#q-ci-75--one-instance-wide-ci-view-lists-and-edits-every-mapping)):
+`/admin/ci` becomes the CI view with the tabs **Pipelines**, **Repositories**, **Issuers**, **Issuances** and **Provider
+connections** (R-CI-037).
+
+- **Pipelines:** one row per pipeline (issuer, repository or tenant, ref, environment) with its mappings, its effective grants per
+  Quader repository, its notes (R-CI-032, `allow_unprotected_refs`, cross-project opt-in) and its last exchange; an `every-job`
+  mapping (R-CI-039) heads its issuer's group, with the sentence that it also reads every `internal` repository. A selector of many
+  repositories shows its count and a bounded list that links to the whole.
+- **Repositories:** each repository with the pipelines that reach it and their actions; an `internal` one says "every CI token:
+  read".
+- Edits in place: enable, disable, an inline grant's actions, remove a grant or a repository from it, delete; the full mapping editor
+  opens as a dialog on the page. Filters: issuer, project, repository, writes only, text. The view reads itself again while seen
+  (R-UI-213); one scrollbar (R-UI-215); stacked tables share their column lines (R-UI-277); loads show the spinner (R-UI-217).
+
+Acceptance criteria:
+
+- Rendered: both tabs with ten pipelines over three kinds, a note of R-CI-032, a tenant-wide row and an `internal` repository; an
+  expanded row; the editor dialog; the empty states.
+
+### R-UI-280 · Connected accounts
+Priority: **P1** · Covers: quader-only
+
+Not built (package P4). The section of the user settings of [identity-and-authentication.md](identity-and-authentication.md)
+R-AUTH-047, shown to a user who can write mappings somewhere (`ci:write` or Owner of a project) or who has an account connected.
+
+- A row per account: provider and host, the login at the provider, how it was connected (authorized app or pasted token), what
+  Quader may do in words ("Read repositories, branches and workflows"), its state ("Active for this sign-in until 18:30" or
+  "Connects when you browse"), connected and last used in the reader's time form (R-UI-250).
+- **Disconnect** opens a dialog that says what happens (Quader forgets the account, ends its access in every session, revokes it at
+  the provider) and links the provider's own page where the provider has no revocation call.
+- Empty state: "No connected accounts." with the providers the administrator registered. An administrator sees the same rows on a
+  user's page, with **Disconnect**, never a token.
+
+Acceptance criteria:
+
+- Rendered: none, one and three accounts; the Disconnect dialog; the administrator's section.
+
+### R-UI-281 · Picking a pipeline at the provider
+Priority: **P1** · Covers: quader-only
+
+Not built (package P5). In the mapping editor's Condition section, **Pick from GitHub…** (per kind) of
+[ci-federation.md](ci-federation.md) R-CI-038.
+
+- Steps: tenant, repository, branch (protected ones marked), environment; each a search field that lists matches as it is typed
+  (one request in flight per field), paged. A per-workspace or per-enterprise issuer restricts the tenants to its own.
+- Without access in this sign-in, the editor goes through the connect flow and returns to the form with its draft kept; Forgejo asks
+  for a pasted token instead.
+- The pick fills the condition with its pins and their labels (`acme/app · main`); a write pick on an issuer without a protection
+  claim shows the note of R-CI-032 before it is saved.
+- Errors say what the provider answered in full: an expired access leads to reconnecting, GitHub's SAML refusal names the
+  organization to authorize the app for, a rate limit names the provider's retry time (R-UI-216).
+
+Acceptance criteria:
+
+- Rendered: each step with realistic data, the empty, error and connect states, a write pick on a Bitbucket issuer with the note.
+
 ## Deferred
 
 P2, Later and Out-of-scope entries of the three catalog pages this page draws on, plus P1 entries
@@ -13709,7 +13775,7 @@ Status: **Decided by the development agent** — selected from the options below
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) A new page `builds.md` with prefix `R-BLD` | Owns the record schema, the mapping of CI job names (which contain `/`) to `{buildName}`, promotion and run retention; uses the build permissions of R-AUTHZ-027 | One owner for one model; [authorization.md](authorization.md) (Q-AUTHZ-8) and [storage.md](storage.md) (Q-STOR-3) reach the same answer | One more page to write before P1 build work |
-| (b) Fold it into [gitlab-ci-oidc.md](gitlab-ci-oidc.md) | GitLab CI is the main producer of build records | Close to the producer | Mixes CI authentication with a resource model that changes for other reasons; other CI systems upload builds too |
+| (b) Fold it into [ci-federation.md](ci-federation.md) | GitLab CI is the main producer of build records | Close to the producer | Mixes CI authentication with a resource model that changes for other reasons; other CI systems upload builds too |
 | (c) Fold it into [operations-and-observability.md](operations-and-observability.md) | Treat build records as operational data | No new page | Build records have permissions, promotion and retention of their own; operations would own an unrelated model |
 | (d) Fold it into [storage.md](storage.md) | Storage already specifies build retention (RET-023, RET-037) | Retention mechanics sit next to the records | Storage would own two models; promotion and permissions are not storage concerns |
 
@@ -13990,7 +14056,7 @@ Status of a validation failure: (a) 400 for every `invalid` error; (b) 400 for a
 or that names an unknown field, and 422 when the body parsed and the fields are invalid (chosen).
 
 Codes (chosen): `malformed_request` for the 400 of an unparsable request (not `invalid_request`, which is the
-OAuth form of [gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-008); `server_busy` for a replica at its concurrency
+OAuth form of [ci-federation.md](ci-federation.md) R-CI-008); `server_busy` for a replica at its concurrency
 bound (not `too_many_requests_in_flight`); `database_timeout` for a statement that exceeded its limit, `503` with
 `Retry-After` (R-ARCH-019).
 

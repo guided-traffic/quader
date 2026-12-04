@@ -1,5 +1,5 @@
 // Package oidcstub is a test double of a GitLab instance as an OpenID Connect issuer (spec
-// docs/spec/gitlab-ci-oidc.md, R-CI-003, R-CI-004, R-CI-006): the discovery document and the key
+// docs/spec/ci-federation.md, R-CI-003, R-CI-004, R-CI-006): the discovery document and the key
 // set over TLS, ID tokens in GitLab's shape (and the malformed ones the validation must refuse), keys that
 // rotate, faults that switch on at run time and counters of the requests it received.
 //

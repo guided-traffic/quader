@@ -7,7 +7,7 @@ package e2e
 // nuget-internal and nuget-all, the policy ci-read-internal, the CI issuer and the mapping of the specification's
 // Examples) and the jobs of the reference pipeline, run with the real npm and .NET clients of the client pods.
 //
-// The pipeline is not re-typed here: docs/spec/gitlab-ci-oidc.md is the source. specExamples reads the Examples (the
+// The pipeline is not re-typed here: docs/spec/ci-federation.md is the source. specExamples reads the Examples (the
 // issuer and mapping bodies, the .gitlab-ci.yml and the nuget.config), swaps the example host for the edge, and a job
 // runs the steps of `.quader` (before_script) and of its own script exactly as the file writes them, in one shell with
 // -e -o pipefail, as a GitLab runner does. What the harness adds is what the runner is: the job's variables, the ID token
@@ -234,7 +234,7 @@ func (d *oidcDouble) mint(t testing.TB, claims map[string]any, remove []string) 
 
 // ── the specification's Examples ─────────────────────────────────────────────
 
-// ciSpec is what the tests take from the Examples of docs/spec/gitlab-ci-oidc.md, with the example host replaced by the
+// ciSpec is what the tests take from the Examples of docs/spec/ci-federation.md, with the example host replaced by the
 // edge's address.
 type ciSpec struct {
 	issuerBody  map[string]any // POST /api/v1/ci/issuers, lowerCamelCase
@@ -262,7 +262,7 @@ var fenced = regexp.MustCompile("(?s)```([a-z]+)\n(.*?)\n```")
 // specExamples reads the Examples section of the specification.
 func specExamples(t testing.TB, base string) *ciSpec {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join(cfg.repo, "docs", "spec", "gitlab-ci-oidc.md"))
+	raw, err := os.ReadFile(filepath.Join(cfg.repo, "docs", "spec", "ci-federation.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -270,7 +270,7 @@ func specExamples(t testing.TB, base string) *ciSpec {
 	i := strings.Index(text, "\n## Examples\n")
 	j := strings.Index(text, "\n## Deferred\n")
 	if i < 0 || j < i {
-		t.Fatal("docs/spec/gitlab-ci-oidc.md has no Examples section")
+		t.Fatal("docs/spec/ci-federation.md has no Examples section")
 	}
 	text = text[i:j]
 	host := strings.TrimPrefix(base, "https://")

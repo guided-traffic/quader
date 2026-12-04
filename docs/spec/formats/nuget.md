@@ -1275,7 +1275,7 @@ operations that table does not list:
   R-NUGET-018). Publishing through a virtual repository is checked on its deploy target
   (R-NUGET-019).
 - Example for GitLab CI (# example): an identity mapping in the tier of project `web`
-  ([gitlab-ci-oidc.md](../gitlab-ci-oidc.md)) grants `read` on `nuget-all` and `deploy` on
+  ([ci-federation.md](../ci-federation.md)) grants `read` on `nuget-all` and `deploy` on
   `nuget-local`, bare keys of the project, for package names matching `acme.payments.*`, derived from the job's
   `project_path`; a mapping of the system tier names the same repositories `web/nuget-all` and
   `web/nuget-local`.
@@ -2188,7 +2188,7 @@ after `packageSources`.)
 - Visual Studio: Tools → NuGet Package Manager → Package Manager Settings → Package Sources, a
   name and the `index.json` URL. Symbol location (P1): Tools → Options → Debugging → Symbols,
   `<feed>/symbols/`.
-- GitLab CI: the reference pipeline of [gitlab-ci-oidc.md](../gitlab-ci-oidc.md) (R-CI-028)
+- GitLab CI: the reference pipeline of [ci-federation.md](../ci-federation.md) (R-CI-028)
   obtains `QUADER_TOKEN` through the OIDC exchange and runs the push and restore lines above.
 - The `nuget.config` elements Quader relies on: `protocolVersion="3"` when the URL does not end in
   `.json`, credentials per source, `<clear />`, package source mapping, and from NuGet 7.6 the
@@ -3011,7 +3011,7 @@ Acceptance criteria:
   silently replace what lock files and client caches recorded (R-NUGET-006).
 - **API keys are full tokens.** The value in `X-NuGet-ApiKey` is a Quader token; client setup
   recommends tokens limited to `deploy` on one repository and short-lived CI tokens
-  ([gitlab-ci-oidc.md](../gitlab-ci-oidc.md)). `nuget.config` encrypts stored secrets only on
+  ([ci-federation.md](../ci-federation.md)). `nuget.config` encrypts stored secrets only on
   Windows; elsewhere the instructions use environment-variable references.
 - **Symbol files can disclose source.** PDBs may contain source paths and embedded source; they
   are protected by the same `read` permission as the package (R-NUGET-013).

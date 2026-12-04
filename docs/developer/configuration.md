@@ -127,7 +127,7 @@ checks what can be checked without a database (R-AUTHZ-010): a role of `SystemRo
 
 ## CI keys
 
-The `ci` section ([ci.go](../../internal/config/ci.go), [ci-oidc.md](ci-oidc.md)): `ci.signing_keys.*`, `ci.exchange.*` with `rate_limit.*`,
+The `ci` section ([ci.go](../../internal/config/ci.go), [ci-federation.md](ci-federation.md)): `ci.signing_keys.*`, `ci.exchange.*` with `rate_limit.*`,
 `ci.mappings.*`, `ci.token.*`, `ci.replay.*`, `ci.issuances.retention` and the list `ci.issuers` (R-CI-001, Q-CI-16), each with the default of the
 specification. `Config.validateCI` refuses `ci.token.max_ttl` above `auth.tokens.cit.max_ttl` and names both keys (R-CI-016), `ci.mappings.max_per_project`
 (the mappings of one project's tier on one issuer, default `100`, Q-CI-49) above `ci.mappings.max_per_issuer`, `ci.job_token_fallback.enabled`

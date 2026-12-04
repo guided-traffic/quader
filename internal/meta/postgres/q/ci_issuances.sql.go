@@ -281,7 +281,7 @@ type CiIssuanceListRow struct {
 
 // Queries of the issuance records, the CI tokens, their revocation, the ownership of CI projects and the two
 // retention tasks (R-CI-015, R-CI-017, R-CI-018, R-CI-020, R-CI-030), the statements of work package W5
-// (docs/developer/ci-oidc.md). The record is written by the exchange (ci_exchange.sql); this file inserts the
+// (docs/developer/ci-federation.md). The record is written by the exchange (ci_exchange.sql); this file inserts the
 // token row (internal/auth/token.IssueCITx), reads the record and ends the tokens. Every statement of a
 // revocation runs on the caller's meta.Tx and is followed by the cache invalidation of the area auth with the
 // token hashes (R-AUTH-023).

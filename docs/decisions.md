@@ -449,7 +449,7 @@ produces.
 **Alternatives considered.** None; set by the owner.
 
 **Spec:** [owner constraints](spec/README.md#owner-constraints),
-[gitlab-ci-oidc.md](spec/gitlab-ci-oidc.md).
+[ci-federation.md](spec/ci-federation.md).
 
 ### ADR-009 · Pull-through proxy for external package sources
 
@@ -885,7 +885,7 @@ prefix for policies and service accounts (Q-AUTHZ-209 (b)).
 [R-REPO-002](spec/repositories-and-proxy.md#r-repo-002--repository-keys-and-client-addresses),
 [R-REPO-060](spec/repositories-and-proxy.md#r-repo-060--move-a-repository-to-another-project),
 [R-AUTH-020](spec/identity-and-authentication.md#r-auth-020--service-accounts),
-[R-CI-009](spec/gitlab-ci-oidc.md#r-ci-009--identity-mapping-model-and-evaluation-order),
+[R-CI-009](spec/ci-federation.md#r-ci-009--identity-mapping-model-and-evaluation-order),
 [R-EP-006](spec/endpoints.md#r-ep-006--host-root-binding-the-reserved-mechanism), [INV-5 and INV-6](spec/README.md#design-invariants).
 
 ### ADR-199 · The product is renamed from trove to Quader, with the token prefix `qdr_` and a new mark
@@ -3746,6 +3746,44 @@ read, and a site that answers is reachable); a generic check of the core for any
 from a site, and its sentence could not name the root the format's clients use); the format's discovery parser as the hook (its
 messages repeat values of the answer, and npm and OCI have none).
 
+### ADR-330 · Every CI system signs in with its job's ID token, and a profile per system names its claims
+
+**Status:** Accepted: the owner's CI decisions 1 to 4 of 2026-12-04 ([Q-CI-71](spec/ci-federation.md#q-ci-71--a-pipeline-signs-in-with-its-jobs-oidc-id-token-only),
+[Q-CI-72](spec/ci-federation.md#q-ci-72--gitlab-github-and-bitbucket-are-named-kinds-every-other-ci-system-is-a-generic-issuer-with-a-recipe),
+[Q-CI-73](spec/ci-federation.md#q-ci-73--a-write-where-the-ci-system-asserts-no-protection-pins-repository-and-branch),
+[Q-CI-86](spec/ci-federation.md#q-ci-86--a-write-where-the-token-names-no-repository-or-branch-pins-the-identity)); the parts the
+development agent decided under his words stand until he objects ([Q-CI-74](spec/ci-federation.md#q-ci-74--an-administrator-makes-an-issuer-available-to-projects),
+[Q-CI-75](spec/ci-federation.md#q-ci-75--one-instance-wide-ci-view-lists-and-edits-every-mapping),
+[Q-CI-76](spec/ci-federation.md#q-ci-76--browsing-uses-a-read-only-login-per-provider-registered-once-by-an-administrator),
+[Q-CI-87](spec/ci-federation.md#q-ci-87--every-valid-job-of-a-private-issuer-may-read-a-set-of-repositories-named-once)). Specified, not built.
+
+**Context.** The owner asked on 2026-12-04 that pipelines of gitlab.com, github.com, bitbucket.org, other well-known CI systems and
+self-hosted instances read and write artifacts, signing in "mit dem derzeitigen JOB_TOKEN", with the instances an administrator
+approved, an instance-wide CI view, and a picker that browses the provider with the user's own login. The federation of
+[ADR-021](#adr-021--gitlab-ci-identity-through-id-token-exchange-inv-10) was built for GitLab only.
+
+**Decision.**
+
+- A job signs in with its OIDC ID token; no CI system's native job token is accepted, and R-CI-022 is withdrawn (INV-10).
+- GitLab, GitHub and Bitbucket are named kinds; every other system is a `generic` issuer prefilled by a recipe. A profile per kind and
+  recipe maps the system's claims to roles; mapping conditions keep the provider's claim names, and Quader's own uses read the roles.
+- A write on an issuer without a protection claim pins repository and branch, or, where the token names neither, the service
+  connection or namespace and service account, and carries a visible note (H-2572, H-2573).
+- An administrator makes an issuer available to projects; one CI view lists every mapping by pipeline and by repository with its
+  effective grants; users connect provider accounts for the current sign-in only to pick pipelines; every job of a private issuer may
+  read a set of repositories named once (H-2574).
+
+**Consequences.** A further CI system is a profile row, a recorded token and its test. Quader holds no credential of a CI system. A
+user's provider access is visible to code running inside a replica during the session (H-2571).
+
+**Alternatives considered.** GitLab's job token through its job API: no audience, a live GitLab credential in Quader, never a write.
+A named kind per system: code per system where a recipe suffices. Read-only for systems without a protection claim: bitbucket.org
+could never publish.
+
+**Spec:** [INV-10](spec/README.md#design-invariants), [ci-federation.md](spec/ci-federation.md) R-CI-022, R-CI-025, R-CI-026,
+R-CI-031 to R-CI-039; [identity-and-authentication.md](spec/identity-and-authentication.md) R-AUTH-047;
+[api-and-ui.md](spec/api-and-ui.md) R-UI-279 to R-UI-281.
+
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
 **Status:** Decided by the owner's words of 2026-11-26 ("Wir brauchen eine Art Scan-Controller, der die Reihenfolge und Abfolge der
@@ -3900,7 +3938,7 @@ of INV-4, INV-10 and INV-15 with decisions that refine them:
   its host root ([Q-NPM-1](spec/formats/npm.md#q-npm-1--host-root-routes-next-to-inv-6), [Q-HA-4](spec/ha-and-helm.md#q-ha-4--reserve-v2-on-the-client-listener-for-oci); [ADR-017](#adr-017--url-layout-on-two-listeners-inv-6)). [Q-ARCH-11](spec/architecture.md#q-arch-11--url-layout-and-port-numbers-inv-6) confirmed the layout
   and the ports unchanged.
 - **INV-8:** the `__Host-` cookie names ([Q-AUTH-2](spec/identity-and-authentication.md#q-auth-2--session-cookie-name); [ADR-019](#adr-019--quader-issues-opaque-prefixed-tokens-inv-8)).
-- **INV-10** wording: the `CI_JOB_TOKEN` fallback is P2 ([Q-CI-5](spec/gitlab-ci-oidc.md#q-ci-5--build-the-ci_job_token-fallback-at-all); [ADR-021](#adr-021--gitlab-ci-identity-through-id-token-exchange-inv-10)).
+- **INV-10** wording: the `CI_JOB_TOKEN` fallback is P2 ([Q-CI-5](spec/ci-federation.md#q-ci-5--build-the-ci_job_token-fallback-at-all); [ADR-021](#adr-021--gitlab-ci-identity-through-id-token-exchange-inv-10)).
 - **INV-12:** the readiness rule ([Q-STOR-1](spec/storage.md#q-stor-1--readiness-tied-to-object-storage-reachability-inv-12), [Q-OPS-2](spec/operations-and-observability.md#q-ops-2--should-object-storage-reachability-gate-readiness), [Q-HA-1](spec/ha-and-helm.md#q-ha-1--readiness-on-object-storage-failure); [ADR-023](#adr-023--high-availability-and-horizontal-scale-on-ha-postgresql-ha-valkey-and-s3-inv-12)).
 - **INV-15** wording: login providers are file configuration only ([Q-AUTH-1](spec/identity-and-authentication.md#q-auth-1--where-login-provider-configuration-lives); [ADR-026](#adr-026--one-configuration-file-plus-database-held-configuration-inv-15)).
 - **INV-17:** public, documented endpoints instead of only `/api/v1` ([Q-API-4](spec/api-and-ui.md#q-api-4--inv-17s-wording-and-byte-transfers-on-files); [ADR-028](#adr-028--the-ui-uses-only-the-public-api-inv-17)).
@@ -4294,26 +4332,25 @@ but not something repository administrators can review in a form.
 
 **Context.** [ADR-008](#adr-008--gitlab-ci-jobs-obtain-permissions-through-oidc) requires CI permissions without stored secrets. GitLab offers two job
 credentials: an OIDC ID token that third parties verify offline, and the job token, which only
-GitLab itself can verify.
+GitLab itself can verify. Updated in place on 2026-12-04: the owner withdrew the job-token fallback, and INV-10 covers every CI
+system ([ADR-330](#adr-330--every-ci-system-signs-in-with-its-jobs-id-token-and-a-profile-per-system-names-its-claims)).
 
 **Decision.** A GitLab job requests an ID token with the `id_tokens:` keyword (audience = Quader's
 base URL) and exchanges it at `POST /api/v1/auth/oidc/token` for a short-lived `qdr_cit_` token.
 Quader verifies the signature against the configured issuer's JWKS and checks `iss`, `aud`, `exp`,
 `nbf`, `iat`. Identity mappings match claims (`project_path`, `namespace_path`, `ref`, `ref_type`,
 `ref_protected`, `environment`, `pipeline_source`, `user_login`, …) and grant permissions,
-optionally templated from claims. Verifying a raw `CI_JOB_TOKEN` against the GitLab API is an
-optional fallback, off by default and P2.
+optionally templated from claims. A raw `CI_JOB_TOKEN` is never accepted.
 
 **Consequences.** No CI secret is stored anywhere. Quader trusts the GitLab instance's signing key
-([H-24](spec/gitlab-ci-oidc.md#h-24--trust-in-the-gitlab-instance-and-its-signing-key)). A CI token can outlive its job by its remaining lifetime ([H-26](spec/gitlab-ci-oidc.md#h-26--ci-tokens-outlive-the-job), [ADR-063](#adr-063--a-ci-tokens-lifetime-is-bounded-by-its-job)). Decided:
-- **Job-token fallback** ([Q-CI-5](spec/gitlab-ci-oidc.md#q-ci-5--build-the-ci_job_token-fallback-at-all), option (b)). It stays specified, is P2 and is built only on a
-  concrete need. Until then the job-token subject type answers `unsupported_subject_token_type`,
-  and enabling the mode is refused, so no configuration suggests a mode that does not exist.
-- **Several audiences** ([Q-CI-3](spec/gitlab-ci-oidc.md#q-ci-3--default-for-id-tokens-with-several-audiences), option (c)). A token with several audiences is accepted only if
+([H-24](spec/ci-federation.md#h-24--trust-in-the-ci-system-and-its-signing-key)). A CI token can outlive its job by its remaining lifetime ([H-26](spec/ci-federation.md#h-26--ci-tokens-outlive-the-job), [ADR-063](#adr-063--a-ci-tokens-lifetime-is-bounded-by-its-job)). Decided:
+- **Job-token fallback** ([Q-CI-5](spec/ci-federation.md#q-ci-5--build-the-ci_job_token-fallback-at-all)): option (b) of the development agent, replaced by the
+  owner's option (c) on 2026-12-04. R-CI-022 is withdrawn; the job-token subject type answers `unsupported_subject_token_type`.
+- **Several audiences** ([Q-CI-3](spec/ci-federation.md#q-ci-3--default-for-id-tokens-with-several-audiences), option (c)). A token with several audiences is accepted only if
   every one of them is an allowed audience of the CI issuer (`exclusive_audience`, default
   `true`). A recipient other than Quader could replay such a token. Two host names of one Quader
   installation are harmless.
-- **Key sets across replicas and restores** ([Q-CI-12](spec/gitlab-ci-oidc.md#q-ci-12--ci-issuer-key-sets-across-replicas-and-restores), option (a), 2026-10-28). One PostgreSQL row
+- **Key sets across replicas and restores** ([Q-CI-12](spec/ci-federation.md#q-ci-12--ci-issuer-key-sets-across-replicas-and-restores), option (a), 2026-10-28). One PostgreSQL row
   per CI issuer holds its key set, and every replica keeps an in-process copy; nothing of it is
   read from Valkey. The `worker` task `ci-keys-refresh` refreshes the row outside any transaction,
   and a key store locks only the key row. An unknown `kid` first re-reads the row, throttled per
@@ -4322,13 +4359,13 @@ optional fallback, off by default and P2.
 
 **Alternatives considered.** Long-lived service-account tokens in CI variables: the leak-prone
 practice this replaces. The job token as the primary path: a GitLab API call per exchange, a GitLab
-credential in Quader's hands ([H-28](spec/gitlab-ci-oidc.md#h-28--the-fallback-hands-quader-a-gitlab-credential)), no way to recognize fork pipelines ([H-29](spec/gitlab-ci-oidc.md#h-29--the-job-token-fallback-cannot-recognize-fork-pipelines)), and never
+credential in Quader's hands (the former H-28), no way to recognize fork pipelines (the former H-29), and never
 safe for writes. Accepting the ID token directly on package endpoints: contradicts INV-8, and not
 every package client can present it.
 
-**Spec:** [INV-10](spec/README.md#design-invariants), [gitlab-ci-oidc.md](spec/gitlab-ci-oidc.md),
-[R-CI-001](spec/gitlab-ci-oidc.md#r-ci-001--ci-issuer-configuration), [R-CI-003](spec/gitlab-ci-oidc.md#r-ci-003--discovery-signing-keys-caching-and-rotation), [R-CI-004](spec/gitlab-ci-oidc.md#r-ci-004--subject-token-validation), [R-CI-007](spec/gitlab-ci-oidc.md#r-ci-007--token-exchange-endpoint), [R-CI-009](spec/gitlab-ci-oidc.md#r-ci-009--identity-mapping-model-and-evaluation-order), [R-CI-022](spec/gitlab-ci-oidc.md#r-ci-022--ci_job_token-fallback); decided:
-[Q-CI-3](spec/gitlab-ci-oidc.md#q-ci-3--default-for-id-tokens-with-several-audiences), [Q-CI-5](spec/gitlab-ci-oidc.md#q-ci-5--build-the-ci_job_token-fallback-at-all), [Q-CI-12](spec/gitlab-ci-oidc.md#q-ci-12--ci-issuer-key-sets-across-replicas-and-restores).
+**Spec:** [INV-10](spec/README.md#design-invariants), [ci-federation.md](spec/ci-federation.md),
+[R-CI-001](spec/ci-federation.md#r-ci-001--ci-issuer-configuration), [R-CI-003](spec/ci-federation.md#r-ci-003--discovery-signing-keys-caching-and-rotation), [R-CI-004](spec/ci-federation.md#r-ci-004--subject-token-validation), [R-CI-007](spec/ci-federation.md#r-ci-007--token-exchange-endpoint), [R-CI-009](spec/ci-federation.md#r-ci-009--identity-mapping-model-and-evaluation-order), [R-CI-022](spec/ci-federation.md#r-ci-022--ci_job_token-fallback); decided:
+[Q-CI-3](spec/ci-federation.md#q-ci-3--default-for-id-tokens-with-several-audiences), [Q-CI-5](spec/ci-federation.md#q-ci-5--build-the-ci_job_token-fallback-at-all), [Q-CI-12](spec/ci-federation.md#q-ci-12--ci-issuer-key-sets-across-replicas-and-restores).
 
 ### ADR-022 · Pull-through proxy semantics (INV-11)
 
@@ -5281,7 +5318,7 @@ of its role. Every class that limits callers uses cluster scope:
 - the failed-credential throttle, the flow-start limit and the wrong-device-code limit
   ([Q-AUTH-11](spec/identity-and-authentication.md#q-auth-11--brute-force-counters-and-the-failed-credential-throttle-across-replicas), [ADR-115](#adr-115--brute-force-counters-count-cluster-wide-the-local-administrator-lockout-and-rotation-stay-in-postgresql));
 - the CI exchange, per client address with exempt networks and per CI subject after validation,
-  without the earlier per-issuer bucket ([Q-CI-14](spec/gitlab-ci-oidc.md#q-ci-14--exchange-rate-limits-across-replicas), option (c)).
+  without the earlier per-issuer bucket ([Q-CI-14](spec/ci-federation.md#q-ci-14--exchange-rate-limits-across-replicas), option (c)).
 
 Limits that protect the replica itself, such as `server.max_in_flight` and
 `proxy.max_concurrent_fetches`, stay per replica. The local administrator lockout stays in PostgreSQL.
@@ -5297,8 +5334,8 @@ write per request on the system of record, and a lever against it. Per-replica s
 as the normal mode: kube-proxy balances connections, not requests, so a client with keep-alive gets
 a fraction of its budget.
 
-**Spec:** [R-ARCH-034](spec/architecture.md#r-arch-034--cluster-wide-rate-limit-counters), [R-API-016](spec/api-and-ui.md#r-api-016--rate-limits), [R-AUTH-038](spec/identity-and-authentication.md#r-auth-038--brute-force-protection-and-rate-limiting), [R-CI-021](spec/gitlab-ci-oidc.md#r-ci-021--exchange-endpoint-hardening), [H-43](spec/api-and-ui.md#h-43--general-api-rate-limits-are-per-replica);
-decided: [Q-ARCH-17](spec/architecture.md#q-arch-17--rate-limit-counters-across-replicas), [Q-API-3](spec/api-and-ui.md#q-api-3--cluster-wide-rate-limiting), [Q-AUTH-11](spec/identity-and-authentication.md#q-auth-11--brute-force-counters-and-the-failed-credential-throttle-across-replicas), [Q-CI-14](spec/gitlab-ci-oidc.md#q-ci-14--exchange-rate-limits-across-replicas).
+**Spec:** [R-ARCH-034](spec/architecture.md#r-arch-034--cluster-wide-rate-limit-counters), [R-API-016](spec/api-and-ui.md#r-api-016--rate-limits), [R-AUTH-038](spec/identity-and-authentication.md#r-auth-038--brute-force-protection-and-rate-limiting), [R-CI-021](spec/ci-federation.md#r-ci-021--exchange-endpoint-hardening), [H-43](spec/api-and-ui.md#h-43--general-api-rate-limits-are-per-replica);
+decided: [Q-ARCH-17](spec/architecture.md#q-arch-17--rate-limit-counters-across-replicas), [Q-API-3](spec/api-and-ui.md#q-api-3--cluster-wide-rate-limiting), [Q-AUTH-11](spec/identity-and-authentication.md#q-auth-11--brute-force-counters-and-the-failed-credential-throttle-across-replicas), [Q-CI-14](spec/ci-federation.md#q-ci-14--exchange-rate-limits-across-replicas).
 
 ### ADR-103 · Shutdown protocol: drain delay, transfers cut at the deadline, resumed on any replica
 
@@ -6362,7 +6399,7 @@ MVP; shared ownership domains follow in P1. The check and the claim run in the w
 transaction ([Q-AUTHZ-154](spec/authorization.md#q-authz-154--ownership-is-decided-in-the-commit-transaction-on-facts-the-writer-states)), and the default is a fact of the format, stored whenever a
 document sets none ([Q-AUTHZ-155](spec/authorization.md#q-authz-155--the-ownership-settings-of-a-repository-the-formats-default-whenever-the-member-is-absent-no-shared-domain-before-r-authz-020)).
 
-CI grants (decided, [Q-AUTHZ-6](spec/authorization.md#q-authz-6--default-ownership-of-ci-inline-grants-that-write) option (b), [Q-CI-6](spec/gitlab-ci-oidc.md#q-ci-6--how-a-ci-project-acquires-package-ownership) option (d)):
+CI grants (decided, [Q-AUTHZ-6](spec/authorization.md#q-authz-6--default-ownership-of-ci-inline-grants-that-write) option (b), [Q-CI-6](spec/ci-federation.md#q-ci-6--how-a-ci-project-acquires-package-ownership) option (d)):
 - **Default `bind_project`.** A writing inline grant (`deploy`, `overwrite` or `delete`) that omits
   `ownership` is saved as `bind_project`, so the first publishing project owns the name. The
   default is applied and stored at save time, so reads and explanations show it. Any other inline
@@ -6387,8 +6424,8 @@ record-only mode: a third mode that refuses nothing until someone switches. `non
 default: every project of a group-wide mapping co-owns everything any of them publishes. No CI
 default at all: friction on every mapping although the safe value is obvious.
 
-**Spec:** [R-AUTHZ-014](spec/authorization.md#r-authz-014--ci-tokens-in-evaluation), [R-AUTHZ-018](spec/authorization.md#r-authz-018--package-ownership), [R-AUTHZ-019](spec/authorization.md#r-authz-019--package-ownership-api), [R-AUTHZ-020](spec/authorization.md#r-authz-020--shared-ownership-domains), [R-CI-013](spec/gitlab-ci-oidc.md#r-ci-013--grant-specification),
-[R-CI-015](spec/gitlab-ci-oidc.md#r-ci-015--package-ownership-binding); decided: [Q-AUTHZ-2](spec/authorization.md#q-authz-2--ownership-enforcement-default-for-new-npm-and-nuget-local-repositories), [Q-AUTHZ-6](spec/authorization.md#q-authz-6--default-ownership-of-ci-inline-grants-that-write), [Q-CI-6](spec/gitlab-ci-oidc.md#q-ci-6--how-a-ci-project-acquires-package-ownership).
+**Spec:** [R-AUTHZ-014](spec/authorization.md#r-authz-014--ci-tokens-in-evaluation), [R-AUTHZ-018](spec/authorization.md#r-authz-018--package-ownership), [R-AUTHZ-019](spec/authorization.md#r-authz-019--package-ownership-api), [R-AUTHZ-020](spec/authorization.md#r-authz-020--shared-ownership-domains), [R-CI-013](spec/ci-federation.md#r-ci-013--grant-specification),
+[R-CI-015](spec/ci-federation.md#r-ci-015--package-ownership-binding); decided: [Q-AUTHZ-2](spec/authorization.md#q-authz-2--ownership-enforcement-default-for-new-npm-and-nuget-local-repositories), [Q-AUTHZ-6](spec/authorization.md#q-authz-6--default-ownership-of-ci-inline-grants-that-write), [Q-CI-6](spec/ci-federation.md#q-ci-6--how-a-ci-project-acquires-package-ownership).
 
 ### ADR-057 · A compiled grant index per replica, consistent through an epoch, failing closed
 
@@ -6483,11 +6520,11 @@ token is the subject token, the response carries `access_token` (a `qdr_cit_` to
 `expires_in` and `scope`. The issuance (`jti` record, token hash, issuance record, audit event) is
 one transaction. Rejected subject tokens answer 400 `invalid_request` with a machine-readable
 `reason` and `requestId`, in the OAuth error body of RFC 6749, not as problem details
-([Q-CI-8](spec/gitlab-ci-oidc.md#q-ci-8--status-code-for-rejected-subject-tokens), option (a)). An optional `scope` parameter narrows the result. It is an RFC 6749
+([Q-CI-8](spec/ci-federation.md#q-ci-8--status-code-for-rejected-subject-tokens), option (a)). An optional `scope` parameter narrows the result. It is an RFC 6749
 scope string whose items, `<action>` or `<action>:<selector>` with any repository selector of
 R-AUTHZ-004, are a notation for the repository part of the R-AUTH-024 token scope. Each item
 becomes one repository grant of that structure, which is what the token stores, and the response's
-`scope` uses the same notation ([Q-CI-2](spec/gitlab-ci-oidc.md#q-ci-2--grammar-of-the-scope-request-parameter), option (c)).
+`scope` uses the same notation ([Q-CI-2](spec/ci-federation.md#q-ci-2--grammar-of-the-scope-request-parameter), option (c)).
 
 **Consequences.** Standard OAuth libraries work against the endpoint. The same code serves the npm
 trusted-publishing entry point ([ADR-071](#adr-071--npm-trusted-publishing-through-package-bound-ci-tokens-p1)). One scope model and one selector syntax serve every
@@ -6495,16 +6532,16 @@ token, so `read:@any-local:npm` means the same as in a policy. A pipeline can gi
 which runs third-party install scripts, a token without `deploy`. Package and path narrowing is not
 available in the request; the mapping's grants carry it. Exchange rate limits count cluster-wide,
 per client address with exempt networks and per CI subject after validation, without a per-issuer
-bucket ([Q-CI-14](spec/gitlab-ci-oidc.md#q-ci-14--exchange-rate-limits-across-replicas), option (c); [ADR-102](#adr-102--cluster-wide-rate-limits-in-valkey-with-a-per-replica-fallback)).
+bucket ([Q-CI-14](spec/ci-federation.md#q-ci-14--exchange-rate-limits-across-replicas), option (c); [ADR-102](#adr-102--cluster-wide-rate-limits-in-valkey-with-a-per-replica-fallback)).
 
 **Alternatives considered.** A custom endpoint and response shape: every client hand-written. 401
 for rejected subject tokens: not what RFC 8693 clients expect
-([Q-CI-8](spec/gitlab-ci-oidc.md#q-ci-8--status-code-for-rejected-subject-tokens)). For the scope parameter ([Q-CI-2](spec/gitlab-ci-oidc.md#q-ci-2--grammar-of-the-scope-request-parameter)):
+([Q-CI-8](spec/ci-federation.md#q-ci-8--status-code-for-rejected-subject-tokens)). For the scope parameter ([Q-CI-2](spec/ci-federation.md#q-ci-2--grammar-of-the-scope-request-parameter)):
 - An own string grammar: a second, weaker scope model next to R-AUTH-024.
 - The JSON scope in the request: not a valid OAuth scope, so standard clients cannot send it.
 - No `scope` parameter: every step of a job would hold the job's full grants.
 
-**Spec:** [R-CI-007](spec/gitlab-ci-oidc.md#r-ci-007--token-exchange-endpoint), [R-CI-008](spec/gitlab-ci-oidc.md#r-ci-008--exchange-errors-and-diagnostics), [R-CI-021](spec/gitlab-ci-oidc.md#r-ci-021--exchange-endpoint-hardening); decided: [Q-CI-2](spec/gitlab-ci-oidc.md#q-ci-2--grammar-of-the-scope-request-parameter), [Q-CI-8](spec/gitlab-ci-oidc.md#q-ci-8--status-code-for-rejected-subject-tokens), [Q-CI-14](spec/gitlab-ci-oidc.md#q-ci-14--exchange-rate-limits-across-replicas).
+**Spec:** [R-CI-007](spec/ci-federation.md#r-ci-007--token-exchange-endpoint), [R-CI-008](spec/ci-federation.md#r-ci-008--exchange-errors-and-diagnostics), [R-CI-021](spec/ci-federation.md#r-ci-021--exchange-endpoint-hardening); decided: [Q-CI-2](spec/ci-federation.md#q-ci-2--grammar-of-the-scope-request-parameter), [Q-CI-8](spec/ci-federation.md#q-ci-8--status-code-for-rejected-subject-tokens), [Q-CI-14](spec/ci-federation.md#q-ci-14--exchange-rate-limits-across-replicas).
 
 ### ADR-060 · Ordered identity mappings: first match per tier, union across tiers
 
@@ -6519,9 +6556,9 @@ optional maximum TTL and options. Within a tier, mappings are evaluated in ascen
 first true condition is the tier's match; the token's grants are the union of the tier matches. The
 MVP has one tier (administrator mappings); P1 adds one per delegation. No match fails the exchange.
 A grant that fails to render fails the exchange; evaluation never falls through to the next
-mapping ([Q-CI-1](spec/gitlab-ci-oidc.md#q-ci-1--first-match-per-tier-or-union-of-all-matching-mappings), option (a)). Each mapping is a principal named `<CI issuer name>/<mapping name>`,
+mapping ([Q-CI-1](spec/ci-federation.md#q-ci-1--first-match-per-tier-or-union-of-all-matching-mappings), option (a)). Each mapping is a principal named `<CI issuer name>/<mapping name>`,
 for example `gitlab-com/acme-release-publish`, referenced as `ci:<issuer>/<mapping>` in policies
-([Q-CI-10](spec/gitlab-ci-oidc.md#q-ci-10--principal-name-of-an-identity-mapping), option (a)). Both parts are immutable, so the principal is never renamed, and deleting
+([Q-CI-10](spec/ci-federation.md#q-ci-10--principal-name-of-an-identity-mapping), option (a)). Both parts are immutable, so the principal is never renamed, and deleting
 the mapping deletes its principal.
 
 **Consequences.** Every exchange is explained by at most one mapping per tier. Delegated mappings
@@ -6531,16 +6568,16 @@ unique per kind without a global namespace for mapping names, and audit events s
 replica whose mapping cache lags behind PostgreSQL never evaluates the old mappings: the issuer row
 carries `mappings_version`, every mapping write increments it, and an exchange whose cache is
 behind evaluates again from PostgreSQL; when the issuer row's own `version` changed, the exchange
-also re-validates the subject token against the re-read row ([Q-CI-15](spec/gitlab-ci-oidc.md#q-ci-15--exchange-against-a-mapping-cache-that-lags-behind-postgresql), option (b), 2026-10-28).
+also re-validates the subject token against the re-read row ([Q-CI-15](spec/ci-federation.md#q-ci-15--exchange-against-a-mapping-cache-that-lags-behind-postgresql), option (b), 2026-10-28).
 
 **Alternatives considered.** Union of all matching mappings: simpler to explain, but narrowing needs
 negations. Strict first match across all mappings: delegations fight over priority numbers
-([Q-CI-1](spec/gitlab-ci-oidc.md#q-ci-1--first-match-per-tier-or-union-of-all-matching-mappings)). First match with an opt-in fall-through: order-dependent unions return. For the
-principal name ([Q-CI-10](spec/gitlab-ci-oidc.md#q-ci-10--principal-name-of-an-identity-mapping)): mapping names unique across all issuers, which forces coordination
+([Q-CI-1](spec/ci-federation.md#q-ci-1--first-match-per-tier-or-union-of-all-matching-mappings)). First match with an opt-in fall-through: order-dependent unions return. For the
+principal name ([Q-CI-10](spec/ci-federation.md#q-ci-10--principal-name-of-an-identity-mapping)): mapping names unique across all issuers, which forces coordination
 between GitLab instances, or the mapping's UUID, which leaves opaque IDs in audit and support work.
 
-**Spec:** [R-CI-009](spec/gitlab-ci-oidc.md#r-ci-009--identity-mapping-model-and-evaluation-order), [R-CI-010](spec/gitlab-ci-oidc.md#r-ci-010--claim-conditions-matchers-and-combinators), [R-CI-011](spec/gitlab-ci-oidc.md#r-ci-011--protected-refs-environments-and-pipeline-sources), [R-CI-023](spec/gitlab-ci-oidc.md#r-ci-023--delegated-mapping-management); decided: [Q-CI-1](spec/gitlab-ci-oidc.md#q-ci-1--first-match-per-tier-or-union-of-all-matching-mappings),
-[Q-CI-10](spec/gitlab-ci-oidc.md#q-ci-10--principal-name-of-an-identity-mapping), [Q-CI-15](spec/gitlab-ci-oidc.md#q-ci-15--exchange-against-a-mapping-cache-that-lags-behind-postgresql).
+**Spec:** [R-CI-009](spec/ci-federation.md#r-ci-009--identity-mapping-model-and-evaluation-order), [R-CI-010](spec/ci-federation.md#r-ci-010--claim-conditions-matchers-and-combinators), [R-CI-011](spec/ci-federation.md#r-ci-011--protected-refs-environments-and-pipeline-sources), [R-CI-023](spec/ci-federation.md#r-ci-023--delegated-mapping-management); decided: [Q-CI-1](spec/ci-federation.md#q-ci-1--first-match-per-tier-or-union-of-all-matching-mappings),
+[Q-CI-10](spec/ci-federation.md#q-ci-10--principal-name-of-an-identity-mapping), [Q-CI-15](spec/ci-federation.md#q-ci-15--exchange-against-a-mapping-cache-that-lags-behind-postgresql).
 
 ### ADR-061 · A small claim-template language with escaping
 
@@ -6561,7 +6598,7 @@ literal.
 **Alternatives considered.** A general template engine: conditionals and loops in authorization
 rules. No templating: one mapping per project.
 
-**Spec:** [R-CI-013](spec/gitlab-ci-oidc.md#r-ci-013--grant-specification), [R-CI-014](spec/gitlab-ci-oidc.md#r-ci-014--claim-templating-and-escaping), [R-CI-024](spec/gitlab-ci-oidc.md#r-ci-024--grants-derived-from-the-jobs-subject).
+**Spec:** [R-CI-013](spec/ci-federation.md#r-ci-013--grant-specification), [R-CI-014](spec/ci-federation.md#r-ci-014--claim-templating-and-escaping), [R-CI-024](spec/ci-federation.md#r-ci-024--grants-derived-from-the-jobs-subject).
 
 ### ADR-062 · Fork pipelines are denied by default
 
@@ -6572,7 +6609,7 @@ configuration and the parent's runners. Its code can exfiltrate anything the tok
 
 **Decision.** Before mapping evaluation, a subject token is cross-project when two of `project_id`,
 `job_project_id` and `source_project_id` are present and differ. Such a token is denied by default,
-and each matched mapping decides for itself ([Q-CI-9](spec/gitlab-ci-oidc.md#q-ci-9--default-for-cross-project-fork-pipelines), option (d)):
+and each matched mapping decides for itself ([Q-CI-9](spec/ci-federation.md#q-ci-9--default-for-cross-project-fork-pipelines), option (d)):
 - **Opt-in per mapping.** Only a matched mapping that opts into `read_only` contributes, with its
   own grants capped to `read`.
 - **Others contribute nothing.** A mapping without the opt-in contributes nothing and is not
@@ -6586,12 +6623,12 @@ start such a pipeline, but that member may not review the fork's CI configuratio
 wants the opt-in on many mappings sets it on each.
 
 **Alternatives considered.** `read_only` by default: private packages readable by fork code
-([Q-CI-9](spec/gitlab-ci-oidc.md#q-ci-9--default-for-cross-project-fork-pipelines)). An issuer-wide switch, the earlier draft: it silently extends to every mapping
+([Q-CI-9](spec/ci-federation.md#q-ci-9--default-for-cross-project-fork-pipelines)). An issuer-wide switch, the earlier draft: it silently extends to every mapping
 created later, and one opted-in mapping released the capped grants of every matched mapping.
 Always deny, without any opt-in: removes a deliberate choice for groups whose packages are not
 confidential.
 
-**Spec:** [R-CI-001](spec/gitlab-ci-oidc.md#r-ci-001--ci-issuer-configuration), [R-CI-007](spec/gitlab-ci-oidc.md#r-ci-007--token-exchange-endpoint), [R-CI-012](spec/gitlab-ci-oidc.md#r-ci-012--fork-and-merge-request-pipelines); decided: [Q-CI-9](spec/gitlab-ci-oidc.md#q-ci-9--default-for-cross-project-fork-pipelines).
+**Spec:** [R-CI-001](spec/ci-federation.md#r-ci-001--ci-issuer-configuration), [R-CI-007](spec/ci-federation.md#r-ci-007--token-exchange-endpoint), [R-CI-012](spec/ci-federation.md#r-ci-012--fork-and-merge-request-pipelines); decided: [Q-CI-9](spec/ci-federation.md#q-ci-9--default-for-cross-project-fork-pipelines).
 
 ### ADR-063 · A CI token's lifetime is bounded by its job
 
@@ -6606,12 +6643,12 @@ Quader refuses to start with a larger configured value. Long jobs exchange again
 
 The TTL bound is the guarantee. In addition, jobs revoke their own token through
 `DELETE /api/v1/tokens/current` as the last command of `script`; the reference pipeline and the
-generated snippets include that step ([Q-CI-7](spec/gitlab-ci-oidc.md#q-ci-7--revoke-ci-tokens-when-the-gitlab-job-ends), option (c)).
+generated snippets include that step ([Q-CI-7](spec/ci-federation.md#q-ci-7--revoke-ci-tokens-when-the-gitlab-job-ends), option (c)).
 
 **Consequences.** Jobs revoke their own token at the end of `script`, so a successful job, the
 common case, ends with no live token, using an endpoint the MVP has anyway. The TTL bounds failed,
 cancelled and timed-out jobs, whose last line does not run; their token stays valid for its
-remaining lifetime ([H-26](spec/gitlab-ci-oidc.md#h-26--ci-tokens-outlive-the-job)). The revocation belongs in `script`, because a variable exported
+remaining lifetime ([H-26](spec/ci-federation.md#h-26--ci-tokens-outlive-the-job)). The revocation belongs in `script`, because a variable exported
 there is not visible in `after_script`, which runs in a separate shell.
 
 **Alternatives considered.** The TTL bound alone: every token outlives its job by up to its
@@ -6621,7 +6658,7 @@ from `after_script`: covers failed and cancelled jobs, but needs a new unauthent
 endpoint and still misses timeouts. It becomes a P1 requirement if audit shows tokens of failed or
 cancelled jobs in use after their job ended.
 
-**Spec:** [R-CI-013](spec/gitlab-ci-oidc.md#r-ci-013--grant-specification), [R-CI-016](spec/gitlab-ci-oidc.md#r-ci-016--ci-token-lifetime), [R-CI-017](spec/gitlab-ci-oidc.md#r-ci-017--ci-token-identity-presentation-and-revocation), [R-AUTH-026](spec/identity-and-authentication.md#r-auth-026--token-lifetime-policy); decided: [Q-CI-7](spec/gitlab-ci-oidc.md#q-ci-7--revoke-ci-tokens-when-the-gitlab-job-ends).
+**Spec:** [R-CI-013](spec/ci-federation.md#r-ci-013--grant-specification), [R-CI-016](spec/ci-federation.md#r-ci-016--ci-token-lifetime), [R-CI-017](spec/ci-federation.md#r-ci-017--ci-token-identity-presentation-and-revocation), [R-AUTH-026](spec/identity-and-authentication.md#r-auth-026--token-lifetime-policy); decided: [Q-CI-7](spec/ci-federation.md#q-ci-7--revoke-ci-tokens-when-the-gitlab-job-ends).
 
 ### ADR-064 · Subject-token reuse is recorded; single use depends on the issuer kind
 
@@ -6634,7 +6671,7 @@ everywhere and blocked where no legitimate client needs a repeated exchange.
 
 **Decision.** Every exchanged subject token is recorded by issuer and `jti` with an exchange count,
 in the exchange transaction. The single-use default follows how a job obtains its subject token
-([Q-CI-4](spec/gitlab-ci-oidc.md#q-ci-4--single-exchange-per-jti-by-default), option (d)), and each CI issuer can override it:
+([Q-CI-4](spec/ci-federation.md#q-ci-4--single-exchange-per-jti-by-default), option (d)), and each CI issuer can override it:
 - **GitLab issuers record and count.** Single use is off, and beyond a threshold repeated exchanges
   create audit events.
 - **GitHub and generic issuers default to single use.** A second exchange of the same `jti` fails,
@@ -6644,7 +6681,7 @@ in the exchange transaction. The single-use default follows how a job obtains it
 Records are deleted after the subject token's expiry. The replay set lives only in PostgreSQL;
 after a restore, single-use issuers refuse subject tokens issued before it finished, with the clock
 leeway on the refusing side: a token whose `iat` is not later than `restored_at` plus the clock
-skew is refused, read in the exchange transaction ([Q-CI-13](spec/gitlab-ci-oidc.md#q-ci-13--where-the-replay-set-lives), option (e), 2026-10-28). A restore
+skew is refused, read in the exchange transaction ([Q-CI-13](spec/ci-federation.md#q-ci-13--where-the-replay-set-lives), option (e), 2026-10-28). A restore
 returns the replay set to the backup's snapshot, so without the cut-off a token used between the
 snapshot and the loss could be exchanged once more.
 
@@ -6659,8 +6696,8 @@ once. Off for every kind: for shared-audience issuers, every other relying party
 token and only an audit event would record it. Off for GitLab and GitHub, on only for generic, the
 earlier choice: leaves GitHub without single use although nothing there needs repeated exchanges.
 
-**Spec:** [R-CI-001](spec/gitlab-ci-oidc.md#r-ci-001--ci-issuer-configuration), [R-CI-016](spec/gitlab-ci-oidc.md#r-ci-016--ci-token-lifetime), [R-CI-018](spec/gitlab-ci-oidc.md#r-ci-018--replay-protection), [R-CI-020](spec/gitlab-ci-oidc.md#r-ci-020--issuance-records-audit-and-metrics), [R-CI-025](spec/gitlab-ci-oidc.md#r-ci-025--github-actions-as-a-ci-issuer); decided:
-[Q-CI-4](spec/gitlab-ci-oidc.md#q-ci-4--single-exchange-per-jti-by-default), [Q-CI-13](spec/gitlab-ci-oidc.md#q-ci-13--where-the-replay-set-lives).
+**Spec:** [R-CI-001](spec/ci-federation.md#r-ci-001--ci-issuer-configuration), [R-CI-016](spec/ci-federation.md#r-ci-016--ci-token-lifetime), [R-CI-018](spec/ci-federation.md#r-ci-018--replay-protection), [R-CI-020](spec/ci-federation.md#r-ci-020--issuance-records-audit-and-metrics), [R-CI-025](spec/ci-federation.md#r-ci-025--github-actions-as-a-ci-issuer); decided:
+[Q-CI-4](spec/ci-federation.md#q-ci-4--single-exchange-per-jti-by-default), [Q-CI-13](spec/ci-federation.md#q-ci-13--where-the-replay-set-lives).
 
 ### ADR-065 · Further CI issuers through the same mechanism (P1)
 
@@ -6671,13 +6708,13 @@ earlier choice: leaves GitHub without single use although nothing there needs re
 **Decision.** GitHub Actions and generic OIDC issuers are CI issuer kinds that reuse validation,
 mappings, templating, lifetime and audit. Presets pin immutable claims (for GitHub
 `repository_id` and `repository_owner_id`, which survive renames) and list required claims. GitLab
-group hierarchies cannot be pinned by immutable ID ([H-27](spec/gitlab-ci-oidc.md#h-27--group-hierarchies-cannot-be-pinned-by-immutable-id)).
+group hierarchies cannot be pinned by immutable ID ([H-27](spec/ci-federation.md#h-27--group-hierarchies-cannot-be-pinned-by-immutable-id)).
 
 **Consequences.** One trust path for every CI system; a new issuer is configuration plus a preset.
 
 **Alternatives considered.** A separate integration per CI system: duplicated security-critical code.
 
-**Spec:** [R-CI-005](spec/gitlab-ci-oidc.md#r-ci-005--several-gitlab-instances-and-public-issuers), [R-CI-025](spec/gitlab-ci-oidc.md#r-ci-025--github-actions-as-a-ci-issuer), [R-CI-026](spec/gitlab-ci-oidc.md#r-ci-026--generic-oidc-issuers).
+**Spec:** [R-CI-005](spec/ci-federation.md#r-ci-005--several-instances-and-public-issuers), [R-CI-025](spec/ci-federation.md#r-ci-025--github-actions-as-a-ci-issuer), [R-CI-026](spec/ci-federation.md#r-ci-026--generic-oidc-issuers).
 
 ## npm
 
@@ -6883,7 +6920,7 @@ credentials, and a host-root attestation route would have to guess the repositor
 fallback: builds for a deployment mode that INV-6, the `__Host-` session cookie and the OCI `/v2/`
 reservation rule out. One host per repository: DNS, TLS and Ingress objects per repository.
 
-**Spec:** [R-NPM-001](spec/formats/npm.md#r-npm-001--registry-endpoint-routing-and-repository-classes), [R-NPM-022](spec/formats/npm.md#r-npm-022--trusted-publishing-through-ci-oidc-exchange), [R-CI-007](spec/gitlab-ci-oidc.md#r-ci-007--token-exchange-endpoint), [R-OPS-005](spec/operations-and-observability.md#r-ops-005--external-base-url-and-forwarded-hosts); decided:
+**Spec:** [R-NPM-001](spec/formats/npm.md#r-npm-001--registry-endpoint-routing-and-repository-classes), [R-NPM-022](spec/formats/npm.md#r-npm-022--trusted-publishing-through-ci-oidc-exchange), [R-CI-007](spec/ci-federation.md#r-ci-007--token-exchange-endpoint), [R-OPS-005](spec/operations-and-observability.md#r-ops-005--external-base-url-and-forwarded-hosts); decided:
 [Q-NPM-1](spec/formats/npm.md#q-npm-1--host-root-routes-next-to-inv-6).
 
 ### ADR-072 · Real-client acceptance matrices gate each format
@@ -7631,7 +7668,7 @@ restore of a Quader backup replay:
   S3 credential can do is revoke access.
 - **CI mappings.** Under first match, disabling a mapping can let its jobs fall through to a
   broader one. A replayed disable therefore also suspends every later enabled mapping of the same
-  tier ([Q-CI-11](spec/gitlab-ci-oidc.md#q-ci-11--replaying-a-mapping-disable-under-first-match), option (b)). The choice did not change with the revisit of Q-HA-9 and is MVP
+  tier ([Q-CI-11](spec/ci-federation.md#q-ci-11--replaying-a-mapping-disable-under-first-match), option (b)). The choice did not change with the revisit of Q-HA-9 and is MVP
   with the journal.
 - **Content withdrawals.** Two formats journal withdrawals as well, and replay deletes nothing:
   npm unpublishes are withheld ([ADR-118](#adr-118--a-restore-withholds-npm-versions-unpublished-after-the-snapshot)), NuGet publishes and deletes become tombstones
@@ -7654,7 +7691,7 @@ complete, and anyone who can write to it can inject events. Dropping the point-i
 recovery point would become one backup interval everywhere ([Q-HA-19](spec/ha-and-helm.md#q-ha-19--priority-of-the-platform-backup-layer-and-the-point-in-time-restore)).
 
 **Spec:** [R-HA-023](spec/ha-and-helm.md#r-ha-023--backup-of-postgresql-object-storage-and-keys), [R-HA-024](spec/ha-and-helm.md#r-ha-024--restore-consistency-between-metadata-and-blobs), [R-HA-025](spec/ha-and-helm.md#r-ha-025--restore-procedure), [R-HA-054](spec/ha-and-helm.md#r-ha-054--revocation-journal-in-object-storage), [R-BAK-024](spec/backup-and-restore.md#r-bak-024--revocation-journal-replay-after-a-restore), [R-STOR-024](spec/storage.md#r-stor-024--race-free-garbage-collection); decided:
-[Q-HA-9](spec/ha-and-helm.md#q-ha-9--making-revocations-survive-a-database-restore-h-37), [Q-HA-19](spec/ha-and-helm.md#q-ha-19--priority-of-the-platform-backup-layer-and-the-point-in-time-restore), [Q-CI-11](spec/gitlab-ci-oidc.md#q-ci-11--replaying-a-mapping-disable-under-first-match), [Q-OPS-22](spec/operations-and-observability.md#q-ops-22--journal-flag-on-event-types-that-several-producers-share).
+[Q-HA-9](spec/ha-and-helm.md#q-ha-9--making-revocations-survive-a-database-restore-h-37), [Q-HA-19](spec/ha-and-helm.md#q-ha-19--priority-of-the-platform-backup-layer-and-the-point-in-time-restore), [Q-CI-11](spec/ci-federation.md#q-ci-11--replaying-a-mapping-disable-under-first-match), [Q-OPS-22](spec/operations-and-observability.md#q-ops-22--journal-flag-on-event-types-that-several-producers-share).
 
 ### ADR-079 · The chart validates before it renders and never creates secrets
 
@@ -8982,13 +9019,13 @@ grants. The bundle is also the issuance record's `grants`, so the administrator 
 **Alternatives considered.** Loading issuances into the grant index (a rebuild on every exchange and a row per live token on
 every replica); a per-token cache of the issuance record (a second cache beside the token cache); a route table in the
 authentication stage or a check in each handler for the gate (an open default). Decided in
-[Q-CI-17](spec/gitlab-ci-oidc.md#q-ci-17--how-a-ci-token-reaches-the-authorization-evaluator-at-use-time) and
-[Q-CI-18](spec/gitlab-ci-oidc.md#q-ci-18--where-the-gate-lives-that-admits-ci-tokens-on-a-few-operations-only).
+[Q-CI-17](spec/ci-federation.md#q-ci-17--how-a-ci-token-reaches-the-authorization-evaluator-at-use-time) and
+[Q-CI-18](spec/ci-federation.md#q-ci-18--where-the-gate-lives-that-admits-ci-tokens-on-a-few-operations-only).
 
 **Revisit condition:** the bundle of a token grows past a few KiB in practice, or an operation of the action form turns out
 to be one a CI token must not call.
 
-**Spec:** [spec/gitlab-ci-oidc.md](spec/gitlab-ci-oidc.md) R-CI-013, R-CI-017;
+**Spec:** [spec/ci-federation.md](spec/ci-federation.md) R-CI-013, R-CI-017;
 [spec/authorization.md](spec/authorization.md) R-AUTHZ-014.
 
 ## Schema migrations
@@ -11723,68 +11760,76 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CI
 
-55 questions on [spec/gitlab-ci-oidc.md](spec/gitlab-ci-oidc.md).
+63 questions on [spec/ci-federation.md](spec/ci-federation.md).
 
 <details>
-<summary>Q-CI: 55 questions</summary>
+<summary>Q-CI: 63 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
-| [Q-CI-1](spec/gitlab-ci-oidc.md#q-ci-1--first-match-per-tier-or-union-of-all-matching-mappings) | First match per tier or union of all matching mappings | Decided by the development agent | (a) — first match within a tier, union across tiers. | [ADR-060](#adr-060--ordered-identity-mappings-first-match-per-tier-union-across-tiers) |
-| [Q-CI-2](spec/gitlab-ci-oidc.md#q-ci-2--grammar-of-the-scope-request-parameter) | Grammar of the `scope` request parameter | Decided by the development agent | (c) — an RFC 6749 scope string whose items are a notation for the repository part of the R-AUTH-024 scope. | [ADR-059](#adr-059--ci-tokens-through-a-standard-token-exchange-endpoint) |
-| [Q-CI-3](spec/gitlab-ci-oidc.md#q-ci-3--default-for-id-tokens-with-several-audiences) | Default for ID tokens with several audiences | Decided by the development agent | (c) — every element of `aud` must be an allowed audience of the CI issuer. | [ADR-021](#adr-021--gitlab-ci-identity-through-id-token-exchange-inv-10) |
-| [Q-CI-4](spec/gitlab-ci-oidc.md#q-ci-4--single-exchange-per-jti-by-default) | Single exchange per `jti` by default | Decided by the development agent | (d) — off for `gitlab`, on for `github` and `generic`. | [ADR-064](#adr-064--subject-token-reuse-is-recorded-single-use-depends-on-the-issuer-kind) |
-| [Q-CI-5](spec/gitlab-ci-oidc.md#q-ci-5--build-the-ci_job_token-fallback-at-all) | Build the `CI_JOB_TOKEN` fallback at all | Decided by the development agent | (b) — R-CI-022 stays specified, priority P2, built only on a concrete need. | [ADR-021](#adr-021--gitlab-ci-identity-through-id-token-exchange-inv-10) |
-| [Q-CI-6](spec/gitlab-ci-oidc.md#q-ci-6--how-a-ci-project-acquires-package-ownership) | How a CI project acquires package ownership | Decided by the development agent | (d) — claim on first publish, with `bind_project` as the default of writing inline grants: an inline grant whose `actions` contain `deploy`, `overwrite` or `delete` and that omits `ownership` is saved as `bind_project`, any other inline grant as `none`, and an explicit `none` on a writing grant is saved with the warning `shared_ownership` (R-CI-013, R-CI-010). | [ADR-056](#adr-056--package-ownership-is-decided-by-the-first-publish) |
-| [Q-CI-7](spec/gitlab-ci-oidc.md#q-ci-7--revoke-ci-tokens-when-the-gitlab-job-ends) | Revoke CI tokens when the GitLab job ends | Decided by the development agent | (c) — the TTL bound stays the guarantee, and each job revokes its own token as its last step. | [ADR-063](#adr-063--a-ci-tokens-lifetime-is-bounded-by-its-job) |
-| [Q-CI-8](spec/gitlab-ci-oidc.md#q-ci-8--status-code-for-rejected-subject-tokens) | Status code for rejected subject tokens | Decided by the development agent | (a) — 400 `invalid_request` with a stable `reason`, in the OAuth error body. | [ADR-059](#adr-059--ci-tokens-through-a-standard-token-exchange-endpoint) |
-| [Q-CI-9](spec/gitlab-ci-oidc.md#q-ci-9--default-for-cross-project-fork-pipelines) | Default for cross-project (fork) pipelines | Decided by the development agent | (d) — `deny` by default, with an explicit opt-in to `read_only` on the mapping, applied to that mapping's grants only. | [ADR-062](#adr-062--fork-pipelines-are-denied-by-default) |
-| [Q-CI-10](spec/gitlab-ci-oidc.md#q-ci-10--principal-name-of-an-identity-mapping) | Principal name of an identity mapping | Decided by the development agent | (a) — the principal name is `<CI issuer name>/<mapping name>`. | [ADR-060](#adr-060--ordered-identity-mappings-first-match-per-tier-union-across-tiers) |
-| [Q-CI-11](spec/gitlab-ci-oidc.md#q-ci-11--replaying-a-mapping-disable-under-first-match) | Replaying a mapping disable under first match | Decided by the development agent | (b) — when replay disables a mapping that was enabled, it also suspends every later enabled mapping of the same tier. | [ADR-078](#adr-078--restores-keep-metadata-and-blobs-consistent-by-ordering-not-by-coordination) |
-| [Q-CI-12](spec/gitlab-ci-oidc.md#q-ci-12--ci-issuer-key-sets-across-replicas-and-restores) | CI issuer key sets across replicas and restores | Decided by the development agent | (a) — the key set lives in one PostgreSQL row per CI issuer with in-process copies on every replica. | [ADR-021](#adr-021--gitlab-ci-identity-through-id-token-exchange-inv-10) |
-| [Q-CI-13](spec/gitlab-ci-oidc.md#q-ci-13--where-the-replay-set-lives) | Where the replay set lives | Decided by the development agent | (e) — the replay set lives in PostgreSQL only, in the exchange transaction, and after a restore single-use issuers refuse subject tokens issued before it finished, with the clock leeway on the refusing side. | [ADR-064](#adr-064--subject-token-reuse-is-recorded-single-use-depends-on-the-issuer-kind) |
-| [Q-CI-14](spec/gitlab-ci-oidc.md#q-ci-14--exchange-rate-limits-across-replicas) | Exchange rate limits across replicas | Decided by the development agent | (c) — cluster-wide limiters per client address, with exempt networks, and per CI issuer and subject after validation; the per-issuer bucket goes. | [ADR-059](#adr-059--ci-tokens-through-a-standard-token-exchange-endpoint), [ADR-102](#adr-102--cluster-wide-rate-limits-in-valkey-with-a-per-replica-fallback) |
-| [Q-CI-15](spec/gitlab-ci-oidc.md#q-ci-15--exchange-against-a-mapping-cache-that-lags-behind-postgresql) | Exchange against a mapping cache that lags behind PostgreSQL | Decided by the development agent | (b) — the issuer row carries `mappings_version`, every mapping write increments it, and the exchange evaluates again from PostgreSQL when its cache is behind. | [ADR-060](#adr-060--ordered-identity-mappings-first-match-per-tier-union-across-tiers) |
-| [Q-CI-16](spec/gitlab-ci-oidc.md#q-ci-16--ci-issuers-provisioned-through-the-helm-values-are-read-only-in-quader) | CI issuers provisioned through the Helm values are read-only in Quader | Decided by the owner on 2026-11-02 | (a), the owner's decision; the development agent had recommended (b) because of the mappings. | — |
-| [Q-CI-17](spec/gitlab-ci-oidc.md#q-ci-17--how-a-ci-token-reaches-the-authorization-evaluator-at-use-time) | How a CI token reaches the authorization evaluator at use time | Decided by the development agent | (a) The token row carries it, the token cache entry hands it down | [ADR-147](#adr-147--a-ci-token-carries-its-frozen-grants-in-its-cache-entry-and-the-management-api-refuses-ci-tokens-by-default) |
-| [Q-CI-18](spec/gitlab-ci-oidc.md#q-ci-18--where-the-gate-lives-that-admits-ci-tokens-on-a-few-operations-only) | Where the gate lives that admits CI tokens on a few operations only | Decided by the development agent | (a), as `ciGate` in `internal/api/v1/authorize.go` and the member `x-quader-ci: admitted` on `getCurrentToken` and `revokeCurrentToken`. | [ADR-147](#adr-147--a-ci-token-carries-its-frozen-grants-in-its-cache-entry-and-the-management-api-refuses-ci-tokens-by-default) |
-| [Q-CI-19](spec/gitlab-ci-oidc.md#q-ci-19--the-jws-code-of-the-subject-token-validation-and-the-order-of-its-steps) | The JWS code of the subject-token validation and the order of its steps | Decided by the development agent | (a) Share: extract the verifier into the leaf `internal/auth/jws` | — |
-| [Q-CI-20](spec/gitlab-ci-oidc.md#q-ci-20--schema-points-where-the-specifications-data-models-and-the-existing-schema-disagree) | Schema points where the specification's data models and the existing schema disagree | Decided by the development agent | (b), in migration `00026_ci_oidc.sql`. | — |
-| [Q-CI-21](spec/gitlab-ci-oidc.md#q-ci-21--the-package-structure-of-the-federation-and-what-runs-before-the-work-packages-exist) | The package structure of the federation and what runs before the work packages exist | Decided by the development agent | (b) A domain package and three leaves | — |
-| [Q-CI-22](spec/gitlab-ci-oidc.md#q-ci-22--capabilities-audit-categories-and-the-shape-of-a-declared-issuer) | Capabilities, audit categories and the shape of a declared issuer | Decided by the development agent | (b) The capabilities | — |
-| [Q-CI-23](spec/gitlab-ci-oidc.md#q-ci-23--where-the-issuer-doubles-control-api-listens) | Where the issuer double's control API listens | Decided by the development agent | (b) A second TLS listener | — |
-| [Q-CI-24](spec/gitlab-ci-oidc.md#q-ci-24--the-secret-of-the-algorithm-confusion-token) | The secret of the algorithm-confusion token | Decided by the development agent | (a) is the default of `MintOptions.HMACSecret` (an HS256, HS384 or HS512 token with no explicit secret); any other secret, the DER included, is passed as `HMACSecret`. | — |
-| [Q-CI-25](spec/gitlab-ci-oidc.md#q-ci-25--gitlabs-behaviour-is-validated-against-a-real-instance-the-tests-run-against-the-double) | GitLab's behaviour is validated against a real instance; the tests run against the double | Decided by the owner on 2026-11-02 | (d), the owner's decision. | — |
-| [Q-CI-26](spec/gitlab-ci-oidc.md#q-ci-26--project-administrators-manage-the-ci-mappings-of-their-project) | Project administrators manage the CI mappings of their project | Decided by the owner on 2026-11-02 for the direction | (a) The project administrator under `managePolicies`, a tier `project:<key>`, routes under the project | [ADR-146](#adr-146--an-operation-admits-project-administrators-through-a-declaration-of-its-own) |
-| [Q-CI-27](spec/gitlab-ci-oidc.md#q-ci-27--the-reason-of-a-missing-or-malformed-time-claim) | The reason of a missing or malformed time claim | Decided by the development agent | (b) Name the defect, still at step 8 | — |
-| [Q-CI-28](spec/gitlab-ci-oidc.md#q-ci-28--what-a-condition-accepts-where-r-ci-010-sets-no-rule) | What a condition accepts where R-CI-010 sets no rule | Decided by the development agent | (b) Strict and bounded | — |
-| [Q-CI-29](spec/gitlab-ci-oidc.md#q-ci-29--what-a-template-substitution-may-render) | What a template substitution may render | Decided by the development agent | (b) Every gap closes toward a refusal | — |
-| [Q-CI-30](spec/gitlab-ci-oidc.md#q-ci-30--the-shape-of-a-rule-violation-on-a-ci-management-write) | The shape of a rule violation on a CI management write | Decided by the development agent | (c) Both: every violation in `errors[]` with its pointer and code, and a rule that the specification names by its code is also the top-level `code` | — |
-| [Q-CI-31](spec/gitlab-ci-oidc.md#q-ci-31--the-syntax-of-ca_bundle_ref-and-the-trust-an-issuers-fetches-use) | The syntax of `ca_bundle_ref` and the trust an issuer's fetches use | Decided by the development agent | (b) `file:<absolute path>` and `env:QUADER_CIC_<NAME>` | — |
-| [Q-CI-32](spec/gitlab-ci-oidc.md#q-ci-32--where-the-issuer-service-stands-in-the-contract-the-failed-first-fetch-the-cascade-and-the-revoker) | Where the issuer service stands in the contract: the failed first fetch, the cascade and the revoker | Decided by the development agent | (1b) A placeholder row: an empty set and `fetched_at` at the epoch; (2) `Mappings.DeleteForIssuerTx`; (3b) Call it when the issuer has an issuance record | — |
-| [Q-CI-35](spec/gitlab-ci-oidc.md#q-ci-35--what-a-mapping-save-writes-into-a-policys-principal-list) | What a mapping save writes into a policy's principal list | Decided by the development agent | (a) The save adds an entry with `read`; an entry that exists keeps its actions | — |
-| [Q-CI-36](spec/gitlab-ci-oidc.md#q-ci-36--what-the-dry-run-answers-where-it-cannot-know) | What the dry run answers where it cannot know | Decided by the development agent | (b) for the scope. | — |
-| [Q-CI-37](spec/gitlab-ci-oidc.md#q-ci-37--the-edges-of-a-projects-mapping-the-policies-it-sees-the-project-lock-and-a-system-administrators-edit) | The edges of a project's mapping: the policies it sees, the project lock and a system administrator's edit | Decided by the development agent | (b) for the policy names. | — |
-| [Q-CI-38](spec/gitlab-ci-oidc.md#q-ci-38--the-revocation-reason-of-a-ci-tokens-row-and-the-events-of-a-revocation) | The revocation reason of a CI token's row and the events of a revocation | Decided by the development agent | (b) The reasons of the token table, the cause in the event | — |
-| [Q-CI-39](spec/gitlab-ci-oidc.md#q-ci-39--a-refused-install-of-a-ci-token-answers-as-every-refused-read) | A refused install of a CI token answers as every refused read | Decided by the development agent | (b) As R-AUTHZ-016 says | — |
-| [Q-CI-40](spec/gitlab-ci-oidc.md#q-ci-40--what-a-ci-publish-claims-when-several-grants-allow-it-and-what-an-added-ci-project-owner-shows) | What a CI publish claims when several grants allow it, and what an added CI project owner shows | Decided by the development agent | (a) `bind_project` decides | — |
-| [Q-CI-41](spec/gitlab-ci-oidc.md#q-ci-41--the-reason-of-a-request-that-cannot-succeed-by-its-own-parameters) | The reason of a request that cannot succeed by its own parameters | Decided by the development agent | (c) A reason per cause: `ttl_below_minimum` for the request and a configuration bound, `subject_token_expires_too_soon` for the subject token; an empty parameter is omitted | — |
-| [Q-CI-42](spec/gitlab-ci-oidc.md#q-ci-42--one-implementation-of-the-key-rules-the-shared-leaf) | One implementation of the key rules, the shared leaf | Decided by the development agent | (b) Keep `ParseJWKS`; the key store reduces a fetched set entry by entry with it and reads the stored form with it again | — |
-| [Q-CI-43](spec/gitlab-ci-oidc.md#q-ci-43--the-reasons-the-integration-tier-cannot-reach) | The reasons the integration tier cannot reach | Decided by the development agent | (b) Unit tests with a store that disagrees with itself; the criterion names the exceptions | — |
-| [Q-CI-44](spec/gitlab-ci-oidc.md#q-ci-44--the-examples-nugetconfig-names-the-push-source) | The Examples' nuget.config names the push source | Decided by the development agent | (a) A second source in the `nuget.config` | — |
-| [Q-CI-45](spec/gitlab-ci-oidc.md#q-ci-45--curl-and-jq-in-the-client-images-of-the-end-to-end-tests) | curl and jq in the client images of the end-to-end tests | Decided by the development agent | (a) Install both in the two images with exact apt versions | — |
-| [Q-CI-46](spec/gitlab-ci-oidc.md#q-ci-46--how-the-end-to-end-tests-take-the-pipeline-and-the-issuers) | How the end-to-end tests take the pipeline and the issuers | Decided by the development agent | (a) The tests read the Examples from this page; the unprotected-branch job gets `CI_COMMIT_TAG` as a pipeline variable; a second double instance is the single-use issuer | — |
-| [Q-CI-47](spec/gitlab-ci-oidc.md#q-ci-47--a-project-tier-changes-only-what-its-own-tier-gives-a-token) | A project tier changes only what its own tier gives a token | Decided by the development agent | (b), precisely: | — |
-| [Q-CI-48](spec/gitlab-ci-oidc.md#q-ci-48--a-declared-issuers-issuer-url-and-kind-never-change-under-its-name) | A declared issuer's issuer URL and kind never change under its name | Decided by the development agent | (a), for the `issuer` URL and for the `kind`. | — |
-| [Q-CI-49](spec/gitlab-ci-oidc.md#q-ci-49--what-bounds-the-cost-of-an-exchange) | What bounds the cost of an exchange | Decided by the development agent | (b) A per-project quota, size bounds at save, a compiled evaluation without trace before the transaction | — |
-| [Q-CI-50](spec/gitlab-ci-oidc.md#q-ci-50--an-issuer-change-that-moves-trust-resets-the-keys-or-is-refused) | An issuer change that moves trust resets the keys or is refused | Decided by the development agent | (a), for the API's `PUT` and for `quader migrate` (the error stops the migration). | — |
-| [Q-CI-51](spec/gitlab-ci-oidc.md#q-ci-51--what-the-exchange-tells-a-caller-and-when-a-replica-learns-an-issuer) | What the exchange tells a caller, and when a replica learns an issuer | Decided by the development agent | (a) Close each edge where it is | — |
-| [Q-CI-52](spec/gitlab-ci-oidc.md#q-ci-52--the-state-of-an-issuance-record-and-what-a-projects-view-of-one-shows) | The state of an issuance record, and what a project's view of one shows | Decided by the development agent | (a) for the state, (f) for the project view. | — |
-| [Q-CI-53](spec/gitlab-ci-oidc.md#q-ci-53--the-indexes-of-the-issuance-statements-and-the-bound-of-the-mappings-token-question) | The indexes of the issuance statements and the bound of the mapping's token question | Decided by the development agent | (a) Three expand indexes on `ci_token_issuances` (`(issued_at DESC, token_id DESC)`, `(issuer_id, issued_at DESC, token_id DESC)`, a GIN on `grants -> 'contributions'`), none on `audit_event`; the mapping question bound to unexpired records | — |
-| [Q-CI-67](spec/gitlab-ci-oidc.md#q-ci-67--a-project-mapping-writes-bare-keys-the-token-carries-instance-selectors) | A project mapping writes bare keys, the token carries instance selectors | Decided by the development agent | (a) The token carries every inline selector in its instance form, written when the contribution is frozen | — |
-| [Q-CI-68](spec/gitlab-ci-oidc.md#q-ci-68--a-comparator-judges-the-record-the-replay-would-write-and-the-apis-validation-runs-on-it) | A comparator judges the record the replay would write, and the API's validation runs on it | Decided by the development agent | (b), with the constraints of [Q-CI-69](spec/gitlab-ci-oidc.md#q-ci-69--the-schema-refuses-a-negative-clock-skew-and-a-lifetime-bound-of-zero) beside it. | [ADR-158](#adr-158--a-journal-object-is-an-envelope-around-the-producers-entry-and-replay-is-a-registry-of-handlers) |
-| [Q-CI-69](spec/gitlab-ci-oidc.md#q-ci-69--the-schema-refuses-a-negative-clock-skew-and-a-lifetime-bound-of-zero) | The schema refuses a negative clock skew and a lifetime bound of zero | Decided by the development agent | (b) `CHECK (clock_skew >= interval '0 seconds')` and `CHECK (max_ttl > interval '0 seconds')`, `NULL` the unbounded value | — |
-| [Q-CI-70](spec/gitlab-ci-oidc.md#q-ci-70--a-mappings-end-ends-its-contribution-within-the-revocation-bound-and-the-token-passes-to-the-longest-remaining-one) | A mapping's end ends its contribution within the revocation bound, and the token passes to the longest remaining one | Decided by the development agent under the owner's rule of 2026-12-02 (a question whose answer follows from the product's purpose or a rule he gave is decided, not presented); the rules are D5 (c), a narrowing holds at once, and D11, a job must not break because of a change that does not concern it | (b), for every tier: the end of a system mapping's contribution passes the token to the projects' contributions as well, because a new exchange of the same job would give exactly those. | — |
+| [Q-CI-1](spec/ci-federation.md#q-ci-1--first-match-per-tier-or-union-of-all-matching-mappings) | First match per tier or union of all matching mappings | Decided by the development agent | (a) — first match within a tier, union across tiers. | [ADR-060](#adr-060--ordered-identity-mappings-first-match-per-tier-union-across-tiers) |
+| [Q-CI-2](spec/ci-federation.md#q-ci-2--grammar-of-the-scope-request-parameter) | Grammar of the `scope` request parameter | Decided by the development agent | (c) — an RFC 6749 scope string whose items are a notation for the repository part of the R-AUTH-024 scope. | [ADR-059](#adr-059--ci-tokens-through-a-standard-token-exchange-endpoint) |
+| [Q-CI-3](spec/ci-federation.md#q-ci-3--default-for-id-tokens-with-several-audiences) | Default for ID tokens with several audiences | Decided by the development agent | (c) — every element of `aud` must be an allowed audience of the CI issuer. | [ADR-021](#adr-021--gitlab-ci-identity-through-id-token-exchange-inv-10) |
+| [Q-CI-4](spec/ci-federation.md#q-ci-4--single-exchange-per-jti-by-default) | Single exchange per `jti` by default | Decided by the development agent | (d) — off for `gitlab`, on for `github` and `generic`. | [ADR-064](#adr-064--subject-token-reuse-is-recorded-single-use-depends-on-the-issuer-kind) |
+| [Q-CI-5](spec/ci-federation.md#q-ci-5--build-the-ci_job_token-fallback-at-all) | Build the `CI_JOB_TOKEN` fallback at all | Decided by the owner on 2026-12-04 | (c), the owner's decision of 2026-12-04 ("OPTION A" of his CI decision 1); the development agent had chosen (b), R-CI-022 specified at P2 and built only on a concrete need, and the rationale below is that record. | [ADR-021](#adr-021--gitlab-ci-identity-through-id-token-exchange-inv-10) |
+| [Q-CI-6](spec/ci-federation.md#q-ci-6--how-a-ci-project-acquires-package-ownership) | How a CI project acquires package ownership | Decided by the development agent | (d) — claim on first publish, with `bind_project` as the default of writing inline grants: an inline grant whose `actions` contain `deploy`, `overwrite` or `delete` and that omits `ownership` is saved as `bind_project`, any other inline grant as `none`, and an explicit `none` on a writing grant is saved with the warning `shared_ownership` (R-CI-013, R-CI-010). | [ADR-056](#adr-056--package-ownership-is-decided-by-the-first-publish) |
+| [Q-CI-7](spec/ci-federation.md#q-ci-7--revoke-ci-tokens-when-the-gitlab-job-ends) | Revoke CI tokens when the GitLab job ends | Decided by the development agent | (c) — the TTL bound stays the guarantee, and each job revokes its own token as its last step. | [ADR-063](#adr-063--a-ci-tokens-lifetime-is-bounded-by-its-job) |
+| [Q-CI-8](spec/ci-federation.md#q-ci-8--status-code-for-rejected-subject-tokens) | Status code for rejected subject tokens | Decided by the development agent | (a) — 400 `invalid_request` with a stable `reason`, in the OAuth error body. | [ADR-059](#adr-059--ci-tokens-through-a-standard-token-exchange-endpoint) |
+| [Q-CI-9](spec/ci-federation.md#q-ci-9--default-for-cross-project-fork-pipelines) | Default for cross-project (fork) pipelines | Decided by the development agent | (d) — `deny` by default, with an explicit opt-in to `read_only` on the mapping, applied to that mapping's grants only. | [ADR-062](#adr-062--fork-pipelines-are-denied-by-default) |
+| [Q-CI-10](spec/ci-federation.md#q-ci-10--principal-name-of-an-identity-mapping) | Principal name of an identity mapping | Decided by the development agent | (a) — the principal name is `<CI issuer name>/<mapping name>`. | [ADR-060](#adr-060--ordered-identity-mappings-first-match-per-tier-union-across-tiers) |
+| [Q-CI-11](spec/ci-federation.md#q-ci-11--replaying-a-mapping-disable-under-first-match) | Replaying a mapping disable under first match | Decided by the development agent | (b) — when replay disables a mapping that was enabled, it also suspends every later enabled mapping of the same tier. | [ADR-078](#adr-078--restores-keep-metadata-and-blobs-consistent-by-ordering-not-by-coordination) |
+| [Q-CI-12](spec/ci-federation.md#q-ci-12--ci-issuer-key-sets-across-replicas-and-restores) | CI issuer key sets across replicas and restores | Decided by the development agent | (a) — the key set lives in one PostgreSQL row per CI issuer with in-process copies on every replica. | [ADR-021](#adr-021--gitlab-ci-identity-through-id-token-exchange-inv-10) |
+| [Q-CI-13](spec/ci-federation.md#q-ci-13--where-the-replay-set-lives) | Where the replay set lives | Decided by the development agent | (e) — the replay set lives in PostgreSQL only, in the exchange transaction, and after a restore single-use issuers refuse subject tokens issued before it finished, with the clock leeway on the refusing side. | [ADR-064](#adr-064--subject-token-reuse-is-recorded-single-use-depends-on-the-issuer-kind) |
+| [Q-CI-14](spec/ci-federation.md#q-ci-14--exchange-rate-limits-across-replicas) | Exchange rate limits across replicas | Decided by the development agent | (c) — cluster-wide limiters per client address, with exempt networks, and per CI issuer and subject after validation; the per-issuer bucket goes. | [ADR-059](#adr-059--ci-tokens-through-a-standard-token-exchange-endpoint), [ADR-102](#adr-102--cluster-wide-rate-limits-in-valkey-with-a-per-replica-fallback) |
+| [Q-CI-15](spec/ci-federation.md#q-ci-15--exchange-against-a-mapping-cache-that-lags-behind-postgresql) | Exchange against a mapping cache that lags behind PostgreSQL | Decided by the development agent | (b) — the issuer row carries `mappings_version`, every mapping write increments it, and the exchange evaluates again from PostgreSQL when its cache is behind. | [ADR-060](#adr-060--ordered-identity-mappings-first-match-per-tier-union-across-tiers) |
+| [Q-CI-16](spec/ci-federation.md#q-ci-16--ci-issuers-provisioned-through-the-helm-values-are-read-only-in-quader) | CI issuers provisioned through the Helm values are read-only in Quader | Decided by the owner on 2026-11-02 | (a), the owner's decision; the development agent had recommended (b) because of the mappings. | — |
+| [Q-CI-17](spec/ci-federation.md#q-ci-17--how-a-ci-token-reaches-the-authorization-evaluator-at-use-time) | How a CI token reaches the authorization evaluator at use time | Decided by the development agent | (a) The token row carries it, the token cache entry hands it down | [ADR-147](#adr-147--a-ci-token-carries-its-frozen-grants-in-its-cache-entry-and-the-management-api-refuses-ci-tokens-by-default) |
+| [Q-CI-18](spec/ci-federation.md#q-ci-18--where-the-gate-lives-that-admits-ci-tokens-on-a-few-operations-only) | Where the gate lives that admits CI tokens on a few operations only | Decided by the development agent | (a), as `ciGate` in `internal/api/v1/authorize.go` and the member `x-quader-ci: admitted` on `getCurrentToken` and `revokeCurrentToken`. | [ADR-147](#adr-147--a-ci-token-carries-its-frozen-grants-in-its-cache-entry-and-the-management-api-refuses-ci-tokens-by-default) |
+| [Q-CI-19](spec/ci-federation.md#q-ci-19--the-jws-code-of-the-subject-token-validation-and-the-order-of-its-steps) | The JWS code of the subject-token validation and the order of its steps | Decided by the development agent | (a) Share: extract the verifier into the leaf `internal/auth/jws` | — |
+| [Q-CI-20](spec/ci-federation.md#q-ci-20--schema-points-where-the-specifications-data-models-and-the-existing-schema-disagree) | Schema points where the specification's data models and the existing schema disagree | Decided by the development agent | (b), in migration `00026_ci_oidc.sql`. | — |
+| [Q-CI-21](spec/ci-federation.md#q-ci-21--the-package-structure-of-the-federation-and-what-runs-before-the-work-packages-exist) | The package structure of the federation and what runs before the work packages exist | Decided by the development agent | (b) A domain package and three leaves | — |
+| [Q-CI-22](spec/ci-federation.md#q-ci-22--capabilities-audit-categories-and-the-shape-of-a-declared-issuer) | Capabilities, audit categories and the shape of a declared issuer | Decided by the development agent | (b) The capabilities | — |
+| [Q-CI-23](spec/ci-federation.md#q-ci-23--where-the-issuer-doubles-control-api-listens) | Where the issuer double's control API listens | Decided by the development agent | (b) A second TLS listener | — |
+| [Q-CI-24](spec/ci-federation.md#q-ci-24--the-secret-of-the-algorithm-confusion-token) | The secret of the algorithm-confusion token | Decided by the development agent | (a) is the default of `MintOptions.HMACSecret` (an HS256, HS384 or HS512 token with no explicit secret); any other secret, the DER included, is passed as `HMACSecret`. | — |
+| [Q-CI-25](spec/ci-federation.md#q-ci-25--gitlabs-behaviour-is-validated-against-a-real-instance-the-tests-run-against-the-double) | GitLab's behaviour is validated against a real instance; the tests run against the double | Decided by the owner on 2026-11-02 | (d), the owner's decision. | — |
+| [Q-CI-26](spec/ci-federation.md#q-ci-26--project-administrators-manage-the-ci-mappings-of-their-project) | Project administrators manage the CI mappings of their project | Decided by the owner on 2026-11-02 for the direction | (a) The project administrator under `managePolicies`, a tier `project:<key>`, routes under the project | [ADR-146](#adr-146--an-operation-admits-project-administrators-through-a-declaration-of-its-own) |
+| [Q-CI-27](spec/ci-federation.md#q-ci-27--the-reason-of-a-missing-or-malformed-time-claim) | The reason of a missing or malformed time claim | Decided by the development agent | (b) Name the defect, still at step 8 | — |
+| [Q-CI-28](spec/ci-federation.md#q-ci-28--what-a-condition-accepts-where-r-ci-010-sets-no-rule) | What a condition accepts where R-CI-010 sets no rule | Decided by the development agent | (b) Strict and bounded | — |
+| [Q-CI-29](spec/ci-federation.md#q-ci-29--what-a-template-substitution-may-render) | What a template substitution may render | Decided by the development agent | (b) Every gap closes toward a refusal | — |
+| [Q-CI-30](spec/ci-federation.md#q-ci-30--the-shape-of-a-rule-violation-on-a-ci-management-write) | The shape of a rule violation on a CI management write | Decided by the development agent | (c) Both: every violation in `errors[]` with its pointer and code, and a rule that the specification names by its code is also the top-level `code` | — |
+| [Q-CI-31](spec/ci-federation.md#q-ci-31--the-syntax-of-ca_bundle_ref-and-the-trust-an-issuers-fetches-use) | The syntax of `ca_bundle_ref` and the trust an issuer's fetches use | Decided by the development agent | (b) `file:<absolute path>` and `env:QUADER_CIC_<NAME>` | — |
+| [Q-CI-32](spec/ci-federation.md#q-ci-32--where-the-issuer-service-stands-in-the-contract-the-failed-first-fetch-the-cascade-and-the-revoker) | Where the issuer service stands in the contract: the failed first fetch, the cascade and the revoker | Decided by the development agent | (1b) A placeholder row: an empty set and `fetched_at` at the epoch; (2) `Mappings.DeleteForIssuerTx`; (3b) Call it when the issuer has an issuance record | — |
+| [Q-CI-35](spec/ci-federation.md#q-ci-35--what-a-mapping-save-writes-into-a-policys-principal-list) | What a mapping save writes into a policy's principal list | Decided by the development agent | (a) The save adds an entry with `read`; an entry that exists keeps its actions | — |
+| [Q-CI-36](spec/ci-federation.md#q-ci-36--what-the-dry-run-answers-where-it-cannot-know) | What the dry run answers where it cannot know | Decided by the development agent | (b) for the scope. | — |
+| [Q-CI-37](spec/ci-federation.md#q-ci-37--the-edges-of-a-projects-mapping-the-policies-it-sees-the-project-lock-and-a-system-administrators-edit) | The edges of a project's mapping: the policies it sees, the project lock and a system administrator's edit | Decided by the development agent | (b) for the policy names. | — |
+| [Q-CI-38](spec/ci-federation.md#q-ci-38--the-revocation-reason-of-a-ci-tokens-row-and-the-events-of-a-revocation) | The revocation reason of a CI token's row and the events of a revocation | Decided by the development agent | (b) The reasons of the token table, the cause in the event | — |
+| [Q-CI-39](spec/ci-federation.md#q-ci-39--a-refused-install-of-a-ci-token-answers-as-every-refused-read) | A refused install of a CI token answers as every refused read | Decided by the development agent | (b) As R-AUTHZ-016 says | — |
+| [Q-CI-40](spec/ci-federation.md#q-ci-40--what-a-ci-publish-claims-when-several-grants-allow-it-and-what-an-added-ci-project-owner-shows) | What a CI publish claims when several grants allow it, and what an added CI project owner shows | Decided by the development agent | (a) `bind_project` decides | — |
+| [Q-CI-41](spec/ci-federation.md#q-ci-41--the-reason-of-a-request-that-cannot-succeed-by-its-own-parameters) | The reason of a request that cannot succeed by its own parameters | Decided by the development agent | (c) A reason per cause: `ttl_below_minimum` for the request and a configuration bound, `subject_token_expires_too_soon` for the subject token; an empty parameter is omitted | — |
+| [Q-CI-42](spec/ci-federation.md#q-ci-42--one-implementation-of-the-key-rules-the-shared-leaf) | One implementation of the key rules, the shared leaf | Decided by the development agent | (b) Keep `ParseJWKS`; the key store reduces a fetched set entry by entry with it and reads the stored form with it again | — |
+| [Q-CI-43](spec/ci-federation.md#q-ci-43--the-reasons-the-integration-tier-cannot-reach) | The reasons the integration tier cannot reach | Decided by the development agent | (b) Unit tests with a store that disagrees with itself; the criterion names the exceptions | — |
+| [Q-CI-44](spec/ci-federation.md#q-ci-44--the-examples-nugetconfig-names-the-push-source) | The Examples' nuget.config names the push source | Decided by the development agent | (a) A second source in the `nuget.config` | — |
+| [Q-CI-45](spec/ci-federation.md#q-ci-45--curl-and-jq-in-the-client-images-of-the-end-to-end-tests) | curl and jq in the client images of the end-to-end tests | Decided by the development agent | (a) Install both in the two images with exact apt versions | — |
+| [Q-CI-46](spec/ci-federation.md#q-ci-46--how-the-end-to-end-tests-take-the-pipeline-and-the-issuers) | How the end-to-end tests take the pipeline and the issuers | Decided by the development agent | (a) The tests read the Examples from this page; the unprotected-branch job gets `CI_COMMIT_TAG` as a pipeline variable; a second double instance is the single-use issuer | — |
+| [Q-CI-47](spec/ci-federation.md#q-ci-47--a-project-tier-changes-only-what-its-own-tier-gives-a-token) | A project tier changes only what its own tier gives a token | Decided by the development agent | (b), precisely: | — |
+| [Q-CI-48](spec/ci-federation.md#q-ci-48--a-declared-issuers-issuer-url-and-kind-never-change-under-its-name) | A declared issuer's issuer URL and kind never change under its name | Decided by the development agent | (a), for the `issuer` URL and for the `kind`. | — |
+| [Q-CI-49](spec/ci-federation.md#q-ci-49--what-bounds-the-cost-of-an-exchange) | What bounds the cost of an exchange | Decided by the development agent | (b) A per-project quota, size bounds at save, a compiled evaluation without trace before the transaction | — |
+| [Q-CI-50](spec/ci-federation.md#q-ci-50--an-issuer-change-that-moves-trust-resets-the-keys-or-is-refused) | An issuer change that moves trust resets the keys or is refused | Decided by the development agent | (a), for the API's `PUT` and for `quader migrate` (the error stops the migration). | — |
+| [Q-CI-51](spec/ci-federation.md#q-ci-51--what-the-exchange-tells-a-caller-and-when-a-replica-learns-an-issuer) | What the exchange tells a caller, and when a replica learns an issuer | Decided by the development agent | (a) Close each edge where it is | — |
+| [Q-CI-52](spec/ci-federation.md#q-ci-52--the-state-of-an-issuance-record-and-what-a-projects-view-of-one-shows) | The state of an issuance record, and what a project's view of one shows | Decided by the development agent | (a) for the state, (f) for the project view. | — |
+| [Q-CI-53](spec/ci-federation.md#q-ci-53--the-indexes-of-the-issuance-statements-and-the-bound-of-the-mappings-token-question) | The indexes of the issuance statements and the bound of the mapping's token question | Decided by the development agent | (a) Three expand indexes on `ci_token_issuances` (`(issued_at DESC, token_id DESC)`, `(issuer_id, issued_at DESC, token_id DESC)`, a GIN on `grants -> 'contributions'`), none on `audit_event`; the mapping question bound to unexpired records | — |
+| [Q-CI-67](spec/ci-federation.md#q-ci-67--a-project-mapping-writes-bare-keys-the-token-carries-instance-selectors) | A project mapping writes bare keys, the token carries instance selectors | Decided by the development agent | (a) The token carries every inline selector in its instance form, written when the contribution is frozen | — |
+| [Q-CI-68](spec/ci-federation.md#q-ci-68--a-comparator-judges-the-record-the-replay-would-write-and-the-apis-validation-runs-on-it) | A comparator judges the record the replay would write, and the API's validation runs on it | Decided by the development agent | (b), with the constraints of [Q-CI-69](spec/ci-federation.md#q-ci-69--the-schema-refuses-a-negative-clock-skew-and-a-lifetime-bound-of-zero) beside it. | [ADR-158](#adr-158--a-journal-object-is-an-envelope-around-the-producers-entry-and-replay-is-a-registry-of-handlers) |
+| [Q-CI-69](spec/ci-federation.md#q-ci-69--the-schema-refuses-a-negative-clock-skew-and-a-lifetime-bound-of-zero) | The schema refuses a negative clock skew and a lifetime bound of zero | Decided by the development agent | (b) `CHECK (clock_skew >= interval '0 seconds')` and `CHECK (max_ttl > interval '0 seconds')`, `NULL` the unbounded value | — |
+| [Q-CI-70](spec/ci-federation.md#q-ci-70--a-mappings-end-ends-its-contribution-within-the-revocation-bound-and-the-token-passes-to-the-longest-remaining-one) | A mapping's end ends its contribution within the revocation bound, and the token passes to the longest remaining one | Decided by the development agent under the owner's rule of 2026-12-02 (a question whose answer follows from the product's purpose or a rule he gave is decided, not presented); the rules are D5 (c), a narrowing holds at once, and D11, a job must not break because of a change that does not concern it | (b), for every tier: the end of a system mapping's contribution passes the token to the projects' contributions as well, because a new exchange of the same job would give exactly those. | — |
+| [Q-CI-71](spec/ci-federation.md#q-ci-71--a-pipeline-signs-in-with-its-jobs-oidc-id-token-only) | A pipeline signs in with its job's OIDC ID token only | Decided by the owner on 2026-12-04 | (a), the owner's decision. | [ADR-330](#adr-330--every-ci-system-signs-in-with-its-jobs-id-token-and-a-profile-per-system-names-its-claims) |
+| [Q-CI-72](spec/ci-federation.md#q-ci-72--gitlab-github-and-bitbucket-are-named-kinds-every-other-ci-system-is-a-generic-issuer-with-a-recipe) | GitLab, GitHub and Bitbucket are named kinds; every other CI system is a generic issuer with a recipe | Decided by the owner on 2026-12-04 | (a), the owner's decision. | [ADR-330](#adr-330--every-ci-system-signs-in-with-its-jobs-id-token-and-a-profile-per-system-names-its-claims) |
+| [Q-CI-73](spec/ci-federation.md#q-ci-73--a-write-where-the-ci-system-asserts-no-protection-pins-repository-and-branch) | A write where the CI system asserts no protection pins repository and branch | Decided by the owner on 2026-12-04 | (a), the owner's decision: the note says that the CI system does not confirm the branch's protection, in the mapping list and the CI view. | [ADR-330](#adr-330--every-ci-system-signs-in-with-its-jobs-id-token-and-a-profile-per-system-names-its-claims) |
+| [Q-CI-74](spec/ci-federation.md#q-ci-74--an-administrator-makes-an-issuer-available-to-projects) | An administrator makes an issuer available to projects | Decided by the development agent under the owner's words of 2026-12-04 | (a) A switch `available_to_projects` per issuer, off by default | [ADR-330](#adr-330--every-ci-system-signs-in-with-its-jobs-id-token-and-a-profile-per-system-names-its-claims) |
+| [Q-CI-75](spec/ci-federation.md#q-ci-75--one-instance-wide-ci-view-lists-and-edits-every-mapping) | One instance-wide CI view lists and edits every mapping | Decided by the development agent under the owner's words of 2026-12-04 | (a) The CI view lists every mapping by pipeline and by repository with its effective grants, and edits them in place | [ADR-330](#adr-330--every-ci-system-signs-in-with-its-jobs-id-token-and-a-profile-per-system-names-its-claims) |
+| [Q-CI-76](spec/ci-federation.md#q-ci-76--browsing-uses-a-read-only-login-per-provider-registered-once-by-an-administrator) | Browsing uses a read-only login per provider, registered once by an administrator | Decided by the development agent under the owner's words of 2026-12-04 | (a) Per provider the read-only login the provider offers first, registered once per provider instance by an administrator in the values; a pasted read-only token where a provider has no such login | [ADR-330](#adr-330--every-ci-system-signs-in-with-its-jobs-id-token-and-a-profile-per-system-names-its-claims) |
+| [Q-CI-86](spec/ci-federation.md#q-ci-86--a-write-where-the-token-names-no-repository-or-branch-pins-the-identity) | A write where the token names no repository or branch pins the identity | Decided by the owner on 2026-12-04 | (b), the owner's decision: the note says that the CI system names no repository or branch and every pipeline that may use that identity can write; the gap gets an H-entry. | [ADR-330](#adr-330--every-ci-system-signs-in-with-its-jobs-id-token-and-a-profile-per-system-names-its-claims) |
+| [Q-CI-87](spec/ci-federation.md#q-ci-87--every-valid-job-of-a-private-issuer-may-read-a-set-of-repositories-named-once) | Every valid job of a private issuer may read a set of repositories named once | Decided by the development agent under the owner's words of 2026-12-04 | (a) A tier `every-job` with one mapping per issuer, condition `{"everyJob": true}`, `read` only, on an issuer that is not public | [ADR-330](#adr-330--every-ci-system-signs-in-with-its-jobs-id-token-and-a-profile-per-system-names-its-claims) |
 
 </details>
 

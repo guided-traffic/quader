@@ -246,8 +246,11 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// requirements of L1 and L2).
 		// 1441 since a Bastion serves a link to one file (R-BAS-139, one P1 requirement of L3).
 		// 1442 since a publisher shares a file by link in the screens (R-UI-278, one P1 requirement of L4).
-		if len(m.Reqs) != 1442 || count[prioMVP] != 746 || count[prioP1] != 657 || count[prioP2] != 39 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1442 (746, 657, 39)",
+		// 1455 since pipelines of every CI system read and write artifacts (R-CI-031 to R-CI-034, four MVP requirements; R-CI-035 to
+		// R-CI-039, R-AUTH-047, R-UI-279 to R-UI-281, nine P1 requirements; R-CI-025 and R-CI-026 from P1 to MVP; R-CI-022 withdrawn,
+		// from P2 to Out of scope).
+		if len(m.Reqs) != 1455 || count[prioMVP] != 752 || count[prioP1] != 664 || count[prioP2] != 38 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1455 (752, 664, 38)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

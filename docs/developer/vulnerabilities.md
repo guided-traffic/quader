@@ -18,7 +18,7 @@ behind the contracts are [Q-VULN-23 to Q-VULN-27](../spec/vulnerability-scanning
 and [ADR-150](../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter).
 
 The page was the contract between the eight work packages that built the scanning in parallel, each in a git worktree of its own, and is now their record, in the shape of
-[ci-oidc.md](ci-oidc.md).
+[ci-federation.md](ci-federation.md).
 
 ## What has to be in your head
 
@@ -269,7 +269,7 @@ throughout, H last. A and B meet at `advisory`, `match` and the tables; C at the
 
 ### Per-package sections
 
-Each work package adds its section here, in the shape of [ci-oidc.md](ci-oidc.md): Files, what the others rely on, contract changes, tests. Numbers it may use: Q-VULN 28 to 29 (S), 30 to 34 (A), 35 to 39 (B), 40 to 43 (C),
+Each work package adds its section here, in the shape of [ci-federation.md](ci-federation.md): Files, what the others rely on, contract changes, tests. Numbers it may use: Q-VULN 28 to 29 (S), 30 to 34 (A), 35 to 39 (B), 40 to 43 (C),
 44 to 47 (D), 48 to 51 (E), 52 to 54 (F), 55 to 58 (G), 59 to 60 (H), 72 to 73 (the contract, the enforcement path and the wiring of the fix wave); H-numbers 477 to 479 (A), 480 to 482 (B), 483 to 485 (C), 486 to 487 (D), 488 to 489 (E), 490 (F), 491 to 493 (G), 494 (H), 501 (the data state).
 
 ### A · Advisory data (R-VULN-003 to R-VULN-008, the sync half of R-VULN-024, R-VULN-026 and R-VULN-027)

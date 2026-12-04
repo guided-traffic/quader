@@ -310,7 +310,7 @@ moves one of its tables states it on its own page.
 | `blob_gc_queue` | storage.md | `transient` | Candidates only; a restored database has no unreferenced blob rows |
 | `cluster_change` | [architecture.md](architecture.md) R-ARCH-018 | `transient` | Change rows that only running replicas read; `cluster_epoch` stays `data` |
 | `ansible_version_docs`, `ansible_doc_entries`, `ansible_doc_files`, `ansible_doc_fetches`, `ansible_changelogs` | [formats/ansible.md](formats/ansible.md) R-ANS-033, R-ANS-053 | `transient` | The documentation of a collection version is derived: a restore enqueues the reindex, which regenerates a local repository's rows from the archives, reads the changelogs of both classes from the archives and queues the fetch of a remote's (R-ANS-044) |
-| `ci_issuer_keys` | [gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-003 | `transient` | A restored copy would accept keys the issuer removed (revoked) after the snapshot; the first exchange or `ci-keys-refresh` fetches the current set |
+| `ci_issuer_keys` | [ci-federation.md](ci-federation.md) R-CI-003 | `transient` | A restored copy would accept keys the issuer removed (revoked) after the snapshot; the first exchange or `ci-keys-refresh` fetches the current set |
 | `replica` | [operations-and-observability.md](operations-and-observability.md) R-OPS-003 | `transient` | Describes pods that do not exist after a restore |
 | `upstream_download_live`, `upstream_download_finished` | [operations-and-observability.md](operations-and-observability.md) R-OPS-050, R-OPS-051 | `transient` | A live view; its 100 rows are no record |
 | `support_bundle`, `support_bundle_part` | operations-and-observability.md R-OPS-027 | `transient` | Diagnostic archives with logs; their blobs are not referenced by any other row |
@@ -324,10 +324,10 @@ moves one of its tables states it on its own page.
 | `ui_assets` | [ha-and-helm.md](ha-and-helm.md) R-HA-020 (Q-HA-121) | `transient` | Names the UI files the replicas published to the blob store; every replica that serves the UI publishes its own build again at its next start or within the hour |
 | `schema_migration`, `schema_state` | [ha-and-helm.md](ha-and-helm.md) R-HA-018 | `schema` | Recreated by the migrations of R-BAK-023 |
 
-`ci_subject_token_uses` ([gitlab-ci-oidc.md](gitlab-ci-oidc.md)) stays `data` on purpose: it
+`ci_subject_token_uses` ([ci-federation.md](ci-federation.md)) stays `data` on purpose: it
 keeps a single-use subject token used before the snapshot from being exchanged again after a
 restore; tokens used after the snapshot are refused through the `system_state` key `restored_at`
-([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-018).
+([ci-federation.md](ci-federation.md) R-CI-018).
 
 `vuln_finding` and `vuln_finding_event` ([vulnerability-scanning.md](vulnerability-scanning.md)
 R-VULN-026, from M4b) stay `data`: triage is work people did and cannot be fetched again, and while
@@ -1572,7 +1572,7 @@ event belong to the finishing transaction of step 9 instead, as the table states
 | Revision columns | Every column registered with `meta.RegisterRevisionColumn` grows by 2^32 |
 | Storage usage counters | `storage_usage_recount()` recomputes `repository_usage` and `storage_usage_totals` from `items` and `blobs` and empties `storage_usage_deltas` ([storage.md](storage.md) R-STOR-003, R-STOR-047), because the `blobs` class filter drops rows that the exported physical totals still count |
 | `mirror_state` (from phase 6b) | The pass in progress (`pass_*` columns), `pass_requested_*`, `rate_limited_until` and `bound_reached` are cleared and `next_pass_at` set to the restore time, so the first pass after the restore is due at once and continues from the last complete pass's cursor; a restore without remote caches (R-BAK-008) also clears `feed_cursor`, `last_full_pass_at` and `patterns_fingerprint`, so that pass is full ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-058, Q-REPO-147) |
-| `system_state` `restored_at` | Set in the finishing transaction of R-BAK-021 step 9, not with the step-6 fix-ups, so it records when the restore finished and is in place before any replica starts serving. Readers: single-use CI issuers refuse subject tokens whose `iat` is not later than it plus `clock_skew` ([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-018); a format's gate that asks for the document of a version no stored document listed (npm, Ansible) counts a stored document as current only if it was validated after it (`RemoteFetcher.EnsureCurrent`) |
+| `system_state` `restored_at` | Set in the finishing transaction of R-BAK-021 step 9, not with the step-6 fix-ups, so it records when the restore finished and is in place before any replica starts serving. Readers: single-use CI issuers refuse subject tokens whose `iat` is not later than it plus `clock_skew` ([ci-federation.md](ci-federation.md) R-CI-018); a format's gate that asks for the document of a version no stored document listed (npm, Ansible) counts a stored document as current only if it was validated after it (`RemoteFetcher.EnsureCurrent`) |
 | Audit | `system.restored` is written when the restore finishes (R-BAK-021 step 9) |
 
 - **Revision columns.** Values that clients hold as `ETag` or send as `If-Match` would otherwise
@@ -1590,7 +1590,7 @@ event belong to the finishing transaction of step 9 instead, as the table states
   - `authz_policy.version` and `project.version` ([authorization.md](authorization.md)
     R-AUTHZ-028);
   - `ci_issuers.version`, `ci_issuers.mappings_version`, `ci_mappings.version`,
-    `ci_mappings.grant_version` and `ci_delegations.version` ([gitlab-ci-oidc.md](gitlab-ci-oidc.md)
+    `ci_mappings.grant_version` and `ci_delegations.version` ([ci-federation.md](ci-federation.md)
     R-CI-001, R-CI-017).
 
   A unit test fails on a `bigint` column named `rev_seq`, `version`, `*_version`, `revision` or
@@ -3054,7 +3054,7 @@ Scenario 9 says the drill "reports the restore duration per phase, and the backu
 Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: roadmap E5.12 asks that a replayed disable of a CI mapping also suspends every later enabled mapping of its tier
-([gitlab-ci-oidc.md](gitlab-ci-oidc.md) R-CI-020, Q-CI-11) and that a single-use subject token issued before the restore finished
+([ci-federation.md](ci-federation.md) R-CI-020, Q-CI-11) and that a single-use subject token issued before the restore finished
 answers `subject_token_predates_restore` (R-CI-018, R-CI-029). The integration tier covers both against a restored database; on the
 cluster they need the issuer double of `deploy/dev/oidcstub.yaml`, which the sets `full`, `access`, `access-long`, `ci` and `ci-ha`
 start and `backup` does not. The second installation is configured by `values-restore.yaml`, whose base URL is

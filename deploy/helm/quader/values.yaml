@@ -498,7 +498,7 @@ config:
   #       group: gh-wds18-k8s-main-admins   # exactly one of group, user, service_account
   #     - role: auditor                 # example: reads every repository's metadata and the configuration, changes nothing
   #       group: gh-wds18-k8s-main-auditors
-  # GitLab CI OIDC federation (docs/spec/gitlab-ci-oidc.md, docs/developer/configuration.md). Every key has a default and is
+  # GitLab CI OIDC federation (docs/spec/ci-federation.md, docs/developer/configuration.md). Every key has a default and is
   # rendered only when set here. ci.issuers declares GitLab instances as trusted CI issuers: the migration Job applies the list
   # on every install and upgrade (an issuer taken out of it is disabled, not deleted), the API and the UI show them read-only
   # with source "configuration", and their mappings are managed through the API.
