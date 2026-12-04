@@ -1828,6 +1828,13 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   `admin-user` (its tab and its section changed their aria snapshots), and `session-ended-visitor` logs NG0956 (a list tracked by
   identity); the landing gate had not run the renders of the touched screens. A builder retakes and fixes; landing gates of UI
   packages run `make ui-renders` for their screens from now on.
+- **Landed 2026-12-04:** CI P5, the bundle, the Entra audience and the upstream spacing (428583953, v0.218.0; run 47408295900 all
+  green), CI P3 (11c5306c1…c5dbc5ed7, v0.219.0). P3's first commit took the build fix that its rebase onto P5's `labels` column
+  needed, so every commit builds; its Q-CI-84 is Q-CI-93. **Findings:** "Release Docker & Helm" of v0.219.0 (run 47419307812) failed
+  once in the Bastion build of `build:embed` without a message; local `build:embed` of the same commit passes, the re-run passed,
+  recorded as a runner fault. `ci-provider-connections` went stale with P3 (the screen became a tab; the gate's render filter missed
+  `ci-providers`), retaken in the commit after this one.
+- **All tasks of this run are landed (2026-12-04):** the nightly is enabled again (`gh workflow enable 401928269`), as the owner set.
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
