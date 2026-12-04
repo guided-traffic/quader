@@ -153,7 +153,7 @@ PostgreSQL through `mirror.Store`.
 | [fill.go](../../internal/mirror/fill.go) | the fill step: the feeder, the package workers, the plan and the artifacts of a package, what an error of a request means |
 | [request.go](../../internal/mirror/request.go) | `call`: one request through the window, with the waits of a rate limit and of a `*WaitError`; the event of a rate limit; the long wait |
 | [throttle.go](../../internal/mirror/throttle.go) | the window: slow start, additive increase, one halving per wait, the ceiling, the wait itself |
-| [bounds.go](../../internal/mirror/bounds.go) | the byte bound: the counter and the unfolded deltas in one read, the announced size |
+| [bounds.go](../../internal/mirror/bounds.go) | the byte bound: the counter and the unfolded deltas in one read (`MirrorUsage`, through the index `storage_usage_deltas_repo` of 00203), the announced size |
 | [end.go](../../internal/mirror/end.go) | the ends of an attempt: complete, partial, bound reached, offline, stopped, deferred, fence lost, failed; the summary; `sanitize` |
 | [policy.go](../../internal/mirror/policy.go) | the pure rules: `Clock`, `Jitter`, the back-offs, `DecideKind`, `FinalKind`, `SelectItems`, `Fingerprint` |
 | [store.go](../../internal/mirror/store.go), [store_pg.go](../../internal/mirror/store_pg.go) | the port `Store` and its PostgreSQL implementation `PGStore` over [mirror.sql](../../internal/meta/postgres/queries/mirror.sql); `ClearAfterRestore` |

@@ -437,8 +437,8 @@ The statement-level triggers of migration 00003 append to `storage_usage_deltas`
   (one statement over the groups in that order, joined with `repositories ... FOR KEY SHARE`, so the deltas of a deleted repository
   are dropped and the repository cannot go before the insert), then `FoldAddPhysicalUsage` for the group without a repository, last.
   The statements are in [usage.sql](../../internal/meta/postgres/queries/usage.sql). `repository_usage.updated_at` is the transaction's
-  `now()`: the mirror's byte bound compares its own stores with it, and a transaction start is never later than the snapshot that
-  took the rows, so the bound over-counts at worst and never under-counts ([bounds.go](../../internal/mirror/bounds.go)).
+  `now()`; no reader decides by it (the mirror's byte bound reads the counter and the unfolded deltas in one statement instead,
+  Q-REPO-159).
 - The loop runs `Fold`, runs it again at once while it took `UsageFoldBatch` (10,000) rows, and otherwise waits
   `storage.usage.fold_interval`. A failed iteration is logged at warn level and repeated at the next interval. There is no lease and
   no Valkey lock: concurrent folds of any number of replicas take disjoint rows and lock the counter rows in one order. A deadlock
@@ -447,6 +447,10 @@ The statement-level triggers of migration 00003 append to `storage_usage_deltas`
   transaction rolls back; its rows are folded by another replica. The loop is watched as `blob.usage_fold`, each iteration has the
   call deadline of `cluster.CallTimeout`, and the wait beats so a long interval is no stuck loop.
 - No metric: the specification names none. A failure shows in the log; the backlog is `SELECT count(*) FROM storage_usage_deltas`.
+- Indexes: the primary key, which the fold walks in id order, and `storage_usage_deltas_repo` (00203, `repo_id`, partial to the logical
+  rows), which the mirror's byte bound reads one repository's deltas through (`MirrorUsage`; the measurement is in Q-REPO-159 of
+  [repositories-and-proxy.md](../spec/repositories-and-proxy.md#q-repo-159--the-byte-bound-reads-the-folded-counter-and-the-unfolded-deltas-in-one-statement-and-a-bound-holds-until-a-pass-completes)).
+  It costs each logical delta row about 2 µs; the fold's delete leaves its entries to vacuum.
 - Readers that must be exact add the unfolded deltas to the folded rows in one statement (`pgEnv.exact` in
   [usagefold_test.go](../../test/integration/blob/usagefold_test.go) is the pattern); quota admission and the storage summary read
   the folded rows and lag by one interval plus one iteration. `storage_usage_recount()` of R-STOR-047 (migration 00046) is run by the

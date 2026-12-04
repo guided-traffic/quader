@@ -7756,9 +7756,33 @@ R-REPO-052 needs the repository's logical bytes before each artifact, with every
 
 **Choice:** (b). An artifact without an announced size is fetched and counted afterwards; an announced size that would cross the bound is left and ends the pass.
 
-**Rationale:** the bound must hold exactly, and only one snapshot over both places a stored artifact can be in gives that. R-STOR-003 keeps the unfolded deltas out of upload admission, where the cost would grow with every upload; a pass reads them once per artifact it fetches, and the fold keeps them to about one fold interval of the cluster's writes. The development agent would revisit it if that read shows in a pass's time, with an index on the deltas' repository.
+**Rationale:** the bound must hold exactly, and only one snapshot over both places a stored artifact can be in gives that. R-STOR-003 keeps the unfolded deltas out of upload admission, where the cost would grow with every upload; a pass reads them once per artifact it fetches, and the fold keeps them to about one fold interval of the cluster's writes.
 
-**Applied in the spec:** R-REPO-052. Code: `bounds.go`, the query `MirrorUsage`. Tests: `TestR_REPO_052_TheByteBoundStopsThePassAndHoldsUntilItIsRaised`, `TestR_REPO_052_TheBoundCountsWhatThePassStoredOnce`, `TestR_REPO_052_TheByteBoundEndsThePassOnceAndHoldsUntilItIsRaised`, `TestR_REPO_052_TheBoundCountsEveryStoredArtifactOnceWhileTheFoldRuns`.
+**Measured on 2026-12-05** (the measurement the rationale owed; run once on PostgreSQL 18.6 in a scratch container, defaults: 128 MB
+`shared_buffers`, two parallel workers per gather, 20 cores). The table as the triggers fill it: 10,000 repositories (the size of
+[storage.md](storage.md) Q-STOR-507), every fifth row physical (`repo_id` NULL), the mirrored repository 1 % of the rows. The read runs
+before every item the pass selects, a present one included, at up to `concurrency` (default 4, at most 64) per pass. Steady state is one
+fold interval (5 s) of the cluster's writes: 15,000 rows at 3,000 delta rows a second; a backlog is the writes of minutes in which no
+fold took rows (every worker drained or its fold failing). Times are the median of 21 reads, serial; `EXPLAIN ANALYZE` of the
+parallel plan in parentheses where it differed.
+
+| Rows (heap) | Without an index | With an index on `repo_id` |
+|---|---|---|
+| 15,000 (1.2 MB) | Seq Scan, 152 pages: 0.49 ms | Bitmap Index Scan: 0.04 ms |
+| 150,000 (12 MB) | Seq Scan, 1,516 pages: 4.8 ms | 0.55 ms |
+| 1,500,000 (118 MB) | Parallel Seq Scan, 15,152 pages: 54 ms (31 ms) | 10.6 ms with the repository's 15,000 rows spread over every page; 0.04 ms with 150 of them |
+| 6,000,000 (473 MB) | Parallel Seq Scan, 60,607 pages: 245 ms (103 ms) | 154 ms with 60,000 rows on every page, from disk |
+
+The write side: one single-row insert, as a trigger appends, took 3.9 to 4.0 µs without the index and 5.5 to 5.9 µs with it; one fold
+iteration of 10,000 rows took 13 to 14 ms either way (the delete leaves the index entries to vacuum). A pass that finds 100,000 artifacts
+present on a table of 150,000 rows spent 480 s of database time on the read without the index, and every pass of the cluster reads
+the whole table while it grows. **The read takes the index since migration 00203**: `storage_usage_deltas_repo` on `repo_id`, partial
+to the logical rows, so the blob triggers' physical rows, which only the storage summary reads and sums whole, pay no entry. It costs
+each logical delta row about 2 µs on the upload's transaction; the read no longer grows with the cluster's writes but with the
+repository's own. `TestR_REPO_052_TheByteBoundReadsTheRepositorysDeltasByIndex` keeps the plan, for the arguments of a pass and as
+the generic plan of the prepared statement.
+
+**Applied in the spec:** R-REPO-052. Code: `bounds.go`, the query `MirrorUsage`, migration `00203_storage_usage_deltas_repo`. Tests: `TestR_REPO_052_TheByteBoundReadsTheRepositorysDeltasByIndex`, `TestR_REPO_052_TheByteBoundStopsThePassAndHoldsUntilItIsRaised`, `TestR_REPO_052_TheBoundCountsWhatThePassStoredOnce`, `TestR_REPO_052_TheByteBoundEndsThePassOnceAndHoldsUntilItIsRaised`, `TestR_REPO_052_TheBoundCountsEveryStoredArtifactOnceWhileTheFoldRuns`.
 
 ### Q-REPO-160 · A rate-limit wait is at least a second, only the answer that begins it counts as a wait, and a long wait is written when it begins
 

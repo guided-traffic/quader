@@ -351,7 +351,8 @@ CREATE TABLE storage_usage_deltas (             -- append-only, folded by the wo
     physical_bytes bigint NOT NULL DEFAULT 0,
     blobs          bigint NOT NULL DEFAULT 0
 );
--- no index besides the primary key: the fold takes rows in id order, and no request reads them
+-- the fold takes rows in id order by the primary key; the one other index serves the mirror's byte bound
+CREATE INDEX storage_usage_deltas_repo ON storage_usage_deltas (repo_id) WHERE repo_id IS NOT NULL; -- 00203, CONCURRENTLY: one repository's unfolded deltas (repositories-and-proxy.md R-REPO-052, Q-REPO-159)
 ```
 
 </details>
@@ -450,7 +451,9 @@ never counts.
   (tests, the acceptance criterion below, the byte bound of a mirror, which reads once per artifact it
   fetches: [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-052) adds the unfolded deltas in the same statement as the
   folded rows, so one snapshot covers both and a concurrent fold can neither hide a delta nor
-  count it twice.
+  count it twice. The byte bound reads one repository's deltas through the partial index
+  `storage_usage_deltas_repo` (migration 00203, measured in Q-REPO-159); the readers of every
+  repository's deltas (the storage summary, the upstream list) sum the whole table.
 - **Recount.** `storage_usage_recount()` recomputes `repository_usage` and `storage_usage_totals`
   from `items` and `blobs` and empties `storage_usage_deltas`, in one transaction. It runs only
   where no writer runs: as a fix-up of a backup restore (R-STOR-047), because a backup exports

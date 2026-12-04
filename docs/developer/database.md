@@ -771,6 +771,13 @@ provider account ID; `data`) and `user_ci_account_token` (the sealed access per 
 to `principal`, the connection, `ui_session` and the account. The trigger `ui_session_end_ci_access` deletes a session's access when its
 `ended_at` is set. Queries in [ci_accounts.sql](../../internal/meta/postgres/queries/ci_accounts.sql). Expand phase only.
 
+**00203_storage_usage_deltas_repo** ([repositories-and-proxy.md](../spec/repositories-and-proxy.md) R-REPO-052, Q-REPO-159): one statement
+without a transaction, `storage_usage_deltas_repo` on `storage_usage_deltas (repo_id) WHERE repo_id IS NOT NULL`, built `CONCURRENTLY`.
+The mirror's byte bound (`MirrorUsage` in [mirror.sql](../../internal/meta/postgres/queries/mirror.sql)) reads one repository's unfolded
+deltas before every artifact; without it that read scanned the whole table (0.5 ms at 15,000 rows, 54 ms at 1.5 million, measured in
+Q-REPO-159). The comment of 00003, "no index besides the primary key", predates that reader. Plan kept by
+[usage_deltas_plan_test.go](../../test/integration/postgres/usage_deltas_plan_test.go). Expand phase only.
+
 ## The database's repository of the image scanning (00089)
 
 [00089_vuln_image_db_drop](../../internal/meta/postgres/migrations/00089_vuln_image_db_drop.sql) removes the private slot of the image
