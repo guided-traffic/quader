@@ -540,7 +540,11 @@ export function layoutFindings(): LayoutFinding[] {
       'identifier',
       'td[translate="no"]:not(.wrap), th[scope="row"][translate="no"]:not(.wrap-name)',
     ],
-    ['number', 'td.num, th.num'],
+    // A number and its unit stay on one line; the label of a column of figures is no number. A header that may wrap (`th.wrap-label`:
+    // every sortable header, H-2173, and one declared `wrap`, Q-UI-1666) is measured by broken-word for a word broken inside itself,
+    // as `header` leaves it; a right-aligned one ("From the cache" over the usage's figures) was a number in two lines here. A header
+    // that may not wrap stays `header`'s.
+    ['number', 'td.num, th.num:not(.wrap-label)'],
     ['format', '.format-name, .class-name, .type-cell, td.level, td.level-cell'],
   ];
   for (const [kind, selector] of oneLine) {

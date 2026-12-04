@@ -1149,6 +1149,29 @@ test.describe("the shared patterns with the app's stylesheet (R-UI-176)", () => 
     expect(only(centred, 'row-offset').length, describe(centred)).toBeGreaterThan(0);
   });
 
+  // A column of figures with a sortable header, as the usage's lists build it (H-2173): "From the cache" wraps over its figures at the
+  // table's least width. Its label is no number; the figure under it is, and stays on one line.
+  const figuresHead = (marked: boolean, figure: string, value = '3.3 TB'): string =>
+    `<div class="quader-data-table"><div class="table-frame"><div class="table-scroll"><table class="data" style="inline-size:0"><thead><tr>
+       <th scope="col"><span class="th-inner"><span>Caller</span></span></th>
+       <th scope="col" class="num${marked ? ' wrap-label' : ''}" aria-sort="none"${marked ? '' : ' style="white-space:normal"'}><span class="th-inner"><button type="button" class="th-sort"><span class="th-text">From the <span class="th-last">cache<span class="material-icons th-arrow" aria-hidden="true">unfold_more</span></span></span></button></span></th>
+     </tr></thead><tbody><tr><th scope="row">release</th><td class="num"${figure}>${value}</td></tr></tbody></table></div></div></div>`;
+  test('R-UI-171 a right-aligned sortable header wraps over its figures and passes; the same header unmarked and a figure in two lines are found', async ({
+    page,
+  }) => {
+    const found = await check(page, figuresHead(true, ''), '', true);
+    expect(found, describe(found)).toEqual([]);
+    const lines = await page.evaluate(() => Math.round(document.querySelector('thead th.num .th-sort')!.getBoundingClientRect().height / 16));
+    expect(lines).toBe(2);
+    const unmarked = await check(page, figuresHead(false, ''), '', true);
+    // A header that may not wrap is still found, once, as a header (a finding names an element once).
+    expect(only(unmarked, 'broken').map((f) => f.detail), describe(unmarked)).toEqual(
+      expect.arrayContaining([expect.stringMatching(/^a header in \d lines/)]),
+    );
+    const figure = await check(page, figuresHead(true, ' style="white-space:normal"', '1,967,211 requests'), '', true);
+    expect(only(figure, 'broken').map((f) => f.detail), describe(figure)).toEqual([expect.stringContaining('a number in 2 lines')]);
+  });
+
   test("R-UI-174 a stacked row's facts with the app's stylesheet: names on one line, the meter on its name's line", async ({
     page,
   }) => {
