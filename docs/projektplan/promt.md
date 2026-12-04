@@ -1640,6 +1640,14 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   English and German ("1 filter active", "1 Replikat", "1 von 3 Dateien passt"), R-UI-045 says so, and the web lint refuses a new text
   with a count before a plural noun and no choice for one. Decided by me: a count and its noun never break across lines (seen at 390 px
   on main, "auf 1 / Replikat") — built as #107c and shown as its own preview.
+- **Finding, 2026-12-04: run 47293692746 (head 6c063bb48) red in all five UI layout parts and in `e2e (bastion)`, released all the
+  same.** (1) The render check `facts-lines` that #116 brought finds stacked fact lists without one value column on more screens than
+  #116 fixed: an OCI version's Details and facts (every user kind), a file's details, the system files; and the docs shot `search-open`
+  is stale again (the project counts hide Members from a caller who may not list them). The screen-shot builder gives those panels
+  `.fact-groups` and takes every shot again. Cause of the miss: the landing gate runs the layout checks on fixtures, not every screen.
+  (2) `TestBastion_R_BAS_049_EdgeLimit`: the ingress refused nothing of 20,000 requests in 12 s. #102b's Bastion limits
+  (`ee2a14b7c`) kept the e2e volume Bastion at 256 in flight but raised requests per second 1,000 → 2,500 there too, above the flood's
+  about 1,650 a second; the Bastion leg did not run on that push. A builder takes it next.
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
