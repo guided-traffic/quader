@@ -67401,7 +67401,7 @@
     </unit>
     <unit id="list-head.chips">
       <notes>
-        <note category="location">src/app/shared/ui/list-head.ts:130</note>
+        <note category="location">src/app/shared/ui/list-head.ts:133</note>
       </notes>
       <segment>
         <source>Filters that are set</source>
@@ -67410,7 +67410,7 @@
     </unit>
     <unit id="list-head.remove">
       <notes>
-        <note category="location">src/app/shared/ui/list-head.ts:187</note>
+        <note category="location">src/app/shared/ui/list-head.ts:190</note>
       </notes>
       <segment>
         <source>Remove the filter <ph id="0" equiv="filter" disp="c.label"/>: <ph id="1" equiv="value" disp="c.value"/></source>
@@ -67419,7 +67419,7 @@
     </unit>
     <unit id="list-head.more">
       <notes>
-        <note category="location">src/app/shared/ui/list-head.ts:191</note>
+        <note category="location">src/app/shared/ui/list-head.ts:194</note>
       </notes>
       <segment>
         <source>+<ph id="0" equiv="count" disp="this.hidden()"/> more</source>
@@ -67428,7 +67428,7 @@
     </unit>
     <unit id="list-head.more-label">
       <notes>
-        <note category="location">src/app/shared/ui/list-head.ts:195</note>
+        <note category="location">src/app/shared/ui/list-head.ts:198</note>
       </notes>
       <segment>
         <source>Show all <ph id="0" equiv="count" disp="this.chips().length"/> filters</source>

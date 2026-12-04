@@ -199,6 +199,10 @@ describe('Filter drawer and the head of a list', () => {
     expect(host.removed).toEqual(['class']);
     // Everything fits in a test's DOM, which measures nothing: no "+N more".
     expect(root.querySelector('.chip-more-item')?.classList.contains('chip-hidden')).toBe(true);
+    // The "+N more" button is named by its words (WCAG 2.5.3, axe's label-content-name-mismatch), what it does its description.
+    const more = root.querySelector<HTMLButtonElement>('button.chip-more')!;
+    expect(more.getAttribute('aria-label')).toBeNull();
+    expect(document.getElementById(more.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Show all 2 filters');
     expect(await seriousViolations(root)).toEqual([]);
   });
 

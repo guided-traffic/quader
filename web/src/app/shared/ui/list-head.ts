@@ -14,6 +14,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { FilterToggle } from './filter-panel';
+import { Tooltip } from './tooltip';
 
 /** One filter that is set, as the list's head shows it: a chip with the filter's name, its value and a way to remove it. */
 export interface ListChip {
@@ -42,7 +43,7 @@ export const SEARCH_DEBOUNCE_MS = 250;
  */
 @Component({
   selector: 'quader-list-head',
-  imports: [FilterToggle],
+  imports: [FilterToggle, Tooltip],
   template: `
     <div class="list-head">
       @if (searchLabel(); as label) {
@@ -86,11 +87,13 @@ export const SEARCH_DEBOUNCE_MS = 250;
                 </li>
               }
               <li class="chip-item chip-more-item" [class.chip-hidden]="hidden() === 0" [attr.aria-hidden]="hidden() === 0 ? 'true' : null">
+                <!-- Named by its words ("+2 more"; WCAG 2.5.3, the visible label is the name), what it does its tooltip and description:
+                     named "Show all 3 filters" beside the words "+2 more", axe found the button in the audit log with an event open. -->
                 <button
                   type="button"
                   class="btn btn-tertiary chip-more"
                   aria-haspopup="dialog"
-                  [attr.aria-label]="moreLabel()"
+                  [quaderTooltip]="moreLabel()"
                   [attr.tabindex]="hidden() === 0 ? -1 : null"
                   (click)="filtersOpen.set(true)"
                 >
