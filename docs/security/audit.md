@@ -3,7 +3,10 @@
 Status: implemented in M1: the writer, the append-only grants, the partition and retention maintenance, the revocation journal
 row and (phase 7) its shipper, the store-side query and the three management operations that expose it (`GET /api/v1/audit/events`, `/{id}` and
 `/export`), each behind the capability `audit:read`; since 2026-11-26 the two reads of the audit log's screen, `GET /api/v1/audit/rows` and
-`GET /api/v1/audit/rows/{id}/events` (R-OPS-055, R-OPS-056), behind the same capability.
+`GET /api/v1/audit/rows/{id}/events` (R-OPS-055, R-OPS-056), behind the same capability; since 2026-12-04 the strip's counts,
+`GET /api/v1/audit/timeline` (R-UI-037), behind it too, and the screen under Security audit (`/security/audit`) as under the admin area.
+The search's token suggestions (`GET /api/v1/search/suggestions?kind=token`) need `tokens:read`: a reader of the log without it searches
+a token by its ID.
 
 This page says who can write audit events, who can change or delete them, where else a copy lives, and what the journal row of
 the revocation journal contains. The mechanism is described for contributors in [developer/audit.md](../developer/audit.md);

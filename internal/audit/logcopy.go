@@ -19,7 +19,7 @@ func (w *Writer) logCopy(r row) {
 		slog.Group("actor", anys("type", r.ActorType, "id", r.ActorID, "name", r.ActorName,
 			"token_id", r.TokenID, "auth_method", r.AuthMethod)...),
 		slog.Group("source", anys("ip", r.SourceIP, "user_agent", r.UserAgent)...),
-		slog.Group("resource", anys("type", r.ResourceType, "id", r.ResourceID)...),
+		slog.Group("resource", anys("type", r.ResourceType, "id", r.ResourceID, "name", r.ResourceName)...),
 	}
 	attrs = append(attrs, attrs2("trace_id", r.TraceID, "endpoint", r.Endpoint, "repository", r.Repository,
 		"path", r.Path, "reason", r.Reason)...)

@@ -102,3 +102,45 @@ func (m *Manager) SuggestServiceAccounts(ctx context.Context, text string, terms
 	}
 	return out[:min(limit, len(out))], len(out) > limit, nil
 }
+
+// TokenSuggestion is a token as the audit log's search names it (R-UI-037): what identifies it to a reader, never its value.
+type TokenSuggestion struct {
+	ID, Type, Description, Hint string
+	// OwnerKind and OwnerName are the owner's principal: a user's username or a service account's stored name.
+	OwnerKind, OwnerName string
+	// TechnicalToken is the name of the technical token a service-account token is a secret of, empty for a personal token.
+	TechnicalToken string
+	// State is active, expired or revoked.
+	State string
+}
+
+// SuggestTokens returns at most limit personal and service-account tokens of which every term is part of the description, the hint,
+// the owner's name or the technical token's name, or whose hint begins value, active ones first, and whether another one matches.
+// value is the text as typed (a token's value has capitals), terms the parts between white space of the folded text (textfold.Fold).
+// The caller holds tokens:read, which the API checks.
+func (m *Manager) SuggestTokens(ctx context.Context, value string, terms []string, limit int) ([]TokenSuggestion, bool, error) {
+	var out []TokenSuggestion
+	patterns := make([]string, len(terms))
+	for i, t := range terms {
+		patterns[i] = textfold.Pattern(t)
+	}
+	maxRows := int32(min(limit, 100) + 1) //nolint:gosec // at most 101
+	err := m.db.Read(ctx, func(db q.DBTX) error {
+		rows, err := q.New(db).SearchTokens(ctx, q.SearchTokensParams{Value: value, Terms: terms, Patterns: patterns, MaxRows: maxRows})
+		if err != nil {
+			return err
+		}
+		out = make([]TokenSuggestion, 0, len(rows))
+		for _, r := range rows {
+			out = append(out, TokenSuggestion{
+				ID: r.ID, Type: r.Type, Description: r.Description, Hint: r.Hint, OwnerKind: r.OwnerKind, OwnerName: r.OwnerName,
+				TechnicalToken: r.TechnicalToken, State: r.State,
+			})
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, false, DBErr("principal.SuggestTokens", err)
+	}
+	return out[:min(limit, len(out))], len(out) > limit, nil
+}

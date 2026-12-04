@@ -129,6 +129,26 @@ func TestR_API_061_ASuggestionNamesOnlyWhatTheCallerMayRead(t *testing.T) {
 			t.Fatalf("service accounts without identities:read: %d %s / %d %s", a.Status, a.Body, b.Status, b.Body)
 		}
 	})
+	t.Run("R-UI-037 tokens: the administrator finds a person's tokens by the owner and one token by its value, Frank 403 for every text", func(t *testing.T) {
+		got := f.suggest(f.tokAda, "frank", "&kind=token")
+		if got.Tokens == nil || len(got.Tokens.Items) != 2 {
+			t.Fatalf("frank's two tokens: %+v", got.Tokens)
+		}
+		for _, tk := range got.Tokens.Items {
+			if tk.Owner.Name != "frank" || tk.Owner.Kind != "user" || tk.Type != "pat" || tk.State != "active" || tk.Hint == "" {
+				t.Fatalf("a token of frank: %+v", tk)
+			}
+		}
+		// A token pasted whole finds its token by the hint the value begins with, and no other.
+		one := f.suggest(f.tokAda, f.tokCarol, "&kind=token")
+		if len(one.Tokens.Items) != 1 || one.Tokens.Items[0].Owner.Name != "carol" {
+			t.Fatalf("carol's token by its value: %+v", one.Tokens)
+		}
+		a, b := f.get(f.tokFrank, "q=fr&kind=token"), f.get(f.tokFrank, "q=zz&kind=token")
+		if a.Status != 403 || b.Status != 403 || a.Problem(t) != b.Problem(t) {
+			t.Fatalf("tokens without tokens:read: %d %s / %d %s", a.Status, a.Body, b.Status, b.Body)
+		}
+	})
 }
 
 // TestR_API_062_SuggestionsAreRankedByTheirNames: the ranks of R-API-062 with the server's statements: the repositories of an

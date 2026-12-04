@@ -754,6 +754,12 @@ appends every package once. `PackageGradeDue`, `DeletePackageGradeDue`, `SetPack
 `MarkPackageGradesDue` and `PackageGradeDueLeft` in [package_grades.sql](../../internal/meta/postgres/queries/package_grades.sql). Export
 class `transient` ([tables_vuln.go](../../internal/meta/postgres/tables_vuln.go)). Expand phase only.
 
+**00197_audit_search** ([operations-and-observability.md](../spec/operations-and-observability.md) R-OPS-017, [api-and-ui.md](../spec/api-and-ui.md)
+R-UI-037): the indexes of the audit log's search, `audit_event_token_idx (token_id, occurred_at DESC)` and `audit_event_address_idx
+(source_ip, occurred_at DESC)`, each partial to the events that have the column, and the column `resource_name` (the resource's name
+beside its identifier). Built on the partitioned table, so every partition has them and `audit_attach_partition()` builds them on a new
+one; the column changes the catalog only. Measured in [audit.md](audit.md#the-search-and-the-strip).
+
 **00195_bastion_anonymous_burst** ([bastion.md](../spec/bastion.md) R-BAS-092): the default of `bastion.limits_flood` holds the Internet
 preset's anonymous burst and misses a minute of 2,500, and a registration whose anonymous figures are the former preset's (1,000 and
 1,000) gets them; changed figures stay, as in 00143 (Q-LIM-297). Expand phase only.

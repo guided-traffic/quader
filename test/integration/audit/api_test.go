@@ -32,8 +32,9 @@ import (
 // not part of this stack; their event types are covered by their own areas' tests.
 
 const (
-	events   = "/api/v1/audit/events"
-	rowsPath = "/api/v1/audit/rows"
+	events       = "/api/v1/audit/events"
+	rowsPath     = "/api/v1/audit/rows"
+	timelinePath = "/api/v1/audit/timeline"
 )
 
 type apiFx struct {
@@ -208,14 +209,15 @@ func TestR_OPS_017_PermissionAndFilters(t *testing.T) {
 
 	t.Run("R-OPS-017 H-123 a caller without audit:read is refused on every audit operation", func(t *testing.T) {
 		// The rows of the screen and a download's events are read under the same permission as the events (R-OPS-055).
-		for _, p := range []string{events, events + "/" + id, events + "/export?from=" + from + "&to=" + to, rowsPath, rowsPath + "/" + id + "/events"} {
+		for _, p := range []string{events, events + "/" + id, events + "/export?from=" + from + "&to=" + to, rowsPath, rowsPath + "/" + id + "/events", timelinePath} {
 			want(t, f.cl.Do(f.bob.Name, "GET", p, nil), 403, "forbidden")
 			want(t, f.cl.Do("", "GET", p, nil), 401, "")
 		}
-		// The auditor and the administrator hold it.
+		// The auditor and the administrator hold it: the log of the admin area and of Security audit is one screen (R-UI-037).
 		for _, who := range []string{f.auditor.Name, f.admin.Name} {
 			want(t, f.cl.Do(who, "GET", events, nil), 200, "")
 			want(t, f.cl.Do(who, "GET", rowsPath, nil), 200, "")
+			want(t, f.cl.Do(who, "GET", timelinePath, nil), 200, "")
 		}
 	})
 	t.Run("R-OPS-055 an event that begins no download is a row of its own and no download", func(t *testing.T) {
@@ -237,6 +239,22 @@ func TestR_OPS_017_PermissionAndFilters(t *testing.T) {
 			want(t, f.cl.Do(f.auditor.Name, "GET", events+"?"+q, nil), 400, "")
 		}
 		want(t, f.cl.Do(f.auditor.Name, "GET", events+"?from="+to+"&to="+from, nil), 400, "invalid_audit_range")
+		// A malformed network or token is a 400 that names its parameter, on the list, the rows, the strip and the export.
+		for _, p := range []string{events, rowsPath, timelinePath, events + "/export"} {
+			for q, pointer := range map[string]string{"address=10.40.0.0/33": "address", "address=2001:db8::/129": "address", "token=abc": "token"} {
+				sep := "?"
+				if strings.Contains(p, "export") {
+					q += "&from=" + from + "&to=" + to
+				}
+				r := f.cl.Do(f.auditor.Name, "GET", p+sep+q, nil)
+				want(t, r, 400, "")
+				if !strings.Contains(string(r.Body), `"pointer":"`+pointer+`"`) {
+					t.Fatalf("%s%s%s: %s", p, sep, q, r.Body)
+				}
+			}
+		}
+		want(t, f.cl.Do(f.auditor.Name, "GET", timelinePath+"?from="+time.Now().Add(-401*24*time.Hour).UTC().Format(time.RFC3339), nil), 400, "invalid_audit_range")
+		want(t, f.cl.Do(f.auditor.Name, "GET", timelinePath+"?limit=5", nil), 400, "")
 		want(t, f.cl.Do(f.auditor.Name, "GET", events+"?cursor=bm90LWEtY3Vyc29y", nil), 400, "invalid_cursor")
 		want(t, f.cl.Do(f.auditor.Name, "GET", events+"/not-an-id", nil), 404, "not_found")
 		want(t, f.cl.Do(f.auditor.Name, "GET", events+"/01933b1e-7c2a-7f4e-9d1b-6a2f0c9e8b11", nil), 404, "not_found")

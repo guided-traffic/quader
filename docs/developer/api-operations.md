@@ -63,6 +63,7 @@ operation in this one table.
 | `GET /api/v1/audit/events/{id}` | `getAuditEvent` | `audit:read` |
 | `GET /api/v1/audit/rows` | `listAuditRows` | `audit:read`; read the audit log's rows |
 | `GET /api/v1/audit/rows/{id}/events` | `listAuditRowEvents` | `audit:read`; list the events of one row |
+| `GET /api/v1/audit/timeline` | `getAuditTimeline` | `audit:read` |
 
 **jobs**
 

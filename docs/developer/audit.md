@@ -158,11 +158,12 @@ no check of its own ([H-123](../security/audit.md) is closed by that, and by `Te
 
 | operationId | Method and path | Permission | Notes |
 |---|---|---|---|
-| `listAuditEvents` | `GET /api/v1/audit/events` | `audit:read` | newest first; filters `from`, `to`, `action` (exact or `prefix.*`), `category`, `outcome`, `actor`, `repository`, `resourceType`, `resourceId`, `traceId`; `limit` 1 to 1,000, default 100; cursor over `(occurredAt, id)` with the fingerprint of the filters |
+| `listAuditEvents` | `GET /api/v1/audit/events` | `audit:read` | newest first; filters `from`, `to`, `action` (exact or `prefix.*`), `category`, `outcome`, `actor`, `token`, `address`, `repository`, `resourceType`, `resourceId`, `traceId`; `limit` 1 to 1,000, default 100; cursor over `(occurredAt, id)` with the fingerprint of the filters |
 | `getAuditEvent` | `GET /api/v1/audit/events/{id}` | `audit:read` | `404` for an unknown ID and for a string that is not an event ID |
 | `exportAuditEvents` | `GET /api/v1/audit/events/export` | `audit:read` | `from` and `to` required (`400 invalid_audit_range`), at most 400 days; `format=jsonl` (default) or `csv`; oldest first |
 | `listAuditRows` | `GET /api/v1/audit/rows` | `audit:read` | the filters, limit and cursor of `listAuditEvents`; a page of rows, each `{event, group}` ([below](#the-rows-of-the-screen)) |
 | `listAuditRowEvents` | `GET /api/v1/audit/rows/{id}/events` | `audit:read` | the events of the row whose first event is `id`, oldest first, without a filter; the cursor carries the ID and is refused for another row; `404` for an ID that begins no row of several events |
+| `getAuditTimeline` | `GET /api/v1/audit/timeline` | `audit:read` | the filters and range of `listAuditEvents` (at most 400 days), no page; the events per cell ([below](#the-search-and-the-strip)) |
 
 How the pieces fit:
 
@@ -268,6 +269,44 @@ are a function of the stored events, so the same events form the same rows on ev
 
 The screen ([audit-log.ts](../../web/src/app/features/audit/audit-log.ts)) keeps the opened rows by their first event's ID, so they stay
 open while `live()` reads the rows shown again; `?group=<id>` lists one row's events through the same table.
+
+## The search and the strip
+
+The audit log's search and strip (R-UI-037, R-OPS-017), from the screen to the statement:
+
+| Piece | Where | What |
+|---|---|---|
+| The filters `token` and `address` | `tokenAndAddress`, `ParseAddress`, `CheckSearch` in [timeline.go](../../internal/audit/timeline.go) | a token is a UUID; an address is an address (a network of its full length) or a network whose host bits are cleared, an IPv4 written as IPv6 is IPv4, a zone is refused; each malformed one a 400 naming its parameter, checked in `auditFilter` before any read, so an export refuses it before its first byte |
+| The statements | `ListAuditEventsNewest`, `ListAuditEventsOldest`, `ListAuditRowsNewest`, `CountAuditEvents` in [audit.sql](../../internal/meta/postgres/queries/audit.sql) | `token_id = $token`, `source_ip <<= $address::inet`; the predecessor of a row needs neither: the token and the address are parts of `audit_row_key` |
+| The strip | `Store.Timeline` in [timeline.go](../../internal/audit/timeline.go), `GetAuditTimeline` in [audit_rows_api.go](../../internal/api/v1/audit_rows_api.go) | the cell is the shortest of `timelineCells` that cuts the range into at most 52; `date_bin` with `to` as its origin, so the cells end at `to`; the empty cells are filled in Go |
+| The tokens' suggestions | `SearchTokens` in [search.sql](../../internal/meta/postgres/queries/search.sql), `SuggestTokens` in [suggest.go](../../internal/auth/principal/suggest.go), the kind `token` of [search_api.go](../../internal/api/v1/search_api.go) | personal and service-account tokens by description, hint, owner or technical token, or by a value whose hint it begins; `tokens:read` |
+| The indexes | [00197_audit_search.sql](../../internal/meta/postgres/migrations/00197_audit_search.sql) | `audit_event_token_idx (token_id, occurred_at DESC)`, `audit_event_address_idx (source_ip, occurred_at DESC)`, and the column `resource_name` |
+
+**Measured once** (2026-12-04, a throwaway PostgreSQL 18.6 in Docker on the development machine, 1 GB shared buffers, 64 MB work_mem,
+6.07 million events over 90 days: 4.2 million downloads of 200 CI actors with their tokens from 2,000 addresses of 10.40.0.0/21, 1.8
+million other events of 2,000 users with 4,000 tokens from 3,000 addresses of 10.0.0.0/8, 60,000 sign-ins from 2001:db8::/32, a user of
+20 events a day and a user of 5,000 events in one hour; `EXPLAIN ANALYZE` of the generated statements with custom plans, warm, the
+second of two runs):
+
+| Question | Strip 24 h | Strip 30 d | Strip 90 d | List 30 d | Rows 30 d |
+|---|---|---|---|---|---|
+| none | 58 ms | 1.73 s | 6.1 s | 0.6 ms | 10 ms |
+| a user (by name), steady | 0.06 ms | 0.5 ms | 1.5 ms | 0.2 ms | 0.4 ms |
+| a user (by name), the burst | 0.03 ms | 3.2 ms | 3.3 ms | 0.3 ms | 0.4 ms |
+| the steady user's token | 0.1 ms | 0.4 ms | 1.6 ms | 0.2 ms | 0.3 ms |
+| an address (192.168.7.21) | 0.07 ms | 1.8 ms | 1.3 ms | 1.1 ms | 1.4 ms |
+| a /24 (the burst's) | 0.04 ms | 10 ms | 4.1 ms | 5.8 ms | 5.9 ms |
+| a /24 of the CI (a 32nd of their events) | 7 ms | 140 ms | 480 ms | 2.1 ms | 2.6 ms |
+| 10.0.0.0/8 (nearly every event) | 64 ms | 1.88 s | 5.4 s | 0.3 ms | 1.2 ms |
+| 2001:db8::/32 (60,000 events) | 0.7 ms | 16 ms | 44 ms | 15 ms | 83 ms |
+
+Each filter's read is an index range of its own (`Index Cond: source_ip >= '192.168.9.0/24' AND source_ip <= '192.168.9.255'` for the
+network). The strip without a filter, or with one that holds nearly every event, reads every event of the range, about 1 µs each, and
+sorts them by cell (the planner cannot know that 52 cells are few, so it groups by sorting); over 30 days of this volume it passes a
+second, over 90 days the request's 5 s bound, and the screen then says to search or to shorten the range. A form that joins a series
+of the cells to the events (no sort) took 3.8 s for 90 days without a filter but 13.6 s for the /8 and 20 ms for a user, so the
+statement stays one pass. The indexes at 6.07 million events: `audit_event_token_idx` 238 MB, `audit_event_address_idx` 184 MB, beside
+the primary key's 303 MB. The measurement is not a test.
 
 ## Partitions and retention
 

@@ -106,3 +106,28 @@ SELECT p.name, s.description, coalesce(pr.key, '')::text AS project_key
                ELSE 3 END,
           p.name COLLATE "C"
  LIMIT sqlc.arg(max_rows)::int;
+
+-- name: SearchTokens :many
+-- The tokens of the audit log's search (api-and-ui.md R-UI-037, R-API-060): personal and service-account tokens (pat, sat) of which every
+-- term is part of the description, of the hint, of the owner's name or of the technical token's name (the description and the hint are
+-- matched by the patterns of textfold, as a display name is, the names, which hold no capital letter, by the folded terms), or whose hint
+-- begins the text as typed (value, not folded: a token's value has capitals), so that a token pasted whole finds its token. A CI token (cit) is left out: a job's token lives minutes, and its events are found by the CI identity,
+-- the actor. Active tokens first, then the newest; revoked and expired ones are found too, their events stay in the log. At most
+-- max_rows. The statement reads the table of tokens through no index of the text: its cost grows with the tokens of pat and sat kept.
+SELECT t.id::text AS id, t.type, t.description, t.hint, p.kind AS owner_kind, p.name AS owner_name,
+       coalesce(tt.name, '')::text AS technical_token,
+       CASE WHEN t.revoked_at IS NOT NULL THEN 'revoked'
+            WHEN t.expires_at IS NOT NULL AND t.expires_at <= now() THEN 'expired'
+            ELSE 'active' END::text AS state
+  FROM api_token t
+  JOIN principal p ON p.id = t.principal_id
+  LEFT JOIN technical_token tt ON tt.id = t.technical_token_id
+ WHERE t.type IN ('pat', 'sat')
+   AND (starts_with(sqlc.arg(value)::text, t.hint)
+        OR NOT EXISTS (SELECT 1 FROM generate_series(1, cardinality(sqlc.arg(terms)::text[])) AS i
+                        WHERE t.hint !~ (sqlc.arg(patterns)::text[])[i]
+                          AND strpos(p.name, (sqlc.arg(terms)::text[])[i]) = 0
+                          AND strpos(coalesce(tt.name, ''), (sqlc.arg(terms)::text[])[i]) = 0
+                          AND t.description !~ (sqlc.arg(patterns)::text[])[i]))
+ ORDER BY (t.revoked_at IS NULL AND (t.expires_at IS NULL OR t.expires_at > now())) DESC, t.created_at DESC, t.id
+ LIMIT sqlc.arg(max_rows)::int;

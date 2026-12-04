@@ -153,6 +153,18 @@ type suggestions struct {
 		} `json:"items"`
 		More bool `json:"more"`
 	} `json:"serviceAccounts"`
+	Tokens *struct {
+		Items []struct {
+			ID    string `json:"id"`
+			Type  string `json:"type"`
+			Hint  string `json:"hint"`
+			State string `json:"state"`
+			Owner struct {
+				Kind, Name string
+			} `json:"owner"`
+		} `json:"items"`
+		More bool `json:"more"`
+	} `json:"tokens"`
 }
 
 // repos names the suggested repositories <project>/<key>.

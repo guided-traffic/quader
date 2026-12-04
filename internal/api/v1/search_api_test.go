@@ -101,6 +101,7 @@ func TestR_API_060_TheAnswerHoldsAMemberPerKindAsked(t *testing.T) {
 		{"kind=package&kind=project", kinds("package", "project"), []string{"packages", "projects"}},
 		{"kind=user,group,repository", kinds("user,group,repository"), []string{"groups", "repositories", "users"}},
 		{"R-API-078 kind=user,group,service_account", kinds("user,group,service_account"), []string{"groups", "serviceAccounts", "users"}},
+		{"R-UI-037 kind=user,service_account,token", kinds("user,service_account,token"), []string{"serviceAccounts", "tokens", "users"}},
 	}
 	for _, c := range cases {
 		t.Run("R-API-060 "+c.name, func(t *testing.T) {
@@ -160,6 +161,17 @@ func TestR_API_061_TheAdminKindsAreRefusedBeforeAnyLookup(t *testing.T) {
 			}
 		})
 	}
+	t.Run("R-UI-037 kind=token without tokens:read answers 403, the same for two texts", func(t *testing.T) {
+		s := newSetup(t, func(o *Options) { o.Access = denyCapability(authz.TokensRead) }, authed)
+		a := s.get("/api/v1/search/suggestions?q=fr&kind=token")
+		b := s.get("/api/v1/search/suggestions?q=zz&kind=user,token")
+		if a.Code != http.StatusForbidden || b.Code != http.StatusForbidden {
+			t.Fatalf("%d %d", a.Code, b.Code)
+		}
+		if pa, pb := readSuggestProblem(t, a), readSuggestProblem(t, b); pa.Detail != pb.Detail || pa.Code != pb.Code {
+			t.Fatalf("%+v %+v", pa, pb)
+		}
+	})
 	t.Run("R-API-061 the main kinds need no capability", func(t *testing.T) {
 		if w := s.get("/api/v1/search/suggestions?q=fr"); w.Code == http.StatusForbidden {
 			t.Fatalf("%d %s", w.Code, w.Body.String())

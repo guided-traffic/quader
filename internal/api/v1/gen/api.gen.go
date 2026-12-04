@@ -6793,6 +6793,45 @@ func (e TokenScopeGrantActions) Valid() bool {
 	}
 }
 
+// Defines values for TokenSuggestionState.
+const (
+	TokenSuggestionStateActive  TokenSuggestionState = "active"
+	TokenSuggestionStateExpired TokenSuggestionState = "expired"
+	TokenSuggestionStateRevoked TokenSuggestionState = "revoked"
+)
+
+// Valid indicates whether the value is a known member of the TokenSuggestionState enum.
+func (e TokenSuggestionState) Valid() bool {
+	switch e {
+	case TokenSuggestionStateActive:
+		return true
+	case TokenSuggestionStateExpired:
+		return true
+	case TokenSuggestionStateRevoked:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TokenSuggestionType.
+const (
+	TokenSuggestionTypePat TokenSuggestionType = "pat"
+	TokenSuggestionTypeSat TokenSuggestionType = "sat"
+)
+
+// Valid indicates whether the value is a known member of the TokenSuggestionType enum.
+func (e TokenSuggestionType) Valid() bool {
+	switch e {
+	case TokenSuggestionTypePat:
+		return true
+	case TokenSuggestionTypeSat:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for UpstreamAboutLinksKind.
 const (
 	UpstreamLinkDocumentation UpstreamAboutLinksKind = "documentation"
@@ -9762,6 +9801,7 @@ const (
 	GetSearchSuggestionsParamsKindProject        GetSearchSuggestionsParamsKind = "project"
 	GetSearchSuggestionsParamsKindRepository     GetSearchSuggestionsParamsKind = "repository"
 	GetSearchSuggestionsParamsKindServiceAccount GetSearchSuggestionsParamsKind = "service_account"
+	GetSearchSuggestionsParamsKindToken          GetSearchSuggestionsParamsKind = "token"
 	GetSearchSuggestionsParamsKindUser           GetSearchSuggestionsParamsKind = "user"
 )
 
@@ -9779,6 +9819,8 @@ func (e GetSearchSuggestionsParamsKind) Valid() bool {
 	case GetSearchSuggestionsParamsKindRepository:
 		return true
 	case GetSearchSuggestionsParamsKindServiceAccount:
+		return true
+	case GetSearchSuggestionsParamsKindToken:
 		return true
 	case GetSearchSuggestionsParamsKindUser:
 		return true
@@ -10728,7 +10770,11 @@ type AuditGroupItem struct {
 
 // AuditResource defines model for AuditResource.
 type AuditResource struct {
-	Id   *string `json:"id"`
+	Id *string `json:"id"`
+
+	// Name The resource's name where its producer named it beside its identifier (a user's username beside its ID, a repository's
+	// `<project>/<key>`), as it was when the event was written; `null` for none (R-UI-037 links the target by it).
+	Name *string `json:"name"`
 	Type *string `json:"type"`
 }
 
@@ -10750,6 +10796,23 @@ type AuditRowList struct {
 type AuditSource struct {
 	Ip        *string `json:"ip"`
 	UserAgent *string `json:"userAgent"`
+}
+
+// AuditTimeline The cells of a range of the audit log's strip (R-OPS-017, R-UI-037), oldest first.
+type AuditTimeline struct {
+	// CellSeconds The length of every cell.
+	CellSeconds int64 `json:"cellSeconds"`
+	Cells       []struct {
+		// Events The events of the filters in the cell, 0 for none.
+		Events int64     `json:"events"`
+		Start  time.Time `json:"start"`
+	} `json:"cells"`
+
+	// From The range's start, inclusive.
+	From time.Time `json:"from"`
+
+	// To The range's end, exclusive; the last cell ends here.
+	To time.Time `json:"to"`
 }
 
 // AuthSettings The runtime authentication settings (R-AUTH-040): the effective runtime values, the YAML ceilings they
@@ -18920,6 +18983,7 @@ type SearchSuggestions struct {
 	Projects        *ProjectSuggestions        `json:"projects,omitempty"`
 	Repositories    *RepositorySuggestions     `json:"repositories,omitempty"`
 	ServiceAccounts *ServiceAccountSuggestions `json:"serviceAccounts,omitempty"`
+	Tokens          *TokenSuggestions          `json:"tokens,omitempty"`
 	Users           *UserSuggestions           `json:"users,omitempty"`
 }
 
@@ -21292,6 +21356,39 @@ type TokenScopeGrantActions string
 type TokenScopePatterns struct {
 	Exclude *[]string `json:"exclude,omitempty"`
 	Include *[]string `json:"include,omitempty"`
+}
+
+// TokenSuggestion A personal or service-account token as the audit log's search names it (R-UI-037): never its value. A CI token is never
+// suggested; its events are found by its CI identity.
+type TokenSuggestion struct {
+	// Description What the token's creator wrote; empty for a token the server made for a purpose of its own.
+	Description string `json:"description"`
+
+	// Hint The prefix and the first characters of the value.
+	Hint string `json:"hint"`
+
+	// Id The token's ID, the `token` filter of the audit log and the `actor.tokenId` of its events.
+	Id    openapi_types.UUID   `json:"id"`
+	Owner TokenOwner           `json:"owner"`
+	State TokenSuggestionState `json:"state"`
+
+	// TechnicalToken The name of the technical token a service-account token is a secret of, `null` for a personal token.
+	TechnicalToken *string             `json:"technicalToken"`
+	Type           TokenSuggestionType `json:"type"`
+}
+
+// TokenSuggestionState defines model for TokenSuggestion.State.
+type TokenSuggestionState string
+
+// TokenSuggestionType defines model for TokenSuggestion.Type.
+type TokenSuggestionType string
+
+// TokenSuggestions defines model for TokenSuggestions.
+type TokenSuggestions struct {
+	Items []TokenSuggestion `json:"items"`
+
+	// More Another matching token was left out.
+	More bool `json:"more"`
 }
 
 // UploadToken The token of one upload from the screen (R-ANS-061, R-NUGET-006).
@@ -23706,7 +23803,15 @@ type ListAuditEventsParams struct {
 	Outcome *string `form:"outcome,omitempty" json:"outcome,omitempty"`
 
 	// Actor A principal ID or a name.
-	Actor        *string `form:"actor,omitempty" json:"actor,omitempty"`
+	Actor *string `form:"actor,omitempty" json:"actor,omitempty"`
+
+	// Token The ID of the token the actor presented (`actor.tokenId`), a UUID; else `400` with the pointer `token`.
+	Token *openapi_types.UUID `form:"token,omitempty" json:"token,omitempty"`
+
+	// Address A client address or a network in CIDR notation, IPv4 or IPv6 (`10.40.0.12`, `10.40.0.0/24`, `2001:db8::/48`): the events
+	// whose client address (`source.ip`) lies in it. The host bits of a network are ignored. Anything else is `400` with the
+	// pointer `address`.
+	Address      *string `form:"address,omitempty" json:"address,omitempty"`
 	Repository   *string `form:"repository,omitempty" json:"repository,omitempty"`
 	ResourceType *string `form:"resourceType,omitempty" json:"resourceType,omitempty"`
 	ResourceId   *string `form:"resourceId,omitempty" json:"resourceId,omitempty"`
@@ -23742,7 +23847,15 @@ type ExportAuditEventsParams struct {
 	Outcome *string `form:"outcome,omitempty" json:"outcome,omitempty"`
 
 	// Actor A principal ID or a name.
-	Actor        *string `form:"actor,omitempty" json:"actor,omitempty"`
+	Actor *string `form:"actor,omitempty" json:"actor,omitempty"`
+
+	// Token The ID of the token the actor presented (`actor.tokenId`), a UUID; else `400` with the pointer `token`.
+	Token *openapi_types.UUID `form:"token,omitempty" json:"token,omitempty"`
+
+	// Address A client address or a network in CIDR notation, IPv4 or IPv6 (`10.40.0.12`, `10.40.0.0/24`, `2001:db8::/48`): the events
+	// whose client address (`source.ip`) lies in it. The host bits of a network are ignored. Anything else is `400` with the
+	// pointer `address`.
+	Address      *string `form:"address,omitempty" json:"address,omitempty"`
 	Repository   *string `form:"repository,omitempty" json:"repository,omitempty"`
 	ResourceType *string `form:"resourceType,omitempty" json:"resourceType,omitempty"`
 	ResourceId   *string `form:"resourceId,omitempty" json:"resourceId,omitempty"`
@@ -23775,7 +23888,15 @@ type ListAuditRowsParams struct {
 	Outcome *string `form:"outcome,omitempty" json:"outcome,omitempty"`
 
 	// Actor A principal ID (a UUID, matched against the actor's ID) or a name (matched against the actor's name).
-	Actor        *string `form:"actor,omitempty" json:"actor,omitempty"`
+	Actor *string `form:"actor,omitempty" json:"actor,omitempty"`
+
+	// Token The ID of the token the actor presented (`actor.tokenId`), a UUID; else `400` with the pointer `token`.
+	Token *openapi_types.UUID `form:"token,omitempty" json:"token,omitempty"`
+
+	// Address A client address or a network in CIDR notation, IPv4 or IPv6 (`10.40.0.12`, `10.40.0.0/24`, `2001:db8::/48`): the events
+	// whose client address (`source.ip`) lies in it. The host bits of a network are ignored. Anything else is `400` with the
+	// pointer `address`.
+	Address      *string `form:"address,omitempty" json:"address,omitempty"`
 	Repository   *string `form:"repository,omitempty" json:"repository,omitempty"`
 	ResourceType *string `form:"resourceType,omitempty" json:"resourceType,omitempty"`
 	ResourceId   *string `form:"resourceId,omitempty" json:"resourceId,omitempty"`
@@ -23797,6 +23918,41 @@ type ListAuditRowEventsParams struct {
 
 	// Cursor The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// GetAuditTimelineParams defines parameters for GetAuditTimeline.
+type GetAuditTimelineParams struct {
+	// From Start of the range, inclusive (RFC 3339); default the last 24 hours.
+	From *time.Time `form:"from,omitempty" json:"from,omitempty"`
+
+	// To End of the range, exclusive (RFC 3339); default open.
+	To *time.Time `form:"to,omitempty" json:"to,omitempty"`
+
+	// Action An event name, or a prefix ending in `.*` such as `authz.*`.
+	Action *string `form:"action,omitempty" json:"action,omitempty"`
+
+	// Category One of auth, token, identity, authz, repository, content, system, config, webhook.
+	Category *string `form:"category,omitempty" json:"category,omitempty"`
+
+	// Outcome success, failure, denied or warning (Q-AUTH-402).
+	Outcome *string `form:"outcome,omitempty" json:"outcome,omitempty"`
+
+	// Actor A principal ID (a UUID, matched against the actor's ID) or a name (matched against the actor's name).
+	Actor *string `form:"actor,omitempty" json:"actor,omitempty"`
+
+	// Token The ID of the token the actor presented (`actor.tokenId`), a UUID; else `400` with the pointer `token`.
+	Token *openapi_types.UUID `form:"token,omitempty" json:"token,omitempty"`
+
+	// Address A client address or a network in CIDR notation, IPv4 or IPv6 (`10.40.0.12`, `10.40.0.0/24`, `2001:db8::/48`): the events
+	// whose client address (`source.ip`) lies in it. The host bits of a network are ignored. Anything else is `400` with the
+	// pointer `address`.
+	Address      *string `form:"address,omitempty" json:"address,omitempty"`
+	Repository   *string `form:"repository,omitempty" json:"repository,omitempty"`
+	ResourceType *string `form:"resourceType,omitempty" json:"resourceType,omitempty"`
+	ResourceId   *string `form:"resourceId,omitempty" json:"resourceId,omitempty"`
+
+	// TraceId The trace ID the client received as `X-Request-Id`.
+	TraceId *string `form:"traceId,omitempty" json:"traceId,omitempty"`
 }
 
 // GetAvatarParams defines parameters for GetAvatar.
@@ -25692,7 +25848,7 @@ type GetSearchSuggestionsParams struct {
 	// Kind The kinds to suggest, repeated or comma-separated; `repository,package,project` when absent. `documentation` suggests
 	// modules, plugins and roles of the newest version of the collections the caller may read, by the rule of
 	// `GET /api/v1/search/documentation` (R-ANS-058). An unknown kind answers `400 malformed_request`; `user`, `group` and
-	// `service_account` need `identities:read` (`403` otherwise).
+	// `service_account` need `identities:read`, `token` needs `tokens:read` (`403` otherwise).
 	Kind *[]GetSearchSuggestionsParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
 
 	// Limit Suggestions per kind, 1 to 10; else `400 malformed_request`.
@@ -27749,6 +27905,9 @@ type ServerInterface interface {
 	// ListAuditRowEvents List the events of one row
 	// (GET /api/v1/audit/rows/{id}/events)
 	ListAuditRowEvents(w http.ResponseWriter, r *http.Request, id string, params ListAuditRowEventsParams)
+	// GetAuditTimeline Count the audit events per cell of a range
+	// (GET /api/v1/audit/timeline)
+	GetAuditTimeline(w http.ResponseWriter, r *http.Request, params GetAuditTimelineParams)
 	// GetLoginOptions Read what the sign-in screen offers
 	// (GET /api/v1/auth/login-options)
 	GetLoginOptions(w http.ResponseWriter, r *http.Request)
@@ -28646,7 +28805,7 @@ type ServerInterface interface {
 	// SearchDocumentation Find modules, plugins and roles across collections
 	// (GET /api/v1/search/documentation)
 	SearchDocumentation(w http.ResponseWriter, r *http.Request, params SearchDocumentationParams)
-	// GetSearchSuggestions Suggest repositories, packages, projects, users, groups and service accounts for a text
+	// GetSearchSuggestions Suggest repositories, packages, projects, users, groups, service accounts and tokens for a text
 	// (GET /api/v1/search/suggestions)
 	GetSearchSuggestions(w http.ResponseWriter, r *http.Request, params GetSearchSuggestionsParams)
 	// ListServiceAccounts List service accounts
@@ -29161,6 +29320,32 @@ func (siw *ServerInterfaceWrapper) ListAuditEvents(w http.ResponseWriter, r *htt
 		return
 	}
 
+	// ------------- Optional query parameter "token" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "token", r.URL.Query(), &params.Token, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "token"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "token", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "address" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "address", r.URL.Query(), &params.Address, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "address"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "address", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "repository" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "repository", r.URL.Query(), &params.Repository, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -29346,6 +29531,32 @@ func (siw *ServerInterfaceWrapper) ExportAuditEvents(w http.ResponseWriter, r *h
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "actor"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "actor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "token" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "token", r.URL.Query(), &params.Token, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "token"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "token", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "address" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "address", r.URL.Query(), &params.Address, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "address"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "address", Err: err})
 		}
 		return
 	}
@@ -29539,6 +29750,32 @@ func (siw *ServerInterfaceWrapper) ListAuditRows(w http.ResponseWriter, r *http.
 		return
 	}
 
+	// ------------- Optional query parameter "token" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "token", r.URL.Query(), &params.Token, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "token"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "token", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "address" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "address", r.URL.Query(), &params.Address, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "address"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "address", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "repository" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "repository", r.URL.Query(), &params.Repository, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -29674,6 +29911,182 @@ func (siw *ServerInterfaceWrapper) ListAuditRowEvents(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAuditRowEvents(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAuditTimeline operation middleware
+func (siw *ServerInterfaceWrapper) GetAuditTimeline(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAuditTimelineParams
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "action" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "action", r.URL.Query(), &params.Action, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "action"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "action", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "category" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "category", r.URL.Query(), &params.Category, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "outcome" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "outcome", r.URL.Query(), &params.Outcome, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "outcome"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "outcome", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "actor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "actor", r.URL.Query(), &params.Actor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "actor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "actor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "token" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "token", r.URL.Query(), &params.Token, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "token"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "token", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "address" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "address", r.URL.Query(), &params.Address, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "address"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "address", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "repository" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "repository", r.URL.Query(), &params.Repository, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "repository"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repository", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "resourceType" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "resourceType", r.URL.Query(), &params.ResourceType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "resourceType"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "resourceType", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "resourceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "resourceId", r.URL.Query(), &params.ResourceId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "resourceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "resourceId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "traceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "traceId", r.URL.Query(), &params.TraceId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "traceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "traceId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAuditTimeline(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -51107,6 +51520,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/audit/events/{id}", wrapper.GetAuditEvent)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/audit/rows", wrapper.ListAuditRows)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/audit/rows/{id}/events", wrapper.ListAuditRowEvents)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/audit/timeline", wrapper.GetAuditTimeline)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/jobs", wrapper.ListJobs)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/jobs/{id}", wrapper.GetJob)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/system/jobs/{id}/cancel", wrapper.CancelJob)

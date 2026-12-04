@@ -22,16 +22,17 @@ const ReadWindow = 15 * time.Minute
 
 // The reads of the trail, the value of details.read.
 const (
-	ReadEvents = "events" // GET /api/v1/audit/events
-	ReadRows   = "rows"   // GET /api/v1/audit/rows
-	ReadEvent  = "event"  // GET /api/v1/audit/events/{id}
-	ReadRow    = "row"    // GET /api/v1/audit/rows/{id}/events
+	ReadEvents   = "events"   // GET /api/v1/audit/events
+	ReadRows     = "rows"     // GET /api/v1/audit/rows
+	ReadEvent    = "event"    // GET /api/v1/audit/events/{id}
+	ReadRow      = "row"      // GET /api/v1/audit/rows/{id}/events
+	ReadTimeline = "timeline" // GET /api/v1/audit/timeline
 )
 
 // Read is one read of the trail and its query. The page (cursor, limit) is not part of it: the next page of a list is the same
 // query.
 type Read struct {
-	// Kind is one of ReadEvents, ReadRows, ReadEvent and ReadRow.
+	// Kind is one of ReadEvents, ReadRows, ReadEvent, ReadRow and ReadTimeline.
 	Kind string
 	// From and To are the range as the caller gave it; zero when not given.
 	From, To time.Time

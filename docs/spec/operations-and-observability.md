@@ -2643,11 +2643,12 @@ API (requires `audit:read`, the capability of R-AUTHZ-010; a system administrato
 
 | Method and path | Parameters | Response |
 |---|---|---|
-| `GET /api/v1/audit/events` | `from`, `to` (default: the last 24 h), `action` (exact, or a prefix ending in `.*`), `category`, `outcome` (`success`, `failure`, `denied`, `warning`), `actor` (a UUID is a principal's ID, anything else an actor's name; Q-OPS-452), `project`, `repository` (qualified name `<projectKey>/<repoKey>`), `resourceType`, `resourceId`, `traceId`, `limit` (≤ 1000, default 100), `cursor` | `200 {"items":[…],"nextCursor":"…"}`, newest first |
+| `GET /api/v1/audit/events` | `from`, `to` (default: the last 24 h), `action` (exact, or a prefix ending in `.*`), `category`, `outcome` (`success`, `failure`, `denied`, `warning`), `actor` (a UUID is a principal's ID, anything else an actor's name; Q-OPS-452), `token` (the ID of the token the actor presented), `address` (an IPv4 or IPv6 address or a network in CIDR notation that holds the client's address, `<<=`; host bits ignored), `project`, `repository` (qualified name `<projectKey>/<repoKey>`), `resourceType`, `resourceId`, `traceId`, `limit` (≤ 1000, default 100), `cursor` | `200 {"items":[…],"nextCursor":"…"}`, newest first; `400` naming `token` or `address` for a malformed one |
 | `GET /api/v1/audit/events/{id}` | — | `200` one event; `404` |
 | `GET /api/v1/audit/events/export` | `from`, `to` (both required, range ≤ 400 days), the same filters, `format=jsonl` (default) or `csv`; or `row` (the first event of one row of several events, R-OPS-055) with `format` alone | `200` streamed as [JSON Lines](https://jsonlines.org/) (`application/x-ndjson`) or CSV, oldest first, one line per event (a download one line per item, R-OPS-054); with `row` every event of that row; `400` for a missing or oversized range or a filter beside `row`; `404` for a row that does not exist |
 | `GET /api/v1/audit/rows` | the filters, `limit` and `cursor` of the query | `200 {"items":[{"event":…,"group":…}],"nextCursor":"…"}`, the rows of the screen: one act of several items (a download, a push or a publish, a delete) is one row (R-OPS-055, R-OPS-056) |
 | `GET /api/v1/audit/rows/{id}/events` | `limit`, `cursor` | `200` the events of the row whose first event is `id`, oldest first (R-OPS-055, R-OPS-056); `404` |
+| `GET /api/v1/audit/timeline` | the range (at most 400 days) and the filters of the query | `200 {"from","to","cellSeconds","cells":[{"start","events"}]}`: the events of the filters per cell, every cell present, oldest first, the last ending at `to`; a cell is the shortest of 1 and 5 min, 15 min, 1 h, 6 h, 1 day, 3 days, 1 week and 30 days that cuts the range into at most 52 (the screen's strip, R-UI-037) |
 
 ```json
 {
@@ -2660,15 +2661,25 @@ API (requires `audit:read`, the capability of R-AUTHZ-010; a system administrato
   "source": {"ip": "10.12.4.7", "userAgent": "npm/11.6.0 node/v24.11.0 linux x64 workspaces/false"},
   "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
   "replica": "quader-packages-6f9c7d8b5-x2v4q",
-  "resource": {"type": "package", "id": "web/npm-local/@acme/ui@2.4.0"},
+  "resource": {"type": "package", "id": "web/npm-local/@acme/ui@2.4.0", "name": "web/npm-local/@acme/ui"},
   "project": "web",
   "repository": "web/npm-local",
   "details": {"package": "@acme/ui", "version": "2.4.0", "files": [{"path": "@acme/ui/-/ui-2.4.0.tgz", "sha256": "…", "size": 48213}]}
 }
 ```
 
+- **The resource's name.** An event keeps the name its producer gave the resource beside its identifier (`resource.name`, the column
+  `resource_name` of migration 00197: a user's username beside its ID, a repository's `<project>/<key>`), as it was when the event was
+  written, so the screen links a target by the name its page takes; an event written before has none.
+- **The search's indexes.** The token and the address are columns of every event (`token_id`, `source_ip inet`); migration 00197 gives
+  each an index of its own, newest first within it (`audit_event_token_idx`, `audit_event_address_idx`), so the list, the export and the
+  strip read the events of a token, an address or a network and no other: PostgreSQL turns `<<=` into the bounds of the network on the
+  B-tree over `inet`, for either family. Measured in [developer/audit.md](../developer/audit.md#the-search-and-the-strip).
+- **The strip's counts** are one aggregate (`date_bin` over the range, grouped by cell) through the index of the filter that is set,
+  or through the time of every event where none is. Without a filter its cost grows with the events of the range; a count that the
+  request's statement bound (`database.request_statement_timeout`, R-ARCH-019) ends is `503 database_timeout`, and the screen says so.
 - **Exports are audited.** Every export writes `audit.exported` with its range and filters, or its `row`.
-- **Reads are audited.** A read of the list of events or of rows, of one event or of one row's events that answers writes `audit.read`
+- **Reads are audited.** A read of the list of events or of rows, of the strip, of one event or of one row's events that answers writes `audit.read`
   with the reader, the query (the range and filters as given, or the event or row) and the time, before the answer is sent; a read that
   cannot be recorded is not answered. It is written once per principal and query in 15 minutes, across the replicas, so the next page
   and the screen's live refresh (R-UI-213) write nothing new; the range counts at the grain of a quarter of an hour, so a range that

@@ -35,7 +35,9 @@ import (
 //   - an entry of a collection's documentation by the rule of GET /api/v1/search/documentation (R-ANS-058): the newest version of every
 //     collection the caller may read whose wiki it may read;
 //   - a user, a group or a service account for a holder of identities:read, through the principal manager; these are also what
-//     the fields of the admin area that name a principal search (R-UI-150).
+//     the fields of the admin area that name a principal search (R-UI-150);
+//   - a personal or service-account token for a holder of tokens:read, through the principal manager: what the audit log's search
+//     names a token by (R-UI-037).
 
 // The kinds of the suggestions, as the parameter `kind` names them.
 const (
@@ -46,6 +48,7 @@ const (
 	kindUser       = "user"
 	kindGroup      = "group"
 	kindAccount    = "service_account"
+	kindToken      = "token"
 )
 
 // The bounds of a request (R-API-060, Q-API-281).
@@ -58,7 +61,7 @@ const (
 
 // suggestKinds lists every kind, in the order of the answer's members.
 func suggestKinds() []string {
-	return []string{kindRepository, kindPackage, kindProject, kindDocs, kindUser, kindGroup, kindAccount}
+	return []string{kindRepository, kindPackage, kindProject, kindDocs, kindUser, kindGroup, kindAccount, kindToken}
 }
 
 // defaultSuggestKinds are the kinds of a request without `kind`.
@@ -66,9 +69,9 @@ func defaultSuggestKinds() []string { return []string{kindRepository, kindPackag
 
 // suggestRequest is a request of the suggestions after its parameters were checked.
 type suggestRequest struct {
-	// text is q trimmed and lower-cased, terms its parts between white space (R-API-062).
-	text  string
-	terms []string
+	// text is q trimmed and lower-cased, terms its parts between white space (R-API-062); typed is q trimmed, as typed (a token's value).
+	text, typed string
+	terms       []string
 	// kinds are the kinds asked, each once.
 	kinds map[string]bool
 	limit int
@@ -95,7 +98,7 @@ func parseSuggest(params gen.GetSearchSuggestionsParams) (suggestRequest, error)
 		return suggestRequest{}, suggestParamError("q", "length", "must hold 2 to 100 characters after trimming")
 	}
 	text = textfold.Fold(text)
-	sr := suggestRequest{text: text, terms: suggestTerms(text), kinds: map[string]bool{}, limit: suggestDefaultLimit}
+	sr := suggestRequest{text: text, typed: strings.TrimSpace(params.Q), terms: suggestTerms(text), kinds: map[string]bool{}, limit: suggestDefaultLimit}
 	asked := defaultSuggestKinds()
 	if params.Kind != nil {
 		raw := make([]string, 0, len(*params.Kind))
@@ -132,6 +135,9 @@ func (s *Server) GetSearchSuggestions(w http.ResponseWriter, r *http.Request, pa
 	if err == nil && sr.wantsIdentities() {
 		err = s.requireIdentitiesRead(r)
 	}
+	if err == nil && sr.wants(kindToken) {
+		err = s.requireTokensRead(r)
+	}
 	var out gen.SearchSuggestions
 	if err == nil {
 		out, err = s.suggest(r, sr)
@@ -152,6 +158,18 @@ func (s *Server) requireIdentitiesRead(r *http.Request) error {
 	}
 	if !held {
 		return errs.E(errs.Forbidden, errs.CodeForbidden, "Users, groups and service accounts are suggested to a holder of "+string(authz.IdentitiesRead)+".")
+	}
+	return nil
+}
+
+// requireTokensRead refuses the tokens to a caller without tokens:read, before any lookup and with the same body whatever the text.
+func (s *Server) requireTokensRead(r *http.Request) error {
+	held, err := s.holds(r.Context(), string(authz.TokensRead))
+	if err != nil {
+		return err
+	}
+	if !held {
+		return errs.E(errs.Forbidden, errs.CodeForbidden, "Tokens are suggested to a holder of "+string(authz.TokensRead)+".")
 	}
 	return nil
 }
@@ -190,6 +208,9 @@ func (s *Server) suggest(r *http.Request, sr suggestRequest) (gen.SearchSuggesti
 	if err == nil && sr.wantsIdentities() {
 		err = s.suggestIdentities(ctx, sr, &out)
 	}
+	if err == nil && sr.wants(kindToken) {
+		out.Tokens, err = s.suggestTokens(ctx, sr)
+	}
 	return out, err
 }
 
@@ -216,6 +237,9 @@ func emptySuggestions(sr suggestRequest) gen.SearchSuggestions {
 	}
 	if sr.wants(kindAccount) {
 		out.ServiceAccounts = &gen.ServiceAccountSuggestions{Items: []gen.ServiceAccountSuggestion{}}
+	}
+	if sr.wants(kindToken) {
+		out.Tokens = &gen.TokenSuggestions{Items: []gen.TokenSuggestion{}}
 	}
 	return out
 }
@@ -420,4 +444,25 @@ func (s *Server) suggestIdentities(ctx context.Context, sr suggestRequest, out *
 		}
 	}
 	return nil
+}
+
+// suggestTokens answers the tokens of the request; the caller holds tokens:read.
+func (s *Server) suggestTokens(ctx context.Context, sr suggestRequest) (*gen.TokenSuggestions, error) {
+	m := s.o.Auth.Manager
+	if m == nil {
+		return nil, unavailable("The identity store")
+	}
+	tokens, more, err := m.SuggestTokens(ctx, sr.typed, sr.terms, sr.limit)
+	if err != nil {
+		return nil, err
+	}
+	out := &gen.TokenSuggestions{Items: make([]gen.TokenSuggestion, 0, len(tokens)), More: more}
+	for _, t := range tokens {
+		out.Items = append(out.Items, gen.TokenSuggestion{
+			Id: uuidOf(t.ID), Type: gen.TokenSuggestionType(t.Type), Description: t.Description, Hint: t.Hint,
+			Owner: gen.TokenOwner{Kind: gen.TokenOwnerKind(t.OwnerKind), Name: t.OwnerName}, TechnicalToken: optString(t.TechnicalToken),
+			State: gen.TokenSuggestionState(t.State),
+		})
+	}
+	return out, nil
 }

@@ -271,7 +271,8 @@ func (s *Store) Rows(ctx context.Context, f Filter, p Page) (RowsResult, error) 
 func (s *Store) rowsNewest(ctx context.Context, qs *q.Queries, f Filter, a queryArgs, gap int32) ([]Entry, error) {
 	got, err := qs.ListAuditRowsNewest(ctx, q.ListAuditRowsNewestParams{
 		FromAt: a.from, ToAt: a.to, Action: a.exact, ActionPrefix: a.prefix, Category: f.Category, Outcome: string(f.Outcome),
-		ActorName: a.actorName, ActorID: a.actorID, Repository: f.Repository, ResourceType: f.ResourceType, ResourceID: f.ResourceID,
+		ActorName: a.actorName, ActorID: a.actorID, TokenID: a.tokenID, Address: a.address, Repository: f.Repository,
+		ResourceType: f.ResourceType, ResourceID: f.ResourceID,
 		TraceID: f.TraceID, HasCursor: a.hasCursor, CursorAt: a.cursorAt, CursorID: a.cursorID,
 		GapSeconds: gap, RowLimit: int32(a.limit + 1), //nolint:gosec // limit <= MaxLimit
 	})

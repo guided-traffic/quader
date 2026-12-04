@@ -69,7 +69,7 @@ This document and the problem catalog.
 Query and export of the audit trail.
 
 <details>
-<summary>5 operations</summary>
+<summary>6 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -78,6 +78,7 @@ Query and export of the audit trail.
 | Read one audit event | `GET` `/api/v1/audit/events/{id}` | `audit:read` |
 | Read the audit log's rows | `GET` `/api/v1/audit/rows` | `audit:read` |
 | List the events of one row | `GET` `/api/v1/audit/rows/{id}/events` | `audit:read` |
+| Count the audit events per cell of a range | `GET` `/api/v1/audit/timeline` | `audit:read` |
 
 </details>
 
@@ -880,7 +881,7 @@ The suggestions of the UI's search field: the best matches of a text per kind, a
 
 | Summary | Operation | Permission |
 |---|---|---|
-| Suggest repositories, packages, projects, users, groups and service accounts for a text | `GET` `/api/v1/search/suggestions` | Anyone |
+| Suggest repositories, packages, projects, users, groups, service accounts and tokens for a text | `GET` `/api/v1/search/suggestions` | Anyone |
 | Find modules, plugins and roles across collections | `GET` `/api/v1/search/documentation` | Anyone |
 
 </details>

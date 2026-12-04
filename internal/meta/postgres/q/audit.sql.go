@@ -9,6 +9,8 @@ import (
 	"context"
 	"encoding/json"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const auditGroupStartKey = `-- name: AuditGroupStartKey :one
@@ -89,6 +91,94 @@ func (q *Queries) ClaimAuditRead(ctx context.Context, arg ClaimAuditReadParams) 
 	return items, nil
 }
 
+const countAuditEvents = `-- name: CountAuditEvents :many
+SELECT date_bin(make_interval(secs => $1::int), occurred_at, $2::text::timestamptz)::timestamptz AS cell_start,
+       count(*)::bigint AS events
+  FROM audit_event
+ WHERE occurred_at >= $3::text::timestamptz
+   AND occurred_at < $2::text::timestamptz
+   AND ($4::text = '' OR action = $4::text)
+   AND ($5::text = '' OR starts_with(action, $5::text))
+   AND ($6::text = '' OR category = $6::text)
+   AND ($7::text = '' OR outcome = $7::text)
+   AND ($8::text = '00000000-0000-0000-0000-000000000000' OR actor_id = $8::text::uuid)
+   AND ($9::text = '' OR actor_name = $9::text)
+   AND ($10::text = '00000000-0000-0000-0000-000000000000' OR token_id = $10::text::uuid)
+   AND ($11::text = '' OR source_ip <<= NULLIF($11::text, '')::inet)
+   AND ($12::text = '' OR repository = $12::text)
+   AND ($13::text = '' OR project = $13::text)
+   AND ($14::text = '' OR resource_type = $14::text)
+   AND ($15::text = '' OR resource_id = $15::text)
+   AND ($16::text = '' OR trace_id = $16::text)
+ GROUP BY 1
+ ORDER BY 1
+`
+
+type CountAuditEventsParams struct {
+	CellSeconds  int32
+	ToAt         string
+	FromAt       string
+	Action       string
+	ActionPrefix string
+	Category     string
+	Outcome      string
+	ActorID      string
+	ActorName    string
+	TokenID      string
+	Address      string
+	Repository   string
+	Project      string
+	ResourceType string
+	ResourceID   string
+	TraceID      string
+}
+
+type CountAuditEventsRow struct {
+	CellStart pgtype.Timestamptz
+	Events    int64
+}
+
+// The strip above the audit log (api-and-ui.md R-UI-037, R-OPS-017): the number of events the filters of ListAuditEventsNewest choose
+// in each cell of cell_seconds, the cells counted back from to_at (date_bin with to_at as its origin), within [from_at, to_at). A cell
+// without an event has no row; the caller fills it. One aggregate over the range, read through the index of the filter that is set (the
+// actor, the token, the address, the repository, the action) or through the primary key's time where none is.
+func (q *Queries) CountAuditEvents(ctx context.Context, arg CountAuditEventsParams) ([]CountAuditEventsRow, error) {
+	rows, err := q.db.Query(ctx, countAuditEvents,
+		arg.CellSeconds,
+		arg.ToAt,
+		arg.FromAt,
+		arg.Action,
+		arg.ActionPrefix,
+		arg.Category,
+		arg.Outcome,
+		arg.ActorID,
+		arg.ActorName,
+		arg.TokenID,
+		arg.Address,
+		arg.Repository,
+		arg.Project,
+		arg.ResourceType,
+		arg.ResourceID,
+		arg.TraceID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountAuditEventsRow{}
+	for rows.Next() {
+		var i CountAuditEventsRow
+		if err := rows.Scan(&i.CellStart, &i.Events); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countReadyAuditPartitions = `-- name: CountReadyAuditPartitions :one
 SELECT ((to_regclass('audit_event_' || to_char(date_trunc('month', now() AT TIME ZONE 'UTC'), 'YYYYMM')) IS NOT NULL)::int
       + (to_regclass('audit_event_' || to_char(date_trunc('month', now() AT TIME ZONE 'UTC') + interval '1 month', 'YYYYMM')) IS NOT NULL)::int)::int AS ready
@@ -124,7 +214,7 @@ SELECT id::text AS id, occurred_at, action, category, outcome, actor_type,
        COALESCE(host(source_ip), '')::text AS source_ip, COALESCE(user_agent, '')::text AS user_agent,
        COALESCE(trace_id, '')::text AS trace_id, COALESCE(replica, '')::text AS replica,
        COALESCE(endpoint, '')::text AS endpoint, COALESCE(resource_type, '')::text AS resource_type,
-       COALESCE(resource_id, '')::text AS resource_id, COALESCE(repository, '')::text AS repository, COALESCE(project, '')::text AS project,
+       COALESCE(resource_id, '')::text AS resource_id, COALESCE(resource_name, '')::text AS resource_name, COALESCE(repository, '')::text AS repository, COALESCE(project, '')::text AS project,
        COALESCE(path, '')::text AS path, COALESCE(reason, '')::text AS reason, details
   FROM audit_event
  WHERE id = $1::text::uuid
@@ -157,6 +247,7 @@ type GetAuditEventRow struct {
 	Endpoint     string
 	ResourceType string
 	ResourceID   string
+	ResourceName string
 	Repository   string
 	Project      string
 	Path         string
@@ -193,6 +284,7 @@ func (q *Queries) GetAuditEvent(ctx context.Context, arg GetAuditEventParams) ([
 			&i.Endpoint,
 			&i.ResourceType,
 			&i.ResourceID,
+			&i.ResourceName,
 			&i.Repository,
 			&i.Project,
 			&i.Path,
@@ -224,13 +316,13 @@ const insertAuditEvents = `-- name: InsertAuditEvents :many
 
 INSERT INTO audit_event (id, occurred_at, action, category, outcome, actor_type, actor_id, actor_name,
                          token_id, auth_method, source_ip, user_agent, trace_id, replica, endpoint,
-                         resource_type, resource_id, repository, project, path, reason, details)
+                         resource_type, resource_id, resource_name, repository, project, path, reason, details)
 SELECT (e ->> 'id')::uuid, COALESCE(NULLIF(e ->> 'at', '')::timestamptz, now()), e ->> 'action',
        e ->> 'category', e ->> 'outcome', e ->> 'actor_type', NULLIF(e ->> 'actor_id', '')::uuid,
        NULLIF(e ->> 'actor_name', ''), NULLIF(e ->> 'token_id', '')::uuid, NULLIF(e ->> 'auth_method', ''),
        NULLIF(e ->> 'source_ip', '')::inet, NULLIF(e ->> 'user_agent', ''), NULLIF(e ->> 'trace_id', ''),
        NULLIF(e ->> 'replica', ''), NULLIF(e ->> 'endpoint', ''), NULLIF(e ->> 'resource_type', ''),
-       NULLIF(e ->> 'resource_id', ''), NULLIF(e ->> 'repository', ''), NULLIF(e ->> 'project', ''), NULLIF(e ->> 'path', ''),
+       NULLIF(e ->> 'resource_id', ''), NULLIF(e ->> 'resource_name', ''), NULLIF(e ->> 'repository', ''), NULLIF(e ->> 'project', ''), NULLIF(e ->> 'path', ''),
        NULLIF(e ->> 'reason', ''), e -> 'details'
   FROM jsonb_array_elements($1::text::jsonb) AS e
 ON CONFLICT (occurred_at, id) DO NOTHING
@@ -300,7 +392,7 @@ SELECT id::text AS id, occurred_at, action, category, outcome, actor_type,
        COALESCE(host(source_ip), '')::text AS source_ip, COALESCE(user_agent, '')::text AS user_agent,
        COALESCE(trace_id, '')::text AS trace_id, COALESCE(replica, '')::text AS replica,
        COALESCE(endpoint, '')::text AS endpoint, COALESCE(resource_type, '')::text AS resource_type,
-       COALESCE(resource_id, '')::text AS resource_id, COALESCE(repository, '')::text AS repository, COALESCE(project, '')::text AS project,
+       COALESCE(resource_id, '')::text AS resource_id, COALESCE(resource_name, '')::text AS resource_name, COALESCE(repository, '')::text AS repository, COALESCE(project, '')::text AS project,
        COALESCE(path, '')::text AS path, COALESCE(reason, '')::text AS reason, details
   FROM audit_event
  WHERE occurred_at >= $1::text::timestamptz
@@ -311,15 +403,17 @@ SELECT id::text AS id, occurred_at, action, category, outcome, actor_type,
    AND ($6::text = '' OR outcome = $6::text)
    AND ($7::text = '00000000-0000-0000-0000-000000000000' OR actor_id = $7::text::uuid)
    AND ($8::text = '' OR actor_name = $8::text)
-   AND ($9::text = '' OR repository = $9::text)
-   AND ($10::text = '' OR project = $10::text)
-   AND ($11::text = '' OR resource_type = $11::text)
-   AND ($12::text = '' OR resource_id = $12::text)
-   AND ($13::text = '' OR trace_id = $13::text)
-   AND (NOT $14::bool
-        OR (occurred_at, id) < ($15::text::timestamptz, $16::text::uuid))
+   AND ($9::text = '00000000-0000-0000-0000-000000000000' OR token_id = $9::text::uuid)
+   AND ($10::text = '' OR source_ip <<= NULLIF($10::text, '')::inet)
+   AND ($11::text = '' OR repository = $11::text)
+   AND ($12::text = '' OR project = $12::text)
+   AND ($13::text = '' OR resource_type = $13::text)
+   AND ($14::text = '' OR resource_id = $14::text)
+   AND ($15::text = '' OR trace_id = $15::text)
+   AND (NOT $16::bool
+        OR (occurred_at, id) < ($17::text::timestamptz, $18::text::uuid))
  ORDER BY occurred_at DESC, id DESC
- LIMIT $17::int
+ LIMIT $19::int
 `
 
 type ListAuditEventsNewestParams struct {
@@ -331,6 +425,8 @@ type ListAuditEventsNewestParams struct {
 	Outcome      string
 	ActorID      string
 	ActorName    string
+	TokenID      string
+	Address      string
 	Repository   string
 	Project      string
 	ResourceType string
@@ -360,6 +456,7 @@ type ListAuditEventsNewestRow struct {
 	Endpoint     string
 	ResourceType string
 	ResourceID   string
+	ResourceName string
 	Repository   string
 	Project      string
 	Path         string
@@ -372,7 +469,10 @@ type ListAuditEventsNewestRow struct {
 // string is "no filter". The actor is a principal's ID (actor_id, the nil UUID
 // for none) or a name (actor_name, ” for none), never both, so that the filter
 // is an index condition (audit_event_actor_idx, audit_event_actor_name_idx of
-// migration 00144); the action prefix is matched literally.
+// migration 00144); the action prefix is matched literally. The token is the ID of
+// the token the actor presented (the nil UUID for none) and the address an address
+// or a network (” for none) that holds the client's address (<<=); each has an
+// index of migration 00197.
 func (q *Queries) ListAuditEventsNewest(ctx context.Context, arg ListAuditEventsNewestParams) ([]ListAuditEventsNewestRow, error) {
 	rows, err := q.db.Query(ctx, listAuditEventsNewest,
 		arg.FromAt,
@@ -383,6 +483,8 @@ func (q *Queries) ListAuditEventsNewest(ctx context.Context, arg ListAuditEvents
 		arg.Outcome,
 		arg.ActorID,
 		arg.ActorName,
+		arg.TokenID,
+		arg.Address,
 		arg.Repository,
 		arg.Project,
 		arg.ResourceType,
@@ -418,6 +520,7 @@ func (q *Queries) ListAuditEventsNewest(ctx context.Context, arg ListAuditEvents
 			&i.Endpoint,
 			&i.ResourceType,
 			&i.ResourceID,
+			&i.ResourceName,
 			&i.Repository,
 			&i.Project,
 			&i.Path,
@@ -441,7 +544,7 @@ SELECT id::text AS id, occurred_at, action, category, outcome, actor_type,
        COALESCE(host(source_ip), '')::text AS source_ip, COALESCE(user_agent, '')::text AS user_agent,
        COALESCE(trace_id, '')::text AS trace_id, COALESCE(replica, '')::text AS replica,
        COALESCE(endpoint, '')::text AS endpoint, COALESCE(resource_type, '')::text AS resource_type,
-       COALESCE(resource_id, '')::text AS resource_id, COALESCE(repository, '')::text AS repository, COALESCE(project, '')::text AS project,
+       COALESCE(resource_id, '')::text AS resource_id, COALESCE(resource_name, '')::text AS resource_name, COALESCE(repository, '')::text AS repository, COALESCE(project, '')::text AS project,
        COALESCE(path, '')::text AS path, COALESCE(reason, '')::text AS reason, details
   FROM audit_event
  WHERE occurred_at >= $1::text::timestamptz
@@ -452,15 +555,17 @@ SELECT id::text AS id, occurred_at, action, category, outcome, actor_type,
    AND ($6::text = '' OR outcome = $6::text)
    AND ($7::text = '00000000-0000-0000-0000-000000000000' OR actor_id = $7::text::uuid)
    AND ($8::text = '' OR actor_name = $8::text)
-   AND ($9::text = '' OR repository = $9::text)
-   AND ($10::text = '' OR project = $10::text)
-   AND ($11::text = '' OR resource_type = $11::text)
-   AND ($12::text = '' OR resource_id = $12::text)
-   AND ($13::text = '' OR trace_id = $13::text)
-   AND (NOT $14::bool
-        OR (occurred_at, id) > ($15::text::timestamptz, $16::text::uuid))
+   AND ($9::text = '00000000-0000-0000-0000-000000000000' OR token_id = $9::text::uuid)
+   AND ($10::text = '' OR source_ip <<= NULLIF($10::text, '')::inet)
+   AND ($11::text = '' OR repository = $11::text)
+   AND ($12::text = '' OR project = $12::text)
+   AND ($13::text = '' OR resource_type = $13::text)
+   AND ($14::text = '' OR resource_id = $14::text)
+   AND ($15::text = '' OR trace_id = $15::text)
+   AND (NOT $16::bool
+        OR (occurred_at, id) > ($17::text::timestamptz, $18::text::uuid))
  ORDER BY occurred_at ASC, id ASC
- LIMIT $17::int
+ LIMIT $19::int
 `
 
 type ListAuditEventsOldestParams struct {
@@ -472,6 +577,8 @@ type ListAuditEventsOldestParams struct {
 	Outcome      string
 	ActorID      string
 	ActorName    string
+	TokenID      string
+	Address      string
 	Repository   string
 	Project      string
 	ResourceType string
@@ -501,6 +608,7 @@ type ListAuditEventsOldestRow struct {
 	Endpoint     string
 	ResourceType string
 	ResourceID   string
+	ResourceName string
 	Repository   string
 	Project      string
 	Path         string
@@ -519,6 +627,8 @@ func (q *Queries) ListAuditEventsOldest(ctx context.Context, arg ListAuditEvents
 		arg.Outcome,
 		arg.ActorID,
 		arg.ActorName,
+		arg.TokenID,
+		arg.Address,
 		arg.Repository,
 		arg.Project,
 		arg.ResourceType,
@@ -554,6 +664,7 @@ func (q *Queries) ListAuditEventsOldest(ctx context.Context, arg ListAuditEvents
 			&i.Endpoint,
 			&i.ResourceType,
 			&i.ResourceID,
+			&i.ResourceName,
 			&i.Repository,
 			&i.Project,
 			&i.Path,
@@ -614,7 +725,7 @@ SELECT c.ord::int AS ord, c.n::int AS n, c.k::text AS key,
        COALESCE(host(a.source_ip), '')::text AS source_ip, COALESCE(a.user_agent, '')::text AS user_agent,
        COALESCE(a.trace_id, '')::text AS trace_id, COALESCE(a.replica, '')::text AS replica,
        COALESCE(a.endpoint, '')::text AS endpoint, COALESCE(a.resource_type, '')::text AS resource_type,
-       COALESCE(a.resource_id, '')::text AS resource_id, COALESCE(a.repository, '')::text AS repository, COALESCE(a.project, '')::text AS project,
+       COALESCE(a.resource_id, '')::text AS resource_id, COALESCE(a.resource_name, '')::text AS resource_name, COALESCE(a.repository, '')::text AS repository, COALESCE(a.project, '')::text AS project,
        COALESCE(a.path, '')::text AS path, COALESCE(a.reason, '')::text AS reason, a.details
   FROM chain c
   JOIN audit_event a ON a.occurred_at = c.occurred_at AND a.id = c.id
@@ -656,6 +767,7 @@ type ListAuditGroupMembersRow struct {
 	Endpoint     string
 	ResourceType string
 	ResourceID   string
+	ResourceName string
 	Repository   string
 	Project      string
 	Path         string
@@ -711,6 +823,7 @@ func (q *Queries) ListAuditGroupMembers(ctx context.Context, arg ListAuditGroupM
 			&i.Endpoint,
 			&i.ResourceType,
 			&i.ResourceID,
+			&i.ResourceName,
 			&i.Repository,
 			&i.Project,
 			&i.Path,
@@ -734,7 +847,7 @@ SELECT e.id::text AS id, e.occurred_at, e.action, e.category, e.outcome, e.actor
        COALESCE(host(e.source_ip), '')::text AS source_ip, COALESCE(e.user_agent, '')::text AS user_agent,
        COALESCE(e.trace_id, '')::text AS trace_id, COALESCE(e.replica, '')::text AS replica,
        COALESCE(e.endpoint, '')::text AS endpoint, COALESCE(e.resource_type, '')::text AS resource_type,
-       COALESCE(e.resource_id, '')::text AS resource_id, COALESCE(e.repository, '')::text AS repository, COALESCE(e.project, '')::text AS project,
+       COALESCE(e.resource_id, '')::text AS resource_id, COALESCE(e.resource_name, '')::text AS resource_name, COALESCE(e.repository, '')::text AS repository, COALESCE(e.project, '')::text AS project,
        COALESCE(e.path, '')::text AS path, COALESCE(e.reason, '')::text AS reason, e.details
   FROM audit_event e
  WHERE e.occurred_at >= $1::text::timestamptz
@@ -745,13 +858,15 @@ SELECT e.id::text AS id, e.occurred_at, e.action, e.category, e.outcome, e.actor
    AND ($6::text = '' OR e.outcome = $6::text)
    AND ($7::text = '00000000-0000-0000-0000-000000000000' OR e.actor_id = $7::text::uuid)
    AND ($8::text = '' OR e.actor_name = $8::text)
-   AND ($9::text = '' OR e.repository = $9::text)
-   AND ($10::text = '' OR e.project = $10::text)
-   AND ($11::text = '' OR e.resource_type = $11::text)
-   AND ($12::text = '' OR e.resource_id = $12::text)
-   AND ($13::text = '' OR e.trace_id = $13::text)
-   AND (NOT $14::bool
-        OR (e.occurred_at, e.id) < ($15::text::timestamptz, $16::text::uuid))
+   AND ($9::text = '00000000-0000-0000-0000-000000000000' OR e.token_id = $9::text::uuid)
+   AND ($10::text = '' OR e.source_ip <<= NULLIF($10::text, '')::inet)
+   AND ($11::text = '' OR e.repository = $11::text)
+   AND ($12::text = '' OR e.project = $12::text)
+   AND ($13::text = '' OR e.resource_type = $13::text)
+   AND ($14::text = '' OR e.resource_id = $14::text)
+   AND ($15::text = '' OR e.trace_id = $15::text)
+   AND (NOT $16::bool
+        OR (e.occurred_at, e.id) < ($17::text::timestamptz, $18::text::uuid))
    AND (e.action NOT IN ('artifact.downloaded', 'bastion.data_key.handed', 'artifact.deployed', 'package.published', 'npm.publish',
                     'artifact.deleted', 'oci.manifest.deleted', 'deb.package.deleted', 'npm.unpublish', 'package.deleted',
                     'ansible.version.deleted', 'authz.write.allowed', 'authz.read.allowed')
@@ -766,18 +881,18 @@ SELECT e.id::text AS id, e.occurred_at, e.action, e.category, e.outcome, e.actor
                             p.source_ip)
               = audit_row_key(e.action, e.repository, e.details, e.actor_type, e.actor_id, e.actor_name, e.token_id,
                             e.source_ip)
-            AND p.occurred_at >= e.occurred_at - make_interval(secs => $17::int)
+            AND p.occurred_at >= e.occurred_at - make_interval(secs => $19::int)
             AND p.occurred_at >= $1::text::timestamptz
             AND (p.occurred_at, p.id) < (e.occurred_at, e.id)
-            AND ($13::text = '' OR p.trace_id = $13::text)
+            AND ($15::text = '' OR p.trace_id = $15::text)
             AND ($3::text = '' OR p.action = $3::text)
             AND ($4::text = '' OR starts_with(p.action, $4::text))
             AND ($5::text = '' OR p.category = $5::text)
             AND ($6::text = '' OR p.outcome = $6::text)
-            AND ($11::text = '' OR p.resource_type = $11::text)
-            AND ($12::text = '' OR p.resource_id = $12::text)))
+            AND ($13::text = '' OR p.resource_type = $13::text)
+            AND ($14::text = '' OR p.resource_id = $14::text)))
  ORDER BY e.occurred_at DESC, e.id DESC
- LIMIT $18::int
+ LIMIT $20::int
 `
 
 type ListAuditRowsNewestParams struct {
@@ -789,6 +904,8 @@ type ListAuditRowsNewestParams struct {
 	Outcome      string
 	ActorID      string
 	ActorName    string
+	TokenID      string
+	Address      string
 	Repository   string
 	Project      string
 	ResourceType string
@@ -819,6 +936,7 @@ type ListAuditRowsNewestRow struct {
 	Endpoint     string
 	ResourceType string
 	ResourceID   string
+	ResourceName string
 	Repository   string
 	Project      string
 	Path         string
@@ -844,6 +962,8 @@ func (q *Queries) ListAuditRowsNewest(ctx context.Context, arg ListAuditRowsNewe
 		arg.Outcome,
 		arg.ActorID,
 		arg.ActorName,
+		arg.TokenID,
+		arg.Address,
 		arg.Repository,
 		arg.Project,
 		arg.ResourceType,
@@ -880,6 +1000,7 @@ func (q *Queries) ListAuditRowsNewest(ctx context.Context, arg ListAuditRowsNewe
 			&i.Endpoint,
 			&i.ResourceType,
 			&i.ResourceID,
+			&i.ResourceName,
 			&i.Repository,
 			&i.Project,
 			&i.Path,

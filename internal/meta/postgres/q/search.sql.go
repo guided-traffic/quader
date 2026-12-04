@@ -293,6 +293,84 @@ func (q *Queries) SearchServiceAccounts(ctx context.Context, arg SearchServiceAc
 	return items, nil
 }
 
+const searchTokens = `-- name: SearchTokens :many
+SELECT t.id::text AS id, t.type, t.description, t.hint, p.kind AS owner_kind, p.name AS owner_name,
+       coalesce(tt.name, '')::text AS technical_token,
+       CASE WHEN t.revoked_at IS NOT NULL THEN 'revoked'
+            WHEN t.expires_at IS NOT NULL AND t.expires_at <= now() THEN 'expired'
+            ELSE 'active' END::text AS state
+  FROM api_token t
+  JOIN principal p ON p.id = t.principal_id
+  LEFT JOIN technical_token tt ON tt.id = t.technical_token_id
+ WHERE t.type IN ('pat', 'sat')
+   AND (starts_with($1::text, t.hint)
+        OR NOT EXISTS (SELECT 1 FROM generate_series(1, cardinality($2::text[])) AS i
+                        WHERE t.hint !~ ($3::text[])[i]
+                          AND strpos(p.name, ($2::text[])[i]) = 0
+                          AND strpos(coalesce(tt.name, ''), ($2::text[])[i]) = 0
+                          AND t.description !~ ($3::text[])[i]))
+ ORDER BY (t.revoked_at IS NULL AND (t.expires_at IS NULL OR t.expires_at > now())) DESC, t.created_at DESC, t.id
+ LIMIT $4::int
+`
+
+type SearchTokensParams struct {
+	Value    string
+	Terms    []string
+	Patterns []string
+	MaxRows  int32
+}
+
+type SearchTokensRow struct {
+	ID             string
+	Type           string
+	Description    string
+	Hint           string
+	OwnerKind      string
+	OwnerName      string
+	TechnicalToken string
+	State          string
+}
+
+// The tokens of the audit log's search (api-and-ui.md R-UI-037, R-API-060): personal and service-account tokens (pat, sat) of which every
+// term is part of the description, of the hint, of the owner's name or of the technical token's name (the description and the hint are
+// matched by the patterns of textfold, as a display name is, the names, which hold no capital letter, by the folded terms), or whose hint
+// begins the text as typed (value, not folded: a token's value has capitals), so that a token pasted whole finds its token. A CI token (cit) is left out: a job's token lives minutes, and its events are found by the CI identity,
+// the actor. Active tokens first, then the newest; revoked and expired ones are found too, their events stay in the log. At most
+// max_rows. The statement reads the table of tokens through no index of the text: its cost grows with the tokens of pat and sat kept.
+func (q *Queries) SearchTokens(ctx context.Context, arg SearchTokensParams) ([]SearchTokensRow, error) {
+	rows, err := q.db.Query(ctx, searchTokens,
+		arg.Value,
+		arg.Terms,
+		arg.Patterns,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SearchTokensRow{}
+	for rows.Next() {
+		var i SearchTokensRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Type,
+			&i.Description,
+			&i.Hint,
+			&i.OwnerKind,
+			&i.OwnerName,
+			&i.TechnicalToken,
+			&i.State,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const searchUsers = `-- name: SearchUsers :many
 SELECT p.id::text AS id, p.name AS username, u.display_name, (p.status = 'disabled')::boolean AS disabled,
        coalesce(encode(a.blob_sha256, 'hex'), '')::text AS avatar_sha256, u.origin

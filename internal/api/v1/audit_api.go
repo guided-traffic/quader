@@ -28,7 +28,7 @@ import (
 
 // auditFilters are the filter parameters shared by the query and the export.
 func auditFilters() []string {
-	return []string{"action", "category", "outcome", "actor", "repository", "resourceType", "resourceId", "traceId"}
+	return []string{"action", "category", "outcome", "actor", "token", "address", "repository", "resourceType", "resourceId", "traceId"}
 }
 
 // exportBatch is the number of events one export query reads.
@@ -57,6 +57,7 @@ type auditSourceView struct {
 type auditResourceView struct {
 	Type *string `json:"type"`
 	ID   *string `json:"id"`
+	Name *string `json:"name"`
 }
 
 // auditEventView is the representation of R-OPS-017: every member is present,
@@ -98,7 +99,7 @@ func toAuditEvent(e audit.Entry) auditEventView {
 		TraceID:  nz(e.Source.TraceID),
 		Replica:  nz(e.Replica),
 		Endpoint: nz(e.Endpoint),
-		Resource: auditResourceView{Type: nz(e.Resource.Kind), ID: nz(e.Resource.ID)},
+		Resource: auditResourceView{Type: nz(e.Resource.Kind), ID: nz(e.Resource.ID), Name: nz(e.Resource.Name)},
 		// Repository, Path and Reason are columns of their own.
 		Repository: nz(e.Repository), Path: nz(e.Path), Reason: nz(e.Reason),
 		Details: details,
@@ -125,8 +126,9 @@ func onceEach(vals url.Values, names ...string) (map[string]string, error) {
 // validates the closed sets.
 func auditFilter(p map[string]string) (audit.Filter, error) {
 	f := audit.Filter{
-		Action: p["action"], Category: p["category"], Outcome: audit.Outcome(p["outcome"]), Actor: p["actor"],
-		Repository: p["repository"], ResourceType: p["resourceType"], ResourceID: p["resourceId"], TraceID: p["traceId"],
+		Action: p["action"], Category: p["category"], Outcome: audit.Outcome(p["outcome"]), Actor: p["actor"], Token: p["token"],
+		Address: p["address"], Repository: p["repository"], ResourceType: p["resourceType"], ResourceID: p["resourceId"],
+		TraceID: p["traceId"],
 	}
 	if f.Category != "" {
 		known := false
@@ -141,6 +143,9 @@ func auditFilter(p map[string]string) (audit.Filter, error) {
 	case "", audit.Success, audit.Failure, audit.Denied, audit.Warning:
 	default:
 		return f, errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter \"outcome\" must be success, failure, denied or warning.")
+	}
+	if err := audit.CheckSearch(f); err != nil {
+		return f, err
 	}
 	for _, t := range []struct {
 		name string
@@ -475,7 +480,8 @@ func (jsonlEncoder) event(b *bytes.Buffer, e auditEventView) error {
 func csvColumns() []string {
 	return []string{
 		"id", "occurredAt", "action", "category", "outcome", "actorType", "actorId", "actorName", "tokenId", "authMethod",
-		"sourceIp", "userAgent", "traceId", "replica", "endpoint", "resourceType", "resourceId", "repository", "path", "reason", "details",
+		"sourceIp", "userAgent", "traceId", "replica", "endpoint", "resourceType", "resourceId", "resourceName", "repository", "path", "reason",
+		"details",
 	}
 }
 
@@ -499,7 +505,7 @@ func (*csvEncoder) event(b *bytes.Buffer, e auditEventView) error {
 		e.ID, e.OccurredAt.Format(time.RFC3339Nano), csvSafe(e.Action), e.Category, e.Outcome,
 		csvSafe(e.Actor.Type), s(e.Actor.ID), s(e.Actor.Name), s(e.Actor.TokenID), s(e.Actor.AuthMethod),
 		s(e.Source.IP), s(e.Source.UserAgent), s(e.TraceID), s(e.Replica), s(e.Endpoint),
-		s(e.Resource.Type), s(e.Resource.ID), s(e.Repository), s(e.Path), s(e.Reason), csvSafe(string(e.Details)),
+		s(e.Resource.Type), s(e.Resource.ID), s(e.Resource.Name), s(e.Repository), s(e.Path), s(e.Reason), csvSafe(string(e.Details)),
 	})
 	w.Flush()
 	if err != nil {

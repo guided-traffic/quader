@@ -14,13 +14,13 @@
 -- failure is harmless.
 INSERT INTO audit_event (id, occurred_at, action, category, outcome, actor_type, actor_id, actor_name,
                          token_id, auth_method, source_ip, user_agent, trace_id, replica, endpoint,
-                         resource_type, resource_id, repository, project, path, reason, details)
+                         resource_type, resource_id, resource_name, repository, project, path, reason, details)
 SELECT (e ->> 'id')::uuid, COALESCE(NULLIF(e ->> 'at', '')::timestamptz, now()), e ->> 'action',
        e ->> 'category', e ->> 'outcome', e ->> 'actor_type', NULLIF(e ->> 'actor_id', '')::uuid,
        NULLIF(e ->> 'actor_name', ''), NULLIF(e ->> 'token_id', '')::uuid, NULLIF(e ->> 'auth_method', ''),
        NULLIF(e ->> 'source_ip', '')::inet, NULLIF(e ->> 'user_agent', ''), NULLIF(e ->> 'trace_id', ''),
        NULLIF(e ->> 'replica', ''), NULLIF(e ->> 'endpoint', ''), NULLIF(e ->> 'resource_type', ''),
-       NULLIF(e ->> 'resource_id', ''), NULLIF(e ->> 'repository', ''), NULLIF(e ->> 'project', ''), NULLIF(e ->> 'path', ''),
+       NULLIF(e ->> 'resource_id', ''), NULLIF(e ->> 'resource_name', ''), NULLIF(e ->> 'repository', ''), NULLIF(e ->> 'project', ''), NULLIF(e ->> 'path', ''),
        NULLIF(e ->> 'reason', ''), e -> 'details'
   FROM jsonb_array_elements(sqlc.arg(events)::text::jsonb) AS e
 ON CONFLICT (occurred_at, id) DO NOTHING
@@ -42,14 +42,17 @@ SELECT (r ->> 'id')::uuid, (r ->> 'at')::timestamptz, r ->> 'event', r -> 'entry
 -- string is "no filter". The actor is a principal's ID (actor_id, the nil UUID
 -- for none) or a name (actor_name, '' for none), never both, so that the filter
 -- is an index condition (audit_event_actor_idx, audit_event_actor_name_idx of
--- migration 00144); the action prefix is matched literally.
+-- migration 00144); the action prefix is matched literally. The token is the ID of
+-- the token the actor presented (the nil UUID for none) and the address an address
+-- or a network ('' for none) that holds the client's address (<<=); each has an
+-- index of migration 00197.
 SELECT id::text AS id, occurred_at, action, category, outcome, actor_type,
        COALESCE(actor_id::text, '')::text AS actor_id, COALESCE(actor_name, '')::text AS actor_name,
        COALESCE(token_id::text, '')::text AS token_id, COALESCE(auth_method, '')::text AS auth_method,
        COALESCE(host(source_ip), '')::text AS source_ip, COALESCE(user_agent, '')::text AS user_agent,
        COALESCE(trace_id, '')::text AS trace_id, COALESCE(replica, '')::text AS replica,
        COALESCE(endpoint, '')::text AS endpoint, COALESCE(resource_type, '')::text AS resource_type,
-       COALESCE(resource_id, '')::text AS resource_id, COALESCE(repository, '')::text AS repository, COALESCE(project, '')::text AS project,
+       COALESCE(resource_id, '')::text AS resource_id, COALESCE(resource_name, '')::text AS resource_name, COALESCE(repository, '')::text AS repository, COALESCE(project, '')::text AS project,
        COALESCE(path, '')::text AS path, COALESCE(reason, '')::text AS reason, details
   FROM audit_event
  WHERE occurred_at >= sqlc.arg(from_at)::text::timestamptz
@@ -60,6 +63,8 @@ SELECT id::text AS id, occurred_at, action, category, outcome, actor_type,
    AND (sqlc.arg(outcome)::text = '' OR outcome = sqlc.arg(outcome)::text)
    AND (sqlc.arg(actor_id)::text = '00000000-0000-0000-0000-000000000000' OR actor_id = sqlc.arg(actor_id)::text::uuid)
    AND (sqlc.arg(actor_name)::text = '' OR actor_name = sqlc.arg(actor_name)::text)
+   AND (sqlc.arg(token_id)::text = '00000000-0000-0000-0000-000000000000' OR token_id = sqlc.arg(token_id)::text::uuid)
+   AND (sqlc.arg(address)::text = '' OR source_ip <<= NULLIF(sqlc.arg(address)::text, '')::inet)
    AND (sqlc.arg(repository)::text = '' OR repository = sqlc.arg(repository)::text)
    AND (sqlc.arg(project)::text = '' OR project = sqlc.arg(project)::text)
    AND (sqlc.arg(resource_type)::text = '' OR resource_type = sqlc.arg(resource_type)::text)
@@ -78,7 +83,7 @@ SELECT id::text AS id, occurred_at, action, category, outcome, actor_type,
        COALESCE(host(source_ip), '')::text AS source_ip, COALESCE(user_agent, '')::text AS user_agent,
        COALESCE(trace_id, '')::text AS trace_id, COALESCE(replica, '')::text AS replica,
        COALESCE(endpoint, '')::text AS endpoint, COALESCE(resource_type, '')::text AS resource_type,
-       COALESCE(resource_id, '')::text AS resource_id, COALESCE(repository, '')::text AS repository, COALESCE(project, '')::text AS project,
+       COALESCE(resource_id, '')::text AS resource_id, COALESCE(resource_name, '')::text AS resource_name, COALESCE(repository, '')::text AS repository, COALESCE(project, '')::text AS project,
        COALESCE(path, '')::text AS path, COALESCE(reason, '')::text AS reason, details
   FROM audit_event
  WHERE occurred_at >= sqlc.arg(from_at)::text::timestamptz
@@ -89,6 +94,8 @@ SELECT id::text AS id, occurred_at, action, category, outcome, actor_type,
    AND (sqlc.arg(outcome)::text = '' OR outcome = sqlc.arg(outcome)::text)
    AND (sqlc.arg(actor_id)::text = '00000000-0000-0000-0000-000000000000' OR actor_id = sqlc.arg(actor_id)::text::uuid)
    AND (sqlc.arg(actor_name)::text = '' OR actor_name = sqlc.arg(actor_name)::text)
+   AND (sqlc.arg(token_id)::text = '00000000-0000-0000-0000-000000000000' OR token_id = sqlc.arg(token_id)::text::uuid)
+   AND (sqlc.arg(address)::text = '' OR source_ip <<= NULLIF(sqlc.arg(address)::text, '')::inet)
    AND (sqlc.arg(repository)::text = '' OR repository = sqlc.arg(repository)::text)
    AND (sqlc.arg(project)::text = '' OR project = sqlc.arg(project)::text)
    AND (sqlc.arg(resource_type)::text = '' OR resource_type = sqlc.arg(resource_type)::text)
@@ -99,6 +106,32 @@ SELECT id::text AS id, occurred_at, action, category, outcome, actor_type,
  ORDER BY occurred_at ASC, id ASC
  LIMIT sqlc.arg(row_limit)::int;
 
+-- name: CountAuditEvents :many
+-- The strip above the audit log (api-and-ui.md R-UI-037, R-OPS-017): the number of events the filters of ListAuditEventsNewest choose
+-- in each cell of cell_seconds, the cells counted back from to_at (date_bin with to_at as its origin), within [from_at, to_at). A cell
+-- without an event has no row; the caller fills it. One aggregate over the range, read through the index of the filter that is set (the
+-- actor, the token, the address, the repository, the action) or through the primary key's time where none is.
+SELECT date_bin(make_interval(secs => sqlc.arg(cell_seconds)::int), occurred_at, sqlc.arg(to_at)::text::timestamptz)::timestamptz AS cell_start,
+       count(*)::bigint AS events
+  FROM audit_event
+ WHERE occurred_at >= sqlc.arg(from_at)::text::timestamptz
+   AND occurred_at < sqlc.arg(to_at)::text::timestamptz
+   AND (sqlc.arg(action)::text = '' OR action = sqlc.arg(action)::text)
+   AND (sqlc.arg(action_prefix)::text = '' OR starts_with(action, sqlc.arg(action_prefix)::text))
+   AND (sqlc.arg(category)::text = '' OR category = sqlc.arg(category)::text)
+   AND (sqlc.arg(outcome)::text = '' OR outcome = sqlc.arg(outcome)::text)
+   AND (sqlc.arg(actor_id)::text = '00000000-0000-0000-0000-000000000000' OR actor_id = sqlc.arg(actor_id)::text::uuid)
+   AND (sqlc.arg(actor_name)::text = '' OR actor_name = sqlc.arg(actor_name)::text)
+   AND (sqlc.arg(token_id)::text = '00000000-0000-0000-0000-000000000000' OR token_id = sqlc.arg(token_id)::text::uuid)
+   AND (sqlc.arg(address)::text = '' OR source_ip <<= NULLIF(sqlc.arg(address)::text, '')::inet)
+   AND (sqlc.arg(repository)::text = '' OR repository = sqlc.arg(repository)::text)
+   AND (sqlc.arg(project)::text = '' OR project = sqlc.arg(project)::text)
+   AND (sqlc.arg(resource_type)::text = '' OR resource_type = sqlc.arg(resource_type)::text)
+   AND (sqlc.arg(resource_id)::text = '' OR resource_id = sqlc.arg(resource_id)::text)
+   AND (sqlc.arg(trace_id)::text = '' OR trace_id = sqlc.arg(trace_id)::text)
+ GROUP BY 1
+ ORDER BY 1;
+
 -- name: GetAuditEvent :many
 -- One event by id. The caller bounds occurred_at around the time a UUIDv7 id
 -- carries, so only the partitions of that window are read.
@@ -108,7 +141,7 @@ SELECT id::text AS id, occurred_at, action, category, outcome, actor_type,
        COALESCE(host(source_ip), '')::text AS source_ip, COALESCE(user_agent, '')::text AS user_agent,
        COALESCE(trace_id, '')::text AS trace_id, COALESCE(replica, '')::text AS replica,
        COALESCE(endpoint, '')::text AS endpoint, COALESCE(resource_type, '')::text AS resource_type,
-       COALESCE(resource_id, '')::text AS resource_id, COALESCE(repository, '')::text AS repository, COALESCE(project, '')::text AS project,
+       COALESCE(resource_id, '')::text AS resource_id, COALESCE(resource_name, '')::text AS resource_name, COALESCE(repository, '')::text AS repository, COALESCE(project, '')::text AS project,
        COALESCE(path, '')::text AS path, COALESCE(reason, '')::text AS reason, details
   FROM audit_event
  WHERE id = sqlc.arg(id)::text::uuid
@@ -152,7 +185,7 @@ SELECT e.id::text AS id, e.occurred_at, e.action, e.category, e.outcome, e.actor
        COALESCE(host(e.source_ip), '')::text AS source_ip, COALESCE(e.user_agent, '')::text AS user_agent,
        COALESCE(e.trace_id, '')::text AS trace_id, COALESCE(e.replica, '')::text AS replica,
        COALESCE(e.endpoint, '')::text AS endpoint, COALESCE(e.resource_type, '')::text AS resource_type,
-       COALESCE(e.resource_id, '')::text AS resource_id, COALESCE(e.repository, '')::text AS repository, COALESCE(e.project, '')::text AS project,
+       COALESCE(e.resource_id, '')::text AS resource_id, COALESCE(e.resource_name, '')::text AS resource_name, COALESCE(e.repository, '')::text AS repository, COALESCE(e.project, '')::text AS project,
        COALESCE(e.path, '')::text AS path, COALESCE(e.reason, '')::text AS reason, e.details
   FROM audit_event e
  WHERE e.occurred_at >= sqlc.arg(from_at)::text::timestamptz
@@ -163,6 +196,8 @@ SELECT e.id::text AS id, e.occurred_at, e.action, e.category, e.outcome, e.actor
    AND (sqlc.arg(outcome)::text = '' OR e.outcome = sqlc.arg(outcome)::text)
    AND (sqlc.arg(actor_id)::text = '00000000-0000-0000-0000-000000000000' OR e.actor_id = sqlc.arg(actor_id)::text::uuid)
    AND (sqlc.arg(actor_name)::text = '' OR e.actor_name = sqlc.arg(actor_name)::text)
+   AND (sqlc.arg(token_id)::text = '00000000-0000-0000-0000-000000000000' OR e.token_id = sqlc.arg(token_id)::text::uuid)
+   AND (sqlc.arg(address)::text = '' OR e.source_ip <<= NULLIF(sqlc.arg(address)::text, '')::inet)
    AND (sqlc.arg(repository)::text = '' OR e.repository = sqlc.arg(repository)::text)
    AND (sqlc.arg(project)::text = '' OR e.project = sqlc.arg(project)::text)
    AND (sqlc.arg(resource_type)::text = '' OR e.resource_type = sqlc.arg(resource_type)::text)
@@ -247,7 +282,7 @@ SELECT c.ord::int AS ord, c.n::int AS n, c.k::text AS key,
        COALESCE(host(a.source_ip), '')::text AS source_ip, COALESCE(a.user_agent, '')::text AS user_agent,
        COALESCE(a.trace_id, '')::text AS trace_id, COALESCE(a.replica, '')::text AS replica,
        COALESCE(a.endpoint, '')::text AS endpoint, COALESCE(a.resource_type, '')::text AS resource_type,
-       COALESCE(a.resource_id, '')::text AS resource_id, COALESCE(a.repository, '')::text AS repository, COALESCE(a.project, '')::text AS project,
+       COALESCE(a.resource_id, '')::text AS resource_id, COALESCE(a.resource_name, '')::text AS resource_name, COALESCE(a.repository, '')::text AS repository, COALESCE(a.project, '')::text AS project,
        COALESCE(a.path, '')::text AS path, COALESCE(a.reason, '')::text AS reason, a.details
   FROM chain c
   JOIN audit_event a ON a.occurred_at = c.occurred_at AND a.id = c.id

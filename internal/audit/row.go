@@ -61,6 +61,7 @@ type row struct {
 	Endpoint     string          `json:"endpoint"`
 	ResourceType string          `json:"resource_type"`
 	ResourceID   string          `json:"resource_id"`
+	ResourceName string          `json:"resource_name"`
 	Repository   string          `json:"repository"`
 	Project      string          `json:"project"`
 	Path         string          `json:"path"`
@@ -79,7 +80,8 @@ func toRow(t EventType, ev Event, id string, at time.Time, replica string) (row,
 		SourceIP: addrOrEmpty(ev.Source.ClientAddr), UserAgent: clip(ev.Source.UserAgent, maxLongTxt),
 		TraceID: clip(ev.Source.TraceID, maxText), Endpoint: clip(ev.Endpoint, maxText),
 		ResourceType: clip(ev.Subject.Kind, maxText), ResourceID: clip(firstNonEmpty(ev.Subject.ID, ev.Subject.Name), maxText),
-		Repository: clip(ev.Repository, maxText), Project: clip(ev.Project, maxText), Path: clip(ev.Path, maxLongTxt), Reason: clip(ev.Reason, maxText),
+		ResourceName: clip(ev.Subject.Name, maxText),
+		Repository:   clip(ev.Repository, maxText), Project: clip(ev.Project, maxText), Path: clip(ev.Path, maxLongTxt), Reason: clip(ev.Reason, maxText),
 	}
 	if !at.IsZero() {
 		r.At = at.UTC().Format(time.RFC3339Nano)

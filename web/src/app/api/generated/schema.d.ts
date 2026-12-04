@@ -499,6 +499,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audit/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count the audit events per cell of a range
+         * @description The strip above the audit log's list (R-OPS-017, R-UI-037): how many events the filters choose in each cell of the
+         *     range, from one aggregate of the database. The filters and the range are those of `GET /api/v1/audit/events`; the
+         *     range is at most 400 days (`400 invalid_audit_range`). The cells end at `to` (default now) and are counted back from
+         *     it, aligned to no calendar; their length is the shortest of 1 and 5 minutes, a quarter of an hour, an hour, 6 hours, a
+         *     day, 3 days, a week and 30 days that cuts the range into at most 52 cells: 24 hours are 24 cells of an hour, 7 days 28
+         *     of six hours, 30 days 30 of a day, 90 days 30 of three days, 52 weeks 52 of a week. The first cell may start before
+         *     `from`; it counts from `from`. Every cell is present, oldest first, an empty one with 0. The counts are of events, not of
+         *     the rows of `GET /api/v1/audit/rows`: a download of 13 items counts 13. A read that answers writes `audit.read` as the
+         *     list's does.
+         */
+        get: operations["getAuditTimeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/system/jobs": {
         parameters: {
             query?: never;
@@ -8249,7 +8277,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Suggest repositories, packages, projects, users, groups and service accounts for a text
+         * Suggest repositories, packages, projects, users, groups, service accounts and tokens for a text
          * @description The suggestions of the UI's search field (R-API-060): in one request, the best `limit` matches of `q` for each kind of
          *     `kind`, among what the caller may read (R-API-061), ranked by R-API-062. The answer holds one member per kind asked
          *     and none for a kind not asked; each member's `more` is `true` when the kind left out a readable match it found. It is
@@ -8263,7 +8291,10 @@ export interface paths {
          *     are cut, `hideExistence` changes nothing here, and a repository's or a package's project is named by its key only.
          *     `kind` `user`, `group` or `service_account` needs `identities:read`: without it the answer is `403` before any lookup,
          *     the same for every `q`. These three kinds are what the fields of the admin area that name a principal search
-         *     (R-UI-150); a service account is active and named by its stored name, a project's with its project. A caller without a credential gets `401` while no repository's artifacts are `public`. The request costs a fixed
+         *     (R-UI-150); a service account is active and named by its stored name, a project's with its project. `kind` `token` needs
+         *     `tokens:read` (`403` before any lookup otherwise): the personal and service-account tokens whose description, hint, owner or
+         *     technical token holds every term, or whose hint begins the text (a value pasted whole), active ones first; the audit log's
+         *     search names a token so (R-UI-037). A caller without a credential gets `401` while no repository's artifacts are `public`. The request costs a fixed
          *     number of statements (R-API-064) and is limited by the class `read`, or `anonymous` without a credential (R-API-016).
          */
         get: operations["getSearchSuggestions"];
@@ -10210,6 +10241,11 @@ export interface components {
         AuditResource: {
             type: string | null;
             id: string | null;
+            /**
+             * @description The resource's name where its producer named it beside its identifier (a user's username beside its ID, a repository's
+             *     `<project>/<key>`), as it was when the event was written; `null` for none (R-UI-037 links the target by it).
+             */
+            name: string | null;
         };
         /** @description One audit event (R-OPS-017). The event names, categories and the shape of `details` per name are R-OPS-016; `details` never holds a secret. */
         AuditEvent: {
@@ -10310,6 +10346,33 @@ export interface components {
             replica: string | null;
             /** @description `link` or `handover` for an item not delivered by Quader's own bytes. */
             delivery: string | null;
+        };
+        /** @description The cells of a range of the audit log's strip (R-OPS-017, R-UI-037), oldest first. */
+        AuditTimeline: {
+            /**
+             * Format: date-time
+             * @description The range's start, inclusive.
+             */
+            from: string;
+            /**
+             * Format: date-time
+             * @description The range's end, exclusive; the last cell ends here.
+             */
+            to: string;
+            /**
+             * Format: int64
+             * @description The length of every cell.
+             */
+            cellSeconds: number;
+            cells: {
+                /** Format: date-time */
+                start: string;
+                /**
+                 * Format: int64
+                 * @description The events of the filters in the cell, 0 for none.
+                 */
+                events: number;
+            }[];
         };
         AuditRowList: {
             items: components["schemas"]["AuditRow"][];
@@ -20104,6 +20167,7 @@ export interface components {
             users?: components["schemas"]["UserSuggestions"];
             groups?: components["schemas"]["GroupSuggestions"];
             serviceAccounts?: components["schemas"]["ServiceAccountSuggestions"];
+            tokens?: components["schemas"]["TokenSuggestions"];
         };
         DocumentationSuggestions: {
             items: components["schemas"]["DocumentationHit"][];
@@ -20266,6 +20330,33 @@ export interface components {
             description: string;
             /** @description The project of the account, `null` for an instance-wide one. */
             project: string | null;
+        };
+        TokenSuggestions: {
+            items: components["schemas"]["TokenSuggestion"][];
+            /** @description Another matching token was left out. */
+            more: boolean;
+        };
+        /**
+         * @description A personal or service-account token as the audit log's search names it (R-UI-037): never its value. A CI token is never
+         *     suggested; its events are found by its CI identity.
+         */
+        TokenSuggestion: {
+            /**
+             * Format: uuid
+             * @description The token's ID, the `token` filter of the audit log and the `actor.tokenId` of its events.
+             */
+            id: string;
+            /** @enum {string} */
+            type: "pat" | "sat";
+            /** @description What the token's creator wrote; empty for a token the server made for a purpose of its own. */
+            description: string;
+            /** @description The prefix and the first characters of the value. */
+            hint: string;
+            owner: components["schemas"]["TokenOwner"];
+            /** @description The name of the technical token a service-account token is a secret of, `null` for a personal token. */
+            technicalToken: string | null;
+            /** @enum {string} */
+            state: "active" | "expired" | "revoked";
         };
         /** @description Every figure of R-LIM-004, each present in an answer; `null` is unlimited. Bytes are bytes. */
         LimitFigures: {
@@ -22568,6 +22659,14 @@ export interface operations {
                 outcome?: string;
                 /** @description A principal ID or a name. */
                 actor?: string;
+                /** @description The ID of the token the actor presented (`actor.tokenId`), a UUID; else `400` with the pointer `token`. */
+                token?: string;
+                /**
+                 * @description A client address or a network in CIDR notation, IPv4 or IPv6 (`10.40.0.12`, `10.40.0.0/24`, `2001:db8::/48`): the events
+                 *     whose client address (`source.ip`) lies in it. The host bits of a network are ignored. Anything else is `400` with the
+                 *     pointer `address`.
+                 */
+                address?: string;
                 repository?: string;
                 resourceType?: string;
                 resourceId?: string;
@@ -22616,7 +22715,8 @@ export interface operations {
                      *           "endpoint": "default",
                      *           "resource": {
                      *             "type": "permission_policy",
-                     *             "id": "8c0d2f4e-1f64-4b7a-9d0e-3b5c7a9e1f20"
+                     *             "id": "8c0d2f4e-1f64-4b7a-9d0e-3b5c7a9e1f20",
+                     *             "name": "release-readers"
                      *           },
                      *           "repository": null,
                      *           "path": null,
@@ -22659,6 +22759,14 @@ export interface operations {
                 outcome?: string;
                 /** @description A principal ID or a name. */
                 actor?: string;
+                /** @description The ID of the token the actor presented (`actor.tokenId`), a UUID; else `400` with the pointer `token`. */
+                token?: string;
+                /**
+                 * @description A client address or a network in CIDR notation, IPv4 or IPv6 (`10.40.0.12`, `10.40.0.0/24`, `2001:db8::/48`): the events
+                 *     whose client address (`source.ip`) lies in it. The host bits of a network are ignored. Anything else is `400` with the
+                 *     pointer `address`.
+                 */
+                address?: string;
                 repository?: string;
                 resourceType?: string;
                 resourceId?: string;
@@ -22745,6 +22853,14 @@ export interface operations {
                 outcome?: string;
                 /** @description A principal ID (a UUID, matched against the actor's ID) or a name (matched against the actor's name). */
                 actor?: string;
+                /** @description The ID of the token the actor presented (`actor.tokenId`), a UUID; else `400` with the pointer `token`. */
+                token?: string;
+                /**
+                 * @description A client address or a network in CIDR notation, IPv4 or IPv6 (`10.40.0.12`, `10.40.0.0/24`, `2001:db8::/48`): the events
+                 *     whose client address (`source.ip`) lies in it. The host bits of a network are ignored. Anything else is `400` with the
+                 *     pointer `address`.
+                 */
+                address?: string;
                 repository?: string;
                 resourceType?: string;
                 resourceId?: string;
@@ -22794,7 +22910,8 @@ export interface operations {
                      *             "endpoint": "default",
                      *             "resource": {
                      *               "type": "repository",
-                     *               "id": null
+                     *               "id": null,
+                     *               "name": null
                      *             },
                      *             "repository": "platform/images",
                      *             "path": "acme/app/_tags/1.4.0",
@@ -22883,6 +23000,75 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             412: components["responses"]["PreconditionFailed"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getAuditTimeline: {
+        parameters: {
+            query?: {
+                /** @description Start of the range, inclusive (RFC 3339); default the last 24 hours. */
+                from?: string;
+                /** @description End of the range, exclusive (RFC 3339); default open. */
+                to?: string;
+                /** @description An event name, or a prefix ending in `.*` such as `authz.*`. */
+                action?: string;
+                /** @description One of auth, token, identity, authz, repository, content, system, config, webhook. */
+                category?: string;
+                /** @description success, failure, denied or warning (Q-AUTH-402). */
+                outcome?: string;
+                /** @description A principal ID (a UUID, matched against the actor's ID) or a name (matched against the actor's name). */
+                actor?: string;
+                /** @description The ID of the token the actor presented (`actor.tokenId`), a UUID; else `400` with the pointer `token`. */
+                token?: string;
+                /**
+                 * @description A client address or a network in CIDR notation, IPv4 or IPv6 (`10.40.0.12`, `10.40.0.0/24`, `2001:db8::/48`): the events
+                 *     whose client address (`source.ip`) lies in it. The host bits of a network are ignored. Anything else is `400` with the
+                 *     pointer `address`.
+                 */
+                address?: string;
+                repository?: string;
+                resourceType?: string;
+                resourceId?: string;
+                /** @description The trace ID the client received as `X-Request-Id`. */
+                traceId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cells of the range. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "from": "2026-11-03T09:00:00Z",
+                     *       "to": "2026-12-03T09:00:00Z",
+                     *       "cellSeconds": 86400,
+                     *       "cells": [
+                     *         {
+                     *           "start": "2026-11-03T09:00:00Z",
+                     *           "events": 0
+                     *         },
+                     *         {
+                     *           "start": "2026-11-04T09:00:00Z",
+                     *           "events": 214
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AuditTimeline"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -38508,9 +38694,9 @@ export interface operations {
                  * @description The kinds to suggest, repeated or comma-separated; `repository,package,project` when absent. `documentation` suggests
                  *     modules, plugins and roles of the newest version of the collections the caller may read, by the rule of
                  *     `GET /api/v1/search/documentation` (R-ANS-058). An unknown kind answers `400 malformed_request`; `user`, `group` and
-                 *     `service_account` need `identities:read` (`403` otherwise).
+                 *     `service_account` need `identities:read`, `token` needs `tokens:read` (`403` otherwise).
                  */
-                kind?: ("repository" | "package" | "project" | "documentation" | "user" | "group" | "service_account")[];
+                kind?: ("repository" | "package" | "project" | "documentation" | "user" | "group" | "service_account" | "token")[];
                 /** @description Suggestions per kind, 1 to 10; else `400 malformed_request`. */
                 limit?: number;
             };

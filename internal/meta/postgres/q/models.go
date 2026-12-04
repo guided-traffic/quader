@@ -248,6 +248,7 @@ type AuditEvent struct {
 	Path         pgtype.Text
 	Reason       pgtype.Text
 	Details      json.RawMessage
+	ResourceName pgtype.Text
 }
 
 type AuditPolicy struct {

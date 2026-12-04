@@ -119,6 +119,54 @@ func (s *Server) ListAuditRows(w http.ResponseWriter, r *http.Request, _ gen.Lis
 	WritePage(w, r, page)
 }
 
+type auditTimelineCellView struct {
+	Start  time.Time `json:"start"`
+	Events int64     `json:"events"`
+}
+
+type auditTimelineView struct {
+	From        time.Time               `json:"from"`
+	To          time.Time               `json:"to"`
+	CellSeconds int64                   `json:"cellSeconds"`
+	Cells       []auditTimelineCellView `json:"cells"`
+}
+
+// GetAuditTimeline implements GET /api/v1/audit/timeline (R-OPS-017, R-UI-037): the events of the filters of the list per cell of the
+// range, from one aggregate. It takes the list's filters and range and no page; a read that answers writes audit.read as the list's.
+func (s *Server) GetAuditTimeline(w http.ResponseWriter, r *http.Request, _ gen.GetAuditTimelineParams) {
+	store, err := s.auditStore()
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	names := append([]string{"from", "to"}, auditFilters()...)
+	err = onlyParams(r.URL.Query(), names)
+	var params map[string]string
+	if err == nil {
+		params, err = onceEach(r.URL.Query(), names...)
+	}
+	var filter audit.Filter
+	if err == nil {
+		filter, err = auditFilter(params)
+	}
+	var tl audit.Timeline
+	if err == nil {
+		tl, err = store.Timeline(r.Context(), filter)
+	}
+	if err == nil {
+		err = s.recordRead(r, listRead(audit.ReadTimeline, filter, params))
+	}
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	out := auditTimelineView{From: tl.From, To: tl.To, CellSeconds: int64(tl.Cell / time.Second), Cells: make([]auditTimelineCellView, 0, len(tl.Cells))}
+	for _, c := range tl.Cells {
+		out.Cells = append(out.Cells, auditTimelineCellView{Start: c.Start.UTC(), Events: c.Events})
+	}
+	writeJSON(w, r, http.StatusOK, out)
+}
+
 // ListAuditRowEvents implements GET /api/v1/audit/rows/{id}/events (R-OPS-055, R-OPS-056): the events of one row of several events,
 // oldest first. The cursor names the row it was issued for, so that a cursor of another row is refused.
 func (s *Server) ListAuditRowEvents(w http.ResponseWriter, r *http.Request, id string, _ gen.ListAuditRowEventsParams) {

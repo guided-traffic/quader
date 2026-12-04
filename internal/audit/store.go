@@ -48,7 +48,8 @@ type Entry struct {
 	Source   Source
 	Replica  string
 	Endpoint string
-	// Resource is the object the event concerns: Kind is resource_type, ID is resource_id.
+	// Resource is the object the event concerns: Kind is resource_type, ID is resource_id, Name is resource_name (the name its
+	// producer gave beside an identifier, empty for none and for an event written before the column).
 	Resource   Subject
 	Repository string
 	Path       string
@@ -66,7 +67,11 @@ type Filter struct {
 	Category string
 	Outcome  Outcome
 	// Actor is an actor's ID (a UUID, matched against actor_id) or an actor's name (anything else, matched against actor_name).
-	Actor        string
+	Actor string
+	// Token is the ID of the token the actor presented (token_id), a UUID.
+	Token string
+	// Address is a client address or a network in CIDR notation, IPv4 or IPv6: an event matches whose client address lies in it.
+	Address      string
 	Repository   string
 	ResourceType string
 	ResourceID   string
@@ -138,7 +143,7 @@ func (s *Store) Query(ctx context.Context, f Filter, p Page) (Result, error) {
 		if p.Oldest {
 			got, err := qs.ListAuditEventsOldest(ctx, q.ListAuditEventsOldestParams{
 				FromAt: from, ToAt: to, Action: exact, ActionPrefix: prefix,
-				Category: f.Category, Outcome: string(f.Outcome), ActorName: actorName, ActorID: actorID,
+				Category: f.Category, Outcome: string(f.Outcome), ActorName: actorName, ActorID: actorID, TokenID: a.tokenID, Address: a.address,
 				Repository: f.Repository, ResourceType: f.ResourceType, ResourceID: f.ResourceID, TraceID: f.TraceID,
 				HasCursor: hasCursor, CursorAt: cursorAt, CursorID: cursorID, RowLimit: int32(limit + 1), //nolint:gosec // limit <= MaxLimit
 			})
@@ -151,7 +156,7 @@ func (s *Store) Query(ctx context.Context, f Filter, p Page) (Result, error) {
 		} else {
 			got, err := qs.ListAuditEventsNewest(ctx, q.ListAuditEventsNewestParams{
 				FromAt: from, ToAt: to, Action: exact, ActionPrefix: prefix,
-				Category: f.Category, Outcome: string(f.Outcome), ActorName: actorName, ActorID: actorID,
+				Category: f.Category, Outcome: string(f.Outcome), ActorName: actorName, ActorID: actorID, TokenID: a.tokenID, Address: a.address,
 				Repository: f.Repository, ResourceType: f.ResourceType, ResourceID: f.ResourceID, TraceID: f.TraceID,
 				HasCursor: hasCursor, CursorAt: cursorAt, CursorID: cursorID, RowLimit: int32(limit + 1), //nolint:gosec // limit <= MaxLimit
 			})
@@ -182,15 +187,17 @@ type queryArgs struct {
 	// actorID is the filter's actor as a principal's ID, the nil UUID for none; actorName the filter's actor as a name, "" for none.
 	// One of them is set: an actor that is a UUID is an ID, any other a name, so that either is an index condition (R-OPS-017).
 	from, to, exact, prefix, actorID, actorName string
-	limit                                       int
-	hasCursor                                   bool
-	cursorAt, cursorID                          string
+	// tokenID is the filter's token, the nil UUID for none; address the filter's address or network as a network ("" for none).
+	tokenID, address   string
+	limit              int
+	hasCursor          bool
+	cursorAt, cursorID string
 }
 
 // args checks a filter and a page and turns them into statement arguments: the range (a zero From is the last [DefaultWindow], a
 // zero To open), the action as an exact name or a prefix, the actor as an ID where it is one, the limit and the cursor.
 func (s *Store) args(f Filter, p Page) (queryArgs, error) {
-	a := queryArgs{to: "infinity", actorID: nilUUID, cursorAt: "1970-01-01T00:00:00Z", cursorID: nilUUID}
+	a := queryArgs{to: "infinity", actorID: nilUUID, tokenID: nilUUID, cursorAt: "1970-01-01T00:00:00Z", cursorID: nilUUID}
 	if !f.To.IsZero() {
 		a.to = f.To.UTC().Format(time.RFC3339Nano)
 	}
@@ -215,6 +222,10 @@ func (s *Store) args(f Filter, p Page) (queryArgs, error) {
 		a.actorID = id
 	} else {
 		a.actorName = f.Actor
+	}
+	var err error
+	if a.tokenID, a.address, err = tokenAndAddress(f); err != nil {
+		return a, err
 	}
 	if a.hasCursor = p.After != nil; a.hasCursor {
 		a.cursorAt, a.cursorID = p.After.OccurredAt.UTC().Format(time.RFC3339Nano), strings.ToLower(p.After.ID)
@@ -354,42 +365,42 @@ func (s *Store) SyncRetention(ctx context.Context, days int, log *slog.Logger) e
 }
 
 func entryOf(id string, at time.Time, action, category, outcome, actorType, actorID, actorName, tokenID, authMethod,
-	ip, ua, trace, replica, endpoint, rtype, rid, repo, path, reason string, details []byte,
+	ip, ua, trace, replica, endpoint, rtype, rid, rname, repo, path, reason string, details []byte,
 ) Entry {
 	return Entry{
 		ID: id, OccurredAt: at, Action: action, Category: category, Outcome: Outcome(outcome),
 		Actor:  Actor{Kind: actorType, ID: actorID, Name: actorName, TokenID: tokenID, AuthMethod: authMethod},
 		Source: Source{ClientAddr: ip, UserAgent: ua, TraceID: trace}, Replica: replica, Endpoint: endpoint,
-		Resource: Subject{Kind: rtype, ID: rid}, Repository: repo, Path: path, Reason: reason, Details: details,
+		Resource: Subject{Kind: rtype, ID: rid, Name: rname}, Repository: repo, Path: path, Reason: reason, Details: details,
 	}
 }
 
 func fromNewest(r q.ListAuditEventsNewestRow) Entry {
 	return entryOf(r.ID, r.OccurredAt, r.Action, r.Category, r.Outcome, r.ActorType, r.ActorID, r.ActorName, r.TokenID,
 		r.AuthMethod, r.SourceIp, r.UserAgent, r.TraceID, r.Replica, r.Endpoint, r.ResourceType, r.ResourceID,
-		r.Repository, r.Path, r.Reason, r.Details)
+		r.ResourceName, r.Repository, r.Path, r.Reason, r.Details)
 }
 
 func fromOldest(r q.ListAuditEventsOldestRow) Entry {
 	return entryOf(r.ID, r.OccurredAt, r.Action, r.Category, r.Outcome, r.ActorType, r.ActorID, r.ActorName, r.TokenID,
 		r.AuthMethod, r.SourceIp, r.UserAgent, r.TraceID, r.Replica, r.Endpoint, r.ResourceType, r.ResourceID,
-		r.Repository, r.Path, r.Reason, r.Details)
+		r.ResourceName, r.Repository, r.Path, r.Reason, r.Details)
 }
 
 func fromGet(r q.GetAuditEventRow) Entry {
 	return entryOf(r.ID, r.OccurredAt, r.Action, r.Category, r.Outcome, r.ActorType, r.ActorID, r.ActorName, r.TokenID,
 		r.AuthMethod, r.SourceIp, r.UserAgent, r.TraceID, r.Replica, r.Endpoint, r.ResourceType, r.ResourceID,
-		r.Repository, r.Path, r.Reason, r.Details)
+		r.ResourceName, r.Repository, r.Path, r.Reason, r.Details)
 }
 
 func fromRows(r q.ListAuditRowsNewestRow) Entry {
 	return entryOf(r.ID, r.OccurredAt, r.Action, r.Category, r.Outcome, r.ActorType, r.ActorID, r.ActorName, r.TokenID,
 		r.AuthMethod, r.SourceIp, r.UserAgent, r.TraceID, r.Replica, r.Endpoint, r.ResourceType, r.ResourceID,
-		r.Repository, r.Path, r.Reason, r.Details)
+		r.ResourceName, r.Repository, r.Path, r.Reason, r.Details)
 }
 
 func fromMember(r q.ListAuditGroupMembersRow) Entry {
 	return entryOf(r.ID, r.OccurredAt, r.Action, r.Category, r.Outcome, r.ActorType, r.ActorID, r.ActorName, r.TokenID,
 		r.AuthMethod, r.SourceIp, r.UserAgent, r.TraceID, r.Replica, r.Endpoint, r.ResourceType, r.ResourceID,
-		r.Repository, r.Path, r.Reason, r.Details)
+		r.ResourceName, r.Repository, r.Path, r.Reason, r.Details)
 }
