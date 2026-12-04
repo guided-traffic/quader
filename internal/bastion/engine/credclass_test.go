@@ -67,11 +67,11 @@ func TestR_BAS_035_R_BAS_036_AMalformedCredentialCountsInTheAnonymousRequestClas
 		t.Fatalf("a well-formed token during the timeout = %d %s", rec.Code, rec.Body.String())
 	}
 	// The anonymous burst of 40 is spent: the 41st malformed credential is refused by the anonymous request limit, and its policy
-	// names the anonymous figures of the configuration the engine reads (the built-in one here: 1,000 at 50 a second; the
+	// names the anonymous figures of the configuration the engine reads (the built-in one here: 2,500 at 50 a second; the
 	// authenticated class would be 4,000).
 	rec := h.fromWith(junk, http.MethodGet, read, "", "Authorization", "Basic !!!")
 	if rec.Code != http.StatusTooManyRequests || problemCode(rec) != iface.CodeRateLimited ||
-		rec.Header().Get("RateLimit-Policy") != `"requests";q=1000;w=20` {
+		rec.Header().Get("RateLimit-Policy") != `"requests";q=2500;w=50` {
 		t.Fatalf("the 41st malformed credential = %d %v %s", rec.Code, rec.Header(), rec.Body.String())
 	}
 	// A well-formed token counts in the authenticated class whatever its path: 41 requests of a path that is no address are 404.

@@ -1306,8 +1306,8 @@ Both are Jobs of the binary's command `quader backup`, not roles. They serve not
 | `ingress.backendTLS.caSecret` | `""`; empty = the listener's Secret (tls.existingSecret or \<fullname\>-tls), which must carry ca.crt |
 | `edgeLimit` | stage 1 of the blocking; HAProxy Ingress counts HTTP requests, also on a kept-alive connection; rendered into bastion.edge\_limit and reported to the main installation |
 | `edgeLimit.enabled` | `true` |
-| `edgeLimit.requestsPerSecond` | `1000`; per address, in the last second, no burst; keep it above the signed-in flood figure of the Bastion's registration, which the card warns about |
-| `edgeLimit.connections` | `256`; per address: requests in flight at once |
+| `edgeLimit.requestsPerSecond` | `2500`; default; per address, in the last second, no burst: a warm dotnet restore of 1,000 packages is 2,001; keep it above the signed-in flood figure of the Bastion's registration, which the card warns about |
+| `edgeLimit.connections` | `1024`; default; per address: requests in flight at once, one replica's server.max\_in\_flight: a cold dotnet restore holds one per package |
 | `edgeLimit.exemptCIDRs` | `[]`; addresses the ingress does not limit (limit-whitelist); example: \["198.51.100.0/24"\] |
 
 </details>

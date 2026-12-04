@@ -33477,7 +33477,7 @@ components:
           mode: enforce
           preset: internet
           flood:
-            anonymous: {requestsPerSecond: 50, burst: 1000, missesPerMinute: 1000}
+            anonymous: {requestsPerSecond: 50, burst: 2500, missesPerMinute: 2500}
             authenticated: {requestsPerSecond: 200, burst: 4000, missesPerMinute: 4000}
             gui: {requestsPerSecond: 20, burst: 100}
             failedAuth: {maxFailures: 20, windowSeconds: 600, timeoutSeconds: 900}
@@ -33627,7 +33627,7 @@ components:
         name: internet
         kinds: {anonymous: bastion-anonymous, user: bastion-signed-in, technicalToken: bastion-signed-in, ci: bastion-signed-in, administrator: bastion-signed-in}
         flood:
-          anonymous: {requestsPerSecond: 50, burst: 1000, missesPerMinute: 1000}
+          anonymous: {requestsPerSecond: 50, burst: 2500, missesPerMinute: 2500}
           authenticated: {requestsPerSecond: 200, burst: 4000, missesPerMinute: 4000}
           gui: {requestsPerSecond: 20, burst: 100}
           failedAuth: {maxFailures: 20, windowSeconds: 600, timeoutSeconds: 900}

@@ -33,6 +33,9 @@ func TestR_BAS_092_TheDefaultsHoldOneNormalCommandOfEveryClient(t *testing.T) {
 		{"npm ci of 475 packages, anonymous", 475, 2500 * time.Millisecond, false},
 		{"two npm ci of 475 packages at once, anonymous", 950, 2500 * time.Millisecond, false},
 		{"ten pulls of 40 layers in a row, anonymous", 480, 3 * time.Second, false},
+		// A dotnet restore of 1,000 packages from one address (developer/bastion.md, measured on 2026-12-04): 2,001 requests within a
+		// second, each a miss on a cold Bastion.
+		{"dotnet restore of 1,000 packages, anonymous", 2001, time.Second, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r := newRig(t, 1, builtIn)

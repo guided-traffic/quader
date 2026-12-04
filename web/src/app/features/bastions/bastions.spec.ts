@@ -1547,7 +1547,7 @@ describe("A Bastion's limits, throughput, switches and state on its card (R-UI-2
     buttonByText(d.querySelector('quader-bastion-limit-details')!, 'Save changes').click();
     await sleep(fixture, 100);
     const sent = api.patches[0]!.limits!;
-    expect(sent.flood!.anonymous).toEqual({ requestsPerSecond: 80, burst: 1000, missesPerMinute: 1000 });
+    expect(sent.flood!.anonymous).toEqual({ requestsPerSecond: 80, burst: 2500, missesPerMinute: 2500 });
     expect(sent.anonymousCeiling).toEqual({ requestsPerSecond: 100, burst: 2000, requestsPerHour: null });
     expect(sent.throughput).toEqual({ anonymousShare: 0.25, bytesPerHour: { anonymous: 50e9, signedIn: null, catalogue: null } });
     expect(sent.slots).toEqual({ maxConcurrent: 64, anonymousShare: 0.3, queueTimeoutMillis: 5000 });
@@ -1567,7 +1567,7 @@ describe("A Bastion's limits, throughput, switches and state on its card (R-UI-2
     // The reader's row names no field: the name is no label for a control that is not there.
     expect(limits.querySelector('[data-testid="bastion-throughput-row"] label')).toBeNull();
     expect(limits.querySelector('quader-bastion-limit-details input')).toBeNull();
-    expect(text(limits.querySelector('[data-testid="bastion-details-read"]')!)).toContain('Requests a second 50 · Burst 1,000 · Misses a minute 1,000');
+    expect(text(limits.querySelector('[data-testid="bastion-details-read"]')!)).toContain('Requests a second 50 · Burst 2,500 · Misses a minute 2,500');
     expect(limits.querySelector('a[href$="/limits"]')).toBeNull();
     expect(limits.querySelector('quader-bastion-egress[part="list"] input')).not.toBeNull();
     const web = switchesOf(root, 'partners');

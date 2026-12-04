@@ -53,12 +53,13 @@ type Preset struct {
 	Mode  iface.LimitsMode
 }
 
-// internetFlood are the flood figures of every preset (R-LIM-046, R-BAS-092's figures, unchanged by the measurement of 2026-11-26):
-// per address anonymous 50 a second with a burst of 1,000 and 1,000 misses a minute, signed-in 200, 4,000 and 4,000, the web
+// internetFlood are the flood figures of every preset (R-LIM-046, R-BAS-092's figures): per address anonymous 50 a second with a burst
+// of 2,500 and 2,500 misses a minute (a cold anonymous dotnet restore of 1,000 packages, measured on 2026-12-04), signed-in 200, 4,000
+// and 4,000, the web
 // interface's pages 20 a second with a burst of 100 (Q-LIM-307), R-BAS-036's failed-authentication timeout and R-BAS-037's blocking.
 func internetFlood() iface.Flood {
 	return iface.Flood{
-		Anonymous:      iface.FloodClass{RequestsPerSecond: 50, Burst: 1000, MissesPerMinute: 1000},
+		Anonymous:      iface.FloodClass{RequestsPerSecond: 50, Burst: 2500, MissesPerMinute: 2500},
 		Authenticated:  iface.FloodClass{RequestsPerSecond: 200, Burst: 4000, MissesPerMinute: 4000},
 		GUI:            iface.FloodRate{RequestsPerSecond: 20, Burst: 100},
 		FailedAuth:     iface.FailedAuth{MaxFailures: 20, WindowSeconds: 600, TimeoutSeconds: 900},
@@ -107,7 +108,7 @@ func kindNote(kind string) string {
 // DefaultLimits are the limits of a new registration (R-LIM-046, R-BAS-093): the preset Internet in Enforce, the slots of R-BAS-025
 // (64 requests in flight, a quarter for anonymous callers, a wait of 5 s, the figure the Bastion's built-in configuration holds,
 // Q-BAS-448), the throughput of 200 MB/s with a quarter for anonymous callers and no hourly volume (Q-BAS-455), and the anonymous ceiling measured on 2026-11-26 (developer/bastion.md): 100 requests a second to the main installation with a
-// burst of 2,000 and 36,000 an hour, for all anonymous callers together. Migration 00147 writes the same values as the columns'
+// burst of 2,000 and 36,000 an hour, for all anonymous callers together. Migrations 00147 and 00195 write the same values as the columns'
 // defaults; an integration test compares them.
 func DefaultLimits() Limits {
 	return Limits{

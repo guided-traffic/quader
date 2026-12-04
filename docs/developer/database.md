@@ -754,6 +754,10 @@ appends every package once. `PackageGradeDue`, `DeletePackageGradeDue`, `SetPack
 `MarkPackageGradesDue` and `PackageGradeDueLeft` in [package_grades.sql](../../internal/meta/postgres/queries/package_grades.sql). Export
 class `transient` ([tables_vuln.go](../../internal/meta/postgres/tables_vuln.go)). Expand phase only.
 
+**00195_bastion_anonymous_burst** ([bastion.md](../spec/bastion.md) R-BAS-092): the default of `bastion.limits_flood` holds the Internet
+preset's anonymous burst and misses a minute of 2,500, and a registration whose anonymous figures are the former preset's (1,000 and
+1,000) gets them; changed figures stay, as in 00143 (Q-LIM-297). Expand phase only.
+
 ## The database's repository of the image scanning (00089)
 
 [00089_vuln_image_db_drop](../../internal/meta/postgres/migrations/00089_vuln_image_db_drop.sql) removes the private slot of the image

@@ -15553,8 +15553,8 @@ export interface components {
          *         "flood": {
          *           "anonymous": {
          *             "requestsPerSecond": 50,
-         *             "burst": 1000,
-         *             "missesPerMinute": 1000
+         *             "burst": 2500,
+         *             "missesPerMinute": 2500
          *           },
          *           "authenticated": {
          *             "requestsPerSecond": 200,
@@ -15767,8 +15767,8 @@ export interface components {
          *       "flood": {
          *         "anonymous": {
          *           "requestsPerSecond": 50,
-         *           "burst": 1000,
-         *           "missesPerMinute": 1000
+         *           "burst": 2500,
+         *           "missesPerMinute": 2500
          *         },
          *         "authenticated": {
          *           "requestsPerSecond": 200,

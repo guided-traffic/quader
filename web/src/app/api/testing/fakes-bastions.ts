@@ -36,7 +36,7 @@ const DAY = 86_400_000;
 
 /** The flood figures every preset writes, as `bastionmain.Presets` holds them (R-LIM-046). */
 const PRESET_FLOOD: BastionPreset['flood'] = {
-  anonymous: { requestsPerSecond: 50, burst: 1000, missesPerMinute: 1000 },
+  anonymous: { requestsPerSecond: 50, burst: 2500, missesPerMinute: 2500 },
   authenticated: { requestsPerSecond: 200, burst: 4000, missesPerMinute: 4000 },
   gui: { requestsPerSecond: 20, burst: 100 },
   failedAuth: { maxFailures: 20, windowSeconds: 600, timeoutSeconds: 900 },
@@ -97,7 +97,7 @@ export function sampleBastionLimits(): Bastion['limits'] {
     mode: 'enforce',
     preset: 'internet',
     flood: {
-      anonymous: { requestsPerSecond: 50, burst: 1000, missesPerMinute: 1000 },
+      anonymous: { requestsPerSecond: 50, burst: 2500, missesPerMinute: 2500 },
       authenticated: { requestsPerSecond: 200, burst: 4000, missesPerMinute: 4000 },
       gui: { requestsPerSecond: 20, burst: 100 },
       failedAuth: { maxFailures: 20, windowSeconds: 600, timeoutSeconds: 900 },

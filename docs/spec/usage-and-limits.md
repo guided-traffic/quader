@@ -1849,7 +1849,7 @@ The owner's choices (a) of [Q-LIM-300](#q-lim-300--a-preset-per-bastion-rules-on
 
 | Preset | `every` `anonymous` | `every` `user` | `every` `technicalToken`, `every` `ci` | `every` `administrator` | Flood figures per address | Mode |
 |---|---|---|---|---|---|---|
-| Internet (`internet`) | Bastion: anonymous | Bastion: signed-in | Bastion: signed-in | Bastion: signed-in | anonymous 50/s, burst 1,000, 1,000 misses a minute; signed-in 200/s, burst 4,000, 4,000 misses a minute; `gui` 20/s, burst 100; R-BAS-036's and R-BAS-037's figures | Enforce |
+| Internet (`internet`) | Bastion: anonymous | Bastion: signed-in | Bastion: signed-in | Bastion: signed-in | anonymous 50/s, burst 2,500, 2,500 misses a minute; signed-in 200/s, burst 4,000, 4,000 misses a minute; `gui` 20/s, burst 100; R-BAS-036's and R-BAS-037's figures | Enforce |
 | Partner network (`partnerNetwork`) | Anonymous | Standard | Technical | Unlimited | as Internet | Enforce |
 | Internal (`internal`) | Unlimited | Unlimited | Unlimited | Unlimited | as Internet | Enforce |
 
@@ -3976,6 +3976,10 @@ Context: his rule of the same morning (decision 23): enterprise software, genero
 
 **Choice:** (a), the owner's decision. The anonymous ceiling holds N cold anonymous commands at once, N from the same measurement.
 **Applied in the spec:** R-LIM-046, [bastion.md](bastion.md) R-BAS-092 (its flood figures, unchanged), R-BAS-093, R-BAS-094.
+
+*Applied again on 2026-12-04 (#102b), by the same rule:* the measurement of that day found an anonymous `dotnet restore` of 500
+packages refused by the burst of 1,000 (bastion.md H-2276); the anonymous burst and misses a minute are 2,500, a cold restore of 1,000
+packages (R-BAS-092).
 
 ### Q-LIM-304 · A Bastion is a place of the rules, beside the instance
 

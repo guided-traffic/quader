@@ -70,7 +70,7 @@ func Builtin() iface.Configuration {
 				},
 			},
 			Flood: iface.Flood{
-				Anonymous:      iface.FloodClass{RequestsPerSecond: 50, Burst: 1000, MissesPerMinute: 1000},
+				Anonymous:      iface.FloodClass{RequestsPerSecond: 50, Burst: 2500, MissesPerMinute: 2500},
 				Authenticated:  iface.FloodClass{RequestsPerSecond: 200, Burst: 4000, MissesPerMinute: 4000},
 				GUI:            iface.FloodRate{RequestsPerSecond: 20, Burst: 100},
 				FailedAuth:     iface.FailedAuth{MaxFailures: 20, WindowSeconds: 600, TimeoutSeconds: 900},

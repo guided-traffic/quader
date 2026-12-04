@@ -83,7 +83,7 @@ func TestR_BAS_093_ABuiltinConfigurationFailsClosed(t *testing.T) {
 		t.Fatalf("source %s, revision %d, switches %+v", a.Source, c.Revision, c.Switches)
 	case c.Limits.Mode != iface.ModeEnforce || c.Limits.Preset != iface.PresetInternet:
 		t.Fatalf("mode %s, preset %s", c.Limits.Mode, c.Limits.Preset)
-	case a.Flood.Anonymous != Class{Rate: Rate{50, 1000}, MissesPerMinute: 1000} || a.Flood.GUI != (Rate{20, 100}):
+	case a.Flood.Anonymous != Class{Rate: Rate{50, 2500}, MissesPerMinute: 2500} || a.Flood.GUI != (Rate{20, 100}):
 		t.Fatalf("flood %+v", a.Flood)
 	case a.Slots != (Slots{MaxConcurrent: 64, AnonymousShare: 0.25, QueueTimeout: 5 * time.Second}):
 		t.Fatalf("slots %+v", a.Slots)

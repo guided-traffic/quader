@@ -1209,7 +1209,7 @@ bytes of those are derived); clients behind distinct addresses (every container 
 
 Position #102, run once; it is not a test. It answers what [Q-BAS-315](../spec/bastion.md#q-bas-315--the-edge-defaults-hold-the-fastest-normal-command-1000-requests-a-second-and-256-in-flight)
 set the edge's defaults without: the busiest second of an `npm ci` and the requests in flight of a large `dotnet restore`
-([H-2276](../spec/bastion.md#h-2276--a-dotnet-restore-of-more-than-256-packages-from-one-address-is-refused-at-the-edge-and-an-anonymous-one-of-500-by-the-flood-figures)).
+([H-2276](../spec/bastion.md#h-2276--a-dotnet-restore-of-more-than-1000-packages-from-one-address-meets-the-edges-defaults)).
 
 **The set-up** is the one above ([hack/bastion-measure](../../hack/bastion-measure/README.md)) on commit `d20f7872f`, the worktree's
 instance 2 of the UI profile, the load average 10 to 23: one Bastion replica, the volume backend, no Valkey, restarted empty before each cold
@@ -1244,7 +1244,7 @@ Against the defaults (`edgeLimit` 1,000 a second and 256 in flight; the preset I
   and the minute's misses; NuGet sends each refused request again at once, so a few refusals become hundreds, and the restore fails. The
   restore of 200 of [the run above](#one-command-through-a-cold-and-a-warm-bastion) passes.
 
-**Recommendation** (a change of limits, so the owner's decision; nothing was changed): `edgeLimit.connections` 1,024, one replica's
+**Recommendation**, applied the same day by #102b (R-BAS-092): `edgeLimit.connections` 1,024, one replica's
 `server.max_in_flight`, which holds a cold restore of 1,000 packages; `edgeLimit.requestsPerSecond` 2,500, a warm restore of 1,000 (2,001)
 with a quarter of room and three `npm ci` at once; and the preset Internet's anonymous burst and misses a minute 2,500, a cold anonymous
 restore of 1,000. *Derived, not run:* with a credential the restore is twice as many requests (each first without it, above), so a

@@ -155,7 +155,7 @@ func TestR_BAS_045_RequiredValuesRenderTheResources(t *testing.T) {
 			}
 		}
 		a := bstIngressAnnotations(t, bstRequired())
-		if a[hp+"limit-rps"] != "1000" || a[hp+"limit-connections"] != "256" {
+		if a[hp+"limit-rps"] != "2500" || a[hp+"limit-connections"] != "1024" {
 			t.Errorf("edge-limit annotations = %v", a)
 		}
 	})
@@ -619,8 +619,9 @@ func TestR_BAS_038_TheEdgeLimitIsRenderedAndReported(t *testing.T) {
 		}
 	})
 	t.Run("the figure is rendered into the configuration file", func(t *testing.T) {
-		if e := edge(t, bstRequired()); e["enabled"] != true || e["requests_per_second"] != 1000 || e["connections"] != 256 {
-			t.Errorf("bastion.edge_limit = %v, want enabled with 1000 and 256", e)
+		// The defaults of R-BAS-092's table: 2,500 requests a second and 1,024 in flight.
+		if e := edge(t, bstRequired()); e["enabled"] != true || e["requests_per_second"] != 2500 || e["connections"] != 1024 {
+			t.Errorf("bastion.edge_limit = %v, want enabled with 2500 and 1024", e)
 		}
 		if e := edge(t, bstRequired(), "edgeLimit.enabled=false"); e["enabled"] != false || len(e) != 1 {
 			t.Errorf("bastion.edge_limit with edgeLimit.enabled false = %v, want only enabled: false", e)
@@ -631,7 +632,7 @@ func TestR_BAS_038_TheEdgeLimitIsRenderedAndReported(t *testing.T) {
 	})
 	t.Run("the limits are annotations, the whitelist is edgeLimit.exemptCIDRs", func(t *testing.T) {
 		a := bstIngressAnnotations(t, []string{bastionSet("persistent-routed")})
-		if a[hp+"limit-rps"] != "1000" || a[hp+"limit-connections"] != "256" || a[hp+"limit-whitelist"] != "198.51.100.0/24,203.0.113.7/32" {
+		if a[hp+"limit-rps"] != "2500" || a[hp+"limit-connections"] != "1024" || a[hp+"limit-whitelist"] != "198.51.100.0/24,203.0.113.7/32" {
 			t.Errorf("annotations = %v", a)
 		}
 		none := bstIngressAnnotations(t, bstRequired())

@@ -16,12 +16,12 @@ or strict defaults.
 
 | Figure | A new registration | What a normal command needs |
 |---|---|---|
-| Requests without a credential | 50 a second, burst 1,000 | An anonymous `docker pull` of 40 layers: 48 requests in 0.3 s |
+| Requests without a credential | 50 a second, burst 2,500 | An anonymous `dotnet restore` of 1,000 packages: 2,001 requests within a second |
 | Requests with a credential | 200 a second, burst 4,000 | An install of up to 4,000 packages at once |
 | Pages of the web interface | 20 a second, burst 100 | A browser's first visit: 17 to 29 requests |
-| Misses (requests that need the main installation) | 1,000 a minute without, 4,000 with a credential | On an empty cache every request is one |
+| Misses (requests that need the main installation) | 2,500 a minute without, 4,000 with a credential | On an empty cache every request is one |
 | Blocking | 3,000 refusals in a minute block the address for 15 minutes, doubling up to 24 hours | Only a flood: twice the anonymous rate, or 1.25 times the rate with a credential |
-| `edgeLimit.requestsPerSecond`, `edgeLimit.connections` | 1,000 a second, 256 at once, refused `429` by the ingress | An `npm ci` about 190 a second; `dotnet restore` has no bound of its own |
+| `edgeLimit.requestsPerSecond`, `edgeLimit.connections` | 2,500 a second, 1,024 at once, refused `429` by the ingress | A warm `dotnet restore` of 1,000 packages: 2,001 in a second; a cold one: 1,000 at once |
 
 Every request the Bastion answers counts, also a scanner's `/.env`, so a scanner is refused and blocked like any flood. The figures
 count per address, not per person: list a NAT of many build jobs under **Networks without flood protection** and in
