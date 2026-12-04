@@ -1238,12 +1238,12 @@ test.describe("the shared patterns with the app's stylesheet (R-UI-176)", () => 
     expect(narrow, describe(narrow)).toEqual([]);
   });
 
-  // R-UI-277: tables that stack together (the CI view's tables of one issuer each) stand as blocks with the one that does not fit.
-  test('R-UI-277 a table that stacks together with a fellow of its group that does not fit is no finding; alone in its group it is', async ({
+  // R-UI-277: the tables of a group stack together, so a table stands as blocks with the one of its group that does not fit.
+  test('R-UI-277 a table that stacks with a fellow of its group that does not fit is no finding; alone in its group it is', async ({
     page,
   }) => {
     const list = (px: number, caption: string, group: string): string =>
-      `<div class="quader-data-table stacked" data-table-group="${group}" data-stack-together style="inline-size:${px}px"><div class="table-frame"><div class="table-scroll"><table class="data">
+      `<div class="quader-data-table stacked" data-table-group="${group}" style="inline-size:${px}px"><div class="table-frame"><div class="table-scroll"><table class="data">
         <caption class="visually-hidden">${caption}</caption>
         <thead><tr><th scope="col">Name</th><th scope="col">Size</th></tr></thead>
         <tbody><tr><th scope="row">icon.svg</th><td data-label="Size">14 B</td></tr></tbody></table></div></div></div>`;

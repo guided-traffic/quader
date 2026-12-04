@@ -13293,13 +13293,14 @@ schade, einfach verschenkt". A rule for every page; "ähnlicher Inhalt" and "wen
   widths, or keeps its least where they do not fit and the others share the rest by what they lack. So every column of every table keeps
   at least its least width wherever the group fits at all, and a set without a preferring column (the roles') has its remaining
   columns at their natural widths at least.
-- **Stacking stays each table's.** A table stacks its rows where its own columns do not fit (R-UI-174) and then shares nothing; the
-  others share. Where the leading columns do not fit beside every set's remaining columns, the tables of each set share only among
-  themselves (`data-lines-columns`); where those cannot fit their lines into the narrowest room (at 1,024 px a project's repositories
-  just fit, its system repositories 24 px further right in their section do not), each lays out its own columns as a table rather than
-  stacking one whose columns fit (`data-lines-own`). Tables that say `stackTogether` decide it as one: where one of them does not fit,
-  every one stacks, so a page never shows them half as tables and half as blocks (the CI view's tables of one issuer each, the owner's
-  rule of 2026-12-04, Q-UI-1689).
+- **A group stacks together.** Where the columns of one table of a group do not fit its room (R-UI-174), every table of the group
+  stands as blocks, so a page never shows them half as tables and half as blocks; the widest decides (the owner's rule that tables of
+  the same columns on one page are one group, applied to stacking on 2026-12-04, first seen at the CI view's tables of one issuer each,
+  Q-UI-1689). Where every table fits alone, they share their lines. Where the leading columns do not fit beside every set's remaining
+  columns, the tables of each set share only among themselves (`data-lines-columns`); where those cannot fit their lines into the
+  narrowest room (at 1,024 px a project's repositories just fit, its system repositories 24 px further right in their section do not),
+  each lays out its own columns as a table (`data-lines-own`). The render check `stacked-fits` takes a table that stands as blocks with
+  a fellow of its group that does not fit for no finding.
 - **Where.** System status: the replicas of every role and pool together with the scanner replicas of every kind (one group); the
   scanner tables of Settings › Malware scanning (the updater's columns are the scanners' first four); Settings › Storage: the damaged
   copies of the period and its problems (When, Connection, whose names now wrap after a hyphen as in the integrity table; found by
@@ -35693,7 +35694,7 @@ their marks (**Disabled**, **Suspended**, **Unconfirmed** with the sentence of R
 with the number of repositories on a muted second line, and the last exchange. Opened, it lists each mapping with its notes and
 each grant with its actions and its first ten repositories, and links to all of them in the tab Repositories. The pipelines stand in
 one table per issuer, the issuer's name and its CI system above it, and the tables share their column lines and stack together where
-one of them does not fit (R-UI-277, `stackTogether`); a mapping's name breaks only at its hyphens. The edits are
+one of them does not fit (R-UI-277, as every group does); a mapping's name breaks only at its hyphens. The edits are
 one menu button at the row's end (**Edit**, **Disable** or **Enable**, **Delete**, per mapping) and one at each grant's end
 (**Change actions**, **Remove** a repository, **Remove grant**); **Edit** opens the mapping editor as a dialog, **Change actions** a
 dialog of the five actions. Each is the mapping's own `PUT` or `DELETE` with the ETag the row was read with: a mapping changed

@@ -2213,8 +2213,8 @@ export function innerScroll(): LayoutFinding[] {
  * has, as the table decides in it: a long list makes the page scroll whether it stacks or not, and the panel's scrollbar takes its width
  * from the room. In the window the render grows to the page's length, a list whose blocks reach past the render's cap kept the scrollbar,
  * and taken out of its blocks it no longer did: the folder of 200 files at 1,024 px needed 709 px and was measured against 712, where
- * the person's window gives it 697 (2026-11-27). Tables of a group that stack together (`data-stack-together`, R-UI-277) stand as blocks
- * with the one of them whose columns do not fit: such a table is no finding while a fellow of its group needs more room than it has.
+ * the person's window gives it 697 (2026-11-27). The tables of a group stack together (R-UI-277) and stand as blocks with the one of them
+ * whose columns do not fit: such a table is no finding while a fellow of its group needs more room than it has.
  */
 export function stackedFits(): LayoutFinding[] {
   function pathOf(el: Element): string {
@@ -2260,10 +2260,10 @@ export function stackedFits(): LayoutFinding[] {
   const found = new Map<string, LayoutFinding & { count: number }>();
   const stacked = Array.from(document.querySelectorAll<HTMLElement>('.quader-data-table.stacked'));
   const measured = new Map(stacked.map((h) => [h, measure(h)] as const));
-  // The groups that stack together and hold a table whose columns do not fit: their tables stand as blocks with it.
+  // The groups that hold a table whose columns do not fit: their tables stand as blocks with it (R-UI-277).
   const together = new Set(
     stacked
-      .filter((h) => h.hasAttribute('data-stack-together'))
+      .filter((h) => h.hasAttribute('data-table-group'))
       .filter((h) => {
         const m = measured.get(h);
         return m != null && m.need > m.has;
@@ -2275,7 +2275,7 @@ export function stackedFits(): LayoutFinding[] {
     if (!m) continue;
     const { need, has } = m;
     if (need > has) continue;
-    if (host.hasAttribute('data-stack-together') && together.has(host.getAttribute('data-table-group') ?? '')) continue;
+    if (host.hasAttribute('data-table-group') && together.has(host.getAttribute('data-table-group') ?? '')) continue;
     const what = pathOf(host);
     const known = found.get(what);
     if (known) known.count++;

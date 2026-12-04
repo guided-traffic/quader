@@ -83,7 +83,7 @@ describe('The CI issuer list (R-UI-035)', () => {
     TestBed.inject(SessionStore);
     expect(helpFor('/admin/ci')).toBe('/docs/administer/ci-systems');
     expect(helpFor('/admin/ci/gitlab-com/mappings/x')).toBe('/docs/administer/ci-systems');
-    expect(helpFor('/admin/ci/providers')).toBe('/docs/administer/ci-provider-connections');
+    expect(helpFor('/admin/ci?tab=providers')).toBe('/docs/administer/ci-systems');
     expect(helpFor('/user-settings/connected-accounts')).toBe('/docs/administer/ci-provider-connections');
     expect(helpFor('/projects/web/ci')).toBe('/docs/use/ci-pipelines');
     expect(helpFor('/projects/web/ci/mappings/new?issuer=a')).toBe('/docs/use/ci-pipelines');

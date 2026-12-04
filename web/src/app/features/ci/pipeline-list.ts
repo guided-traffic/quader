@@ -110,7 +110,6 @@ export interface PipelineLinkFilters {
           </h3>
           <quader-data-table
             group="ci-pipelines"
-            [stackTogether]="true"
             [caption]="captionOf(g)"
             [columns]="columns()"
             [loaded]="true"

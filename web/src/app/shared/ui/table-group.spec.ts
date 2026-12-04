@@ -45,7 +45,7 @@ describe('Table groups', () => {
     expect(groupWidths([table(872, [300.4, 300.4], [571.8, 571.8])])).toEqual([300.4, 571.8]);
   });
 
-  it('R-UI-277 a table stacks by its own columns and shares nothing; tables that cannot share in the narrowest room lay out their own', () => {
+  it('R-UI-277 a group stacks together where one table does not fit; tables that cannot share in the narrowest room lay out their own', () => {
     const groups = new TableGroups();
     const got = new Map<string, [readonly number[] | null, LineScope]>();
     const tables: Record<string, object> = { narrow: {}, wide: {}, other: {} };
@@ -53,9 +53,13 @@ describe('Table groups', () => {
       groups.report('g', tables[name]!, member('a b', t), (w, _start, scope) => got.set(name, [w, scope]));
     report('narrow', { ...table(200, [150, 150], [100, 100]), stacks: true });
     report('wide', table(1000, [300, 300], [100, 100]));
-    // The table that stacks takes no widths, and the one that fits is not narrowed by its room.
+    // The narrow table does not fit: the wide one stacks with it, both without widths.
     expect(got.get('narrow')).toEqual([null, 'group']);
+    expect(got.get('wide')).toEqual([null, 'group']);
+    // Once it fits, they share, and the wide one is not narrowed by its room.
+    report('narrow', table(1000, [150, 150], [100, 100]));
     expect(got.get('wide')).toEqual([[750, 250], 'group']);
+    groups.leave('g', tables['narrow']!);
     // Two tables that fit alone but not together in the narrower one's room (400 + 120 in 500): each its own, marked so.
     report('other', table(500, [100, 100], [120, 120]));
     report('wide', table(1000, [400, 400], [100, 100]));
@@ -63,12 +67,11 @@ describe('Table groups', () => {
     expect(got.get('wide')![1]).toBe('table');
   });
 
-  it('R-UI-277 tables that stack together stack all where one of them has to, and share again once none has to', () => {
+  it('R-UI-277 the tables of a group stack all where one of them has to, and share again once none has to', () => {
     const groups = new TableGroups();
     const got = new Map<string, readonly number[] | null>();
     const tables: Record<string, object> = { a: {}, b: {} };
-    const report = (name: string, t: TableExtents): void =>
-      groups.report('g', tables[name]!, { ...member('a b', t), together: true }, (w) => got.set(name, w));
+    const report = (name: string, t: TableExtents): void => groups.report('g', tables[name]!, member('a b', t), (w) => got.set(name, w));
     report('a', table(1000, [300, 300], [100, 100]));
     report('b', { ...table(300, [250, 250], [100, 100]), stacks: true });
     // b does not fit its room: a, which fits, stacks with it.

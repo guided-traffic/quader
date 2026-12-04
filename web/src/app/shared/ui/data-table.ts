@@ -192,7 +192,6 @@ const REMEASURE = 'quader-remeasure';
     '[class.narrow-early]': 'narrowBelow() === "80rem"',
     '[class.stack]': 'stack()',
     '[attr.data-table-group]': 'group()',
-    '[attr.data-stack-together]': 'stackTogether() ? "" : null',
   },
 })
 export class DataTable {
@@ -237,11 +236,6 @@ export class DataTable {
    * same place in each. Tables of the group whose columns differ share the leading columns they all agree on, two at least.
    */
   readonly group = input<string | null>(null);
-  /**
-   * The tables of the group that say so stack together (R-UI-277): where one of them does not fit its room, every one of them shows its
-   * rows as blocks. The CI view's tables of one issuer each set it, so its issuers never stand half as tables and half as blocks.
-   */
-  readonly stackTogether = input(false);
 
   protected readonly captionId = `quader-table-${nextTableId++}`;
   private readonly locale = inject(LOCALE_ID);
@@ -479,12 +473,10 @@ export class DataTable {
           // The page's panel keeps its scrollbar's room whether it scrolls or not (R-UI-215): the room does not change when it starts to.
           room: region.clientWidth,
           start: region.getBoundingClientRect().left,
-          // A table stacks by its own columns (R-UI-174), never because another table of its group needs more room, unless the group's
-          // tables stack together (`stackTogether`).
+          // Whether its own columns fit (R-UI-174); the group stacks all its tables where one does not (R-UI-277, TableGroups).
           stacks: this.stack() && need > region.clientWidth + 0.5,
         },
         prefer: columns.findIndex((c) => c.prefer),
-        together: untracked(() => this.stackTogether()) && this.stack(),
       },
       (widths, start, scope) => this.take(host, widths, start, scope),
     );
