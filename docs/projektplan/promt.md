@@ -1586,6 +1586,15 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   when an address is not the format's API root, the verdict staying green as shown (#119); sorting by grade orders the whole list in a
   repository's, a project's, a namespace's and the search's package lists (#106, #106b); the search's packages show "Wo" as
   `project/repository` and stay a table beside the pinned side bar (#131).
+- **Finding, 2026-12-04: four more non-gating jobs red after batch seven (run 47226264432, released all the same).** Two docs shots
+  stale (`packages-install` after #106b's sortable header, `admin-tokens` after #107's seeded CI token), an access-long journey around
+  revoking an issuance (likely #107's singular text), and `TestR_DEB_026_TheDelayOfAVirtualBuildOverALargeIndexStaysWithinItsBound`:
+  "generation 2 does not list the upload", first red on this run — product or test is decided with evidence by the builder.
+  **Cause found: a product defect of #14b**, not of batch seven. A remote member's cache state counted the index files the build itself
+  stores by hash, so every build that fetched a new index changed the state and the next check published a needless generation; on CI
+  one such build published a snapshot taken before the upload. The state now leaves out `dists/%/by-hash/%`; a new integration test fails
+  on the old product (pass before #14b, fail after, pass with the fix). The other three were tests: two docs shots regenerated, the
+  journey reads the singular texts by their message IDs.
 - **Finding, 2026-12-04: two plan tests left behind by #106** (`TestR_API_010_APageOfVersionsReadsNoVersionPastItsLimit`,
   `TestR_API_029_ThePackageListInTheOrderOfTheNameReadsItsPageAlone`: "no value for the argument after_grade"); found by #112's builder,
   fixed with #112 before an integration shard on main showed it.
