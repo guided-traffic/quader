@@ -9254,7 +9254,8 @@ renders, 2026-11-18).
   list's form does not follow the ages of its rows
   ([Q-UI-1069](#q-ui-1069--a-column-of-relative-times-holds-the-widest-relative-time-of-its-language)).
   A header longer than every value under it may wrap between its words and after a hyphen, its help sign after its last word, so the
-  column's least width is its longest word; the lists of a repository's images and packages are tables at 1,440 px with the side bar in
+  column's least width is its longest word; a sortable header may wrap in every list, inside its sort button, the arrow with its last
+  word and the help sign beside the arrow; the lists of a repository's images and packages are tables at 1,440 px with the side bar in
   English and German, and stack at 1,024 px with it
   ([Q-UI-1666](#q-ui-1666--a-repositorys-image-and-package-list-is-a-table-at-1440-px-in-both-languages-a-header-longer-than-its-values-may-wrap-and-the-name-takes-10-rem-at-least)).
 - A stacked row is the name with its actions on the first line, then one line per field: its column's name in a column as wide as
@@ -9275,10 +9276,14 @@ Acceptance criteria:
   change, and a stacked table measures the longest name its rows show for their column of names, never narrower than their longest
   word, also a list in a block of a stacked list; a column of relative times holds the widest wording (`data-table.spec.ts`).
 - Unit test: a header that may wrap breaks after its last space or hyphen, its last word and its help sign one piece, and a sortable one
-  keeps one line (`R-UI-174 a header that may wrap breaks between its words, its last word and its help sign one piece; a sortable one
-  keeps one line`, `data-table.spec.ts`); with the app's stylesheet, "Malware-" / "Scan ⓘ" at its least width is as wide as "Malware-",
-  the sign on its last line, and no finding, while the same header unmarked is `broken` (`R-UI-171 a header that may wrap breaks after
-  its hyphen with the sign after its last word, its least width the longest word; one that may not is found`, `make ui-layout-test`).
+  wraps inside its button, its last word and arrow one piece, its help sign the button's next sibling (`R-UI-174 a header that may wrap
+  breaks between its words, its last word and its help sign one piece; a sortable one wraps inside its button`, `data-table.spec.ts`);
+  with the app's stylesheet, "Malware-" / "Scan ⓘ" at its least width is as wide as "Malware-", the sign on its last line, and no
+  finding, while the same header unmarked is `broken` (`R-UI-171 a header that may wrap breaks after its hyphen with the sign after its
+  last word, its least width the longest word; one that may not is found`); sortable headers in two lines pass, the sign 8 px after
+  the arrow and on its middle also under a longer first line ("Downloaded" / "total"), while the same buttons unmarked are `broken` and
+  a head centred is `row-offset` (`R-UI-171 R-UI-176 a sortable header wraps inside its button, the head on its first line and the sign
+  beside the arrow; unmarked or centred it is found`; both `make ui-layout-test`).
 - The render run's report names no `stacked` finding for a repository's images or packages from 1,440 px (`tablesFrom`, Q-UI-1666) on
   `repository-oci-cache`, `repository-oci-cache-description` and `repository-npm-vendor-menu`, in German where rendered in German.
 - The render run's report names no `broken` column's name (a name broken inside a word), and no `stacked-fits`, no `stacked-place`,
@@ -19152,7 +19157,8 @@ had left every other column at its least width.
 
 **Revised by [Q-UI-1666](#q-ui-1666--a-repositorys-image-and-package-list-is-a-table-at-1440-px-in-both-languages-a-header-longer-than-its-values-may-wrap-and-the-name-takes-10-rem-at-least)
 (2026-11-28):** a header longer than every value under it may wrap between its words (`wrap`), so a column's least width need not hold
-its header on one line; a head with such a header stands on its headers' first lines.
+its header on one line; a head with such a header stands on its headers' first lines. Since 2026-12-04 every sortable header may wrap
+too ([H-2173](#h-2173--the-table-of-versions-stands-as-blocks-at-1024-px)).
 
 ### Q-UI-309 · An empty list or region is a sentence and the action that fills it, without a frame
 
@@ -35161,8 +35167,8 @@ over a content that breaks anywhere. In English the remote's images needed 1,099
 sign in one unbreakable piece: a sign kept in the label's room by a negative margin made Chromium count that room once more in the least
 width), [_list-screens.scss](../../web/src/styles/_list-screens.scss), `malwareColumn` of
 [malware-mark.ts](../../web/src/app/shared/malware/malware-mark.ts) and the name's 10 rem of
-[repository-items.ts](../../web/src/app/views/repositories/repository-items.ts), in both applications. A sortable header keeps one line:
-its label and its arrow are one button, and the sortable headers of these lists are one word in both languages. The project's packages
+[repository-items.ts](../../web/src/app/views/repositories/repository-items.ts), in both applications. A sortable header may wrap too
+(amended below). The project's packages
 keep their 12 rem: their list has room at 1,440 px (830 and 898 of 1,113 in German).
 
 **1,024 px.** The main installation's list does not hold the table at 1,024 px with the side bar: its room is 697 to 712 px against
@@ -35182,6 +35188,25 @@ and `repository-npm-vendor-menu`, and on the Bastion's `bastion-repository-image
 inside itself, and `row-offset` a head with one on its first lines.
 
 **Applied in the spec:** R-UI-174, R-UI-275; Q-UI-308. Style guide: [Lists](../developer/ui-style-guide.md#lists).
+
+*Amended on 2026-12-04 ([H-2173](#h-2173--the-table-of-versions-stands-as-blocks-at-1024-px)):* a sortable header may wrap in every list,
+declared or not. It had kept one line because its label and arrow are one button; with realistic rows (grades with counts, every malware
+state, downloads) a package's versions in German then stood as blocks at 1,440 px, **Letzter Download** taking 209 px. The label now wraps
+inside its button, its last word and the arrow one piece, and the help sign stands beside the arrow on the last line: placed by the arrow
+(CSS anchor positioning) rather than after the button, whose box is as wide as the label's widest line, so a first line longer than the
+last does not part the sign from its word. The head stands on the first line of each button's label.
+
+| Table at 1,440 px with the side bar (room 1,113 px) | Least width before | After | **Last download** before → after |
+|---|---|---|---|
+| npm, German | 1,114 (blocks) | 1,063 (table) | 209 → 158 |
+| NuGet, German | 1,151 (blocks) | 1,100 (table) | 209 → 158 |
+| npm, English | 1,020 | 988 | 189 → 156 |
+| NuGet, English | 1,041 | 1,009 | 189 → 156 |
+
+Code: `wraps` and the template of [data-table.ts](../../web/src/app/shared/ui/data-table.ts), [_list-screens.scss](../../web/src/styles/_list-screens.scss).
+Checked by: the fixture `R-UI-171 R-UI-176 a sortable header wraps inside its button, the head on its first line and the sign beside the
+arrow; unmarked or centred it is found` (`make ui-layout-test`); the layout checks `broken` (a sort button of a header that may wrap is
+measured as the header) and `row-offset` (on the first line of its label).
 
 ### Q-UI-1667 · A Bastion's card says in its Replicas line whether its limits are shared, and warns when its Valkey is unreachable or refused
 
@@ -35476,14 +35501,14 @@ no build: its window follows a new build only where a script is gone (H-2324). L
 ### H-2173 · The table of versions stands as blocks at 1,024 px
 
 Stage: the table of a package's versions (R-UI-110) at 1,024 px beside the pinned side bar, 697 px of room, against Q-UI-969. Subject:
-every package whose table shows grades and malware scans (every seeded npm, NuGet and Ansible package). Measured on 2026-12-03: an npm
-package without a mark needs 946 px at its columns' least, the seed's NuGet package 985. The headers set it: every column but **Malware
-scan** and the actions is sortable, and a sortable header keeps its label, its arrow and its help sign on one line (**Vulnerabilities**
-187 px, **Last download** 189); the columns of the row's Install (105 px) and **Malware scan** (127) came on 2026-11-27, after npm's
-table was last a table at 1,024 px (Q-UI-1318). The version's cell is not the cause: its marks and its signature badge wrap between each other, so its
-least is its widest badge (153 px for "Verified · internal"), though this entry named it as the cause on 2026-11-26. At 1,440 px the table stands, and
-the renders hold it there (`tablesFrom` of the version lists in `screens.ts`). Live. What closes it: a choice of what leaves a column at
-1,024 px (a fact under the version, as an image's digest; a sortable header that wraps; a column dropped below 64 rem, Q-UI-308).
+every package whose table shows grades and malware scans (every seeded npm, NuGet and Ansible package). Measured on 2026-12-04 with
+realistic rows, sortable headers wrapping
+([Q-UI-1666](#q-ui-1666--a-repositorys-image-and-package-list-is-a-table-at-1440-px-in-both-languages-a-header-longer-than-its-values-may-wrap-and-the-name-takes-10-rem-at-least)):
+npm needs 988 px at its columns' least in English and 1,063 in German, NuGet 1,009 and 1,100. The columns of the row's Install (105 px,
+German 138) and **Malware scan** (148, German 140) came on 2026-11-27, after npm's table was last a table at 1,024 px (Q-UI-1318); the
+version's cell is not the cause (its least is its widest badge). At 1,440 px the table stands in both languages, and the renders hold it
+there (`tablesFrom` of the version lists in `screens.ts`). Live. What closes it: the owner's choice of what leaves a column at 1,024 px
+(a fact under the version, as an image's digest; a column dropped below 64 rem, Q-UI-308).
 
 ### H-2172 · An image's date word follows the version's holders, not each row
 

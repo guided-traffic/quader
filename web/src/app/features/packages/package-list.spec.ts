@@ -161,8 +161,9 @@ describe('Packages list', () => {
 
   it('R-UI-006 the sort is the one the API offers: the package and updated are sortable, the others carry a help text instead', async () => {
     const r = await open();
+    // The button's label without its arrow's glyph name.
     const sortable = [...r.root.querySelectorAll('thead th[aria-sort] .th-sort')].map((b) =>
-      text(b.querySelector('span:first-child')!),
+      text(b).replace(b.querySelector('.th-arrow')!.textContent!, '').trim(),
     );
     expect(sortable).toEqual(['Package', 'Updated']);
     expect(r.root.querySelectorAll('thead .help-sign').length).toBeGreaterThanOrEqual(2);

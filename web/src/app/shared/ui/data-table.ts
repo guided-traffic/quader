@@ -30,8 +30,8 @@ export interface TableColumn {
   /**
    * The header may wrap between its words and after a hyphen, its help sign after the last word: a label longer than every value under
    * it ("Malware scan" over "Checked") is then not the column's least width, which is its longest word or its last word with the sign
-   * (Q-UI-1666). It wraps only where the list has no room for it on one line. A sortable header keeps one line: its label and its arrow
-   * are one button.
+   * (Q-UI-1666). It wraps only where the list has no room for it on one line. A sortable header may wrap in every list, declared or not
+   * (`wraps`).
    */
   readonly wrap?: boolean;
   /**
@@ -137,9 +137,17 @@ const REMEASURE = 'quader-remeasure';
                 @for (c of columns(); track c.id) {
                   <th scope="col" [class.num]="c.numeric" [class.end]="c.end" [class.narrow-drop]="c.narrow" [class.wrap-label]="wraps(c)" [attr.aria-sort]="ariaSort(c)" [style.min-inline-size]="c.width" [style.inline-size]="kept(c)">
                     <span class="th-inner">
-                      @if (c.sortable) {
+                      @if (c.sortable && wraps(c)) {
+                        <!-- A sortable header that may wrap (Q-UI-1666, H-2173): the label wraps inside its button, its last word and the
+                             arrow one piece; the help sign after the button stands beside the arrow (_list-screens.scss). -->
+                        @let parts = labelParts(c.label);
                         <button type="button" class="th-sort" (click)="toggle(c)">
-                          <span [class.visually-hidden]="c.hideLabel">{{ c.label }}</span>
+                          <span class="th-text">{{ parts[0] }}<span class="th-last">{{ parts[1] }}<span class="material-icons th-arrow" aria-hidden="true" [class.sorted]="isSorted(c)">{{ arrow(c) }}</span></span></span>
+                        </button>
+                      } @else if (c.sortable) {
+                        <!-- A sortable header whose label is for assistive technology only: the arrow alone. -->
+                        <button type="button" class="th-sort" (click)="toggle(c)">
+                          <span class="visually-hidden">{{ c.label }}</span>
                           <span class="material-icons th-arrow" aria-hidden="true" [class.sorted]="isSorted(c)">{{ arrow(c) }}</span>
                         </button>
                       } @else if (wraps(c)) {
@@ -150,7 +158,7 @@ const REMEASURE = 'quader-remeasure';
                       } @else {
                         <span [class.visually-hidden]="c.hideLabel">{{ c.label }}</span>
                       }
-                      @if (c.help && !wraps(c)) {
+                      @if (c.help && (c.sortable || !wraps(c))) {
                         <quader-help [text]="c.help" [about]="c.label" [column]="true" />
                       }
                     </span>
@@ -245,9 +253,9 @@ export class DataTable {
     return c.width ?? null;
   }
 
-  /** The header wraps (Q-UI-1666): declared so, and neither sortable (its label and arrow are one button) nor hidden. */
+  /** The header wraps (Q-UI-1666): sortable or declared so, and not hidden. */
   protected wraps(c: TableColumn): boolean {
-    return !!c.wrap && !c.sortable && !c.hideLabel;
+    return (!!c.wrap || !!c.sortable) && !c.hideLabel;
   }
 
   /** A label as what goes before its last word, with the space or hyphen after which it breaks, and its last word. */

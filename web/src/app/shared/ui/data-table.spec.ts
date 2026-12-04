@@ -217,12 +217,12 @@ describe('Data table', () => {
     expect(heads.map((h) => h.style.inlineSize)).toEqual(['', '', '', '']);
   });
 
-  it('R-UI-174 a header that may wrap breaks between its words, its last word and its help sign one piece; a sortable one keeps one line', async () => {
+  it('R-UI-174 a header that may wrap breaks between its words, its last word and its help sign one piece; a sortable one wraps inside its button', async () => {
     @Component({
       imports: [DataTable],
       template: `
-        <quader-data-table caption="Things" [columns]="columns">
-          <tr><th scope="row">one</th><td>Checked</td><td>Checked</td><td>3</td></tr>
+        <quader-data-table caption="Things" [columns]="columns" [sort]="{ column: 'count', direction: 'desc' }">
+          <tr><th scope="row">one</th><td>Checked</td><td>Checked</td><td>3</td><td>now</td><td>2</td></tr>
         </quader-data-table>
       `,
     })
@@ -231,7 +231,9 @@ describe('Data table', () => {
         { id: 'name', label: 'Name' },
         { id: 'malware', label: 'Malware-Scan', help: 'Whether the files were checked.', wrap: true },
         { id: 'scan', label: 'Last malware scan', wrap: true },
-        { id: 'count', label: 'Number of downloads', sortable: true, wrap: true },
+        { id: 'count', label: 'Number of downloads', sortable: true },
+        { id: 'last', label: 'Downloaded last', help: 'When a client last downloaded it.', sortable: true },
+        { id: 'size', label: 'Size', sortable: true, hideLabel: true },
       ];
     }
     TestBed.resetTestingModule();
@@ -242,7 +244,8 @@ describe('Data table', () => {
     await fixture.whenStable();
     const root = fixture.nativeElement as HTMLElement;
     const heads = [...root.querySelectorAll<HTMLElement>('thead th')];
-    expect(heads.map((h) => h.classList.contains('wrap-label'))).toEqual([false, true, true, false]);
+    // A sortable header may wrap without being declared so; a hidden label does not.
+    expect(heads.map((h) => h.classList.contains('wrap-label'))).toEqual([false, true, true, true, true, false]);
     // The label reads whole; it breaks after the hyphen or the last space, and the help sign stands in the piece of the last word.
     expect(heads[1]!.querySelector('.th-label')!.textContent).toBe('Malware-Scaninfo');
     expect(heads[1]!.querySelector('.th-label')!.firstChild!.textContent).toBe('Malware-');
@@ -251,9 +254,25 @@ describe('Data table', () => {
     expect(heads[1]!.querySelectorAll('.help-sign')).toHaveLength(1);
     expect(heads[2]!.querySelector('.th-label')!.firstChild!.textContent).toBe('Last malware ');
     expect(heads[2]!.querySelector('.th-last > span')!.textContent).toBe('scan');
-    // A sortable header is one button with its arrow: it keeps its one line.
+    // A sortable header is one button whose label wraps inside it: the words before the last, then the last word and the arrow as one
+    // piece, so the arrow never stands alone on a line. The button is named by the label alone.
+    const sort = heads[3]!.querySelector<HTMLButtonElement>('button.th-sort')!;
     expect(heads[3]!.querySelector('.th-label')).toBeNull();
-    expect(heads[3]!.querySelector('button.th-sort')!.textContent).toContain('Number of downloads');
+    expect(sort.querySelector('.th-text')!.firstChild!.textContent).toBe('Number of ');
+    expect(sort.querySelector('.th-text > .th-last')!.firstChild!.textContent).toBe('downloads');
+    expect(sort.querySelector('.th-last > .th-arrow')!.textContent).toBe('arrow_downward');
+    expect(sort.querySelector('.th-arrow')!.getAttribute('aria-hidden')).toBe('true');
+    expect(heads[3]!.getAttribute('aria-sort')).toBe('descending');
+    // Its help sign is no part of the button (a button in a button is no control), but its next sibling, which the stylesheet places
+    // beside the arrow on the last line (_list-screens.scss).
+    const last = heads[4]!.querySelector<HTMLButtonElement>('button.th-sort')!;
+    expect(last.querySelector('.help-sign')).toBeNull();
+    expect(last.nextElementSibling?.tagName).toBe('QUADER-HELP');
+    expect(heads[4]!.querySelector('.th-inner > quader-help .help-sign')!.getAttribute('aria-label')).toBe('About the column Downloaded last');
+    expect(heads[4]!.querySelectorAll('.help-sign')).toHaveLength(1);
+    // A sortable header without a visible label keeps its one piece: the label for assistive technology, and the arrow.
+    expect(heads[5]!.querySelector('.th-text')).toBeNull();
+    expect(heads[5]!.querySelector('button.th-sort .visually-hidden')!.textContent).toBe('Size');
     expect(await seriousViolations(root)).toEqual([]);
   });
 

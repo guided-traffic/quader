@@ -528,8 +528,12 @@ export function layoutFindings(): LayoutFinding[] {
   const oneLine: readonly [string, string][] = [
     ['status', '.badge, span.ok, span.warn, span.bad, .chip'],
     // Not the toggle of a section's heading (`h2 > button.toggle`): its label is the heading and wraps as a heading does (a
-    // guide's "Remove a version, import tasks and tombstones" at 390 px, in two lines on the runner and in one on a Mac).
-    ['button', 'button:not(.link):not(:is(h1, h2, h3, h4) > .toggle), a.btn, [role="tab"]'],
+    // guide's "Remove a version, import tasks and tombstones" at 390 px, in two lines on the runner and in one on a Mac). Nor the sort
+    // button of a header that may wrap (`th.wrap-label`, H-2173): its label is the header's, which broken-word measures as a cell.
+    [
+      'button',
+      'button:not(.link):not(:is(h1, h2, h3, h4) > .toggle):not(th.wrap-label .th-sort), a.btn, [role="tab"]',
+    ],
     ['header', 'table.data thead th:not(.wrap-label)'],
     ['time', 'time'],
     [
@@ -647,6 +651,14 @@ export function layoutFindings(): LayoutFinding[] {
       const anchors: { cell: Element; rect: DOMRect; what: string }[] = [];
       for (const cell of Array.from(row.cells)) {
         if (!shown(cell)) continue;
+        // The sort button of a header that may wrap (`th.wrap-label`, H-2173) holds the header's text: the cell stands on the first
+        // line of its label, as a header of plain text does (Q-UI-1666), not on the middle of a button of two lines.
+        const sort = cell.matches('th.wrap-label') ? cell.querySelector('.th-sort') : null;
+        const label = sort && shown(sort) ? textRects(sort, true).sort((a, b) => a.top - b.top)[0] : undefined;
+        if (label) {
+          anchors.push({ cell, rect: label, what: '' });
+          continue;
+        }
         const text = lines(cell)[0]?.[0];
         const units = Array.from(cell.querySelectorAll(UNIT)).filter(
           (unit) =>

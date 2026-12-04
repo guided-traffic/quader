@@ -1088,6 +1088,67 @@ test.describe("the shared patterns with the app's stylesheet (R-UI-176)", () => 
     ).toEqual([expect.stringContaining('a header in 2 lines')]);
   });
 
+  // A list's head as the data table builds it, at its least width (H-2173): sortable headers wrap inside their buttons, the last word
+  // and the arrow one piece, the help sign beside the arrow; "Downloaded total" has a first line longer than its last. `marked` false is
+  // the head before: the same buttons in two lines without `wrap-label`; `centred` puts the head on the middle of each cell.
+  const sortHelp = (about: string): string =>
+    `<quader-help class="quader-help"><button type="button" class="help-sign" aria-label="About the column ${about}"><span class="material-icons" aria-hidden="true">info</span></button></quader-help>`;
+  const sortable = (lead: string, last: string, help: boolean, marked: boolean): string =>
+    `<th scope="col" aria-sort="none"${marked ? ' class="wrap-label"' : ' style="white-space:normal"'}><span class="th-inner"><button type="button" class="th-sort">` +
+    `<span class="th-text">${lead}<span class="th-last">${last}<span class="material-icons th-arrow" aria-hidden="true">unfold_more</span></span></span>` +
+    `</button>${help ? sortHelp(`${lead}${last}`) : ''}</span></th>`;
+  const sortHead = (marked: boolean): string =>
+    `<div class="quader-data-table"><div class="table-frame"><div class="table-scroll"><table class="data" style="inline-size:0"><thead><tr>
+       ${sortable('', 'Version', false, marked)}
+       <th scope="col"><span class="th-inner"><span>Latest</span></span></th>
+       ${sortable('Last ', 'download', true, marked)}
+       ${sortable('Downloaded ', 'total', true, marked)}
+     </tr></thead><tbody><tr><th scope="row">1.0.0</th><td>yes</td><td>now</td><td>3</td></tr></tbody></table></div></div></div>`;
+  test('R-UI-171 R-UI-176 a sortable header wraps inside its button, the head on its first line and the sign beside the arrow; unmarked or centred it is found', async ({
+    page,
+  }) => {
+    const found = await check(page, sortHead(true), '', true);
+    expect(found, describe(found)).toEqual([]);
+    const heads = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('th.wrap-label .th-inner:has(quader-help)'), (inner) => {
+        const mid = (r: DOMRect): number => (r.top + r.bottom) / 2;
+        const button = inner.querySelector('.th-sort')!.getBoundingClientRect();
+        const arrow = inner.querySelector('.th-arrow')!.getBoundingClientRect();
+        const sign = inner.querySelector('.help-sign')!.getBoundingClientRect();
+        const cell = inner.closest('th')!;
+        const style = getComputedStyle(cell);
+        const range = document.createRange();
+        range.selectNodeContents(inner.querySelector('.th-text')!.firstChild!);
+        const first = range.getBoundingClientRect();
+        return {
+          lines: Math.round(button.height / 16),
+          firstLonger: first.width > arrow.right - button.left,
+          gap: sign.left - arrow.right,
+          off: mid(sign) - mid(arrow),
+          lastLine: mid(arrow) - mid(first),
+          inside: sign.right <= cell.getBoundingClientRect().right - parseFloat(style.paddingRight) + 0.5,
+        };
+      }),
+    );
+    // Both in two lines; the sign 8 px after the arrow (the button's padding and the header's gap), on the arrow's middle, in the cell,
+    // also where the first line is longer than the last.
+    expect(heads.map((h) => h.lines)).toEqual([2, 2]);
+    expect(heads.map((h) => h.firstLonger)).toEqual([false, true]);
+    for (const h of heads) {
+      expect(Math.abs(h.gap - 8), JSON.stringify(h)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(h.off), JSON.stringify(h)).toBeLessThanOrEqual(0.5);
+      expect(h.lastLine, JSON.stringify(h)).toBeGreaterThan(8);
+      expect(h.inside, JSON.stringify(h)).toBe(true);
+    }
+    const unmarked = await check(page, sortHead(false), '', true);
+    expect(
+      only(unmarked, 'broken').map((f) => f.detail),
+      describe(unmarked),
+    ).toEqual(expect.arrayContaining([expect.stringContaining('a button in 2 lines'), expect.stringContaining('a header in 2 lines')]));
+    const centred = await check(page, sortHead(true), '.quader-data-table table.data thead tr > th { vertical-align: middle !important; }', true);
+    expect(only(centred, 'row-offset').length, describe(centred)).toBeGreaterThan(0);
+  });
+
   test("R-UI-174 a stacked row's facts with the app's stylesheet: names on one line, the meter on its name's line", async ({
     page,
   }) => {

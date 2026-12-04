@@ -169,7 +169,8 @@ side bar (**Tokens**). The description is one sentence, the header's `descriptio
   with its mark 11 rem); the name column takes 10 to 16 rem and what the others leave. A header longer than every value under it
   may `wrap` between its words and after a hyphen, its help sign after its last word ("Malware-" / "Scan ⓘ"), so its least width is
   its longest word and not its label; it wraps only where the list has no room, and a head with one stands on its headers' first
-  lines; a sortable header keeps one line
+  lines; a sortable header may wrap in every list, inside its sort button, the arrow with its last word and the help sign beside the
+  arrow
   ([Q-UI-1666](../spec/api-and-ui.md#q-ui-1666--a-repositorys-image-and-package-list-is-a-table-at-1440-px-in-both-languages-a-header-longer-than-its-values-may-wrap-and-the-name-takes-10-rem-at-least)). A column that `prefer`s takes every pixel
   the others leave at their natural widths: a column with a `width` keeps it, one without stands on one line wherever the list has
   the room (the name of a repository list or an image list, the scope of a token list;

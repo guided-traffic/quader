@@ -486,11 +486,11 @@ td.class-cell .material-icons {
       white-space: nowrap;
     }
 
-    // A header that may wrap (`wrap`, Q-UI-1666) wraps between its words and after a hyphen, and only where the list has no room for
-    // it on one line: its least width is its longest word, or its last word with the help sign, not its label. The last word and the
-    // sign are one unbreakable piece of the running text, so the sign stands after the last word ("Malware-" / "Scan ⓘ") and never
-    // alone on a line; a sign kept in the label's room by a negative margin (the help anchor's way) made Chromium count the room once
-    // more in the least width. The sign is centred on its line as on every line (R-UI-175).
+    // A header that may wrap (a sortable one, or one declared `wrap`, Q-UI-1666) wraps between its words and after a hyphen, and only
+    // where the list has no room for it on one line: its least width is its longest word, or its last word with the help sign, not its
+    // label. The last word and the sign are one unbreakable piece of the running text, so the sign stands after the last word
+    // ("Malware-" / "Scan ⓘ") and never alone on a line; a sign kept in the label's room by a negative margin (the help anchor's way)
+    // made Chromium count the room once more in the least width. The sign is centred on its line as on every line (R-UI-175).
     thead th.wrap-label {
       white-space: normal;
 
@@ -500,6 +500,19 @@ td.class-cell .material-icons {
 
       .th-last .help-sign {
         margin-inline-start: var(--quader-space-1);
+      }
+
+      // A sortable header wraps inside its button (H-2173): the label's lines are one box, its last word and the arrow one piece, so
+      // the arrow never stands alone on a line. The box's first line is the button's baseline, where the head stands.
+      .th-text {
+        white-space: normal;
+      }
+
+      // The arrow is an icon of running text: centred on its line by margins of half the difference, the line no taller (R-UI-175).
+      .th-text .th-arrow {
+        margin-block: calc((var(--quader-line) - 1em) / 2);
+        margin-inline-start: var(--quader-space-1);
+        vertical-align: top;
       }
     }
 
@@ -622,6 +635,7 @@ td.class-cell .material-icons {
     margin-inline-start: 0;
   }
 
+  // A sort button's lines follow its header's alignment: start, or end in a column of figures (a button centres its text).
   .th-sort {
     display: inline-flex;
     align-items: center;
@@ -633,6 +647,7 @@ td.class-cell .material-icons {
     background: none;
     color: inherit;
     font: inherit;
+    text-align: inherit;
     cursor: pointer;
 
     &:hover {
@@ -651,6 +666,33 @@ td.class-cell .material-icons {
 
     &.sorted {
       color: var(--quader-accent);
+    }
+  }
+
+  // The help sign of a sortable header stands 4 px after the button's padding, as it stands after a button of one line, beside the
+  // arrow on the label's last line (H-2173). It is placed by the arrow, an anchor inside the header's own box (the sign's containing
+  // block), not after the button: the button is as wide as the label's widest line, so after it a first line longer than the last
+  // ("Downloaded" / "total") left the sign apart from its word. Centred on the arrow, which is centred on its line. The header keeps
+  // the sign's room after the button: a last line as wide as the button keeps the sign in the cell, and the least width counts it once.
+  .th-inner:has(> .th-sort + quader-help) {
+    position: relative;
+    padding-inline-end: calc(var(--quader-space-1) + 24px);
+
+    .th-arrow {
+      anchor-name: --quader-sort-arrow;
+    }
+
+    > quader-help {
+      position: absolute;
+      display: flex;
+      position-anchor: --quader-sort-arrow;
+      inset-inline-start: calc(anchor(end) + 2 * var(--quader-space-1));
+      inset-block-start: anchor(center);
+      translate: 0 -50%;
+    }
+
+    > quader-help .help-sign {
+      margin: 0;
     }
   }
 
