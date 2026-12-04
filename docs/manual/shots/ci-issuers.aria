@@ -1,8 +1,3 @@
-- heading "CI identity" [level=1]
-- link "Provider connections":
-  - /url: /ui/admin/ci/providers
-- link "Issued tokens":
-  - /url: /ui/admin/ci/issuances
 - link "New issuer":
   - /url: /ui/admin/ci/new
 - paragraph: A CI issuer is a CI system (GitLab, GitHub Actions, Bitbucket Pipelines or another) whose jobs may exchange their ID token for a short-lived Quader token. Mappings decide what a job receives.
@@ -23,7 +18,7 @@
         - text: Source
         - button "About the column Source"
   - rowgroup:
-    - row "bitbucket-acme Disabled Kind bitbucket Issuer URL https://api.bitbucket.org/2.0/workspaces/acme/pipelines-config/identity/oidc Audiences quader Projects Not available Mappings 1 Signing keys Not fetched yet Source API":
+    - row "bitbucket-acme Disabled Kind bitbucket Issuer URL https://api.bitbucket.org/2.0/workspaces/acme/pipelines-config/identity/oidc Audiences quader Projects Not available Mappings 2 Signing keys Not fetched yet Source API":
       - rowheader "bitbucket-acme Disabled":
         - link "bitbucket-acme":
           - /url: /ui/admin/ci/bitbucket-acme
@@ -32,10 +27,10 @@
       - cell "Issuer URL https://api.bitbucket.org/2.0/workspaces/acme/pipelines-config/identity/oidc"
       - cell "Audiences quader"
       - cell "Projects Not available"
-      - cell "Mappings 1"
+      - cell "Mappings 2"
       - cell "Signing keys Not fetched yet"
       - cell "Source API"
-    - row "github-acme Disabled Kind github Issuer URL https://token.actions.githubusercontent.com Audiences quader Projects Not available Mappings 0 Signing keys Not fetched yet Source API":
+    - row "github-acme Disabled Kind github Issuer URL https://token.actions.githubusercontent.com Audiences quader Projects Not available Mappings 3 Signing keys Not fetched yet Source API":
       - rowheader "github-acme Disabled":
         - link "github-acme":
           - /url: /ui/admin/ci/github-acme
@@ -44,7 +39,19 @@
       - cell "Issuer URL https://token.actions.githubusercontent.com"
       - cell "Audiences quader"
       - cell "Projects Not available"
-      - cell "Mappings 0"
+      - cell "Mappings 3"
+      - cell "Signing keys Not fetched yet"
+      - cell "Source API"
+    - row "gitlab-com Disabled Kind gitlab Issuer URL https://gitlab.com Audiences quader Projects Not available Mappings 3 Signing keys Not fetched yet Source API":
+      - rowheader "gitlab-com Disabled":
+        - link "gitlab-com":
+          - /url: /ui/admin/ci/gitlab-com
+        - text: Disabled
+      - cell "Kind gitlab"
+      - cell "Issuer URL https://gitlab.com"
+      - cell "Audiences quader"
+      - cell "Projects Not available"
+      - cell "Mappings 3"
       - cell "Signing keys Not fetched yet"
       - cell "Source API"
     - row "gitlab-internal Disabled Kind gitlab Issuer URL https://gitlab.renders.invalid Audiences quader Projects Available Mappings 2 Signing keys Not fetched yet Source API":
