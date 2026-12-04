@@ -32,7 +32,6 @@ import (
 // The content of the measurement, all generated: what each command of the table fetches.
 const (
 	npmPackages    = 475 // the lockfile of R-LIM-041's measurement locks 475 packages
-	nugetPackages  = 200 // "a project of about 200 packages"
 	fortyLayers    = 40
 	bigLayers      = 8
 	bigLayerBytes  = 128 << 20 // eight layers of 128 MiB: an image of 1 GiB
@@ -49,6 +48,9 @@ type seeder struct {
 	arch    string // the platform of the client containers (arm64 on the measuring machine)
 	out     string // where the client files go: the lockfile, the project, the configuration snippets
 	floodN  int
+	nugetN  int // the packages of the NuGet project: 200 for "a project of about 200 packages", more for a large restore
+	// bastionReg is the registration that distributes the project's repositories.
+	bastionReg string
 }
 
 func seed(args []string) error {
@@ -62,6 +64,8 @@ func seed(args []string) error {
 	fs.StringVar(&s.arch, "arch", "arm64", "the clients' platform")
 	fs.StringVar(&s.out, "out", "", "the directory for the client files")
 	fs.IntVar(&s.floodN, "flood", 768, "distinct artifacts of 4 MiB for the overflow attack (768 are 3 GiB)")
+	fs.IntVar(&s.nugetN, "nuget", 200, "packages of the NuGet project, all referenced by one project")
+	fs.StringVar(&s.bastionReg, "registration", "e4-bastion", "the Bastion registration that distributes the repositories")
 	only := fs.String("only", "", "comma-separated parts: repos,reader,npm,nuget,oci,deb,galaxy,generic,flood (all when empty)")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -123,13 +127,18 @@ func (s *seeder) repos() error {
 		[]int{200}, "Content-Type", "application/json", "If-Match", "*"); err != nil {
 		return err
 	}
+	// A Bastion serves only the repositories it distributes (R-BAS-134): the project is allowed for the registration, and each
+	// repository names it.
+	if _, err := s.adm.must("allow the project", "PUT", "/api/v1/bastions/"+s.bastionReg+"/projects/"+s.project, nil, []int{204}); err != nil {
+		return err
+	}
 	for key, format := range s.repoKeys() {
 		if _, err := s.adm.must("repository "+key, "POST", "/api/v1/projects/"+s.project+"/repositories",
 			jsonBody(map[string]any{"key": key, "class": "local", "format": format}), created, "Content-Type", "application/json"); err != nil {
 			return err
 		}
 		if _, err := s.adm.must("repository public "+key, "PATCH", "/api/v1/projects/"+s.project+"/repositories/"+key,
-			jsonBody(map[string]any{"visibility": map[string]any{"artifacts": "public", "wiki": "public"}}), []int{200},
+			jsonBody(map[string]any{"visibility": map[string]any{"artifacts": "public", "wiki": "public"}, "bastions": []string{s.bastionReg}}), []int{200},
 			"Content-Type", "application/merge-patch+json", "If-Match", "*"); err != nil {
 			return err
 		}
@@ -299,10 +308,10 @@ func tgz(files map[string]string, order []string) []byte {
 	return buf.Bytes()
 }
 
-// nuget pushes 200 packages and writes a project that references them all, with a nuget.config of the Bastion's feed.
+// nuget pushes nugetN packages and writes a project that references them all, with a nuget.config of the Bastion's feed.
 func (s *seeder) nuget() error {
-	ids := make([]string, nugetPackages)
-	err := parallel(nugetPackages, 8, func(i int) error {
+	ids := make([]string, s.nugetN)
+	err := parallel(s.nugetN, 8, func(i int) error {
 		id := fmt.Sprintf("E4.Pkg%03d", i+1)
 		ids[i] = id
 		body, ct := nugetForm(nupkg(id, "1.0.0"))

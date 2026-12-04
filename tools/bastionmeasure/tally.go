@@ -107,6 +107,24 @@ func mainKind(r rec) string {
 	return "forward"
 }
 
+// busiest is the most records that started within one second, over every window of one second: what HAProxy Ingress's
+// per-address request rate counts (R-BAS-038).
+func busiest(rs []rec) int {
+	starts := make([]time.Time, 0, len(rs))
+	for _, r := range rs {
+		starts = append(starts, r.start())
+	}
+	sort.Slice(starts, func(i, j int) bool { return starts[i].Before(starts[j]) })
+	top, lo := 0, 0
+	for hi, t := range starts {
+		for t.Sub(starts[lo]) >= time.Second {
+			lo++
+		}
+		top = max(top, hi-lo+1)
+	}
+	return top
+}
+
 type summary struct {
 	Label           string         `json:"label"`
 	WallSeconds     float64        `json:"wallSeconds"`
@@ -115,6 +133,7 @@ type summary struct {
 	BastionResults  map[string]int `json:"bastionResults"`
 	BytesToClient   int64          `json:"bytesToClient"`
 	PeakAtBastion   int            `json:"peakAtBastion"`
+	BusiestSecond   int            `json:"busiestSecondAtBastion"`
 	MissesFirstMin  int            `json:"missesFirstMinute"`
 	MainRequests    int            `json:"mainRequests"`
 	MainKinds       map[string]int `json:"mainKinds"`
@@ -197,6 +216,7 @@ func tally(args []string) error {
 		s.WallSeconds = math.Round(last.Sub(first).Seconds()*100) / 100
 	}
 	s.PeakAtBastion = peak(brs)
+	s.BusiestSecond = busiest(brs)
 	var served []rec
 	for _, r := range fromBastion {
 		k := mainKind(r)
