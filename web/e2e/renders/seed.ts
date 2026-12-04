@@ -2403,11 +2403,10 @@ export async function seedPoliciesAndMappings(admin: Api): Promise<void> {
 }
 
 /**
- * The CI issuers the CI view adds (R-CI-036, R-UI-279): GitLab.com and GitHub Actions, both public and disabled like the others, so that
- * the view shows ten pipelines over three kinds of CI system.
+ * The CI issuer the CI view adds (R-CI-036, R-UI-279): GitLab.com, public and disabled like the others; with the GitHub issuer the
+ * picker's renders seed (`githubIssuer`), the view shows ten pipelines over three kinds of CI system.
  */
 export const gitlabComIssuer = 'gitlab-com';
-export const githubIssuer = 'github-acme';
 
 function ciViewIssuerSql(): string {
   return `
@@ -2416,12 +2415,6 @@ INSERT INTO ci_issuers (id, name, kind, issuer, allowed_audiences, required_clai
 SELECT gen_random_uuid(), ${lit(gitlabComIssuer)}, 'gitlab', 'https://gitlab.com', '{quader}', '{project_id}', '{project_id,namespace_id}', false, false,
        true, 'The pipelines of the Acme group on GitLab.com: disabled, its key set is never fetched.'
  WHERE NOT EXISTS (SELECT 1 FROM ci_issuers WHERE name = ${lit(gitlabComIssuer)});
-INSERT INTO ci_issuers (id, name, kind, issuer, allowed_audiences, required_claims, pin_claims, single_use_subject_tokens, enabled, public_issuer,
-                        description)
-SELECT gen_random_uuid(), ${lit(githubIssuer)}, 'github', 'https://token.actions.githubusercontent.com', '{quader}',
-       '{repository_id}', '{repository_id,repository_owner_id,enterprise_id}', true, false, true,
-       'The workflows of the Acme organization: disabled, its key set is never fetched.'
- WHERE NOT EXISTS (SELECT 1 FROM ci_issuers WHERE name = ${lit(githubIssuer)});
 `;
 }
 
