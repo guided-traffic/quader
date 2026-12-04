@@ -13170,6 +13170,14 @@ schade, einfach verschenkt". A rule for every page; "ähnlicher Inhalt" and "wen
   vulnerabilities per repository; a package's versions opened in several rows; the items of the downloads opened in the audit log;
   the trust anchors of the installation and of the projects; a service account's active and ended technical tokens; the holders of each
   system role.
+- **Lists of facts too.** Lists of facts stacked in one section put their values at one x: the section is one `.fact-groups`
+  (_catalog-screens.scss), its lists subgrids of it, and a block of it with its own lists (a signature with its facts) a subgrid too,
+  so the term column is as wide as the section's widest term. A list in a nested fold with its own heading (a signature's Technical
+  details) keeps its own column, so terms the reader does not see do not widen the visible lists. Where the terms stand above their
+  values (below 36 rem of content) the lists keep that layout. Where: a signature report (the origin, every signature's and receipt's
+  facts), on a file's page and a version's tab Signatures, at the main installation and a Bastion. A signature's Download starts its
+  label at the section's edge, its button's padding in the gutter. The check `facts-lines` compares the lists of one element and, inside
+  a `.fact-groups`, the lists of its blocks.
 
 *Built on 2026-11-29 (aligned tables):* [table-group.ts](../../web/src/app/shared/ui/table-group.ts), `group`, `measureGrouped` and
 `take` of [data-table.ts](../../web/src/app/shared/ui/data-table.ts), and `group` on the tables of the places above; the check
@@ -13180,10 +13188,17 @@ with the scrollbar, built on 2026-12-01:* `scrollbarToCome` of data-table.ts and
 of the same leading columns that name no group, or two, whatever their widths. The last column left to the browser (`take`) and
 `periodColumns` of [storage-history.ts](../../web/src/app/features/settings/storage/storage-history.ts) followed the same day. *A table of no group shares by the rule, built on 2026-12-02:* `measure` of data-table.ts. *The room the page keeps, built on
 2026-12-02:* `scrollbar-gutter` of `main` in [_shell.scss](../../web/src/styles/_shell.scss) (R-UI-215); `scrollbarToCome` and `own`
-went.
+went. *Lists of facts in a signature report, built on 2026-12-04:* `.fact-groups` on
+[signature-report.html](../../web/src/app/views/signatures/signature-report.html), its signatures subgrids
+([signature-report.scss](../../web/src/app/views/signatures/signature-report.scss)); `facts-lines` of
+[layout.ts](../../web/e2e/renders/layout.ts) compares the lists of a `.fact-groups`' blocks.
 
 Acceptance criteria:
 
+- Layout fixture ([layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts), `make ui-layout-test`, under a second each):
+  `the owner, 2026-11-29: a list in a block of one fact-groups whose values start apart from the group's is found; a fold's list is its
+  own` and `… the block a subgrid with its facts shares the group's value column and passes`; the renders `files-signatures`,
+  `package-version-signatures` and `bastion-files-file-signatures` pass `facts-lines`.
 - Unit ([table-group.spec.ts](../../web/src/app/shared/ui/table-group.spec.ts), milliseconds, no layout): the shared widths with and
   without room for the natural widths, the preferring column, a group that stacks, a hidden column, the groups' reports and leaving,
   the leading columns shared, a shared preferring column and the fall back to each set's lines (`R-UI-277 …`, eleven tests);

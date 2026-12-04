@@ -1961,7 +1961,9 @@ export function layoutFindings(): LayoutFinding[] {
   // Lists of facts side by side with their terms, children of one element and standing one under the other (a panel's groups under
   // their headings): each list's values start where the first list's do, within 1 px. The mirror status at 390 px in German
   // (2026-12-03): its group Grenze put its values at 163 px, every other group at 187 px, each list as wide as its own longest term. A
-  // list whose terms stand above their values, and lists side by side (cards of a row), are left out.
+  // list whose terms stand above their values, and lists side by side (cards of a row), are left out. Inside a `.fact-groups` the lists
+  // of its blocks count too (2026-12-04: a signature report's "Herkunft" at 131 px, its signature's facts at 185 px, each list a child
+  // of another element, so a comparison of siblings alone found nothing).
   const valueStart = (dl: Element): number | null => {
     if (getComputedStyle(dl).display !== 'grid') return null;
     for (const dt of dl.querySelectorAll(':scope > dt')) {
@@ -1974,10 +1976,18 @@ export function layoutFindings(): LayoutFinding[] {
     }
     return null;
   };
+  // A `.fact-groups` promises one value column to its lists at any depth, a list in a block of it too (a signature report's signatures,
+  // each a subgrid with its facts), but not to the lists of a fold inside it, whose own heading makes them a section of their own.
+  const groupLists = (group: Element): Element[] =>
+    [...group.querySelectorAll('dl')].filter((dl) => {
+      const fold = dl.closest('quader-disclosure');
+      return dl.parentElement?.closest('.fact-groups') === group && !(fold !== null && group.contains(fold));
+    });
   const parents = new Set<Element>();
   for (const dl of document.querySelectorAll('dl')) if (dl.parentElement) parents.add(dl.parentElement);
+  for (const group of document.querySelectorAll('.fact-groups')) parents.add(group);
   for (const parent of parents) {
-    const lists = [...parent.querySelectorAll(':scope > dl')]
+    const lists = (parent.matches('.fact-groups') ? groupLists(parent) : [...parent.querySelectorAll(':scope > dl')])
       .map((dl) => ({ dl, box: dl.getBoundingClientRect(), start: valueStart(dl) }))
       .filter((l): l is { dl: Element; box: DOMRect; start: number } => l.start !== null && l.box.height > 0);
     const [first, ...rest] = lists;

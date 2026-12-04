@@ -65244,7 +65244,7 @@
     </unit>
     <unit id="sig.att.type">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:184</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:187</note>
       </notes>
       <segment>
         <source>Type</source>
@@ -65252,7 +65252,7 @@
     </unit>
     <unit id="sig.att.platform">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:185</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:188</note>
       </notes>
       <segment>
         <source>Platform</source>
@@ -65260,7 +65260,7 @@
     </unit>
     <unit id="sig.att.size">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:186</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:189</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -65268,7 +65268,7 @@
     </unit>
     <unit id="sig.att.received">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:187</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:190</note>
       </notes>
       <segment>
         <source>Received</source>
@@ -65276,7 +65276,7 @@
     </unit>
     <unit id="sig.att.download">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:188</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:191</note>
       </notes>
       <segment>
         <source>Download</source>
@@ -65284,7 +65284,7 @@
     </unit>
     <unit id="sig.att.caption">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:190</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:193</note>
       </notes>
       <segment>
         <source>Attestations and SBOMs of this image</source>
@@ -65292,7 +65292,7 @@
     </unit>
     <unit id="sig.technical">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:191</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:194</note>
       </notes>
       <segment>
         <source>Technical details</source>
@@ -65300,7 +65300,7 @@
     </unit>
     <unit id="sig.att.image">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:192</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:195</note>
       </notes>
       <segment>
         <source>Image</source>

@@ -1,5 +1,5 @@
 @let r = report();
-<div class="sig-report">
+<div class="sig-report fact-groups">
   <p class="sig-state" data-testid="signature-state">
     @if (r.state === 'verified_public' || r.state === 'verified_internal' || r.state === 'untrusted' || r.state === 'invalid') {
       <quader-signature-badge [state]="r.state" [stale]="r.stale" [sentence]="true" />&ngsp;

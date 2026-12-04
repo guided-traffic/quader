@@ -58,6 +58,9 @@ export interface SignatureReportView {
  * time, the malware state it names, where it is served and why, and **Download attestation**, the rest of its statement one fold further.
  * A Debian package says that apt checks the index and lists the releases that cover it. Every text a signature carries is text,
  * never markup. `level` is the level of the report's headings: 2 in a tab of the version page, 3 inside a section of the file page.
+ * The origin's facts and every signature's and receipt's facts put their values at one x (`.fact-groups`, each signature a subgrid of
+ * it); a signature's Technical details keep their own column inside their fold; a signature's Download starts its label at the
+ * section's edge.
  */
 @Component({
   selector: 'quader-signature-report',
