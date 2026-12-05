@@ -1441,12 +1441,37 @@ func awaitTokenRefusedOnPackagesPods(t testing.TB, token string) {
 // apiForwards is packagesForwards for the api pods: the management API, the sign-in and the UI.
 func apiForwards(t testing.TB) ([]string, func()) { return podForwardsOf(t, selAPI, 8080) }
 
+// apiForwardsEvery is apiForwards for a test that has to reach every replica: it waits, a minute at most, until every pod the api
+// Deployment asks for is ready and opens a forward to each. apiForwards takes the pods that are ready at the moment it lists them, and
+// one readiness probe that misses its 3 s takes a pod out of that list for a probe period (failureThreshold 1): right after Valkey came
+// back on a busy kind node, one of the three was out, the round robin had two forwards, and the break-glass lockout's answers came from
+// two replicas (run 47448394935, 2026-12-05). A forward reaches its pod whatever the pod's readiness says afterwards.
+func apiForwardsEvery(t testing.TB) ([]string, func()) {
+	t.Helper()
+	want, err := strconv.Atoi(strings.TrimSpace(kn(t, "get", "deployment", "quader-api", "-o", "jsonpath={.spec.replicas}")))
+	if err != nil {
+		t.Fatalf("the replicas of the api Deployment: %v", err)
+	}
+	var ready []string
+	waitFor(t, fmt.Sprintf("all %d api pods to be ready", want), time.Minute, time.Second, func() bool {
+		ready = readyPodsOf(t, selAPI)
+		return len(ready) == want
+	})
+	return podForwards(t, selAPI, ready, 8080)
+}
+
 // podForwardsOf opens the forwards to a listener (8443 is the endpoint customers) of every ready pod of a selector.
 func podForwardsOf(t testing.TB, selector string, port int) ([]string, func()) {
 	t.Helper()
+	return podForwards(t, selector, readyPodsOf(t, selector), port)
+}
+
+// podForwards opens the forwards to a listener of the named pods of a selector.
+func podForwards(t testing.TB, selector string, pods []string, port int) ([]string, func()) {
+	t.Helper()
 	var addrs []string
 	var fs []*forward
-	for _, p := range readyPodsOf(t, selector) {
+	for _, p := range pods {
 		f := portForward(t, "pod/"+p, port)
 		addrs = append(addrs, f.addr)
 		fs = append(fs, f)

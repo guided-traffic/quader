@@ -319,7 +319,7 @@ func r042Suite(t *testing.T, adm *api, mode string, logins int, flush bool) {
 	}
 
 	t.Run(mode+" break-glass lockout across replicas", func(t *testing.T) {
-		addrs, stop := apiForwards(t)
+		addrs, stop := apiForwardsEvery(t) // one forward per replica in turn: six requests reach each of the three twice
 		defer stop()
 		direct := newAPI(t, withRoundRobin(addrs...))
 		unlock := func() { adm.do(http.MethodPost, "/api/v1/users/admin/unlock", nil).want(t, "unlock", 204) }
