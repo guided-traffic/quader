@@ -1928,6 +1928,12 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   the versions of every format (a small rule set defined through each format's version order), permanent or one-time, deleting
   directly or marking a scheduled deletion executed by a button or at a time, with the sweep of unreferenced files and untagged
   manifests beneath it. Whether such rules may also clean a remote's cache is a question for him (D11 speaks of upstream deletions).
+- **W-82 planned (`.dev/w82-plan.md`, a planner on 398829c3d), three choices for the owner, presented one at a time.** O1, the
+  digest-pull safety window for untagged images: 14, 30, 90 (recommended) or 180 days. **The owner's answer: "Das muss konfigurierbar
+  sein, ne? Mach den Default gerne auf 90Tage".** Decided with it by the development agent: `oci.untagged_manifest_retention`, default
+  90 days, in the values (read-only in UI and API when declared, D7) or the admin settings, and a value per OCI repository in its
+  advanced settings (empty: the instance's), so a CI repository can keep 14 days and a release repository 180. W82-A (engine) and
+  W82-B (formats) build since 14:xx; W82-D (untagged images, the examination files) starts with O1; its remote part waits for O2.
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
   `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,
