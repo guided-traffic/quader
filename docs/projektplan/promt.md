@@ -2106,6 +2106,43 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   page (the API is built); the repository's field appears by itself in the format's settings of a local OCI repository (creation form under
   Advanced settings, settings page), rendered. Tests: 6 unit tests of the graph decision (ms), 2 of the settings and the schema (ms);
   integration `test/integration/ocilocal` 3 tests, about 11 s together, bytes; CI leg shard a gains about 11 s.
+- **W82-C built (the screens of #82), in a builder's worktree on W82-D, landing after the owner's preview.** api-and-ui.md R-UI-282:
+  a repository's tab **Cleanup** (local and remote, for a holder of `manage`) with its rules and the instance-wide ones that reach it, the
+  versions they scheduled for deletion with **Keep** and the newest runs with **Report (CSV)**; the editor ("New cleanup rule for
+  web-frontend/npm-internal") with the conditions as sentences and their figures in their fields (180 days, the newest 5, every day at
+  02:30 UTC, schedule for deletion, deleted by the button), the two order conditions not offered for Debian, generic and ClamAV, the
+  remote warning, patterns and description under **Advanced settings**, every help behind its info sign; **Preview** with the count, the
+  bytes and the first 20 versions; a rule that deletes asks with the preview's numbers before it is enabled (Q-STOR-546); a rule's page with
+  **Preview**, **Run now**, **Delete scheduled versions now** (asking with the count), runs with **Stop**, kept versions; **Admin area ›
+  Settings › Cleanup rules** (role `admin`) with **Disable all**; the badge **Deletion scheduled** with its day (lists) or its time (a
+  version's page) and **Keep** on every format's version list, opened item and version page. Decided by the development agent:
+  Q-UI-1703 (the editor previews what its form says through the engine's new preview of an unsaved rule, Q-STOR-554: nothing stored,
+  no audit event; the first build's disabled draft rule was replaced at the coordinator's review), Q-UI-1704 (a tab and pages below it, not a settings
+  section), Q-UI-1707 (a package's versions are read again for marks every fifth minute). New gap H-2584 (a generic file's page shows no
+  badge: a file's read carries no mark). From W82-D, by the coordinator's word: **Settings › Storage › Untagged images** (90 in its field,
+  read only with where it is set when the Helm configuration declares it); a local OCI repository's own value is a choice that names the
+  installation's figure, "The installation's value (90 days)" or "A value of its own" (Q-UI-1705, the pattern of **Hide existence**);
+  `remote.cache.unusedRetentionHours`, which had no field, is **Remove cached files no client used** in a remote's upstream details, "Never:
+  keep every cached file" by default, a period in days with the warning's sentence (Q-UI-1706). Found and fixed on the way: the audit log's
+  names of the eleven `cleanup.*` events and `oci.settings.changed` were missing (`audit-labels.spec.ts` red since W82-A). Manual page
+  administer/cleanup-rules.md with two shots. Tests: `cleanup.spec.ts` 12, `cleanup-model.spec.ts` 10, `untagged-images-section.spec.ts` 2,
+  `inherited-setting.spec.ts` 2 (web unit, about 3 s together, fixtures); render seed `e2e/renders/cleanup.ts` (five rules, five runs that
+  mark or preview, nothing deleted, a few seconds) and 17 screens of the renders.
+- **W82-C and W82-D after the coordinator's review (2026-12-05 evening), on main with W82-E.** (1) The editor's preview stored a disabled
+  rule, which wrote `cleanup.rule.created` and `cleanup.rule.deleted` for rules nobody created and left a stray rule when a browser closed:
+  replaced by the engine's preview of an unsaved rule, `POST …/cleanup-rules/preview` and `POST /api/v1/cleanup-rules/preview` with the body
+  of a create and its permissions, answered in the request (counters, the first 20 items, `more`, the warnings), no row and no audit event
+  (Q-STOR-554, Q-UI-1703 rewritten); the key `preview` is reserved in both scopes. An unsaved rule's preview names a repository W82-E's
+  hold-back skips among its items, and the screens say it in their words. Tests: `draft_test.go` and two validation cases (unit,
+  milliseconds), one case in `TestR_STOR_041_PreviewMarkKeepExecute` (integration, a request; the package about 12 s). (2) The column of a
+  scheduled deletion's time reads "Deletion on" / "Löschung am", the editor's figure fields hold four digits of days and three of the newest
+  versions (text fields of digits, no spinner). (3) Rebased onto main with W82-E: W82-D's migration is 00206 (checksum unchanged, the file's
+  content is), its gap H-2583, the screens' gap H-2584; main's names of the eleven `cleanup.*` audit events are kept (with soft hyphens at
+  their compounds, which the layout check of 7.5 rem asks for), `oci.settings.changed` keeps W82-C's. (4) W82-D's untagged images' window
+  and `remote-cache-cleanup` hold a repository back while a Bastion that distributes it is overdue or lost a download within the period
+  (`BastionServedUnknown`, as W82-E's cleanup condition): nothing removed there, the run's result names it under `held` with the reason and
+  logs it; the per-registration decision is the leaf package `internal/bastion/servedknown`. Tests: one unit case each in `formatdata/oci`,
+  `remotecache` and `servedknown` (microseconds).
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
   `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,
