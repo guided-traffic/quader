@@ -12,8 +12,8 @@ import (
 )
 
 // docsSpecBytes is a collection with documentation: 8 modules (whose prose names another module and an option of its own), 8 filters,
-// 16 module_utils files, a callback configured by ini and env, a README with a heading, a file of docs/ and a role with a README (R-ANS-034
-// acceptance, R-ANS-048, R-ANS-049).
+// 16 module_utils files, a callback configured by ini and env whose prose names other collections, a README with a heading, a file of docs/
+// and a role with a README (R-ANS-034 acceptance, R-ANS-048, R-ANS-049, H-2101).
 func docsSpecBytes(version string) []byte {
 	s := spec(version)
 	for i := range 8 {
@@ -21,7 +21,8 @@ func docsSpecBytes(version string) []byte {
 			"DOCUMENTATION = r'''\nmodule: mod_%[1]d\nshort_description: Module %[1]d checks a host\ndescription:\n  - C(host) is I(checked).\n  - See M(acme.tools.mod_%[2]d) and O(nested.leaf).\noptions:\n  host:\n    type: str\n    description: The host.\n    required: true\n  nested:\n    type: dict\n    description: Nested.\n    suboptions:\n      leaf:\n        type: int\n        default: 1000\n        description: A leaf.\n'''\nEXAMPLES = '''\n- mod_%[1]d:\n    host: a\n'''\nRETURN = '''\nok:\n  description: Whether it worked.\n  returned: always\n  type: bool\n''' \n", i, 0)
 		s.Files[fmt.Sprintf("plugins/filter/f_%d.py", i)] = "x = 1\n"
 	}
-	s.Files["plugins/callback/timer.py"] = "DOCUMENTATION = r'''\nname: timer\nshort_description: Times tasks\nversion_added: '1.0.0'\noptions:\n  sort_order:\n    type: str\n    description: The order.\n    ini:\n      - section: callback_timer\n        key: sort_order\n    env:\n      - name: TIMER_SORT_ORDER\n'''\n"
+	s.Files["plugins/callback/timer.py"] = "DOCUMENTATION = r'''\nname: timer\nshort_description: Times tasks\nversion_added: '1.0.0'\n" +
+		"description:\n  - Like M(acme.other.thing), P(ansible.builtin.env#lookup) and M(nobody.else.x).\noptions:\n  sort_order:\n    type: str\n    description: The order.\n    ini:\n      - section: callback_timer\n        key: sort_order\n    env:\n      - name: TIMER_SORT_ORDER\n'''\n"
 	for i := range 16 {
 		s.Files[fmt.Sprintf("plugins/module_utils/u_%d.py", i)] = "x = 1\n"
 	}
@@ -46,6 +47,11 @@ func (e *env) packageID() string {
 // and the protocol route serves the document with a validator.
 func TestR_ANS_036_ThePublishedDocumentationIsServedByTheOperationsAndTheRoute(t *testing.T) {
 	e := newEnv(t)
+	other := spec("0.1.0")
+	other.Name = "other"
+	if a := e.publish(e.tokA, specBytes(other), true); a.Status != 202 {
+		t.Fatalf("publish acme.other: %d %s", a.Status, a.Body)
+	}
 	a := e.publish(e.tokA, docsSpecBytes("1.0.0"), true)
 	if a.Status != 202 {
 		t.Fatalf("publish: %d %s", a.Status, a.Body)
@@ -107,6 +113,12 @@ func TestR_ANS_036_ThePublishedDocumentationIsServedByTheOperationsAndTheRoute(t
 	// R-ANS-049: a callback's option answers its configuration, and a generated version_added counts in the collection.
 	cb := e.st.Do(e.r, "GET", p+"/docs/entries/callback/timer", e.tokC, nil).JSON(t)
 	cbOpt, _ := cb["options"].([]any)
+	// H-2101: a collection the reader may read here links to its page, ansible.builtin to the public documentation, anything else is code.
+	if desc := fmt.Sprint(cb["description"]); !strings.Contains(desc, `<a href="/projects/`+project+`/packages/ansible/acme.other?doc=module/thing"><code>acme.other.thing</code></a>`) ||
+		!strings.Contains(desc, `<a href="`+docgen.BuiltinDocs+`env_lookup.html" rel="nofollow noopener noreferrer"><code>ansible.builtin.env</code></a>`) ||
+		!strings.Contains(desc, "<code>nobody.else.x</code>") || strings.Count(desc, "<a ") != 2 {
+		t.Errorf("the references to other collections = %s", desc)
+	}
 	if len(cbOpt) != 1 || cb["versionAddedCollection"] != "acme.tools" ||
 		!strings.Contains(fmt.Sprint(cbOpt[0].(map[string]any)["configuration"]), "callback_timer") ||
 		!strings.Contains(fmt.Sprint(cbOpt[0].(map[string]any)["configuration"]), "TIMER_SORT_ORDER") {

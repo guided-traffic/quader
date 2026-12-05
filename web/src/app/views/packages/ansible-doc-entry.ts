@@ -9,7 +9,19 @@ import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { NoValue } from '../../shared/ui/no-value';
 import { YamlToken, highlightYaml } from '../../shared/yaml-highlight';
 import { DocProse } from './doc-prose';
-import { ConfigLine, DocRow, ParamGroup, addedText, entrySections, optionRows, parameterGroups, returnRows, visibleRows } from './docs-model';
+import {
+  ConfigLine,
+  DocRow,
+  ParamGroup,
+  SeeAlsoLink,
+  addedText,
+  entrySections,
+  optionRows,
+  parameterGroups,
+  returnRows,
+  seeAlsoLink,
+  visibleRows,
+} from './docs-model';
 import { PackageReadmeView } from './package-readme';
 import { safeHttpUrl, EXTERNAL_REL } from '../../features/packages/package-links';
 
@@ -30,7 +42,8 @@ interface ParamTable {
  *
  * Every option and return value has an anchor, `parameter-<path>` or `return-<path>` (R-ANS-048, Q-ANS-93), a fragment of the page's own
  * address: `target` is the fragment of the address, and the page scrolls to it, unfolds what hides it and marks it. The link of a row is
- * copied by its button. A see-also entry of the version's tree links to it.
+ * copied by its button. A see-also entry of the version's tree links to it, one of another collection the reader may read here to that
+ * collection's page, and one of ansible.builtin to the public documentation with the host beside it (H-2101).
  *
  * Only the prose (`description`, `notes`, `requirements`, the description of an option) is HTML, and it is bound through the README's
  * component. Every other value of the entry, a name, a type, a default, a choice, a sample, an author, the examples, is bound as text, so
@@ -157,6 +170,11 @@ export class AnsibleDocEntry {
   /** The list a template of see-also entries is given: the entry's or an entry point's. */
   protected asSeeAlso(list: unknown): readonly PackageDocSeeAlso[] {
     return Array.isArray(list) ? (list as PackageDocSeeAlso[]) : [];
+  }
+
+  /** Where a see-also entry of another collection leads (H-2101): its page here, or the public documentation's page. */
+  protected seeAlsoLink(s: PackageDocSeeAlso): SeeAlsoLink | null {
+    return seeAlsoLink(s.href);
   }
 
   /** "added in" of a role's entry point (R-ANS-052). */

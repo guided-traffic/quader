@@ -2,6 +2,7 @@ import { PackageDocEntry } from '../../api/packages-api';
 import { DOCS_SEARCH_FIXTURE } from '../../api/testing/docs-search-fixture';
 import { commonFixture, docTree } from '../../api/testing/fakes-ansible-docs';
 import {
+  BUILTIN_DOCS,
   README_DOC,
   addedText,
   allBranches,
@@ -17,7 +18,9 @@ import {
   optionRows,
   parameterGroups,
   parseDoc,
+  parseDocLink,
   returnRows,
+  seeAlsoLink,
   valueText,
   visibleRows,
 } from './docs-model';
@@ -140,6 +143,30 @@ describe('The model of the documentation screens', () => {
       ['parameter-opts/mode', ['parameter-opts/m']],
     ]);
     expect(returnRows([{ name: 'dev', contains: [{ name: 'name' }] }]).map((r) => r.anchor)).toEqual(['return-dev', 'return-dev/name']);
+  });
+
+  it('R-ANS-048 H-2101 a link of the documentation is the page’s own, another collection’s page here, or nothing', () => {
+    expect(parseDocLink('?doc=module/mount#parameter-a/b')).toEqual({ project: null, collection: null, doc: 'module/mount', fragment: 'parameter-a/b' });
+    expect(parseDocLink('/projects/ops/packages/ansible/community.general?doc=module/nmcli#return-x')).toEqual({
+      project: 'ops',
+      collection: 'community.general',
+      doc: 'module/nmcli',
+      fragment: 'return-x',
+    });
+    for (const bad of ['', '/projects/ops/packages/ansible/a.b', '/projects/Ops/packages/ansible/a.b?doc=module/x', '//evil/x?doc=module/x',
+      '/projects/ops/packages/npm/a.b?doc=module/x', '?doc=module/x&tab=y', '#user-content-x', `${BUILTIN_DOCS}copy_module.html`]) {
+      expect(parseDocLink(bad), bad).toBeNull();
+    }
+    expect(seeAlsoLink(`${BUILTIN_DOCS}copy_module.html`)).toEqual({ kind: 'external', href: `${BUILTIN_DOCS}copy_module.html`, host: 'docs.ansible.com' });
+    expect(seeAlsoLink('/projects/ops/packages/ansible/a.b?doc=role/web#parameter-main--port')).toEqual({
+      kind: 'page',
+      commands: ['/projects', 'ops', 'packages', 'ansible', 'a.b'],
+      queryParams: { doc: 'role/web' },
+      fragment: 'parameter-main--port',
+    });
+    expect(seeAlsoLink('?doc=module/x')).toBeNull();
+    expect(seeAlsoLink('https://evil.example/x')).toBeNull();
+    expect(seeAlsoLink(undefined)).toBeNull();
   });
 
   it('R-ANS-049 "added in" names the collection when the source does, and the configuration reads in the order of the site', () => {

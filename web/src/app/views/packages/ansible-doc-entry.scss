@@ -95,6 +95,12 @@ section.entry-point {
   padding-inline-start: var(--quader-space-4);
 }
 
+// A see-also entry of ansible.builtin shows the host of the public documentation beside its link, muted, as the prose does (H-2101).
+.doc-destination-host {
+  color: var(--quader-text-muted);
+  white-space: nowrap;
+}
+
 .doc-attributes {
   margin: 0;
 

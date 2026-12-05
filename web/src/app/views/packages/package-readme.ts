@@ -9,18 +9,14 @@ import {
 import { Location } from '@angular/common';
 import { Router, UrlTree } from '@angular/router';
 import { PackageReadme } from '../../api/packages-api';
-import { EXTERNAL_REL } from '../../features/packages/package-links';
+import { EXTERNAL_REL, packageCommands } from '../../features/packages/package-links';
+import { builtinDestination, parseDocLink } from './docs-model';
 
 /** The prefix of every heading anchor of a README (R-UI-008). */
 const USER_CONTENT = 'user-content-';
 
 /** A link target a README may keep: a fragment, http, https or mailto. */
 const LINK_TARGET = /^(#|https?:|mailto:)/i;
-/**
- * A link of the Ansible documentation to itself (R-ANS-048, Q-ANS-94), the grammar the server builds and its sanitizer keeps: an entry
- * (`?doc=<type>/<name>`), an option or a return value of the open entry (`#parameter-<path>`, `#return-<path>`), or both.
- */
-const DOC_LINK = /^(\?doc=([a-z_]{1,32}\/[a-z_][a-z0-9_.]{0,255}))?(#((?:parameter|return)-[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*))?$/;
 /** An image source a README may keep: an https address, or a path on this origin the renderer generated. */
 const IMAGE_SOURCE = /^(https:\/\/|\/(?!\/))/i;
 
@@ -106,7 +102,7 @@ export class PackageReadmeView {
       for (const a of root.querySelectorAll<HTMLAnchorElement>('a[href]')) {
         const href = (a.getAttribute('href') ?? '').trim();
         const doc = docs ? (a.getAttribute('data-doc-link') ?? href) : '';
-        if (docs && DOC_LINK.test(doc) && doc !== '') {
+        if (docs && parseDocLink(doc)) {
           a.setAttribute('data-doc-link', doc);
           a.setAttribute('href', this.docUrl(doc));
           a.removeAttribute('target');
@@ -116,6 +112,8 @@ export class PackageReadmeView {
         } else if (!href.startsWith('#')) {
           a.removeAttribute('target');
           a.setAttribute('rel', EXTERNAL_REL);
+          const host = docs ? builtinDestination(href) : null;
+          if (host) showDestination(a, host);
         }
       }
       for (const img of root.querySelectorAll('img')) {
@@ -147,14 +145,21 @@ export class PackageReadmeView {
     });
   }
 
-  /** The address a link of the documentation opens: the page's own, with the entry it names and the anchor as its fragment. */
+  /**
+   * The address a link of the documentation opens: the page's own, with the entry it names and the anchor as its fragment; or the page of
+   * another collection with the entry and the anchor (H-2101), which starts from that page's own defaults.
+   */
   private docTree(link: string): UrlTree {
-    const m = DOC_LINK.exec(link);
-    const doc = m?.[2];
+    const l = parseDocLink(link);
+    const doc = l?.doc ?? undefined;
+    const fragment = l?.fragment ?? undefined;
+    if (l?.project && l.collection) {
+      return this.router.createUrlTree(packageCommands(l.project, 'ansible', l.collection), { queryParams: doc ? { doc } : {}, fragment });
+    }
     return this.router.createUrlTree([], {
       queryParams: doc ? { doc } : {},
       queryParamsHandling: doc ? 'merge' : 'preserve',
-      fragment: m?.[4],
+      fragment,
     });
   }
 
@@ -169,7 +174,7 @@ export class PackageReadmeView {
       const m = event as MouseEvent;
       if (m.button > 0 || m.ctrlKey || m.metaKey || m.shiftKey || m.altKey) return;
       event.preventDefault();
-      const fragment = DOC_LINK.exec(docLink)?.[4];
+      const fragment = parseDocLink(docLink)?.fragment;
       void this.router.navigateByUrl(this.docTree(docLink)).then(() => {
         // A link to the anchor that is already the address navigates nowhere; the page still goes to it.
         if (fragment) document.getElementById(fragment)?.scrollIntoView?.({ block: 'start' });
@@ -191,4 +196,28 @@ export class PackageReadmeView {
     );
     target?.scrollIntoView?.({ block: 'start' });
   }
+}
+
+/**
+ * Shows where a link of the public documentation leads, beside it, as an advisory's references do (H-2101): the host and the mark of a
+ * link to another site, with the words for a screen reader. The link and its destination become one unit (`.external-link`), so the mark
+ * stays on the link's last line. Built of elements and text, never of HTML; a second pass over the same link finds it done.
+ */
+function showDestination(a: HTMLAnchorElement, host: string): void {
+  if (a.parentElement?.classList.contains('doc-destination')) return;
+  const unit = document.createElement('span');
+  unit.className = 'external-link doc-destination';
+  a.replaceWith(unit);
+  const where = document.createElement('span');
+  where.className = 'doc-destination-host';
+  where.setAttribute('translate', 'no');
+  where.textContent = host;
+  const mark = document.createElement('span');
+  mark.className = 'material-icons';
+  mark.setAttribute('aria-hidden', 'true');
+  mark.textContent = 'open_in_new';
+  const words = document.createElement('span');
+  words.className = 'visually-hidden';
+  words.textContent = $localize`:@@pkg.meta.external:(opens another site)`;
+  unit.append(a, where, mark, words);
 }

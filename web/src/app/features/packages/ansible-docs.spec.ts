@@ -16,6 +16,9 @@ import { formatTime } from '../../shared/time-format';
 
 type Opened = Awaited<ReturnType<typeof open>>;
 
+/** A changelog the archive of the version holds (R-ANS-053). */
+const CHANGELOG = { source: 'changelogs/changelog.yaml', format: 'markdown' as const, html: '<h2>v1.2.0</h2><p>First.</p>' };
+
 async function open(inputs: Record<string, unknown> = {}, setup?: (fake: FakePackagesApi) => void) {
   const r = await renderScreen(
     PackageVersionPage,
@@ -87,11 +90,40 @@ describe('The Documentation tab of an Ansible collection', () => {
     it('R-UI-060 a version with a README and the state none shows the README alone in the Documentation tab, without a tree', async () => {
       const r = await open({}, (fake) => {
         ansibleDocsFixture(fake, commonFixture({ state: 'none' }));
-        for (const v of fake.versionList) v.hasReadme = true;
       });
       expect(tabLabels(r)).toEqual(['Documentation', 'Files', 'Details', 'Import log']);
       expect(tree(r)).toBeNull();
-      expect(r.fake.docCalls).toEqual(['file:README.md']);
+      // The documentation's files exist only with documentation: the README is the version's, read by the README operation.
+      expect(r.fake.docCalls).toEqual([]);
+      expect(r.fake.readmeCalls).toEqual(['pkg_01JBQ9ANSANS@1.2.0']);
+      expect(text(r.root.querySelector('[data-testid="docs-none"]')!)).toContain('Common roles and modules.');
+      expect(r.root.querySelector('[data-testid="docs-changelog"]')).toBeNull();
+    });
+
+    it('R-UI-060 H-2143 a version in the state none shows its README and then its changelog, the tree read only for the changelog', async () => {
+      const r = await open({}, (fake) => {
+        ansibleDocsFixture(fake, commonFixture({ state: 'none', changelog: CHANGELOG }));
+      });
+      expect(tabLabels(r)).toEqual(['Documentation', 'Files', 'Details', 'Import log']);
+      expect(tree(r)).toBeNull();
+      expect(r.fake.docCalls).toEqual(['tree', 'file:changelog']);
+      const pane = r.root.querySelector('[data-testid="docs-none"]')!;
+      expect(text(pane)).toContain('Common roles and modules.');
+      expect(text(pane.querySelector('.none-changelog.after-readme')!)).toContain('Source in the archive: changelogs/changelog.yaml');
+      expect(text(pane.querySelector('.none-changelog')!)).toContain('First.');
+      await expectAccessible(r.root);
+    });
+
+    it('R-UI-060 H-2143 a version without a README in the state none and with a changelog has the Documentation tab with the changelog alone', async () => {
+      const r = await open({}, (fake) => {
+        ansibleDocsFixture(fake, commonFixture({ state: 'none', changelog: CHANGELOG, files: [] }));
+      });
+      expect(tabLabels(r)).toEqual(['Documentation', 'Files', 'Details', 'Import log']);
+      expect(r.fake.readmeCalls).toEqual([]);
+      expect(r.fake.docCalls).toEqual(['tree', 'file:changelog']);
+      const pane = r.root.querySelector('[data-testid="docs-none"]')!;
+      expect(pane.querySelector('.none-changelog.after-readme')).toBeNull();
+      expect(text(pane)).toContain('First.');
     });
 
     it('R-UI-060 R-UI-063 a tab that reads from the server on its own asks for nothing while another tab is open', async () => {

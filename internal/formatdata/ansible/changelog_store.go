@@ -23,6 +23,18 @@ func (s docsStore) PutChangelog(ctx context.Context, tx meta.Tx, repoID int64, n
 	return s.read(ctx, tx, func(qs *q.Queries) error { return qs.AnsibleChangelogUpsert(ctx, p) })
 }
 
+// HasChangelog reports whether a version has a changelog, without its body: the announcement of the documentation says so in every state
+// (R-ANS-036, H-2143).
+func (s docsStore) HasChangelog(ctx context.Context, repoID int64, name, version string) (bool, error) {
+	has := false
+	err := s.read(ctx, nil, func(qs *q.Queries) error {
+		c, err := changelogHead(ctx, qs, repoID, name, version)
+		has = c != nil
+		return err
+	})
+	return has, err
+}
+
 // DocChangelog implements ansible.DocsStore: the changelog of a version; found is false when it has none or was not read.
 func (s docsStore) DocChangelog(ctx context.Context, repoID int64, name, version string) (rows.DocChangelog, bool, error) {
 	var out rows.DocChangelog

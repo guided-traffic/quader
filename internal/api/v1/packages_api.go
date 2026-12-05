@@ -88,29 +88,41 @@ func (s *Server) packageServices() (PackageServices, error) {
 // anonymous gate runs first: a caller without a credential is answered 401 while
 // anonymous access is off, like on the repository list.
 func (s *Server) packageScope(r *http.Request, ps PackageServices, req view.ScopeRequest) (context.Context, view.Scope, error) {
+	ctx, scopeOf, err := s.packageScopes(r, ps)
+	if err != nil {
+		return ctx, view.Scope{}, err
+	}
+	sc, err := scopeOf(req)
+	return ctx, sc, err
+}
+
+// packageScopes is packageScope for a request that reads more than one scope (the references of a documentation entry to other
+// collections, H-2101): the index is opened and the caller's read scope decided once, and scopeOf builds the scope of each request over
+// them.
+func (s *Server) packageScopes(r *http.Request, ps PackageServices) (context.Context, func(view.ScopeRequest) (view.Scope, error), error) {
 	ctx := r.Context()
 	if err := s.anonymousGate(ctx); err != nil {
-		return ctx, view.Scope{}, err
+		return ctx, nil, err
 	}
 	repos, err := ps.Reader.List(ctx)
 	if err != nil {
-		return ctx, view.Scope{}, err
+		return ctx, nil, err
 	}
 	topo := view.NewTopology(repos)
 	ctx, acc, err := requestHolder(ctx, ps.Decider, topo.Names(append(topo.Physical(), topo.Virtual()...))...)
 	if err != nil {
-		return ctx, view.Scope{}, err
+		return ctx, nil, err
 	}
 	rs, err := ps.Scoper.ReadScopeOn(ctx, acc.Index(), acc.Subject, qname.Repo{}, topo.Names(topo.Physical()))
 	if err != nil {
-		return ctx, view.Scope{}, err
+		return ctx, nil, err
 	}
 	virtuals, err := acc.Readable(ctx, topo.Names(topo.Virtual()))
 	if err != nil {
-		return ctx, view.Scope{}, err
+		return ctx, nil, err
 	}
-	sc, err := ps.View.Scope(ctx, rs, topo, topo.IDs(virtuals), req)
-	return ctx, sc, err
+	readable := topo.IDs(virtuals)
+	return ctx, func(req view.ScopeRequest) (view.Scope, error) { return ps.View.Scope(ctx, rs, topo, readable, req) }, nil
 }
 
 func packageNotFound() error {

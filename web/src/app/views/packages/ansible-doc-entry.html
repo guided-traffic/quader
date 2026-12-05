@@ -374,6 +374,19 @@
             <a [routerLink]="[]" [queryParams]="{ doc: s.entry }" queryParamsHandling="merge" data-testid="doc-seealso-entry"
               ><code translate="no">{{ s.module }}</code></a
             >
+          } @else if (seeAlsoLink(s); as l) {
+            @if (l.kind === 'page') {
+              <a [routerLink]="l.commands" [queryParams]="l.queryParams" [fragment]="l.fragment" data-testid="doc-seealso-collection"
+                ><code translate="no">{{ s.module }}</code></a
+              >
+            } @else {
+              <span class="external-link doc-destination" data-testid="doc-seealso-builtin">
+                <a [href]="l.href" target="_blank" [attr.rel]="externalRel"><code translate="no">{{ s.module }}</code></a>
+                <span class="doc-destination-host" translate="no">{{ l.host }}</span>
+                <span class="material-icons" aria-hidden="true">open_in_new</span>
+                <span class="visually-hidden" i18n="@@pkg.meta.external">(opens another site)</span>
+              </span>
+            }
           } @else {
             <code translate="no">{{ s.module }}</code>
           }

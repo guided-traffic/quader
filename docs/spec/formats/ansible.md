@@ -1510,8 +1510,10 @@ plan of R-ANS-022. The answer names the repository it was read from.
   **reStructuredText is not rendered** (the importer of the Galaxy does not either, Client and library behaviour): a `README.rst` is no README, a
   `.rst` file below `docs/` is no file.
 - **Version details.** The generic version details of R-API-029 get, for the format `ansible`, the member `metadata.docs`
-  (`{"state": "available", "source": "generated", "entries": 32}`) so that the page chooses its tabs without a probing request. It is wiki content and is
-  **absent** for a caller who may not read the wiki (R-ANS-037). `hasReadme` stays what R-API-029 says.
+  (`{"state": "available", "source": "generated", "entries": 32, "changelog": true}`) so that the page chooses its tabs without a probing request.
+  `changelog` says, in every state, whether the repository the documentation is read from keeps a changelog of the version (R-ANS-053), so a
+  version whose documentation is `none` still shows it (H-2143). It is wiki content and is **absent** for a caller who may not read the wiki
+  (R-ANS-037). `hasReadme` stays what R-API-029 says.
 - **Limits and cost.** The three operations are `read` bucket calls (R-API-016). A page of the documentation is one primary-key read; the tree is one
   query over at most 5,000 rows; the request path never reads the archive or the stored document of a remote.
 
@@ -1921,18 +1923,31 @@ Priority: **P1** · Covers: quader-only
   (`…?doc=module/mount#parameter-src`, whatever the path of the version's page is): the page opens on the entry, scrolls to the row, marks it and unfolds a folded row above
   it. A small button on each row copies the link (the page's address with the row's anchor).
 - **Links in the prose.** `M(ns.coll.name)` and `P(ns.coll.name#type)` link to the entry when the name is in this collection and the version's tree
-  holds it, and are code otherwise (another collection, `ansible.builtin` included, or a name the tree does not hold). `O(path)` and
+  holds it. A name of **another collection the reader may read here** (the package view's scope of the caller holds a version of it) links to
+  the entry on that collection's page, `/projects/<project>/packages/ansible/<ns>.<coll>?doc=<type>/<name>`, in the project of the
+  documentation's own repository when a holder is there and else in the first holder's (local, remote, virtual, each by name); that
+  collection's tree is not read, so an entry its newest version does not hold opens its first page. A name of **`ansible.builtin`** links to
+  the public documentation's page of the entry, `https://docs.ansible.com/projects/ansible/latest/collections/ansible/builtin/<name>_<type>.html`
+  (read on 2026-12-05), with the host shown beside the link and the mark of another site, as an advisory's references show theirs (H-2101,
+  the owner's decision #122 of 2026-12-04). Anything else (a collection the reader may not read, a role of `ansible.builtin`, a name outside the
+  grammar, a name the tree does not hold) is code. The references of one entry look up at most 16 other collections; a reference to a further
+  one is code. A Bastion's catalogue (bastion.md R-BAS-124) looks up none: the main installation's projects are no address there, so a
+  reference to another collection is code on a Bastion and `ansible.builtin` still links. `O(path)` and
   `RV(path)` link to the anchor in the same entry when the entry has that option or return value (an alias counts); `O(ns.coll.name#type:path)`
   and `RV(…)` link to the anchor in the entry they name when the tree holds that entry. `O(path=value)` shows `path=value` and links to `path`;
   `O(ignore:x)` is code; `O(ns.coll.role#role:entry:path)` links to `?doc=role/<role>#parameter-<entry>--<path>` when the tree holds the
   role, and `O(path)` in the prose of a role's entry point to that entry point's option (R-ANS-052). `E(x)` is code.
 - **See also.** A see-also entry whose `module` (or `plugin` with `plugin_type`) names an entry of the tree carries `entry`
-  (`<type>/<name>`) and links to it.
+  (`<type>/<name>`) and links to it; one that names an entry of another collection the reader may read here, or of `ansible.builtin`, carries
+  `href`, the address of the prose's link to it, and links there (the public documentation with its host beside the link).
 - **In place.** A link opens the entry or the anchor in the page, without a reload, and keeps the open tab and the search; it has an address that
-  opens the same in a new tab.
-- **Who builds the address.** The server, from the names it found in the version's own tree and in the entry, never from the text of the markup
-  ([Q-ANS-94](#q-ans-94--a-link-to-the-documentation-is-a-page-relative-address-the-server-builds-from-names-it-found)). The tree is read for an
-  entry only when its source names another entry (one query over the version's rows, R-ANS-036's cost).
+  opens the same in a new tab. A link to another collection's page opens that page in the app, without a reload, on its own tabs.
+- **Who builds the address.** The server, from the names it found in the version's own tree, in the entry and in the package view of the
+  caller, never from the text of the markup
+  ([Q-ANS-94](#q-ans-94--a-link-to-the-documentation-is-a-page-relative-address-the-server-builds-from-names-it-found)): a name of the markup
+  becomes part of an address only after it matched the grammar of a collection, a type and an entry. The tree is read for an entry only when its
+  source names another entry (one query over the version's rows, R-ANS-036's cost); each other collection its references name costs one scope
+  and one package read of the package view, once per request.
 
 Acceptance criteria:
 
@@ -1940,8 +1955,13 @@ Acceptance criteria:
   option name with quotes stay code; `PageLink` accepts exactly the addresses the converter makes.
 - `TestR_ANS_048_AnEntryLinksToTheTreeAndToItsOwnOptions` (unit): the operation's prose holds the links, a see-also module carries its entry,
   the tree is read once and not at all for an entry without a reference.
+- `TestR_ANS_048_AReferenceToAnotherCollectionLinksToItsPageOrToThePublicDocumentation` (unit, the converter and the operation): each macro of
+  another collection with and without the lookup, `ansible.builtin` with its anchors, its role, hostile names and a lookup that names no project
+  stay code, a see-also entry carries `href`, a Bastion's catalogue looks nothing up; the fuzz target with a lookup that admits every
+  collection. The integration test of R-ANS-036 publishes a second collection and reads the links of a callback's prose.
 - The web unit tests: the anchors of the rows and the aliases, the target unfolded and marked, a prose link opened in place with its fragment,
-  the README keeping no `?doc=` link.
+  the README keeping no `?doc=` link; a link to another collection's page opened in the app, the host of the public documentation beside its
+  link once, the see-also entries of both kinds.
 
 ### R-ANS-049 · Plugin configuration and the collection behind a version number
 Priority: **P1** · Covers: quader-only
@@ -2087,7 +2107,10 @@ the tree's group Documentation ([Q-ANS-98](#q-ans-98--the-changelog-is-read-from
   `none` for an archive that has none; the reindex reads it again for a row of an older generator, for a remote from the cached archive
   (R-ANS-044).
 - **Served** by the tree (`changelog`, its source, format and `truncated`) and the file operation under the name `changelog`
-  (`text/markdown` or `text/plain`), in every state of the documentation, since a remote's comes before or without the upstream's. It is
+  (`text/markdown` or `text/plain`), in every state of the documentation, since a remote's comes before or without the upstream's, and
+  **announced** by `metadata.docs.changelog` of the version details in every state (R-ANS-036, H-2143): a version whose documentation is
+  `none` (a remote with `ansible.fetchDocumentation` off) shows its README and then its changelog on the Documentation tab (R-UI-060). The
+  flag is computed at the read from `ansible_changelogs` (one primary-key read), so no stored metadata and no migration carry it. It is
   wiki content (R-ANS-037): the operations it is read through are.
 
 Acceptance criteria:
@@ -4484,9 +4507,16 @@ at its top. Live for every such reference with a wrong path; the documentation s
 
 ### H-2101 · A reference to another collection is no link
 
-`M()`, `P()`, `O()` and `RV()` that name another collection, `ansible.builtin` included, are code (R-ANS-048); the documentation site links
-them to its pages of that collection. Quader would link only to a collection this installation holds, which needs a lookup across
-repositories the reader may read. Live for every entry that refers to `ansible.builtin` (most modules' see-also).
+Stage: R-ANS-048, the prose and the see-also of an entry. **Closed on 2026-12-05** by the owner's decision #122: a reference to a collection
+the reader may read here links to the entry on its page, one to `ansible.builtin` to the public documentation with the host beside the link,
+and anything else is code. What remains, each by design and named here so that nobody reads it as a gap:
+
+- The other collection's tree is not read (as H-2100 for an option): a link to an entry its newest version does not hold opens that
+  collection's first page. Live for a reference to an entry the other collection renamed or dropped.
+- `ansible.builtin` links to the `latest` documentation, not to the ansible-core release the collection's `requires_ansible` names: an option
+  ansible-core added or removed since reads differently there. Live for every such reference; the documentation site does the same.
+- A Bastion's catalogue links no other collection (its pages may name no project of the main installation). Live on every Bastion with
+  `docs` on whose collections refer to one another; `ansible.builtin` links there too.
 
 ### H-2141 · A remote's role has no entry points
 

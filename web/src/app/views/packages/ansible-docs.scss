@@ -88,15 +88,19 @@ span.tree-row {
   background: var(--quader-surface-raised);
 }
 
-// A version that has a README and no entries has no tree: the page takes the whole width, also on a narrow content area.
+// A version whose documentation is none has no tree: its README and its changelog take the whole width, also on a narrow content area
+// (H-2143).
 .browse.docs.readme-only {
   grid-template-columns: minmax(0, 1fr);
 
   .pane-details {
     display: flex;
   }
+}
 
-  .back {
-    display: none;
-  }
+// The changelog under the README of a version whose documentation is none starts below a rule, as a page of its own would.
+.none-changelog.after-readme {
+  margin-block-start: var(--quader-space-5);
+  padding-block-start: var(--quader-space-4);
+  border-block-start: 1px solid var(--quader-border);
 }

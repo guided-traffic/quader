@@ -587,12 +587,16 @@ export function ansibleDocsFixture(fake: FakePackagesApi, fx: DocsFixture = comm
   const v = fake.versionList.find((x) => x.packageId === ANSIBLE_PACKAGE.id && x.version === version);
   if (!v) throw new Error(`no version ${version}`);
   fake.docFixtures.set(`${ANSIBLE_PACKAGE.id}@${version}`, fx);
-  v.hasReadme = fx.files.some((f) => f.name === 'README.md');
+  // The version's README, which the README operation serves whatever the state of the documentation is.
+  const readme = fx.files.find((f) => f.name === 'README.md');
+  v.hasReadme = readme !== undefined;
+  v.readme = readme ? { contentType: 'text/markdown', html: readme.html, truncated: false, externalImagesBlocked: 0 } : null;
   v.metadata = {
     ...v.metadata,
     docs: {
       state: fx.state,
       ...(fx.state === 'available' ? { source: fx.source, entries: fx.entries.length } : {}),
+      changelog: fx.changelog !== undefined,
     },
   };
   return fx;

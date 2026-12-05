@@ -2,6 +2,8 @@ import german from '../../../locale/messages.de.xlf' with { loader: 'text' };
 import { clearTranslations, loadTranslations } from '@angular/localize';
 import { PackageReadme } from '../../api/packages-api';
 import { expectAccessible, renderScreen, settle, text } from '../../testing/screen';
+import { Router, UrlTree } from '@angular/router';
+import { BUILTIN_DOCS } from './docs-model';
 import { PackageReadmeView, headingSlug } from './package-readme';
 
 async function show(html: string, over: Partial<PackageReadme> = {}) {
@@ -269,6 +271,42 @@ describe('README rendering', () => {
     expect(kept[2]?.getAttribute('href')).toMatch(/doc=module%2Fmount.*#return-dev$/);
     expect(kept.every((a) => !a.hasAttribute('rel') && !a.hasAttribute('target'))).toBe(true);
     expect(r.root.querySelectorAll('.readme a[href]')).toHaveLength(4);
+  });
+
+  it('R-ANS-048 H-2101 a reference to another collection opens its page in the app, and one to ansible.builtin shows its destination', async () => {
+    const builtin = `${BUILTIN_DOCS}copy_module.html#parameter-src`;
+    const html =
+      '<a href="/projects/ops/packages/ansible/community.general?doc=module/nmcli#parameter-conn_name"><code>conn_name</code></a> ' +
+      `<a href="${builtin}" rel="nofollow noopener noreferrer"><code>src</code></a> ` +
+      '<a href="/projects/ops/packages/npm/x?doc=module/y">npm</a><a href="/projects/ops/packages/ansible/a.b">bare</a>';
+    // A README keeps no path of the app, and shows no destination beside an address of the public documentation.
+    const readme = await show(html);
+    expect([...readme.body.querySelectorAll('a[href]')].map((a) => a.getAttribute('href'))).toEqual([builtin]);
+    expect(readme.body.querySelector('.doc-destination')).toBeNull();
+
+    const r = await renderScreen(PackageReadmeView, {
+      inputs: { readme: { contentType: 'text/markdown', html, truncated: false, externalImagesBlocked: 0 }, docLinks: true },
+    });
+    const other = r.root.querySelector<HTMLAnchorElement>('.readme a[data-doc-link]')!;
+    expect(other.getAttribute('href')).toMatch(/\/projects\/ops\/packages\/ansible\/community\.general\?doc=module%2Fnmcli#parameter-conn_name$/);
+    expect(r.root.querySelectorAll('.readme a[data-doc-link]')).toHaveLength(1);
+    const navigate = vi.spyOn(r.get(Router), 'navigateByUrl').mockResolvedValue(true);
+    other.click();
+    expect(r.get(Router).serializeUrl(navigate.mock.calls[0]![0] as UrlTree)).toBe(
+      '/projects/ops/packages/ansible/community.general?doc=module%2Fnmcli#parameter-conn_name',
+    );
+
+    const unit = r.root.querySelector('.readme .doc-destination')!;
+    expect(unit.querySelector('a')?.getAttribute('href')).toBe(builtin);
+    expect(unit.querySelector('a')?.getAttribute('rel')).toBe('nofollow noopener noreferrer');
+    expect(text(unit.querySelector('.doc-destination-host')!)).toBe('docs.ansible.com');
+    expect(text(unit.querySelector('.visually-hidden')!)).toBe('(opens another site)');
+    // A second pass over the same document (an input changed) shows the destination once.
+    r.fixture.componentRef.setInput('docLinks', true);
+    r.fixture.componentRef.setInput('readme', { contentType: 'text/markdown', html, truncated: false, externalImagesBlocked: 0 });
+    await settle(r.fixture);
+    expect(r.root.querySelectorAll('.readme .doc-destination-host')).toHaveLength(1);
+    await expectAccessible(r.root);
   });
 
   it('R-UI-008 a version without a README renders nothing', async () => {

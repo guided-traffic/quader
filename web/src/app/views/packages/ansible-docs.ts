@@ -28,7 +28,6 @@ import { AnsibleDocEntry } from './ansible-doc-entry';
 import {
   DocNode,
   CHANGELOG_FILE,
-  README_DOC,
   allBranches,
   branchesOf,
   docNodes,
@@ -85,12 +84,20 @@ export class AnsibleDocs {
 
   readonly packageId = input.required<string>();
   readonly version = input.required<string>();
-  /** The whole tree of the version; null while it loads, or when only the README is there (`readmeOnly`). */
+  /** The whole tree of the version; null while it loads, and in the state none when the version has no changelog (`stateNone`). */
   readonly tree = input.required<PackageDocTree | null>();
   readonly loading = input(false);
   readonly failure = input<ApiError | null>(null);
-  /** The version announces a README and no entries: the tab shows the README alone. */
-  readonly readmeOnly = input(false);
+  /**
+   * The version announces the state none (R-UI-060, H-2143): the tab shows the version's README and the changelog its archive holds,
+   * without a tree. The README is the version's, read by the README operation, since the documentation's files exist only with
+   * documentation; the tree is read only for the changelog, which it names with its source in every state.
+   */
+  readonly stateNone = input(false);
+  /** The version has a README (`hasReadme` of the version details). */
+  readonly hasReadme = input(false);
+  /** The announcement says the version has a changelog (`metadata.docs.changelog`). */
+  readonly changelog = input(false);
   /** The version is held by more than one repository: the source line names the one the documentation was read from. */
   readonly severalRepositories = input(false);
   readonly doc = input<string | undefined>();
@@ -145,7 +152,6 @@ export class AnsibleDocs {
    * every state (R-ANS-053): it is the one page shown then.
    */
   protected readonly current = computed<string | null>(() => {
-    if (this.readmeOnly()) return README_DOC;
     const t = this.tree();
     if (t && t.state !== 'available' && t.changelog) return fileDoc(CHANGELOG_FILE);
     if (!t || t.state !== 'available') return null;
@@ -172,7 +178,7 @@ export class AnsibleDocs {
     params: () => {
       const address = parseDoc(this.current());
       const t = this.tree();
-      if (!address || (!t && !this.readmeOnly())) return undefined;
+      if (!address || !t) return undefined;
       return { id: this.packageId(), version: this.version(), address, repository: t?.repository };
     },
     loader: async ({ params }): Promise<DocPage> =>
@@ -184,6 +190,15 @@ export class AnsibleDocs {
           },
   });
   protected readonly pageValue = computed(() => valueOf(this.page));
+
+  /** The version's README in the state none, one call of the README operation; nothing is asked for a version without one. */
+  protected readonly versionReadme = resource({
+    params: () => (this.stateNone() && this.hasReadme() ? { id: this.packageId(), version: this.version() } : undefined),
+    loader: ({ params }) => this.api.readme(params.id, params.version),
+  });
+  protected readonly versionReadmeValue = computed(() => valueOf(this.versionReadme) ?? null);
+  /** The README's failure, kept while its notice reads it again (R-UI-216). */
+  protected readonly versionReadmeFailure = failureOf(this.versionReadme);
   /** The open page's failure, kept while its notice reads it again (R-UI-216). */
   protected readonly pageFailure = failureOf(this.page);
 

@@ -1058,6 +1058,8 @@ extends_documentation_fragment:
   - ansible.builtin.files
 description:
   - Controls active and configured mount points in C(/etc/fstab) for the volumes of the platform, with retries for slow devices.
+    Create the mount point first with M(ansible.builtin.file), and write the release notes of a mount with the filter
+    P(acme.notes.notes_format#filter) of the notes collection.
   - Use O(state=mounted) to mount a device and write it to the fstab, or O(state=present) to write the entry only. The options in
     O(opts) are passed to the mount command; B(never) put credentials there, use O(credentials.file) instead.
   - The module returns the device in RV(dev) and its RV(dev.name). See M(acme.platform.mount_volume) for the plain case, the lookup
@@ -1076,6 +1078,8 @@ notes:
 seealso:
   - module: ansible.posix.mount
     description: The general module for mount points.
+  - module: ansible.builtin.file
+    description: Creates the directory of a mount point.
   - plugin: acme.platform.env_vars
     plugin_type: lookup
     description: Reads the settings of a volume from the environment.

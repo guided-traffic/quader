@@ -17228,7 +17228,10 @@ type PackageDocDeprecated struct {
 // samples are text and typed JSON values that the client shows as text. An entry without documentation has the header fields only.
 // The sanitized HTML may hold links the server built to the version's own documentation (R-ANS-048): `?doc=<type>/<name>` opens an
 // entry, `#parameter-<path>` and `#return-<path>` an option or a return value of this entry (the path joins the nested names with
-// `/`), and the two together one of another entry. Every other link is `http`, `https` or `mailto`.
+// `/`), and the two together one of another entry. A reference to another collection the caller may read here is the same address
+// behind the path of that collection's page, `/projects/<projectKey>/packages/ansible/<namespace>.<name>?doc=<type>/<name>` with an
+// optional anchor (H-2101); one to `ansible.builtin` is an `https` link to the public documentation. Every other link is `http`,
+// `https` or `mailto`.
 type PackageDocEntry struct {
 	Attributes  *[]PackageDocAttribute `json:"attributes,omitempty"`
 	Author      *[]string              `json:"author,omitempty"`
@@ -17401,6 +17404,11 @@ type PackageDocSeeAlso struct {
 
 	// Entry `<type>/<name>` of the entry of this version's tree that `module` names (R-ANS-048); absent when the tree holds none.
 	Entry *string `json:"entry,omitempty"`
+
+	// Href Where `module` leads when it names an entry of another collection (R-ANS-048, H-2101): the page of that collection here,
+	// `/projects/<projectKey>/packages/ansible/<namespace>.<name>?doc=<type>/<name>`, when the caller may read it, or the public
+	// documentation's page of an `ansible.builtin` entry, an `https` address. Absent with `entry` and for any other name.
+	Href *string `json:"href,omitempty"`
 
 	// Link Kept only for `http` and `https`.
 	Link   *string `json:"link,omitempty"`
@@ -17883,6 +17891,10 @@ type PackageVersionContentsState string
 // PackageVersionDocs The announcement of the documentation of a version, `metadata.docs` of the version details for the format Ansible Galaxy
 // (R-ANS-036, Q-API-263), so that the page chooses its tabs without a probing request.
 type PackageVersionDocs struct {
+	// Changelog Whether the repository the documentation is read from keeps a changelog of the version (formats/ansible.md R-ANS-053), in
+	// every state: the file operation answers it under the name `changelog` also while the state is `none`.
+	Changelog bool `json:"changelog"`
+
 	// Entries The number of entries; set with `available`.
 	Entries *int32 `json:"entries,omitempty"`
 

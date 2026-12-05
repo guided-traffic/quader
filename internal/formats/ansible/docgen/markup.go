@@ -15,13 +15,16 @@ import (
 // The links to the documentation itself (R-ANS-048, Q-ANS-94): M(), P(), O() and RV() become links only to what the version's own tree
 // holds, and the address is built here from the names that were found, never taken from the text. An address is page-relative:
 // "?doc=<type>/<name>" opens an entry, "#parameter-<path>" and "#return-<path>" an option or a return value of the entry that is open, and
-// the two together one of another entry; an option of a role's entry point is "#parameter-<entry point>--<path>" (R-ANS-052). [PageLink]
-// is the grammar of exactly these addresses; the sanitizer of the operations keeps a relative link only when it matches.
+// the two together one of another entry; an option of a role's entry point is "#parameter-<entry point>--<path>" (R-ANS-052). A reference
+// to another collection the reader may read here is the same address behind the path of that collection's page,
+// "/projects/<project>/packages/ansible/<namespace>.<name>" (H-2101); one to ansible.builtin is the public documentation's page of the
+// entry, an https address. [PageLink] is the grammar of exactly the relative addresses; the sanitizer of the operations keeps a relative
+// link only when it matches.
 
 // MarkupVersion is the version of what the converter makes of a text. It is raised with every change of its output or of [PageLink]: the
 // documentation is converted on every read, so nothing stored changes with it; the sanitized prose is cached under a key that names it, and
 // the public catalogue of a Bastion, which keeps the converted pages, renders them again when it changes (bastion.md R-BAS-124).
-const MarkupVersion = 1
+const MarkupVersion = 2
 
 // MaxMarkupInput is the longest text one conversion reads; more is cut (R-ANS-039).
 const MaxMarkupInput = 64 << 10
@@ -44,6 +47,69 @@ type Links struct {
 	// EntryPoint is the entry point of a role whose prose this is (R-ANS-052), "" for a plugin: an option's anchor is then
 	// "parameter-<entry point>--<path>", as the documentation site spells it.
 	EntryPoint string
+	// Collections returns the project whose page of another collection, "<namespace>.<name>", the reference links to, when the reader
+	// may read that collection here (H-2101); ok is false for one it may not read. nil links to no other collection. ansible.builtin is
+	// never asked: it links to the public documentation.
+	Collections func(collection string) (project string, ok bool)
+}
+
+// BuiltinCollection is the collection of ansible-core, which no Galaxy serves; a reference to it links to [BuiltinDocs] (H-2101).
+const BuiltinCollection = "ansible.builtin"
+
+// BuiltinDocs is the address of ansible.builtin's pages in the public documentation, read on 2026-12-05: an entry is
+// "<name>_<type>.html", and its options and return values carry the anchors of R-ANS-048.
+const BuiltinDocs = "https://docs.ansible.com/projects/ansible/latest/collections/ansible/builtin/"
+
+// CollectionPage is the address of the page of a collection in a project, "/projects/<project>/packages/ansible/<namespace>.<name>"; ""
+// when the project key or the collection's name is outside its grammar (H-2101).
+func CollectionPage(project, collection string) string {
+	if !projectKey.MatchString(project) || !collectionName.MatchString(collection) {
+		return ""
+	}
+	return "/projects/" + project + "/packages/ansible/" + collection
+}
+
+// SplitCollection splits a full name, "<namespace>.<name>.<entry>", into its collection and the entry's name; ok is false when the
+// collection's name is outside its grammar or the entry's name is missing.
+func SplitCollection(full string) (collection, name string, ok bool) {
+	ns, rest, ok1 := strings.Cut(full, ".")
+	coll, name, ok2 := strings.Cut(rest, ".")
+	if !ok1 || !ok2 || name == "" || !collectionName.MatchString(ns+"."+coll) {
+		return "", "", false
+	}
+	return ns + "." + coll, name, true
+}
+
+// Target is the address of the entry a full name of the type names (R-ANS-048, H-2101): one of this collection's tree, the entry on the
+// page of another collection the reader may read here, or the public documentation's page of an ansible.builtin plugin; "" for none.
+// The address is built from names that matched their grammars, never taken from the text.
+func (l *Links) Target(full, typ string) string {
+	if l == nil {
+		return ""
+	}
+	if name, ok := l.Entry(full, typ); ok {
+		return EntryDoc(typ, name)
+	}
+	coll, name, ok := SplitCollection(full)
+	if !ok || coll == l.Collection || !entryName.MatchString(name) || !entryType.MatchString(typ) {
+		return ""
+	}
+	if coll == BuiltinCollection {
+		// ansible-core has no roles; a role of it has no page.
+		if typ == "role" {
+			return ""
+		}
+		return BuiltinDocs + name + "_" + typ + ".html"
+	}
+	if l.Collections == nil {
+		return ""
+	}
+	project, ok := l.Collections(coll)
+	page := CollectionPage(project, coll)
+	if !ok || page == "" {
+		return ""
+	}
+	return page + EntryDoc(typ, name)
 }
 
 // EntryPointAnchor is the anchor of an option of a role's entry point without its "parameter-": "<entry point>--<path>" (R-ANS-052).
@@ -76,17 +142,22 @@ var (
 	entryType = regexp.MustCompile(`^[a-z_]{1,32}$`)
 	entryName = regexp.MustCompile(`^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)*$`)
 	pathSeg   = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
-	pageLink  = regexp.MustCompile(`^(\?doc=[a-z_]{1,32}/[a-z_][a-z0-9_.]{0,255})?(#(parameter|return)-[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*)?$`)
+	// projectKey is the grammar of qname.ValidProjectKey, which this leaf package may not import; collectionName that of a collection's
+	// namespace and name, as the generator reads them (validName).
+	projectKey     = regexp.MustCompile(`^[a-z][a-z0-9-]{0,30}[a-z0-9]$`)
+	collectionName = regexp.MustCompile(`^[a-z_][a-z0-9_]{0,63}\.[a-z_][a-z0-9_]{0,63}$`)
+	pageLink       = regexp.MustCompile(`^(/projects/[a-z][a-z0-9-]{0,30}[a-z0-9]/packages/ansible/[a-z_][a-z0-9_]{0,63}\.[a-z_][a-z0-9_]{0,63}\?doc=[a-z_]{1,32}/[a-z_][a-z0-9_.]{0,255}|\?doc=[a-z_]{1,32}/[a-z_][a-z0-9_.]{0,255})?(#(parameter|return)-[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*)?$`)
 )
 
-// maxPageLink is the longest page-relative address: an entry and a path of 12 names of 128 characters.
-const maxPageLink = 2048
+// maxPageLink is the longest page-relative address: a collection's page, an entry and a path of 12 names of 128 characters.
+const maxPageLink = 2304
 
 // EntryDoc is the page-relative address of an entry: "?doc=<type>/<name>".
 func EntryDoc(typ, name string) string { return "?doc=" + typ + "/" + name }
 
-// PageLink reports whether href is one of the page-relative addresses the converter makes (Q-ANS-94): an entry, an option or a return
-// value of the open entry, or both. The sanitizer of the documentation operations keeps a relative link only when it is one.
+// PageLink reports whether href is one of the relative addresses the converter makes (Q-ANS-94): an entry, an option or a return value of
+// the open entry, or both; or an entry, with or without its option or return value, on the page of another collection (H-2101). The
+// sanitizer of the documentation operations keeps a relative link only when it is one.
 func PageLink(href string) bool {
 	return href != "" && len(href) <= maxPageLink && pageLink.MatchString(href)
 }
@@ -312,7 +383,12 @@ func (r *renderer) macro(name, tag string, code bool, from, to, depth int) {
 			r.wrap("code", shown)
 			return
 		}
-		r.out.WriteString(`<a href="` + html.EscapeString(href) + `">`)
+		if strings.HasPrefix(href, BuiltinDocs) {
+			// The public documentation is another site: the link carries the rel of every link that leaves Quader.
+			r.out.WriteString(`<a href="` + html.EscapeString(href) + `" rel="` + linkRel + `">`)
+		} else {
+			r.out.WriteString(`<a href="` + html.EscapeString(href) + `">`)
+		}
 		r.wrap("code", shown)
 		r.out.WriteString("</a>")
 	default:
@@ -336,19 +412,13 @@ func (r *renderer) macro(name, tag string, code bool, from, to, depth int) {
 func (r *renderer) reference(macro, text string) (href, shown string) {
 	switch macro {
 	case "M":
-		if name, ok := r.links.Entry(text, "module"); ok {
-			return EntryDoc("module", name), text
-		}
-		return "", text
+		return r.links.Target(text, "module"), text
 	case "P":
 		full, typ, found := strings.Cut(text, "#")
 		if !found {
 			return "", text
 		}
-		if name, ok := r.links.Entry(full, typ); ok {
-			return EntryDoc(typ, name), full
-		}
-		return "", full
+		return r.links.Target(full, typ), full
 	}
 	anchor := "parameter-"
 	if macro == "RV" {
@@ -376,21 +446,21 @@ func (r *renderer) reference(macro, text string) (href, shown string) {
 		return r.roleOption(macro, full, opt)
 	}
 	key, _, _ := strings.Cut(opt, "=")
-	name, found := r.links.Entry(full, typ)
-	if p := OptionPath(key); found && p != "" {
-		return EntryDoc(typ, name) + "#" + anchor + p, opt
+	if p, page := OptionPath(key), r.links.Target(full, typ); page != "" && p != "" {
+		return page + "#" + anchor + p, opt
 	}
 	return "", opt
 }
 
 // roleOption resolves O(ns.coll.role#role:entry:option) (R-ANS-052, H-2102): a link to the option's anchor on the role's page when the tree
-// holds the role and the entry point is a plain name; the shown text is entry:option, as the documentation site shows it.
+// holds the role, or another collection the reader may read here holds it (H-2101), and the entry point is a plain name; the shown text is
+// entry:option, as the documentation site shows it.
 func (r *renderer) roleOption(macro, full, opt string) (href, shown string) {
 	ep, key, ok := strings.Cut(opt, ":")
 	key, _, _ = strings.Cut(key, "=")
-	name, found := r.links.Entry(full, "role")
-	if p := OptionPath(key); macro == "O" && ok && found && p != "" && pathSeg.MatchString(ep) {
-		return EntryDoc("role", name) + "#parameter-" + EntryPointAnchor(ep, p), opt
+	page := r.links.Target(full, "role")
+	if p := OptionPath(key); macro == "O" && ok && page != "" && p != "" && pathSeg.MatchString(ep) {
+		return page + "#parameter-" + EntryPointAnchor(ep, p), opt
 	}
 	return "", opt
 }

@@ -76,8 +76,26 @@ func TestR_ANS_051_R_ANS_052_R_ANS_053_TheFragmentsTheEntryPointsAndTheChangelog
 		t.Errorf("changelog: %d %s", file.Status, file.Body)
 	}
 
-	// A changelog an older generator recorded is read again by the reindex the task describe queues; a starting worker queues the task.
+	// H-2143: the details announce the changelog in every state of the documentation, the state none included (its rows gone, as a
+	// remote's with the fetch off), and the file operation still answers it.
 	id := e.repoID()
+	announced := func() map[string]any {
+		m, _ := e.st.Do(apiRep, "GET", p, e.tokC, nil).JSON(t)["metadata"].(map[string]any)
+		docs, _ := m["docs"].(map[string]any)
+		return docs
+	}
+	if d := announced(); d["state"] != "available" || d["changelog"] != true {
+		t.Errorf("metadata.docs = %v", d)
+	}
+	e.st.Exec(`DELETE FROM ansible_version_docs WHERE repo_id = $1`, id)
+	if d := announced(); d["state"] != "none" || d["changelog"] != true {
+		t.Errorf("metadata.docs without the documentation = %v", d)
+	}
+	if f := e.st.Do(apiRep, "GET", p+"/docs/files/changelog", e.tokC, nil); f.Status != 200 {
+		t.Errorf("the changelog in the state none: %d %s", f.Status, f.Body)
+	}
+
+	// A changelog an older generator recorded is read again by the reindex the task describe queues; a starting worker queues the task.
 	stale := func() {
 		e.st.Exec(`UPDATE ansible_changelogs SET generator = $2, body = 'old' WHERE repo_id = $1`, id, docgen.Version-1)
 	}

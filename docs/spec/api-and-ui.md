@@ -7127,8 +7127,8 @@ Acceptance criteria:
 ### R-UI-060 · The Documentation tab of an Ansible collection
 Priority: **P1** · Covers: quader-only
 
-The package page (R-UI-007) of a version of the format `ansible` shows the tab **Documentation** instead of README when `metadata.docs.state` is not `none` or
-the version has a README, and makes it the default tab then. The data is that of [R-ANS-036](formats/ansible.md#r-ans-036--the-documentation-operations-of-the-screens-their-rendering-and-the-search);
+The package page (R-UI-007) of a version of the format `ansible` shows the tab **Documentation** instead of README when `metadata.docs.state` is not `none`, or
+the version has a README, or `metadata.docs.changelog` is true (H-2143), and makes it the default tab then. The data is that of [R-ANS-036](formats/ansible.md#r-ans-036--the-documentation-operations-of-the-screens-their-rendering-and-the-search);
 the tab is wiki content and follows the wiki check of [R-ANS-037](formats/ansible.md#r-ans-037--the-documentation-is-wiki-content-which-routes-documents-and-fields-the-wiki-check-gates).
 
 - **Layout** (Q-UI-241): two panes. Tree pane (`clamp(18rem, 30%, 26rem)`): the search field in its head ([Q-UI-243](#q-ui-243--the-search-field-filters-the-tree-through-the-server-and-keeps-the-counts)),
@@ -7144,13 +7144,17 @@ the tab is wiki content and follows the wiki check of [R-ANS-037](formats/ansibl
   `getPackageVersionDocEntry` or `getPackageVersionDocFile`; nothing is requested for a tab that is not shown, and `include` of the version details is not used to learn the state.
 - **Pages** are R-UI-061. **States**: `pending` shows "The documentation of this version is being fetched." and a refresh action; `unavailable` shows the reason in words
   (upstream error, too large, invalid document); both show the changelog of the archive under their sentence when the tree names one
-  (R-ANS-053); `none` shows no tab. A search with no match shows "No entries match" in the pane, never an empty tree.
+  (R-ANS-053); `none` shows, without a tree, the version's README (the README operation of R-API-029: the documentation's files exist only
+  with documentation) and under it, below a rule, the changelog when `metadata.docs.changelog` says there is one (the tree is read for its
+  head, the file operation for its body, H-2143); with neither there is no tab. A search with no match shows "No entries match" in the pane,
+  never an empty tree.
 
 Acceptance criteria:
 
 - The tab for `hans_fischer.common`-like data shows the groups Modules (8) and Plugins (24) with their counts, the README first, and keeps the counts while a search narrows the tree.
 - A reload of `…?doc=module/check_host_reachable&q=host` shows the same page and the same narrowed tree.
-- A version without a README and with state `none` has no Documentation tab and the page requests none of the operations.
+- A version without a README and with state `none` has no Documentation tab and the page requests none of the operations; with a changelog it
+  has the tab with the changelog alone, and with both the README and then the changelog, without a tree.
 - Keyboard: the tree is a `role="tree"` of links; arrow keys move, Enter opens, `aria-current="page"` marks the open entry; the search field has the label "Search the documentation" and Escape clears it.
 
 ### R-UI-061 · An entry page and a file page
@@ -24861,7 +24865,7 @@ Context: task T-19. The owner's galaxy_ng shows, per collection version: Install
 | (c) Documentation only | No Contents tab | Smaller | The flat list "what is in this collection" is one click in the reference and cheap here (the tree's data) |
 
 **Choice:** (a). **Rationale:** the tabs of the reference that hold information Quader does not show yet are Documentation, Contents and the Import log; the rest are shown already, by the
-install panel, the Metadata tab and the Repositories tab. **Documentation** is shown when `metadata.docs.state` is not `none` or the version has a README, and is the default tab
+install panel, the Metadata tab and the Repositories tab. **Documentation** is shown when `metadata.docs.state` is not `none`, the version has a README or `metadata.docs.changelog` is true (H-2143), and is the default tab
 then (as README is elsewhere); its first page is the README. **Contents** is a data table (name, type, short description, a link to the page where `hasDocs`), a type filter, and
 the count in its tab as a neutral badge; shown with the Documentation tab. **Import log** (local only) lists the import task of this version through `listAnsibleImportTasks`, extended by the optional query
 parameters `package` and `version` (the tasks are readable by whoever reads the repository, R-ANS-009), newest first, state as a badge and the messages as text. All tabs are `<quader-tab-group>`
@@ -25003,7 +25007,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The package page asks `getPackageVersionDocs` when the Documentation or Contents tab is open and keeps the answer for the version; the search asks again with `q`; a version with the state `none` and a README asks only for the README file and shows it without a tree (chosen) | R-UI-060, R-UI-062 | Nothing is requested for a tab that is not open; the two tabs share one answer (Q-UI-247); a refusal (404, 403) removes both tabs, any other failure is an error with a retry | A user who opens Documentation, Metadata and Documentation again does not see a newer tree until the page is reloaded |
+| (a) The package page asks `getPackageVersionDocs` when the Documentation or Contents tab is open and keeps the answer for the version; the search asks again with `q`; a version with the state `none` asks the README operation for its README and the tree only when `metadata.docs.changelog` names a changelog (H-2143), and shows them without a tree (chosen) | R-UI-060, R-UI-062 | Nothing is requested for a tab that is not open; the two tabs share one answer (Q-UI-247); a refusal (404, 403) removes both tabs, any other failure is an error with a retry | A user who opens Documentation, Metadata and Documentation again does not see a newer tree until the page is reloaded |
 | (b) Each tab asks for itself | Two requests | Simple | The tabs can disagree; two reads for one answer |
 | (c) The tree is part of the version details | `include=docs` | One request | R-UI-060 forbids it: the details would carry up to 1 MB |
 
@@ -25175,7 +25179,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `metadata.docs = {state, source, entries}` for the format `ansible`, built by the view adapter; absent when the wiki check says no (chosen) | R-ANS-036, R-ANS-037 | The page picks its tabs from the details it already reads; no probing request; existence is not revealed | The view adapter asks the wiki check per version of a page of details |
+| (a) `metadata.docs = {state, source, entries, changelog}` for the format `ansible` (`changelog` since H-2143), built by the view adapter; absent when the wiki check says no (chosen) | R-ANS-036, R-ANS-037 | The page picks its tabs from the details it already reads; no probing request; existence is not revealed | The view adapter asks the wiki check per version of a page of details |
 | (b) The UI probes `getPackageVersionDocs` | One more request per page | No details change | A request and a 404 per version view; the tab flickers |
 | (c) A field outside `metadata` | New schema member | Typed | A generic schema change for one format |
 
@@ -35876,11 +35880,14 @@ repository holds, reads Pushed. Dormant: no installation holds one image name in
 
 ### H-2143 · A version whose documentation is none shows no changelog on its tab
 
-The tree answers the changelog in every state of the documentation (R-ANS-053), and the Documentation tab shows it under the sentence of
-the states pending and unavailable. For the state none (a remote with `ansible.fetchDocumentation` off, a version without documentation)
-the page asks for no tree: its tab is the README alone, or absent, because `metadata.docs` does not say whether a changelog exists. Live
-for such versions; the operation `getPackageVersionDocFile` with the name `changelog` answers it. A changelog flag in `metadata.docs`
-would close it.
+Stage: R-UI-060, the state none (a remote with `ansible.fetchDocumentation` off, a version without documentation). **Closed on
+2026-12-05** by the owner's decision #124: `metadata.docs.changelog` says in every state whether the version has a changelog, and the tab
+in the state none shows the version's README and then the changelog, without a tree; with a changelog and no README the tab is there with
+the changelog alone. The same change reads that README through the README operation: the tab had asked the documentation's file operation
+for it, which answers no file but the changelog without documentation. What remains: the flag is the changelog of the repository the
+documentation is read from (the first readable holder whose state is not none, else the first readable holder, local before remote, as the
+tree's): where every holder's documentation is none and the first holder has no changelog, the tab shows none, even if another holder has
+one. Dormant: it needs a version that two repositories hold, both without documentation.
 
 ### H-2151 · The page of a name names no principal who may publish
 

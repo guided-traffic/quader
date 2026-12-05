@@ -3,11 +3,16 @@ package v1
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
 
+	"github.com/guided-traffic/quader/internal/formats/ansible/docgen"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
+	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // treeStore answers the tree of a version and counts the reads; every other method of the port is not called.
@@ -158,5 +163,85 @@ func TestR_ANS_053_AChangelogInReStructuredTextIsTextInAPreElement(t *testing.T)
 	}
 	if !matchesChangelog(&rows.DocQuery{Terms: []string{"Change", "log"}}) || matchesChangelog(&rows.DocQuery{Terms: []string{"news"}}) {
 		t.Error("the changelog's title rule")
+	}
+}
+
+// changelogStore answers whether a version has a changelog; every other method of the port is not called.
+type changelogStore struct {
+	AnsibleStore
+	has bool
+	err error
+}
+
+func (s changelogStore) HasChangelog(context.Context, int64, string, string) (bool, error) {
+	return s.has, s.err
+}
+
+// TestR_ANS_048_AReferenceToAnotherCollectionLinksToItsPageOrToThePublicDocumentation: the prose of an entry links a collection the
+// lookup finds to the entry on its page and ansible.builtin to the public documentation, and a see-also entry of either carries the
+// address as href; a collection the lookup does not find is code. A Bastion's catalogue looks nothing up, so its pages name no project
+// of the main installation (H-2101). Unit, about a millisecond.
+func TestR_ANS_048_AReferenceToAnotherCollectionLinksToItsPageOrToThePublicDocumentation(t *testing.T) {
+	st := &treeStore{entries: []rows.DocEntryHead{{Type: "module", Name: "mount"}}}
+	d := &docsRead{
+		ps: PackageServices{Readme: testReadme(t)}, st: st, ctx: context.Background(), name: "acme.tools",
+		state:       rows.DocState{Source: rows.DocSourceUpstream},
+		collections: func(coll string) (string, bool) { return "ops", coll == "community.general" },
+	}
+	doc := `{"doc":{"description":["Like M(community.general.nmcli), O(ansible.builtin.copy#module:src) and M(private.coll.x)."],
+	  "seealso":[{"module":"community.general.nmcli"},{"plugin":"ansible.builtin.env","plugin_type":"lookup"},{"module":"private.coll.x"},
+	    {"module":"acme.tools.mount"}]}}`
+	e := entryOf(d, rows.DocEntry{Type: "module", Name: "m", HasDocs: true, Doc: json.RawMessage(doc)})
+	desc := strings.Join(*e.Description, "\n")
+	for _, want := range []string{
+		`<a href="/projects/ops/packages/ansible/community.general?doc=module/nmcli"><code>community.general.nmcli</code></a>`,
+		`<a href="` + docgen.BuiltinDocs + `copy_module.html#parameter-src" rel="nofollow noopener noreferrer"><code>src</code></a>`,
+		`<code>private.coll.x</code>`,
+	} {
+		if !strings.Contains(desc, want) {
+			t.Errorf("the description lacks %s:\n%s", want, desc)
+		}
+	}
+	sa := *e.Seealso
+	hrefs := make([]string, len(sa))
+	for i, s := range sa {
+		if s.Href != nil {
+			hrefs[i] = *s.Href
+		}
+	}
+	if want := []string{"/projects/ops/packages/ansible/community.general?doc=module/nmcli", docgen.BuiltinDocs + "env_lookup.html", "", ""}; !slices.Equal(hrefs, want) ||
+		sa[3].Entry == nil || *sa[3].Entry != "module/mount" || sa[0].Entry != nil {
+		t.Errorf("seealso hrefs = %q, want %q; %+v", hrefs, want, sa)
+	}
+
+	s := &Server{}
+	if b := s.docsReadOf(httpserver.WithBastion(context.Background(), "edge"), PackageServices{}, nil, "acme.tools", "1.0.0", repository.Repository{}, rows.DocState{}); b.collections != nil {
+		t.Error("a Bastion's catalogue looks other collections up")
+	}
+	if m := s.docsReadOf(context.Background(), PackageServices{}, nil, "acme.tools", "1.0.0", repository.Repository{}, rows.DocState{}); m.collections == nil {
+		t.Error("the main installation looks no other collection up")
+	}
+}
+
+// TestR_ANS_036_TheAnnouncementSaysWhetherAChangelogIsKeptInEveryState: metadata.docs carries changelog in every state, none included, and
+// the source and the count only with available; a failed read of the changelog announces none (H-2143). Unit, microseconds.
+func TestR_ANS_036_TheAnnouncementSaysWhetherAChangelogIsKeptInEveryState(t *testing.T) {
+	for _, c := range []struct {
+		state string
+		has   bool
+		err   error
+		want  bool
+	}{
+		{rows.DocNone, true, nil, true},
+		{rows.DocNone, false, nil, false},
+		{rows.DocPending, true, nil, true},
+		{rows.DocAvailable, true, nil, true},
+		{rows.DocNone, true, errors.New("down"), false},
+	} {
+		d := &docsRead{st: changelogStore{has: c.has, err: c.err}, ctx: context.Background(), state: rows.DocState{State: c.state, Source: rows.DocSourceGenerated, Entries: 3}}
+		a := d.announcement()
+		if string(a.State) != c.state || a.Changelog != c.want || (a.Source != nil) != (c.state == rows.DocAvailable) || (a.Entries != nil) != (c.state == rows.DocAvailable) {
+			t.Errorf("%s, %v, %v: %+v", c.state, c.has, c.err, a)
+		}
 	}
 }

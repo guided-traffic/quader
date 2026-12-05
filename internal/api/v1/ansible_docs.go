@@ -50,6 +50,8 @@ type docsRead struct {
 	ver   string
 	repo  repository.Repository
 	state rows.DocState
+	// collections is the lookup of the references to other collections (H-2101), nil where none links (a Bastion's catalogue).
+	collections func(collection string) (project string, ok bool)
 }
 
 // DocsReadCounter counts a documentation operation by the outcome of its error (R-ANS-045).
@@ -92,7 +94,11 @@ func (s *Server) resolveDocs(r *http.Request, id gen.PackageId, version gen.Pack
 	if !ok || format != "ansible" {
 		return nil, docsNotFound()
 	}
-	ctx, sc, err := s.packageScope(r, ps, view.ScopeRequest{Formats: []string{format}, ExactName: name})
+	ctx, scopeOf, err := s.packageScopes(r, ps)
+	if err != nil {
+		return nil, err
+	}
+	sc, err := scopeOf(view.ScopeRequest{Formats: []string{format}, ExactName: name})
 	if err != nil {
 		return nil, err
 	}
@@ -126,13 +132,63 @@ func (s *Server) resolveDocs(r *http.Request, id gen.PackageId, version gen.Pack
 			first = c
 		}
 		if state.State != rows.DocNone {
-			return &docsRead{ps: ps, st: st, ctx: ctx, name: name, ver: version, repo: *c, state: state}, nil
+			return s.docsReadOf(ctx, ps, scopeOf, name, version, *c, state), nil
 		}
 	}
 	if first == nil {
 		return nil, docsNotFound()
 	}
-	return &docsRead{ps: ps, st: st, ctx: ctx, name: name, ver: version, repo: *first, state: rows.DocState{State: rows.DocNone}}, nil
+	return s.docsReadOf(ctx, ps, scopeOf, name, version, *first, rows.DocState{State: rows.DocNone}), nil
+}
+
+// maxCollectionLookups is how many other collections the references of one entry are looked up for (H-2101); a reference to a further
+// one stays code. Each lookup is a scope and a package read.
+const maxCollectionLookups = 16
+
+func (s *Server) docsReadOf(ctx context.Context, ps PackageServices, scopeOf func(view.ScopeRequest) (view.Scope, error), name, version string,
+	repo repository.Repository, state rows.DocState,
+) *docsRead {
+	d := &docsRead{ps: ps, st: s.o.Ansible, ctx: ctx, name: name, ver: version, repo: repo, state: state}
+	// A Bastion's catalogue keeps the pages it renders for its anonymous readers: the main installation's projects are no address
+	// there (bastion.md R-BAS-124), so a reference to another collection stays code.
+	if httpserver.BastionFrom(ctx) == "" {
+		d.collections = collectionLookup(ctx, ps, scopeOf, repo.Name.Project)
+	}
+	return d
+}
+
+// collectionLookup finds the page of another collection a reference of the documentation names (R-ANS-048, H-2101): the project of a
+// repository that holds a version of it the caller may read, the project of the documentation's own repository first, else the first
+// by the order of the package view (local, remote, virtual, each by name). Each collection is looked up once per request, at most
+// maxCollectionLookups of them; a failed lookup is no link.
+func collectionLookup(ctx context.Context, ps PackageServices, scopeOf func(view.ScopeRequest) (view.Scope, error), own string,
+) func(string) (string, bool) {
+	type found struct {
+		project string
+		ok      bool
+	}
+	seen := map[string]found{}
+	return func(coll string) (string, bool) {
+		if f, done := seen[coll]; done {
+			return f.project, f.ok
+		}
+		if len(seen) >= maxCollectionLookups {
+			return "", false
+		}
+		f := found{}
+		if sc, err := scopeOf(view.ScopeRequest{Formats: []string{"ansible"}, ExactName: coll}); err == nil {
+			if p, held, err := ps.View.Package(ctx, sc, "ansible", coll); err == nil && held && len(p.Repositories) > 0 {
+				f = found{project: p.Repositories[0].Project, ok: true}
+				for _, r := range p.Repositories {
+					if r.Project == own {
+						f.project = own
+					}
+				}
+			}
+		}
+		seen[coll] = f
+		return f.project, f.ok
+	}
 }
 
 // docsCandidates lists the physical repositories a read may come from, in the order they are tried. A virtual repository's are the members
@@ -591,7 +647,7 @@ func entryPointsOf(m markupHTML, v any) *[]gen.PackageDocEntryPoint {
 // of the version's tree. The tree is read, one query over the version's rows, only when the entry's source holds a reference to another
 // entry (M(), P(), an O() or RV() with a "#", or a see-also list), and once.
 func (d *docsRead) links(raw []byte, options any, returns []any) *docgen.Links {
-	l := &docgen.Links{Collection: d.name, Options: map[string]bool{}, Returns: map[string]bool{}}
+	l := &docgen.Links{Collection: d.name, Options: map[string]bool{}, Returns: map[string]bool{}, Collections: d.collections}
 	pathsOf(l.Options, options, "suboptions", "", 0)
 	pathsOf(l.Returns, returns, "contains", "", 0)
 	if !bytes.Contains(raw, []byte("M(")) && !bytes.Contains(raw, []byte("P(")) && !bytes.Contains(raw, []byte("#")) &&
@@ -799,9 +855,10 @@ func returnsOf(m markupHTML, list []any, depth int) *[]gen.PackageDocReturnValue
 	return &out
 }
 
-// seeAlsoTarget is the entry of the tree a see-also entry names, "<type>/<name>", or nil (R-ANS-048): a module by module, a plugin by plugin
-// and plugin_type.
-func seeAlsoTarget(m markupHTML, o map[string]any) *string {
+// seeAlsoTarget is what a see-also entry names (R-ANS-048, H-2101): the entry of the tree, "<type>/<name>", or else the address of the entry
+// in another collection, its page here or ansible.builtin's in the public documentation; both nil for neither. A module is named by module,
+// a plugin by plugin and plugin_type.
+func seeAlsoTarget(m markupHTML, o map[string]any) (entry, href *string) {
 	full, typ := textOf(o["module"]), "module"
 	if full == nil {
 		full, typ = textOf(o["plugin"]), ""
@@ -810,14 +867,16 @@ func seeAlsoTarget(m markupHTML, o map[string]any) *string {
 		}
 	}
 	if full == nil || typ == "" {
-		return nil
+		return nil, nil
 	}
-	name, ok := m.links.Entry(*full, typ)
-	if !ok {
-		return nil
+	if name, ok := m.links.Entry(*full, typ); ok {
+		s := typ + "/" + name
+		return &s, nil
 	}
-	s := typ + "/" + name
-	return &s
+	if t := m.links.Target(*full, typ); t != "" {
+		return nil, &t
+	}
+	return nil, nil
 }
 
 // seeAlsoOf keeps module, description and link of the entries of seealso; a link only for http and https, and the entry of the tree the
@@ -839,7 +898,7 @@ func seeAlsoOf(m markupHTML, v any) *[]gen.PackageDocSeeAlso {
 				item.Module = s
 			}
 		}
-		item.Entry = seeAlsoTarget(m, o)
+		item.Entry, item.Href = seeAlsoTarget(m, o)
 		if s, ok := o["description"].(string); ok {
 			h := m.html(s)
 			item.Description = &h
@@ -987,7 +1046,15 @@ func (s *Server) docsAnnouncement(r *http.Request, id gen.PackageId, version gen
 	if err != nil {
 		return nil
 	}
-	out := gen.PackageVersionDocs{State: gen.PackageVersionDocsState(d.state.State)}
+	return d.announcement()
+}
+
+// announcement is the member metadata.docs of the documentation that was resolved: its state, the source and the count of an available
+// one, and whether the repository keeps a changelog of the version, which comes with the archive in every state (R-ANS-053): the page
+// shows it also where the state is none (H-2143). A failed read of the changelog announces none rather than failing the version's page.
+func (d *docsRead) announcement() *gen.PackageVersionDocs {
+	changelog, err := d.st.HasChangelog(d.ctx, d.repo.NumericID(), d.name, d.ver)
+	out := gen.PackageVersionDocs{State: gen.PackageVersionDocsState(d.state.State), Changelog: err == nil && changelog}
 	if d.state.State == rows.DocAvailable {
 		src := gen.PackageVersionDocsSource(d.state.Source)
 		n := int32(min(d.state.Entries, 1<<30)) //nolint:gosec // at most 5,000

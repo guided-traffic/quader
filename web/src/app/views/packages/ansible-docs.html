@@ -1,6 +1,33 @@
 @if (failure(); as f) {
   <quader-error-notice [error]="f" (retry)="refresh.emit()" />
-} @else if (loading() || (!tree() && !readmeOnly())) {
+} @else if (stateNone()) {
+  <!-- The documentation is none: the version's README and the changelog its archive holds, without a tree (R-UI-060, H-2143). -->
+  <div class="browse docs readme-only" data-testid="docs-none">
+    <section class="pane pane-details" aria-labelledby="docs-page-heading">
+      <h2 id="docs-page-heading" class="visually-hidden" i18n="@@docs.page.heading">Page</h2>
+      <div class="pane-body details-body">
+        @if (hasReadme()) {
+          @if (versionReadmeFailure(); as rf) {
+            <quader-error-notice [error]="rf" (retry)="versionReadmeFailure.retry()" />
+          } @else if (versionReadme.isLoading()) {
+            <quader-loading i18n="@@pkg.readme.loading">Loading the README.</quader-loading>
+          } @else if (versionReadmeValue(); as r) {
+            <quader-package-readme [readme]="r" />
+          }
+        }
+        @if (changelog()) {
+          <div class="none-changelog" [class.after-readme]="hasReadme()">
+            @if (loading() || !tree()) {
+              <quader-loading i18n="@@docs.changelog.loading">Loading the changelog.</quader-loading>
+            } @else {
+              <ng-container *ngTemplateOutlet="changelogAlone" />
+            }
+          </div>
+        }
+      </div>
+    </section>
+  </div>
+} @else if (loading() || !tree()) {
   <quader-loading size="page" i18n="@@docs.loading">Loading the documentation.</quader-loading>
 } @else if (state() === 'pending') {
   <div class="docs-state" data-testid="docs-pending">
@@ -70,7 +97,7 @@
     }
   </ng-template>
 
-  <div class="browse docs" [class.has-selection]="hasSelection()" [class.readme-only]="!tree()">
+  <div class="browse docs" [class.has-selection]="hasSelection()">
     @if (tree(); as t) {
       <section class="pane pane-tree" aria-labelledby="docs-tree-heading">
         <h2 id="docs-tree-heading" class="visually-hidden" i18n="@@docs.tree.heading">Documentation</h2>

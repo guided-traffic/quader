@@ -82,9 +82,9 @@ It needs deploy. Quader checks that the signature is one OpenPGP signature over 
 
 ## Read a collection's documentation
 
-A version's page has the tabs **Documentation** and **Contents** for whoever may read the repository's wiki. **Documentation** is a tree of the README and Markdown files, **Modules**, **Plugins** by type and **Roles**, with a search over names, descriptions, parameters and return values. A module's page shows what `ansible-doc` prints, in its order. Each row's link button copies an address ending in `#parameter-<name>` or `#return-<name>`. **Contents** lists everything with its type.
+A version's page has the tabs **Documentation** and **Contents** for whoever may read the repository's wiki. **Documentation** is a tree of the README and Markdown files, **Modules**, **Plugins** by type and **Roles**, with a search over names, descriptions, parameters and return values. A module's page shows what `ansible-doc` prints, in its order. Each row's link button copies an address ending in `#parameter-<name>` or `#return-<name>`. A reference to another collection you may read here opens that collection's page; one to `ansible.builtin` opens the public Ansible documentation, with `docs.ansible.com` shown beside the link. **Contents** lists everything with its type.
 
-A local repository writes the documentation at publish from the archive's text and runs none of its code; problems show on the version's **Import log**. A remote fetches it from the upstream while **Fetch documentation** is on.
+A local repository writes the documentation at publish from the archive's text and runs none of its code; problems show on the version's **Import log**. A remote fetches it from the upstream while **Fetch documentation** is on. The changelog comes from the archive either way: with **Fetch documentation** off, **Documentation** shows the version's README and its changelog.
 
 ## Settings
 

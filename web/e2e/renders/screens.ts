@@ -792,6 +792,23 @@ async function* docChangelog(page: Page): AsyncGenerator<string> {
   yield '';
 }
 
+/**
+ * A version whose documentation is none, as a remote with the fetch of the documentation off holds one (R-UI-060, H-2143): the tab shows
+ * the version's README and then the changelog its archive holds, without a tree. The profile's version has documentation, so the
+ * announcement and the tree are its answers with the state none in the browser; the README and the changelog are the server's.
+ */
+async function* docNoneChangelog(page: Page): AsyncGenerator<string> {
+  const version = ansibleNotesPackage.versions[0];
+  await routeWith(page, `**/api/v1/packages/*/versions/${version}/docs`, (b) => ({ state: 'none', repository: b['repository'], changelog: b['changelog'] }));
+  await answerWith(page, `**/api/v1/packages/*/versions/${version}`, (b) => ({
+    ...b,
+    metadata: { ...(b['metadata'] as Record<string, unknown>), docs: { state: 'none', changelog: true } },
+  }));
+  await expect(page.locator('[data-testid="docs-none"] [data-testid="docs-changelog"]')).toBeVisible();
+  await expect(page.locator('[data-testid="docs-none"] .none-changelog .readme h1').first()).toBeVisible();
+  yield '';
+}
+
 async function* fileView(page: Page): AsyncGenerator<string> {
   yield '';
   await page.getByRole('button', { name: /^Details/ }).click();
@@ -4210,6 +4227,14 @@ export const screens: readonly Screen[] = [
     kinds: ['plain'],
     de: true,
     walk: docChangelog,
+  },
+  // A version whose documentation is none, as a remote with the fetch off holds one: its README, then its changelog (H-2143).
+  {
+    id: 'ansible-doc-changelog-none',
+    path: ver(O, { format: 'ansible', name: notesName }, ansibleNotesPackage.versions[0]),
+    kinds: ['plain'],
+    de: true,
+    walk: docNoneChangelog,
   },
   // A role a remote read (R-ANS-056, roles.ts): titled by its owner and name, its README first, the role's install command; its facts and
   // the name the rules see on Details; its newest version on the package's address and twenty versions in its table; a role the remote's

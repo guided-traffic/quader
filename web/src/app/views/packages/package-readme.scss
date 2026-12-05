@@ -53,6 +53,13 @@ quader-package-readme {
       height: auto;
     }
 
+    // A link of the documentation to the public documentation's page of ansible.builtin shows the host it leads to beside it, muted,
+    // and the mark of another site (H-2101).
+    .doc-destination-host {
+      color: var(--quader-text-muted);
+      white-space: nowrap;
+    }
+
     // The finishing pass wraps every table: the container takes the full width and scrolls a table
     // that is wider, so the columns keep the width of their longest word.
     .readme-table {

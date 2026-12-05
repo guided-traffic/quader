@@ -70,7 +70,7 @@ func TestR_ANS_048_TheMacrosLinkOnlyToWhatTheTreeHolds(t *testing.T) {
 	for in, want := range map[string]string{
 		"M(acme.tools.mount)":                      `<a href="?doc=module/mount"><code>acme.tools.mount</code></a>`,
 		"M(acme.tools.missing)":                    "<code>acme.tools.missing</code>",
-		"M(ansible.builtin.copy)":                  "<code>ansible.builtin.copy</code>",
+		"M(other.coll.copy)":                       "<code>other.coll.copy</code>",
 		"M(javascript:alert(1))":                   "<code>javascript:alert(1</code>)",
 		`M(acme.tools.mount"><script>)`:            "<code>acme.tools.mount&#34;&gt;&lt;script&gt;</code>",
 		"P(acme.tools.env#lookup)":                 `<a href="?doc=lookup/env"><code>acme.tools.env</code></a>`,
@@ -114,6 +114,71 @@ func TestR_ANS_048_TheMacrosLinkOnlyToWhatTheTreeHolds(t *testing.T) {
 	}
 }
 
+// TestR_ANS_048_AReferenceToAnotherCollectionLinksToItsPageOrToThePublicDocumentation: M(), P(), O() and RV() that name a collection the
+// reader may read here link to the entry on that collection's page in the project the lookup names; ansible.builtin links to the public
+// documentation's page of the entry, with the anchor; a collection the reader may not read, a role of ansible.builtin, a hostile name and
+// a lookup that names no valid project stay code (H-2101). Unit, microseconds.
+func TestR_ANS_048_AReferenceToAnotherCollectionLinksToItsPageOrToThePublicDocumentation(t *testing.T) {
+	const page = "/projects/ops/packages/ansible/community.general"
+	const rel = ` rel="nofollow noopener noreferrer"`
+	asked := map[string]int{}
+	l := testLinks()
+	l.Collections = func(coll string) (string, bool) {
+		asked[coll]++
+		switch coll {
+		case "community.general":
+			return "ops", true
+		case "bad.project":
+			return "Ops/../x", true
+		}
+		return "", false
+	}
+	for in, want := range map[string]string{
+		"M(community.general.nmcli)":                        `<a href="` + page + `?doc=module/nmcli"><code>community.general.nmcli</code></a>`,
+		"P(community.general.dig#lookup)":                   `<a href="` + page + `?doc=lookup/dig"><code>community.general.dig</code></a>`,
+		"O(community.general.nmcli#module:conn_name)":       `<a href="` + page + `?doc=module/nmcli#parameter-conn_name"><code>conn_name</code></a>`,
+		"RV(community.general.nmcli#module:state.a)":        `<a href="` + page + `?doc=module/nmcli#return-state/a"><code>state.a</code></a>`,
+		"O(community.general.web#role:main:port)":           `<a href="` + page + `?doc=role/web#parameter-main--port"><code>main:port</code></a>`,
+		"M(ansible.builtin.copy)":                           `<a href="` + docgen.BuiltinDocs + `copy_module.html"` + rel + `><code>ansible.builtin.copy</code></a>`,
+		"P(ansible.builtin.to_json#filter)":                 `<a href="` + docgen.BuiltinDocs + `to_json_filter.html"` + rel + `><code>ansible.builtin.to_json</code></a>`,
+		"O(ansible.builtin.copy#module:src)":                `<a href="` + docgen.BuiltinDocs + `copy_module.html#parameter-src"` + rel + `><code>src</code></a>`,
+		"RV(ansible.builtin.stat#module:stat.exists)":       `<a href="` + docgen.BuiltinDocs + `stat_module.html#return-stat/exists"` + rel + `><code>stat.exists</code></a>`,
+		"O(ansible.builtin.web#role:main:port)":             "<code>main:port</code>",
+		"M(private.coll.x)":                                 "<code>private.coll.x</code>",
+		"M(bad.project.x)":                                  "<code>bad.project.x</code>",
+		"M(community.general)":                              "<code>community.general</code>",
+		`M(community.general.x"><script>)`:                  "<code>community.general.x&#34;&gt;&lt;script&gt;</code>",
+		"M(Community.general.x)":                            "<code>Community.general.x</code>",
+		"P(community.general.dig#Lookup)":                   "<code>community.general.dig</code>",
+		"M(community.general.nmcli) M(community.general.x)": `<a href="` + page + `?doc=module/nmcli"><code>community.general.nmcli</code></a> <a href="` + page + `?doc=module/x"><code>community.general.x</code></a>`,
+	} {
+		if got := docgen.RenderMarkup(in, l); got != want {
+			t.Errorf("RenderMarkup(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if asked["ansible.builtin"] != 0 || asked["acme.tools"] != 0 {
+		t.Errorf("the lookup was asked for ansible.builtin or the collection itself: %v", asked)
+	}
+	// Without a lookup, another collection is code; ansible.builtin still links, for its address names nothing of this installation.
+	if got := docgen.RenderMarkup("M(community.general.nmcli) M(ansible.builtin.copy)", testLinks()); got !=
+		`<code>community.general.nmcli</code> <a href="`+docgen.BuiltinDocs+`copy_module.html"`+rel+`><code>ansible.builtin.copy</code></a>` {
+		t.Errorf("without a lookup: %q", got)
+	}
+	for href, want := range map[string]bool{
+		page + "?doc=module/nmcli": true, page + "?doc=module/nmcli#parameter-a/b": true, page + "?doc=role/web#parameter-main--port": true,
+		page: false, page + "#parameter-a": false, "/projects/Ops/packages/ansible/a.b?doc=module/x": false,
+		"/projects/ops/packages/npm/a.b?doc=module/x": false, "/projects/ops/../packages/ansible/a.b?doc=module/x": false,
+		"//projects/ops/packages/ansible/a.b?doc=module/x": false, "/projects/o/packages/ansible/a.b?doc=module/x": false,
+	} {
+		if docgen.PageLink(href) != want {
+			t.Errorf("PageLink(%q) = %v, want %v", href, !want, want)
+		}
+	}
+	if docgen.CollectionPage("ops", "a.b.c") != "" || docgen.CollectionPage("-ops", "a.b") != "" || docgen.CollectionPage("ops", "a.b") != "/projects/ops/packages/ansible/a.b" {
+		t.Error("CollectionPage accepts a name outside its grammar")
+	}
+}
+
 // TestR_ANS_052_AnEntryPointsProseLinksItsOwnOptions: in the prose of a role's entry point, O() of the entry point's option links to the
 // anchor parameter-<entry point>--<path>, the anchor of the documentation site (H-2102 closed). Unit, microseconds.
 func TestR_ANS_052_AnEntryPointsProseLinksItsOwnOptions(t *testing.T) {
@@ -141,20 +206,23 @@ var (
 )
 
 // FuzzR_ANS_039_RenderMarkup: whatever the input, with and without the links of a tree, the output holds only the converter's tags, no
-// script and no on* attribute, and every address is http, https or one of the page-relative addresses of [docgen.PageLink] (R-ANS-039,
-// R-ANS-048).
+// script and no on* attribute, and every address is http, https or one of the relative addresses of [docgen.PageLink], also with a lookup that
+// admits every other collection (R-ANS-039, R-ANS-048, H-2101).
 func FuzzR_ANS_039_RenderMarkup(f *testing.F) {
 	for _, s := range []string{
 		"C(<script>)", "L(a,javascript:x)", "I(B(I(B(I(x)))))", `L(a\,b,https://e.com)`, "HORIZONTALLINE", "U(", `\`,
 		"M(acme.tools.mount)", `O(acme.tools.mount#module:x="><b>)`, "P(acme.tools.env#lookup)", "RV(dev.name)", "O(opts[].mode=1)",
-		`O(acme.tools.web#role:main:x"><b>)`, "O(acme.tools.web#role:main:opts.mode)",
+		`O(acme.tools.web#role:main:x"><b>)`, "O(acme.tools.web#role:main:opts.mode)", "M(community.general.nmcli)",
+		"O(ansible.builtin.copy#module:src)", `RV(other.coll.x#module:a"><b>)`,
 	} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, in string) {
 		ep := testLinks()
 		ep.EntryPoint = "main"
-		for _, links := range []*docgen.Links{nil, testLinks(), ep} {
+		other := testLinks()
+		other.Collections = func(string) (string, bool) { return "ops", true }
+		for _, links := range []*docgen.Links{nil, testLinks(), ep, other} {
 			out := docgen.RenderMarkup(in, links)
 			for _, m := range tagRE.FindAllStringSubmatch(out, -1) {
 				if !allowed[m[2]] {

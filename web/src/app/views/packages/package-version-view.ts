@@ -328,12 +328,16 @@ export class PackageVersionView {
     const d = this.detail();
     return d?.format === 'ansible' ? (d.metadata.docs ?? null) : null;
   });
+  /**
+   * The Documentation tab is there when the state is not none, or the version has a README or a changelog: in the state none the tab
+   * shows the README and the changelog without a tree (R-UI-060, H-2143).
+   */
   private readonly docsAnnounced = computed(() => {
     if (!this.documentation()) return false;
     const a = this.docsAnnouncement();
-    return a !== null && (a.state !== 'none' || this.detail()?.hasReadme === true);
+    return a !== null && (a.state !== 'none' || this.detail()?.hasReadme === true || a.changelog);
   });
-  protected readonly docsReadmeOnly = computed(() => this.docsAnnounced() && this.docsAnnouncement()?.state === 'none');
+  protected readonly docsNone = computed(() => this.docsAnnounced() && this.docsAnnouncement()?.state === 'none');
   /** The tab Import log the page provides (R-UI-063, views/acts.ts); none in an application without the main installation's acts. */
   protected readonly importLog = inject(VERSION_IMPORT_LOG, { optional: true });
   /** The local repository that holds the version: the Import log tab reads its tasks (R-UI-063). */
@@ -388,7 +392,8 @@ export class PackageVersionView {
     const tabs = this.announcedTabs();
     const first = tabs.find((t) => t.id !== 'readme' || this.detail()?.hasReadme === true)?.id;
     const open = tabs.find((t) => t.id === this.tab())?.id ?? first;
-    return (open === 'documentation' || open === 'contents') && !this.docsReadmeOnly();
+    // In the state none the tree is read only for the changelog it names with its source (H-2143).
+    return (open === 'documentation' || open === 'contents') && (!this.docsNone() || this.docsAnnouncement()?.changelog === true);
   });
   private readonly docsKey = computed(() => {
     const d = this.detail();

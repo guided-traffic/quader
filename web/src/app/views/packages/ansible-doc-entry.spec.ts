@@ -2,6 +2,7 @@ import { PackageDocEntry } from '../../api/packages-api';
 import { CHECK_HOST_REACHABLE, bareEntry } from '../../api/testing/fakes-ansible-docs';
 import { expectAccessible, renderScreen, settle, text } from '../../testing/screen';
 import { AnsibleDocEntry } from './ansible-doc-entry';
+import { BUILTIN_DOCS } from './docs-model';
 
 async function show(entry: PackageDocEntry = CHECK_HOST_REACHABLE) {
   const r = await renderScreen(AnsibleDocEntry, { inputs: { entry } });
@@ -219,6 +220,26 @@ describe('An entry page of the documentation', () => {
     expect(link.getAttribute('href')).toContain('doc=module%2Fwait_for_port');
     expect(text(r.root.querySelector('#doc-seealso')!)).toContain('ansible.builtin.ping');
     expect(r.root.querySelectorAll('#doc-seealso a')).toHaveLength(1);
+  });
+
+  it('R-ANS-048 H-2101 a see-also entry of another collection links to its page here, and one of ansible.builtin to the public documentation', async () => {
+    const r = await show({
+      ...CHECK_HOST_REACHABLE,
+      seealso: [
+        { module: 'community.general.nmcli', href: '/projects/ops/packages/ansible/community.general?doc=module/nmcli' },
+        { module: 'ansible.builtin.ping', href: `${BUILTIN_DOCS}ping_module.html` },
+        { module: 'private.coll.x', href: 'javascript:alert(1)' },
+      ],
+    });
+    const other = r.root.querySelector<HTMLAnchorElement>('[data-testid="doc-seealso-collection"]')!;
+    expect(other.getAttribute('href')).toMatch(/\/projects\/ops\/packages\/ansible\/community\.general\?doc=module%2Fnmcli$/);
+    const builtin = r.root.querySelector('[data-testid="doc-seealso-builtin"]')!;
+    expect(builtin.querySelector('a')?.getAttribute('href')).toBe(`${BUILTIN_DOCS}ping_module.html`);
+    expect(text(builtin.querySelector('.doc-destination-host')!)).toBe('docs.ansible.com');
+    expect(text(builtin.querySelector('.visually-hidden')!)).toBe('(opens another site)');
+    // An address outside the server's grammar is code.
+    expect(r.root.querySelectorAll('#doc-seealso a')).toHaveLength(2);
+    expect(text(r.root.querySelector('#doc-seealso')!)).toContain('private.coll.x');
   });
 
   it('R-ANS-049 an option shows how it is configured, and "added in" names the collection', async () => {
