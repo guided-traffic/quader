@@ -1966,6 +1966,18 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   event). Another filter, range or reader, the list of events, one event and one row's events stay their own. `audit_read_mark` keeps
   its schema (transient; old windows end within 15 minutes). Tests: the unit key test (milliseconds) and one timeline read more in
   `TestR_OPS_017_AReadOfTheTrailIsAnEventOncePerQueryAndWindow` (integration, one request more, milliseconds).
+- **W82-B built (2026-12-05), each format's version line and protections, for the cleanup rules of #82; waits for W82-A to land.**
+  The owner's answer "a" to O3 stands as built: Debian has no version line; by his rule that a pattern applies to every format, every
+  format without a reliable major and minor order refuses the two order conditions with one text (`formats.NoVersionLine`): Debian,
+  generic, ClamAV, and per tag an OCI tag that does not look like a semantic version (no line for `latest`, a single number such as
+  `20` or a date, four numbers). The contract gains `formats.VersionLiner` and `formats.CleanupProtector` (ADR-331, additions,
+  `ContractVersion` stays 20): npm, NuGet, Ansible and OCI read their line; npm protects its dist-tag targets, Debian the newest version
+  each suite lists per component and architecture (a new statement `DebListedVersions`), OCI needs none (a tag version's only file is
+  its tag). Kit check 11 holds every format with a view to `Lines` or `NoVersionLine`. **Finding, fixed in the same package:** removing
+  every architecture of a Debian version in one removal (what a rule does) failed with `not_found` and rolled back: the hook deleted the
+  version once per file. Section 7's two gaps are closed by one integration test per format (npm, NuGet, Debian, Ansible, OCI): all
+  files of a version are linked through `items.version_id`, and a version-sized removal as the system actor `cleanup` keeps every
+  format's documents consistent.
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
   `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,
