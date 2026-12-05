@@ -1908,6 +1908,41 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   1.6.0, so `.github/actions/zstd`, its 62 steps, `ZSTD_VERSION`/`ZSTD_SHA256` and `zstd_test.go` are removed; the cache method stays
   zstd on both kinds and an entry stays one (`@actions/cache` keys the method, not the program's version). Open: a later move of the
   hosted image's zstd is followed by the runners' image by hand.
+- **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
+  behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
+  `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,
+  20 ms after the old primary's server connections ended; the pooler instance `…-pooler-rw-c45866c79-hjhpg` logged at 06:58:17.698 a
+  cancel request from that replica's address (10.244.1.16) "for idle client", a client it had linked to no server: the poolers had none
+  for 8 to 9 s, and PgBouncer kept this client's query in its queue. A read outside a transaction carries the request's bound
+  (`database.request_statement_timeout`, 5 s) as a client deadline (Q-ARCH-650), which counts the wait in the queue, and a read past it
+  was never run again: `503 database_timeout`, against the failure table's stall within `database.retry.max_elapsed` (R-HA-007).
+  **Fixed (ce73ff579):** a read past its bound asks the database with `SELECT 1` on another connection (at most 1 s); no answer is an
+  outage and the read runs again within the budget, an answer keeps `database_timeout`
+  ([Q-ARCH-1082](../spec/architecture.md#q-arch-1082--a-read-past-its-statement-bound-asks-the-database-whether-it-answers-before-it-ends)).
+  Test: `TestReadPastTheBoundWithoutADatabase` (unit, 0.8 s, a fake backend that holds queries as a pooler's queue; red before the fix
+  with `database_timeout` after 205 ms). The nightly of 2026-12-01 (46723615025) failed `ha-pooler` in another test
+  (`TestHAPooler_InstanceLoss`, `tarball 0:1`), not this one.
+- **Finding, nightly 47479778912, `e2e (vuln-long)`: `TestVulnLong_R_VULN_011_SwitchoverDuringEvaluation` red at its cleanup (test).**
+  `DELETE FROM quader.vuln_finding …` through `psql` as `postgres` failed with `relation "package_grade_due" does not exist`: the
+  statement triggers of 00194 (the package grades, 2026-12-03) name their table without the schema, as every trigger of the schema does,
+  and resolve it through `search_path`, which every Quader session sets to the schema (R-HA-014) and the superuser's `psql` did not
+  (`"$user", public`). New since 00194, so the nightly of 2026-12-01 was green here. **Fixed (a7db9ac00):** every `psql` of the e2e
+  suite opens `dbname=quader options=-csearch_path=quader` (`pgQuader`, test/e2e/env_test.go; `bakSQL`'s own `SET search_path` goes);
+  reproduced and checked against PostgreSQL 18 in a container (the trigger's `INSERT` fails without it, passes with it). The renders'
+  `psql` logs in as `quader`, whose role default carries the schema. No migration changed.
+- **Finding, nightly 47479778912, `e2e (drain-roles)`: the documents' p99 of the drain per role 581 ms against 392 ms (test load).**
+  `TestDrainRoles`, only the condition of Q-HA-94/Q-HA-497 failed, on a night without a neighbour; 938 ms while `packages` was drained,
+  the slow documents those of the three replacement replicas in their first 20 to 30 s (cold rendition caches), each replica on one core
+  (`GOMAXPROCS` 1) at 0.92 to 0.93 of it already in the warm-up. Cause, read from ten nightlies: the eight `npm ci` loops run as fast as
+  the server lets them, and since the parallel-transfer limit of a technical token went from 50 to 1,000 (Q-LIM-294, first in the nightly
+  of 2026-11-27; before it one npm tarball in ten waited about a second for the next flush of ended leases, p90 1,045 ms) they ran 830
+  commands instead of about 500 (6.9 s instead of 11 to 12 s each), the replicas' warm-up CPU rose from 0.76 to 0.93 cores, and the
+  cold renders had no core left (R-HA-059 rule 1). The misses of 2026-11-26 and 2026-11-27 were read as a neighbour's load (Q-HA-497);
+  the quiet nights since 2026-11-28 held with a ratio of 1.9 instead of 1.15 to 1.36, and 2026-12-01 (46723615025) passed on a noisy
+  baseline. **Fixed (44c297c34):** the drain per role's loops start an `npm ci` at most every 11 s, the rate measured
+  before the limit changed ([Q-HA-512](../spec/ha-and-helm.md#q-ha-512--the-npm-ci-loops-of-the-drain-per-role-start-a-command-at-most-every-11-s));
+  the other npm loads keep their closed loops. Not run on a cluster: the next nightly's `drain-roles` shows about 530 commands and the
+  replicas' CPU in its evidence. The bound itself stays: R-HA-059 "A drain per role" and Q-HA-497.
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
