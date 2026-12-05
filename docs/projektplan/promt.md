@@ -1959,6 +1959,26 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   ends the subtest and no longer panics with "subtest may have called FailNow on a parent test". Left: the other helpers of the
   package's fixture (`create`, `member`, `fold`, `logical`, `overviewArtifacts`) still fail through the parent's `t` when a subtest
   calls them.
+- **Finding, run 47509819494 (2026-12-05, head dca7f07c4): `UI layout checks (screens, part 1 of 5)` red, the render screen
+  `audit-search as admin` past Playwright's 300 s test timeout (5.1 min), then `page.unrouteAll` on the closed page.** The 173 other
+  screens of the part passed; the same screen took 4.5 min on 92ab7e344 (run 47459254014, part 5) and 2.3 min locally, so it sat at
+  its limit and grew with the runner's load, no single commit's regression. **Cause, measured per state** (`UI_RENDERS_DEBUG`, both
+  `audit-search` and `security-audit-search`, nine states each at 1,440, 1,024 and 390 px, light and dark): the walk's steps took
+  0.04 to 1.0 s and hold no fixed wait, the live refresh no settle (no 15 s settle). The time was in the pictures: the walk answered
+  every question with 100 rows, which at 390 px stack to about 23,900 px, grown to the 16,000 px cap of a picture, and the layout
+  checks of each such light picture took 6.1 s; a state cost 7.9 to 9.3 s at 390 px and 2.3 to 4.1 s at the wider widths. Of the
+  two screens' 276 s, the layout checks were 97 s and the settles 112 s (261 settles of at least 0.4 s: after a state, and after each
+  grow and shrink of the window per scheme). **Fix (test only):** the walk answers a question with its newest 20 rows and no cursor
+  (`ROWS`, web/e2e/renders/audit-search.ts), which shows every kind of row each step holds; the strip still counts the month. The
+  checks fell to 7.7 s for both screens, a state to 1.5 to 3.1 s, a screen to 1.3 min. Then the walk is split into two screens the
+  parts take apart: `audit-search` (day, month, search-open, steady, burst) and `audit-search-chips` (token, address, chips,
+  chips-day), each under the admin area and under Security audit (`security-audit-search`, `security-audit-search-chips`); locally
+  40 to 43 s each. The docs shot `audit-log` (state `steady`) stays on `audit-search`; its snapshot was taken again for the 20 rows
+  (the pictures are unchanged). `make ui-renders-parts-check`: 870 screen tests in 5 parts of 174. Not proven until the pushed run:
+  the time on a runner, expected at about 1.5 min a screen from the ratio of 2.0 to 2.2 between runner and local before. Seen
+  beside it, left as it is: the `month` picture in light is taken in the window's first height at every width (the shot finds an
+  overlay pane with text and does not grow the window; which one is not checked, likely the tooltip of the time range's button the walk
+  clicked); and every screen pays at least five settles a state.
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
