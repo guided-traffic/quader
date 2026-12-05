@@ -3565,6 +3565,14 @@
           "x-quader-env": "QUADER_OCI_UNREFERENCED_BLOB_GRACE",
           "x-quader-minimum": "1m",
           "x-quader-type": "duration"
+        },
+        "untagged_manifest_retention": {
+          "default": "0s",
+          "description": "How long a manifest of a local repository that no tag reaches any more stays, counted from the later of the sweep finding it untagged and its last pull by digest (R-OCI-018); then oci-sweep removes it with what only it references. 0s (the default) declares nothing: the administrator's setting applies (Settings, Storage), 90 days until changed. A value declared here is a whole number of days, 24h to 87600h, wins over the administrator's setting and is read-only in the UI and the API. A repository's own value (oci.untaggedManifestRetentionDays) wins over both. Too short breaks a workload that pulls an image by digest, such as a node replaced after the window.",
+          "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
+          "type": "string",
+          "x-quader-env": "QUADER_OCI_UNTAGGED_MANIFEST_RETENTION",
+          "x-quader-type": "duration"
         }
       },
       "type": "object"

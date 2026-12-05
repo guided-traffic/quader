@@ -346,7 +346,7 @@ The analysis of container images for the worker's image scanning, \<fullname\>-v
 </details>
 
 <details>
-<summary>Quader configuration (rendered to /etc/quader/quader.yaml) · 32 values</summary>
+<summary>Quader configuration (rendered to /etc/quader/quader.yaml) · 33 values</summary>
 
 Chart-managed keys (secret file paths, storage.spool.dir) must not be set here. One file serves every Deployment and Job; the role is the container argument --role. The subtree is free-form until the binary emits its JSON Schema (internal/config/schema.json); the keys below are the ones the chart reads itself or that are required.
 
@@ -372,6 +372,7 @@ Chart-managed keys (secret file paths, storage.spool.dir) must not be set here. 
 | `config.storage.connections` | `[{id: default, bucket: "", prefix: quader, region: "", endpoint: "", force_path_style: false, credentials_source: default, role_arn: "", encrypted: false, capacity: ""}]`; The object-store connections: one to eight elements, every blob on every connection that is not draining; the list order is the write order and the read order. A list given in the values replaces this one whole, so an element of it carries only what it sets; the binary has the defaults below. One connection is one element with a bucket. A Secret of a connection (static keys, a provisioner's bucket, region and endpoint, a CA) is an entry of secrets.storageConnections with the element's id; the chart then sets the element's \*\_file keys. Every further key of an element (prefix rules, checksums, server-side encryption, scrub, drain) and the shared client settings (storage.object\_store, storage.replication, storage.reconcile, storage.scrub) are storage.md's. |
 | `config.storage.upload.max_size` | `10GiB`; must fit the spool |
 | `config.metrics.auth` | `none`; none \| static (needs secrets.metricsToken) |
+| `config.oci.untagged_manifest_retention` | `0s`; default: declares nothing, the administrator's setting applies (90 days until changed); a value here (whole days; example: 2160h) wins and is read-only in Quader |
 | `config.backup` | backup-and-restore.md R-BAK-011 owns these keys; the chart manages manual\_run and the credential and CA file paths of the target |
 | `config.backup.target.endpoint` | `""`; AWS resolution; example: https://s3.eu-central-1.amazonaws.com |
 | `config.backup.target.region` | `""`; example: eu-central-1 |

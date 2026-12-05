@@ -87,6 +87,8 @@ operation in this one table.
 | `GET /api/v1/storage/findings` | `listStorageFindings` | `settings:read`; the damaged copies of the period with up to three items each, `state=open` or all |
 | `POST /api/v1/storage/findings/{id}/acknowledge` | `acknowledgeStorageFinding` | `settings:write`; an optional note of at most 500 characters; `409 finding_resolved` for a resolved finding; audited as `storage.finding.acknowledged` |
 | `GET /api/v1/storage/summary` | `getStorageSummary` | `settings:read`; the latest result of the task `storage-summary`, `404` before the first run; a read never computes, `POST /api/v1/system/tasks/storage-summary/run` starts one ([R-STOR-028](../spec/storage.md)) |
+| `GET /api/v1/settings/oci` | `getOciSettings` | `settings:read`; the installation's retention of untagged images in days and `declared` while `oci.untagged_manifest_retention` sets it ([R-OCI-018](../spec/formats/oci.md)) |
+| `PUT /api/v1/settings/oci` | `putOciSettings` | `settings:write`; `untaggedManifestRetentionDays` 1 to 3650 (`422` otherwise), `409 managed_by_config` while the configuration declares it; audited as `oci.settings.changed` |
 
 **users**
 

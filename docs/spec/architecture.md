@@ -779,6 +779,7 @@ quader/
 │   ├── fills/                   # the downloads from upstreams: tracker, speed window, publisher, store (R-OPS-049 to R-OPS-052)
 │   ├── mirror/                  # the mirror mode of remote repositories: dispatch, passes, throttling, status (R-REPO-050 to R-REPO-059)
 │   │   └── discover/            # the discovery contract a format's remote adapter implements, the catalogue's browsing calls among it (leaf layer, ADR-152, Q-CUR-109)
+│   ├── remotecache/             # the task remote-cache-cleanup: a remote's cached files no client used for its period (storage.md R-STOR-045)
 │   ├── remotecuration/          # the curation of a remote repository: the vocabulary and the ports, the rules, the catalogue's engine, the queue, the requests, the retention (remote-curation.md)
 │   ├── formatdata/              # store ports of the formats, implemented over the generated queries (Q-ARCH-193)
 │   │   └── npm/

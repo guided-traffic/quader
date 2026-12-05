@@ -315,7 +315,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `config`
 
 <details>
-<summary>33 events</summary>
+<summary>34 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
@@ -336,6 +336,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `limits.project_maximum.changed` | with the change | `after`, `before`, `project`, `repository` |
 | `limits.settings.changed` | with the change | `after`, `before`, `project`, `repository` |
 | `malware.settings.changed` | with the change | `after`, `before` |
+| `oci.settings.changed` | with the change | `untaggedManifestRetentionDays` |
 | `settings.auth.changed` | with the change | `after`, `before` |
 | `settings.registry_presets.changed` | with the change | `after`, `before` |
 | `settings.visibility.changed` | with the change | `after`, `before` |

@@ -48,6 +48,7 @@ import (
 	"github.com/guided-traffic/quader/internal/packages/remotedescribe"
 	"github.com/guided-traffic/quader/internal/packages/sortkey"
 	"github.com/guided-traffic/quader/internal/proxy/invalidation"
+	"github.com/guided-traffic/quader/internal/remotecache"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/secrets"
 	"github.com/guided-traffic/quader/internal/sysstate"
@@ -204,10 +205,12 @@ type App struct {
 	host    late[formats.Host]
 	semver2 late[*nugetdata.Semver2]
 	// sortKeys is the background migration version_sort_key (Q-HA-492).
-	sortKeys   late[*sortkey.Fill]
-	ociSweep   late[*ocidata.Sweeper]
-	debRemote  late[*debdata.RemoteJobs]
-	debIndexer late[*debdata.Indexer]
+	sortKeys late[*sortkey.Fill]
+	ociSweep late[*ocidata.Sweeper]
+	// remoteCache is the cleaner of the task remote-cache-cleanup (wire_remote_cache.go).
+	remoteCache late[*remotecache.Cleaner]
+	debRemote   late[*debdata.RemoteJobs]
+	debIndexer  late[*debdata.Indexer]
 	// ansibleReindex is the handler of the job ansible-reindex (wire_ansible.go).
 	ansibleReindex late[jobs.Handler]
 	// ansibleDescribe is the handler of the job ansible-remote-describe, which records the upstream's deprecation of a collection a remote
@@ -785,6 +788,8 @@ func (a *App) apiOptions(doc *v1.Document, bastion v1.BastionServices, legal *le
 		Malware: a.malwareAPI(),
 		// The operations of the delivery by signed links of the object store (wire_downloadlinks.go).
 		DownloadLinks: a.downloadLinksAPI(),
+		// The installation's retention of untagged OCI images (formats/oci.md R-OCI-018), held by the OCI data port.
+		OCISettings: a.ociSettingsAPI(),
 		// The signatures' operations and the member signatures of a file and a version (wire_signatures.go).
 		Signatures: a.signaturesAPI(),
 		// Quader's signing identity (wire_signing.go).

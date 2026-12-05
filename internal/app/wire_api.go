@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/filelinks"
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
+	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -197,6 +198,8 @@ func (a *App) apiServices() v1.Services {
 			TaskScrub: func() any { return &scrub.Args{} },
 			// {"dryRun", "resume", "minAge", "connection"}; a minAge not above twice commit_deadline answers 422 (R-STOR-026)
 			blob.SweepTask: func() any { return blob.NewSweepJobArgs(a.cfg.Storage) },
+			// {"dryRun": true} counts what oci-sweep would mark and remove (formats/oci.md R-OCI-018, R-OCI-019).
+			ocidata.SweepJobKind: func() any { return &ocidata.SweepArgs{} },
 			// The manual run of the OSV sync takes {"acceptShrink": true} (R-VULN-004).
 			vuln.TaskSyncOSV:     func() any { return &vuln.SyncArgs{} },
 			vuln.TaskSyncOSVFull: func() any { return &vuln.SyncArgs{} },

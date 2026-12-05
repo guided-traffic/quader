@@ -104,7 +104,7 @@ Background jobs and the maintenance tasks that start them.
 The stored content itself - the blobs whose copies are damaged, and a check of one blob now.
 
 <details>
-<summary>8 operations</summary>
+<summary>10 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -116,6 +116,8 @@ The stored content itself - the blobs whose copies are damaged, and a check of o
 | List the damaged copies of a period | `GET` `/api/v1/storage/findings` | `settings:read` |
 | Acknowledge a damaged copy | `POST` `/api/v1/storage/findings/{id}/acknowledge` | `settings:write` |
 | The storage summary | `GET` `/api/v1/storage/summary` | `settings:read` |
+| Read the installation's retention of untagged images | `GET` `/api/v1/settings/oci` | `settings:read` |
+| Set the installation's retention of untagged images | `PUT` `/api/v1/settings/oci` | `settings:write` |
 
 </details>
 

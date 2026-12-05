@@ -6734,20 +6734,27 @@ Acceptance criteria:
 ### R-STOR-045 · Unused remote-cache expiry
 Priority: **P1** · Covers: RET-036
 
-- The per-remote-repository setting "unused expiry" (a duration; zero or absent keeps cached
-  content forever) is owned by [repositories-and-proxy.md](repositories-and-proxy.md).
+- The per-remote-repository setting `remote.cache.unusedRetentionHours` (0, the default, keeps cached content forever, D11) is
+  owned by [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-046. A value above 0 is saved with the warning
+  `unused_cache_removed`: what the upstream no longer has does not come back after its removal.
 - The task `remote-cache-cleanup` of the shared task framework (Q-STOR-10; R-OPS-019) removes
-  cached file items of remote repositories whose last use, `coalesce(last_download_at,
-  created_at)`, is older than their repository's expiry. Removal is permanent (no trash can); the
-  content is fetched again on the next request. Removed blobs are collected by R-STOR-024.
+  cached file items of remote repositories whose last use is older than their repository's period. The last use is the latest of
+  the item's creation, its `last_download_at` and the creation of the repository's newest allowing delivery rule: an allow is a use
+  (remote-curation.md R-CUR-016), coarser than the rule that delivers the file, so a repository whose allows come more often than its
+  period loses nothing to the task. A file an examination row names is left to the examination's retention (R-CUR-016). Removal is
+  permanent (no trash can), through the item store with the system actor `remote-cache-cleanup`, so the format's hook runs (an OCI
+  manifest takes its rows and its attachments); the content is fetched again on the next request. Removed blobs are collected by
+  R-STOR-024. `quader_remote_cache_files_removed_total` counts the files it removed. Built on 2026-12-05 (W-82, the owner's O2 (b)):
+  [cleanup.go](../../internal/remotecache/cleanup.go), [remote_cache_cleanup.sql](../../internal/meta/postgres/queries/remote_cache_cleanup.sql).
 - The task never removes the item of the layer that is the image scanning's database in use: the item
   `<image>/_blobs/<digest>` of the repository `vulnerabilities.images.database.repository` names, by the digest the source `trivy`
   records ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-044, [repositories-and-proxy.md](repositories-and-proxy.md)
   R-REPO-070). The workers read it through the item store, which is no download, so its last use would otherwise stay its creation. The
   task's candidate statement applies the function `vuln_image_database_in_use(blob_sha256)` of migration 00089 to every candidate, which
-  answers from the scanning's own state ([vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-190); the function is built, the
-  task is not. Until it is, the image scanning's task trims the database's repository itself by the same rule, the repository's own cache
-  period, after each run that succeeded (Q-VULN-194): `upstream/scanner-trivy` holds the layer in use and two days of builds.
+  answers from the scanning's own state ([vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-190). The image scanning's task
+  keeps trimming the database's repository itself by the same period after each run that succeeded (Q-VULN-194), which also keeps the
+  manifest the run read; the two remove the same files and never the layer in use: `upstream/scanner-trivy` holds the layer in use and
+  two days of builds.
 - The task processes repositories one after another in batches and checkpoints after each batch,
   so a drained run continues on another `worker` from its checkpoint. It honours the deletion
   pause of R-STOR-024 before every batch. Manual start:
@@ -6759,13 +6766,17 @@ Configuration:
 ```yaml
 maintenance:
   tasks:
-    remote-cache-cleanup: {enabled: true, schedule: "0 3 * * *"}   # default (proposed): daily 03:00 UTC
+    remote-cache-cleanup: {enabled: true, schedule: "0 3 * * *"}   # default: daily 03:00 UTC
 ```
 
 Acceptance criteria:
 
 - With expiry `48h` on `npm-remote`, a tarball last downloaded 3 days ago is removed by the job; a
   following `npm install` fetches it from the upstream again.
+- A file fetched three days ago and unused goes; one downloaded within the period, a fresh one, the database layer in use, a file an
+  examination row names, a file of a repository whose allowing rule is younger than the period, and every file of a remote without a
+  period stay (`TestR_STOR_045_TheCacheCleanupRemovesWhatNoClientUsedForTheRepositorysPeriod`, `test/integration/ocilocal`, about 4 s,
+  bytes).
 
 ## Roles, scale-out and backups
 
@@ -12236,3 +12247,14 @@ Stage: R-STOR-037 (the member `cleanup` of a version's reads). Subject: a versio
 The package screens describe a version by its oldest visible row (R-API-029); the member names that row's mark only, so a mark on the
 version's row in another repository shows only where the list is narrowed to that repository, or in the rule's marks. Live wherever one
 version sits in several repositories and a rule marks one of them.
+
+### H-2583 · The cache cleanup leaves a remote's metadata entries
+
+Component: the task `remote-cache-cleanup` (R-STOR-045, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-046). Subject: the
+cached documents of a remote whose `remote.cache.unusedRetentionHours` is above 0 (package documents, an OCI tag's document, an index of
+Debian). Live since the task is built (2026-12-05). R-REPO-046 has the same task remove metadata entries whose `last_used_at` is older than
+the period, but no replica records the use of a document: `last_used_at` is written when the entry is stored and never again, so a
+document clients ask for every minute would read as unused and be evicted, and one the upstream no longer has would be gone (D11). The
+task removes cached files only; a document stays until its own revalidation replaces it. What makes it real: a remote of many packages
+that clients stopped asking for, whose documents keep their bytes in the store; the files are the bulk of a cache, the documents a small
+part. Closed when the batched write of a document's use (R-REPO-046) is built and the task reads it.

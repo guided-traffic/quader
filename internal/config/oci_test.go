@@ -10,7 +10,7 @@ import (
 
 func TestOCIDefaults(t *testing.T) {
 	c := mustLoad(t, Options{Environ: servableEnv(), Command: CommandServe}).Config
-	if c.OCI.TokenLifetime != 300*time.Second || c.OCI.UnreferencedBlobGrace != 24*time.Hour {
+	if c.OCI.TokenLifetime != 300*time.Second || c.OCI.UnreferencedBlobGrace != 24*time.Hour || c.OCI.UntaggedManifestRetention != 0 {
 		t.Errorf("oci = %+v", c.OCI)
 	}
 	u := c.Storage.Uploads
@@ -36,6 +36,12 @@ func TestOCIRanges(t *testing.T) {
 			"storage:\n  uploads:\n    session_max_age: 22h\n  orphans:\n    multipart_max_age: 48h\noci:\n  unreferenced_blob_grace: 21h\n",
 			"oci.unreferenced_blob_grace", true,
 		},
+		{"no declared untagged retention", "oci:\n  untagged_manifest_retention: 0s\n", "oci.untagged_manifest_retention", false},
+		{"an untagged retention of one day", "oci:\n  untagged_manifest_retention: 24h\n", "oci.untagged_manifest_retention", false},
+		{"an untagged retention of ten years", "oci:\n  untagged_manifest_retention: 87600h\n", "oci.untagged_manifest_retention", false},
+		{"an untagged retention of part of a day", "oci:\n  untagged_manifest_retention: 36h\n", "oci.untagged_manifest_retention", true},
+		{"an untagged retention below a day", "oci:\n  untagged_manifest_retention: 12h\n", "oci.untagged_manifest_retention", true},
+		{"an untagged retention above ten years", "oci:\n  untagged_manifest_retention: 87624h\n", "oci.untagged_manifest_retention", true},
 		{"a session age at the multipart age", "storage:\n  uploads:\n    session_max_age: 24h\n", "storage.uploads.session_max_age", true},
 		{"a writer lease at the session ttl", "storage:\n  uploads:\n    writer_lease: 4h\n", "storage.uploads.writer_lease", true},
 		{"a writer lease of 1s with the default part size is sendable at 22 MiB/s", "storage:\n  uploads:\n    writer_lease: 1s\n", "storage.uploads.writer_lease", false},

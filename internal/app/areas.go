@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/filelinks"
 	"github.com/guided-traffic/quader/internal/files"
+	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
 	"github.com/guided-traffic/quader/internal/formathost"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/jobs"
@@ -114,6 +115,8 @@ type keyRingArea struct{}
 type formatPortsArea struct {
 	bindings *formathost.Bindings
 	views    *formathost.ViewAdapters
+	// oci is the OCI data port, which holds the installation's retention of untagged manifests (GET and PUT /api/v1/settings/oci).
+	oci *ocidata.Store
 }
 
 // exposureArea is the exposure ceiling the decision point applies and the rule

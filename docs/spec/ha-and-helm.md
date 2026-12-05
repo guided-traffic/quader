@@ -4851,6 +4851,8 @@ config:
   metrics:                              # operations-and-observability.md
     enabled: true
     auth: none                          # none | static (needs secrets.metricsToken)
+  oci:                                  # formats/oci.md
+    untagged_manifest_retention: 0s     # default: declares nothing, the administrator's setting applies (90 days until changed); a value here (whole days; example: 2160h) wins and is read-only in Quader (R-OCI-018)
   log:
     level: info                         # operations-and-observability.md
   database:                             # this page

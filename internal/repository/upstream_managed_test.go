@@ -152,35 +152,6 @@ func TestR_REPO_062_ARemoteOfAPresetsURLTakesTheSettingsThePresetCarries(t *test
 	}
 }
 
-// TestR_REPO_070_TheCachePeriodOfScannerTrivyIsTheProducts: the validation refuses remote.cache.unusedRetentionHours until the cleanup
-// is built (R-REPO-046); the product's value on scanner-trivy passes when the product writes it or a write leaves it as stored.
-func TestR_REPO_070_TheCachePeriodOfScannerTrivyIsTheProducts(t *testing.T) {
-	held := func() *validation {
-		v := &validation{}
-		v.add(productHeldPointer, errs.CodeNotApplicable, "not yet")
-		v.add("/remote/url", "invalid_upstream_url", "bad")
-		return v
-	}
-	doc := func(hours string) *Document {
-		return &Document{Key: "scanner-trivy", Class: Remote, Format: "oci", Settings: Settings{Remote: json.RawMessage(`{"url":"https://mirror.example.org/","cache":{"unusedRetentionHours":` + hours + `}}`)}}
-	}
-	v := held()
-	dropProductHeld(v, nil, doc("48"))
-	if len(v.fields) != 1 || v.fields[0].Pointer != "/remote/url" {
-		t.Fatalf("the product's own write: %+v", v.fields)
-	}
-	v = held()
-	dropProductHeld(v, doc("48"), doc("48"))
-	if len(v.fields) != 1 {
-		t.Fatalf("a write that leaves the value: %+v", v.fields)
-	}
-	v = held()
-	dropProductHeld(v, doc("48"), doc("1"))
-	if len(v.fields) != 2 {
-		t.Fatalf("a write that changes the value keeps the refusal: %+v", v.fields)
-	}
-}
-
 // TestR_REPO_073_TheRefusalsOfTheAddressNameTheMembersOfTheBody: a refused write of the address or the account names the members of
 // the operation's body, not those of the repository document.
 func TestR_REPO_073_TheRefusalsOfTheAddressNameTheMembersOfTheBody(t *testing.T) {

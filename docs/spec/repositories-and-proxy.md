@@ -523,7 +523,7 @@ leaves the operator believing it is in effect.
 Warnings do not block a save; they are returned in a `warnings` list, for example
 `dependency_confusion_unprotected` (R-REPO-023), `claim_overlaps` (R-REPO-023),
 `pattern_unscoped_only` (R-REPO-005), `plain_http_upstream` or `source_network_single_address`
-(R-REPO-024), and `member_inactive` for a member of the project `upstream` that is not switched on (R-REPO-071).
+(R-REPO-024), `unused_cache_removed` (R-REPO-046), and `member_inactive` for a member of the project `upstream` that is not switched on (R-REPO-071).
 
 Acceptance criteria:
 
@@ -2163,8 +2163,9 @@ off unless an administrator wants it; there is no second way that falls back to 
   `private`, `vulnerabilities: {"enabled": false}` where the format has the member (the scanning does not scan its own database),
   `remote.cache.unusedRetentionHours: 48`, `disabled: false`. The delivery mode and rule, the levels, the vulnerabilities member and the cache
   period are the product's: the operations of R-REPO-073 and a merge patch answer 409 or 422 `managed_by_product` for them. The cache
-  period is stored before the cleanup of R-REPO-046 that applies it is built
-  ([Q-REPO-392](#q-repo-392--scanner-trivy-stores-its-cache-period-before-the-cleanup-that-applies-it-exists)). The include
+  period was stored before the cleanup of R-REPO-046 that applies it was built
+  ([Q-REPO-392](#q-repo-392--scanner-trivy-stores-its-cache-period-before-the-cleanup-that-applies-it-exists)); the task
+  `remote-cache-cleanup` applies it since 2026-12-05. The include
   pattern is a name pattern ([formats/oci.md](formats/oci.md): OCI matches the image name): it admits that one image, its tags, manifests
   and blobs, and nothing else of the registry; the scanning reads the tag `2` and its layer only.
 - **Only for the scanner** ([Q-REPO-380](#q-repo-380--scanner-trivy-answers-no-client-and-is-in-use-while-the-image-scanning-reads-through-it)):
@@ -2183,8 +2184,9 @@ off unless an administrator wants it; there is no second way that falls back to 
   of the source `trivy` in `vuln_source_state`, R-VULN-044), in this repository and in whichever repository
   `vulnerabilities.images.database.repository` names; the worker's reads of it are no downloads and would not keep it otherwise. The
   48 hours of `scanner-trivy` remove every older layer two days after it was stored, so the repository holds the database in use and the
-  few published since, not one layer per six hours for ever. Until the cleanup is built, the image scanning's task applies the 48 hours itself after each run that
-  succeeded ([vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-194).
+  few published since, not one layer per six hours for ever. The image scanning's task also applies the 48 hours itself after each run
+  that succeeded, keeping the manifest it read ([vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-194); the daily task and the
+  trim remove the same files.
 - **In use exactly while the image scanning reads its database through it.** It has no switch and no state of its own, and Switch
   all on never touches it: it reaches its upstream only when the scanning's job asks, which happens only while the image scanning is
   on and its database setting names `upstream/scanner-trivy` (its default). One switch decides, the image scanning's. The admin page
@@ -2599,9 +2601,9 @@ R-CUR-017). Clients cannot deploy into it. Every setting below is a member of th
   reference (R-REPO-033); `sourceNetwork` reads as the network (`10.99.0.77/24` is stored as
   `10.99.0.0/24`).
 - Until their requirements are built, `clientCertificate` (R-REPO-034), `headers` (R-REPO-036),
-  `outboundProxy.mode: named` (R-REPO-037), `cache.storeArtifacts: false` (R-REPO-044) and a
-  `cache.unusedRetentionHours` above 0 (R-REPO-046) are refused with 422 `not_applicable`: a setting
-  that is accepted and not enforced would leave the operator believing it is in effect.
+  `outboundProxy.mode: named` (R-REPO-037) and `cache.storeArtifacts: false` (R-REPO-044) are refused
+  with 422 `not_applicable`: a setting that is accepted and not enforced would leave the operator believing it is in effect.
+  `cache.unusedRetentionHours` above 0 is built (R-REPO-046) and saved with the warning `unused_cache_removed`.
   `outboundProxy.mode: direct` is built and means no proxy (Q-REPO-91).
 - `sourceNetwork` names a prefix, never a single address: replicas are interchangeable, and every
   pod has its own address ([Kubernetes network model](https://kubernetes.io/docs/concepts/services-networking/):
@@ -4522,7 +4524,12 @@ Priority: **P1** · Covers: RMT-021
 - Use of a cached artifact is its item's last download, or its creation if it was never downloaded
   ([R-STOR-015](storage.md)). Downloads through a virtual repository and through the cache view MUST
   count as downloads of the member's item.
-- The same job MUST remove metadata entries whose `last_used_at` is older than the period. Replicas
+- Built on 2026-12-05 for the cached files (W-82, the owner's O2 (b)): a value above 0 is saved with the warning
+  `unused_cache_removed` (what the upstream no longer has does not come back), and the task removes the files no client used for
+  the period, never the database layer the image scanning uses and never a file an examination row names (R-CUR-016). Without a
+  value a remote keeps everything (D11).
+- The same job MUST remove metadata entries whose `last_used_at` is older than the period (not built: no replica records a
+  document's use yet, [H-2583](storage.md#h-2583--the-cache-cleanup-leaves-a-remotes-metadata-entries)). Replicas
   record metadata use in memory and write `last_used_at` in batches at most once per minute, and only
   when the stored value is more than one hour older, so serving documents causes no per-request
   writes. No request reads that buffer; it is flushed at shutdown, and a crash loses at most one

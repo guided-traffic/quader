@@ -36,10 +36,17 @@ perspective.
 - Every removed manifest writes `oci.manifest.deleted` in the transaction of the removal, with the journal entry
   `{"repository", "name", "digest", "actorId"}`: IDs and a digest, no secret.
 
-## The sweep of unreferenced blobs
+## The sweep of untagged manifests and unreferenced blobs
 
-- The job `oci-sweep` runs hourly on a `worker` replica, exclusive, in the queue `maintenance`. It reads the blob items of local OCI
-  repositories only; a remote's blobs are cache entries and are never candidates.
+- The job `oci-sweep` runs hourly on a `worker` replica, exclusive, in the queue `maintenance`. It reads the manifests and blob items of
+  local OCI repositories only; a remote's manifests and blobs are cache entries and are never candidates (D11).
+- Its first phase removes a manifest no tag reaches once it was unreachable and not pulled by digest for the window (90 days unless the
+  configuration, an administrator or the repository sets another, [R-OCI-018](../spec/formats/oci.md#r-oci-018--deletion)): the reach
+  is read under the name's package lock, the push's first lock, so a tag pushed during the run keeps its manifest; a pull by digest
+  within the window keeps the whole image, children included. The removal is the item store's with the system actor `removal`, so the
+  cascade and the event `oci.manifest.deleted` (journaled, R-OCI-033) are the same as for a person's delete. A run removes at most
+  10,000 manifests; the dry run (`{"dryRun": true}`) counts what it would remove. The window is a safety bound for workloads that pull
+  by digest: too short a value breaks a node that pulls a pinned image again.
 - A candidate is older than `oci.unreferenced_blob_grace` (which must exceed the age after which an upload session expires), is
   referenced by no manifest of its own image name, and is not the digest of a session of that name that is open, completing or
   assembled. The same bytes under another image name do not protect it, and its removal does not touch the other name's item.
@@ -81,7 +88,7 @@ perspective.
 
 ## What this does not cover
 
-- [H-580](../spec/formats/oci.md#h-580--untagged-manifests-accumulate-until-a-retention-policy-removes-them): untagged manifests accumulate until a retention policy removes them.
+- [H-2576](../spec/bastion.md#h-2576--a-bastion-replica-that-ends-without-its-drain-loses-its-count-of-cache-hits-since-its-last-report): a Bastion replica that ends without its drain loses the cache hits since its last report, so a pull through it in that minute does not count as a use of an untagged image; the window's sweep holds back only while a Bastion's reports are overdue.
 - [H-608](../spec/formats/oci.md#h-608--pushes-and-removals-take-their-locks-in-different-orders-and-rely-on-the-retry): pushes and removals take their locks in different orders and rely on the retry.
 - [H-642](../spec/formats/oci.md#h-642--a-pull-by-digest-names-no-version-so-the-exposure-rules-that-narrow-by-tag-would-not-apply-to-it): a pull by digest names no version, so the exposure rules that narrow by tag would not apply to it.
 - [H-645](../spec/formats/oci.md#h-645--a-list-with-more-than-10000-consecutive-tags-or-names-the-caller-may-not-read-is-refused): a list with more than 10,000 consecutive tags or catalog names the caller may not read is refused.

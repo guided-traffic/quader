@@ -67,7 +67,7 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 	if err := requireInputs(AreaFormatPorts, given("database", in.db), given("audit recorder", in.rec)); err != nil {
 		return formatPortsArea{}, err
 	}
-	ports, err := formatPorts(in.db, in.rec, in.blobs, in.queue, in.ring, a.cfg.Deb, a.signaturePorts(), a.log, in.caches, in.changes)
+	ports, err := formatPorts(in.db, in.rec, in.blobs, in.queue, in.ring, a.cfg.Deb, a.cfg.OCI, a.signaturePorts(), a.log, in.caches, in.changes)
 	if err != nil {
 		return formatPortsArea{}, err
 	}
@@ -77,6 +77,9 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 	}
 	if a.sub.JobLoops {
 		if err := a.startFormatMigrations(ctx, in); err != nil {
+			return formatPortsArea{}, err
+		}
+		if err := a.startRemoteCacheCleanup(in); err != nil {
 			return formatPortsArea{}, err
 		}
 		if err := a.startOCISweep(in, ports); err != nil {
@@ -94,7 +97,8 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 		}
 		a.startSignatureFetch(in)
 	}
-	return formatPortsArea{bindings: b, views: formathost.NewViewAdapters(formats.List(), b)}, nil
+	ociStore, _ := ports[ociformat.ID].(*ocidata.Store)
+	return formatPortsArea{bindings: b, views: formathost.NewViewAdapters(formats.List(), b), oci: ociStore}, nil
 }
 
 // startFormatMigrations builds the background data migrations of the format data ports on a
@@ -157,8 +161,12 @@ func (a *App) startOCISweep(in infra, ports map[formats.ID]any) error {
 		return fmt.Errorf("formats: the OCI data port is not the PostgreSQL store")
 	}
 	removed := a.tele.metrics.NewCounterVec("quader_oci_sweep_blobs_removed_total", "Blob items removed by oci-sweep.").WithLabelValues()
+	manifests := a.tele.metrics.NewCounterVec("quader_oci_sweep_manifests_removed_total",
+		"Manifests no tag reached for the untagged-manifest retention, removed by oci-sweep with their cascade.").WithLabelValues()
 	sw, err := ocidata.NewSweeper(ocidata.SweepOptions{
 		Store: st, DB: in.db, Grace: a.cfg.OCI.UnreferencedBlobGrace, Log: a.log.With("component", "oci-sweep"),
+		Retention:        st.UntaggedRetention,
+		ManifestsRemoved: func(n int) { manifests.Add(float64(n)) },
 		Items: func() ocidata.Remover {
 			if s, ok := a.itemStore.get(); ok {
 				return s
@@ -256,7 +264,7 @@ var _ clamavformat.Store = (*clamavdata.Store)(nil)
 
 // caches and changes are the replica's: the OCI port keeps the set of image names with a withheld mark in a registered cache, and its
 // reinstate notifies the change area oci_tombstones (R-OCI-033, Q-OCI-278); a restore passes neither.
-func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nugetdata.Jobs, ring *secrets.KeyRing, debCfg config.Deb, sig signaturePorts, log *slog.Logger, caches *cache.Registry, changes *cluster.Changes) (map[formats.ID]any, error) {
+func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nugetdata.Jobs, ring *secrets.KeyRing, debCfg config.Deb, ociCfg config.OCI, sig signaturePorts, log *slog.Logger, caches *cache.Registry, changes *cluster.Changes) (map[formats.ID]any, error) {
 	// The background fetch of a remote's signatures (signatures.md R-SIG-026), queued by the OCI and the npm data ports.
 	fetches := signatureFetchQueue(db, queue, sig.RefreshAfter)
 	npmOpts := npm.Options{
@@ -287,7 +295,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	ociOpts := ocidata.Options{
 		DB: db, Recorder: rec, Source: httpserver.SourceFrom,
 		Actor:  func(ctx context.Context) audit.Actor { return edge.ActorFrom(httpserver.PrincipalFrom(ctx)) },
-		Caches: caches, Log: log.With("component", "oci-withheld-names"),
+		Caches: caches, Log: log.With("component", "oci-withheld-names"), DeclaredUntaggedRetention: ociCfg.UntaggedManifestRetention,
 	}
 	if changes != nil {
 		ociOpts.Notifier = changes
@@ -633,4 +641,14 @@ func (a *App) reindexers() map[string]v1.Reindexer {
 		}
 	}
 	return out
+}
+
+// ociSettingsAPI is the store of GET and PUT /api/v1/settings/oci: the OCI data port of this replica, nil (503) where the format ports
+// are not wired.
+func (a *App) ociSettingsAPI() v1.OCISettingsStore {
+	st := part[formatPortsArea](a.parts).oci
+	if st == nil {
+		return nil // a nil *Store in the interface would not be nil
+	}
+	return st
 }

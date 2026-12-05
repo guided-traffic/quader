@@ -56,7 +56,7 @@ func TestR_OCI_019_TheSweepRemovesOnlyUnreferencedBlobsAfterTheGrace(t *testing.
 	e.st.Exec(`INSERT INTO upload_sessions (id, repo_id, addressed_repo_id, binding, received, hash_state, part_size, s3_upload_id, digest, state, connection_id)
 		VALUES (gen_random_uuid(), $1, $1, 'app', 0, '\x00', 5242880, 'x', $2, 'completing', 'default')`, e.repoID(repoLocal), heldDigest[:])
 
-	res, err := e.sweeper(24*time.Hour, nil).Sweep(context.Background())
+	res, err := e.sweeper(24*time.Hour, nil).Sweep(context.Background(), ocidata.SweepArgs{})
 	must(t, err)
 	if res.Removed != 3 || res.Scanned != 3 || res.Kept != 0 {
 		t.Fatalf("result %+v, want 3 removed (the loose blob, the same bytes under another name, the loose blob of another repository)", res)
@@ -84,7 +84,7 @@ func TestR_OCI_019_TheSweepRemovesOnlyUnreferencedBlobsAfterTheGrace(t *testing.
 	}
 
 	t.Run("a second run finds nothing", func(t *testing.T) {
-		res, err := e.sweeper(24*time.Hour, nil).Sweep(context.Background())
+		res, err := e.sweeper(24*time.Hour, nil).Sweep(context.Background(), ocidata.SweepArgs{})
 		must(t, err)
 		if res.Removed != 0 || res.Scanned != 0 {
 			t.Fatalf("%+v", res)
@@ -92,7 +92,7 @@ func TestR_OCI_019_TheSweepRemovesOnlyUnreferencedBlobsAfterTheGrace(t *testing.
 	})
 	t.Run("the grace is measured from the item and the clock is the sweeper's", func(t *testing.T) {
 		later := func() time.Time { return time.Now().Add(25 * time.Hour) }
-		res, err := e.sweeper(24*time.Hour, later).Sweep(context.Background())
+		res, err := e.sweeper(24*time.Hour, later).Sweep(context.Background(), ocidata.SweepArgs{})
 		must(t, err)
 		if res.Removed != 1 || e.itemCount(repoLocal, fresh) != 0 {
 			t.Fatalf("%+v: the fresh blob is old enough now", res)
@@ -103,7 +103,7 @@ func TestR_OCI_019_TheSweepRemovesOnlyUnreferencedBlobsAfterTheGrace(t *testing.
 	})
 	t.Run("a session that ended no longer protects its blob", func(t *testing.T) {
 		e.st.Exec(`UPDATE upload_sessions SET state = 'done' WHERE repo_id = $1`, e.repoID(repoLocal))
-		res, err := e.sweeper(24*time.Hour, nil).Sweep(context.Background())
+		res, err := e.sweeper(24*time.Hour, nil).Sweep(context.Background(), ocidata.SweepArgs{})
 		must(t, err)
 		if res.Removed != 1 || e.itemCount(repoLocal, held) != 0 {
 			t.Fatalf("%+v", res)
@@ -113,7 +113,7 @@ func TestR_OCI_019_TheSweepRemovesOnlyUnreferencedBlobsAfterTheGrace(t *testing.
 		kept := put(repoLocal, "app", "layer a later manifest names")
 		e.age(repoLocal, old, kept)
 		e.manifestOf(repoLocal, "app", `{"image":2}`, manifest, nil, "", ref{sha256Of("layer a later manifest names"), "blob"})
-		res, err := e.sweeper(24*time.Hour, nil).Sweep(context.Background())
+		res, err := e.sweeper(24*time.Hour, nil).Sweep(context.Background(), ocidata.SweepArgs{})
 		must(t, err)
 		if res.Removed != 0 || e.itemCount(repoLocal, kept) != 1 {
 			t.Fatalf("%+v", res)
@@ -170,7 +170,7 @@ func TestAPushThatCommitsBetweenTheScanAndTheRemovalKeepsItsBlob(t *testing.T) {
 	var sweepErr error
 	go func() {
 		defer wg.Done()
-		res, sweepErr = e.sweeper(24*time.Hour, nil).Sweep(context.Background())
+		res, sweepErr = e.sweeper(24*time.Hour, nil).Sweep(context.Background(), ocidata.SweepArgs{})
 	}()
 	// Wait until the sweep stands at the lock, then let the push commit.
 	deadline := time.Now().Add(30 * time.Second)

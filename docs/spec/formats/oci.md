@@ -801,8 +801,32 @@ The content-management category of the distribution specification is supported (
   refused with 409 `DENIED` unless the same removal takes the referencing manifest as well; a referrer that an index lists stays when
   its subject goes; each removed manifest writes `oci.manifest.deleted` (R-OCI-033). Deleting a tag removes its version; deleting a
   blob changes no row of the format and raises no revision.
-- Untagged manifests are kept: a tag moved away leaves its old manifest pullable by digest until it is deleted or a retention
-  policy removes it.
+- **Untagged manifests are kept for a window, then removed** (W-82, the owner's O1 of 2026-12-05: "Das muss konfigurierbar sein, ne?
+  Mach den Default gerne auf 90Tage"; [Q-OCI-281](#q-oci-281--an-untagged-manifest-goes-when-its-mark-and-its-last-pull-are-older-than-the-window)).
+  A tag moved away leaves its old manifest pullable by digest. In a local repository the task `oci-sweep` (R-OCI-019) removes a manifest
+  once it has been reachable from no tag for at least the window **and** was last pulled by digest (or, never pulled, created) at least
+  the window ago, counted from the later of the two: an image still pulled by digest is in use. Reachable is what a tag item other than
+  an attachment tag names, what an index reachable from it lists, a referrer whose subject is reachable, and what the attachment tags
+  (`sha256-<hex>` and cosign's `.sig`, `.att`, `.sbom`, R-SIG-024) of a reachable digest name, each to any depth.
+  - The window is the repository's `oci.untaggedManifestRetentionDays` (1 to 3650; empty: the installation's), else
+    `oci.untagged_manifest_retention` of the configuration (a whole number of days; `0s`, the default, declares nothing), else the
+    administrator's setting (`GET` and `PUT /api/v1/settings/oci`, `90` days until changed). A value the configuration declares is
+    read-only in the UI and the API (`409 managed_by_config`, Q-AUTHZ-235).
+  - The sweep marks a manifest (`oci_manifests.unreachable_since`, migration 00206) the first time it finds it unreachable and clears
+    the mark when a tag reaches it again; nothing is written on the push path, so the mark is at most one sweep interval late.
+  - It removes the roots of the unreachable set (no manifest of the name lists them, they follow no subject the name holds) whose every
+    unreachable manifest below them is due, each through the item store with the system actor `removal` under the name's package lock,
+    so the hook's cascade applies (the children nothing else names, the referrers, the attachment tags) and every manifest writes
+    `oci.manifest.deleted` with its journal entry; the layers go in the sweep's blob phase. A child pulled by digest within the window
+    keeps its whole image.
+  - A run removes at most 10,000 manifests (a constant): the first run after the window of many marks ran out leaves the rest to the
+    next hourly run. **An operator runs the task with `{"dryRun": true}` first** (`POST /api/v1/system/tasks/oci-sweep/run`): its
+    result counts what no tag reaches, what it would mark and what it would remove. On an installation that holds untagged manifests
+    when this is first deployed, the first run only marks them, so they go a window later, all on the same day.
+  - A pull by digest through a Bastion's cache reaches the main installation as no download, so an image pulled only there goes once
+    its window ran out ([H-2576](../bastion.md#h-2576--a-download-a-bastion-serves-from-its-cache-moves-no-last-download-at-the-main-installation)); a repository's own longer window is the workaround.
+  - A remote repository's manifests are cache entries and are never removed by the window (D11); its cache cleanup is R-STOR-045
+    and the cleanup rules (W-82). H-580 closed on 2026-12-05.
 
 Acceptance criteria:
 
@@ -825,11 +849,19 @@ Priority: **P1** · Covers: PKG-DOCKER-019, PKG-DOCKER-031
   (R-OCI-034).
 - The blob object itself is collected by the garbage collection of R-STOR-024 once no item references it.
 - A remote's cached blobs are not swept: they are cache entries, evicted by R-STOR-045.
+- The same task's first phase is the retention of untagged manifests (R-OCI-018): the manifests it removes free their layers for the
+  blob phase of the same run. Its result holds `scanned`, `removed` and `kept` of the blobs and `manifestsUnreachable`,
+  `manifestsMarked`, `manifestsRemoved`, `manifestsKept` and `bounded`; `{"dryRun": true}` (`dryRun` in the result) counts and changes
+  nothing. `quader_oci_sweep_manifests_removed_total` counts the manifests it removed.
 
 Acceptance criteria:
 
 - A blob uploaded and never referenced is gone from `<name>/_blobs/` after the grace and a sweep (fake clock), and the object
   after the next collection; a blob referenced by a manifest stays.
+- An untagged manifest marked and created longer than the window ago is removed with its layer in one run; one pulled by digest within
+  the window stays and counts as kept; a tag pushed again clears the mark; a dry run changes nothing; a repository's own value wins
+  (`TestR_OCI_018_AnUntaggedImageGoesAfterTheWindowUnlessPulledByDigest`, `test/integration/ocilocal`, about 4 s, bytes; the decision
+  over the graph `TestR_OCI_018_*` in [untagged_test.go](../../../internal/formatdata/oci/untagged_test.go), milliseconds).
 
 ### R-OCI-020 · Limits for untrusted content
 Priority: **P1** · Covers: PKG-OCI-007
@@ -4749,6 +4781,28 @@ by `fetcher.run` in [fetch.go](../../../internal/proxy/fetch.go), `adapter.Share
 `TestR_REPO_025_AnArtifactWhoseContentTheRepositoryHoldsUnderAnotherPathIsLinkedNotFetched`, and through the stack
 `TestR_OCI_023_TwoImageNamesSharingALayerFetchItOnce` (`test/integration/ociremote`).
 
+### Q-OCI-281 · An untagged manifest goes when its mark and its last pull are older than the window
+
+Status: **Decided by the owner** (O1 of W-82, 2026-12-05) for the window and its default, **by the development agent** for the mechanism,
+from the plan of W-82 and the owner's rules: values file rules them all (Q-AUTHZ-235), reliability first, no invented options.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A mark the sweep writes, removal when the mark and the last pull by digest are both older than the window; the roots of the unreachable set go with the hook's cascade, only when everything below them is due (chosen) | No write on the push path; a child pulled by digest keeps its index; one way of removal for persons, rules and the sweep | The push path stays as it is; a node that re-pulls by digest is never cut off while it pulls; the cascade's refusals and events apply | The mark is up to one sweep interval late |
+| (b) A trigger on the tag items that writes the time a manifest lost its last tag | Exact times | — | A write in every push and delete, and it misses what an index or a referrer makes reachable |
+| (c) Removal by the age of the manifest alone | Simplest | — | Removes an image a workload still pulls by digest |
+
+**Choice:** (a). The window is a value per repository (`oci.untaggedManifestRetentionDays`, empty for the installation's), the
+configuration's `oci.untagged_manifest_retention` when it declares one, else the administrator's setting kept in `system_state`
+(`oci_untagged_manifest_retention`), 90 days until changed; the two values are the owner's ("konfigurierbar", a default of 90 days), no
+other knob was added. A run removes at most 10,000 manifests, a constant: it bounds a run and the burst of audit events of the first day
+on which many marks are due, and the rest is the next hourly run's. A name without a package row is marked and nothing of it is removed:
+the removal needs the lock a push takes first, and every push of a manifest makes the row.
+
+**Applied in the spec:** R-OCI-018, R-OCI-019; [storage.md](../storage.md) (the sweep below the cleanup rules). Code:
+[untagged.go](../../../internal/formatdata/oci/untagged.go), [sweep_untagged.go](../../../internal/formatdata/oci/sweep_untagged.go),
+[store_settings.go](../../../internal/formatdata/oci/store_settings.go), [oci_untagged.sql](../../../internal/meta/postgres/queries/oci_untagged.sql).
+
 ## What this does not cover
 
 ### H-579 · A holder of the stored-secret key ring can mint registry tokens
@@ -4768,12 +4822,6 @@ A scan token of an image and a blob token of the malware scan name no Quader tok
 blob a named repository holds, whatever the repository's level and gates, for at most `vulnerabilities.images.pull_timeout` or
 `malware.read_timeout`. What bounds it is the scan listener, which the chart's network policy (on by default) opens to the scanner pods
 only, and for a blob token on a listener with TLS the malware scanner's client certificate.
-
-### H-580 · Untagged manifests accumulate until a retention policy removes them
-
-A tag moved by a push leaves the earlier manifest stored (R-OCI-018), which keeps digest pulls of running workloads working; nothing
-removes such manifests until the retention policies of R-STOR-037 to R-STOR-039 exist for the format. Live once the format is built;
-real for repositories that CI pushes the same tag to many times a day, whose storage grows by every build.
 
 ### H-600 · A foreign layer's size is the pusher's claim
 

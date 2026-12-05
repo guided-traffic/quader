@@ -180,6 +180,27 @@ func TestMirrorSettingsSchema(t *testing.T) {
 	})
 }
 
+// R-OCI-018: a local repository's own retention of untagged images is a whole number of days from 1 to 3650, and no other class has it.
+func TestR_OCI_018_TheRepositorysUntaggedRetentionIsLocalAndBounded(t *testing.T) {
+	e := entry(t)
+	for _, doc := range []string{`{"untaggedManifestRetentionDays":1}`, `{"untaggedManifestRetentionDays":3650}`, `{}`} {
+		if v := e.ValidateSettings(formats.Local, []byte(doc)); len(v) != 0 {
+			t.Errorf("%s: %+v", doc, v)
+		}
+	}
+	for _, doc := range []string{`{"untaggedManifestRetentionDays":0}`, `{"untaggedManifestRetentionDays":3651}`, `{"untaggedManifestRetentionDays":1.5}`, `{"untaggedManifestRetentionDays":"90"}`} {
+		if v := e.ValidateSettings(formats.Local, []byte(doc)); len(v) != 1 || v[0].Pointer != "/untaggedManifestRetentionDays" {
+			t.Errorf("%s: %+v", doc, v)
+		}
+	}
+	for _, class := range []formats.Class{formats.Remote, formats.Virtual} {
+		v := e.ValidateSettings(class, []byte(`{"untaggedManifestRetentionDays":14}`))
+		if len(v) != 1 || v[0].Code != catalog.SettingNotApplicable {
+			t.Errorf("%s: %+v", class, v)
+		}
+	}
+}
+
 func TestMirrorSettingsDefaults(t *testing.T) {
 	// Q-OCI-223: a repository without oci.platforms downloads linux/amd64 and linux/arm64 ahead (the owner, 2026-11-19, W-25).
 	want := MirrorSettings{Tags: []string{"latest"}, ExcludeTags: []string{}, Platforms: []string{"linux/amd64", "linux/arm64"}}

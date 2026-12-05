@@ -79,3 +79,19 @@ only after five failures in a row opened its circuit.
 The last section switches the delivery by signed links of the object store ([Download links](../administer/download-links.md)). Every
 figure of the page is in the management API: `/api/v1/storage/…`, `/api/v1/system/storage-connections` and `/api/v1/system/encryption`
 ([Management API](../reference/api.md)).
+
+## Unused content
+
+Two tasks give space back without a person's act:
+
+| Task | What it removes | When |
+|---|---|---|
+| `oci-sweep` | In a local OCI repository, an image no tag reaches any more, once it lost its tag **and** was last pulled by digest 90 days ago (the later counts), then the layers nothing references | hourly, at most 10,000 images a run |
+| `remote-cache-cleanup` | In a remote repository whose `remote.cache.unusedRetentionHours` is above 0, the cached files no client used for that period; a file the upstream no longer has does not come back | daily, 03:00 UTC |
+
+The 90 days are `PUT /api/v1/settings/oci` (`untaggedManifestRetentionDays`), or `oci.untagged_manifest_retention` in the values, which
+then wins and cannot be changed in Quader; a repository can keep its own number of days in its settings. **Before the first runs on an
+installation that already holds untagged images, run the task as a dry run** and read its result:
+`POST /api/v1/system/tasks/oci-sweep/run` with `{"dryRun": true}`; `manifestsUnreachable`, `manifestsMarked` and `manifestsRemoved`
+say what it would do. The first run only marks what no tag reaches, so all of it is due on the same day 90 days later. A remote without a
+period keeps everything.

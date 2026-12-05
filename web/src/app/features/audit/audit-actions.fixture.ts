@@ -150,6 +150,7 @@ export const REGISTERED_AUDIT_ACTIONS: readonly string[] = [
   'npm.unpublish',
   'oci.manifest.deleted',
   'oci.reinstate',
+  'oci.settings.changed',
   'package.deleted',
   'package.metadata_changed',
   'package.published',

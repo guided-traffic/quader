@@ -295,6 +295,9 @@ type Options struct {
 	DownloadLinks DownloadLinksServices
 	// <<< download-links
 
+	// OCISettings is the installation's retention of untagged images (oci_settings_api.go); without it the operations answer 503.
+	OCISettings OCISettingsStore
+
 	// >>> signatures
 	// Signatures holds the services of the operations of signatures on artifacts and of the member signatures of a stored file and
 	// of a version (signatures_api.go, signatures_views.go, signatures_findings.go); without a store the operations answer 503 and no

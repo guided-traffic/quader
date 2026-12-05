@@ -194,31 +194,6 @@ func sameJSON(a, b json.RawMessage) bool {
 	return bytes.Equal(ca, cb)
 }
 
-// productHeldPointer is the member the product fixes on scanner-trivy that the validation refuses on every other repository until
-// the cleanup that applies it is built (R-REPO-046, R-REPO-070).
-const productHeldPointer = "/remote/cache/unusedRetentionHours"
-
-// dropProductHeld takes the not_applicable of remote.cache.unusedRetentionHours out of a validation when the value is the product's:
-// a write of the product (cur nil: a create of the reconcile), or a write that leaves the stored value as it is. The value is stored
-// and has no effect until the cleanup of R-REPO-046 exists.
-func dropProductHeld(v *validation, cur, nd *Document) {
-	if cur != nil {
-		b, errB := parseStoredRemote(cur.Remote)
-		a, errA := parseStoredRemote(nd.Remote)
-		if errB != nil || errA != nil || b.Cache.UnusedRetentionHours != a.Cache.UnusedRetentionHours {
-			return
-		}
-	}
-	kept := v.fields[:0]
-	for _, f := range v.fields {
-		if f.Pointer == productHeldPointer && f.Code == errs.CodeNotApplicable {
-			continue
-		}
-		kept = append(kept, f)
-	}
-	v.fields = kept
-}
-
 // applyPresetSettings gives a remote whose url is a preset's the members of the format's settings member the preset carries and the
 // document omits, as the preset's hosts are given (R-REPO-062, Q-REPO-379): a Debian remote of https://deb.debian.org/debian/ takes
 // the archive keys of Debian.

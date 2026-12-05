@@ -2093,7 +2093,7 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
 - **W82-D built (OCI and remotes; the owner's O1 and O2 (b) of 2026-12-05), in a builder's worktree, landing pending.** The untagged-
   manifest retention of R-OCI-018 in `oci-sweep`: a manifest of a local repository goes when it has been reachable from no tag (index
   children, referrers and attachment tags followed) **and** not pulled by digest for the window, the later of the two counting; marked by
-  the sweep in `oci_manifests.unreachable_since` (migration 00205), removed under the name's
+  the sweep in `oci_manifests.unreachable_since` (migration 00206), removed under the name's
   package lock through the item store with the cascade and `oci.manifest.deleted`, the layers in the same run's blob phase, at most 10,000
   manifests a run (a constant), `{"dryRun": true}` counts (Q-OCI-281). The window: the repository's `oci.untaggedManifestRetentionDays`,
   else `oci.untagged_manifest_retention` of the values (`0s` declares nothing; a declared value is read-only, `409 managed_by_config`),
@@ -2102,7 +2102,7 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   UTC): `remote.cache.unusedRetentionHours` above 0 is accepted with the warning `unused_cache_removed`; the database layer in use, files
   an examination row names and files of a repository whose newest allow is younger than the period stay. The Bastion caveat is W82-A's H-2576
   (a pull through a Bastion's cache moves no `last_download_at`, so the window can run out under a Bastion-only workload); new gap
-  H-2582 (the task leaves metadata entries: no replica records a document's use). Left for W82-C: the field of the administrator's value on the Storage settings
+  H-2583 (the task leaves metadata entries: no replica records a document's use). Left for W82-C: the field of the administrator's value on the Storage settings
   page (the API is built); the repository's field appears by itself in the format's settings of a local OCI repository (creation form under
   Advanced settings, settings page), rendered. Tests: 6 unit tests of the graph decision (ms), 2 of the settings and the schema (ms);
   integration `test/integration/ocilocal` 3 tests, about 11 s together, bytes; CI leg shard a gains about 11 s.

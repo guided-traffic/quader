@@ -197,7 +197,7 @@ type Warning struct {
 func WarningCodes() []string {
 	return []string{
 		WarningMemberInactive, warningNoMembers, warningUnprotected, warningUnscopedOnly, codeClaimOverlaps,
-		warningDebUpstreamUnverified, WarnPlainHTTPUpstream, WarnSourceNetworkSingle, WarnMirrorUnbounded,
+		warningDebUpstreamUnverified, WarnPlainHTTPUpstream, WarnSourceNetworkSingle, WarnUnusedRetention, WarnMirrorUnbounded,
 		WarningPublicPopulatesRemote, WarningPublicNotAllowedLowered,
 	}
 }

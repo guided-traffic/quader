@@ -7,13 +7,15 @@
 //
 // What is removed of a version is format-independent (Q-CUR-140): the files the queue's runs recorded in its examination row and the
 // items the generic package rows link to the version, each kept only when the format classifies its path as a file of that package and
-// version. A file the version shares with others by its digest (an image's manifest and layers) classifies to no version and stays.
+// version. A file the version shares with others by its digest (an image's manifest and layers) classifies to no version; the format
+// names those of them only the examination fetched (Options.Leftovers, H-1842), and they go with it.
 package retention
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sort"
 	"strconv"
 	"time"
 
@@ -49,6 +51,12 @@ type Classifier func(repo repository.Repository, path string) (pkg, version stri
 // version without its epoch, which a pool file's name does not carry (R-DEB-036).
 type NameSpeller func(repo repository.Repository, path, version string) string
 
+// LeftoverFiles names, of the files the removed versions' examinations recorded that belong to the package but to no version (an
+// image's manifests and layers, named by digest), those only the examination fetched and no client used, which go with the removal
+// (H-1842). It runs in the removal's transaction, before the removal; versions are the versions removed. A format without such files
+// answers nil.
+type LeftoverFiles func(ctx context.Context, tx meta.Tx, repo repository.Repository, name string, versions, paths []string) ([]string, error)
+
 // Repositories reads a repository from the replica's snapshot by its ID.
 type Repositories interface {
 	ByID(ctx context.Context, id int64) (repository.Repository, error)
@@ -62,7 +70,9 @@ type Options struct {
 	Classify Classifier
 	// NameVersion spells a version as a file's name does; nil spells it as it is.
 	NameVersion NameSpeller
-	Repos       Repositories
+	// Leftovers names the files of no version an examination alone fetched (H-1842); nil removes none of them.
+	Leftovers LeftoverFiles
+	Repos     Repositories
 	// Now replaces the clock, for tests.
 	Now func() time.Time
 }
@@ -135,11 +145,11 @@ func (s *Service) DiscardTx(ctx context.Context, tx meta.Tx, repo repository.Rep
 		return Discarded{}, errs.E(errs.Conflict, errs.CodeDelivered,
 			name+" "+version+" is delivered by "+repo.Name.String()+"; only what its rules do not deliver is discarded.")
 	}
-	plan, err := s.plan(ctx, qs, repo, name, version, sub.RequestID)
+	plan, loose, err := s.plan(ctx, qs, repo, name, version, sub.RequestID)
 	if err != nil {
 		return Discarded{}, err
 	}
-	out, err := s.remove(ctx, tx, qs, repo, c, name, plan)
+	out, err := s.remove(ctx, tx, qs, repo, c, name, plan, loose)
 	if err != nil {
 		return Discarded{}, err
 	}
@@ -171,11 +181,14 @@ func (s *Service) fileOf(repo repository.Repository, set *rules.Set, path, name,
 type versionFiles map[string][]string
 
 // plan finds the versions of the subject that the rules do not deliver and their files: the examination rows' recorded files and the
-// items the package rows link to each version, each kept when the format classifies it as a file of that package and version.
-func (s *Service) plan(ctx context.Context, qs *q.Queries, repo repository.Repository, name, version, requestID string) (versionFiles, error) {
+// items the package rows link to each version, each kept when the format classifies it as a file of that package and version. loose are
+// the files the examination rows recorded that the format classifies as files of the package and of no version (H-1842).
+func (s *Service) plan(ctx context.Context, qs *q.Queries, repo repository.Repository, name, version, requestID string) (versionFiles, []string, error) {
 	set := repo.Delivery()
 	plan := versionFiles{}
 	seen := map[string]map[string]bool{}
+	var loose []string
+	looseSeen := map[string]bool{}
 	add := func(v, path string) {
 		_, fv := set.Fold(name, v)
 		if fv == "" || set.Decide(name, fv).Delivered || (version != "" && fv != version) {
@@ -188,6 +201,10 @@ func (s *Service) plan(ctx context.Context, qs *q.Queries, repo repository.Repos
 			return
 		}
 		if !s.fileOf(repo, set, path, name, fv) {
+			if s.versionless(repo, set, path, name) && !looseSeen[path] {
+				looseSeen[path] = true
+				loose = append(loose, path)
+			}
 			return
 		}
 		seen[fv][path] = true
@@ -195,7 +212,7 @@ func (s *Service) plan(ctx context.Context, qs *q.Queries, repo repository.Repos
 	}
 	exams, err := qs.RemoteExaminationsOf(ctx, q.RemoteExaminationsOfParams{RepoID: repo.NumericID(), Name: name, Version: version})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for _, x := range exams {
 		if requestID != "" && x.RequestID != requestID {
@@ -206,9 +223,10 @@ func (s *Service) plan(ctx context.Context, qs *q.Queries, repo repository.Repos
 			add(x.Version, f)
 		}
 	}
+	examined := loose
 	stored, err := qs.RemoteStoredVersionFiles(ctx, q.RemoteStoredVersionFilesParams{RepoID: repo.NumericID(), Name: name})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for _, row := range stored {
 		_, fv := set.Fold(name, row.Version)
@@ -219,11 +237,23 @@ func (s *Service) plan(ctx context.Context, qs *q.Queries, repo repository.Repos
 		}
 		add(row.Version, row.Path)
 	}
-	return plan, nil
+	// Only what an examination recorded is a leftover of it: a file of no version that the package rows link is no examination's.
+	return plan, examined, nil
+}
+
+// versionless reports whether the format classifies the path as a file of the package name and of no version: an image's manifest or
+// layer, named by its digest (H-1842).
+func (s *Service) versionless(repo repository.Repository, set *rules.Set, path, name string) bool {
+	pkg, pv := s.o.Classify(repo, path)
+	if pkg == "" || pv != "" {
+		return false
+	}
+	cn, _ := set.Fold(pkg, "")
+	return cn == name
 }
 
 // remove evicts the files of the plan and removes the versions' examination rows.
-func (s *Service) remove(ctx context.Context, tx meta.Tx, qs *q.Queries, repo repository.Repository, c Caller, name string, plan versionFiles) (Discarded, error) {
+func (s *Service) remove(ctx context.Context, tx meta.Tx, qs *q.Queries, repo repository.Repository, c Caller, name string, plan versionFiles, loose []string) (Discarded, error) {
 	var out Discarded
 	var paths []string
 	for v, files := range plan {
@@ -232,6 +262,14 @@ func (s *Service) remove(ctx context.Context, tx meta.Tx, qs *q.Queries, repo re
 	}
 	if len(out.Versions) == 0 {
 		return out, nil
+	}
+	if len(loose) > 0 && s.o.Leftovers != nil {
+		sort.Strings(out.Versions)
+		extra, err := s.o.Leftovers(ctx, tx, repo, name, out.Versions, loose)
+		if err != nil {
+			return Discarded{}, err
+		}
+		paths = append(paths, extra...)
 	}
 	if len(paths) > 0 {
 		if err := s.o.Remover.RemoveIn(ctx, tx, items.RemoveSpec{Repo: items.RepoOf(repo), Paths: paths, Actor: c.Actor, Source: c.Source}); err != nil {

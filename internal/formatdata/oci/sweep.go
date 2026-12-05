@@ -2,6 +2,7 @@ package oci
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -17,9 +18,10 @@ import (
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
-// SweepJobKind is the periodic job that removes the blob items no manifest of their image name references (R-OCI-019, Q-OCI-71):
-// queue maintenance, exclusive, every hour. The blob object itself is collected by the garbage collection (R-STOR-024) once no
-// item references it.
+// SweepJobKind is the periodic job of the local OCI repositories' unused content (R-OCI-018, R-OCI-019, Q-OCI-71): queue maintenance,
+// exclusive, every hour. Its first phase removes the manifests no tag reached for the untagged-manifest retention (sweep_untagged.go),
+// its second the blob items no manifest of their image name references. The blob object itself is collected by the garbage
+// collection (R-STOR-024) once no item references it.
 const SweepJobKind = "oci-sweep"
 
 // SweepSchedule is the cron expression of the task, every hour at minute 0; maintenance.tasks.oci-sweep overrides it (R-STOR-025).
@@ -53,6 +55,9 @@ type SweepOptions struct {
 	Items func() Remover
 	// Grace is oci.unreferenced_blob_grace: the age a blob item needs before it is swept.
 	Grace time.Duration
+	// Retention gives the installation's retention of untagged manifests at the start of a run (Store.UntaggedRetention); a
+	// repository's own value wins over it. Nil leaves the manifest phase out.
+	Retention func(ctx context.Context) (UntaggedRetention, error)
 	// Now is the clock; nil is time.Now. A test sets it to age a blob without waiting.
 	Now func() time.Time
 	// Batch is the number of candidates read per statement; 0 is 200.
@@ -60,7 +65,10 @@ type SweepOptions struct {
 	// Removed is told how many blob items a run removed in one repository, for the counter
 	// quader_oci_sweep_blobs_removed_total (R-OCI-034); nil is ignored.
 	Removed func(n int)
-	Log     *slog.Logger
+	// ManifestsRemoved is told how many manifests a transaction of the manifest phase removed, for the counter
+	// quader_oci_sweep_manifests_removed_total; nil is ignored.
+	ManifestsRemoved func(n int)
+	Log              *slog.Logger
 }
 
 // Sweeper is the job oci-sweep.
@@ -86,19 +94,53 @@ func NewSweeper(o SweepOptions) (*Sweeper, error) {
 	return &Sweeper{o: o}, nil
 }
 
-// SweepResult is what a run records for the job API.
+// SweepArgs are the arguments of a run, the body of POST /api/v1/system/tasks/oci-sweep/run; every member is optional.
+type SweepArgs struct {
+	// DryRun counts what the run would mark and remove and changes nothing: the operator's look before the first runs on an
+	// installation that holds untagged manifests for long (W-82, R3).
+	DryRun bool `json:"dryRun"`
+}
+
+// SweepResult is what a run records for the job API. In a dry run every count is what the run would have done.
 type SweepResult struct {
-	// Scanned is the number of candidates the run read, Removed the number of blob items it removed.
+	DryRun bool `json:"dryRun"`
+	// Scanned is the number of blob candidates the run read, Removed the number of blob items it removed.
 	Scanned int `json:"scanned"`
 	Removed int `json:"removed"`
-	// Kept is the number of candidates a manifest, an upload session or a concurrent change took out of the sweep between the scan
+	// Kept is the number of blob candidates a manifest, an upload session or a concurrent change took out of the sweep between the scan
 	// and the removal.
 	Kept int `json:"kept"`
+	// ManifestsUnreachable is the number of manifests no tag reaches, marked or not; ManifestsMarked those the run marked for the
+	// first time; ManifestsRemoved those it removed, cascade included; ManifestsKept the unreachable roots marked for longer than the
+	// window that stay because they were pulled by digest, or created, within it (R-OCI-018).
+	ManifestsUnreachable int `json:"manifestsUnreachable"`
+	ManifestsMarked      int `json:"manifestsMarked"`
+	ManifestsRemoved     int `json:"manifestsRemoved"`
+	ManifestsKept        int `json:"manifestsKept"`
+	// Bounded is set when the run stopped removing at MaxManifestsPerRun; the next run continues.
+	Bounded bool `json:"bounded"`
+}
+
+func (r *SweepResult) add(o SweepResult) {
+	r.Scanned += o.Scanned
+	r.Removed += o.Removed
+	r.Kept += o.Kept
+	r.ManifestsUnreachable += o.ManifestsUnreachable
+	r.ManifestsMarked += o.ManifestsMarked
+	r.ManifestsRemoved += o.ManifestsRemoved
+	r.ManifestsKept += o.ManifestsKept
+	r.Bounded = r.Bounded || o.Bounded
 }
 
 // Run is the handler of the kind. It is idempotent, as every handler is: a run that stops halfway leaves the rest to the next one.
 func (s *Sweeper) Run(ctx context.Context, run *jobs.Run) error {
-	res, err := s.Sweep(ctx)
+	var args SweepArgs
+	if len(run.Args) > 0 {
+		if err := json.Unmarshal(run.Args, &args); err != nil {
+			return errs.E(errs.Invalid, errs.CodeValidation, "oci-sweep: the arguments are no {\"dryRun\": bool}")
+		}
+	}
+	res, err := s.Sweep(ctx, args)
 	if err != nil {
 		_ = run.SetResult(res) // what a run that failed did remove is still recorded
 		return err
@@ -106,34 +148,54 @@ func (s *Sweeper) Run(ctx context.Context, run *jobs.Run) error {
 	return run.SetResult(res)
 }
 
-// Sweep removes, in every local OCI repository, the blob items older than the grace that no manifest of their name references
-// (R-OCI-019). Each blob item is removed in a transaction of its own that first locks the package row of the image name, as a
-// manifest push does, and reads again whether a manifest references the blob and an upload session holds it: a push that
-// committed a manifest between the scan and the removal keeps its blob. The first error ends the run; what it removed stays removed.
-func (s *Sweeper) Sweep(ctx context.Context) (SweepResult, error) {
+// Sweep runs both phases in every local OCI repository: first the manifests no tag reached for the repository's retention
+// (sweep_untagged.go, R-OCI-018), then the blob items older than the grace that no manifest of their name references (R-OCI-019). Each
+// blob item is removed in a transaction of its own that first locks the package row of the image name, as a manifest push does, and
+// reads again whether a manifest references the blob and an upload session holds it: a push that committed a manifest between the scan
+// and the removal keeps its blob. A repository that fails does not keep the others from being swept; the run fails at its end.
+func (s *Sweeper) Sweep(ctx context.Context, args SweepArgs) (SweepResult, error) {
 	rm := s.o.Items()
 	if rm == nil {
-		return SweepResult{}, errs.E(errs.Internal, errs.CodeInternal, "oci-sweep: this replica has not wired the item store")
+		return SweepResult{DryRun: args.DryRun}, errs.E(errs.Internal, errs.CodeInternal, "oci-sweep: this replica has not wired the item store")
 	}
 	before := s.o.Now().Add(-s.o.Grace)
-	var repos []q.OCISweepRepositoriesRow
+	var instance UntaggedRetention
+	if s.o.Retention != nil {
+		var err error
+		if instance, err = s.o.Retention(ctx); err != nil {
+			return SweepResult{DryRun: args.DryRun}, err
+		}
+	}
+	var repos []q.OCIUntaggedRepositoriesRow
 	if err := s.o.Store.read(ctx, nil, func(qs *q.Queries) error {
 		var err error
-		repos, err = qs.OCISweepRepositories(ctx)
+		repos, err = qs.OCIUntaggedRepositories(ctx)
 		return err
 	}); err != nil {
-		return SweepResult{}, err
+		return SweepResult{DryRun: args.DryRun}, err
 	}
-	var total SweepResult
+	total := SweepResult{DryRun: args.DryRun}
+	budget := &untaggedBudget{left: MaxManifestsPerRun}
 	var failed []error
 	for _, r := range repos {
 		ref := items.RepoRef{ID: r.ID, Name: qname.Repo{Project: r.ProjectKey, Key: r.RepoKey}, Class: "local", Format: "oci"}
-		got, err := s.sweepRepo(ctx, rm, ref, before)
-		total.Scanned += got.Scanned
-		total.Removed += got.Removed
-		total.Kept += got.Kept
-		if got.Removed > 0 && s.o.Removed != nil {
-			s.o.Removed(got.Removed)
+		var err error
+		if s.o.Retention != nil {
+			window := instance.Window()
+			if r.RetentionDays >= 1 && r.RetentionDays <= MaxUntaggedRetentionDays {
+				window = time.Duration(r.RetentionDays) * 24 * time.Hour
+			}
+			var got SweepResult
+			got, err = s.sweepUntagged(ctx, rm, ref, window, args.DryRun, budget)
+			total.add(got)
+		}
+		if err == nil {
+			var got SweepResult
+			got, err = s.sweepRepo(ctx, rm, ref, before, args.DryRun)
+			total.add(got)
+			if got.Removed > 0 && s.o.Removed != nil && !args.DryRun {
+				s.o.Removed(got.Removed)
+			}
 		}
 		if err != nil {
 			if ctx.Err() != nil {
@@ -144,13 +206,15 @@ func (s *Sweeper) Sweep(ctx context.Context) (SweepResult, error) {
 			failed = append(failed, fmt.Errorf("repository %s: %w", ref.Name, err))
 		}
 	}
-	if total.Removed > 0 {
-		s.o.Log.Info("oci-sweep removed unreferenced blobs", "removed", total.Removed, "scanned", total.Scanned, "kept", total.Kept)
+	if total.Removed > 0 || total.ManifestsRemoved > 0 || total.ManifestsMarked > 0 {
+		s.o.Log.Info("oci-sweep", "dryRun", args.DryRun, "blobsRemoved", total.Removed, "blobsScanned", total.Scanned, "blobsKept", total.Kept,
+			"manifestsUnreachable", total.ManifestsUnreachable, "manifestsMarked", total.ManifestsMarked,
+			"manifestsRemoved", total.ManifestsRemoved, "manifestsKept", total.ManifestsKept, "bounded", total.Bounded)
 	}
 	return total, errors.Join(failed...)
 }
 
-func (s *Sweeper) sweepRepo(ctx context.Context, rm Remover, ref items.RepoRef, before time.Time) (SweepResult, error) {
+func (s *Sweeper) sweepRepo(ctx context.Context, rm Remover, ref items.RepoRef, before time.Time, dry bool) (SweepResult, error) {
 	var res SweepResult
 	after := ""
 	for {
@@ -163,6 +227,11 @@ func (s *Sweeper) sweepRepo(ctx context.Context, rm Remover, ref items.RepoRef, 
 		}
 		for _, b := range batch {
 			res.Scanned++
+			if dry {
+				res.Removed++ // what the run would remove, without the re-check under the lock
+				after = b.Path
+				continue
+			}
 			removed, err := s.removeOne(ctx, rm, ref, b, before)
 			if err != nil {
 				return res, err

@@ -32645,9 +32645,17 @@
         <source>The source network holds a single address, which fits one replica at most. Enter the network the replicas&apos; addresses come from.</source>
       </segment>
     </unit>
-    <unit id="repo.warning.mirror-unbounded">
+    <unit id="repo.warning.unused-cache-removed">
       <notes>
         <note category="location">src/app/features/repositories/repository-warnings.ts:29</note>
+      </notes>
+      <segment>
+        <source>Cached files no client used for this period are removed. One the upstream no longer has cannot be fetched again.</source>
+      </segment>
+    </unit>
+    <unit id="repo.warning.mirror-unbounded">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-warnings.ts:31</note>
       </notes>
       <segment>
         <source>The mirror has neither a scope with a fixed prefix nor a storage limit: it stores everything the upstream offers and the rules deliver.</source>
@@ -32655,7 +32663,7 @@
     </unit>
     <unit id="repo.warning.public-fills">
       <notes>
-        <note category="location">src/app/features/repositories/repository-warnings.ts:31</note>
+        <note category="location">src/app/features/repositories/repository-warnings.ts:33</note>
       </notes>
       <segment>
         <source>A request without a credential at this installation fills the cache of this repository, because filling it needs only the right to read; one through a Bastion never does. To let only a caller who may deploy fill it, set its cache fill action to deploy through the API.</source>
@@ -33267,6 +33275,22 @@
       </notes>
       <segment>
         <source>The platforms of a multi-platform image this repository downloads ahead, such as linux/amd64 or linux/arm64/v8: when a client asks for a tag without pulling it, and in a mirror&apos;s passes. Leave it empty for every platform.</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.oci.untaggedManifestRetentionDays.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:170</note>
+      </notes>
+      <segment>
+        <source>Keep untagged images (days)</source>
+      </segment>
+    </unit>
+    <unit id="format-setting.oci.untaggedManifestRetentionDays.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:171</note>
+      </notes>
+      <segment>
+        <source>Days an image that lost its last tag is kept for pulls by its digest, counted from the later of losing the tag and its last pull by digest; then it is removed. Leave it empty for the installation&apos;s value, 90 days unless an administrator changed it.</source>
       </segment>
     </unit>
     <unit id="shadowing.title">

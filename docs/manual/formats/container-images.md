@@ -80,7 +80,7 @@ The Docker CLI cannot delete; `skopeo delete`, `crane delete` or `curl -X DELETE
 | `DELETE …/manifests/sha256:<hex>` | the manifest, its tags, referrers and signature tags, and an index's platform manifests nothing else names |
 | `DELETE …/blobs/sha256:<hex>` | a layer no manifest references |
 
-A manifest an index lists, or a layer still referenced, answers `409 DENIED`. A layer nothing references is swept after [`oci.unreferenced_blob_grace`](../reference/configuration.md#oci); an untagged manifest stays until deleted.
+A manifest an index lists, or a layer still referenced, answers `409 DENIED`. A layer nothing references is swept after [`oci.unreferenced_blob_grace`](../reference/configuration.md#oci). An image that lost its last tag stays pullable by digest for 90 days after it lost the tag or after its last pull by digest, whichever is later, and is then removed with what only it uses. The 90 days are an administrator's setting (or [`oci.untagged_manifest_retention`](../reference/configuration.md#oci) in the values), and a repository can set its own in its settings, **Keep untagged images (days)**. Before the first sweep on an installation with many old untagged images, run the task `oci-sweep` with `{"dryRun": true}` and read its result.
 
 ## Settings
 

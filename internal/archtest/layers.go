@@ -257,6 +257,9 @@ func layerTable() []layerRule {
 		// The cleanup rules (storage.md R-STOR-037 to R-STOR-042): the rules, their runs, marks and exceptions, the selection over the
 		// stored versions and the removal through the item store. A domain package beside the item store it removes through.
 		{"internal/cleanup", layerDomain},
+		// The task remote-cache-cleanup (storage.md R-STOR-045): removes a remote's cached files no client used for its period, through the
+		// item store.
+		{"internal/remotecache", layerDomain},
 		// The import tooling (R-IMP-001 to R-IMP-010): a client of a source registry and of a quader repository's publish protocol.
 		{"internal/importer", layerDomain},
 		{"internal/auth", layerDomain},

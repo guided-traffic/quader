@@ -338,7 +338,6 @@ func TestRemoteNotApplicable(t *testing.T) {
 		{"/remote/clientCertificate", `{"clientCertificate":"partner-mtls"}`},
 		{"/remote/outboundProxy", `{"outboundProxy":{"mode":"named","name":"corp"}}`},
 		{"/remote/cache/storeArtifacts", `{"cache":{"storeArtifacts":false}}`},
-		{"/remote/cache/unusedRetentionHours", `{"cache":{"unusedRetentionHours":24}}`},
 	} {
 		t.Run("R-REPO-008 "+c.pointer+" is refused until it is built", func(t *testing.T) {
 			_, v := validateRemoteDoc(t, c.remote)
@@ -347,6 +346,21 @@ func TestRemoteNotApplicable(t *testing.T) {
 			}
 		})
 	}
+	t.Run("R-REPO-046 an unused period is saved with the warning that what the upstream removed does not come back", func(t *testing.T) {
+		d, v := validateRemoteDoc(t, `{"cache":{"unusedRetentionHours":24}}`)
+		if err := v.err(); err != nil {
+			t.Fatal(err)
+		}
+		if got := settingsOf(t, d).Cache.UnusedRetentionHours; got != 24 {
+			t.Fatalf("unusedRetentionHours = %d", got)
+		}
+		if len(v.warnings) != 1 || v.warnings[0].Code != WarnUnusedRetention || v.warnings[0].Pointer != "/remote/cache/unusedRetentionHours" {
+			t.Fatalf("warnings %+v", v.warnings)
+		}
+		if _, v := validateRemoteDoc(t, `{"cache":{"unusedRetentionHours":0}}`); len(v.warnings) != 0 {
+			t.Fatalf("a remote that keeps everything warns: %+v", v.warnings)
+		}
+	})
 	t.Run("R-REPO-037 the direct proxy mode is built", func(t *testing.T) {
 		d, v := validateRemoteDoc(t, `{"outboundProxy":{"mode":"direct"}}`)
 		if err := v.err(); err != nil {

@@ -5639,6 +5639,7 @@ const (
 	PublicNotAllowedLowered        RepositoryWarningCode = "public_not_allowed_lowered"
 	PublicPopulatesRemote          RepositoryWarningCode = "public_populates_remote"
 	SourceNetworkSingleAddress     RepositoryWarningCode = "source_network_single_address"
+	UnusedCacheRemoved             RepositoryWarningCode = "unused_cache_removed"
 )
 
 // Valid indicates whether the value is a known member of the RepositoryWarningCode enum.
@@ -5665,6 +5666,8 @@ func (e RepositoryWarningCode) Valid() bool {
 	case PublicPopulatesRemote:
 		return true
 	case SourceNetworkSingleAddress:
+		return true
+	case UnusedCacheRemoved:
 		return true
 	default:
 		return false
@@ -17620,10 +17623,21 @@ type ObjectStoreFacts struct {
 	Connections []ObjectStoreConnectionFacts `json:"connections"`
 }
 
+// OciInstanceSettings The installation's retention of untagged images (formats/oci.md R-OCI-018).
+type OciInstanceSettings struct {
+	// Declared Set while the configuration declares `oci.untagged_manifest_retention`; the value is then read-only.
+	Declared *bool `json:"declared,omitempty"`
+
+	// UntaggedManifestRetentionDays Days a manifest of a local repository stays after no tag reaches it and after its last pull by digest, whichever is
+	// later. 90 until an administrator changes it.
+	UntaggedManifestRetentionDays int `json:"untaggedManifestRetentionDays"`
+}
+
 // OciSettings The settings of the OCI format, the `oci` member of a repository document (R-REPO-004, R-OCI-026). The document of the
 // format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_OciSettingsSchemaEqualsTheOpenAPIMember`
-// fails on any difference between the two. Local and virtual repositories have no settings of the format: a setting that
-// does not apply to the class of the repository answers 422 `not_applicable`. An omitted setting takes its default.
+// fails on any difference between the two. A local repository has `untaggedManifestRetentionDays` alone, a virtual one no
+// setting of the format: a setting that does not apply to the class of the repository answers 422 `not_applicable`. An omitted
+// setting takes its default.
 type OciSettings struct {
 	// Mirror Remote repositories (R-OCI-026, Q-OCI-16). Which tags a mirror of a registry keeps; present in both modes and effective in mode
 	// `mirror`. A caller without `repositories:write-config` on the project cannot change it on a mirror (R-REPO-050, Q-OCI-22).
@@ -17639,6 +17653,12 @@ type OciSettings struct {
 	// downloads ahead: the background download a probe of a tag starts (R-REPO-065) and a mirror's passes (R-OCI-026). Empty is
 	// every platform; left out, `linux/amd64` and `linux/arm64` (the owner, 2026-11-19).
 	Platforms *[]string `json:"platforms,omitempty"`
+
+	// UntaggedManifestRetentionDays Local repositories (R-OCI-018). Days an image that lost its last tag stays pullable by digest, counted from the later of
+	// the sweep finding it untagged and its last pull by digest; then `oci-sweep` removes it. Left out, the installation's value
+	// (`GET /api/v1/settings/oci`, 90 days until an administrator changes it). A CI repository can keep 14 days, a release
+	// repository 180.
+	UntaggedManifestRetentionDays *int `json:"untaggedManifestRetentionDays,omitempty"`
 }
 
 // OwnedPackage One name an identity owns.
@@ -19528,7 +19548,10 @@ type RemoteSettings struct {
 		// StoreArtifacts `false` is pass-through (R-REPO-044, P1) and is refused with `not_applicable` until it is built.
 		StoreArtifacts *bool `json:"storeArtifacts,omitempty"`
 
-		// UnusedRetentionHours A value above 0 is refused with `not_applicable` until the cleanup is built (R-REPO-046, P1).
+		// UnusedRetentionHours Hours after which the task `remote-cache-cleanup` removes a cached file no client downloaded (the later of its fetch
+		// and its last download, R-REPO-046, storage.md R-STOR-045); 0, the default, keeps every cached file. The next request
+		// fetches a removed file again, but one the upstream no longer has is gone for good: a value above 0 is saved with the
+		// warning `unused_cache_removed`. The layer the image scanning reads as its database is never removed.
 		UnusedRetentionHours *int `json:"unusedRetentionHours,omitempty"`
 	} `json:"cache,omitempty"`
 	CacheFillAction *RemoteSettingsCacheFillAction `json:"cacheFillAction,omitempty"`
@@ -19821,8 +19844,9 @@ type Repository struct {
 
 	// Oci The settings of the OCI format, the `oci` member of a repository document (R-REPO-004, R-OCI-026). The document of the
 	// format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_OciSettingsSchemaEqualsTheOpenAPIMember`
-	// fails on any difference between the two. Local and virtual repositories have no settings of the format: a setting that
-	// does not apply to the class of the repository answers 422 `not_applicable`. An omitted setting takes its default.
+	// fails on any difference between the two. A local repository has `untaggedManifestRetentionDays` alone, a virtual one no
+	// setting of the format: a setting that does not apply to the class of the repository answers 422 `not_applicable`. An omitted
+	// setting takes its default.
 	Oci            *OciSettings `json:"oci,omitempty"`
 	PriorityMember *bool        `json:"priorityMember,omitempty"`
 
@@ -22599,7 +22623,7 @@ type TaskList struct {
 // TaskName defines model for TaskName.
 type TaskName = string
 
-// TaskRunRequest The parameters of the task; each task defines its own (garbage collection takes `dryRun`, the OSV sync tasks `vuln-sync-osv` and `vuln-sync-osv-full` take `acceptShrink`, the scrub takes `connection`, the orphan sweep `orphan-sweep` takes `dryRun`, `resume`, `minAge` and `connection`).
+// TaskRunRequest The parameters of the task; each task defines its own (garbage collection takes `dryRun`, the OSV sync tasks `vuln-sync-osv` and `vuln-sync-osv-full` take `acceptShrink`, the scrub takes `connection`, the orphan sweep `orphan-sweep` takes `dryRun`, `resume`, `minAge` and `connection`, `oci-sweep` takes `dryRun`).
 type TaskRunRequest map[string]interface{}
 
 // TechnicalToken A technical token (R-AUTH-045): a named line of `qdr_sat_` secrets of a service account with a stable ID, the subject of its
@@ -28728,6 +28752,9 @@ type CreateServiceAccountTechnicalTokenSecretJSONRequestBody = NewTechnicalToken
 // UpdateAuthSettingsApplicationMergePatchPlusJSONRequestBody defines body for UpdateAuthSettings for application/merge-patch+json ContentType.
 type UpdateAuthSettingsApplicationMergePatchPlusJSONRequestBody = AuthSettingsPatch
 
+// PutOciSettingsJSONRequestBody defines body for PutOciSettings for application/json ContentType.
+type PutOciSettingsJSONRequestBody = OciInstanceSettings
+
 // SetRegistryPresetsJSONRequestBody defines body for SetRegistryPresets for application/json ContentType.
 type SetRegistryPresetsJSONRequestBody = RegistryPresets
 
@@ -30762,6 +30789,12 @@ type ServerInterface interface {
 	// UpdateAuthSettings Change the runtime authentication settings
 	// (PATCH /api/v1/settings/auth)
 	UpdateAuthSettings(w http.ResponseWriter, r *http.Request, params UpdateAuthSettingsParams)
+	// GetOciSettings Read the installation's retention of untagged images
+	// (GET /api/v1/settings/oci)
+	GetOciSettings(w http.ResponseWriter, r *http.Request)
+	// PutOciSettings Set the installation's retention of untagged images
+	// (PUT /api/v1/settings/oci)
+	PutOciSettings(w http.ResponseWriter, r *http.Request)
 	// GetRegistryPresets Read the installation's registry presets
 	// (GET /api/v1/settings/registry-presets)
 	GetRegistryPresets(w http.ResponseWriter, r *http.Request, params GetRegistryPresetsParams)
@@ -50299,6 +50332,34 @@ func (siw *ServerInterfaceWrapper) UpdateAuthSettings(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// GetOciSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetOciSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOciSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutOciSettings operation middleware
+func (siw *ServerInterfaceWrapper) PutOciSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutOciSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetRegistryPresets operation middleware
 func (siw *ServerInterfaceWrapper) GetRegistryPresets(w http.ResponseWriter, r *http.Request) {
 
@@ -55883,6 +55944,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/cache/entries", wrapper.ListCacheEntries)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/upstream-test", wrapper.TestRepositoryUpstream)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/upstream-tests", wrapper.TestUpstream)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/settings/oci", wrapper.GetOciSettings)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/settings/oci", wrapper.PutOciSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/settings/registry-presets", wrapper.GetRegistryPresets)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/settings/registry-presets", wrapper.SetRegistryPresets)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/upstream-repositories", wrapper.ListUpstreamRepositories)

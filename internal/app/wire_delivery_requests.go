@@ -6,7 +6,9 @@ import (
 	"sync"
 
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
+	ociformat "github.com/guided-traffic/quader/internal/formats/oci"
 	"github.com/guided-traffic/quader/internal/jobs"
+	"github.com/guided-traffic/quader/internal/meta"
 	rc "github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/remotecuration/requests"
 	"github.com/guided-traffic/quader/internal/remotecuration/retention"
@@ -56,6 +58,15 @@ func (a *App) buildRequests() (*requests.Service, *retention.Service, error) {
 		},
 		NameVersion: func(repo repository.Repository, path, version string) string {
 			return seam.ServeFactsKey(repo, path).Kind.NameVersion(version)
+		},
+		// The manifests and layers of an image only its examination fetched (H-1842): the one format whose files of a version are
+		// shared by digest answers through its data port; every other format has none.
+		Leftovers: func(ctx context.Context, tx meta.Tx, repo repository.Repository, name string, versions, paths []string) ([]string, error) {
+			oci := part[formatPortsArea](a.parts).oci
+			if oci == nil || repo.Format != string(ociformat.ID) {
+				return nil, nil
+			}
+			return oci.ExaminationLeftovers(ctx, tx, repo.NumericID(), name, versions, paths)
 		},
 	})
 	if err != nil {

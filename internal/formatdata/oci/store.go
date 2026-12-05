@@ -50,6 +50,9 @@ type Options struct {
 	Notifier Notifier
 	// Log receives what the read of the set in the background logs; nil discards it.
 	Log *slog.Logger
+	// DeclaredUntaggedRetention is oci.untagged_manifest_retention: a positive value is declared by the configuration and wins over the
+	// administrator's setting, which is then read-only (store_settings.go); 0 declares nothing.
+	DeclaredUntaggedRetention time.Duration
 }
 
 // BlobOpener opens a stored blob by its SHA-256 and size.

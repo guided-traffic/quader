@@ -385,7 +385,8 @@ export interface DocPages {
     | 'encryption'
     | 'integrity'
     | 'problems'
-    | 'the-summary';
+    | 'the-summary'
+    | 'unused-content';
   'operate/upgrades':
     | 'after-the-upgrade'
     | 'bastions'

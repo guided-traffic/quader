@@ -1225,8 +1225,8 @@ Acceptance criteria:
 ### R-CUR-016 · What was fetched for examination is not kept for ever
 Priority: **P1** · Covers: quader-only
 
-Nothing removes an unused cached item today (R-STOR-045 is specified and not built; `remote.cache.unusedRetentionHours` above 0 is
-refused, `internal/repository/validate_remote.go`), so content fetched for examination would stay for ever. Content that was delivered
+A remote keeps an unused cached item unless its `remote.cache.unusedRetentionHours` is above 0 (R-STOR-045, 0 by default, D11), so
+content fetched for examination would stay for ever. Content that was delivered
 when it was stored and that a rule refuses later is not examination: it stays stored and is not served, as a cached item a rule refuses
 always did (R-CUR-003); a discard or R-STOR-045 removes it.
 
@@ -1254,8 +1254,11 @@ CREATE INDEX remote_examinations_age ON remote_examinations (fetched_at);
   `remote.examination.discarded`, flagged `journal: revocation`, so a restore removes them again (replay: evict what is stored of the
   subject and still not delivered; nothing else; the replay makes the subject's rows due and queues a run of the task below, Q-CUR-144).
   A delivered version is never discarded (`409 delivered`). The files of a version are those its examination row names and the items
-  the package rows link to it, each kept when the format classifies it as a file of that package and version; a file the version shares
-  by its digest (an image's manifest and layers) stays (Q-CUR-140). The answer is `{"versions", "files"}`.
+  the package rows link to it, each kept when the format classifies it as a file of that package and version. A file its examination
+  recorded that belongs to the package and to no version (an image's manifest and layers, named by digest) goes with it when the format
+  says only the examination fetched it: for OCI, a manifest no remaining tag entry of the name reaches and no manifest that stays lists,
+  a layer only such manifests reference, neither downloaded by a client (H-1842 closed on 2026-12-05, the data port's
+  `ExaminationLeftovers`). The answer is `{"versions", "files"}`.
 - **Removal after a time without a decision:** the task `remote-examination-cleanup` (daily, `0 4 * * *`, R-OPS-019) removes the stored
   files of every version whose examination row is older than the repository's `remote.delivery.examinedRetentionDays` (30 by default, 1
   to 365) and that the rules still do not deliver. It writes the same event with the actor `system:examination-cleanup`, in batches of
@@ -1263,9 +1266,10 @@ CREATE INDEX remote_examinations_age ON remote_examinations (fetched_at);
   deliver now without removing anything (Q-CUR-142), and removes the request entries without an asker after
   `proxy.delivery.request_retention` (R-CUR-015). It removes content, so it is mutating: it does not run in read-only maintenance mode
   (R-OPS-024).
-- **With R-STOR-045, once it is built:** its task leaves a file of a version with an examination row to this rule, and counts the last
-  use of a file the rules deliver from the later of its last download, its storing and the creation of the rule that delivers it, so an
-  allow is a use and an examined file that waited for its decision is not removed just after it.
+- **With R-STOR-045 (built on 2026-12-05):** its task leaves a file an examination row names to this rule, and counts the last use of a
+  file from the latest of its last download, its storing and the creation of the repository's newest allowing rule, so an allow is a use
+  and an examined file that waited for its decision is not removed just after it. The newest allow of the repository stands for the rule
+  that delivers the file: coarser, it removes less.
 - What removal does to the scans' state follows their own rules: findings resolve `version_removed`, the malware row goes with the next
   orphan sweep (R-VULN-011, R-MAL-004).
 
@@ -4038,7 +4042,7 @@ Context: a tag's row revalidates the tag with a `HEAD` and compares its digest (
 the cache does not hold.
 
 **Choice:** the row's run fetches the new image and its layers, and the tag's entry names it; the earlier manifest and its layers stay,
-since a sync removes nothing. The space they take is the retention's (R-STOR-045, not built: H-2031). **Applied in the spec:** R-CUR-027.
+since a sync removes nothing. The space they take is the retention's (R-STOR-045, H-2031). **Applied in the spec:** R-CUR-027.
 Test: `TestR_CUR_027_ASyncFetchesATagThatMovedAgain`.
 
 ### Q-CUR-246 · A repository's syncs stop at a byte bound of their own
@@ -4670,12 +4674,20 @@ a cached document), and its manifests and layers are named by digest and shared 
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The examination row records the paths a run stored or found (`files`, at most 2,000); a removal takes those and the items the package rows link to the version, each kept when the format's `Classify` names that package and version (chosen) | A column, no new method of the format contract | Constant cost per format: nothing per format; no upstream call at a discard; a file shared by digest (an image's manifest, its layers) classifies to no version and is never taken from a sibling | An image's manifests and layers fetched for examination stay after the discard, until R-STOR-045 ([H-1842](../security/remote-curation.md#h-1842--a-discard-leaves-what-a-version-shares-by-its-digest)) |
+| (a) The examination row records the paths a run stored or found (`files`, at most 2,000); a removal takes those and the items the package rows link to the version, each kept when the format's `Classify` names that package and version (chosen) | A column, no new method of the format contract | Constant cost per format: nothing per format; no upstream call at a discard; a file shared by digest (an image's manifest, its layers) classifies to no version and is never taken from a sibling | An image's manifests and layers fetched for examination stay after the discard (H-1842, closed by the revision below) |
 | (b) A method of the format contract that names a stored version's files | Each format answers | Exact per format | Five implementations, a contract version, the kit's check; OCI cannot tell a layer of one tag from a shared one without reading every manifest |
 | (c) Plan the version again at the discard (`VersionProbe`, `ProbeContent`) | The run's own plan | No column | An upstream call at every discard and every retention run; a discard fails while the upstream is down |
 
 **Choice:** (a). **Rationale:** the development agent would revisit it when R-STOR-045 removes unused files, which takes the shared layers
 no tag needs any more.
+
+**Revisited on 2026-12-05 (W-82, H-1842):** what was fetched for an examination and never delivered was never cache a process consumed, so
+D11 does not keep it, and R-STOR-045 leaves a remote without a period alone. (a) stays for the files of a version; beside it the retention
+collects the recorded files that belong to the package and to no version and asks the format which of them only the examination fetched,
+through an optional method of the data port (`ExaminationLeftovers` of the OCI port, wired in `internal/app/wire_delivery_requests.go`;
+only OCI has such files, so the cost per format stays a constant of zero). OCI answers from the tag entries of the name other than the
+discarded tags, the manifest graph and the download statistics; the files go in the discard's transaction through the item store.
+Test: `TestH_1842_ADiscardTakesWhatOnlyTheExaminationFetched` (`test/integration/ocilocal`, about 4 s, bytes).
 
 **Applied in the spec:** R-CUR-016 (the table, "What is examination", "Discard"); the migration
 [00115_remote_examination_files.sql](../../internal/meta/postgres/migrations/00115_remote_examination_files.sql).
@@ -4960,8 +4972,7 @@ more expensively than its plan.
 
 - [H-1720](../security/remote-curation.md#h-1720--a-search-tells-the-upstreams-operator-what-people-look-for) to
   [H-1730](../security/remote-curation.md#h-1730--a-catalogue-call-holds-a-whole-document-in-memory),
-  [H-1841](../security/remote-curation.md#h-1841--the-usage-overview-does-not-name-who-started-a-bulk) and
-  [H-1842](../security/remote-curation.md#h-1842--a-discard-leaves-what-a-version-shares-by-its-digest),
+  [H-1841](../security/remote-curation.md#h-1841--the-usage-overview-does-not-name-who-started-a-bulk),
   [H-1881](../security/remote-curation.md#h-1881--a-limit-without-a-time-is-probed-about-twelve-times-in-six-hours) to
   [H-1883](../security/remote-curation.md#h-1883--a-reader-of-the-queue-sees-that-the-upstreams-quota-is-used-up-and-when-it-returns),
   [H-2020](../security/remote-curation.md#h-2020--a-restore-to-a-point-before-allow-stored-refuses-the-packages-it-allowed) and
@@ -5022,9 +5033,11 @@ minutes plus what a section's levels page. What makes it real: an upstream whose
 ### H-2031 · A moved tag's earlier images stay
 
 Component: a sync of an OCI image (Q-CUR-245). Subject: the storage of a repository that keeps a moving tag in sync. Live. A run that
-finds a tag moved stores the new image beside the old one; a sync removes nothing, and the retention of what no tag names (R-STOR-045) is
-not built. A tag that moves every interval adds an image every interval. What makes it real: a sync of `latest`-like version tags that a
-publisher rebuilds, for weeks.
+finds a tag moved stores the new image beside the old one; a sync removes nothing. Narrowed on 2026-12-05: a remote whose
+`remote.cache.unusedRetentionHours` is above 0 loses the earlier images once no client used them for that period (R-STOR-045), and the
+untagged-manifest retention of local repositories ([formats/oci.md](formats/oci.md) R-OCI-018) does the same for a pushed tag; a remote
+without a period keeps every image (D11), as the owner's rule for remotes wants. A tag that moves every interval adds an image every
+interval. What makes it real: a sync of `latest`-like version tags that a publisher rebuilds, for weeks, on a remote without a period.
 
 ### H-2033 · The byte bound of the syncs is read at a look
 

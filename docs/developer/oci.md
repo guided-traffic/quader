@@ -66,7 +66,7 @@ names what is missing.
 | [handlers_delete.go](../../internal/formats/oci/handlers_delete.go), [hooks_remove.go](../../internal/formats/oci/hooks_remove.go) | `DELETE` of a tag, a manifest and a blob (authorization, existence, ownership, then the item store), and `OnItemsRemoved`: the refusals, the cascade and the deletion event of every road of removal |
 | [servecheck.go](../../internal/formats/oci/servecheck.go) | The serve-facts kinds `oci_local` (the manifest row and the withheld mark) and `oci_local_blob` (whether a blob is served, named only for an image name with a mark), read by the item lookup in one statement; `ServeCheck` refuses a withheld manifest and the blobs only withheld manifests name |
 | [setup.go](../../internal/formats/oci/setup.go), [guide.go](../../internal/formats/oci/guide.go), [guide/](../../internal/formats/oci/guide) | The clients `docker` and `podman`, their setup snippets (login, the Kubernetes image pull secret, pull, push, Buildx) and the guide (R-OCI-030) |
-| [../formatdata/oci](../../internal/formatdata/oci/store.go), further files | `store_lists.go`: tags, referrers, holds, catalog names, the reads of the removal hook and the deletion event; `store_removal.go`: `RemoveManifest` (with the manifest's row of `signature_fetches`, Q-SIG-106), `ReferencedBy` and `SharedBlob`; `store_signatures.go`: `TagTargets` and `EnqueueSignatureFetch`; `store_sweep.go`: the sweep's statements; `withheld.go`: the replica's set of image names with a mark (`NameWithheld`, `BlobServed`); `sweep.go`: the job `oci-sweep`; `journal_replay.go`: the replay handler; `reinstate.go`: the administrator's command |
+| [../formatdata/oci](../../internal/formatdata/oci/store.go), further files | `store_lists.go`: tags, referrers, holds, catalog names, the reads of the removal hook and the deletion event; `store_removal.go`: `RemoveManifest` (with the manifest's row of `signature_fetches`, Q-SIG-106), `ReferencedBy` and `SharedBlob`; `store_signatures.go`: `TagTargets` and `EnqueueSignatureFetch`; `store_sweep.go`: the sweep's statements; `withheld.go`: the replica's set of image names with a mark (`NameWithheld`, `BlobServed`); `sweep.go`: the job `oci-sweep`; `untagged.go`, `sweep_untagged.go`: its manifest phase; `store_settings.go`: the installation's retention of untagged manifests; `store_leftovers.go`: what an examination alone fetched; `journal_replay.go`: the replay handler; `reinstate.go`: the administrator's command |
 | [oci_lists.sql](../../internal/meta/postgres/queries/oci_lists.sql) | The statements of the lists, the cascade, the sweep and the replay (sqlc) |
 | [admin_oci.go](../../cmd/quader/admin_oci.go) | `quader admin oci reinstate <projectKey>/<repoKey> <name>@<digest>` |
 
@@ -381,6 +381,24 @@ and asks `OCIBlobStillUnreferenced` again (references and unfinished upload sess
 system actor `removal`; a blob the hook refuses because a push committed a reference meanwhile (`oci_referenced`) is counted as kept. The scan (`OCIUnreferencedBlobs`) walks the blob items of a repository in path order and has no index of its
 own (Q-OCI-71).
 
+Before the blob phase the same run removes untagged manifests (R-OCI-018,
+[Q-OCI-281](../spec/formats/oci.md#q-oci-281--an-untagged-manifest-goes-when-its-mark-and-its-last-pull-are-older-than-the-window)):
+[sweep_untagged.go](../../internal/formatdata/oci/sweep_untagged.go) walks the names `OCIUntaggedNames` lists (a mark, or a manifest no
+non-attachment tag item names directly), and per name, in transactions of at most 100 removals under `LockPackage`, reads the graph
+(`OCIUntaggedManifests`, `OCIUntaggedEdges`, `OCIUntaggedTags` in [oci_untagged.sql](../../internal/meta/postgres/queries/oci_untagged.sql)),
+asks `planUntagged` in [untagged.go](../../internal/formatdata/oci/untagged.go) (no database: reachability, the marks to set and clear,
+the roots whose whole unreachable closure is due) and writes the marks (`oci_manifests.unreachable_since`) and the removals through
+`RemoveIn`. The window is the repository's `oci.untaggedManifestRetentionDays` (`OCIUntaggedRepositories`), else `Store.UntaggedRetention`
+([store_settings.go](../../internal/formatdata/oci/store_settings.go)): the declared `oci.untagged_manifest_retention`, else the
+`system_state` key `oci_untagged_manifest_retention`, else 90 days. `MaxManifestsPerRun` (10,000) bounds a run; `{"dryRun": true}`
+(`SweepArgs`, decoded by `TaskArgs` in [wire_api.go](../../internal/app/wire_api.go)) counts and writes nothing. A name without a package
+row is marked and nothing of it is removed.
+
+`ExaminationLeftovers` ([store_leftovers.go](../../internal/formatdata/oci/store_leftovers.go)) answers the examination retention which
+of an examined tag's manifests and layers only the examination fetched (H-1842, closed): it reuses `readGraph` and `reachable` with the
+remote's tag entries (`OCIRemoteTagEntries`) other than the discarded tags as the roots, keeps what a staying manifest lists or
+references and what a client downloaded (`OCIItemsDownloaded`).
+
 The replay ([journal_replay.go](../../internal/formatdata/oci/journal_replay.go)) is registered with `journal.Register` in `init`; `cmd/quader`
 links the package, and `TestR_HA_054_EveryJournaledEventHasAReplayHandler` fails when it is not there. It withholds (writes the mark and
 raises the revision) and deletes nothing. `Reinstate` ([reinstate.go](../../internal/formatdata/oci/reinstate.go)) is the command's transaction.
@@ -630,6 +648,7 @@ the test asks (`autoClaim`). The security view is [oci-virtual.md](../security/o
 |---|---|---|
 | `oci.token_lifetime` | `300s` | 60 s to 3600 s (R-OCI-005); the token service never issues a token beyond the expiry of the Quader token that requested it |
 | `oci.unreferenced_blob_grace` | `24h` | at least 1 m and above `storage.uploads.session_max_age` (R-OCI-019); `validateOCICoupling` in [oci.go](../../internal/config/oci.go) |
+| `oci.untagged_manifest_retention` | `0s` | `0s` declares nothing and the administrator's setting applies (`PUT /api/v1/settings/oci`, 90 days until changed, kept in `system_state`); else a whole number of days, 24h to 87600h, read-only in the UI and the API (R-OCI-018); the repository's `oci.untaggedManifestRetentionDays` wins over both |
 | `storage.uploads.part_size`, `writer_lease`, `session_ttl`, `session_max_age`, `max_open_sessions` | `16MiB` (5MiB to 5GiB), `60s`, `4h`, `20h`, `100` | `max_open_sessions` is the cap per principal and repository (429 at `Start`, Q-STOR-176); `writer_lease` stays below `session_ttl` and above the time a part takes (a part must be sendable at 32 MiB/s within three quarters of it); the others exist since the storage section; `session_max_age` must stay below `storage.orphans.multipart_max_age`, and `storage.upload.max_size` must not exceed 10,000 parts of `part_size` (R-STOR-011) |
 
 ## Tests
@@ -653,7 +672,7 @@ the test asks (`autoClaim`). The security view is [oci-virtual.md](../security/o
 | [test/integration/files/oci_fixture_test.go](../../test/integration/files/oci_fixture_test.go) | The seams for the OCI tests of the area `files` that stage what a replica cannot (a removal holding the package lock, the delete job's guard, a standing session): the real dispatcher, item store, hooks and S3 with the format mounted at `/api/oci/` through a wrapper. The protocol criteria that used to run here run over `/v2/` in `test/integration/oci` ([Q-OCI-214](../spec/formats/oci.md#q-oci-214--the-protocol-criteria-run-in-testintegrationoci-against-replicas-of-the-whole-application)) |
 | [test/integration/oci](../../test/integration/oci) | The protocol criteria and the conformance suite: see [The protocol tests and the conformance suite](#the-protocol-tests-and-the-conformance-suite) |
 | `TestR_OCI_015_…`, `TestR_OCI_016_…`, `TestR_OCI_018_…` and the setup tests ([handlers_lists_test.go](../../internal/formats/oci/handlers_lists_test.go), [handlers_delete_test.go](../../internal/formats/oci/handlers_delete_test.go), [hooks_remove_test.go](../../internal/formats/oci/hooks_remove_test.go), [setup_test.go](../../internal/formats/oci/setup_test.go)) | The lists, the deletion routes, the cascade and the refusals of the hook against an in-memory twin of the data port ([store_twin_test.go](../../internal/formats/oci/store_twin_test.go)), and the setup snippets |
-| [test/integration/ocilocal](../../test/integration/ocilocal) | Against the stack: 2,500 tags in pages, the referrers, a raw delete of an index through a running replica (cascade, events, journal entries), the sweep (grace, sessions, the lock against a push, the job on a worker), the replay and the reinstate. The state is what a push leaves (items committed through the item store, the rows by SQL), so the sweep, the replay and a raw delete can be staged exactly |
+| [test/integration/ocilocal](../../test/integration/ocilocal) | Against the stack: 2,500 tags in pages, the referrers, a raw delete of an index through a running replica (cascade, events, journal entries), the sweep (grace, sessions, the lock against a push, the job on a worker), the untagged-manifest retention and `GET`/`PUT /api/v1/settings/oci` ([untagged_test.go](../../test/integration/ocilocal/untagged_test.go)), the examination's leftovers at a discard (H-1842), the task `remote-cache-cleanup` (R-STOR-045), the replay and the reinstate. The state is what a push leaves (items committed through the item store, the rows by SQL), so the sweep, the replay and a raw delete can be staged exactly |
 | [oci_test.go](../../test/integration/postgres/oci_test.go) | The tables, their export classes, the phases of the three migrations and the key grammar at the database (`make test-integration`) |
 | [registrytoken/*_test.go](../../internal/auth/registrytoken) | `TestRegistryTokenForm` (round trip, every character flipped, expiry, another endpoint, another key, unknown key, malformed values, the scanner pattern), `TestRegistryTokenClaimsRules` (with the configured lifetime and the issue time ahead), `TestR_ARCH_021_RegistryTokenKeyRingRotation`, `TestScopeGrammar` (with the cache view), `TestChallenge` (with no base URL), `TestGrantAllows`, `TestTokenServiceMetrics`, `TestTheLogScrubberHidesARegistryToken` |
 | [stage_registry_test.go](../../internal/auth/stage_registry_test.go) | The stage: a registry token below `/v2/` only, as `Bearer` only and not on an escaped path, refusals without a token lookup, a revoked Quader token, a claims mismatch (ID, owner, type), the endpoint's token types, bindings and `principal_disabled` (`TestR_EP_011_TheQuaderTokensRulesReachItsRegistryToken`), a forged token counted by the throttle (`TestR_AUTH_038_…`), anonymous registry tokens, no session cookie below `/v2/`, the challenge, `AuthenticateTokenRequest`, `Presented` never printing its secret (`TestR_AUTH_001_…`) |
@@ -937,7 +956,7 @@ discovery through a virtual one), the counting stub registry, and the end-to-end
 [e2e.md](e2e.md#the-oci-tests)).
 
 Not built: an exposure adapter
-of the format (an endpoint with exposure rules serves no container images, Q-OCI-23); retention of untagged manifests (H-580). The
+of the format (an endpoint with exposure rules serves no container images, Q-OCI-23). The
 redirect of a blob download to a signed link of the object store is built at the core's serve point ([download-links.md](download-links.md)).
 
 ## What this page does not cover

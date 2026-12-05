@@ -330,9 +330,6 @@ func (s *Service) createTx(ctx context.Context, tx meta.Tx, c Caller, project st
 		// Only the product declares a repository of a system-only format (R-CLAMAV-001, ADR-225).
 		v.add("/format", errs.CodeFormatSystemOnly, fmt.Sprintf("the %s format has one repository, which Quader declares in the project upstream", info.ID))
 	}
-	if c.product.on {
-		dropProductHeld(v, nil, &d)
-	}
 	if d.Project != "" && d.Project != project {
 		v.add("/project", codeImmutable, "the project is the one of the address; a repository changes it only by a move")
 	}
@@ -656,11 +653,6 @@ func (s *Service) updatedDocument(ctx context.Context, qs *q.Queries, c Caller, 
 	}
 	nd, v := s.checkUpdate(*cur, nd)
 	if wellknown.IsProject(project) {
-		held := cur
-		if c.product.on {
-			held = nil // the product writes its own value
-		}
-		dropProductHeld(v, held, &nd)
 		v.fields = append(v.fields, managed...)
 	}
 	levels, err := s.resolveLevels(ctx, qs, v, c, projectLevel, &cur.Visibility, &nd)

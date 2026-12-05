@@ -29,6 +29,9 @@ const (
 const (
 	WarnPlainHTTPUpstream   = "plain_http_upstream"
 	WarnSourceNetworkSingle = "source_network_single_address"
+	// WarnUnusedRetention: remote.cache.unusedRetentionHours is set, so unused cached files are removed, and a file the upstream
+	// removed in the meantime is gone for good (R-REPO-046, R-STOR-045).
+	WarnUnusedRetention = "unused_cache_removed"
 )
 
 // The field codes of the remote section (R-REPO-008) and the JSON pointer of its
@@ -406,7 +409,10 @@ func (r *remoteResolver) cache(s *RemoteSettings, in remoteInput) {
 	r.rng("/remote/cache/maxStaleSeconds", s.Cache.MaxStaleSeconds, 0, 31536000)
 	r.rng("/remote/cache/unusedRetentionHours", s.Cache.UnusedRetentionHours, 0, 87600)
 	if h := s.Cache.UnusedRetentionHours; h > 0 && h <= 87600 {
-		r.notApplicable("/remote/cache/unusedRetentionHours", "the cleanup of unused cache content is not available yet (R-REPO-046)")
+		// The task remote-cache-cleanup removes a cached file no client used for this period (storage.md R-STOR-045). What the upstream
+		// no longer has does not come back: a remote otherwise keeps it (D11).
+		r.warn(WarnUnusedRetention, "/remote/cache/unusedRetentionHours",
+			"cached files no client used for this period are removed by the task remote-cache-cleanup; one the upstream no longer has cannot be fetched again")
 	}
 }
 

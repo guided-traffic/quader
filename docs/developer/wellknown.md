@@ -27,7 +27,7 @@ administrator's view in the manual's [Upstream registries](../manual/administer/
 | `scanner-trivy`: its declaration, the 404 of every client request, its fixed members | built |
 | `clamav`: its declaration with the class `local` and `Clients`, the reconcile of a local repository (its level is no fixed member, Q-REPO-414), its item (`fixed` with `address` and `account`, `visibility` while its clients are off; `clients`), the refusals of its address and account, its "in use" (`Options.Upstream.ClamavInUse`, from `malware.enabled` and `malware.database.repository`), the switch `SetUpstreamClients` with the journal part `clientsOff`, `UpstreamFacts.Closed`, the refused hand delete ([clamav.md](clamav.md)) | built (Q-REPO-411 to Q-REPO-416, Q-REPO-420) |
 | `scanner-trivy` "in use" (`Options.Upstream.ScannerTrivyInUse`) | built: in use while the image scanning is on and `vulnerabilities.images.database.repository` names it (`config.Vulnerabilities.ReadsThroughScannerTrivy`, wired in [app.go](../../internal/app/app.go); [vulnerability-scanning.md](../spec/vulnerability-scanning.md) R-VULN-044) |
-| The cleanup of R-REPO-046 that applies `scanner-trivy`'s `unusedRetentionHours: 48` | not built: the value is stored and has no effect (Q-REPO-392) |
+| The cleanup of R-REPO-046 that applies `scanner-trivy`'s `unusedRetentionHours: 48` | built: the task `remote-cache-cleanup` ([remotecache](../../internal/remotecache/cleanup.go)), beside the image scanning's own trim (Q-VULN-194) |
 | The warning `member_inactive` (`repository.WarningMemberInactive`) | raised by a write of a virtual repository that lists a member that is not active ([virtual.md](virtual.md#members-of-the-project-upstream-and-placeholders)) |
 | Members of `upstream` in virtual repositories and placeholders (R-REPO-071, R-REPO-072): `upstream/<key>` in the member list and the pin rules, the validation, the placeholder in routing, the 404's sentence, the explanation, the move, the journal ([virtual.md](virtual.md#members-of-the-project-upstream-and-placeholders)) | built |
 | The usage of a member of `upstream` through a team's virtual repository (Q-LIM-63, migration 00087) | built ([usage-and-limits.md](usage-and-limits.md#the-usage-of-a-well-known-member-through-a-teams-virtual-repository)) |
@@ -161,8 +161,7 @@ The refusals: `createTx` refuses every create in the project but the reconcile's
 repository; `managedMembers` reports `managed_by_product` at each member a merge patch changes and may not (the narrowing settings pass: `adminNotes`,
 the patterns, `vulnerabilities`, `remote.cacheFillAction`, `remote.availability.mode`; a system repository's patterns and scanning are fixed). The
 project service refuses replace, delete, level and members of the project and a move from or into it; the policy, service-account and CI-mapping
-writers refuse the project. `scanner-trivy`'s `unusedRetentionHours`, which the validation refuses on every other repository until the cleanup is
-built, passes where it is the product's (`dropProductHeld`).
+writers refuse the project. `scanner-trivy`'s `unusedRetentionHours` is the product's like the rest of `remote.cache` (`managedRemote`).
 
 **`scanner-trivy` and the clients.** `Dispatcher.resolve` ([dispatcher.go](../../internal/api/dispatch/dispatcher.go)) and the strict lookup of
 `/files/` ([files.go](../../internal/files/files.go)) answer a system repository `404 repository_not_found` as one that does not exist, after the

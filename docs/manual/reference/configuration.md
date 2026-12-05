@@ -636,12 +636,13 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `oci`
 
 <details>
-<summary>2 keys</summary>
+<summary>3 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
 | `oci.token_lifetime` `QUADER_OCI_TOKEN_LIFETIME` | duration, 60s to 3600s; default `5m` | Lifetime of a registry token; never beyond the expiry of the Quader token it was issued for. A longer lifetime widens the window in which a leaked registry token is usable while its Quader token stays valid. Revoking the Quader token or disabling its owner ends its registry tokens within auth.revocation\_bound, and every request is decided again on the current grants. |
 | `oci.unreferenced_blob_grace` `QUADER_OCI_UNREFERENCED_BLOB_GRACE` | duration, at least 1m; default `24h` | Age a blob of an image name must have before the sweep removes it for being referenced by no manifest of the name; must exceed storage.uploads.session\_max\_age, so a blob pushed before its manifest is never taken. |
+| `oci.untagged_manifest_retention` `QUADER_OCI_UNTAGGED_MANIFEST_RETENTION` | duration; default `0s` | How long a manifest of a local repository that no tag reaches any more stays, counted from the later of the sweep finding it untagged and its last pull by digest; then oci-sweep removes it with what only it references. 0s (the default) declares nothing: the administrator's setting applies (Settings, Storage), 90 days until changed. A value declared here is a whole number of days, 24h to 87600h, wins over the administrator's setting and is read-only in the UI and the API. A repository's own value (oci.untaggedManifestRetentionDays) wins over both. Too short breaks a workload that pulls an image by digest, such as a node replaced after the window. |
 
 </details>
 

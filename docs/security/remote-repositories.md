@@ -231,7 +231,8 @@ and `proxy.tls_untrusted`, at most once a minute per repository, kind and host (
 | A pass-through query (NuGet's forwarded search) | the answer in the replica's memory only (`proxy_query_results`, at most one hour, within `proxy.query_cache_bytes`), served to every caller of the repository while current; the format filters it per caller ([query.go](../../internal/proxy/query.go)) |
 | An exchange outside the cache (the advisory request of an npm audit forward) | nothing; it takes no fetch slot and neither reads nor moves the circuit ([exchange.go](../../internal/proxy/exchange.go)) |
 
-Nothing is removed on its own: the cleanup of unused content is not built (`unusedRetentionHours` above 0 is refused), so the cache grows with
+Nothing is removed on its own unless an operator sets `unusedRetentionHours` above 0: the task `remote-cache-cleanup` then removes the cached
+files no client used for that period (R-STOR-045), and one the upstream no longer has does not come back. Without it the cache grows with
 every path a populating caller asks for, bounded per item by the size limit and not in total. A cached artifact is an item of the remote and is
 removed through the item operations, which decide `delete` on every path ([files/delete.go](../../internal/files/delete.go)); its cache entry
 goes with it. An invalidation needs `manage`, makes metadata or negative entries count as expired, and deletes nothing.

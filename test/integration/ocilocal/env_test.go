@@ -45,8 +45,14 @@ const (
 	repoCache = "docker-hub"
 	// repoVirtual has repoLocal as its one member.
 	repoVirtual = "docker-all"
-	manifest    = "application/vnd.oci.image.manifest.v1+json"
-	index       = "application/vnd.oci.image.index.v1+json"
+	// repoRelease is a local repository that keeps untagged images 200 days, its own value (R-OCI-018).
+	repoRelease = "docker-release"
+	// repoExam is a remote repository that delivers only what a rule allows, so what it fetches is held for examination (R-CUR-016).
+	repoExam = "docker-exam"
+	// repoUnused is a remote repository that removes cached files no client used for 48 hours (R-REPO-046, R-STOR-045).
+	repoUnused = "docker-unused"
+	manifest   = "application/vnd.oci.image.manifest.v1+json"
+	index      = "application/vnd.oci.image.index.v1+json"
 )
 
 // env is one installation with a local OCI repository, a second one, a remote one, a virtual one over the first, an administrator and a
@@ -81,6 +87,9 @@ func newEnv(t *testing.T, extra ...string) *env {
 	st.Repository(repoOther, "local", "oci", "{}")
 	st.Repository(repoCache, "remote", "oci", "{}")
 	st.Repository(repoVirtual, "virtual", "oci", "{}")
+	st.Repository(repoRelease, "local", "oci", `{"oci":{"untaggedManifestRetentionDays":200}}`)
+	st.Repository(repoExam, "remote", "oci", `{"remote":{"url":"https://registry.example/","delivery":{"mode":"onlyAllowed"}}}`)
+	st.Repository(repoUnused, "remote", "oci", `{"remote":{"url":"https://registry.example/","cache":{"unusedRetentionHours":48}}}`)
 	st.Exec(`INSERT INTO virtual_members (virtual_id, position, member_id)
 		SELECT v.id, 0, m.id FROM repositories v, repositories m WHERE v.key = $1 AND m.key = $2`, repoVirtual, repoLocal)
 	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1"})

@@ -184,8 +184,8 @@ What the tab Upstream shows of a package that is not stored (R-CUR-028): the fac
 - It is removed by a discard, by a decline, or after the repository's days without a decision (30 by default), each journaled, so a
   restore removes it again (R-CUR-016): the replay makes the version due and queues the retention task, whose run on a worker removes it
   while the rules still do not deliver it (Q-CUR-144); until that run the restored copy is stored and not served. What a removal takes is
-  what the version's runs recorded and the package rows link to it; a file it shares by its digest stays
-  ([H-1842](#h-1842--a-discard-leaves-what-a-version-shares-by-its-digest)).
+  what the version's runs recorded and the package rows link to it, and of an image's manifests and layers those only the examination
+  fetched and no client downloaded: a layer another stored image shares stays (H-1842 closed on 2026-12-05).
 - Who removes it: the holders of `manage` and the administrator (a discard, a decline), and the task as `system:examination-cleanup`.
   A reader who asks for an allow starts an examination charged to the reader's own budget, at most one per entry it opens and 20 open
   entries per repository.
@@ -307,17 +307,6 @@ makes it real: a quota of an upstream used up by bulks, looked into after the ro
 
 *Kept on 2026-12-02 by the development agent (decision #73):* Q-CUR-85 (a) stands, and its revisit condition, an administrator who needs the
 usage overview to name the person, has not been met. The person stays in the rows' `started_by` and in the event `remote.download.started`.
-
-### H-1842 · A discard leaves what a version shares by its digest
-
-Component: the discard and the retention of what was fetched for examination (R-CUR-016, Q-CUR-140). Subject: the object store of an
-installation with OCI remotes. Live since the examination (R2b) is built. A removal takes the files a version's runs recorded and the items
-the package rows link to it, each only when the format classifies it as a file of that version; an image's manifests and layers are named
-by digest and belong to no tag, so they stay after the tag's examination is discarded or removed after its days, possibly malicious, until
-R-STOR-045 removes unused files (specified, not built). They are not served while no delivered tag names them (Q-CUR-10), except a layer
-by its digest ([H-1724](#h-1724--a-blob-of-a-refused-tag-can-be-fetched-by-its-digest-when-the-image-is-partly-allowed)). An OCI tag that a
-client fetched before a rule refused it has no examination row and no version row, so a discard of it removes nothing. What makes it real:
-an image examined and declined whose layers no allowed image shares, on an installation that counts its storage.
 
 ### H-1881 · A limit without a time is probed about twelve times in six hours
 

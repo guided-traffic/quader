@@ -56,7 +56,7 @@ func (sidecar) PackageDocumentPath(string) (formats.Path, bool) {
 // a binding missing or wrong (typed wiring).
 func TestR_ARCH_009_AMissingDataPortBindingIsAStartupError(t *testing.T) {
 	t.Run("the formats of this build pass with the bindings the root makes", func(t *testing.T) {
-		ports, err := formatPorts(noRunner{}, audit.Nop{}, nil, jobs.NewQueue(jobs.QueueOptions{}), nil, config.Deb{}, signaturePorts{}, slog.New(slog.DiscardHandler), nil, nil)
+		ports, err := formatPorts(noRunner{}, audit.Nop{}, nil, jobs.NewQueue(jobs.QueueOptions{}), nil, config.Deb{}, config.OCI{}, signaturePorts{}, slog.New(slog.DiscardHandler), nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

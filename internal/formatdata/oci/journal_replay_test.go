@@ -98,7 +98,7 @@ func TestR_OCI_019_ASweepWithoutTheItemStoreFailsAndRemovesNothing(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := sw.Sweep(t.Context()); err == nil {
+	if _, err := sw.Sweep(t.Context(), SweepArgs{}); err == nil {
 		t.Fatal("a sweep without the item store succeeded")
 	}
 }

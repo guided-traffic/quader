@@ -5363,6 +5363,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/oci": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the installation's retention of untagged images
+         * @description How long a manifest of a local OCI repository that no tag reaches any more stays before the task `oci-sweep` removes it
+         *     (formats/oci.md R-OCI-018): counted from the later of the sweep finding it untagged and its last pull by digest. 90 days
+         *     until an administrator changes it. `declared` is set while the configuration declares `oci.untagged_manifest_retention`:
+         *     that value is in force and the setting is read-only (the values file rules what it declares). A repository's own
+         *     `oci.untaggedManifestRetentionDays` wins over this value for its manifests. Read from PostgreSQL (R-API-052).
+         */
+        get: operations["getOciSettings"];
+        /**
+         * Set the installation's retention of untagged images
+         * @description Sets the retention in days, 1 to 3650 (`422 validation_failed` otherwise). While the configuration declares
+         *     `oci.untagged_manifest_retention` the answer is `409 managed_by_config` and nothing changes. A shorter retention takes effect
+         *     at the next hourly run of `oci-sweep`: what was untagged and not pulled by digest for the new period goes then; run the task
+         *     with `{"dryRun": true}` first to see how many manifests that is. Writes `oci.settings.changed` with the days before and
+         *     after, and only when the value changed. `declared` in the body is read-only and ignored. Refused in read-only maintenance
+         *     mode like every other write.
+         */
+        put: operations["putOciSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/registry-presets": {
         parameters: {
             query?: never;
@@ -10745,6 +10778,16 @@ export interface components {
          * @enum {string}
          */
         TimeFormat: "dmy-weekday" | "dmy" | "iso" | "dmy-slash" | "mdy" | "locale";
+        /** @description The installation's retention of untagged images (formats/oci.md R-OCI-018). */
+        OciInstanceSettings: {
+            /**
+             * @description Days a manifest of a local repository stays after no tag reaches it and after its last pull by digest, whichever is
+             *     later. 90 until an administrator changes it.
+             */
+            untaggedManifestRetentionDays: number;
+            /** @description Set while the configuration declares `oci.untagged_manifest_retention`; the value is then read-only. */
+            readonly declared?: boolean;
+        };
         TimeFormatSetting: {
             timeFormat: components["schemas"]["TimeFormat"];
         };
@@ -11379,7 +11422,7 @@ export interface components {
         /** @enum {string} */
         JobState: "queued" | "running" | "succeeded" | "failed" | "cancelling" | "cancelled";
         TaskName: string;
-        /** @description The parameters of the task; each task defines its own (garbage collection takes `dryRun`, the OSV sync tasks `vuln-sync-osv` and `vuln-sync-osv-full` take `acceptShrink`, the scrub takes `connection`, the orphan sweep `orphan-sweep` takes `dryRun`, `resume`, `minAge` and `connection`). */
+        /** @description The parameters of the task; each task defines its own (garbage collection takes `dryRun`, the OSV sync tasks `vuln-sync-osv` and `vuln-sync-osv-full` take `acceptShrink`, the scrub takes `connection`, the orphan sweep `orphan-sweep` takes `dryRun`, `resume`, `minAge` and `connection`, `oci-sweep` takes `dryRun`). */
         TaskRunRequest: {
             [key: string]: unknown;
         };
@@ -15152,7 +15195,7 @@ export interface components {
         /** @description A finding of a write that did not block it. A client matches on `code`; the screen says the warning per code in its own language (R-UI-214), and `detail` is the English sentence for a reader of the API. */
         RepositoryWarning: {
             /** @enum {string} */
-            code: "member_inactive" | "no_members" | "dependency_confusion_unprotected" | "pattern_unscoped_only" | "claim_overlaps" | "deb_upstream_unverified" | "plain_http_upstream" | "source_network_single_address" | "mirror_unbounded" | "public_populates_remote" | "public_not_allowed_lowered";
+            code: "member_inactive" | "no_members" | "dependency_confusion_unprotected" | "pattern_unscoped_only" | "claim_overlaps" | "deb_upstream_unverified" | "plain_http_upstream" | "source_network_single_address" | "unused_cache_removed" | "mirror_unbounded" | "public_populates_remote" | "public_not_allowed_lowered";
             pointer?: string;
             detail: string;
         };
@@ -15345,8 +15388,9 @@ export interface components {
         /**
          * @description The settings of the OCI format, the `oci` member of a repository document (R-REPO-004, R-OCI-026). The document of the
          *     format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_OciSettingsSchemaEqualsTheOpenAPIMember`
-         *     fails on any difference between the two. Local and virtual repositories have no settings of the format: a setting that
-         *     does not apply to the class of the repository answers 422 `not_applicable`. An omitted setting takes its default.
+         *     fails on any difference between the two. A local repository has `untaggedManifestRetentionDays` alone, a virtual one no
+         *     setting of the format: a setting that does not apply to the class of the repository answers 422 `not_applicable`. An omitted
+         *     setting takes its default.
          */
         OciSettings: {
             /**
@@ -15377,6 +15421,13 @@ export interface components {
              *     ]
              */
             platforms: string[];
+            /**
+             * @description Local repositories (R-OCI-018). Days an image that lost its last tag stays pullable by digest, counted from the later of
+             *     the sweep finding it untagged and its last pull by digest; then `oci-sweep` removes it. Left out, the installation's value
+             *     (`GET /api/v1/settings/oci`, 90 days until an administrator changes it). A CI repository can keep 14 days, a release
+             *     repository 180.
+             */
+            untaggedManifestRetentionDays?: number;
         };
         /** @description What a caller sees who may read a repository but not its configuration (R-REPO-010). */
         RepositoryConsumerView: {
@@ -16706,7 +16757,10 @@ export interface components {
                 /** @default 0 */
                 maxStaleSeconds: number;
                 /**
-                 * @description A value above 0 is refused with `not_applicable` until the cleanup is built (R-REPO-046, P1).
+                 * @description Hours after which the task `remote-cache-cleanup` removes a cached file no client downloaded (the later of its fetch
+                 *     and its last download, R-REPO-046, storage.md R-STOR-045); 0, the default, keeps every cached file. The next request
+                 *     fetches a removed file again, but one the upstream no longer has is gone for good: a value above 0 is saved with the
+                 *     warning `unused_cache_removed`. The layer the image scanning reads as its database is never removed.
                  * @default 0
                  */
                 unusedRetentionHours: number;
@@ -35106,6 +35160,71 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getOciSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The retention in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "untaggedManifestRetentionDays": 90,
+                     *       "declared": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OciInstanceSettings"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    putOciSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OciInstanceSettings"];
+            };
+        };
+        responses: {
+            /** @description The retention after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OciInstanceSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["Unprocessable"];

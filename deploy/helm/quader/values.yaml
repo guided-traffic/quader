@@ -448,6 +448,8 @@ config:
       max_size: 10GiB                   # must fit the spool
   metrics:
     auth: none                          # none | static (needs secrets.metricsToken)
+  oci:                                  # formats/oci.md
+    untagged_manifest_retention: 0s     # default: declares nothing, the administrator's setting applies (90 days until changed); a value here (whole days; example: 2160h) wins and is read-only in Quader (R-OCI-018)
   backup:                               # backup-and-restore.md R-BAK-011 owns these keys; the chart manages manual_run and the credential and CA file paths of the target
     target:
       endpoint: ""                      # AWS resolution; example: https://s3.eu-central-1.amazonaws.com

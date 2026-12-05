@@ -25,6 +25,8 @@ export function repositoryWarningText(w: RepositoryWarning, members: readonly st
       return $localize`:@@repo.warning.plain-http:The upstream is reached over plain http: credentials and content cross the network unprotected.`;
     case 'source_network_single_address':
       return $localize`:@@repo.warning.single-address:The source network holds a single address, which fits one replica at most. Enter the network the replicas' addresses come from.`;
+    case 'unused_cache_removed':
+      return $localize`:@@repo.warning.unused-cache-removed:Cached files no client used for this period are removed. One the upstream no longer has cannot be fetched again.`;
     case 'mirror_unbounded':
       return $localize`:@@repo.warning.mirror-unbounded:The mirror has neither a scope with a fixed prefix nor a storage limit: it stores everything the upstream offers and the rules deliver.`;
     case 'public_populates_remote':

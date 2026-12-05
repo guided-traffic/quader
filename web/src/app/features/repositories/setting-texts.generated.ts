@@ -166,5 +166,9 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
       title: $localize`:@@format-setting.oci.platforms.title:Platforms`,
       description: $localize`:@@format-setting.oci.platforms.description:The platforms of a multi-platform image this repository downloads ahead, such as linux/amd64 or linux/arm64/v8: when a client asks for a tag without pulling it, and in a mirror's passes. Leave it empty for every platform.`,
     },
+    '/oci/untaggedManifestRetentionDays': {
+      title: $localize`:@@format-setting.oci.untaggedManifestRetentionDays.title:Keep untagged images (days)`,
+      description: $localize`:@@format-setting.oci.untaggedManifestRetentionDays.description:Days an image that lost its last tag is kept for pulls by its digest, counted from the later of losing the tag and its last pull by digest; then it is removed. Leave it empty for the installation's value, 90\u00a0days unless an administrator changed it.`,
+    },
   };
 }
