@@ -115,7 +115,9 @@ tr.current {
 }
 
 // The actor and a repository's target are read: they wrap in their column and are never cut (UI-A-46). An actor's name breaks
-// between its words, and inside a word only where the word is longer than the column can be: so its longest word counts in the
+// between its words, at its hyphens and after a slash, a dot, an at sign or a comma (a CI identity `ci:gitlab-internal/platform-release`
+// counted "internal/platform-" whole and stacked the German log at 1,024 px), and inside a word only where the word is longer than the
+// column can be: so its longest word counts in the
 // list's least width (R-UI-174), and an actor "configuration" stood as "configuratio" / "n" in a column of 112 px, the table
 // having measured itself as fitting without it (the renders of 2026-11-23). A target is often a path with a digest: it gets the
 // room for a path on two or three lines and breaks anywhere, so that the log keeps its columns at 1,440 px beside a project whose

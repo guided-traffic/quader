@@ -6113,7 +6113,8 @@ darstellt."
   account, a project, a policy, a Bastion, an exposure rule) with its kind under it, its identifier where the event names no name. Every
   part with a page of its own is a link that opens it in a new tab (`target="_blank" rel="noopener"`, its accessible name ending in
   "(opens in a new tab)"), so the audit is not left; a file's path and an identifier break anywhere and count nothing in the log's least
-  width; the project is named once, with no second mention by its mark. The time is relative, the moment
+  width, a group's count ("3 versions", "and 2 more") keeps its words whole and counts its longest word
+  ([Q-UI-1655](#q-ui-1655--a-downloads-repository-and-unit-in-the-audit-log-count-their-longest-piece-in-the-logs-least-width)); the project is named once, with no second mention by its mark. The time is relative, the moment
   in full as its title; the actor has the address the event came from under it; the **action** is text, a short plain name of its own
   for every event type of the audit registry, in English and German, with the event name under it, which breaks after its dots only
   ([Q-UI-567](#q-ui-567--an-audit-actions-key-breaks-after-its-dots-only)), an unknown name as sent; the outcome a badge
@@ -35074,6 +35075,19 @@ rare; the target's path and identifier, which may hold a digest, keep `anywhere`
 `quader-audit-log td.target .name-cell quader-parts-text .piece` of [_list-screens.scss](../../web/src/styles/_list-screens.scss) and
 `td.target .name-cell` of [audit-log.scss](../../web/src/app/features/audit/audit-log.scss); its fixture in
 [layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts).
+
+**Follow-up of 2026-12-05 (the development agent):** a group's count beside its name ("3 versions", "and 2 more", R-OPS-056) was muted
+as a version is and broke anywhere with it: in German at 1,024 px, Target's least width 128 px, the log's 634 px of 697, and "3 Versionen"
+stood as "3 Version" / "en" in a Target of 138 px. A count is no digest: it is marked `count` and its words break only between them
+(`overflow-wrap: normal`), so it counts in Target's least width (147 px). That made the log's least width 705 px of 697 and stacked the
+German log, the Actor's 148 px being "internal/platform-" of the CI identity `ci:gitlab-internal/platform-release`. The options were the
+count on a line of its own under the target (no gain: "3 Versionen" alone is the widest piece either way), a narrower Action or Time
+(their widths hold the approved German words and the widest relative time), and the actor's name breaking after a slash, a dot, an at
+sign or a comma as a target's name does (R-UI-171), plain text so its hyphens stay places to break (chosen): Actor's least width 96 px
+(its 4 rem), the log's 653 px of 697. No column's width, word or line of the approved layout changed. Code: the rule
+`quader-audit-log th.target .name-cell .count quader-parts-text .piece` of [_list-screens.scss](../../web/src/styles/_list-screens.scss),
+`count` of [audit-target.ts](../../web/src/app/features/audit/audit-target.ts), `actorParts` of
+[audit-log.ts](../../web/src/app/features/audit/audit-log.ts); its fixture in [layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts).
 
 ### Q-UI-1656 · Set up client offers the distributing Bastions beside the client
 

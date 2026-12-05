@@ -2,6 +2,7 @@ import { AuditEvent, AuditGroup } from '../../api/audit-api';
 import { filesCommands, repositoryCommands } from '../../core/project-links';
 import { NamespaceRule, nameParts, namespaceCommands } from '../../views/packages/namespaces';
 import { packageCommands, versionCommands } from '../packages/package-links';
+import type { GroupSubject } from './audit-group';
 
 /*
  * The target of a row of the audit log, part by part (api-and-ui.md R-UI-037, the owner's word of 2026-12-04): every part of its path
@@ -21,6 +22,11 @@ export interface TargetPart {
   readonly minor?: boolean;
   /** A file's path or an identifier: it breaks anywhere and counts nothing in the log's least width. */
   readonly loose?: boolean;
+  /**
+   * A group's count ("3 versions", "and 2 more"): muted as a version is, but its words never break inside themselves, so its longest
+   * word counts in the log's least width ("3 Versionen" stood as "3 Version" / "en" at 1,024 px in German).
+   */
+  readonly count?: boolean;
 }
 
 /**
@@ -32,12 +38,13 @@ export interface Target {
   readonly kind: string | null;
 }
 
-const part = (text: string, link: readonly string[] | null, sep = '', minor = false, loose = false): TargetPart => ({
+const part = (text: string, link: readonly string[] | null, sep = '', minor = false, loose = false, count = false): TargetPart => ({
   text,
   link,
   sep,
   minor,
   loose,
+  count,
 });
 
 /** A repository's parts: its project and its key, `<project>/<key>`. */
@@ -65,25 +72,32 @@ export function packageParts(project: string, format: string | null, rule: Names
 
 /**
  * The target of a row of several events (R-OPS-055, R-OPS-056): the repository, the package (or the folder of files a group names
- * without a package) and, where the group names one version, the version linking to its page.
+ * without a package) and, where the group names one version, the version linking to its page; where it names several, their count.
  */
-export function groupTarget(e: AuditEvent, g: AuditGroup, format: string | null, rule: NamespaceRule | null, reference: string): Target {
+export function groupTarget(
+  e: AuditEvent,
+  g: AuditGroup,
+  format: string | null,
+  rule: NamespaceRule | null,
+  subject: Pick<GroupSubject, 'reference' | 'count'>,
+): Target {
+  const reference = subject.reference;
   const repository = e.repository ?? '';
   const project = repository.slice(0, Math.max(0, repository.indexOf('/')));
   const name = g.package ?? g.unit;
-  const subject: TargetPart[] = [];
+  const parts: TargetPart[] = [];
   if (g.package && project) {
-    subject.push(...packageParts(project, format, rule, name, ''));
+    parts.push(...packageParts(project, format, rule, name, ''));
   } else if (repository) {
-    subject.push(part(name, filesCommands(repository, name.split('/')), '', false, true));
+    parts.push(part(name, filesCommands(repository, name.split('/')), '', false, true));
   } else {
-    subject.push(part(name, null));
+    parts.push(part(name, null));
   }
   if (reference) {
     const single = g.version && g.versions <= 1 && g.units <= 1 && format && g.package && project;
-    subject.push(part(reference, single ? versionCommands(project, format, g.package!, g.version!) : null, ' ', true));
+    parts.push(part(reference, single ? versionCommands(project, format, g.package!, g.version!) : null, ' ', true, false, subject.count));
   }
-  return { lines: repository ? [repositoryParts(repository), subject] : [subject], kind: null };
+  return { lines: repository ? [repositoryParts(repository), parts] : [parts], kind: null };
 }
 
 /** The page of a service account by its stored name: `<project>/<name>` in its project, else the admin area's (Q-UI-129). */

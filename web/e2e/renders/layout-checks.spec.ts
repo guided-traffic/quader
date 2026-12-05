@@ -1265,6 +1265,40 @@ test.describe("the shared patterns with the app's stylesheet (R-UI-176)", () => 
     expect(box!.width).toBeGreaterThan(80);
   });
 
+  // A group's count beside its name ("3 Versionen", R-OPS-056) at the table's least width: muted as a version is, but its words never
+  // break inside themselves, so its longest word counts in the column's least width. As a version's `anywhere` it stood as "3 Version" /
+  // "en" in a Target of 138 px (German, 1,024 px); the digest beside another name still breaks anywhere. The rule under test is the shared
+  // stylesheet's.
+  test("R-UI-171 a group's count in the audit log's target stands whole, a digest beside a name breaks anywhere", async ({ page }) => {
+    const piece = `.piece { display: inline-block; max-inline-size: 100%; overflow-wrap: anywhere; }
+      th.target .name-cell { display: flex; align-items: flex-start; gap: 4px; } th.target .name-cell > span { min-inline-size: 0; }
+      th.target .target-line { display: block; overflow-wrap: break-word; }`;
+    const row = (minor: string, cls: string): string =>
+      `<tr><th scope="row" class="target"><div class="name-cell">
+         <button type="button" class="btn btn-icon"><span class="material-icons" aria-hidden="true">expand_more</span></button>
+         <span class="target-lines"><span class="target-line subject"><a href="#"><quader-parts-text><span class="piece">legacy</span><wbr /></quader-parts-text></a>
+           <span class="${cls}"><quader-parts-text><span class="piece">${minor}</span><wbr /></quader-parts-text></span></span></span>
+       </div></th></tr>`;
+    await check(
+      page,
+      `<quader-audit-log><table class="data" style="inline-size:0"><tbody>${row('3\u00a0Versionen', 'minor count')}${row(
+        'sha256:0123456789abcdef0123456789abcdef',
+        'minor',
+      )}</tbody></table></quader-audit-log>`,
+      piece,
+      true,
+    );
+    const linesOf = (el: Element): number => {
+      const r = document.createRange();
+      r.selectNodeContents(el);
+      return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size;
+    };
+    const count = page.locator('tr').first().locator('.minor .piece');
+    expect(await count.evaluate(linesOf)).toBe(1);
+    const digest = page.locator('tr').nth(1).locator('.minor .piece');
+    expect(await digest.evaluate(linesOf)).toBeGreaterThan(1);
+  });
+
   // `stackedFits` runs in the window a person has, apart from the checks of the grown window (2026-11-27).
   test('R-UI-174 a list stacked although its columns fit its region is found; one whose columns need more room is not', async ({
     page,

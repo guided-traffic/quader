@@ -588,7 +588,7 @@ export class AuditLog {
     const e = r.event;
     const format = e.repository ? (this.formats().get(e.repository) ?? null) : null;
     const rule = format ? this.namespaces.of(format) : null;
-    return r.group ? groupTarget(e, r.group, format, rule, groupSubject(r.group).reference) : eventTarget(e, format, rule);
+    return r.group ? groupTarget(e, r.group, format, rule, groupSubject(r.group)) : eventTarget(e, format, rule);
   }
 
   protected readonly newTab = $localize`:@@pkg.meta.new-tab:(opens in a new tab)`;
@@ -683,6 +683,11 @@ export class AuditLog {
     // The local administrator in the screen's language (R-AUTH-014); its username stays in the event.
     if (e.actor.type === 'breakglass') return localAdministratorName();
     return e.actor.name ?? e.actor.id ?? e.actor.type;
+  }
+
+  /** A named actor in the pieces after which its name breaks (R-UI-171): plain text, so its hyphens stay places to break too. */
+  protected actorParts(e: AuditEvent): string[] {
+    return breakParts(this.actorName(e), IDENTITY_MARKS);
   }
 
   /** The admin screen of the actor, where one exists. */

@@ -3535,7 +3535,7 @@
     </unit>
     <unit id="audit.group.units">
       <notes>
-        <note category="location">src/app/features/audit/audit-group.ts:43</note>
+        <note category="location">src/app/features/audit/audit-group.ts:54</note>
       </notes>
       <segment>
         <source>and <ph id="0" equiv="count" disp="g.units - 1"/> more</source>
@@ -3544,7 +3544,7 @@
     </unit>
     <unit id="audit.group.versions">
       <notes>
-        <note category="location">src/app/features/audit/audit-group.ts:47</note>
+        <note category="location">src/app/features/audit/audit-group.ts:58</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="g.versions"/> versions</source>
@@ -6065,7 +6065,7 @@
     <unit id="audit.filter.category">
       <notes>
         <note category="location">src/app/features/audit/audit-log.html:95,96</note>
-        <note category="location">src/app/features/audit/audit-log.html:393,394</note>
+        <note category="location">src/app/features/audit/audit-log.html:396,397</note>
         <note category="location">src/app/features/audit/audit-log.ts:258</note>
       </notes>
       <segment>
@@ -6089,7 +6089,7 @@
     <unit id="audit.filter.repository">
       <notes>
         <note category="location">src/app/features/audit/audit-log.html:104,105</note>
-        <note category="location">src/app/features/audit/audit-log.html:421,422</note>
+        <note category="location">src/app/features/audit/audit-log.html:424,425</note>
         <note category="location">src/app/features/audit/audit-log.ts:260</note>
       </notes>
       <segment>
@@ -6137,7 +6137,7 @@
     </unit>
     <unit id="audit.download.items-more">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:210,211</note>
+        <note category="location">src/app/features/audit/audit-log.html:211,212</note>
       </notes>
       <segment>
         <source>more than <ph id="0" equiv="INTERPOLATION" disp="{{ gr.group.items }}"/> items</source>
@@ -6146,7 +6146,7 @@
     </unit>
     <unit id="audit.download.items">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:212,213</note>
+        <note category="location">src/app/features/audit/audit-log.html:213,214</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 item} other {<ph id="0" equiv="INTERPOLATION"/> items}}</source>
@@ -6155,7 +6155,7 @@
     </unit>
     <unit id="audit.download.took">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:229,230</note>
+        <note category="location">src/app/features/audit/audit-log.html:230,231</note>
       </notes>
       <segment>
         <source>for <ph id="0" equiv="INTERPOLATION" disp="{{ t }}"/></source>
@@ -6164,7 +6164,7 @@
     </unit>
     <unit id="audit.details">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:285,287</note>
+        <note category="location">src/app/features/audit/audit-log.html:288,290</note>
       </notes>
       <segment>
         <source>Details</source>
@@ -6173,7 +6173,7 @@
     </unit>
     <unit id="audit.download.items-loading">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:304,305</note>
+        <note category="location">src/app/features/audit/audit-log.html:307,308</note>
       </notes>
       <segment>
         <source>Loading the items.</source>
@@ -6182,7 +6182,7 @@
     </unit>
     <unit id="audit.group.all-more">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:347,348</note>
+        <note category="location">src/app/features/audit/audit-log.html:350,351</note>
       </notes>
       <segment>
         <source>All items of the row</source>
@@ -6191,7 +6191,7 @@
     </unit>
     <unit id="audit.download.all">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:349</note>
+        <note category="location">src/app/features/audit/audit-log.html:352</note>
       </notes>
       <segment>
         <source>All <ph id="0" equiv="INTERPOLATION" disp="{{ gr.group.items }}"/> items</source>
@@ -6200,7 +6200,7 @@
     </unit>
     <unit id="audit.detail.heading">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:367,368</note>
+        <note category="location">src/app/features/audit/audit-log.html:370,371</note>
       </notes>
       <segment>
         <source>Event</source>
@@ -6209,7 +6209,7 @@
     </unit>
     <unit id="audit.detail.close">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:369,371</note>
+        <note category="location">src/app/features/audit/audit-log.html:372,374</note>
       </notes>
       <segment>
         <source> Close </source>
@@ -6218,7 +6218,7 @@
     </unit>
     <unit id="audit.col.time">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:376,378</note>
+        <note category="location">src/app/features/audit/audit-log.html:379,381</note>
         <note category="location">src/app/features/audit/audit-log.ts:187</note>
         <note category="location">src/app/features/audit/audit-log.ts:387</note>
       </notes>
@@ -6229,7 +6229,7 @@
     </unit>
     <unit id="audit.col.action">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:382,383</note>
+        <note category="location">src/app/features/audit/audit-log.html:385,386</note>
         <note category="location">src/app/features/audit/audit-log.ts:192</note>
         <note category="location">src/app/features/audit/audit-log.ts:256</note>
       </notes>
@@ -6240,7 +6240,7 @@
     </unit>
     <unit id="audit.col.outcome">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:395,397</note>
+        <note category="location">src/app/features/audit/audit-log.html:398,400</note>
         <note category="location">src/app/features/audit/audit-log.ts:195</note>
         <note category="location">src/app/features/audit/audit-log.ts:266</note>
       </notes>
@@ -6251,7 +6251,7 @@
     </unit>
     <unit id="audit.col.actor">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:403,405</note>
+        <note category="location">src/app/features/audit/audit-log.html:406,408</note>
         <note category="location">src/app/features/audit/audit-log.ts:190</note>
         <note category="location">src/app/features/audit/audit-search.ts:477</note>
       </notes>
@@ -6262,7 +6262,7 @@
     </unit>
     <unit id="audit.detail.token">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:417,418</note>
+        <note category="location">src/app/features/audit/audit-log.html:420,421</note>
       </notes>
       <segment>
         <source>Token</source>
@@ -6271,7 +6271,7 @@
     </unit>
     <unit id="audit.detail.resource">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:431,433</note>
+        <note category="location">src/app/features/audit/audit-log.html:434,436</note>
       </notes>
       <segment>
         <source>Resource</source>
@@ -6280,7 +6280,7 @@
     </unit>
     <unit id="audit.col.source">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:439,440</note>
+        <note category="location">src/app/features/audit/audit-log.html:442,443</note>
       </notes>
       <segment>
         <source>Source address</source>
@@ -6289,7 +6289,7 @@
     </unit>
     <unit id="audit.detail.endpoint">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:444,446</note>
+        <note category="location">src/app/features/audit/audit-log.html:447,449</note>
       </notes>
       <segment>
         <source>Endpoint</source>
@@ -6298,7 +6298,7 @@
     </unit>
     <unit id="audit.detail.replica">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:450,451</note>
+        <note category="location">src/app/features/audit/audit-log.html:453,454</note>
       </notes>
       <segment>
         <source>Replica</source>
@@ -6307,7 +6307,7 @@
     </unit>
     <unit id="audit.detail.event-id">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:453,455</note>
+        <note category="location">src/app/features/audit/audit-log.html:456,458</note>
       </notes>
       <segment>
         <source>Event ID</source>
@@ -6316,7 +6316,7 @@
     </unit>
     <unit id="audit.detail.trace">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:459,461</note>
+        <note category="location">src/app/features/audit/audit-log.html:462,464</note>
       </notes>
       <segment>
         <source>Trace ID</source>
@@ -6325,7 +6325,7 @@
     </unit>
     <unit id="audit.detail.details">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:466,467</note>
+        <note category="location">src/app/features/audit/audit-log.html:469,470</note>
       </notes>
       <segment>
         <source>Details</source>
@@ -6334,7 +6334,7 @@
     </unit>
     <unit id="audit.detail.loading">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:469,471</note>
+        <note category="location">src/app/features/audit/audit-log.html:472,474</note>
       </notes>
       <segment>
         <source>Loading the event.</source>
@@ -6600,7 +6600,7 @@
     </unit>
     <unit id="audit.copy-id">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:723</note>
+        <note category="location">src/app/features/audit/audit-log.ts:728</note>
       </notes>
       <segment>
         <source>Copy the event ID</source>
@@ -6609,7 +6609,7 @@
     </unit>
     <unit id="audit.copy-trace">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:724</note>
+        <note category="location">src/app/features/audit/audit-log.ts:729</note>
       </notes>
       <segment>
         <source>Copy the trace ID</source>
@@ -6618,7 +6618,7 @@
     </unit>
     <unit id="audit.copy-details">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:730</note>
+        <note category="location">src/app/features/audit/audit-log.ts:735</note>
       </notes>
       <segment>
         <source>Copy the details</source>
@@ -6627,7 +6627,7 @@
     </unit>
     <unit id="audit.copy-resource">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:731</note>
+        <note category="location">src/app/features/audit/audit-log.ts:736</note>
       </notes>
       <segment>
         <source>Copy the resource ID</source>

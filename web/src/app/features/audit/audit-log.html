@@ -191,8 +191,9 @@
                           [attr.aria-label]="p.text + ' ' + newTab"
                           [class.minor]="p.minor"
                           [class.loose]="p.loose"
+                          [class.count]="p.count"
                           ><quader-parts-text [value]="p.text" [marks]="nameMarks" /></a
-                        >} @else {<span translate="no" [class.minor]="p.minor" [class.loose]="p.loose"
+                        >} @else {<span translate="no" [class.minor]="p.minor" [class.loose]="p.loose" [class.count]="p.count"
                           ><quader-parts-text [value]="p.text" [marks]="nameMarks"
                         /></span>}}</span
                   >
@@ -233,7 +234,9 @@
             <!-- An actor without a name (a system job's account) is its identifier, a UUID: one line, cut where the column ends, its full
                  value the title (Q-UI-568); the event's panel shows it whole. -->
             @if (e.actor.name) {
-              <span translate="no">{{ actorName(e) }}</span>
+              <!-- A name breaks after a slash, a dot, an at sign or a comma, and at its hyphens: a CI identity
+                   (ci:gitlab-internal/platform-release) counted "internal/platform-" whole in the log's least width (R-UI-171). -->
+              <span translate="no">@for (part of actorParts(e); track $index) {<ng-container>{{ part }}</ng-container><wbr />}</span>
             } @else {
               <span class="actor-id" translate="no" [attr.title]="actorName(e)">{{ actorName(e) }}</span>
             }

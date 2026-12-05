@@ -539,6 +539,9 @@ describe('Audit log', () => {
       const del = rows[0]!.querySelector('th.target')!;
       expect(subjectName(del)).toBe('left-pad');
       expect(del.querySelector('.target-line.subject .minor')?.textContent).toBe('3\u00a0versions');
+      // A count's words never break inside themselves; a version (a digest) breaks anywhere (_list-screens.scss).
+      expect(del.querySelector('.target-line.subject .minor')?.classList.contains('count')).toBe(true);
+      expect(push.querySelector('.target-line.subject .minor')?.classList.contains('count')).toBe(false);
       expect(del.textContent).toContain('6\u00a0items');
       await expectAccessible(root);
     });
@@ -561,6 +564,7 @@ describe('Audit log', () => {
       const run = rows[0]!.querySelector('th.target')!;
       expect(subjectName(run)).toBe('left-pad');
       expect(run.querySelector('.target-line.subject .minor')?.textContent).toBe('and 2\u00a0more');
+      expect(run.querySelector('.target-line.subject .minor')?.classList.contains('count')).toBe(true);
       expect(run.textContent).toContain('3\u00a0items');
       expect(rows[1]!.querySelector('th.target')!.textContent).toContain('2\u00a0items');
       await expectAccessible(root);

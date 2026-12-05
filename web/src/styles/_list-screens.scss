@@ -1087,3 +1087,10 @@ quader-audit-log th.target .name-cell quader-parts-text .piece {
 quader-audit-log th.target .name-cell :is(.minor, .loose) quader-parts-text .piece {
   overflow-wrap: anywhere;
 }
+
+// A group's count beside its name ("3 versions", "and 2 more"; R-OPS-056) is muted as a version is, but no digest: its words break
+// between them and never inside, so its longest word counts in the log's least width. With `anywhere` the German "3 Versionen" stood as
+// "3 Version" / "en" in a Target of 138 px at 1,024 px.
+quader-audit-log th.target .name-cell .count quader-parts-text .piece {
+  overflow-wrap: normal;
+}

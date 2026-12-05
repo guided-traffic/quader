@@ -32,25 +32,36 @@ export function actLabel(act: AuditAct): string {
 }
 
 /**
+ * A group's subject: its name, the reference muted beside it, whether that reference is a count ("3 versions", "and 2 more") rather
+ * than a version or a digest, and both in one line for a title.
+ */
+export interface GroupSubject {
+  readonly name: string;
+  readonly reference: string;
+  readonly count: boolean;
+  readonly title: string;
+}
+
+/**
  * What a group's row names: the package and its version or tag, muted beside it; several versions by their number (a delete of a
  * package of five versions); an image pulled by its digest, which names no tag, by the digest of its first item, the manifest its
  * client asked for first (R-OPS-055); the unit alone where the events name no package (a folder of files); a run's removals of several
  * units by the first and the number of the others (H-2343).
  */
-export function groupSubject(g: AuditGroup): { readonly name: string; readonly reference: string; readonly title: string } {
+export function groupSubject(g: AuditGroup): GroupSubject {
   const name = g.package ?? g.unit;
   if (g.units > 1) {
     const reference = $localize`:@@audit.group.units:and ${g.units - 1}:count:\u00a0more`;
-    return { name, reference, title: `${name} ${reference}` };
+    return { name, reference, count: true, title: `${name} ${reference}` };
   }
   if (g.versions > 1) {
     const reference = $localize`:@@audit.group.versions:${g.versions}:count:\u00a0versions`;
-    return { name, reference, title: `${name} ${reference}` };
+    return { name, reference, count: true, title: `${name} ${reference}` };
   }
-  if (g.version) return { name, reference: versionText(g.version), title: `${name} ${g.version}` };
+  if (g.version) return { name, reference: versionText(g.version), count: false, title: `${name} ${g.version}` };
   const first = g.first[0]?.sha256;
-  if (first && g.package) return { name, reference: versionText(`sha256:${first}`), title: `${name} sha256:${first}` };
-  return { name, reference: '', title: name };
+  if (first && g.package) return { name, reference: versionText(`sha256:${first}`), count: false, title: `${name} sha256:${first}` };
+  return { name, reference: '', count: false, title: name };
 }
 
 /** The seconds from a group's first item to its last; 0 for a group of one item. */
