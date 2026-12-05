@@ -1943,6 +1943,29 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   **The owner's answer: "a".** Debian keeps every other condition (not downloaded, older than, keep the newest N, patterns). By his
   rule that a pattern applies to every format: any other format without a reliable major/minor order (generic, and OCI tags that are
   not versions) refuses the two conditions the same way.
+- **The owner, 2026-12-05 afternoon:** "Warum scheitert bei meiner quader.k8s-main.wds18.net Instanz das malware update?" **Cause,
+  from his cluster (read only):** `quader-malware-updater-freshclam` runs one replica with strategy `Recreate`, so every Helm upgrade
+  takes it away (ReplicaSets at 04:22:02, 09:18:45, 11:00:29 UTC; revisions 274 to 276 at 04:21:44, 09:18:38, 11:00:06). The new
+  updater logged its start at 11:00:31.032 and was ready at 11:00:36 after its seed; the restarted worker's first run of
+  `malware-sync-db` asked it at 11:00:31 and recorded `malware.database.failed` with `updater_unavailable` ("the updater did not
+  answer …"), one more two hours earlier fits the 09:18 rollout. The kind ran one attempt, so a planned gap of seconds was a red
+  failure in his audit log; Q-HA-376 had accepted that price. **Fixed in the first `fix:` commit above this entry's (Q-MAL-142):** the
+  kind runs nine attempts; an attempt that finds the updater away while attempts are left records nothing and leaves the job to the
+  queue's backoff (2, 4, 8 … s), and only the ninth, 6.8 to 10.2 minutes after the first, records `updater_unavailable` with the link's
+  error. The figure covers a rollout's worst case (the old pod's 30 s grace, the startup probe's 2 min, the seed's 60 s, a readiness
+  period: about 3.6 min) with room for an image pull; the worker's one slot of the queue `malware` stays free between the attempts.
+  Every other failure is still recorded at once. The image scanning's database task has no such dependency (it reads a repository
+  through the worker's own item store or remote engine; the trivy loader polls the packages listener and records nothing): unchanged.
+  Test: `TestR_MAL_010_ARolloutOfTheUpdaterRecordsNothing` (unit, about 10 ms, containers of a few bytes, an updater on httptest).
+- **The owner, the same afternoon:** "Wieso wird das einmalige Anschauen des Autdit-Logs mit zwei Eintraegen quittiert?" **Cause:** the
+  audit log's screen reads its rows (`GET /api/v1/audit/rows`) and its timeline (`GET /api/v1/audit/timeline`) with the same filters and
+  range when it opens, and the window of Q-OPS-474 was keyed by the read's kind, so one look wrote `audit.read` twice (`read: rows` and
+  `read: timeline`). **Fixed in the second `fix:` commit above this entry's (Q-OPS-474, follow-up of 2026-12-05):** the rows and the
+  timeline of the same principal, filters and range are one look and share one window; the first of the two writes the event and names
+  its own kind, the other adds nothing (the trail is append-only, so naming the second read too would take an amended or a second
+  event). Another filter, range or reader, the list of events, one event and one row's events stay their own. `audit_read_mark` keeps
+  its schema (transient; old windows end within 15 minutes). Tests: the unit key test (milliseconds) and one timeline read more in
+  `TestR_OPS_017_AReadOfTheTrailIsAnEventOncePerQueryAndWindow` (integration, one request more, milliseconds).
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
   `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,
