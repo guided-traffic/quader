@@ -16,181 +16,166 @@
   - table "Images":
     - caption: Images
     - rowgroup:
-      - row "Image Latest Tags Security About the column Security Updated Downloads Actions":
+      - row "Image Latest About the column Latest Tags Security About the column Security Downloads Actions":
         - columnheader "Image":
           - button "Image"
-        - columnheader "Latest"
+        - columnheader "Latest About the column Latest":
+          - button "Latest"
+          - button "About the column Latest"
         - columnheader "Tags"
         - columnheader "Security About the column Security":
           - button "Security"
           - button "About the column Security"
-        - columnheader "Updated":
-          - button "Updated"
         - columnheader "Downloads"
         - columnheader "Actions"
     - rowgroup:
-      - 'row "Show the versions of charts/web-api charts/web-api Latest 0.3.0 Tags 1 Security Grade N/A · Not an image Not a container image: this kind of artifact is not scanned for vulnerabilities. Malware scan: Checked, under <time>''s signatures. Details Updated <time> Downloads 0 0.3.0: Pull"':
+      - 'row "Show the versions of charts/web-api charts/web-api 0.3.0 <time> 1 Grade N/A · Not an image Not a container image: this kind of artifact is not scanned for vulnerabilities. Malware scan: Checked, under <time>''s signatures. Details 0 0.3.0: Pull"':
         - rowheader "Show the versions of charts/web-api charts/web-api":
           - button "Show the versions of charts/web-api"
           - link "charts/web-api":
             - /url: /ui/projects/web-frontend/packages/oci/charts/web-api
-        - cell "Latest 0.3.0"
-        - cell "Tags 1"
-        - 'cell "Security Grade N/A · Not an image Not a container image: this kind of artifact is not scanned for vulnerabilities. Malware scan: Checked, under <time>''s signatures. Details"':
-          - text: Security
+        - cell "0.3.0 <time>":
+          - text: 0.3.0
+          - time: <time>
+        - cell "1"
+        - 'cell "Grade N/A · Not an image Not a container image: this kind of artifact is not scanned for vulnerabilities. Malware scan: Checked, under <time>''s signatures. Details"':
           - button "Grade N/A · Not an image"
           - text: "Not a container image: this kind of artifact is not scanned for vulnerabilities."
           - 'button "Malware scan: Checked, under <time>''s signatures. Details"': Checked
-        - cell "Updated <time>":
-          - text: Updated
-          - time: <time>
-        - cell "Downloads 0"
+        - cell "0"
         - 'cell "0.3.0: Pull"':
           - 'button "0.3.0: Pull"'
       - row:
         - cell
-      - 'row "Show the versions of charts/web-api-legacy charts/web-api-legacy Deprecated Latest 0.3.0 Tags 1 Security Grade N/A · Not an image Not a container image: this kind of artifact is not scanned for vulnerabilities. Malware scan: Checked, under <time>''s signatures. Details Updated <time> Downloads 0 0.3.0: Pull"':
+      - 'row "Show the versions of charts/web-api-legacy charts/web-api-legacy Deprecated 0.3.0 <time> 1 Grade N/A · Not an image Not a container image: this kind of artifact is not scanned for vulnerabilities. Malware scan: Checked, under <time>''s signatures. Details 0 0.3.0: Pull"':
         - rowheader "Show the versions of charts/web-api-legacy charts/web-api-legacy Deprecated":
           - button "Show the versions of charts/web-api-legacy"
           - link "charts/web-api-legacy":
             - /url: /ui/projects/web-frontend/packages/oci/charts/web-api-legacy
           - text: Deprecated
-        - cell "Latest 0.3.0"
-        - cell "Tags 1"
-        - 'cell "Security Grade N/A · Not an image Not a container image: this kind of artifact is not scanned for vulnerabilities. Malware scan: Checked, under <time>''s signatures. Details"':
-          - text: Security
+        - cell "0.3.0 <time>":
+          - text: 0.3.0
+          - time: <time>
+        - cell "1"
+        - 'cell "Grade N/A · Not an image Not a container image: this kind of artifact is not scanned for vulnerabilities. Malware scan: Checked, under <time>''s signatures. Details"':
           - button "Grade N/A · Not an image"
           - text: "Not a container image: this kind of artifact is not scanned for vulnerabilities."
           - 'button "Malware scan: Checked, under <time>''s signatures. Details"': Checked
-        - cell "Updated <time>":
-          - text: Updated
-          - time: <time>
-        - cell "Downloads 0"
+        - cell "0"
         - 'cell "0.3.0: Pull"':
           - 'button "0.3.0: Pull"'
       - row:
         - cell
-      - 'row "Show the versions of facts/bare facts/bare Latest 1.0 Tags 1 Security Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details Updated <time> Downloads 0 1.0: Pull"':
+      - 'row "Show the versions of facts/bare facts/bare 1.0 <time> 1 Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details 0 1.0: Pull"':
         - rowheader "Show the versions of facts/bare facts/bare":
           - button "Show the versions of facts/bare"
           - link "facts/bare":
             - /url: /ui/projects/web-frontend/packages/oci/facts/bare
-        - cell "Latest 1.0"
-        - cell "Tags 1"
-        - 'cell "Security Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details"':
-          - text: Security
+        - cell "1.0 <time>":
+          - text: "1.0"
+          - time: <time>
+        - cell "1"
+        - 'cell "Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details"':
           - button "Grade N/A · No database"
           - text: No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported.
           - 'button "Malware scan: Checked, under <time>''s signatures. Details"': Checked
-        - cell "Updated <time>":
-          - text: Updated
-          - time: <time>
-        - cell "Downloads 0"
+        - cell "0"
         - 'cell "1.0: Pull"':
           - 'button "1.0: Pull"'
       - row:
         - cell
-      - 'row "Show the versions of facts/web-api facts/web-api The web API of the portal, for six platforms. Latest 2.4.1 Tags 3 Security Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details Updated <time> Downloads 0 2.4.1: Pull"':
+      - 'row "Show the versions of facts/web-api facts/web-api The web API of the portal, for six platforms. 2.4.1 <time> 3 Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details 0 2.4.1: Pull"':
         - rowheader "Show the versions of facts/web-api facts/web-api The web API of the portal, for six platforms.":
           - button "Show the versions of facts/web-api"
           - link "facts/web-api":
             - /url: /ui/projects/web-frontend/packages/oci/facts/web-api
           - text: The web API of the portal, for six platforms.
-        - cell "Latest 2.4.1"
-        - cell "Tags 3"
-        - 'cell "Security Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details"':
-          - text: Security
+        - cell "2.4.1 <time>":
+          - text: 2.4.1
+          - time: <time>
+        - cell "3"
+        - 'cell "Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details"':
           - button "Grade N/A · No database"
           - text: No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported.
           - 'button "Malware scan: Checked, under <time>''s signatures. Details"': Checked
-        - cell "Updated <time>":
-          - text: Updated
-          - time: <time>
-        - cell "Downloads 0"
+        - cell "0"
         - 'cell "2.4.1: Pull"':
           - 'button "2.4.1: Pull"'
       - row:
         - cell
-      - 'row "Show the versions of portal/api portal/api The portal/api image of the renders Latest 1.4.0 Tags 1 Security Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details Updated <time> Downloads 0 1.4.0: Pull"':
+      - 'row "Show the versions of portal/api portal/api The portal/api image of the renders 1.4.0 <time> 1 Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details 0 1.4.0: Pull"':
         - rowheader "Show the versions of portal/api portal/api The portal/api image of the renders":
           - button "Show the versions of portal/api"
           - link "portal/api":
             - /url: /ui/projects/web-frontend/packages/oci/portal/api
           - text: The portal/api image of the renders
-        - cell "Latest 1.4.0"
-        - cell "Tags 1"
-        - 'cell "Security Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details"':
-          - text: Security
+        - cell "1.4.0 <time>":
+          - text: 1.4.0
+          - time: <time>
+        - cell "1"
+        - 'cell "Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details"':
           - button "Grade N/A · No database"
           - text: No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported.
           - 'button "Malware scan: Checked, under <time>''s signatures. Details"': Checked
-        - cell "Updated <time>":
-          - text: Updated
-          - time: <time>
-        - cell "Downloads 0"
+        - cell "0"
         - 'cell "1.4.0: Pull"':
           - 'button "1.4.0: Pull"'
       - row:
         - cell
-      - 'row "Show the versions of portal/gateway portal/gateway The edge gateway of the customer portal: TLS, routing and rate limits in front of every service. Latest <time> Tags 10 Security Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details Updated <time> Downloads 0 <time>: Pull"':
-        - 'rowheader "Show the versions of portal/gateway portal/gateway The edge gateway of the customer portal: TLS, routing and rate limits in front of every service."':
+      - 'row "Show the versions of portal/gateway portal/gateway The edge gateway of the customer portal: TLS, routing and rate limits in front of every service. Show more of the description of portal/gateway <time> <time> 10 Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details 0 <time>: Pull"':
+        - 'rowheader "Show the versions of portal/gateway portal/gateway The edge gateway of the customer portal: TLS, routing and rate limits in front of every service. Show more of the description of portal/gateway"':
           - button "Show the versions of portal/gateway"
           - link "portal/gateway":
             - /url: /ui/projects/web-frontend/packages/oci/portal/gateway
           - text: "The edge gateway of the customer portal: TLS, routing and rate limits in front of every service."
-        - cell "Latest <time>"
-        - cell "Tags 10"
-        - 'cell "Security Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details"':
-          - text: Security
+          - button "Show more of the description of portal/gateway": Show more
+        - cell "<time> <time>":
+          - text: <time>
+          - time: <time>
+        - cell "10"
+        - 'cell "Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details"':
           - button "Grade N/A · No database"
           - text: No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported.
           - 'button "Malware scan: Checked, under <time>''s signatures. Details"': Checked
-        - cell "Updated <time>":
-          - text: Updated
-          - time: <time>
-        - cell "Downloads 0"
+        - cell "0"
         - 'cell "<time>: Pull"':
           - 'button "<time>: Pull"'
       - row:
         - cell
-      - 'row "Show the versions of portal/web portal/web The portal/web image of the renders Latest 1.4.0 Tags 16 Security Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details Updated <time> Downloads 0 1.4.0: Pull"':
+      - 'row "Show the versions of portal/web portal/web The portal/web image of the renders 1.4.0 <time> 16 Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details 0 1.4.0: Pull"':
         - rowheader "Show the versions of portal/web portal/web The portal/web image of the renders":
           - button "Show the versions of portal/web"
           - link "portal/web":
             - /url: /ui/projects/web-frontend/packages/oci/portal/web
           - text: The portal/web image of the renders
-        - cell "Latest 1.4.0"
-        - cell "Tags 16"
-        - 'cell "Security Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details"':
-          - text: Security
+        - cell "1.4.0 <time>":
+          - text: 1.4.0
+          - time: <time>
+        - cell "16"
+        - 'cell "Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details"':
           - button "Grade N/A · No database"
           - text: No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported.
           - 'button "Malware scan: Checked, under <time>''s signatures. Details"': Checked
-        - cell "Updated <time>":
-          - text: Updated
-          - time: <time>
-        - cell "Downloads 0"
+        - cell "0"
         - 'cell "1.4.0: Pull"':
           - 'button "1.4.0: Pull"'
       - row:
         - cell
-      - 'row "Show the versions of portal/worker portal/worker The portal/worker image of the renders Latest 1.16.6 Tags 26 Security Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details Updated <time> Downloads 0 1.16.6: Pull"':
+      - 'row "Show the versions of portal/worker portal/worker The portal/worker image of the renders 1.16.6 <time> 26 Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details 0 1.16.6: Pull"':
         - rowheader "Show the versions of portal/worker portal/worker The portal/worker image of the renders":
           - button "Show the versions of portal/worker"
           - link "portal/worker":
             - /url: /ui/projects/web-frontend/packages/oci/portal/worker
           - text: The portal/worker image of the renders
-        - cell "Latest 1.16.6"
-        - cell "Tags 26"
-        - 'cell "Security Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details"':
-          - text: Security
+        - cell "1.16.6 <time>":
+          - text: 1.16.6
+          - time: <time>
+        - cell "26"
+        - 'cell "Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details"':
           - button "Grade N/A · No database"
           - text: No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported.
           - 'button "Malware scan: Checked, under <time>''s signatures. Details"': Checked
-        - cell "Updated <time>":
-          - text: Updated
-          - time: <time>
-        - cell "Downloads 0"
+        - cell "0"
         - 'cell "1.16.6: Pull"':
           - 'button "1.16.6: Pull"'
       - row:
