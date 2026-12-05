@@ -577,7 +577,7 @@ func (e *env) newSite(o siteOpts) *site {
 		Deployments:  contacts.Deployments,
 		Downloads: bastionmain.NewIntake(bastionmain.IntakeOptions{
 			DB: s.db, Audit: s.rec, MaxBatch: o.maxBatch, MaxAge: o.maxAge, Record: o.recordDownloads,
-			Spooled: bastionmain.NewSpooledLedger(s.db),
+			Spooled: bastionmain.NewSpooledLedger(s.db), Served: s.db,
 		}),
 		// The registration's configuration as the composition root answers it for a registration its snapshot does not hold (R-BAS-093).
 		Configuration: func(ctx context.Context, rec bastionmain.Recognition) (iface.Configuration, error) {

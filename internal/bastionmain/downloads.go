@@ -12,7 +12,9 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
@@ -47,7 +49,9 @@ type IntakeOptions struct {
 	// Spooled keeps the IDs of spooled events once (R-BAS-039, Q-BAS-546), so a spool line delivered again records nothing; nil
 	// keeps none and records every event.
 	Spooled SpooledIDs
-	Now     func() time.Time
+	// Served is the database the downloads a Bastion served from its cache move the items' statistics in (R-BAS-140); nil moves none.
+	Served meta.Runner
+	Now    func() time.Time
 }
 
 // details is the data of the event of one reported download: the item, the Bastion, the replica that served it, and the unit
@@ -113,6 +117,8 @@ type Outcome struct {
 	// Repeated events carry the ID of a spooled event the intake took before (Q-BAS-546): a spool line delivered again. They are not
 	// recorded, not counted for a link and not counted as dropped.
 	Repeated int
+	// Served is what the batch's report of served downloads did (R-BAS-140).
+	Served ServedOutcome
 }
 
 // Accept records the events of a batch (R-BAS-016) and stores its usage and state (R-LIM-045). A batch above max_batch is refused as
@@ -123,7 +129,9 @@ type Outcome struct {
 // events, or loses events here, writes one bastion.downloads.dropped with the total, so the loss is in the audit trail itself. The
 // usage and the state are stored whether or not downloads are recorded, after every refusal was decided, so a batch sent again after
 // a refusal is never counted twice. A spooled event whose ID the intake took before is a repeat and changes nothing (Q-BAS-546); the
-// IDs are kept after the last step that can fail, so a batch refused or failed here is taken whole when it is sent again.
+// IDs are kept after the last step that can fail, so a batch refused or failed here is taken whole when it is sent again. A report of
+// served downloads (R-BAS-140) that breaks its contract refuses the batch (422); one with rows costs the budget one unit; it moves the
+// items' statistics after every refusal was decided, whatever audit.record_downloads says, and its ID makes a resend count nothing twice.
 func (in *Intake) Accept(ctx context.Context, rec Recognition, req iface.DownloadsRequest) (Outcome, error) {
 	if err := req.Usage.Validate(); err != nil {
 		return Outcome{}, errs.E(errs.Invalid, errs.CodeInvalid, "The batch's usage breaks a rule of the interface.",
@@ -136,13 +144,22 @@ func (in *Intake) Accept(ctx context.Context, rec Recognition, req iface.Downloa
 		return Outcome{}, errs.E(errs.Invalid, errs.CodeInvalid, "The batch's status breaks a rule of the interface.",
 			errs.WithFields(errs.FieldError{Pointer: "/status", Code: "invalid", Detail: err.Error()}))
 	}
-	if in.o.Record || len(req.Events) > 0 {
+	if err := validServed(req.Served); err != nil {
+		return Outcome{}, err
+	}
+	if in.o.Record || len(req.Events) > 0 || servedCharge(req.Served) > 0 {
 		if err := in.admit(ctx, rec, req); err != nil {
 			return Outcome{}, err
 		}
 	}
 	now := in.o.Now()
 	if err := in.acceptStatus(ctx, rec, req.Status, now); err != nil {
+		return Outcome{}, err
+	}
+	// The served downloads move the statistics after every refusal was decided; a batch that fails after them is sent again with the
+	// report's ID, which counts nothing twice (R-BAS-140).
+	served, err := in.acceptServed(ctx, rec, req.Served, now)
+	if err != nil {
 		return Outcome{}, err
 	}
 	var kinds map[string]string
@@ -156,7 +173,7 @@ func (in *Intake) Accept(ctx context.Context, rec Recognition, req iface.Downloa
 	if err != nil {
 		return Outcome{}, err
 	}
-	out := Outcome{Repeated: repeated, UsageDropped: in.acceptUsage(ctx, rec, req.Usage, now)}
+	out := Outcome{Repeated: repeated, UsageDropped: in.acceptUsage(ctx, rec, req.Usage, now), Served: served}
 	in.noteLinks(events, now)
 	if !in.o.Record {
 		out.Disabled = true
@@ -226,14 +243,24 @@ func (in *Intake) admit(ctx context.Context, rec Recognition, req iface.Download
 		return errs.E(errs.Invalid, errs.CodeInvalid, "The count of dropped events is negative.",
 			errs.WithFields(errs.FieldError{Pointer: "/dropped", Code: "negative", Detail: "must not be negative"}))
 	}
-	if in.o.Events != nil && len(req.Events) > 0 {
-		if ok, retry := in.o.Events(ctx, rec.BastionID, len(req.Events)); !ok {
+	if charge := len(req.Events) + servedCharge(req.Served); in.o.Events != nil && charge > 0 {
+		if ok, retry := in.o.Events(ctx, rec.BastionID, charge); !ok {
 			return errs.E(errs.RateLimited, errs.CodeRateLimited,
 				"The registration reported more download events than bastions.downloads.events_per_second allows; send the batch again later.",
 				errs.WithRetryAfter(retry))
 		}
 	}
 	return nil
+}
+
+// servedCharge is what a report of served downloads costs the registration's budget, in events (R-BAS-140): a report with rows or a
+// loss costs one unit of the limiter (config.DownloadEventsPerUnit events), whatever its rows; one that only says the replica reported
+// costs nothing. A replica sends one a minute, so the budget bounds only a Bastion that sends more.
+func servedCharge(s *iface.ServedReport) int {
+	if s == nil || (len(s.Rows) == 0 && s.Lost == 0) {
+		return 0
+	}
+	return config.DownloadEventsPerUnit
 }
 
 // record writes the events of an admitted batch as artifact.downloaded, and bastion.downloads.dropped for what was lost; events are

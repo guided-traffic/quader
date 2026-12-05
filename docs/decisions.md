@@ -3839,7 +3839,9 @@ specified retention policies (R-STOR-037 to R-STOR-042) were instance-wide, by c
   hooks that keep a format's documents consistent for a person's delete do it for a rule.
 
 **Consequences.** A new format adds its `VersionLine` table and its protections, nothing else. A rule's removal is permanent while the
-trash can is not built (H-2579); a Bastion's cache hits move no last download (H-2576).
+trash can is not built (H-2579); a Bastion's cache hits move no last download (H-2576). *Narrowed on 2026-12-05:* a Bastion's replicas
+report their cache hits once a minute and the condition waits while a registration's reports are overdue
+([bastion.md](spec/bastion.md) R-BAS-140, Q-BAS-561); what is left is H-2576.
 
 **Alternatives considered.** A `RemoveVersion` hook per format: a second removal path beside the storage hooks. Release lines read from the
 version strings by the engine: every format's grammar in one place.
@@ -11348,10 +11350,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-465 questions on [spec/bastion.md](spec/bastion.md).
+466 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 465 questions</summary>
+<summary>Q-BAS: 466 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11820,6 +11822,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-554](spec/bastion.md#q-bas-554--the-check-renews-nothing-for-a-blocked-or-limited-subject) | The check renews nothing for a blocked or limited subject | Decided by the development agent under the owner's rule | (a) The check asks stage 7's counters for the subject's block and request figures, counts nothing, and answers `throttled` | — |
 | [Q-BAS-555](spec/bastion.md#q-bas-555--a-caller-in-several-groups-is-charged-at-a-bastion-the-figures-the-main-installation-computes) | A caller in several groups is charged at a Bastion the figures the main installation computes | Decided by the development agent under the owner's rule | (a) The answer names the rules that give the caller's figures, per figure the one with the most generous value (the lowest ID where several tie); the Bastion combines their figures from the handshake's table | — |
 | [Q-BAS-560](spec/bastion.md#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on) | The anonymous caller's 401 is learned by one check, and the Bastion answers the challenge from then on | Decided by the development agent under the Bastion principles and the owner's D11 | (a) The `401` of a request sent without a credential is followed by one check of the anonymous subject, whose `none` is kept | — |
+| [Q-BAS-561](spec/bastion.md#q-bas-561--a-bastion-reports-its-cache-hits-per-content-once-a-minute-and-the-cleanup-condition-waits-for-its-reports) | A Bastion reports its cache hits per content once a minute, and the cleanup condition waits for its reports | Decided by the development agent on 2026-12-05 under the owner's rules | (a) A count per repository and content at each replica, cut every minute into reports with an ID on the reporting batch; the intake stamps the items that hold the content; the condition waits while a registration's reports are overdue or lost one | [ADR-332](#adr-332--cleanup-rules-one-engine-over-every-formats-versions) |
 
 </details>
 

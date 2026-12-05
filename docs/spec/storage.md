@@ -2040,6 +2040,10 @@ Priority: **P1** · Covers: ART-029
   nothing to a consumer ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-042). Neither do the worker's reads of the image
   scanning's database through the item store (R-VULN-044), which are no requests.
 - Through a virtual repository the count goes to the item of the serving member.
+- A download a Bastion serves from its cache counts when its replica reports it, about once a minute, per repository and content
+  ([bastion.md](bastion.md) R-BAS-140): every live item of the repositories the registration distributes that holds the content takes the
+  count and the time, through a virtual repository every distributed member's, in item id order like this buffer; the downloader stays
+  unknown. The time is the main installation's: the replica's last download placed back from the report's receipt.
 - The first answer of a remote miss, which the remote engine streams to the client while it fetches, counts on the item it stored
   ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-331). A document a format answers from a store of its own with the
   bytes of an item (a remote OCI tag's manifest) counts on that item through `ItemStore.RecordDownload` (Q-OCI-222). Which downloads are
@@ -6429,7 +6433,11 @@ Priority: **P1** · Covers: RET-003, RET-004, RET-005, RET-006, RET-007, RET-008
   `Compare` does (Q-API-429).
 - **The last download** of a version is the latest `item_download_stats.last_download_at` (R-STOR-015) of its files, its lead item
   and, for a version whose document is named by digest (an image's tag), of every item of the repository that holds that document (the
-  manifest pulled by digest). A download a Bastion serves from its own cache is not counted (H-2576, [bastion.md](bastion.md)).
+  manifest pulled by digest). A download a Bastion serves from its own cache counts once its replica reported it, about a minute later
+  ([bastion.md](bastion.md) R-BAS-140). While a registration that distributes the repository is overdue with its reports (more than 15
+  minutes since its last) or lost a served download within the rule's days, the condition `notDownloadedForDays` judges nothing in that
+  repository: the run notes it once as `skipped` with the reason and removes and marks nothing there; the other conditions are not held
+  back. What a replica loses without its drain is H-2576 of [bastion.md](bastion.md).
 - **Patterns** (`spec.packages`, `spec.versions`, `spec.paths`: `include` and `exclude`, at most 100 each) are the globs of
   [authorization.md](authorization.md) R-AUTHZ-005, matched against the stored normalized name and version (the repository's own
   include and exclude patterns match the same, R-REPO-005), and the path of a file for a format without versions. An exclude is the
@@ -6572,7 +6580,10 @@ Priority: **P1** · Covers: RET-020, RET-021
   content no other item held, which collection frees after its grace).
 - Each version a run selected, marked, unmarked, removed, found no longer matching or failed on is a row of `cleanup_run_items`
   (repository, package, version, path, size, bytes freed, created, last download, status, message), kept for
-  `cleanup.item_detail_retention`; the runs for `cleanup.history_retention`. The dispatch removes both in bounded batches.
+  `cleanup.item_detail_retention`; the runs for `cleanup.history_retention`. The dispatch removes both in bounded batches. A repository
+  the run did not judge is one row with the status `skipped`, an empty package, version and path, and the reason in the message: a
+  Bastion that distributes it left its downloads unknown to `notDownloadedForDays` ([bastion.md](bastion.md) R-BAS-140; migration
+  `00205_bastion_served` adds the status); it counts in none of the run's counts.
 - The report `GET /api/v1/cleanup-runs/{runId}/report` is the run's items as CSV (RFC 4180, UTF-8, a header and one row per item),
   read from those rows while they are kept ([Q-STOR-549](#q-stor-549--the-report-is-read-from-the-runs-items)).
 - Metrics: `quader_cleanup_runs_total{outcome}`, `quader_cleanup_versions_removed_total`, `quader_cleanup_bytes_freed_total`,

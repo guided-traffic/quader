@@ -86,7 +86,7 @@ API key (R-BAS-005).
 | Run the handshake: learn the interface version, its own expiry, whether anonymous requests read anything (`anonymousReads`) and whether download recording is on | Read a package, a document or a file: on a forwarded request only the caller's credential decides |
 | Check any credential and read its shape on named repositories, for a client address it names (R-BAS-011) | Write content, change a setting, read the audit trail, issue or rotate a token |
 | Read the revocation feed: token IDs, principal IDs, qualified repository names `<projectKey>/<repoKey>` (R-BAS-015) | Reach any route on a further endpoint |
-| Submit download events for its cached downloads, marked with its registration (R-BAS-016) | Submit any other audit event type |
+| Submit download events for its cached downloads, marked with its registration (R-BAS-016), and its count of cache hits per content, which moves the download statistics of the content in the repositories its registration distributes (R-BAS-140, [H-2582](#h-2582--a-bastion-token-moves-the-download-statistics-of-the-repositories-its-registration-distributes)) | Submit any other audit event type; move the statistics of a repository its registration does not distribute |
 | Make the main installation mark its forwarded responses and refuse a forwarded write (R-BAS-013, R-BAS-095's backstop) | Turn an anonymous forwarded request into anything but anonymous |
 | Read its registration's configuration in the handshake (R-BAS-093) and, while the registration's web interface is on, its public catalogue (R-BAS-101) | Read another registration's configuration or catalogue, or a catalogue while `gui` is off |
 
@@ -746,7 +746,7 @@ that no mechanism of the Bastion holds, because the chart leaves it to the clust
 are recorded on this page as well, each with the package whose mechanism has it: H-2280 to H-2283, H-2285, H-2289 to H-2297,
 H-2349 to H-2351, H-2355 (H-2291 and H-2349 are E13's, built; H-2281 to H-2283 and H-2355 E8's, live; H-2354 is closed by Q-BAS-552); so are the gaps of the public catalogue's wire (W-35, interface version 8),
 H-2305 to H-2307, of its builder (W-35's P6), H-2308 to H-2314, of the catalogue at the Bastion (W-35's P7), H-2315 to H-2321, of the web interface (W-35's P9), H-2324 to H-2327, with its generic files (W-35's P9d), H-2328 (closed on 2026-12-04), of what the web interface shows (W-35's P12), H-2330, and of its search engines (W-35's P10), H-2334 to H-2337; so are the gaps of the packages built since: H-2356
-(E9a), H-2359 (E15), H-2360 and H-2361 (E10), H-2362 (E11), H-2323 (W-35's P8 with E17), H-2370 (E19);
+(E9a), H-2359 (E15), H-2360 and H-2361 (E10), H-2362 (E11), H-2323 (W-35's P8 with E17), H-2370 (E19), H-2582 (W82-E);
 and of a registration the configuration declares (R-BAS-127), H-2366 and H-2367; and of the documentation of the web interface (W-35's
 P11), H-2338 and H-2339; and of what a Bastion may distribute (R-BAS-134, W-41's B1), H-2445; and of the mark that keeps a Bastion off the main installation's Valkey (R-BAS-136), H-2451
 and H-2452; and of the Bastion's own Valkey (R-BAS-034, Bastion Valkey P3), H-2453; and of the deployments' share of a registration's
@@ -976,6 +976,30 @@ A replica with no one behind it counts usage twice, too. When the main installat
 sends it again with the next flush, so those rows are stored twice: at most 10,000 rows per lost answer (Q-BAS-552). Live since E9b
 (2026-11-26), per batch since Q-BAS-552. The counters are not affected, only the overview's rows at the Bastion's place; usage rows
 carry no ID that the intake could hold once, as spooled events do (Q-BAS-546).
+
+### H-2582 · A Bastion token moves the download statistics of the repositories its registration distributes
+
+Stage: the reporting batch's `served` (R-BAS-140, [Q-BAS-561](../spec/bastion.md#q-bas-561--a-bastion-reports-its-cache-hits-per-content-once-a-minute-and-the-cleanup-condition-waits-for-its-reports);
+package W82-E, built on 2026-12-05). Subject: `item_download_stats` of the items in the repositories the registration distributes, and the
+cleanup condition `notDownloadedForDays` there. Live on every main installation with a Bastion since interface version 24.
+
+The holder of the Bastion token, or a taken-over pod, can
+
+- **raise the download counts** of any content in those repositories: at most 2^32 per content and report, 10,000 contents a report, and
+  one report with rows per unit of the registration's events budget (Q-BAS-117; 200 events a second by default, so two such reports a
+  second, about 8.6 × 10^13 downloads a second at the bounds) [derived]. The statistics screens then show figures that are the Bastion's
+  word, as its usage is (H-2282);
+- **keep content from the condition**: a report that names a content now moves its last download to the receipt, so a rule with
+  `notDownloadedForDays` never selects it; not reporting, or reporting a loss, holds the condition back in every repository the
+  registration distributes, and each run names the registration in its `skipped` row.
+
+What it does not reach: a repository its registration does not distribute (the statement joins `repository_bastion` for the token's own
+registration, through a virtual repository only the distributed members); another registration's time of report; the downloader of an item
+(a Bastion's report sets none); a time after the receipt (a report places a time only back from it); the conditions `olderThanDays`,
+`keepNewest` and the release lines, which read no downloads, and every protection of R-STOR-038. A resend counts nothing twice (the report's
+ID). The effect is that content stays stored: no deletion is caused, and the figures are attributable, since `bastion_served` and the run's
+reason name the registration. What would close it: nothing planned; the statistics of a Bastion's cache hits are, like its usage, the word
+of the one party that saw them. Revoking the token or disabling the registration ends it.
 
 ### H-2283 · The main installation keeps the addresses of a Bastion's blocks
 

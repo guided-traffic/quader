@@ -158,6 +158,8 @@ func newWorld(t *testing.T, o worldOptions) *world {
 		// The audit of a read route with a body is the forward mode of R-NPM-038 here; with the OSV source on the default is the
 		// local mode, answered from quader's own data (R-VULN-017, Q-VULN-44), which test/integration/vulnaudit tests.
 		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off",
+		// The download statistics of a cold run are written within a second, so a test that reads them (R-BAS-140) waits no ten.
+		"QUADER_STORAGE_STATS_FLUSH_INTERVAL=1s",
 	}
 	if !o.NoRecordDownloads {
 		env = append(env, "QUADER_AUDIT_RECORD_DOWNLOADS=true")

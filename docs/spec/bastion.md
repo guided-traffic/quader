@@ -670,7 +670,10 @@ The Bastion interface has a version of its own, separate from the release number
   21, a caller's limits and a usage row name the rules whose figures the main installation chose, `rules` (R-BAS-096,
   [Q-BAS-555](#q-bas-555--a-caller-in-several-groups-is-charged-at-a-bastion-the-figures-the-main-installation-computes));
   22, the status's `handovers`, each connection's last read and last failed handover at the replica (R-BAS-075,
-  [H-1480](#h-1480--the-bastions-screen-shows-what-the-main-installation-can-sign-not-what-a-bastion-can-read)). The version is `iface.InterfaceVersion`; the comment beside it names the same list.
+  [H-1480](#h-1480--the-bastions-screen-shows-what-the-main-installation-can-sign-not-what-a-bastion-can-read));
+  23, the catalogue's kind of a signed generic file's report of its signatures (R-BAS-103, H-2328);
+  24, the reporting batch's `served`, a replica's count of its cache hits per content (R-BAS-140,
+  [Q-BAS-561](#q-bas-561--a-bastion-reports-its-cache-hits-per-content-once-a-minute-and-the-cleanup-condition-waits-for-its-reports)). The version is `iface.InterfaceVersion`; the comment beside it names the same list.
 
 Acceptance criteria:
 
@@ -1124,6 +1127,11 @@ most `bastions.downloads.max_batch` (owner, [Q-BAS-13](#q-bas-13--downloads-serv
   the main installation did not take. The body bound is `max_batch` × 10 KiB + 10,000 × 1,024 bytes + 256 KiB, about 20 MiB with the
   defaults (1,024 bytes a row since [Q-BAS-555](#q-bas-555--a-caller-in-several-groups-is-charged-at-a-bastion-the-figures-the-main-installation-computes), which lets a row name up to eleven rules); a larger body is refused `413` before it is decoded (`TestR_BAS_016_ABodyAboveTheBoundIsRefused413`,
   `TestR_LIM_045_AFlushSendsItsUsageInBatchesOfAtMostMaxUsageRows`).
+- *Since interface version 24 ([R-BAS-140](#r-bas-140--a-bastions-cache-hits-count-as-downloads-at-the-main-installation)):* a batch may
+  carry `served`, one report of the downloads the replica served from its cache counted per repository and content, about once a minute
+  and whatever `audit.record_downloads` says; it moves the download statistics of the items that hold the content. A report that breaks its
+  contract refuses the batch `422` at `/served`; one with rows or a loss costs the budget one unit (100 events). The body bound gains
+  10,000 × 256 bytes, about 22 MiB with the defaults.
 
 ```yaml
 bastions:                              # the main installation's section (the Bastion's own is bastion)
@@ -2597,6 +2605,10 @@ Priority: **MVP** · Covers: RMT-041
 - A drain gives every event it spools an `id` (a random UUID), which the rest file copies unchanged, so a line delivered twice is
   recorded once by the main installation (R-BAS-016, [Q-BAS-546](#q-bas-546--a-spooled-download-event-carries-an-id-and-the-main-installation-records-each-id-once));
   an event sent from the buffer carries none.
+- *Since interface version 24:* every serve this rule reports is also counted per repository and content, whatever `recordDownloads`
+  says, and reported about once a minute in the batch's `served`; the drain spools the reports the main installation did not take as lines
+  of the same file, whatever `spool_max_events` says
+  ([R-BAS-140](#r-bas-140--a-bastions-cache-hits-count-as-downloads-at-the-main-installation)).
 
 ```yaml
 bastion:
@@ -2655,6 +2667,9 @@ carries an address, a token, a path or a repository's name):
 | `quader_bastion_audit_events_total` | counter | `outcome` (`sent`, `spooled`, `dropped`) |
 | `quader_bastion_audit_buffer_events` | gauge | — |
 | `quader_bastion_audit_events_dropped_total` | counter | — |
+| `quader_bastion_served_downloads_total` | counter | `outcome` (`sent`, `spooled`, `lost`): the downloads served from the cache by what became of their count (R-BAS-140) |
+| `quader_bastion_served_contents` | gauge | — (the contents counted and not yet taken by the main installation) |
+| `quader_bastion_served_reported_timestamp_seconds` | gauge | — (the last report the main installation took; 0 before the first) |
 | `quader_bastion_handovers_total` | counter | `outcome` (`read`, `fallback`, `continued`, `refused`) |
 | `quader_bastion_fill_bytes_total` | counter | `source` (`main`, `store`), `class` (`authenticated`, `anonymous`) |
 | `quader_bastion_handover_enabled`, `quader_bastion_handover_cooldown` | gauge | — |
@@ -2864,7 +2879,8 @@ Priority: **MVP** · Covers: quader-only
 - **Readiness** does not depend on the main installation
   ([Q-BAS-44](#q-bas-44--unreachable-means-a-failed-handshake-or-a-stale-feed)): a replica that cannot reach it still serves what
   the grace period allows. It fails while draining, while the listeners are not bound, and before the cache backend's first
-  check passed.
+  check passed. The reported check `servedDownloads` (R-BAS-140) fails while the replica's reports of its cache hits are overdue at the
+  main installation and, like every reporter's state, never makes the replica unready.
 - **Drain** follows R-ARCH-024: readiness flips, the drain delay passes, in-flight requests finish within the termination grace
   period, the sweeper and the buffer's flush loop stop, the engine drains, the audit buffer is sent or spooled (R-BAS-039), the link
   and the token reloader stop, the Valkey leases are released. A transfer cut at the deadline is
@@ -8529,6 +8545,70 @@ Acceptance criteria:
   `npm-local` fetched twice through the Bastion with the route's headers, revoked, refused within the bound (0.9 s in the run of
   2026-12-01), and the passed, the kept and the Bastion's own refusal are the same bytes.
 
+## A Bastion's cache hits at the main installation
+
+The cleanup condition "not downloaded for N days" ([storage.md](storage.md) R-STOR-038) reads the items' last download. A Bastion that
+serves from its own cache moved none (H-2576 as it stood until 2026-12-05), so content pulled only through a Bastion would have been
+deleted while in use. Under the owner's rules (internal processes must not fail, D11; a Bastion serves every format; the main
+installation's figures are right) and the Bastion principles (read-only, bears its load alone, the smallest footprint) the development agent
+chose a count per content that each replica reports once a minute on the channel it already has
+([Q-BAS-561](#q-bas-561--a-bastion-reports-its-cache-hits-per-content-once-a-minute-and-the-cleanup-condition-waits-for-its-reports)).
+
+### R-BAS-140 · A Bastion's cache hits count as downloads at the main installation
+Priority: **P1** · Covers: quader-only
+
+```mermaid
+sequenceDiagram
+  participant C as Caller
+  participant B as Bastion replica
+  participant M as Main installation
+  C->>B: GET (a hit of a counted entry)
+  B->>B: count[repository, digest] += 1, last = now (in memory)
+  Note over B: every minute of the replica's clock: cut into reports of ≤ 10,000 rows, each with an ID
+  B->>M: POST /api/v1/bastion/downloads {…, "served": {id, sentAt, rows}}
+  M->>M: one transaction: the ID once, the items' statistics, the registration's time of report
+  M-->>B: 204 (the report is taken; until then it waits and is sent again with its ID)
+```
+
+| What | Rule |
+|---|---|
+| What is counted | Every serve R-BAS-039 reports as a download: a hit, a check answered `304` or a caller that followed a fill, of an entry whose fill the main installation counted (R-BAS-059), in every format, a link's too. Counted whatever `recordDownloads` and `audit.record_downloads` say, per repository the request addressed and SHA-256 of the bytes served, with the count and the last time |
+| The count at the replica | In memory, at most 100,000 contents between two reports (`downloads.MaxServedContents`, about 20 MB); a download of a further content is lost, counted (`quader_bastion_served_downloads_total{outcome="lost"}`) and reported as lost with its time. A content's count stops at 2^32 (`iface.MaxServedCount`); its time still moves |
+| The report | Every minute of the replica's clock (`iface.ServedEvery`) the count is cut into reports of at most 10,000 rows (`iface.MaxServedRows`) in the order of repository and digest, each with a random UUID and the loss on the first; one report rides in each reporting batch (R-BAS-016) as `served`. A minute without a download sends a report without rows and without an ID, which says that the replica reported. A replica's first flush reports at once |
+| Until it is taken | A report waits until the main installation answered `2xx` and is sent again with the same ID and a new `sentAt`; no new cut is made while one waits, so an outage of any length holds one cut and one count. A report refused for good (`400`, `413`, `422`) is lost and the next report carries the loss. The drain cuts what is left and writes the waiting reports as lines of the audit spool with their IDs, whatever `spool_max_events` says; any replica delivers them with its own `sentAt` (R-BAS-039) |
+| The clock | The times of a report are the replica's clock, and only their distance to `sentAt` counts: the main installation places a row's last download at its time of receipt minus (`sentAt` − `last`), never later than the receipt. A replica whose clock is off moves no time; the error is the report's transit, and for a spooled line another replica delivers, the difference of the two replicas' clocks |
+| At the main installation | One transaction per report: the ID into `bastion_spooled_event`, kept `bastions.downloads.max_age` after the receipt; a report whose ID was held moves no statistics (a resend after a lost answer). Otherwise each row counts in the repository it names only where the registration distributes it (R-BAS-134), for a virtual repository in every member, recursively, the registration distributes too (R-AUTHZ-043): every live item there that holds the content adds the count to `downloads` and moves `last_download_at` to the later time, in item id order as the statistics buffer writes (R-STOR-015); the downloader stays unknown. Then `bastion_served` notes the registration's time of report (the receipt) and of loss (the later one) |
+| What it costs | One statement a minute per replica, one more per further 10,000 contents; the report with rows costs the registration's budget one unit (100 events, Q-BAS-117), one without rows nothing; the body bound grows by 10,000 × 256 bytes. The serving path takes one map update under the reporter's lock and no I/O |
+| The cleanup condition | `notDownloadedForDays` judges no repository a registration distributes while that registration, not disabled and with a report before, last reported more than 15 minutes (`iface.ServedOverdue`) before the run, or lost a served download at or after the start of the rule's days: the run notes the repository once as `skipped` with the reason (R-STOR-042) and removes and marks nothing there, and a later run judges it once the reports go through. A registration that never reported has served nothing from a cache; a disabled one serves nothing. The other conditions read no downloads and are not held back |
+| What the replica shows | `quader_bastion_served_downloads_total{outcome}` (`sent`, `spooled`, `lost`), `quader_bastion_served_contents`, `quader_bastion_served_reported_timestamp_seconds` (R-BAS-040), and the reported check `servedDownloads`, which fails at the age at which the main installation stops judging (since its start before the first report) and never makes the replica unready (R-BAS-043) |
+
+Interface version 24 carries the member. No setting: the minute, the fifteen minutes and the bounds are constants of the interface
+(`iface.ServedEvery`, `iface.ServedOverdue`, `iface.MaxServedRows`, `iface.MaxServedCount`), each justified in Q-BAS-561. *Built on
+2026-12-05 (package W82-E):* the count in [served.go](../../internal/bastion/downloads/served.go) and its flush and spool in
+[reporter.go](../../internal/bastion/downloads/reporter.go); the check in [server.go](../../internal/bastion/server/server.go)
+`addServedCheck`; the wire in [served.go](../../internal/bastion/iface/served.go); the intake in
+[served.go](../../internal/bastionmain/served.go) and `Accept` of [downloads.go](../../internal/bastionmain/downloads.go); the statements
+`BastionServedStamp`, `BastionServedNote` and `BastionServedUnknown` in
+[bastion_downloads.sql](../../internal/meta/postgres/queries/bastion_downloads.sql); the table in migration `00205_bastion_served`; the
+condition in [served.go](../../internal/cleanup/served.go).
+
+Acceptance criteria:
+
+- Unit ([served_test.go](../../internal/bastion/downloads/served_test.go), a moved clock, milliseconds, no payload):
+  `TestR_BAS_140_AReplicaCountsItsServedDownloadsPerContentAndReportsThemEveryMinute`,
+  `TestR_BAS_140_AReportWaitsWithItsIDUntilTheMainInstallationTookIt`,
+  `TestR_BAS_140_AFullCountLosesANewContentAndALargeCountTakesSeveralReports` (100,001 digests in memory, half a second),
+  `TestR_BAS_140_ADrainSpoolsTheCountAndAnotherReplicaDeliversIt`; at the main installation
+  `TestR_BAS_140_AReportOfServedDownloadsIsCheckedChargedAndPlacedOnTheMainInstallationsClock`
+  ([served_test.go](../../internal/bastionmain/served_test.go)).
+- Integration without a Bastion (`bastioniface`, about 1 s beside the package's set-up, three items over two blobs of a few bytes):
+  `TestR_BAS_140_ABastionsCacheHitsMoveTheDownloadStatisticsOfTheItemsItDistributes` (through a virtual repository into the distributed
+  member and no other, a replica clock two hours off, the same report twice counted once, the loss placed back).
+- Integration with the Bastion in process (`bastion`, inside `TestR_BAS_016_R_BAS_039_DownloadsServedFromTheCacheAreAuditedAtTheMainInstallation`,
+  about 1 s more per variant, six npm tarballs of a few hundred bytes): a warm run moves the tarballs' statistics by one download each once
+  the replica's minute passed.
+- Integration of the condition (`cleanup`, about 4 s, two npm versions): `TestR_BAS_140_ARepositoryWhoseBastionReportsAreOverdueIsNotJudged`.
+
 ## A registration the configuration declares
 
 The owner's wish of 2026-11-26: "Kannst du bitte dafür sorgen, dass der Bastion immer mit der Instanz verbunden wird, auch wenn du die DB
@@ -8657,8 +8737,10 @@ Acceptance criteria:
 - **What the internet reaches.** The Bastion's ingress and its read flow; no management API, no login, no UI (R-BAS-003). Every
   decision about a caller is the main installation's, made by its own routes or its decision point (R-BAS-011, R-BAS-013); the
   Bastion only replays it for a bounded time (R-BAS-020).
-- **What the Bastion token can do.** Check credentials, read the feed, submit download events; never read a package or write
-  (R-BAS-005). Its holder's remaining powers are H-386.
+- **What the Bastion token can do.** Check credentials, read the feed, submit download events and its count of cache hits, which moves
+  the download statistics of the repositories its registration distributes (R-BAS-140,
+  [H-2582](../security/bastion.md#h-2582--a-bastion-token-moves-the-download-statistics-of-the-repositories-its-registration-distributes));
+  never read a package or write (R-BAS-005). Its holder's remaining powers are H-386.
 - **What a compromised Bastion pod reaches.** Its own cache and Valkey, the main installation's interface with the Bastion token,
   and, through forwarded requests, only what the credentials of callers passing through it can read; it sees those credentials
   in transit, and below `/v2/` the registry tokens the main installation's token service issues to them, in the token service's
@@ -17767,6 +17849,50 @@ R-BAS-019, R-BAS-022, H-442, H-1242; H-1420 closed; code: `learnShape` and `anon
 [background.go](../../internal/bastion/engine/background.go), `errShapeNone` in [respond.go](../../internal/bastion/engine/respond.go),
 whose `401` now says "A credential that may read this repository is needed." instead of "anonymous access is off".
 
+### Q-BAS-561 · A Bastion reports its cache hits per content once a minute, and the cleanup condition waits for its reports
+
+Status: **Decided by the development agent on 2026-12-05 under the owner's rules** (D11: internal processes must not fail; a Bastion
+serves every format; the main installation's figures are right) **and the Bastion principles** (read-only by construction, bears its load
+alone, the smallest footprint). It closes the part of H-2576 that the cleanup rules made live (W-82's risk R1) and narrows the rest.
+
+Context: "not downloaded for N days" and the statistics screens read `item_download_stats`, which a Bastion's cache hit never moved: the
+only trace was `artifact.downloaded` of R-BAS-016, off by default, without an item, on the Bastion's clock and dropped when its buffer
+was full. Content pulled only through a Bastion counted as not downloaded and a rule would delete it while in use.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A count per repository and content at each replica, cut every minute into reports with an ID on the reporting batch; the intake stamps the items that hold the content; the condition waits while a registration's reports are overdue or lost one (chosen) | R-BAS-140 | Aggregated (one statement a minute per replica, whatever the traffic), asynchronous, off the serving path; every format, since every reported serve names its repository and digest; no new route, credential or state the internet reaches; a resend counts once | A content held by several items of the reached repositories counts at each; a crash loses the count since the last report |
+| (b) Stamp from the download events (what H-2576 named) | Every hit an event, sent whatever `audit.record_downloads` says | No new member | One event per hit on the wire and in the intake's budget, the events a full buffer drops are lost for the statistics too; "cheap, aggregated" is not met |
+| (c) The main installation names the item in the marking, the Bastion counts per item | `Quader-Bastion-Counted: download; item=<id>` | Exact per path | Every fill path, the cache entry's format and the handover change for every format; the Bastion holds internal identifiers of the main installation (the k3 note of W-35) |
+| (d) No report: the condition never selects in a repository a Bastion distributes | | No code at the Bastion | The condition is useless exactly where content is published; the figures stay wrong |
+
+**Choice:** (a). The details, each against the owner's rules:
+
+- **Per content, not per path.** `item_download_stats` is kept per item; the Bastion knows the repository addressed and the digest of the
+  bytes served, never an item. The intake counts at every live item that holds the content in the repositories the registration
+  distributes, through a virtual repository in its distributed members (the members a Bastion resolves through, R-AUTHZ-043). Content held
+  at two paths (a generic file uploaded twice, one layer under two image names of one repository) counts at both; the time, which the
+  condition reads, is right for both. Recorded as what is left in H-2576.
+- **Once a minute** (`iface.ServedEvery`): the condition reads days; the main installation's own buffer flushes every 10 s (R-STOR-015). A
+  minute keeps the intake at one statement per replica and minute and bounds what a crash loses to a minute. No setting: no operator has a
+  reason to trade these two.
+- **The clock** is the main installation's, as `asOf` is the server's ([api-and-ui.md](api-and-ui.md) Q-UI-1701): it takes from the
+  replica only a distance, `sentAt` − `last`, and places it back from its own time of receipt, so a replica's clock that is off moves
+  nothing (unlike the events' times, [H-439](#h-439--download-events-enter-the-audit-trail-with-the-time-the-bastion-reports)).
+- **Idempotent:** each report with rows or a loss has a UUID, kept once in `bastion_spooled_event` in the transaction that moves the
+  statistics; a waiting report keeps its ID and is never merged, and no new cut is made while one waits, which also bounds the memory of an
+  outage at one cut and one count (100,000 contents each, `downloads.MaxServedContents`, the usage buffer's bound, Q-LIM-308).
+- **Overdue after 15 minutes** (`iface.ServedOverdue`), per registration: fifteen reports missed is an outage, not jitter, and a run that
+  skips a repository is repeated by the next run. A disabled registration is left out (it serves nothing); a registration that never
+  reported has served nothing from a cache. A lost download blinds the condition for exactly the rule's days after it, since it could matter
+  no longer. Per replica was weighed and rejected: pod names change with every rollout, so a replica that is gone could not be told from
+  one cut off.
+- **The budget**: a report with rows costs one unit of the registration's events limiter (Q-BAS-117), so a stolen token cannot send
+  reports at the rate of the interface; one a minute per replica fits the default budget a hundredfold.
+
+**Applied in the spec:** R-BAS-016, R-BAS-039, R-BAS-040, R-BAS-140, H-2576 (narrowed), [storage.md](storage.md) R-STOR-015,
+R-STOR-038, R-STOR-042; [security/bastion.md](../security/bastion.md) H-2582. Interface version 24, migration `00205_bastion_served`.
+
 ## What this does not cover
 
 ### H-382 · A volumetric attack on bandwidth is not absorbed by the Bastion
@@ -18669,19 +18795,31 @@ kind of the catalogue's grammar), which a list then reads once.
 *Kept on 2026-12-04 by the development agent:* a list shows the grade, and the version's page shows when, by which unit and against which
 database. That split is the owner's "simple by default, details on demand" (R-UI-067), so the gap stays as it is.
 
-### H-2576 · A download a Bastion serves from its cache moves no last download at the main installation
+### H-2576 · A Bastion replica that ends without its drain loses its count of cache hits since its last report
 
-Stage: R-BAS-039, [storage.md](storage.md) R-STOR-038 (the cleanup condition `notDownloadedForDays`). Subject: every version and image
-of a repository a Bastion serves whose clients fetch it only through that Bastion.
+Stage: R-BAS-140, [storage.md](storage.md) R-STOR-038 (the cleanup condition `notDownloadedForDays`). Subject: the download statistics of
+the content a Bastion serves from its cache, and the versions a rule with that condition removes by them.
 
-A cache hit at a Bastion reaches the main installation only as the audit event `artifact.downloaded` of `POST /api/v1/bastion/downloads`,
-and only while `audit.record_downloads` is on (default off): it names the repository, the request path and the content's SHA-256, no item
-and no version, its time is the Bastion's, a full buffer drops it (H-391), and it never writes `item_download_stats`. The usage report
-(R-LIM-045) counts requests and bytes per repository and hour, no item. A file link's use is noted on the link (`file_link.last_used_at`),
-not on the item. So a version pulled only through a Bastion counts as not downloaded since the Bastion last fetched it from the main
-installation (a handover or a fill stamps the item, R-STOR-015), and a rule with `notDownloadedForDays` selects it: the main installation
-removes it, the Bastion serves it until its own cache drops it, then answers `404`. Live from the cleanup rules wherever a Bastion serves a
-repository a rule with that condition reaches. What would close it: the intake stamps `item_download_stats.last_download_at` of the item
-the event's repository and SHA-256 name, for every cache hit and not only while downloads are audited, which needs the Bastion to send its
-hits whatever `audit.record_downloads` says; a channel of its own, not built with the rules. Until then the operator of a Bastion leaves
-its repositories out of such rules, or uses `olderThanDays` and `keepNewest` there.
+*Narrowed on 2026-12-05 by [Q-BAS-561](#q-bas-561--a-bastion-reports-its-cache-hits-per-content-once-a-minute-and-the-cleanup-condition-waits-for-its-reports):*
+until then a cache hit moved no `last_download_at` at all, so a rule removed what was pulled only through a Bastion. Since interface version
+24 every replica reports its hits per content once a minute, and the condition judges no repository whose registration's reports are
+overdue or lost one within the rule's days. What is left, per case:
+
+- **A replica that ends without its drain** (a crash, an out-of-memory kill, a lost node) loses its count since the last report the main
+  installation took, without a trace: at most one minute while the main installation is reachable, as the main installation's own buffer
+  loses one flush interval (R-STOR-015); during an outage the whole outage. The outage itself holds the condition back, but the first report
+  of the restarted replica ends that, and a version used only during the outage then counts as not used. Live wherever a Bastion serves; real
+  only for content used in that window and in no other within the rule's days. What would close it: a marker in the cache backend that a
+  replica writes at its start and its drain removes, so that a replica finding a marker without a drain reports a loss at the time of that
+  replica's last report.
+- **One replica cut off while another reports.** The time of report is the registration's, not the replica's (pod names change with every
+  rollout), so a replica that cannot reach the main installation while a sibling can keeps the condition going: its waiting hits arrive
+  when it reconnects, after a run may have judged. Real only for a network fault that separates the replicas of one Bastion.
+- **Content at several paths counts at each.** A report names a repository and a digest, so every live item of the reached repositories
+  that holds the bytes takes the count (a generic file uploaded twice, a layer shared by two images of one OCI repository): the figure of
+  each is too high by the other's downloads; the time, which the condition reads, is right.
+- **A registration nobody disables.** A Bastion that is gone for good while its registration stays enabled holds the condition back in its
+  repositories for ever; each run says so by name in its skipped row. Disabling or deleting the registration ends it.
+- **Other readers of the last download.** A sweep that removes content by `last_download_at` on its own (outside the cleanup rules) takes
+  the stamp, but holds back for an overdue registration only where it asks `BastionServedUnknown` as the rules do.
+- A volume backend without a persistent volume loses the spooled reports with the pod, as the spooled events (H-391).

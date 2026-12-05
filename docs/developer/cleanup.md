@@ -39,6 +39,7 @@ flowchart LR
 | [internal/cleanup/service.go](../../internal/cleanup/service.go) | Create, replace, delete, disable all, trigger, the gate (`enqueueRun`, `startQueued`), stop, the reads |
 | [internal/cleanup/run.go](../../internal/cleanup/run.go) | The job's handler: the executor, its checks before every batch, preview, mark, the removal of a package, files, finish, the report |
 | [internal/cleanup/marks.go](../../internal/cleanup/marks.go) | Marks, Keep, exceptions, the marks of versions for their reads, the selectors of an instance-wide rule |
+| [internal/cleanup/served.go](../../internal/cleanup/served.go) | A Bastion's reports (bastion.md R-BAS-140): `skipServed` notes a repository as `skipped` while a registration that distributes it is overdue with its reports of cache hits or lost one within the rule's days (`BastionServedUnknown`), only for a rule with `notDownloadedForDays` |
 | [internal/cleanup/dispatch.go](../../internal/cleanup/dispatch.go) | The task `cleanup-dispatch`: lost runs, due rules, due marks, waiting runs, the history's retention, the gauge |
 | [internal/meta/postgres/queries/cleanup.sql](../../internal/meta/postgres/queries/cleanup.sql) | Every statement; rows go out as JSON documents |
 | [internal/meta/postgres/migrations/00204_cleanup_rules.sql](../../internal/meta/postgres/migrations/00204_cleanup_rules.sql) | `cleanup_rules`, `cleanup_runs`, `cleanup_run_items`, `cleanup_marks`, `cleanup_exceptions`, `cleanup_run_gate` |
@@ -52,7 +53,9 @@ flowchart LR
    the rule's snapshot, records `cleanup.run.started` or `cleanup.marks.executed`, locks the gate and starts the oldest waiting runs a
    slot is free for: each gets its job `cleanup-run` and the status `running`.
 2. The job's handler (`RunJob`) reads the run, builds the executor from the snapshot and walks the repositories the rule reaches
-   (one, or every eligible repository the instance-wide selectors and formats name).
+   (one, or every eligible repository the instance-wide selectors and formats name). A rule with `notDownloadedForDays` first asks whether
+   a Bastion leaves the repository's downloads unknown (`skipServed`); if so the run writes one `skipped` item with the reason and goes on
+   to the next repository.
 3. Per repository it reads the format's withheld versions once, then pages of packages (`cleanup.batch_size`; an execution pages the
    packages of its due marks). Before every page `check` reads the run's status, the deletion pause (a run that removes) and the bounds.
 4. Per package: the units without the withheld, the rule's selection without protections, and only when it selects anything the

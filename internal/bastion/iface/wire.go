@@ -423,6 +423,9 @@ type DownloadsRequest struct {
 	Usage UsageReport `json:"usage"`
 	// Status is the sending replica's state (R-UI-240).
 	Status ReplicaStatus `json:"status"`
+	// Served is one part of the downloads the replica served from its cache, counted per content (R-BAS-140), present about every
+	// [ServedEvery] and absent from every other batch.
+	Served *ServedReport `json:"served,omitempty"`
 }
 
 // DownloadEvent is one artifact the Bastion served from its cache (R-BAS-016,

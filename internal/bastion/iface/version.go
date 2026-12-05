@@ -88,4 +88,7 @@ package iface
 //
 // Version 23 (R-BAS-103, H-2328): the catalogue's kind [CatalogueFileSignatures], a signed generic file's report of its signatures
 // (files/<project>/<repo>/signatures/<path...>), which a Bastion's file page shows.
-const InterfaceVersion = 23
+//
+// Version 24 (R-BAS-140, Q-BAS-561): the reporting batch's member served ([ServedReport]), the downloads a replica served from its cache
+// counted per content, which move the download statistics of the main installation's items.
+const InterfaceVersion = 24

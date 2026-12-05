@@ -10528,7 +10528,9 @@ export interface paths {
         /**
          * List what a cleanup run did to each version
          * @description The versions (or files) a run selected, marked, unmarked, removed, found no longer matching or failed on, in their order, kept for
-         *     `cleanup.item_detail_retention` (R-STOR-042); `status` filters. Permission as for the run.
+         *     `cleanup.item_detail_retention` (R-STOR-042), and one row `skipped` per repository the run did not judge, with the reason in
+         *     `message` (a Bastion that distributes it leaves its downloads unknown to `notDownloadedForDays`, bastion.md R-BAS-140); `status`
+         *     filters. Permission as for the run.
          */
         get: operations["listCleanupRunItems"];
         put?: never;
@@ -17969,6 +17971,32 @@ export interface components {
                     upstreamRequests: number;
                 }[];
             };
+            /** @description One report of the downloads the replica served from its cache, counted per repository and content (R-BAS-140, Q-BAS-561), about once a minute; the main installation adds it to the download statistics of the items that hold the content. The times are the replica's clock and count only by their distance to sentAt. A report with rows or a loss carries an id, which the main installation takes once. */
+            served?: {
+                /** Format: uuid */
+                id?: string;
+                /** Format: date-time */
+                sentAt: string;
+                rows: {
+                    /** @description The qualified name the downloads were addressed to. */
+                    repository: string;
+                    sha256: string;
+                    /** Format: int64 */
+                    count: number;
+                    /** Format: date-time */
+                    last: string;
+                }[];
+                /**
+                 * Format: int64
+                 * @description Downloads the replica served but could not count or report.
+                 */
+                lost?: number;
+                /**
+                 * Format: date-time
+                 * @description The latest of the lost downloads, set with lost.
+                 */
+                lostLast?: string;
+            };
             /** @description The sending replica's state (R-UI-240); at most 100 blocks, the newest. */
             status: {
                 replica: string;
@@ -23373,8 +23401,11 @@ export interface components {
             package: string;
             version: string;
             path: string;
-            /** @enum {string} */
-            status: "selected" | "marked" | "unmarked" | "removed" | "unmatched" | "failed";
+            /**
+             * @description `skipped` is a repository the run did not judge (R-BAS-140): package, version and path are empty, message says why.
+             * @enum {string}
+             */
+            status: "selected" | "marked" | "unmarked" | "removed" | "unmatched" | "failed" | "skipped";
             sizeBytes: number;
             bytesFreed: number;
             /** Format: date-time */
@@ -44852,7 +44883,7 @@ export interface operations {
     listCleanupRunItems: {
         parameters: {
             query?: {
-                status?: "selected" | "marked" | "unmarked" | "removed" | "unmatched" | "failed";
+                status?: "selected" | "marked" | "unmarked" | "removed" | "unmatched" | "failed" | "skipped";
                 /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
                 limit?: components["parameters"]["Limit"];
                 /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */

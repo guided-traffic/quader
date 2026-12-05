@@ -119,8 +119,9 @@ func TestR_BAS_009_AnInterfaceMismatchKeepsTheEventsAndTheSpool(t *testing.T) {
 	if err := e.r.Drain(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, reqs := spoolLines(t, e); len(reqs) != 1 || len(reqs[0].Events) != 2 {
-		t.Fatalf("the drain after a mismatch spooled %+v, want both events", reqs)
+	// The second line is the count of the served downloads (R-BAS-140).
+	if _, reqs := spoolLines(t, e); len(reqs) != 2 || len(reqs[0].Events) != 2 || reqs[1].Served == nil {
+		t.Fatalf("the drain after a mismatch spooled %+v, want both events and the count", reqs)
 	}
 
 	b := newEnv(t, func(_ *config.BastionAudit, o *downloads.ReporterOptions) { o.Spool = e.spool })
@@ -128,7 +129,7 @@ func TestR_BAS_009_AnInterfaceMismatchKeepsTheEventsAndTheSpool(t *testing.T) {
 	if err := b.r.Adopt(ctx); err == nil {
 		t.Fatal("a delivery refused for the version was not reported")
 	}
-	if _, reqs := spoolLines(t, e); len(reqs) != 1 || len(reqs[0].Events) != 2 {
+	if _, reqs := spoolLines(t, e); len(reqs) != 2 || len(reqs[0].Events) != 2 {
 		t.Fatalf("the spool after a mismatch: %+v", reqs)
 	}
 	b.snd.fail = nil

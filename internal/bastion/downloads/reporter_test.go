@@ -320,8 +320,8 @@ func TestR_BAS_039_ADrainSendsWhatItCanAndSpoolsTheRest(t *testing.T) {
 				t.Errorf("file %s", name)
 			}
 			lines := strings.Split(strings.TrimSpace(content), "\n")
-			if len(lines) != 3 {
-				t.Fatalf("lines = %d, want 10+10+5", len(lines))
+			if len(lines) != 4 {
+				t.Fatalf("lines = %d, want 10+10+5 and the count of the served downloads (R-BAS-140)", len(lines))
 			}
 			var first iface.DownloadsRequest
 			if err := iface.DecodeStrict(strings.NewReader(lines[0]), &first); err != nil {
@@ -376,7 +376,8 @@ func TestR_BAS_039_TheSpoolIsBoundedBySpoolMaxEvents(t *testing.T) {
 		if got := maintest.Value(e.m.AuditEvents.WithLabelValues("dropped")); got != float64(tc.lost) {
 			t.Errorf("max %d: dropped %v, want %d", tc.max, got, tc.lost)
 		}
-		if got := len(e.spool.Files()); (tc.spooled > 0) != (got == 1) {
+		// The count of the served downloads is spooled whatever the bound of the events (R-BAS-140), so there is always a file.
+		if got := len(e.spool.Files()); got != 1 {
 			t.Errorf("max %d: files %d", tc.max, got)
 		}
 	}
@@ -431,8 +432,8 @@ func TestR_BAS_039_AnotherReplicaDeliversASpoolFileAndDeletesItAfter2xx(t *testi
 		t.Fatalf("after the failure: %d events sent, %d files", len(b.snd.events()), len(a.spool.Files()))
 	}
 	for _, content := range a.spool.Files() {
-		if n := strings.Count(content, "\n"); n != 2 {
-			t.Errorf("the file keeps %d lines, want the 2 undelivered ones", n)
+		if n := strings.Count(content, "\n"); n != 3 {
+			t.Errorf("the file keeps %d lines, want the 2 undelivered ones and the count of the served downloads (R-BAS-140)", n)
 		}
 	}
 	b.snd.fail = nil

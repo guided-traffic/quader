@@ -1,4 +1,4 @@
-interface version 23
+interface version 24
 const APIPrefix = "/api/"
 const APIv1Prefix = "/api/v1/"
 const BearerScheme = "Bearer"
@@ -109,6 +109,8 @@ const MaxHandoverReasonBytes = 512
 const MaxPackageBytes = 512
 const MaxRegistryTokenBytes = 4096
 const MaxRuleIDBytes = 64
+const MaxServedCount = 1 << 32
+const MaxServedRows = 10_000
 const MaxStatusBlocks = 100
 const MaxStatusHandovers = 16
 const MaxSubjectRules = 11
@@ -144,6 +146,8 @@ const ReadNone Read = "none"
 const ReadPartial Read = "partial"
 const RegistryGrantPull = 1
 const RegistryTokenPrefix = "qdr_rgt_"
+const ServedEvery = time.Minute
+const ServedOverdue = 15 * time.Minute
 const SharingPerReplica Sharing = "per_replica"
 const SharingRefused Sharing = "refused"
 const SharingShared Sharing = "shared"
@@ -201,6 +205,8 @@ func (Read) Valid() bool
 func (RegistryGrant) Pulls(repository, pkg string) bool
 func (ReplicaStatus) MarshalJSON() ([]byte, error)
 func (ReplicaStatus) Validate() error
+func (ServedReport) Before(t time.Time) time.Duration
+func (ServedReport) Validate() error
 func (Subject) Header() string
 func (SubjectLimits) Header() string
 func (SubjectLimits) Valid() bool
@@ -361,6 +367,7 @@ type DownloadsRequest struct
 type DownloadsRequest: field Dropped int `json:"dropped"`
 type DownloadsRequest: field DroppedSince *time.Time `json:"droppedSince,omitempty"`
 type DownloadsRequest: field Events []DownloadEvent `json:"events"`
+type DownloadsRequest: field Served *ServedReport `json:"served,omitempty"`
 type DownloadsRequest: field Status ReplicaStatus `json:"status"`
 type DownloadsRequest: field Usage UsageReport `json:"usage"`
 type EdgeLimit struct
@@ -521,6 +528,17 @@ type ReplicaStatus: field Throughput ThroughputStatus `json:"throughput"`
 type RepositoryRead struct
 type RepositoryRead: field Read Read `json:"read"`
 type RepositoryRead: field Status int `json:"status,omitempty"`
+type ServedReport struct
+type ServedReport: field ID string `json:"id,omitempty"`
+type ServedReport: field Lost int64 `json:"lost,omitempty"`
+type ServedReport: field LostLast *time.Time `json:"lostLast,omitempty"`
+type ServedReport: field Rows []ServedRow `json:"rows"`
+type ServedReport: field SentAt time.Time `json:"sentAt"`
+type ServedRow struct
+type ServedRow: field Count int64 `json:"count"`
+type ServedRow: field Last time.Time `json:"last"`
+type ServedRow: field Repository string `json:"repository"`
+type ServedRow: field SHA256 string `json:"sha256"`
 type SharedState struct
 type SharedState: field Replicas int `json:"replicas"`
 type SharedState: field State Sharing `json:"state"`

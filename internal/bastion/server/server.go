@@ -406,8 +406,33 @@ func (s *Server) wireLink(d *engine.Deps) {
 		}
 		d.Downloads = downloads.NewReporter(o)
 	}
+	if rp, ok := d.Downloads.(*downloads.Reporter); ok {
+		s.addServedCheck(rp, d.Now)
+	}
 	buf := d.Downloads
 	s.link.Watch(func(st link.State) { buf.SetEnabled(st.Handshaken && st.RecordDownloads) })
+}
+
+// addServedCheck registers the reported check servedDownloads (R-BAS-140): it fails while the replica's last report of the downloads
+// it served from its cache, or its start before the first, lies longer than iface.ServedOverdue back, the age at which the main
+// installation stops judging the download condition in the repositories the registration distributes. Like every reporter of the
+// Bastion it never makes the replica unready (R-BAS-043): the Bastion serves on while the main installation is unreachable.
+func (s *Server) addServedCheck(rp *downloads.Reporter, now func() time.Time) {
+	if now == nil {
+		now = time.Now
+	}
+	started := now()
+	s.health.AddReported("servedDownloads", func(context.Context) error {
+		since, what := rp.LastServedReport(), "the main installation last took this replica's report of the downloads it served from its cache"
+		if since.IsZero() {
+			since, what = started, "the main installation took no report of the downloads this replica served from its cache since its start"
+		}
+		if age := now().Sub(since); age > iface.ServedOverdue {
+			return fmt.Errorf("%s at %s, %s ago; it judges no \"not downloaded for N days\" in the repositories this Bastion distributes "+
+				"until the reports go through again", what, since.UTC().Format(time.RFC3339), age.Round(time.Second))
+		}
+		return nil
+	})
 }
 
 // exportConstants sets the gauges that are configuration (R-BAS-040, R-BAS-041): the periods the alert rules

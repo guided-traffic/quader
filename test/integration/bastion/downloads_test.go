@@ -16,7 +16,8 @@ import (
 // TestR_BAS_016_R_BAS_039_DownloadsServedFromTheCacheAreAuditedAtTheMainInstallation: a cold run is recorded by
 // the main installation as the caller's own downloads (no origin); a warm run served from the cache is reported
 // by the Bastion and recorded as artifact.downloaded with origin bastion, the caller's token ID and address and
-// the content address, within two flush intervals; no download is counted twice.
+// the content address, within two flush intervals; no download is counted twice. Since R-BAS-140 the warm run also moves the
+// tarballs' download statistics once the replica's minute passed (its clock is moved), about 1 s more per variant.
 func TestR_BAS_016_R_BAS_039_DownloadsServedFromTheCacheAreAuditedAtTheMainInstallation(t *testing.T) {
 	w := newWorld(t, worldOptions{})
 	const n = 6
@@ -34,6 +35,12 @@ func TestR_BAS_016_R_BAS_039_DownloadsServedFromTheCacheAreAuditedAtTheMainInsta
 				addr = "203.0.113.54"
 			}
 			c := callOpts{token: w.full.token, addr: addr}
+			// The tarballs' downloads before this variant; the previous variant waited for all of its own (R-BAS-140 below).
+			downloads := func() int64 {
+				return w.st.Number(`SELECT coalesce(sum(s.downloads), 0) FROM item_download_stats s JOIN items i ON i.id = s.item_id
+					WHERE i.path LIKE 'dl-lib-%.tgz' AND i.trashed_at IS NULL`)
+			}
+			base := downloads()
 			// Each variant works on its own caller address, so the audit rows of the runs can be told apart.
 			count := func(origin string) int64 {
 				return w.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'artifact.downloaded' AND host(source_ip) = $1
@@ -72,6 +79,16 @@ func TestR_BAS_016_R_BAS_039_DownloadsServedFromTheCacheAreAuditedAtTheMainInsta
 			if got := w.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'artifact.downloaded' AND host(source_ip) = $1
 				AND details->>'origin' = 'bastion' AND details->>'bastion' = 'partners' AND coalesce(details->>'replica', '') <> '' AND length(details->>'sha256') = 64`, addr); got != n {
 				t.Fatalf("%d events carry the registration, the replica and the content address, want %d", got, n)
+			}
+
+			// R-BAS-140: the warm run moves the tarballs' download statistics at the main installation, through the virtual repository
+			// into the member that holds them, once the replica's minute passed: the main installation counted the cold run itself, the
+			// replica's report adds one download per warm read.
+			b.clk.Advance(iface.ServedEvery + time.Second)
+			testWait(t, "the report of the served downloads", func() bool { return downloads() == base+2*n })
+			if got := w.st.Number(`SELECT count(*) FROM bastion_served bs JOIN principal p ON p.id = bs.bastion_id
+				WHERE p.name = 'partners' AND bs.reported_at > now() - interval '1 minute'`); got != 1 {
+				t.Fatalf("the registration's time of report was not noted (%d rows)", got)
 			}
 		})
 	}

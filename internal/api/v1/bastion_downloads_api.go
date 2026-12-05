@@ -26,10 +26,16 @@ const usageRowBytes = 1024
 // downloadsRestBytes holds the rest of a batch: the replica's state with its 100 blocks, the overflow rows and the members.
 const downloadsRestBytes = 256 << 10
 
-// downloadsBodyLimit bounds the body of a batch (R-BAS-016, Q-BAS-442, Q-BAS-552): maxBatch events, iface.MaxUsageRows usage rows
-// and the rest; with the default max_batch of 1,000 about 20 MiB. A larger body is refused 413 before it is decoded.
+// servedRowBytes bounds the body per row of a report of served downloads (R-BAS-140): a repository's qualified name of at most 97
+// characters, a digest of 64, a count and a time, about 220 bytes with the member names.
+const servedRowBytes = 256
+
+// downloadsBodyLimit bounds the body of a batch (R-BAS-016, Q-BAS-442, Q-BAS-552, R-BAS-140): maxBatch events, iface.MaxUsageRows usage
+// rows, iface.MaxServedRows rows of served downloads and the rest; with the default max_batch of 1,000 about 22 MiB. A larger body is
+// refused 413 before it is decoded.
 func downloadsBodyLimit(maxBatch int) int64 {
-	return int64(maxBatch)*downloadEventBytes + int64(iface.MaxUsageRows)*usageRowBytes + downloadsRestBytes
+	return int64(maxBatch)*downloadEventBytes + int64(iface.MaxUsageRows)*usageRowBytes + int64(iface.MaxServedRows)*servedRowBytes +
+		downloadsRestBytes
 }
 
 // BastionDownloads implements POST /api/v1/bastion/downloads (R-BAS-016): the downloads the Bastion served from
@@ -59,6 +65,9 @@ func (s *Server) BastionDownloads(w http.ResponseWriter, r *http.Request, _ gen.
 	}
 	if out.UsageDropped > 0 {
 		bastionLog(r).Warn("a Bastion reported usage rows that were not stored", "bastion", rec.Bastion, "replica", rec.Replica, "rows", out.UsageDropped)
+	}
+	if out.Served.Repeated {
+		bastionLog(r).Info("a Bastion sent a report of served downloads again; it was counted before", "bastion", rec.Bastion, "replica", rec.Replica)
 	}
 	if out.Repeated > 0 {
 		bastionLog(r).Info("a Bastion delivered spooled download events again; they were recorded before", "bastion", rec.Bastion, "replica", rec.Replica, "events", out.Repeated)

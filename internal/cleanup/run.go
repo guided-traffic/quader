@@ -260,6 +260,9 @@ func (x *executor) exec(ctx context.Context) {
 		if !x.check(ctx) {
 			return
 		}
+		if x.skipServed(ctx, repo) {
+			continue
+		}
 		f := x.s.o.Formats.For(repo.Format)
 		x.ev.fmt = f
 		if x.s.o.Formats.Versioned(repo.Format) {

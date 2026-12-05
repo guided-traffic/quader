@@ -54,6 +54,9 @@ const (
 	AuditEventsTotal         = "quader_bastion_audit_events_total"
 	AuditBufferEvents        = "quader_bastion_audit_buffer_events"
 	AuditEventsDroppedTotal  = "quader_bastion_audit_events_dropped_total"
+	ServedDownloadsTotal     = "quader_bastion_served_downloads_total"
+	ServedContents           = "quader_bastion_served_contents"
+	ServedReported           = "quader_bastion_served_reported_timestamp_seconds"
 	HandoversTotal           = "quader_bastion_handovers_total"
 	FillBytesTotal           = "quader_bastion_fill_bytes_total"
 	HandoverEnabled          = "quader_bastion_handover_enabled"
@@ -246,6 +249,11 @@ const (
 	AuditSent    = "sent"
 	AuditSpooled = "spooled"
 	AuditDropped = "dropped"
+
+	// outcome of quader_bastion_served_downloads_total (R-BAS-140).
+	ServedSent    = "sent"
+	ServedSpooled = "spooled"
+	ServedLost    = "lost"
 )
 
 // FigureNames are the values of the label figure of quader_bastion_budget_events_total: the eleven figures of a rule as
@@ -335,6 +343,12 @@ type Metrics struct {
 	AuditEvents  *prometheus.CounterVec
 	AuditBuffer  prometheus.Gauge
 	AuditDropped prometheus.Counter
+	// ServedDownloads counts the downloads served from the cache by what became of their count (sent, spooled, lost), ServedContents
+	// is the contents counted and not yet taken by the main installation, ServedReported the Unix time of the last report it took, 0
+	// before the first (R-BAS-140).
+	ServedDownloads *prometheus.CounterVec
+	ServedContents  prometheus.Gauge
+	ServedReported  prometheus.Gauge
 	// Handovers counts the handovers by outcome (read, fallback, continued, refused); FillBytes counts the bytes written into
 	// fills by their source (main, store) and the budget class of the caller whose request started the fill (authenticated,
 	// anonymous; R-BAS-090); HandoverEnabled is the handshake's member handover and HandoverCooldown 1 while the
@@ -430,6 +444,9 @@ func New(reg prometheus.Registerer) (*Metrics, error) {
 		AuditEvents:          counter(AuditEventsTotal, "Download events by outcome (sent, spooled, dropped) (R-BAS-039).", "outcome"),
 		AuditBuffer:          prometheus.NewGauge(prometheus.GaugeOpts{Name: AuditBufferEvents, Help: "Download events buffered in memory."}),
 		AuditDropped:         prometheus.NewCounter(prometheus.CounterOpts{Name: AuditEventsDroppedTotal, Help: "Download events lost to a full buffer."}),
+		ServedDownloads:      counter(ServedDownloadsTotal, "Downloads served from the cache by what became of their count (sent, spooled, lost) (R-BAS-140).", "outcome"),
+		ServedContents:       prometheus.NewGauge(prometheus.GaugeOpts{Name: ServedContents, Help: "Contents whose downloads served from the cache are counted and not yet taken by the main installation (R-BAS-140)."}),
+		ServedReported:       prometheus.NewGauge(prometheus.GaugeOpts{Name: ServedReported, Help: "Unix time of the last report of the downloads served from the cache the main installation took; 0 before the first (R-BAS-140)."}),
 		Handovers:            counter(HandoversTotal, "Handovers by outcome (read, fallback, continued, refused) (R-BAS-075).", "outcome"),
 		FillBytes:            counter(FillBytesTotal, "Bytes written into fills by source (main, store) and the class of the caller that started the fill (authenticated, anonymous) (R-BAS-075, R-BAS-090).", "source", "class"),
 		HandoverEnabled:      prometheus.NewGauge(prometheus.GaugeOpts{Name: HandoverEnabled, Help: "1 while the last handshake said the registration's handover is on (R-BAS-071)."}),
@@ -530,6 +547,9 @@ func (m *Metrics) seed() {
 			m.BudgetEvents.WithLabelValues(f, mode)
 		}
 	}
+	for _, o := range []string{ServedSent, ServedSpooled, ServedLost} {
+		m.ServedDownloads.WithLabelValues(o)
+	}
 	for _, o := range []string{AuditSent, AuditSpooled, AuditDropped} {
 		m.AuditEvents.WithLabelValues(o)
 	}
@@ -588,6 +608,7 @@ func (m *Metrics) collectors() []prometheus.Collector {
 		m.TokenRemaining, m.TokenWarnBefore, m.MainTokenRefused, m.TokenReloads,
 		m.CacheBytes, m.CacheCapacity, m.CacheEvictions, m.CacheCorrupt, m.CacheErrors, m.CacheSweeps, m.CacheNoRoom,
 		m.CacheProtected, m.Refused, m.Blocks, m.Blocked, m.AuditEvents, m.AuditBuffer, m.AuditDropped,
+		m.ServedDownloads, m.ServedContents, m.ServedReported,
 		m.Handovers, m.FillBytes, m.HandoverEnabled, m.HandoverCooldown, m.ConfigRevision, m.ConfigSource, m.Disabled,
 		m.ThroughputLimit, m.ThroughputWait, m.ThroughputRefused, m.LimitsMode, m.BudgetEvents,
 		m.GUIEnabled, m.CatalogueConfirmed, m.CatalogueStaleAfter, m.CatalogueBytes, m.CatalogueMaxBytes, m.CatalogueDocuments, m.CatalogueSync,
@@ -605,6 +626,7 @@ func Names() []string {
 		TokenReloadsTotal, CacheBytes, CacheCapacityBytes, CacheEvictionsTotal, CacheCorruptTotal, CacheErrorsTotal,
 		CacheSweepsTotal, CacheNoRoomTotal, CacheProtectedBytes,
 		RefusedTotal, BlocksTotal, BlockedAddresses, AuditEventsTotal, AuditBufferEvents, AuditEventsDroppedTotal,
+		ServedDownloadsTotal, ServedContents, ServedReported,
 		HandoversTotal, FillBytesTotal, HandoverEnabled, HandoverCooldown, ConfigurationRevision, ConfigurationSource, Disabled,
 		ThroughputLimit, ThroughputWaitTotal, ThroughputRefusedTotal, LimitsMode, BudgetEventsTotal,
 		GUIEnabled, CatalogueConfirmed, CatalogueStaleAfterSeconds, CatalogueBytes, CatalogueMaxBytes, CatalogueDocuments, CatalogueSyncTotal,

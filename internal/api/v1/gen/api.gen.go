@@ -1777,6 +1777,7 @@ const (
 	CleanupRunItemStatusMarked    CleanupRunItemStatus = "marked"
 	CleanupRunItemStatusRemoved   CleanupRunItemStatus = "removed"
 	CleanupRunItemStatusSelected  CleanupRunItemStatus = "selected"
+	CleanupRunItemStatusSkipped   CleanupRunItemStatus = "skipped"
 	CleanupRunItemStatusUnmarked  CleanupRunItemStatus = "unmarked"
 	CleanupRunItemStatusUnmatched CleanupRunItemStatus = "unmatched"
 )
@@ -1791,6 +1792,8 @@ func (e CleanupRunItemStatus) Valid() bool {
 	case CleanupRunItemStatusRemoved:
 		return true
 	case CleanupRunItemStatusSelected:
+		return true
+	case CleanupRunItemStatusSkipped:
 		return true
 	case CleanupRunItemStatusUnmarked:
 		return true
@@ -9301,6 +9304,7 @@ const (
 	ListCleanupRunItemsParamsStatusMarked    ListCleanupRunItemsParamsStatus = "marked"
 	ListCleanupRunItemsParamsStatusRemoved   ListCleanupRunItemsParamsStatus = "removed"
 	ListCleanupRunItemsParamsStatusSelected  ListCleanupRunItemsParamsStatus = "selected"
+	ListCleanupRunItemsParamsStatusSkipped   ListCleanupRunItemsParamsStatus = "skipped"
 	ListCleanupRunItemsParamsStatusUnmarked  ListCleanupRunItemsParamsStatus = "unmarked"
 	ListCleanupRunItemsParamsStatusUnmatched ListCleanupRunItemsParamsStatus = "unmatched"
 )
@@ -9315,6 +9319,8 @@ func (e ListCleanupRunItemsParamsStatus) Valid() bool {
 	case ListCleanupRunItemsParamsStatusRemoved:
 		return true
 	case ListCleanupRunItemsParamsStatusSelected:
+		return true
+	case ListCleanupRunItemsParamsStatusSkipped:
 		return true
 	case ListCleanupRunItemsParamsStatusUnmarked:
 		return true
@@ -12006,6 +12012,26 @@ type BastionDownloadsRequest struct {
 	DroppedSince *time.Time             `json:"droppedSince,omitempty"`
 	Events       []BastionDownloadEvent `json:"events"`
 
+	// Served One report of the downloads the replica served from its cache, counted per repository and content (R-BAS-140, Q-BAS-561), about once a minute; the main installation adds it to the download statistics of the items that hold the content. The times are the replica's clock and count only by their distance to sentAt. A report with rows or a loss carries an id, which the main installation takes once.
+	Served *struct {
+		Id *openapi_types.UUID `json:"id,omitempty"`
+
+		// Lost Downloads the replica served but could not count or report.
+		Lost *int64 `json:"lost,omitempty"`
+
+		// LostLast The latest of the lost downloads, set with lost.
+		LostLast *time.Time `json:"lostLast,omitempty"`
+		Rows     []struct {
+			Count int64     `json:"count"`
+			Last  time.Time `json:"last"`
+
+			// Repository The qualified name the downloads were addressed to.
+			Repository string `json:"repository"`
+			Sha256     string `json:"sha256"`
+		} `json:"rows"`
+		SentAt time.Time `json:"sentAt"`
+	} `json:"served,omitempty"`
+
 	// Status The sending replica's state (R-UI-240); at most 100 blocks, the newest.
 	Status struct {
 		At      time.Time `json:"at"`
@@ -14020,20 +14046,22 @@ type CleanupRunInput struct {
 
 // CleanupRunItem defines model for CleanupRunItem.
 type CleanupRunItem struct {
-	BytesFreed       int                  `json:"bytesFreed"`
-	CreatedAt        *time.Time           `json:"createdAt"`
-	LastDownloadedAt *time.Time           `json:"lastDownloadedAt"`
-	Message          *string              `json:"message"`
-	Package          string               `json:"package"`
-	Path             string               `json:"path"`
-	Repository       string               `json:"repository"`
-	Seq              int                  `json:"seq"`
-	SizeBytes        int                  `json:"sizeBytes"`
-	Status           CleanupRunItemStatus `json:"status"`
-	Version          string               `json:"version"`
+	BytesFreed       int        `json:"bytesFreed"`
+	CreatedAt        *time.Time `json:"createdAt"`
+	LastDownloadedAt *time.Time `json:"lastDownloadedAt"`
+	Message          *string    `json:"message"`
+	Package          string     `json:"package"`
+	Path             string     `json:"path"`
+	Repository       string     `json:"repository"`
+	Seq              int        `json:"seq"`
+	SizeBytes        int        `json:"sizeBytes"`
+
+	// Status `skipped` is a repository the run did not judge (R-BAS-140): package, version and path are empty, message says why.
+	Status  CleanupRunItemStatus `json:"status"`
+	Version string               `json:"version"`
 }
 
-// CleanupRunItemStatus defines model for CleanupRunItem.Status.
+// CleanupRunItemStatus `skipped` is a repository the run did not judge (R-BAS-140): package, version and path are empty, message says why.
 type CleanupRunItemStatus string
 
 // CleanupRunItemPage defines model for CleanupRunItemPage.

@@ -73,6 +73,9 @@ const (
 	ItemRemoved   = "removed"
 	ItemUnmatched = "unmatched"
 	ItemFailed    = "failed"
+	// ItemSkipped is a repository the run did not judge, one row per repository with the reason (R-BAS-140): a Bastion that
+	// distributes it leaves its downloads unknown to "not downloaded for N days".
+	ItemSkipped = "skipped"
 )
 
 // The scopes of a rule.

@@ -80,6 +80,8 @@ type Reporter struct {
 	dropped      int
 	droppedSince time.Time
 	drained      bool
+	// served is the count of the downloads served from the cache per content (R-BAS-140), kept whatever recordDownloads says.
+	served served
 }
 
 var _ Buffer = (*Reporter)(nil)
@@ -106,6 +108,9 @@ func (r *Reporter) gaugeLocked() { r.o.Metrics.AuditBuffer.Set(float64(len(r.eve
 // Add implements [Buffer].
 func (r *Reporter) Add(e iface.DownloadEvent) {
 	r.mu.Lock()
+	if !r.drained {
+		r.countLocked(e)
+	}
 	if !r.enable && e.LinkID == "" {
 		// A download through a link is sent whatever the handshake says: the main installation counts it for the link's publisher,
 		// who sees how often a link was used (R-BAS-139, storage.md R-STOR-113), and records it only where downloads are recorded.
@@ -277,23 +282,34 @@ func (r *Reporter) flushLocked(ctx context.Context) (ok bool) {
 		u, status = r.o.Report()
 		parts = splitUsage(u)
 	}
+	// The count of the downloads served from the cache goes one report per batch beside the events and the usage, the reports that
+	// wait first (R-BAS-140); a report stays waiting until the main installation took it.
+	served := r.servedParts(r.now())
 	for ctx.Err() == nil && r.o.Reachable() {
 		req, n := r.batch()
-		if n == 0 && req.Dropped == 0 && len(parts) == 0 {
+		if n == 0 && req.Dropped == 0 && len(parts) == 0 && len(served) == 0 {
 			return true
 		}
 		if len(parts) > 0 {
 			req.Usage, parts = parts[0], parts[1:]
+		}
+		if len(served) > 0 {
+			p := served[0]
+			p.SentAt, served = r.now().UTC(), served[1:]
+			req.Served = &p
 		}
 		req.Status, status = status, iface.ReplicaStatus{}
 		err := r.o.Sender.Downloads(ctx, req)
 		switch {
 		case err == nil:
 			r.sent(n, req.Dropped)
+			r.servedSent(req.Served)
 		case permanent(err):
-			// The main installation stored nothing of the batch; its usage part is lost, the other parts are sent.
+			// The main installation stored nothing of the batch; its usage part is lost, its served downloads are reported as lost, the
+			// other parts are sent.
 			r.log.Error("the main installation refused a batch of download events and usage; its events are counted as dropped", "events", n, "usageRows", len(req.Usage.Rows), "error", err)
 			r.rejected(req, n)
+			r.servedRefused(req.Served)
 		default:
 			// The main installation stored nothing of this batch and has every part sent before: this part and the rest go back.
 			r.log.Debug("download events and usage could not be sent; they stay buffered", "events", n, "error", err)
@@ -341,6 +357,8 @@ func (r *Reporter) Drain(ctx context.Context) error {
 		r.mu.Unlock()
 		return nil
 	}
+	// The drain reports the count of the served downloads whether or not its time came.
+	r.served.due = time.Time{}
 	r.mu.Unlock()
 	r.flushLocked(ctx)
 
@@ -350,10 +368,11 @@ func (r *Reporter) Drain(ctx context.Context) error {
 	r.events, r.dropped, r.droppedSince = nil, 0, time.Time{}
 	r.gaugeLocked()
 	r.mu.Unlock()
-	if len(events) == 0 && dropped == 0 {
+	served := r.servedRest()
+	if len(events) == 0 && dropped == 0 && len(served) == 0 {
 		return nil
 	}
-	return r.spool(ctx, events, dropped, since)
+	return r.spool(ctx, events, dropped, since, served)
 }
 
 // eventID returns a random UUID (RFC 9562, version 4): the ID of a spooled event, which every delivery of its line carries, so that
@@ -367,8 +386,9 @@ func eventID() string {
 	return h[0:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:]
 }
 
-// spool writes the events into one file of the audit spool, one batch per line, each event with its ID (Q-BAS-546).
-func (r *Reporter) spool(ctx context.Context, events []iface.DownloadEvent, dropped int, since time.Time) error {
+// spool writes the events into one file of the audit spool, one batch per line, each event with its ID (Q-BAS-546), and after them
+// the reports of the served downloads that were not taken, one per line with its ID (R-BAS-140).
+func (r *Reporter) spool(ctx context.Context, events []iface.DownloadEvent, dropped int, since time.Time, served []iface.ServedReport) error {
 	m := r.o.Metrics
 	keep := min(len(events), r.o.Config.SpoolMaxEvents)
 	lost := len(events) - keep
@@ -391,6 +411,19 @@ func (r *Reporter) spool(ctx context.Context, events []iface.DownloadEvent, drop
 		s := since
 		reqs[0].Dropped, reqs[0].DroppedSince = dropped, &s
 	}
+	var servedN int64
+	for i := range served {
+		if r.o.Spool == nil {
+			n, _ := lossOf(served[i])
+			m.ServedDownloads.WithLabelValues(metrics.ServedLost).Add(float64(n))
+			continue
+		}
+		servedN += sumServed(served[i])
+		reqs = append(reqs, iface.DownloadsRequest{Events: []iface.DownloadEvent{}, Served: &served[i]})
+	}
+	if r.o.Spool == nil && len(served) > 0 {
+		r.log.Error("downloads served from the cache were lost at shutdown: no spool", "reports", len(served))
+	}
 	var buf bytes.Buffer
 	for _, req := range reqs {
 		line, err := iface.Marshal(req)
@@ -411,10 +444,15 @@ func (r *Reporter) spool(ctx context.Context, events []iface.DownloadEvent, drop
 	if err := r.o.Spool.SpoolWrite(ctx, r.o.Replica, buf.Bytes()); err != nil {
 		m.AuditDropped.Add(float64(keep))
 		m.AuditEvents.WithLabelValues(metrics.AuditDropped).Add(float64(keep))
+		for _, p := range served {
+			n, _ := lossOf(p)
+			m.ServedDownloads.WithLabelValues(metrics.ServedLost).Add(float64(n))
+		}
 		return fmt.Errorf("downloads: writing the audit spool: %w", err)
 	}
 	m.AuditEvents.WithLabelValues(metrics.AuditSpooled).Add(float64(keep))
-	r.log.Info("download events spooled", "events", keep, "dropped", dropped)
+	m.ServedDownloads.WithLabelValues(metrics.ServedSpooled).Add(float64(servedN))
+	r.log.Info("download events spooled", "events", keep, "dropped", dropped, "servedReports", len(served))
 	return nil
 }
 
@@ -477,10 +515,21 @@ func (r *Reporter) adoptFile(ctx context.Context, f cache.SpoolFile) error {
 			r.log.Error("a line of the audit spool does not decode and is skipped", "file", f.Name, "line", i+1, "error", err)
 			continue
 		}
+		if req.Served != nil {
+			// The report's times count by their distance to the time it is sent (R-BAS-140).
+			req.Served.SentAt = r.now().UTC()
+		}
 		if err := r.o.Sender.Downloads(ctx, req); err != nil {
 			if permanent(err) {
 				r.log.Error("the main installation refused a spooled batch; it is skipped", "file", f.Name, "line", i+1, "events", len(req.Events), "error", err)
 				r.o.Metrics.AuditEvents.WithLabelValues(metrics.AuditDropped).Add(float64(len(req.Events)))
+				if req.Served != nil {
+					// The next report of this replica says what was lost.
+					n, last := lossOf(*req.Served)
+					r.mu.Lock()
+					r.loseLocked(n, last)
+					r.mu.Unlock()
+				}
 				progressed = true
 				continue
 			}
@@ -490,6 +539,9 @@ func (r *Reporter) adoptFile(ctx context.Context, f cache.SpoolFile) error {
 			return fmt.Errorf("downloads: delivering spool file %s/%s: %w", f.Replica, f.Name, err)
 		}
 		r.o.Metrics.AuditEvents.WithLabelValues(metrics.AuditSent).Add(float64(len(req.Events)))
+		if req.Served != nil {
+			r.o.Metrics.ServedDownloads.WithLabelValues(metrics.ServedSent).Add(float64(sumServed(*req.Served)))
+		}
 		progressed = true
 	}
 	if err := r.o.Spool.SpoolDelete(ctx, f); err != nil {

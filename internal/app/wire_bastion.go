@@ -313,7 +313,7 @@ func (a *App) bastionServices(rt *endpointRuntime) v1.BastionServices {
 		Downloads: bastionmain.NewIntake(bastionmain.IntakeOptions{
 			DB: in.db, Audit: rec, MaxBatch: cfg.Bastions.Downloads.MaxBatch, MaxAge: cfg.Bastions.Downloads.MaxAge, Record: cfg.Audit.RecordDownloads,
 			Events: a.bastionEventBudget(), Unit: a.downloadUnitOf, Usage: a.bastionUsage(), Links: a.bastionLinkUses(),
-			Spooled: bastionmain.NewSpooledLedger(in.db),
+			Spooled: bastionmain.NewSpooledLedger(in.db), Served: in.db,
 		}),
 		// The handshake's format table (R-BAS-057) and the binding of the Bastion's host as the match of /v2/ reads it.
 		Formats:         v1.BastionFormatTable(formats.List()),

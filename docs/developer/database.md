@@ -783,6 +783,13 @@ deltas before every artifact; without it that read scanned the whole table (0.5 
 Q-REPO-159). The comment of 00003, "no index besides the primary key", predates that reader. Plan kept by
 [usage_deltas_plan_test.go](../../test/integration/postgres/usage_deltas_plan_test.go). Expand phase only.
 
+**00205_bastion_served** ([bastion.md](../spec/bastion.md) R-BAS-140, Q-BAS-561): `bastion_served`, one row per registration with the
+main installation's time of its last report of cache hits and of the last download it lost (export class `data`, cascading with
+`bastion`), written by `BastionServedNote` and read by the cleanup rules (`BastionServedUnknown`); the IDs of the reports go into
+`bastion_spooled_event` beside the spooled events. The check of `cleanup_run_items.status` is replaced by one that admits `skipped`
+(a new table's rows, so the validation scans little). Queries in
+[bastion_downloads.sql](../../internal/meta/postgres/queries/bastion_downloads.sql). Expand phase only.
+
 ## The database's repository of the image scanning (00089)
 
 [00089_vuln_image_db_drop](../../internal/meta/postgres/migrations/00089_vuln_image_db_drop.sql) removes the private slot of the image

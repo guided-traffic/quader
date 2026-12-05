@@ -428,12 +428,13 @@ func TestR_BAS_016_TheIntakeAnswers204AndRefusesAMalformedBody(t *testing.T) {
 	}
 }
 
-// TestR_BAS_016_ABodyAboveTheBoundIsRefused413 (Q-BAS-552, Q-BAS-555): the intake bounds a batch's body at max_batch × 10 KiB, 10,000
-// usage rows of 1,024 bytes and 256 KiB for the rest; a body of that size is taken, one byte more is refused 413 payload_too_large before
-// it is decoded. With max_batch 2 the bound is 10,522,624 bytes, about 10 MiB of spaces; under a second.
+// TestR_BAS_016_ABodyAboveTheBoundIsRefused413 (Q-BAS-552, Q-BAS-555, R-BAS-140): the intake bounds a batch's body at max_batch × 10
+// KiB, 10,000 usage rows of 1,024 bytes, 10,000 rows of served downloads of 256 bytes and 256 KiB for the rest; a body of that size is
+// taken, one byte more is refused 413 payload_too_large before it is decoded. With max_batch 2 the bound is 13,082,624 bytes, about 12.5
+// MiB of spaces; under a second.
 func TestR_BAS_016_ABodyAboveTheBoundIsRefused413(t *testing.T) {
 	const maxBatch = 2
-	const bound = maxBatch*10<<10 + 10_000*1024 + 256<<10
+	const bound = maxBatch*10<<10 + 10_000*1024 + 10_000*256 + 256<<10
 	svc := BastionServices{
 		Config:    config.Bastions{Downloads: config.BastionsDownloads{MaxBatch: maxBatch, MaxAge: time.Hour}},
 		Downloads: bastionmain.NewIntake(bastionmain.IntakeOptions{MaxBatch: maxBatch, MaxAge: time.Hour}),
