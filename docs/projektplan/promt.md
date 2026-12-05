@@ -2012,6 +2012,15 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   English and German names of the eleven events (glossary row "cleanup rule … Bereinigungsregel"); the anchor; the database page's
   area. Gates run: `make test`, `make lint`, `make generate-check`, `make web-test`, `make web-i18n-check`, the coverage tool's
   `-check` and `-links`, and the integration areas `conventions`, `postgres`, `cleanup` and `upstream`.
+- **Finding, run 47543858885 (2026-12-05, head 864929f4a): `UI layout checks (fixtures and dialog states)` red in Chromium, Firefox
+  and WebKit, "R-UI-037 every word of a German audit action's name fits the action column's 7.5 rem": `{ w: "Bereinigungsregeln",
+  px: 128.3 }`.** **Cause, the fix's gate:** the fix of run 47536082195 gave the eleven `cleanup.*` audit events their German names and
+  ran `make web-test` and `make web-i18n-check`, but not `make ui-layout-test`, which measures every run of letters of a German action
+  in Inter at 14 px against the action column's 120 px (Q-UI-1490). Locally only the plural was over; "Bereinigungsregel" and
+  "Bereinigungslauf" fit. **Fixed in the commit above this entry's:** every `Bereinigungsregel(n)` and `Bereinigungslauf` of the eleven
+  German names carries a soft hyphen at the compound's joint (`Bereinigungs&#xAD;regel`, `Bereinigungs&#xAD;lauf`), as the earlier
+  German action words (Q-UI-1091); the English names are unchanged. Gates run: `make web-i18n`, `make web-i18n-check`, `make web-test`,
+  `make ui-layout-test` (399 passed, the check green in all three engines).
 - **W82-E built (2026-12-05): a Bastion's cache hits count as downloads at the main installation** (W-82's R1, H-2576). Decided by the
   development agent under the owner's D11, "a Bastion serves every format" and the Bastion principles
   ([Q-BAS-561](../spec/bastion.md#q-bas-561--a-bastion-reports-its-cache-hits-per-content-once-a-minute-and-the-cleanup-condition-waits-for-its-reports),
