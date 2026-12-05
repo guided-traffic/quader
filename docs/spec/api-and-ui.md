@@ -4452,15 +4452,23 @@ Priority: **MVP** · Covers: UI-008, ART-048
 - Backed by R-API-029 (the start page of a project is its repositories, R-UI-052, Q-UI-216). Filters of the drawer: package type
   (multi-select), repository (multi-select), keyword, created period (last 7, 30, 90 days, custom; a custom end day is included).
   The filters that are set appear as removable chips beside **Filters** (Q-UI-422) and live in the URL.
-- Table (Q-UI-314): the package (its name, with its description as the muted second line, never cut), its format (icon plus
-  text, never icon alone; the icon is the format owner's logo where the owner's terms allow it, else the neutral package
-  glyph, Q-UI-225), **Latest**, the latest version (the word of a repository's package table,
-  [Q-UI-432](#q-ui-432--the-package-list-says-latest-as-the-package-table-of-a-repository-does)), its **Vulnerabilities** and
-  **Malware scan** (R-UI-094, R-UI-255), updated (relative, with the
-  absolute time in a `<time datetime>` element and its title, R-UI-103), and at the row's end the button of the format's client verb
-  with the latest version's commands ([R-UI-269](#r-ui-269--every-list-of-things-a-client-fetches-offers-its-command)). The number of versions, of repositories, the downloads and the first publication are on the package's page (its
-  Details). Sortable by the package, updated and, where the rows carry grades, the grade in the headers (Q-UI-373); the sort by first
-  created stays the API's and a saved view's (`sort=createdAt`). Every sort is the server's (R-API-029).
+- Table (Q-UI-314): the package (its name, its format after the name, with its description as the muted second line, never cut),
+  **Latest**, the latest version (the word of a repository's package table,
+  [Q-UI-432](#q-ui-432--the-package-list-says-latest-as-the-package-table-of-a-repository-does)) with when it was published under it,
+  its **Vulnerabilities** and **Malware scan** (R-UI-094, R-UI-255, one column **Security** where the rows carry both), and at the
+  row's end the button of the format's client verb with the latest version's commands
+  ([R-UI-269](#r-ui-269--every-list-of-things-a-client-fetches-offers-its-command)). The format is its icon and its name, small and
+  muted as a second line is, never the icon alone (the icon is the format owner's logo where the owner's terms allow it, else the
+  neutral package glyph, Q-UI-225). The time is relative, with the absolute time in a `<time datetime>` element and its title
+  (R-UI-103). The number of versions, of repositories, the downloads and the first publication are on the package's page (its
+  Details). Sortable by the package, **Latest** (by the time under the version, which its help says) and, where the rows carry grades,
+  the grade in the headers (Q-UI-373); the sort by first created stays the API's and a saved view's (`sort=createdAt`). Every sort is
+  the server's (R-API-029).
+- **A table at 1,024 px** (the owner's "Paketliste bei 1024 px: Option e", 2026-12-05,
+  [Q-UI-1702](#q-ui-1702--a-list-of-packages-has-no-columns-format-and-updated)): the format has no column of its own but stands after
+  the name, the time no column **Updated** but stands under the version, as a version's size stands under it in the table of versions
+  (H-2173), and the cells keep 12 px each side. The same holds for every list of packages: the search's packages (R-UI-098), a name's
+  page (R-UI-220), a repository's images and packages (R-UI-052) and the Bastion's lists (R-UI-223); the filter by format stays.
 - Paging with an explicit "Load more" button; no infinite scroll.
 - Tabs: all packages; recently opened (last 10 opened, browser storage keyed by user, Q-UI-323); saved views
   (at most 8, browser storage; rename, delete, make default; a list opened without any query applies the
@@ -4701,7 +4709,8 @@ opened item's versions, the ClamAV databases) are views of `views/repositories/`
   (`…/repositories/<key>/setup`, R-UI-120); it is the page's one way to the setup (Q-UI-321).
 - A package format (npm, NuGet, OCI, Debian, every format with a view adapter) lists its items from `GET /api/v1/packages` with
   `repository=<qualified name>` and `format=<format>`, the filter `q` (query, server-side, name and description; a field as wide as
-  a name, Q-UI-520) and the sort `name` or `updatedAt`, paged with "Load more". The column **Vulnerabilities** appears only for a
+  a name, Q-UI-520) and the sort `name` or `updatedAt` (the header **Latest**, whose cell is the latest version with its time under it;
+  no column **Updated**, [Q-UI-1702](#q-ui-1702--a-list-of-packages-has-no-columns-format-and-updated)), paged with "Load more". The column **Vulnerabilities** appears only for a
   format whose versions are matched against advisories (`FormatDescriptor.vulnerabilityScanning`, a format with the vulnerability
   adapter, R-VULN-009, or the image scanning, R-VULN-033) and only when the answer carries grades (Q-UI-377); for a format that is not
   scanned a muted sentence says so (Debian today). It shows the grade of the item's latest version in this repository
@@ -8105,6 +8114,9 @@ the reader did not choose.
   link to its page, a break only after the slash. As two columns, project and repository, the packages stood as blocks at 1,440 px with
   the side bar pinned (1,270 px at their least against 1,113); as one of 7 rem they need 1,098 px in German, the widest
   ([Q-UI-563](#q-ui-563--a-column-is-as-wide-as-its-content-what-never-breaks-declares-no-width-and-the-columns-that-wrap-share-the-room)).
+  The packages' format stands after the name and their time under the version, as in a project's list, and the tab is a table at
+  1,024 px ([Q-UI-1702](#q-ui-1702--a-list-of-packages-has-no-columns-format-and-updated)); **Latest** sorts nothing there, the hits'
+  order is the best match or the grade.
 - **Empty**: "Nothing you may read matches "<text>"." on the tab. A text of fewer than two characters shows "Type at least two
   characters." and asks nothing.
 - The page has no users, groups or admin pages and no link into the admin area. It takes over the page of the stopgap that replaced
@@ -13804,8 +13816,9 @@ description of its own. One screen for all formats."
   may read; both can be shared. The heading names the kind and the name: **Namespace acme**, **Scope @acme**, **Path team/app**; the head
   links a nested path's outer levels ("Inside team") and, in a project, **In every project**.
 - **Its packages**: the package list with the filter `namespace` (R-API-029), the packages of the name the reader may read, each with its
-  description, its tags, the mark of a deprecated latest version (R-API-085), the badge of a verified latest version, its latest version and when it changed, and across projects its project.
-  Sorted by the name, the update or the grade in the headers, on the server (`sort` in the address, Q-UI-373). Load more; read again in
+  description, its tags, the mark of a deprecated latest version (R-API-085), the badge of a verified latest version, its latest version with
+  when it was published under it, and across projects its project (no format: the page is one format's; [Q-UI-1702](#q-ui-1702--a-list-of-packages-has-no-columns-format-and-updated)).
+  Sorted by the name, **Latest** (by that time) or the grade in the headers, on the server (`sort` in the address, Q-UI-373). Load more; read again in
   place while it is seen (R-UI-213).
 - **Who may publish into it** ([Q-UI-1292](#q-ui-1292--who-may-publish-is-shown-to-a-reader-of-the-configuration-in-plain-words-naming-no-principal)),
   only to a reader of a repository's configuration (a holder of `repositories:read-config`, or an Owner of the repository's project; R-REPO-010):
@@ -19466,6 +19479,9 @@ updated, versions, repositories, downloads) and scrolls 245 px sideways at 1440 
 The development agent revisits a column if the walkthrough shows a fact is used to choose.
 
 **Applied in the spec:** R-UI-067, R-UI-006. Built in fix wave 1.
+
+*Revised on 2026-12-05* ([Q-UI-1702](#q-ui-1702--a-list-of-packages-has-no-columns-format-and-updated), the owner's "Paketliste bei
+1024 px: Option e"): the facts stay, two columns go. The format stands after the name, when the latest version changed under it.
 
 ### Q-UI-315 · The package page shows the install command first; the facts and the owners are Details
 
@@ -35389,6 +35405,12 @@ Checked by: the fixture `R-UI-171 R-UI-176 a sortable header wraps inside its bu
 arrow; unmarked or centred it is found` (`make ui-layout-test`); the layout checks `broken` (a sort button of a header that may wrap is
 measured as the header) and `row-offset` (on the first line of its label).
 
+*Revised on 2026-12-05* by the owner's "Paketliste bei 1024 px: Option e"
+([Q-UI-1702](#q-ui-1702--a-list-of-packages-has-no-columns-format-and-updated)): the part **1,024 px** above no longer holds. A
+repository's list has no column **Updated** (its time stands under **Latest**, which is the sort by time), its cells keep 12 px each
+side and its name takes 9 rem at least; it is a table from 1,024 px with the side bar in both languages, and the render check `stacked` holds it from 1,024 px
+(`tablesFrom` is gone).
+
 ### Q-UI-1667 · A Bastion's card says in its Replicas line whether its limits are shared, and warns when its Valkey is unreachable or refused
 
 Status: **Decided by the development agent on 2026-11-28** (Bastion Valkey P4) — selected from the options below; it stands until the
@@ -35823,6 +35845,71 @@ replica silent for 12 minutes as current beside **Contact lost**. No other scree
 [bastion_registrations_api.go](../../internal/api/v1/bastion_registrations_api.go) sets it for both readers. **Applied in the spec:**
 R-UI-240, the API's `Bastion.asOf` ([openapi.yaml](../../api/openapi.yaml)).
 
+### Q-UI-1702 · A list of packages has no columns Format and Updated
+
+Status: **Decided by the owner on 2026-12-05**: "Paketliste bei 1024 px: Option e". By his rule a pattern decided at one place
+applies wherever the same thing shows (2026-11-19): every list of packages. R-UI-006, R-UI-052, R-UI-098, R-UI-220, R-UI-223;
+revises Q-UI-314's columns and the 1,024 px part of [Q-UI-1666](#q-ui-1666--a-repositorys-image-and-package-list-is-a-table-at-1440-px-in-both-languages-a-header-longer-than-its-values-may-wrap-and-the-name-takes-10-rem-at-least).
+
+Context: a project's list of packages stood as blocks at 1,024 px beside the pinned side bar: 697 px of room, and its columns needed
+741 (`web-frontend`) and 810 px (`platform`) in English, 788 and 870 in German, at their least. **Format** was as wide as the longest
+format name of the page ("Debian (APT)"), **Updated** as the widest relative time of the language (Q-UI-1069).
+
+| Option | What it means | Need at 1,024 px, German (`web-frontend` / `platform`) |
+|---|---|---|
+| now | Unchanged: the list stacks | 788 / 870 |
+| (a) | The time under the version, **Updated** gone, the sort by time through **Latest** | 619 / 701 |
+| (b) | The format after the name, **Format** gone | 667 / 680 |
+| (d) | The spacing alone | 716 / 798 |
+| (e) | (a) and (b) together (**chosen**) | 538 / 551 |
+
+All but "now" with the 12 px cells of the table of versions (H-2173). Measured on a prototype with the render seed's rows, the table's
+own measurement (each column at its least, the table at no width).
+
+**Choice:** (e). In every list of packages (a project's and the Bastion's `PackageTable`, the search's packages, a name's page, a
+repository's images and packages, in both applications):
+
+- The format, its icon and its name small and muted (`<quader-format-word>`), stands after the name and its badges on the name's line,
+  and wraps to the next line where the name's line is full. A list of one format (a name's page, a repository's list) shows none. The
+  filter by format stays (the drawer's **Package type**).
+- The time the latest version was published stands under it, muted (`<quader-latest-cell>`), as a version's size stands under it in the
+  table of versions: relative, the absolute time its title (R-UI-103).
+- **Latest** is the list's sort by time (`sort=updatedAt`, the server's) where the list sorts by time, and its help says so ("The column
+  sorts by that time."); the search's packages sort by the best match or the grade, so there it sorts nothing. A saved view or a link
+  with `sort=updatedAt` keeps its order.
+- The cells keep 12 px each side (`quader-data-table.package-list` of `_list-screens.scss`), H-2173's exception extended; the row's
+  command has no padding before it and 8 px after, as a project's list already had, and the versions opened in a repository's row keep
+  their cells.
+- A repository's list names its items in 9 rem at least, no longer 10: with 10 rem a German npm or NuGet list needed 698 px of the 697.
+
+Measured after the change, German, 1,024 px beside the side bar (room 697 px), the table's own measurement:
+
+| List | Need |
+|---|---|
+| A project's packages (`web-frontend`, `platform`) | 538 |
+| The search's packages (`acme`, with **Where**) | 613 |
+| A repository's npm or NuGet packages (**Versions**, **Security**, **Downloads**) | 682 |
+| A repository's images (**Tags**) | 646 |
+
+English needs less in each. The Bastion has no side bar and more room.
+
+Code: [package-list-cells.ts](../../web/src/app/views/packages/package-list-cells.ts) (`FormatWord`, `LatestCell`, `latestColumn`),
+[package-table.ts](../../web/src/app/views/packages/package-table.ts),
+[search-results.ts](../../web/src/app/features/search/search-results.ts),
+[namespace-page.ts](../../web/src/app/features/packages/namespace-page.ts),
+[repository-items.ts](../../web/src/app/views/repositories/repository-items.ts).
+
+**Checked by:** unit tests `R-UI-006 the format stands after the name and the time under the latest version; Latest is the sort by that
+time` ([package-table.spec.ts](../../web/src/app/views/packages/package-table.spec.ts)) and the list's, search's and repository
+page's specs; the render check `stacked` from 1,024 px (`tables`, in German where a screen is rendered in German) on the project's
+lists (`packages`, `packages-other-project`, `packages-by-grade`, `packages-by-time`, `packages-namespace`, `packages-ansible-find`),
+the names' pages (`namespace-*`), the search's packages (`search-results-kind-package`, `search-results-packages-by-grade`,
+`search-results-roles`), the repositories' lists (`repositoryItems`: npm, OCI, NuGet, Debian, Ansible, local, remote and virtual) and the
+Bastion's (`bastion-packages`, `bastion-repository-images`, `bastion-repository-npm`); `tablesFrom` is gone, no list holds the form only
+from a wider width. The layout check `broken` keeps the format's word on one line (`.format-word`).
+
+**Applied in the spec:** R-UI-006, R-UI-052, R-UI-098, R-UI-220; Q-UI-1666; H-2173.
+
 ## What this does not cover
 
 ### H-2221 · A Helm chart's dependencies are not matched to the charts Quader holds
@@ -35872,6 +35959,11 @@ Before, with the wrapping headers alone, npm and NuGet needed 988 and 1,009 px i
 version lists in `screens.ts`, the Bastion's in `bastion-gui.ts`), and `package-nuget-widest-row` holds the German NuGet table with that
 badge, long grades and the malware states. What remains: a German table keeps 32 px; a sixth column (**Repositories** where the versions'
 holders differ, Q-UI-457) stacks it at 1,024 px, as a list of more columns than its room holds does.
+
+*Extended on 2026-12-05* by the owner's "Paketliste bei 1024 px: Option e"
+([Q-UI-1702](#q-ui-1702--a-list-of-packages-has-no-columns-format-and-updated)): every list of packages keeps the same 12 px each side
+(`.package-list` beside `.versions-table` in [_list-screens.scss](../../web/src/styles/_list-screens.scss)), with the format after the
+name and the time under the version; a project's list then needs 538 px of the 697 in German, a repository's npm list 682.
 
 ### H-2172 · An image's date word follows the version's holders, not each row
 

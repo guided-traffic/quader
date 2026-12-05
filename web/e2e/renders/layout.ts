@@ -545,7 +545,7 @@ export function layoutFindings(): LayoutFinding[] {
     // as `header` leaves it; a right-aligned one ("From the cache" over the usage's figures) was a number in two lines here. A header
     // that may not wrap stays `header`'s.
     ['number', 'td.num, th.num:not(.wrap-label)'],
-    ['format', '.format-name, .class-name, .type-cell, td.level, td.level-cell'],
+    ['format', '.format-name, .format-word, .class-name, .type-cell, td.level, td.level-cell'],
   ];
   for (const [kind, selector] of oneLine) {
     for (const el of Array.from(document.querySelectorAll(selector))) {

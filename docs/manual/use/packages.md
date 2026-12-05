@@ -13,7 +13,8 @@ hold it, counted only from the versions you may see. Generic files have no packa
 |---|---|
 | **Filter packages** | Keeps the packages whose name or description holds the text |
 | **Filters** | A panel: **Package type**, **Repository** (a virtual one stands for its members), **Keyword**, **State** (**Deprecated only**), **Created** (a period); each set filter becomes a chip |
-| The headings **Package**, **Updated**, **Security** | Sort the whole list; a second click reverses (**Security** twice for the worst grade first). The search's packages and a namespace's page sort the same way |
+| A row | The package's name with its format after it and its description under it; **Latest**, the latest version, and under it when it was published (point at it for the exact time) |
+| The headings **Package**, **Latest**, **Security** | Sort the whole list; **Latest** sorts by the time under the version; a second click reverses (**Security** twice for the worst grade first). A namespace's page and a repository's list sort the same way; the search's packages by the best match or **Security** |
 | **Recently opened** | Your last 10 packages, in this browser |
 | **Saved views** | Up to 8 named filters and sorts, in this browser; **Make default** opens **Packages** with one |
 | **Security** at a row | The latest version's [grade](../security/vulnerabilities.md) and under it its [malware scan](../security/malware-scanning.md); open either for its details. Without grades the column is **Malware scan** |

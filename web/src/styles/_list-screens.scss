@@ -319,11 +319,10 @@
   background: var(--quader-mark-accent);
 }
 
-// A format is its icon and its name on one line (UI-A-24), a class its icon and its name (Q-UI-330): each a column of its own
-// in the repository lists and the search results, never broken. The icon is 20 px on a cell's line of 16 px: the pair is centred
-// on that line and adds nothing to its height, as a badge does (Q-UI-562). Without it the pair was a box of 20 px whose name stood
-// 2 px lower than the key, the project and the time of the same row (the admin area's repositories, 2026-11-18).
-td.format-cell .format-name,
+// A class is its icon and its name (Q-UI-330), a column of its own in the repository lists and the search results, never broken (a
+// package's format stands after its name, R-UI-006). The icon is 20 px on a cell's line of 16 px: the pair is centred on that line and
+// adds nothing to its height, as a badge does (Q-UI-562). Without it the pair was a box of 20 px whose name stood 2 px lower than the
+// key, the project and the time of the same row (the admin area's repositories, 2026-11-18).
 td.class-cell .class-name {
   display: inline-flex;
   align-items: center;
@@ -341,10 +340,6 @@ td.class-cell .class-name {
 // 2026-11-18).
 td:is(.level, .level-cell) {
   white-space: nowrap;
-}
-
-td.format-cell quader-format-icon {
-  font-size: 1.25rem;
 }
 
 td.class-cell .material-icons {
@@ -388,6 +383,21 @@ td.class-cell .material-icons {
 // The 40 px are taken from the spacing, not from a column the owner chose ("#114: Option e", 2026-12-04). Its blocks keep theirs.
 .quader-data-table.versions-table:not(.stacked) table.data :is(th, td) {
   padding-inline: var(--quader-space-3);
+}
+
+// A list of packages keeps the same 12 px (H-2173's exception, extended by the owner's "Paketliste bei 1024 px: Option e" of
+// 2026-12-05): a project's and the Bastion's list, the search's packages, a name's page, a repository's images and packages. With the
+// format after the name and the time under the version, the German list of a project needed 551 px of the 697 at 1,024 px. Only the
+// list's own cells: the versions opened in a repository's row keep theirs. The row's command (R-UI-269) needs no gap of its own before
+// it, the cell before ends with its padding, and half the end's: in German a repository's npm list needed 722 px with 12 px there too.
+.quader-data-table.package-list:not(.stacked) > .table-frame > .table-scroll > table.data > :is(thead, tbody) > tr:not(.expansion) {
+  > :is(th, td):not(.actions) {
+    padding-inline: var(--quader-space-3);
+  }
+
+  > td.actions {
+    padding-inline: 0 var(--quader-space-2);
+  }
 }
 
 .quader-data-table {
@@ -941,9 +951,8 @@ td.class-cell .material-icons {
       color: var(--quader-text-muted);
     }
 
-    // A format or a class with its icon: the column's name on the same middle as the icon and the name, the pair in the column of
+    // A class with its icon: the column's name on the same middle as the icon and the name, the pair in the column of
     // values.
-    td.format-cell,
     td.class-cell {
       display: flex;
       align-items: center;

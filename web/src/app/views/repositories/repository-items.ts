@@ -1,7 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { TimeAgo } from '../../shared/ui/time-ago';
 import { PackageSort, PackageSummary } from '../../api/packages-api';
 import { PackageReads } from '../../api/package-reads';
 import { splitRef } from '../../api/refs';
@@ -18,6 +17,7 @@ import { SecurityCell, packageSecurityColumns } from '../../shared/vulnerability
 import { systemClosed } from '../../core/system-clients';
 import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
 import { ClientCommandMenu } from '../packages/client-command-menu';
+import { LatestCell, latestColumn } from '../packages/package-list-cells';
 import { packageCommands } from '../../features/packages/package-links';
 import { ContentShape, emptyContentText } from './content-shape';
 import { RepositoryItemVersions } from './repository-item-versions';
@@ -40,7 +40,7 @@ export type ItemSort = PackageSort;
  */
 @Component({
   selector: 'quader-repository-items',
-  imports: [TimeAgo, DecimalPipe, RouterLink, DataTable, DeprecationMark, GradeLabel, RowDescription, MalwareMark, SecurityCell, NoValue, RepositoryItemVersions, ClientCommandMenu],
+  imports: [DecimalPipe, RouterLink, DataTable, DeprecationMark, GradeLabel, LatestCell, RowDescription, MalwareMark, SecurityCell, NoValue, RepositoryItemVersions, ClientCommandMenu],
   template: `
     <div class="toolbar">
       <div class="filter">
@@ -60,6 +60,7 @@ export type ItemSort = PackageSort;
     </div>
 
     <quader-data-table
+      class="package-list"
       [caption]="caption()"
       [columns]="columns()"
       [sort]="sort()"
@@ -99,7 +100,7 @@ export type ItemSort = PackageSort;
               </span>
             </div>
           </th>
-          <td translate="no">{{ p.latestVersion }}</td>
+          <td><quader-latest-cell [version]="p.latestVersion" [at]="p.updatedAt" /></td>
           <td class="num">{{ p.versionCount | number }}</td>
           @if (graded() && malware()) {
             <!-- Both in one column (H-2173): the grade, the malware scan's word under it. -->
@@ -128,9 +129,6 @@ export type ItemSort = PackageSort;
               }
             </td>
           }
-          <td>
-            <quader-time-ago [at]="p.updatedAt" absolute="title" />
-          </td>
           @if (downloads()) {
             <td class="num">{{ p.downloadCount | number }}</td>
           }
@@ -221,15 +219,16 @@ export class RepositoryItems {
   protected readonly columns = computed<readonly TableColumn[]>(() => {
     const s = this.shape();
     const columns: TableColumn[] = [
-      // The name takes 10 rem at least, which keeps the list a table at 1,440 px in German with its eight columns, and wraps beyond
-      // (Q-UI-303, Q-UI-1666); it takes the room the others leave at their natural widths, and its description is bounded under it
-      // (R-UI-275). The date is the day, its time the title.
-      { id: 'name', label: s.itemLabel, sortable: true, width: '10rem', prefer: true },
-      { id: 'latest', label: $localize`:@@repo.content.col.latest:Latest` },
+      // The name takes 9 rem at least and wraps beyond (Q-UI-303, Q-UI-1666); it takes the room the others leave at their natural
+      // widths, and its description is bounded under it (R-UI-275). The time stands under the latest version, which is the list's
+      // sort by time, and the cells keep 12 px each side: the list is a table at 1,024 px (the owner's "Paketliste bei 1024 px:
+      // Option e"). With 10 rem a German npm or NuGet list needed 698 px of the 697; with 9 rem 682. The repository is one format's,
+      // so no format stands after the name.
+      { id: 'name', label: s.itemLabel, sortable: true, width: '9rem', prefer: true },
+      latestColumn(true),
       { id: 'versions', label: s.versionsLabel, numeric: true },
     ];
     columns.push(...packageSecurityColumns(this.graded(), this.malware(), true));
-    columns.push({ id: 'updatedAt', label: $localize`:@@repo.content.col.updated:Updated`, sortable: true });
     if (this.downloads()) columns.push({ id: 'downloads', label: $localize`:@@repo.content.col.downloads:Downloads`, numeric: true });
     if (!this.closed()) columns.push({ id: 'actions', label: $localize`:@@repo.col.actions:Actions`, hideLabel: true });
     return columns;

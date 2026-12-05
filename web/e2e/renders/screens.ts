@@ -203,12 +203,6 @@ export interface Screen {
    */
   readonly tables?: string;
   /**
-   * The narrowest width of the run from which the lists of `tables` keep the form of a table: 1,024 px where it is not named; 1,440 px for
-   * a list whose columns fill the room at 1,440 px and stand as blocks at 1,024 px with the side bar (a repository's images or packages,
-   * Q-UI-1666).
-   */
-  readonly tablesFrom?: number;
-  /**
    * A flow through the screen: each value it yields names a state that is rendered, after the actions before it ran. Without a
    * walk the screen is rendered as it opens and with each of its tabs.
    */
@@ -3727,10 +3721,16 @@ const table = (base: string, p: { readonly format: string; readonly name: string
  */
 const versionList = 'quader-data-table.versions-table';
 /**
- * The search results' packages and documentation, which say where each hit is in one column: tables at 1,440 px with the side bar
- * pinned (R-UI-098).
+ * The search results' packages and documentation, which say where each hit is in one column (R-UI-098): tables from 1,024 px with the
+ * side bar pinned, the packages with the format after the name and the time under the version (Option e, as `packageList`).
  */
 const searchHits = 'quader-data-table:has(td.where-cell)';
+/**
+ * Every list of packages: a project's, the search's packages, a name's page, a repository's images and packages, the Bastion's. A table
+ * from 1,024 px beside the side bar, in German too: the format stands after the name, the time under the version, and the cells keep
+ * 12 px each side (the owner's "Paketliste bei 1024 px: Option e", 2026-12-05; H-2173).
+ */
+const packageList = 'quader-data-table.package-list';
 const collectionName = `${ansiblePackage.namespace}.${ansiblePackage.name}`;
 const notesName = `${ansibleNotesPackage.namespace}.${ansibleNotesPackage.name}`;
 
@@ -3786,7 +3786,7 @@ export const screens: readonly Screen[] = [
   // The results page of the search (R-UI-098): every tab with matches, a text without a match, a tab opened by `kind`.
   { id: 'search-results', path: '/ui/search?q=web', kinds: all, de: true },
   { id: 'search-results-none', path: '/ui/search?q=zzqx', kinds: ['plain'] },
-  { id: 'search-results-kind-package', path: '/ui/search?q=acme&kind=package', kinds: all, de: ['plain'], tables: searchHits, tablesFrom: 1440 },
+  { id: 'search-results-kind-package', path: '/ui/search?q=acme&kind=package', kinds: all, de: ['plain'], tables: searchHits },
   // The packages found, sorted by grade on the server once its header was chosen (Q-UI-373), the worst first.
   {
     id: 'search-results-packages-by-grade',
@@ -3794,7 +3794,6 @@ export const screens: readonly Screen[] = [
     kinds: ['plain'],
     de: true,
     tables: searchHits,
-    tablesFrom: 1440,
   },
   // The documentation searched across collections (R-ANS-058): the tab's entries, answered in the browser (namespaces.ts).
   { id: 'search-results-documentation', path: '/ui/search?q=firewall&kind=documentation', kinds: all, walk: documentationHits, de: true },
@@ -3816,13 +3815,13 @@ export const screens: readonly Screen[] = [
   // section (R-UI-192); the plain user reads the registries that are on and no system repository, so no section.
   { id: 'repositories-upstream', path: '/ui/projects/upstream/repositories', kinds: ['admin'], walk: systemRepositories },
   { id: 'repositories-upstream-plain', path: '/ui/projects/upstream/repositories', kinds: ['plain'], de: true },
-  { id: 'repository-npm-local', path: `${P}/repositories/npm-internal`, kinds: all, de: true },
+  { id: 'repository-npm-local', path: `${P}/repositories/npm-internal`, kinds: all, de: true, tables: repositoryItems },
   // The tab Details, the last of the strip (Q-UI-1067): a local repository's address for downloads by path, a remote's upstream and
   // address, a virtual one's members.
   { id: 'repository-npm-local-details', path: `${P}/repositories/npm-internal/details`, kinds: all, de: true },
   { id: 'repository-oci-remote-details', path: `${O}/repositories/docker-hub-remote/details`, kinds: ['plain', 'admin'], de: true },
   { id: 'repository-npm-virtual-details', path: `${P}/repositories/npm/details`, kinds: ['power'] },
-  { id: 'repository-npm-remote', path: `${P}/repositories/npmjs`, kinds: all, de: true },
+  { id: 'repository-npm-remote', path: `${P}/repositories/npmjs`, kinds: all, de: true, tables: repositoryItems },
   // The tab Downloads of a remote (R-CUR-018): its queue as the seed left it, then a queue of every state answered in the browser,
   // a failed row opened to its whole failure, and a bulk's rows (downloads.ts). The OCI remote whose tag a probe downloaded has a
   // row of the server's own.
@@ -3868,7 +3867,7 @@ export const screens: readonly Screen[] = [
   { id: 'repository-nuget-upstream-readme', path: `${O}/repositories/nuget-org/upstream`, kinds: ['power'], walk: upstreamReadmeNuGetWalk, expected: upstreamExpected, de: true, tables: upstreamVersions },
   { id: 'repository-ansible-upstream-readme', path: `${O}/repositories/galaxy/upstream`, kinds: ['power'], walk: upstreamReadmeGalaxyWalk, expected: upstreamExpected, de: true, tables: upstreamVersions },
   { id: 'repository-oci-upstream-own', path: `${O}/repositories/${remoteCache.key}/upstream`, kinds: ['power', 'admin'], walk: upstreamOwnWalk, tables: upstreamVersions },
-  { id: 'repository-npm-virtual', path: `${P}/repositories/npm`, kinds: all, de: true },
+  { id: 'repository-npm-virtual', path: `${P}/repositories/npm`, kinds: all, de: true, tables: repositoryItems },
   { id: 'repository-long-key', path: `${P}/repositories/${longNpmKey}`, kinds: all },
   { id: 'repository-generic', path: `${P}/repositories/assets`, kinds: all },
   // The image of twelve images and 26 tags opened (Q-UI-1130): ten rows, the highest version first, its commit tag muted beside it, and
@@ -3884,9 +3883,9 @@ export const screens: readonly Screen[] = [
   // The grades of R-VULN-038: S to E in the vendored packages, N/A in the internal ones and the images (advisories.ts).
   { id: 'repository-npm-vendor', path: `${P}/repositories/npm-vendor`, kinds: all, walk: rowOpened },
   // Sorted by grade on the server over the whole list (Q-UI-373), the worst first; in German too.
-  { id: 'repository-npm-vendor-by-grade', path: `${P}/repositories/npm-vendor?sort=-grade`, kinds: ['plain'], de: true },
+  { id: 'repository-npm-vendor-by-grade', path: `${P}/repositories/npm-vendor?sort=-grade`, kinds: ['plain'], de: true, tables: repositoryItems },
   { id: 'repository-empty', path: `${P}/repositories/scratch`, kinds: all },
-  { id: 'repository-oci-remote', path: `${O}/repositories/docker-hub-remote`, kinds: all },
+  { id: 'repository-oci-remote', path: `${O}/repositories/docker-hub-remote`, kinds: all, tables: repositoryItems },
   // The owner's screen of W-23 (2026-11-19): the public remote of the guidedtraffic images, seen by a visitor. It lists only what
   // was pulled through it, which the seed cannot do (Docker Hub is not reachable for certain): in a fresh database it is the empty
   // state, and the opened rows of `repository-oci` show the same rows with data.
@@ -3903,15 +3902,15 @@ export const screens: readonly Screen[] = [
     ],
     de: ['anonymous'],
   },
-  // A remote that cached tags of an image of two platforms (W-24): a known size, a partial one and one that is not known. Its list of
-  // eight columns is a table at 1,440 px (Q-UI-1666), in German too (repository-oci-cache-description).
-  { id: 'repository-oci-cache', path: `${O}/repositories/${remoteCache.key}`, kinds: all, walk: rowOpened, tables: repositoryItems, tablesFrom: 1440 },
+  // A remote that cached tags of an image of two platforms (W-24): a known size, a partial one and one that is not known. Its list is a
+  // table from 1,024 px (Option e), in German too (repository-oci-cache-description).
+  { id: 'repository-oci-cache', path: `${O}/repositories/${remoteCache.key}`, kinds: all, walk: rowOpened, tables: repositoryItems },
   // A row opened on a page that starts to scroll by it (R-UI-215, the owner's list of 2026-12-02): no column of the list moves.
   { id: 'repository-oci-cache-expand', path: `${O}/repositories/${remoteCache.key}`, kinds: ['plain'], walk: expandHoldsColumns('quader-repository-items'), only: [1440, 390] },
   // A remote whose tag arrived by a background download after a HEAD of its manifest (W-25, R-REPO-065): listed, the size of the two
   // platforms of its list, partial, and no client download.
   { id: 'repository-oci-probed', path: `${O}/repositories/${probedCache.key}`, kinds: all, walk: rowOpened },
-  { id: 'repository-deb', path: `${O}/repositories/${longDebKey}`, kinds: all },
+  { id: 'repository-deb', path: `${O}/repositories/${longDebKey}`, kinds: all, tables: repositoryItems },
   // A remote's list after a mirror pass (W-24, Q-UI-1092): the rows a pass stored, answered in the browser (mirror.ts), as a reader.
   { id: 'repository-oci-mirror-filled', path: `${O}/repositories/docker-hub-remote`, kinds: ['plain'], walk: mirrorFilled },
   { id: 'repository-deb-mirror-filled', path: `${O}/repositories/debian`, kinds: ['plain'], walk: mirrorFilled },
@@ -3920,7 +3919,7 @@ export const screens: readonly Screen[] = [
   // tabs), a NuGet package's (three), a Debian package's and an Ansible collection's (one client, its name as the row's label).
   { id: 'repository-oci-cache-menu', path: `${O}/repositories/${remoteCache.key}`, kinds: ['power'], walk: rowCommand, de: true },
   // An image's long description in the list of a remote with downloads (R-UI-275, owner 2026-11-28): cut at two lines with Show more,
-  // then opened downward; the columns beside it keep their short values on one line from 1,440 px, and the list is a table there.
+  // then opened downward; the columns beside it keep their short values on one line, and the list is a table from 1,024 px.
   {
     id: 'repository-oci-cache-description',
     path: `${O}/repositories/${remoteCache.key}`,
@@ -3928,16 +3927,15 @@ export const screens: readonly Screen[] = [
     walk: descriptionOpened,
     de: true,
     tables: repositoryItems,
-    tablesFrom: 1440,
   },
-  // The widest list of a repository's packages, Install in German (Installieren) beside the grades and the malware marks: a table at
-  // 1,440 px (Q-UI-1666).
-  { id: 'repository-npm-vendor-menu', path: `${P}/repositories/npm-vendor`, kinds: ['plain'], walk: rowCommand, de: true, tables: repositoryItems, tablesFrom: 1440 },
+  // The widest list of a repository's packages, Install in German (Installieren) beside the grades and the malware marks: a table from
+  // 1,024 px (the owner's "Paketliste bei 1024 px: Option e").
+  { id: 'repository-npm-vendor-menu', path: `${P}/repositories/npm-vendor`, kinds: ['plain'], walk: rowCommand, de: true, tables: repositoryItems },
   { id: 'repository-nuget-menu', path: `${O}/repositories/nuget`, kinds: ['plain'], walk: rowCommand, de: true },
   { id: 'repository-deb-menu', path: `${O}/repositories/${longDebKey}`, kinds: ['power'], walk: rowCommand, de: true },
   { id: 'repository-ansible-menu', path: `${O}/repositories/collections`, kinds: ['plain'], walk: rowCommand, de: true },
-  { id: 'repository-nuget-virtual', path: `${O}/repositories/nuget`, kinds: all },
-  { id: 'repository-ansible', path: `${O}/repositories/collections`, kinds: all },
+  { id: 'repository-nuget-virtual', path: `${O}/repositories/nuget`, kinds: all, tables: repositoryItems },
+  { id: 'repository-ansible', path: `${O}/repositories/collections`, kinds: all, tables: repositoryItems },
   {
     id: 'repository-ansible-upload',
     path: `${O}/repositories/collections`,
@@ -3958,22 +3956,28 @@ export const screens: readonly Screen[] = [
   // NuGet's Upload package (R-NUGET-006, Q-UI-1364): the real push with the upload token, its package and its symbols.
   // One kind of user: the first publisher owns the ID, and another's push of it is refused (R-AUTHZ-018), which is not this screen's.
   { id: 'repository-nuget-upload', path: `${O}/repositories/nuget-internal`, kinds: ['power'], walk: nugetUpload, de: true },
-  { id: 'packages', path: `${P}/packages`, kinds: all, walk: filtersOpen(packageChips) },
-  { id: 'packages-other-project', path: `${O}/packages`, kinds: all, walk: filtersOpen() },
+  // A project's list of packages is a table from 1,024 px beside the side bar, in German too (the other project's, and this one's
+  // sorted by grade and by time): the format after the name, the time under the version (the owner's "Paketliste bei 1024 px:
+  // Option e", 2026-12-05). The walk of the chips finds its controls by English words.
+  { id: 'packages', path: `${P}/packages`, kinds: all, walk: filtersOpen(packageChips), tables: packageList },
+  { id: 'packages-other-project', path: `${O}/packages`, kinds: all, walk: filtersOpen(), tables: packageList, de: ['plain'] },
   // A project's packages sorted by grade on the server over the whole list (Q-UI-373), the worst first.
-  { id: 'packages-by-grade', path: `${P}/packages?sort=-grade`, kinds: ['plain'], de: true },
+  { id: 'packages-by-grade', path: `${P}/packages?sort=-grade`, kinds: ['plain'], de: true, tables: packageList },
+  // Sorted by the time under the version through the header Latest, newest first (Option e: the column Updated is gone).
+  { id: 'packages-by-time', path: `${P}/packages?sort=-updatedAt`, kinds: ['plain'], de: true, tables: packageList },
   // A row's Pull or Install of the flat list and of an image's versions, its panel open (R-UI-269).
   { id: 'packages-row-menu', path: `${P}/packages`, kinds: ['plain'], walk: rowCommandFromList, de: true },
   { id: 'package-oci-row-menu', path: pkg(P, ociPackage), kinds: ['plain'], walk: rowCommandFromList, de: true },
   // Finding collections as on Galaxy (R-ANS-057) and the page of a name (R-UI-220), answered in the browser (namespaces.ts): the list
   // filtered by a namespace with its hits' tags and badges; a namespace of forty collections for a reader of the configuration and for a
   // reader of the packages; an npm scope of one package with a long name; an image path several levels deep across every project.
-  { id: 'packages-namespace', path: `${O}/packages?format=ansible&namespace=acme`, kinds: all, walk: namespaceList, de: true },
-  { id: 'packages-ansible-find', path: `${O}/packages?format=ansible&q=pip`, kinds: ['plain'], walk: ansibleFind, de: true },
-  { id: 'namespace-ansible', path: `${O}/packages/-/namespaces/ansible/acme`, kinds: ['admin'], walk: namespaceReaderOfConfiguration, de: true },
-  { id: 'namespace-ansible-reader', path: `${O}/packages/-/namespaces/ansible/acme`, kinds: ['plain'], walk: namespaceReaderOfPackages },
-  { id: 'namespace-npm-one', path: `${P}/packages/-/namespaces/npm/${longScope}`, kinds: ['power'], walk: namespaceOnePackage },
-  { id: 'namespace-oci-deep', path: `/ui/namespaces/oci/${deepImagePath}`, kinds: ['plain'], walk: namespaceDeepPath, de: true },
+  { id: 'packages-namespace', path: `${O}/packages?format=ansible&namespace=acme`, kinds: all, walk: namespaceList, de: true, tables: packageList },
+  { id: 'packages-ansible-find', path: `${O}/packages?format=ansible&q=pip`, kinds: ['plain'], walk: ansibleFind, de: true, tables: packageList },
+  { id: 'namespace-ansible', path: `${O}/packages/-/namespaces/ansible/acme`, kinds: ['admin'], walk: namespaceReaderOfConfiguration, de: true, tables: packageList },
+  { id: 'namespace-ansible-reader', path: `${O}/packages/-/namespaces/ansible/acme`, kinds: ['plain'], walk: namespaceReaderOfPackages, tables: packageList },
+  { id: 'namespace-npm-one', path: `${P}/packages/-/namespaces/npm/${longScope}`, kinds: ['power'], walk: namespaceOnePackage, tables: packageList },
+  // Across every project: the column Project beside the name.
+  { id: 'namespace-oci-deep', path: `/ui/namespaces/oci/${deepImagePath}`, kinds: ['plain'], walk: namespaceDeepPath, de: true, tables: packageList },
   // A package of a format that leads with its documentation (R-UI-218: npm, NuGet, Ansible Galaxy) opens its newest version on its
   // documentation, with the switch between the versions and the verb's button in the head; its table of versions is …/-/versions
   // (R-UI-110). An image's, a Debian package's page is its table (R-UI-110). A version's page has its findings, files and details, its
@@ -4245,7 +4249,7 @@ export const screens: readonly Screen[] = [
   { id: 'package-ansible-role-versions', path: table(O, pipRole), kinds: ['plain'], tables: versionList },
   { id: 'package-version-ansible-role-blocked', path: ver(O, blockedRole, blockedRole.version), kinds: ['plain'], de: ['plain'] },
   { id: 'package-version-ansible-role-bare', path: ver(O, bareRole, bareRole.version), kinds: ['plain'] },
-  { id: 'search-results-roles', path: '/ui/search?q=geerlingguy&kind=package', kinds: ['plain'], de: true, tables: searchHits, tablesFrom: 1440 },
+  { id: 'search-results-roles', path: '/ui/search?q=geerlingguy&kind=package', kinds: ['plain'], de: true, tables: searchHits },
   // The folders and files of a repository on its page (R-UI-010 to R-UI-012, ADR-203): a folder with the Owner's operations, a
   // folder deep in a path of long names, a folder of more than a page, an empty folder, a file and a package format's raw files.
   { id: 'files-folder', path: `${P}/repositories/assets/files/releases/design-system/2.5.0`, kinds: all, walk: folderOperations },

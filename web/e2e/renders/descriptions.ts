@@ -1,8 +1,8 @@
 import { Page, expect } from '@playwright/test';
 
 /**
- * The list of a repository's images or packages in both applications, not the lists of versions opened in its rows: a table from 1,440 px
- * on, in German too (`tables` and `tablesFrom` of a screen, Q-UI-1666).
+ * The list of a repository's images or packages in both applications, not the lists of versions opened in its rows: a table from 1,024 px
+ * on, in German too (`tables` of a screen; the owner's "Paketliste bei 1024 px: Option e", 2026-12-05).
  */
 export const repositoryItems = 'quader-repository-items > quader-data-table';
 

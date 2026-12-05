@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { PackageSummary } from '../../api/packages-api';
 import { FakePackagesApi } from '../../api/testing/fakes-packages';
 import { sampleGrade } from '../../api/testing/fakes-vulnerabilities';
@@ -62,5 +63,32 @@ describe('The column Security of a list of packages (H-2173)', () => {
     // Only malware states: the list keeps the column Malware scan.
     const marks = await table([{ ...a!, vulnerabilityGrade: undefined, malware: malwareSummary() }]);
     expect([...marks.root.querySelectorAll('thead th')].map((th) => text(th)).some((h) => h.startsWith('Malware scan'))).toBe(true);
+  });
+});
+
+describe('A list of packages at 1,024 px (the owner\'s "Paketliste bei 1024 px: Option e")', () => {
+  it('R-UI-006 the format stands after the name and the time under the latest version; Latest is the sort by that time', async () => {
+    const [a] = new FakePackagesApi().packages.slice(0, 1);
+    const r = await table([a!]);
+    const heads = [...r.root.querySelectorAll('thead th')];
+    expect(heads.map((th) => text(th)).some((h) => h.startsWith('Format') || h.startsWith('Updated'))).toBe(false);
+    const row = r.root.querySelector('tbody tr')!;
+    // The format's icon and its name, in the name's line (never the icon alone, R-UI-006).
+    const format = row.querySelector('th .name-line quader-format-word')!;
+    expect(format.querySelector('quader-format-icon')).not.toBeNull();
+    expect(text(format)).toBe(a!.format);
+    // The version, and under it when it was published: relative, the absolute time its title (R-UI-103).
+    const latest = row.children[1]!;
+    expect(text(latest.querySelector('.latest-version')!)).toBe(a!.latestVersion);
+    expect(latest.querySelector('.latest-when time')?.getAttribute('datetime')).toBe(a!.updatedAt);
+    // The header Latest sorts by the time (`updatedAt`, the server's) and its help says so.
+    const head = heads.find((th) => text(th).startsWith('Latest'))!;
+    expect(head.querySelector('button.th-sort')).not.toBeNull();
+    expect(head.querySelector('quader-help')).not.toBeNull();
+    const sorted = vi.spyOn(r.fixture.componentInstance.sortChange, 'emit');
+    head.querySelector<HTMLButtonElement>('button.th-sort')!.click();
+    expect(sorted).toHaveBeenCalledWith({ column: 'updatedAt', direction: 'asc' });
+    // The list's own cells keep 12 px each side (H-2173): the class the global rule names.
+    expect(r.root.querySelector('quader-data-table')!.classList.contains('package-list')).toBe(true);
   });
 });

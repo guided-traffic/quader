@@ -1,12 +1,10 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { PackageSummary } from '../../api/packages-api';
-import { FormatIconView } from '../../shared/format-icon';
 import { PagedResource } from '../../shared/paged-resource';
 import { SignatureBadge } from '../signatures/signature-badge';
 import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
 import { DeprecationMark } from '../../shared/ui/deprecation-mark';
 import { RowDescription } from '../../shared/ui/row-description';
-import { TimeAgo } from '../../shared/ui/time-ago';
 import { MalwareMark, malwareShown } from '../../shared/malware/malware-mark';
 import { NoValue } from '../../shared/ui/no-value';
 import { GradeLabel } from '../../shared/vulnerability/grade';
@@ -17,6 +15,7 @@ import { packageCommands } from '../../features/packages/package-links';
 import { clientsOf } from '../../features/setup/clients';
 import { contentShapeOf } from '../repositories/content-shape';
 import { ClientCommandMenu } from './client-command-menu';
+import { FormatWord, LatestCell, latestColumn } from './package-list-cells';
 import { PackageName } from './package-name';
 import { PackageTags } from './package-tags';
 import { versionCommandReads } from './version-command';
@@ -27,9 +26,10 @@ import { versionCommandReads } from './version-command';
  */
 @Component({
   selector: 'quader-package-table',
-  imports: [ClientCommandMenu, DataTable, DeprecationMark, FormatIconView, GradeLabel, MalwareMark, NoValue, PackageName, PackageTags, RowDescription, SecurityCell, SignatureBadge, TimeAgo],
+  imports: [ClientCommandMenu, DataTable, DeprecationMark, FormatWord, GradeLabel, LatestCell, MalwareMark, NoValue, PackageName, PackageTags, RowDescription, SecurityCell, SignatureBadge],
   template: `
     <quader-data-table
+      class="package-list"
       [caption]="tableCaption"
       [columns]="columns()"
       [sort]="sort()"
@@ -47,7 +47,8 @@ import { versionCommandReads } from './version-command';
     >
       @for (row of list().items(); track row.id) {
         <!-- What a reader chooses a package by (Q-UI-314): its name and description, format, latest version, when it
-             changed. Counts and the first publication are on the package's page. -->
+             changed. Counts and the first publication are on the package's page. The format stands after the name and the time
+             under the version (the owner's "Paketliste bei 1024 px: Option e"): the list is a table at 1,024 px. -->
         <tr>
           <th scope="row" class="wrap-name">
             <!-- The name's namespace links to its page, the rest to the package by its key (R-UI-220, R-ANS-056); the deprecation of
@@ -64,19 +65,14 @@ import { versionCommandReads } from './version-command';
               />
               <quader-deprecation-mark [deprecation]="row.deprecation" />
               <quader-signature-badge [state]="row.signature" />
+              <quader-format-word [format]="row.format" [label]="formatLabel()(row.format)" />
             </span>
             @if (row.description) {
               <quader-row-description class="secondary" [text]="row.description" [of]="row.name" />
             }
             <quader-package-tags [tags]="row.keywords" [project]="project()" [format]="row.format" />
           </th>
-          <td>
-            <span class="type-cell">
-              <quader-format-icon [format]="row.format" />
-              <span translate="no">{{ formatLabel()(row.format) }}</span>
-            </span>
-          </td>
-          <td translate="no">{{ row.latestVersion }}</td>
+          <td><quader-latest-cell [version]="row.latestVersion" [at]="row.updatedAt" /></td>
           <!-- The newest version's grade (R-UI-094) and malware scan (R-UI-255), the owner's "Übersichtsseite" of 2026-11-29; a row of
                a format the installation does not scan has no grade and shows the dash. -->
           @if (graded() && malware()) {
@@ -108,7 +104,6 @@ import { versionCommandReads } from './version-command';
               }
             </td>
           }
-          <td><quader-time-ago [at]="row.updatedAt" absolute="title" /></td>
           <!-- The latest version's command (R-UI-269): the panel reads the version when it opens and offers what its page's head
                offers; nothing for a format no client installs from a list. -->
           @if (actions()) {
@@ -149,10 +144,9 @@ export class PackageTable {
 
   protected readonly tableCaption = $localize`:@@pkg.list.caption:Packages`;
   /**
-   * The columns a reader chooses by (Q-UI-314). The name wraps after its hyphens and declares its least (Q-UI-308); the format,
-   * the version and the time never break and are as wide as their values (Q-UI-563). Their guessed widths summed to 46 rem, and
-   * the list stood as blocks at 1,024 px with the side bar open (R-UI-174). The name takes what the others leave at their values'
-   * widths, and its description is bounded under it (R-UI-275).
+   * The columns a reader chooses by (Q-UI-314). The name wraps after its hyphens and declares its least (Q-UI-308); the version and
+   * its time never break and are as wide as their values (Q-UI-563). The name takes what the others leave at their values' widths,
+   * and its description is bounded under it (R-UI-275).
    */
   private readonly malwareMarks = inject(MalwareSignaturesStore);
   /** The rows carry the malware state of their newest version (R-MAL-039): the column **Malware scan** (R-UI-255). */
@@ -160,25 +154,14 @@ export class PackageTable {
   /** The rows carry their newest version's grade (`include=vulnerabilities`, Q-VULN-158): the column **Vulnerabilities** (R-UI-094). */
   protected readonly graded = computed(() => gradesShown(this.list().items()));
   protected readonly columns = computed<readonly TableColumn[]>(() => [
-    // 12 rem: at 11 rem "Acme.Logging.Abstractions" broke before its last letter. With the column Vulnerabilities (R-UI-094, 2026-11-29)
-    // the list no longer fits 1,024 px and stacks there, at the Bastion too (seen in the renders), as a repository's list does (Q-UI-1666); it is a table
-    // at 1,440 px.
+    // 12 rem: at 11 rem "Acme.Logging.Abstractions" broke before its last letter. With the format after the name, the time under the
+    // version (no columns Format and Updated) and 12 px each side of a cell, the list is a table at 1,024 px beside the side bar, in
+    // German and at the Bastion too (the owner's "Paketliste bei 1024 px: Option e", 2026-12-05; H-2173).
     { id: 'name', label: $localize`:@@pkg.col.package:Package`, sortable: true, width: '12rem', prefer: true },
-    { id: 'type', label: $localize`:@@pkg.col.format:Format`, stackLabel: false },
-    // The words of the repository page's package table (Q-UI-432): **Latest**, not **Latest version**.
-    {
-      id: 'latest',
-      label: $localize`:@@pkg.col.latest:Latest`,
-      help: $localize`:@@pkg.help.latest:The highest stable version you may see. A pre-release is shown only while no stable version exists.`,
-    },
+    // The words of the repository page's package table (Q-UI-432): **Latest**, not **Latest version**; it is the list's sort by time.
+    latestColumn(true),
     // Sorted on the server over the whole list by the stored grade (Q-UI-373).
     ...packageSecurityColumns(this.graded(), this.malware(), true),
-    {
-      id: 'updatedAt',
-      label: $localize`:@@pkg.col.updated:Updated`,
-      sortable: true,
-      help: $localize`:@@pkg.help.updated:When the latest version you may see was published.`,
-    },
     ...(this.actions() ? [{ id: 'actions', label: $localize`:@@repo.col.actions:Actions`, hideLabel: true }] : []),
   ]);
   /** The read of a row's command, one per version, kept (R-UI-269, Q-UI-1634). */

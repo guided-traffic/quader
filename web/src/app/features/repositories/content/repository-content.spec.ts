@@ -452,7 +452,7 @@ describe('Repository content page', () => {
     }
     const r = await renderScreen(Host, {});
     const headers = [...r.root.querySelectorAll('thead th')].map((th) => th.textContent ?? '');
-    expect(headers.some((h) => h.includes('Updated'))).toBe(true);
+    expect(headers.some((h) => h.includes('Latest'))).toBe(true);
     expect(headers.some((h) => h.includes('Downloads'))).toBe(false);
     const row = r.root.querySelector('tbody tr')!;
     expect(row.children.length).toBe(headers.length);

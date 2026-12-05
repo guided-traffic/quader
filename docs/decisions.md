@@ -14121,10 +14121,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-901 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+902 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 901 questions</summary>
+<summary>Q-UI: 902 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15029,6 +15029,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1699](spec/api-and-ui.md#q-ui-1699--the-picker-connection-of-an-issuer-is-a-setting-under-more-settings) | The picker connection of an issuer is a setting under More settings | Decided by the development agent | — | — |
 | [Q-UI-1700](spec/api-and-ui.md#q-ui-1700--a-technical-tokens-name-uses-the-room-its-column-has) | A technical token's name uses the room its column has | Decided by the development agent | (a), for every list that shows a technical token's name cut: [technical-token-table.ts](../web/src/app/features/service-accounts/technical-token-table.ts) and [token-table.ts](../web/src/app/shared/access/token-table.ts), the rule in [_list-screens.scss](../web/src/styles/_list-screens.scss). | — |
 | [Q-UI-1701](spec/api-and-ui.md#q-ui-1701--a-bastions-card-judges-its-times-by-the-servers-time-of-the-read) | A Bastion's card judges its times by the server's time of the read | Decided by the development agent | (a) The registration carries `asOf`, the server's time of the read at which `state` was judged; the card, its limits and the blocks judge every time at it | — |
+| [Q-UI-1702](spec/api-and-ui.md#q-ui-1702--a-list-of-packages-has-no-columns-format-and-updated) | A list of packages has no columns Format and Updated | Decided by the owner on 2026-12-05 | (e) | — |
 
 </details>
 

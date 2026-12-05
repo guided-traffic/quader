@@ -100,13 +100,14 @@ describe('Packages list', () => {
     r.root.remove();
   });
 
-  it('R-UI-006 lists the packages by name with the description under it, format, latest version and updated, and has no serious violation', async () => {
+  it('R-UI-006 lists the packages by name with the format after it and the description under it, the latest version with its time under it, and has no serious violation', async () => {
     const r = await open();
     expect(r.root.querySelector('h1')?.textContent).toBe('Packages');
     const headers = [...r.root.querySelectorAll('thead th')].map((th) => text(th.querySelector('.th-sort, .th-inner > span:first-child') ?? th));
     // What a reader chooses by (Q-UI-314); the counts and the first publication are on the package's page.
-    // The words of the repository page's package table (Q-UI-432): Latest, not Latest version.
-    expect(headers).toEqual([expect.stringContaining('Package'), 'Format', 'Latest', expect.stringContaining('Updated'), 'Actions']);
+    // The words of the repository page's package table (Q-UI-432): Latest, not Latest version. No columns Format and Updated: the
+    // format stands after the name, the time under the version (the owner's "Paketliste bei 1024 px: Option e").
+    expect(headers).toEqual([expect.stringContaining('Package'), expect.stringContaining('Latest'), 'Actions']);
     expect(names(r)).toHaveLength(3);
     const ui = rows(r).find((row) => text(row).includes('@team-a/ui'))!;
     const cells = [...ui.children].map((c) => text(c));
@@ -114,11 +115,12 @@ describe('Packages list', () => {
     // The scope links to its page in the project, the rest to the package (R-UI-220).
     expect(ui.querySelector('th [data-testid="namespace-link"]')?.getAttribute('href')).toBe('/projects/web/packages/-/namespaces/npm/@team-a');
     expect(text(ui.querySelector('th .secondary')!)).toBe('Shared UI components');
-    expect(cells[1]).toContain('npm');
-    expect(cells[2]).toBe('1.4.0');
+    expect(text(ui.querySelector('th .name-line quader-format-word')!)).toBe('npm');
+    expect(text(ui.children[1]!.querySelector('.latest-version')!)).toBe('1.4.0');
+    expect(cells).toHaveLength(3);
     expect(ui.querySelector('.ellipsis')).toBeNull();
-    // Updated is relative, with the absolute time in the element's datetime and title (R-UI-006).
-    const updated = ui.querySelector('time')!;
+    // The time under the version is relative, with the absolute time in the element's datetime and title (R-UI-006).
+    const updated = ui.children[1]!.querySelector('.latest-when time')!;
     expect(updated.getAttribute('datetime')).toBe('2026-10-20T09:12:44.512Z');
     expect(updated.getAttribute('title')).toContain('2026');
     expect(text(updated)).not.toBe('');
@@ -148,7 +150,7 @@ describe('Packages list', () => {
   it('R-UI-006 a format is shown as icon and text, never as icon alone: the owner logo or Quader own icon, and the name said once', async () => {
     const r = await open();
     const typeOf = (name: string) =>
-      rows(r).find((row) => nameOf(row) === name)!.querySelector('.type-cell')!;
+      rows(r).find((row) => nameOf(row) === name)!.querySelector('th quader-format-word')!;
     const nuget = typeOf('Contoso.Logging');
     expect(nuget.querySelector('quader-format-icon img')?.getAttribute('src')).toBe('formats/nuget/nuget.svg');
     expect(nuget.querySelector('quader-format-icon img')?.getAttribute('alt')).toBe('');
@@ -159,24 +161,26 @@ describe('Packages list', () => {
     expect(spokenText(npm)).toBe('npm');
   });
 
-  it('R-UI-006 the sort is the one the API offers: the package and updated are sortable, the others carry a help text instead', async () => {
+  it('R-UI-006 the sort is the one the API offers: the package and Latest, by its time, are sortable, the others carry a help text instead', async () => {
     const r = await open();
     // The button's label without its arrow's glyph name.
     const sortable = [...r.root.querySelectorAll('thead th[aria-sort] .th-sort')].map((b) =>
       text(b).replace(b.querySelector('.th-arrow')!.textContent!, '').trim(),
     );
-    expect(sortable).toEqual(['Package', 'Updated']);
-    expect(r.root.querySelectorAll('thead .help-sign').length).toBeGreaterThanOrEqual(2);
+    expect(sortable).toEqual(['Package', 'Latest']);
+    // Latest's help says that it sorts by the time under the version.
+    const latest = [...r.root.querySelectorAll('thead th')].find((th) => text(th).includes('Latest'))!;
+    expect(latest.querySelector('quader-help')).not.toBeNull();
     expect(r.root.querySelector('th[aria-sort="ascending"]')?.textContent).toContain('Package');
     expect(r.fake.listFilters.at(-1)?.sort).toBe('name');
   });
 
-  it('R-UI-006 R-API-029 a column header asks the server for the sort: clicking Package again sorts descending, Updated starts ascending', async () => {
+  it('R-UI-006 R-API-029 a column header asks the server for the sort: clicking Package again sorts descending, Latest starts ascending by time', async () => {
     const r = await open();
     const navigate = navigateSpy();
     r.root.querySelector<HTMLButtonElement>('thead th:nth-child(1) .th-sort')!.click();
     expect(navigate).toHaveBeenLastCalledWith([], { queryParams: { sort: '-name' }, queryParamsHandling: 'merge' });
-    r.root.querySelector<HTMLButtonElement>('thead th:nth-child(4) .th-sort')!.click();
+    r.root.querySelector<HTMLButtonElement>('thead th:nth-child(2) .th-sort')!.click();
     expect(navigate).toHaveBeenLastCalledWith([], { queryParams: { sort: 'updatedAt' }, queryParamsHandling: 'merge' });
   });
 
@@ -184,7 +188,7 @@ describe('Packages list', () => {
     const r = await open({ sort: '-updatedAt' });
     expect(r.fake.listFilters.at(-1)?.sort).toBe('-updatedAt');
     expect(names(r)[0]).toBe('Contoso.Logging');
-    expect(r.root.querySelector('th[aria-sort="descending"]')?.textContent).toContain('Updated');
+    expect(r.root.querySelector('th[aria-sort="descending"]')?.textContent).toContain('Latest');
     const unknown = await open({ sort: 'downloads' });
     expect(unknown.fake.listFilters.at(-1)?.sort).toBe('name');
   });

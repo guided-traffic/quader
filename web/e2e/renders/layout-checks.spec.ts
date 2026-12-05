@@ -1445,17 +1445,16 @@ test.describe("the shared patterns with the app's stylesheet (R-UI-176)", () => 
     expect(only(found, 'label-apart'), describe(found)).toHaveLength(1);
   });
 
-  // The admin area's repository list at 390 px (the full render run of 2026-11-19): a format, a class and a visibility level, each
+  // The admin area's repository list at 390 px (the full render run of 2026-11-19): a class and a visibility level, each
   // its icon and its word, on the lines of a block.
   const levelFacts = `<div class="quader-data-table stacked" style="inline-size:358px"><div class="table-frame"><div class="table-scroll"><table class="data"><tbody>
       <tr>
         <th scope="row"><span>apt</span></th>
-        <td class="format-cell" data-label="Format"><span class="format-name"><quader-format-icon><span class="material-icons" aria-hidden="true">inventory_2</span></quader-format-icon><span translate="no">Debian (APT)</span></span></td>
         <td class="class-cell" data-label="Class"><span class="class-name"><span class="material-icons" aria-hidden="true">layers</span>Virtual</span></td>
         <td class="level-cell" data-label="Visibility"><quader-visibility-icon><span class="material-icons inline" role="img" aria-label="Private">lock</span></quader-visibility-icon>Private</td>
         <td data-label="Last activity">1 hour ago</td>
       </tr></tbody></table></div></div></div>`;
-  test("R-UI-174 a stacked row's format, class and visibility level with the app's stylesheet: the names on one line", async ({
+  test("R-UI-174 a stacked row's class and visibility level with the app's stylesheet: the names on one line", async ({
     page,
   }) => {
     const found = await check(page, levelFacts, '', true);

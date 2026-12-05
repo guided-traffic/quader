@@ -15,9 +15,10 @@ import { DocumentationHit, SearchApi } from '../../api/search-api';
 import { SignatureBadge } from '../../views/signatures/signature-badge';
 import { PackageName } from '../../views/packages/package-name';
 import { PackageTags } from '../../views/packages/package-tags';
+import { FormatWord, LatestCell, latestColumn } from '../../views/packages/package-list-cells';
 import { Project, ProjectRole, ProjectsApi } from '../../api/projects-api';
 import { RepositoriesApi, RepositorySummary, refOf } from '../../api/repositories-api';
-import { FormatIconView, FormatMark } from '../../shared/format-icon';
+import { FormatMark } from '../../shared/format-icon';
 import { DeprecationMark } from '../../shared/ui/deprecation-mark';
 import { PagedResource, valueOf, readAgainWhileFailed } from '../../shared/paged-resource';
 import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
@@ -27,7 +28,6 @@ import { VisibilityIcon, levelName } from '../../shared/ui/visibility-level';
 import { DistributionMark } from '../../shared/ui/distribution-mark';
 import { ProjectLink } from '../../shared/ui/project-link';
 import { ProjectLevel, ProjectMark } from '../../shared/ui/project-mark';
-import { TimeAgo } from '../../shared/ui/time-ago';
 import { packageCommands } from '../packages/package-links';
 import { projectRoleLabel } from '../projects/project-roles';
 import { classIcon, classLabel, classTip, repositoryVisibilityColumn, shownClass } from '../repositories/repository-class';
@@ -71,8 +71,9 @@ const whereColumn: TableColumn = { id: 'where', label: $localize`:@@search.col.w
     RouterLink,
     DataTable,
     DeprecationMark,
-    FormatIconView,
     FormatMark,
+    FormatWord,
+    LatestCell,
     PackageName,
     PackageTags,
     PageHeader,
@@ -84,7 +85,6 @@ const whereColumn: TableColumn = { id: 'where', label: $localize`:@@search.col.w
     TabContent,
     TabGroup,
     TabPage,
-    TimeAgo,
     Tooltip,
     DistributionMark, RowDescription, VisibilityIcon,
   ],
@@ -146,6 +146,7 @@ const whereColumn: TableColumn = { id: 'where', label: $localize`:@@search.col.w
       <quader-tab [label]="labels.package">
         <ng-template quaderTabContent>
           <quader-data-table
+            class="package-list"
             [caption]="labels.package"
             [columns]="packageColumns()"
             [sort]="packageTableSort()"
@@ -172,6 +173,9 @@ const whereColumn: TableColumn = { id: 'where', label: $localize`:@@search.col.w
                     <quader-package-name [format]="row.format" [name]="row.name" [key]="row.key" [link]="packageLink(row)" />
                     <quader-deprecation-mark [deprecation]="row.deprecation" />
                     <quader-signature-badge [state]="row.signature" />
+                    <!-- The format after the name, the time under the version: no columns Format and Updated, as in a project's list
+                         (the owner's "Paketliste bei 1024 px: Option e"). -->
+                    <quader-format-word [format]="row.format" [label]="formatLabel(row.format)" />
                   </span>
                   @if (row.description) {
                     <quader-row-description class="secondary" [text]="row.description" [of]="row.name" />
@@ -186,12 +190,7 @@ const whereColumn: TableColumn = { id: 'where', label: $localize`:@@search.col.w
                     ></span
                   >
                 </td>
-                <td class="format-cell">
-                  <span class="format-name"
-                    ><quader-format-icon [format]="row.format" /><span translate="no">{{ formatLabel(row.format) }}</span></span
-                  >
-                </td>
-                <td translate="no">{{ row.latestVersion }}</td>
+                <td><quader-latest-cell [version]="row.latestVersion" [at]="row.updatedAt" /></td>
                 <!-- The newest version's grade (R-UI-094) and malware scan in one word, its details on demand (R-UI-255). -->
                 @if (graded() && malware()) {
                   <!-- Both in one column (H-2173): the grade, the malware scan's word under it. -->
@@ -222,7 +221,6 @@ const whereColumn: TableColumn = { id: 'where', label: $localize`:@@search.col.w
                     }
                   </td>
                 }
-                <td><quader-time-ago [at]="row.updatedAt" absolute="title" /></td>
               </tr>
             }
           </quader-data-table>
@@ -419,22 +417,14 @@ export class SearchResults {
   protected readonly graded = computed(() => gradesShown(this.packages.items()));
   protected readonly packageColumns = computed<readonly TableColumn[]>(() => [
     // The columns that wrap declare their least (Q-UI-563): the name 12 rem as in a project's list (PackageTable), where it is 7 rem;
-    // the format, the version and the time never break and are as wide as their values.
+    // the version and its time never break and are as wide as their values. The format stands after the name and the time under the
+    // version, as in a project's list (the owner's "Paketliste bei 1024 px: Option e"); the results sort by the best match or by grade,
+    // not by time, so **Latest** sorts nothing.
     { id: 'name', label: $localize`:@@pkg.col.package:Package`, width: '12rem', prefer: true },
     whereColumn,
-    { id: 'type', label: $localize`:@@pkg.col.format:Format`, stackLabel: false },
-    {
-      id: 'latest',
-      label: $localize`:@@pkg.col.latest:Latest`,
-      help: $localize`:@@pkg.help.latest:The highest stable version you may see. A pre-release is shown only while no stable version exists.`,
-    },
+    latestColumn(false),
     // The server sorts the whole result by the stored grade (Q-UI-373); without a chosen header the best match comes first.
     ...packageSecurityColumns(this.graded(), this.malware(), true),
-    {
-      id: 'updatedAt',
-      label: $localize`:@@pkg.col.updated:Updated`,
-      help: $localize`:@@pkg.help.updated:When the latest version you may see was published.`,
-    },
   ]);
   /** What a reader chooses an entry of the documentation by (R-ANS-058): the entry, the collection it documents, where it is. */
   protected readonly documentationColumns: readonly TableColumn[] = [

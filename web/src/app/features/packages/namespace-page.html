@@ -26,6 +26,7 @@
 </quader-page-header>
 
 <quader-data-table
+  class="package-list"
   [caption]="caption()"
   [columns]="columns()"
   [sort]="tableSort()"
@@ -58,7 +59,9 @@
       @if (!project()) {
         <td class="project-cell"><quader-project-link [key]="placeOf(row).project" /></td>
       }
-      <td translate="no">{{ row.latestVersion }}</td>
+      <!-- The time under the version, no column Updated (the owner's "Paketliste bei 1024 px: Option e"); the page is one
+           format's, so no format stands after the name. -->
+      <td><quader-latest-cell [version]="row.latestVersion" [at]="row.updatedAt" /></td>
       <!-- The newest version's grade (R-UI-094) and malware scan in one word, its details on demand (R-UI-255). -->
       @if (graded() && malware()) {
         <!-- Both in one column (H-2173): the grade, the malware scan's word under it. -->
@@ -89,7 +92,6 @@
           }
         </td>
       }
-      <td><quader-time-ago [at]="row.updatedAt" absolute="title" /></td>
     </tr>
   }
 </quader-data-table>

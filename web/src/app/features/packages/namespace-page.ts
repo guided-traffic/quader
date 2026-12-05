@@ -17,12 +17,12 @@ import { DeprecationMark } from '../../shared/ui/deprecation-mark';
 import { Loading } from '../../shared/ui/loading';
 import { PageHeader } from '../../shared/ui/page-header';
 import { ProjectLink } from '../../shared/ui/project-link';
-import { TimeAgo } from '../../shared/ui/time-ago';
 import { SignatureBadge } from '../../views/signatures/signature-badge';
 import { NamespaceRules, namespaceCommands, namespaceHeading, namespacesOf } from '../../views/packages/namespaces';
 import { packageCommands } from './package-links';
 import { PackageName } from '../../views/packages/package-name';
 import { PackageTags } from '../../views/packages/package-tags';
+import { LatestCell, latestColumn } from '../../views/packages/package-list-cells';
 import { collectionUpload } from '../repositories/content/ansible-upload-targets';
 
 /** The sorts of the page's column headers. */
@@ -37,7 +37,7 @@ const NAMESPACE_SORTS: readonly string[] = ['name', '-name', 'updatedAt', '-upda
  */
 @Component({
   selector: 'quader-namespace-page',
-  imports: [DataTable, DeprecationMark, ErrorNotice, GradeLabel, Loading, MalwareMark, SecurityCell, NoValue, PackageName, PackageTags, PageHeader, ProjectLink, RouterLink, RowDescription, SignatureBadge, TimeAgo],
+  imports: [DataTable, DeprecationMark, ErrorNotice, GradeLabel, LatestCell, Loading, MalwareMark, SecurityCell, NoValue, PackageName, PackageTags, PageHeader, ProjectLink, RouterLink, RowDescription, SignatureBadge],
   templateUrl: './namespace-page.html',
   styleUrl: './namespace-page.scss',
 })
@@ -100,18 +100,9 @@ export class NamespacePage {
   protected readonly columns = computed<readonly TableColumn[]>(() => [
     { id: 'name', label: $localize`:@@pkg.col.package:Package`, width: '16rem', prefer: true, sortable: true },
     ...(this.project() ? [] : [{ id: 'project', label: $localize`:@@projects.col.project:Project`, width: '10rem' }]),
-    {
-      id: 'latest',
-      label: $localize`:@@pkg.col.latest:Latest`,
-      help: $localize`:@@pkg.help.latest:The highest stable version you may see. A pre-release is shown only while no stable version exists.`,
-    },
+    // The version with its time under it, the page's sort by time (the owner's "Paketliste bei 1024 px: Option e").
+    latestColumn(true),
     ...packageSecurityColumns(this.graded(), this.malware(), true),
-    {
-      id: 'updatedAt',
-      label: $localize`:@@pkg.col.updated:Updated`,
-      help: $localize`:@@pkg.help.updated:When the latest version you may see was published.`,
-      sortable: true,
-    },
   ]);
   protected readonly caption = computed(() => this.heading());
   protected readonly emptyText = $localize`:@@ns.list.empty:No package of this name that you may read.`;

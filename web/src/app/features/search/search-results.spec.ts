@@ -78,14 +78,19 @@ describe('The results page of the search (R-UI-098)', () => {
     expect(first.querySelector('th a')!.getAttribute('href')).toBe('/projects/web/packages/npm/pkg-00');
     // Where it is: one column, the repository's one-string name with a link per part and a break only after the slash.
     const heads = [...r.root.querySelectorAll('thead th')].map((th) => text(th).replace(/info$/, ''));
-    expect(heads.slice(0, 3)).toEqual(['Package', 'Where', 'Format']);
+    // The format after the name, the time under the version (the owner's "Paketliste bei 1024 px: Option e"): no columns Format and
+    // Updated, and Latest sorts nothing, the results' order is the best match or the grade.
+    expect(heads.slice(0, 3)).toEqual(['Package', 'Where', 'Latest']);
+    expect(text(first.querySelector('th .name-line quader-format-word')!)).toBe('npm');
+    expect(first.querySelector('td .latest-when time')).not.toBeNull();
+    expect(r.root.querySelector('thead th:nth-child(3) .th-sort')).toBeNull();
     const where = first.querySelector('td.where-cell')!;
     expect(text(where)).toBe('web/npm-local');
     expect([...where.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/projects/web', '/projects/web/repositories/npm-local']);
     expect(where.querySelector('.piece + wbr + .piece')).not.toBeNull();
-    // Only the columns that wrap declare a least (Q-UI-563): the format, the version and the time are as wide as their values.
+    // Only the columns that wrap declare a least (Q-UI-563): the version and its time are as wide as their values.
     const least = [...r.root.querySelectorAll<HTMLElement>('thead th')].map((th) => th.style.minInlineSize);
-    expect(least.slice(0, 4)).toEqual(['12rem', '7rem', '', '']);
+    expect(least.slice(0, 3)).toEqual(['12rem', '7rem', '']);
     expect(least.at(-1)).toBe('');
     const more = [...r.root.querySelectorAll<HTMLButtonElement>('button')].find((b) => text(b) === 'Load more')!;
     more.click();

@@ -260,7 +260,7 @@ export const bastionScreens: readonly Screen[] = [
   { id: 'bastion-start-empty', path: `${B}/`, kinds: ['anonymous'], walk: emptyStart, de: true },
   // A project's view (R-UI-273): its repositories, a repository of images, of npm packages, the ClamAV definitions; the files above.
   { id: 'bastion-project-repositories', path: `${P}/repositories`, kinds: ['anonymous'], walk: filterRepositories, de: true },
-  // Without the side bar the list of images is a table from 1,024 px, npm's from 1,440 px in German too (Q-UI-1666).
+  // The list of images and npm's are tables from 1,024 px, in German too (the owner's "Paketliste bei 1024 px: Option e").
   { id: 'bastion-repository-images', path: `${P}/repositories/${remoteSource.key}`, kinds: ['anonymous'], walk: repositoryOpened, de: true, tables: repositoryItems },
   // A row opened on a page that starts to scroll by it (R-UI-215, the owner's list of 2026-12-02): no column of the list moves.
   { id: 'bastion-repository-images-expand', path: `${P}/repositories/${remoteSource.key}`, kinds: ['anonymous'], walk: expandHoldsColumns('quader-repository-items'), only: [1440, 390] },
@@ -271,7 +271,6 @@ export const bastionScreens: readonly Screen[] = [
     walk: repositoryOpened,
     de: true,
     tables: repositoryItems,
-    tablesFrom: 1440,
   },
   { id: 'bastion-repository-clamav', path: `${B}/projects/upstream/repositories/clamav`, kinds: ['anonymous'], walk: clamavDatabases, de: true },
   // The switch Hide repositories on (R-UI-274): the project's packages alone, Set up client without the repository, an image's tags
