@@ -310,6 +310,10 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 	sort.Strings(names)
 	purge := e.Reason != "trash"
 	journaled := e.Reason == "delete" || e.Reason == "trash"
+	// The versions this event took along. The files of a version that the same removal takes are gone before the hook runs, so each of
+	// them counts no other file of its version: the first takes the version, the others find it gone (a cleanup rule removes every
+	// architecture of a version at once).
+	took := map[formats.VersionID]bool{}
 	for _, name := range names {
 		var pkg formats.PackageRef
 		bumped := false
@@ -331,10 +335,12 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 				bumped = true
 			}
 			switch {
+			case it.Version != 0 && took[it.Version]:
 			case gone.VersionFiles == 0 && it.Version != 0:
 				if err := e.Packages.TrashOrDeleteVersion(ctx, it.Version, purge); err != nil {
 					return err
 				}
+				took[it.Version] = true
 			case it.Version != 0:
 				// Another architecture's file stays: the version's relations are those of the files left (R-API-086).
 				if err := st.RewriteDependencies(ctx, tx, int64(it.Version)); err != nil {

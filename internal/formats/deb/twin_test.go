@@ -40,6 +40,10 @@ type twinStore struct {
 	Recorded []int64
 	// entries are the rows of a remote's parsed indexes by path, as EntryDigest reads them (R-DEB-022).
 	entries map[string]rows.Entry
+	// live, when set, says whether the item at a path is live in the host, so that the files of a version that remain are counted as the
+	// SQL counts them: only those whose item the removal has not taken, the other files of the same event included. Nil counts every
+	// row that is not trashed.
+	live func(path string) bool
 }
 
 // listed records the row a parsed index of a remote lists for a pool file.
@@ -193,7 +197,7 @@ func (t *twinStore) leave(repo, item int64, purge bool, trashed bool) (rows.Remo
 		b.Trashed = trashed
 	}
 	for _, o := range t.binaries {
-		if o.RepoID == repo && o.Package == b.Package && o.Version == b.Version && !o.Trashed && o.ItemID != item {
+		if o.RepoID == repo && o.Package == b.Package && o.Version == b.Version && !o.Trashed && o.ItemID != item && (t.live == nil || t.live(o.Path)) {
 			out.VersionFiles++
 		}
 	}

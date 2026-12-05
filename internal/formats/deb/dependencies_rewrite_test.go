@@ -12,12 +12,14 @@ import (
 )
 
 // TestR_API_086_AnArchitecturesFileThatGoesTakesItsRelationsAlong: when one architecture's file of a version goes to the trash while
-// another stays, the version's dependency rows are written again from the files left, and again when the file comes back; the last file
-// of a version takes the version along instead. Unit over the kit's host and the twin, milliseconds, two generated packages of a few
-// hundred bytes.
+// another stays, the version's dependency rows are written again from the files left, and again when the file comes back; the files of
+// every architecture removed together take the version along once (R-DEB-013: a cleanup rule removes a whole version in one removal, and
+// a second removal of the version refused the whole removal). Unit over the kit's host and the twin, which counts the files left as the
+// SQL does (only live items), milliseconds, two generated packages of a few hundred bytes.
 func TestR_API_086_AnArchitecturesFileThatGoesTakesItsRelationsAlong(t *testing.T) {
 	tw := newTwin()
 	h := formattest.NewHost(New(), formattest.HostOptions{Data: twinPort{twinStore: tw}, Resolver: noShadow{}})
+	tw.live = func(p string) bool { _, ok := h.LiveItems(p)[p]; return ok }
 	for _, arch := range []string{"amd64", "arm64"} {
 		d, err := debgen.Build(debgen.Hello("hello", "1.0-1", arch))
 		if err != nil {
@@ -43,11 +45,15 @@ func TestR_API_086_AnArchitecturesFileThatGoesTakesItsRelationsAlong(t *testing.
 	if len(tw.rewritten) != 2 || tw.rewritten[1] != tw.rewritten[0] {
 		t.Fatalf("after the restore: rewritten %v", tw.rewritten)
 	}
-	// Both files go: the first leaves the other's relations, the last takes the version along and writes nothing.
+	// Both files go in one removal: neither has a file of the version left, the first takes the version along, the second finds it gone,
+	// and nothing is written again.
 	if err := h.Remove(context.Background(), nil, "delete", arm, poolPath("1.0-1")); err != nil {
 		t.Fatal(err)
 	}
-	if len(tw.rewritten) != 3 {
+	if len(tw.rewritten) != 2 {
 		t.Errorf("after both went: rewritten %v", tw.rewritten)
+	}
+	if vs := h.StoredVersions(); len(vs) != 0 {
+		t.Errorf("after both went the versions %v stay", vs)
 	}
 }
