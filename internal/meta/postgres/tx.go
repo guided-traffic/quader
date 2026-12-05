@@ -117,7 +117,9 @@ func beginOptions(ctx context.Context) pgx.TxOptions {
 // statement bound, each statement runs with a deadline of that bound on its own
 // context: the driver cancels it at the server, and the read answers 503
 // database_timeout, as a transaction's statement past its SET LOCAL does; the read
-// stays one round trip per statement (Q-ARCH-650).
+// stays one round trip per statement (Q-ARCH-650). A statement past the bound while
+// the database answers no probe waited for a database that was not there (a
+// pooler's queue during a switchover) and is retried like a failover (Q-ARCH-1082).
 func (db *DB) Read(ctx context.Context, fn func(q.DBTX) error) error {
 	err := db.retry.doCtx(ctx, func(actx context.Context) error { return readOnce(actx, db.main, fn) })
 	if errors.Is(err, errStatementBound) {
@@ -155,9 +157,17 @@ func readOnce(ctx context.Context, pool *pgxpool.Pool, fn func(q.DBTX) error) er
 	settled = true
 	// A deadline that passed after its statement had ended does not count: the read failed only when fn did.
 	if bc != nil && bc.end() && err != nil {
-		// A statement passed the bound: the driver closed the connection and cancelled the statement at the server. The read ends
-		// here; it is not run again, and it is not a failover.
+		// A statement passed the bound: the driver closed the connection and cancelled the statement at the server.
 		_ = conn.Hijack().Close(context.Background())
+		// The client cannot tell a statement that the server ran too long from one that never reached a server: behind a
+		// transaction-mode pooler a statement waits in the pooler's queue while the pooler has no server for it (a switchover
+		// behind PgBouncer, R-HA-058), and the deadline counts that wait. One trivial statement on another connection tells
+		// them apart (Q-ARCH-1082): a database that answers it ran the statement too long, and the read ends here, not run
+		// again and not a failover; one that does not answer is the outage of the failure table, and the read runs again
+		// within retry.max_elapsed like any other attempt that found no database (R-HA-007).
+		if !answers(ctx, pool, bc.d) {
+			return &stalledError{err: err}
+		}
 		return fmt.Errorf("%w: %w", errStatementBound, err)
 	}
 	if conn.Conn().IsClosed() || classify(err) == retryFailover {
@@ -173,6 +183,36 @@ func readOnce(ctx context.Context, pool *pgxpool.Pool, fn func(q.DBTX) error) er
 
 // errStatementBound is a statement of a read outside a transaction that passed the request's statement bound (Q-ARCH-650).
 var errStatementBound = errors.New("database: a statement passed the request's statement bound")
+
+// probeTimeout is the longest the probe of a read whose statement passed its bound waits for an answer (Q-ARCH-1082), the bound
+// itself when that is shorter. A database that answers takes milliseconds for SELECT 1, through a pooler as well (a connect and a
+// login there take milliseconds, Q-HA-371); a second is far above that and far below the bound's default of 5 s.
+const probeTimeout = time.Second
+
+// answers reports whether the database answers SELECT 1 on another connection of pool within probeTimeout, or bound when that is
+// shorter. A connection that cannot be had within that time counts as no answer: the pool's connections then wait for the
+// database as well.
+func answers(ctx context.Context, pool *pgxpool.Pool, bound time.Duration) bool {
+	pctx, cancel := context.WithTimeout(ctx, min(bound, probeTimeout))
+	defer cancel()
+	conn, err := pool.Acquire(pctx)
+	if err != nil {
+		return false
+	}
+	// A probe cut by its deadline leaves its connection closed, and the pool drops a closed connection on release.
+	defer conn.Release()
+	_, err = conn.Exec(pctx, "SELECT 1")
+	return err == nil
+}
+
+// stalledError is a read whose statement passed the request's bound while the database answered no probe (Q-ARCH-1082): the
+// statement waited for a database that was not there, so the read runs again within retry.max_elapsed.
+type stalledError struct{ err error }
+
+func (e *stalledError) Error() string {
+	return "database: a statement passed the request's statement bound while the database did not answer: " + e.err.Error()
+}
+func (e *stalledError) Unwrap() error { return e.err }
 
 // boundedConn is the connection of a read outside a transaction on a request path (Q-ARCH-650): every statement runs with a deadline
 // of d on the context it is given, which the driver turns into a cancel request at the server. A statement outside a transaction has

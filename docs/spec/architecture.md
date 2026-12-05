@@ -4501,7 +4501,10 @@ Priority: **MVP** · Covers: HA-062
     with it opens with `BEGIN ISOLATION LEVEL READ COMMITTED; SET LOCAL statement_timeout = <ms>` in one simple query, so the bound costs
     no round trip of its own and holds through a transaction-mode pooler; a read outside a transaction (`DB.Read`) runs each statement
     with a deadline of the bound on its context, which the driver turns into a cancel request at the server, and stays one round trip
-    per statement. A transaction that sets its own `SET LOCAL statement_timeout` afterwards (the
+    per statement. A read whose statement passed the bound sends `SELECT 1` on another connection, waiting at most 1 s (the bound when
+    that is shorter): a database that answers ran the statement too long, and the read answers `503` `database_timeout`; one that does
+    not answer is an outage (a pooler's queue during a switchover), and the read runs again within `database.retry.max_elapsed`
+    ([Q-ARCH-1082](#q-arch-1082--a-read-past-its-statement-bound-asks-the-database-whether-it-answers-before-it-ends)). A transaction that sets its own `SET LOCAL statement_timeout` afterwards (the
     grant-index build) has that one. A request whose requirement names a longer bound sets it on its own context; none does today.
     Jobs and the replica's own loops carry no bound and run under `database.session.statement_timeout` (30 s by default).
 - **Connection count** (INV-12). A `web` replica opens `main` only. A `worker` replica opens `main`
@@ -13998,6 +14001,45 @@ container the worst row is about a third of the heap gate's mark (1,393 MiB). On
 TLS rows at the cap pass the Go limit (870 MiB) and can pass the container's; a client keeps them there only by opening about 1,600
 TLS connections a second per replica, since each that sends nothing is closed after 10 s. A cap from the memory would close that
 case; this decision does not build one ([H-2543](../security/api-edge.md#h-2543--the-connection-cap-derives-from-max_in_flight-not-from-memory)).
+
+### Q-ARCH-1082 · A read past its statement bound asks the database whether it answers before it ends
+
+Status: **Decided by the development agent** (finding of the nightly 47479778912, 2026-12-05); it stands until the owner objects.
+
+Context: `TestHAPooler_Switchover` (set `ha-pooler`) got one `503` among 16,119 k6 requests during a PostgreSQL switchover behind both
+poolers: a tarball of `npm-all`, answered by the `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`) after
+5,008 ms. The request arrived at 06:58:12.688, 20 ms after the old primary's server connections ended; at 06:58:17.698, 5.01 s later,
+the pooler instance `quader-db-pooler-rw-c45866c79-hjhpg` logged a cancel request from that replica's address (10.244.1.16) "for idle
+client", that is for a client it had linked to no server. The pooler had none for 8 to 9 s (06:58:12.67 to 06:58:21.7, the windows
+`TestHAPooler_Switchover` logged): PgBouncer keeps a client whose query arrives while no server login is under way in its queue until
+a login succeeds or fails with a server's error, and it held this one. The read's statement had the deadline of the request's bound
+(`database.request_statement_timeout`, 5 s, Q-ARCH-650), which counts the wait in the queue; the read ended as `503`
+`database_timeout` and was not run again. The failure table's switchover row promises a stall within `database.retry.max_elapsed`
+(30 s) and the wait for a connection inside that budget (R-HA-007, [Q-HA-259](ha-and-helm.md#q-ha-259--the-retry-budget-bounds-the-wait-for-a-pooled-connection));
+a transaction's statement keeps it, because its bound is the server's `SET LOCAL statement_timeout`, whose clock starts at the
+server. The client cannot tell the two cases apart by the error: the driver ends a statement past its deadline by closing the
+connection, whether or not a server ran it.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The read that passed its bound sends `SELECT 1` on another connection of the pool, waiting at most 1 s or the bound when shorter; no answer is an outage and the read runs again within the retry budget, an answer keeps `503` `database_timeout` (chosen) | The question asked of the database itself | A switchover behind a pooler stalls like one without it; a slow statement on a database that answers ends as before, with the probe's milliseconds added, and is not run again; no setting | One trivial statement more per read that passes the bound; a probe of a database that answers but needs more than a second for `SELECT 1` (a saturated pool or pooler) runs the read again within the budget, which is the wait for a connection that Q-HA-259 puts there |
+| (b) Run a read that passed its bound again, once | No probe | Simple | A slow statement runs twice; a pooler without a server for longer than two bounds still answers `503` |
+| (c) Count a passed bound as an outage when the pool has seen a failover error in the last bound | The pool's memory of errors | No statement more | A replica without other traffic has seen none; a heuristic of timing rather than an answer |
+| (d) Read in a transaction with `SET LOCAL statement_timeout` | The server's clock, which does not count the queue | One mechanism | A `BEGIN` and a `COMMIT` more on every read of a request, the round trips Q-ARCH-650 (b) rejected on the download path |
+| (e) The pooler's `query_wait_timeout` below the bound | The pooler answers a queued client with an error the retry classifies | No code | A requirement on every operator's pooler; a saturated pooler answers errors instead of letting requests wait within their deadline |
+
+**Choice:** (a). The probe uses the pool of the read, so it meets the pooler, or the database, the way the read did; a connection that
+cannot be had within the probe's time counts as no answer. 1 s is far above what `SELECT 1` takes on a database that answers, through a
+pooler as well (a connect and a login there take milliseconds, [Q-HA-371](ha-and-helm.md#q-ha-371--the-poolers-give-up-a-server-connect-after-5-s)),
+and a fifth of the bound's default. A read that runs again meets the bound and the probe again on each attempt, and the retry budget
+ends it as `503` `database_unavailable` when the outage outlasts it, as for any other attempt that found no database.
+
+**Applied in the spec:** R-ARCH-019 (the statement bound). Code: [tx.go](../../internal/meta/postgres/tx.go) (`readOnce`, `answers`,
+`stalledError`), [retry.go](../../internal/meta/postgres/retry.go) (`classify`). Test: `TestReadPastTheBoundWithoutADatabase` (unit,
+`internal/meta/postgres`, 0.8 s, a fake backend that holds every query for 600 ms as a pooler's queue does, and one that holds only the
+slow statement; no data). `TestR_ARCH_019_AStatementWhoseCancelIsDroppedEndsWhenItsClientIsGone` (integration, `postgres`) keeps a
+second connection idle in the pool before its proxy sends every new connection to "the other instance", so the probe meets the instance
+that holds the clients, as behind a real Service; only the cancel request stands for the one that goes astray.
 
 ## What this does not cover
 

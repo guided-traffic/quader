@@ -98,10 +98,25 @@ func TestR_ARCH_019_AStatementWhoseCancelIsDroppedEndsWhenItsClientIsGone(t *tes
 	if err := read(ctxT(t, 10*time.Second), "SELECT 1"); err != nil {
 		t.Fatal(err)
 	}
+	// A second connection idle in the pool, also to the instance that holds its clients: the read past its bound asks the database
+	// with SELECT 1 on another connection before it ends (Q-ARCH-1082), and that probe must meet a working instance, as it does
+	// behind a real Service. Only the cancel request stands for the one that reaches the other instance; a proxy that refused the
+	// probe as well would stand for a database that answers nobody, which is an outage and runs the read again.
+	actx := ctxT(t, 10*time.Second)
+	c1, err := db.Main().Acquire(actx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c2, err := db.Main().Acquire(actx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c1.Release()
+	c2.Release()
 	proxy.elsewhere.Store(true)
 
 	marker := "h1662-" + name
-	err := read(meta.WithStatementTimeout(ctxT(t, 20*time.Second), 300*time.Millisecond), "SELECT pg_sleep(20) /* "+marker+" */")
+	err = read(meta.WithStatementTimeout(ctxT(t, 20*time.Second), 300*time.Millisecond), "SELECT pg_sleep(20) /* "+marker+" */")
 	cut := time.Now()
 	if e, ok := errs.As(err); !ok || e.Code != errs.CodeDatabaseTimeout {
 		t.Fatalf("the read past its bound: %v, want database_timeout", err)

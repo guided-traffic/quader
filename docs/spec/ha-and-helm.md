@@ -2483,7 +2483,10 @@ connections stay supported and remain the default.
   either way is the close: PgBouncer closes the server connection of a client that leaves in the middle of a statement, and the
   role default `client_connection_check_interval` makes the server end a statement whose client is gone within that interval
   ([architecture.md](architecture.md) Q-ARCH-1041). A pooler that keeps a server connection running after its client left would
-  need peers; PgBouncer does not.
+  need peers; PgBouncer does not. The read's deadline also counts the time its statement waited in the pooler's queue for a server,
+  which during a switchover is the pooler's whole failure window; a read past its bound therefore asks the database with `SELECT 1`
+  whether it answers, and runs again within `database.retry.max_elapsed` when it does not ([architecture.md](architecture.md)
+  Q-ARCH-1082).
 - **Prepared statements.** pgx caches protocol-level prepared statements per connection. PgBouncer
   supports them in transaction mode while `max_prepared_statements` is above 0, which its
   documentation gives as default 200

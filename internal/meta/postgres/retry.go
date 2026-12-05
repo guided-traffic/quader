@@ -41,6 +41,12 @@ func classify(err error) retryKind {
 	if err == nil {
 		return retryNo
 	}
+	var stalled *stalledError
+	if errors.As(err, &stalled) {
+		// A read whose statement passed the bound while the database answered no probe waited for a database that was not
+		// there, typically in a transaction-mode pooler's queue during a switchover (Q-ARCH-1082): an outage, not a slow statement.
+		return retryFailover
+	}
 	var unknown *outcomeUnknownError
 	if errors.As(err, &unknown) || errors.Is(err, errStatementBound) {
 		// A statement that passed the request's bound (Q-ARCH-650) is no outage: its connection is closed because the driver

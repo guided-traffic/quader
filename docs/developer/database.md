@@ -55,7 +55,10 @@ The connection string carries neither.
   (`httpserver.Chain.RequestContext`, [wire_endpoints.go](../../internal/app/wire_endpoints.go)); jobs and loops have no bound and run under
   `database.session.statement_timeout`. A transaction's statement past the bound is SQLSTATE `57014` and keeps its connection; a read's
   statement past it ends with its context, its connection is closed and replaced, and it is never run again (`errStatementBound`,
-  `retryNo`); both answer `503` `database_timeout`. Through more than one pooler instance a read's cancel can reach an instance that
+  `retryNo`); both answer `503` `database_timeout`. Before a read ends so, `answers` sends `SELECT 1` on another connection of the pool
+  (at most 1 s, or the bound when shorter): when the database does not answer, the statement waited for one that was not there (a
+  transaction-mode pooler's queue during a switchover), and the read runs again within `database.retry.max_elapsed` (`stalledError`,
+  `retryFailover`, Q-ARCH-1082). Through more than one pooler instance a read's cancel can reach an instance that
   does not hold the client and be dropped; the statement still ends within `database.session.client_connection_check_interval`
   (1 s), because the pooler closes the server connection of a client that left mid-statement and the server's check sees it gone
   (Q-ARCH-1041, `TestR_ARCH_019_AStatementWhoseCancelIsDroppedEndsWhenItsClientIsGone` in
