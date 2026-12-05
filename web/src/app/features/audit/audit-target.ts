@@ -27,6 +27,8 @@ export interface TargetPart {
    * word counts in the log's least width ("3 Versionen" stood as "3 Version" / "en" at 1,024 px in German).
    */
   readonly count?: boolean;
+  /** A version, a tag or a digest beside a name: whole where it is short, in its pieces where it is long (`quader-version-text`). */
+  readonly version?: boolean;
 }
 
 /**
@@ -38,13 +40,22 @@ export interface Target {
   readonly kind: string | null;
 }
 
-const part = (text: string, link: readonly string[] | null, sep = '', minor = false, loose = false, count = false): TargetPart => ({
+const part = (
+  text: string,
+  link: readonly string[] | null,
+  sep = '',
+  minor = false,
+  loose = false,
+  count = false,
+  version = false,
+): TargetPart => ({
   text,
   link,
   sep,
   minor,
   loose,
   count,
+  version,
 });
 
 /** A repository's parts: its project and its key, `<project>/<key>`. */
@@ -95,7 +106,8 @@ export function groupTarget(
   }
   if (reference) {
     const single = g.version && g.versions <= 1 && g.units <= 1 && format && g.package && project;
-    parts.push(part(reference, single ? versionCommands(project, format, g.package!, g.version!) : null, ' ', true, false, subject.count));
+    const link = single ? versionCommands(project, format, g.package!, g.version!) : null;
+    parts.push(part(reference, link, ' ', true, false, subject.count, !subject.count));
   }
   return { lines: repository ? [repositoryParts(repository), parts] : [parts], kind: null };
 }

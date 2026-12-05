@@ -36,7 +36,7 @@ import { PagedResource, failureOf, valueOf } from '../../shared/paged-resource';
 import { actionSuggestions, auditActionLabel, categoryLabel, outcomeLabel } from './audit-labels';
 import { PageHeader } from '../../shared/ui/page-header';
 import { StickyWhenFits } from '../../shared/ui/sticky-when-fits';
-import { ADDRESS_MARKS, IDENTITY_MARKS, KEY_MARKS, PartsText, breakParts } from '../../shared/break-parts';
+import { ADDRESS_MARKS, IDENTITY_MARKS, KEY_MARKS, PartsText, VersionText, breakParts } from '../../shared/break-parts';
 import { Loading } from '../../shared/ui/loading';
 import { localAdministratorName } from '../../shared/access/local-administrator';
 import { actLabel, groupSize, groupSubject, groupTook, isFileItem } from './audit-group';
@@ -121,6 +121,7 @@ export const DEFAULT_HORIZON = '24h';
     ListHead,
     NoValue,
     PartsText,
+    VersionText,
     StickyWhenFits,
     TimeAgo,
     Tooltip,

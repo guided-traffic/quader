@@ -250,7 +250,7 @@
           <span>
             <span class="subject-name" translate="no">{{ r.name }}</span>
             @if (r.version) {
-              &ngsp;<span class="subject-version" translate="no">{{ r.version }}</span>
+              &ngsp;<span class="subject-version" translate="no"><quader-version-text [value]="r.version" /></span>
             }
             @if (r.delivery !== 'delivered') {
               <span class="secondary" i18n="@@downloads.not-delivered">Not delivered here: stored for examination</span>

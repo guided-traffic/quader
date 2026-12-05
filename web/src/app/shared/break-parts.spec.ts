@@ -1,5 +1,5 @@
 import { renderScreen } from '../testing/screen';
-import { ADDRESS_MARKS, IDENTITY_MARKS, KEY_MARKS, PartsText, breakParts } from './break-parts';
+import { ADDRESS_MARKS, IDENTITY_MARKS, KEY_MARKS, PartsText, VersionText, breakParts, versionParts } from './break-parts';
 
 describe('breakParts', () => {
   it('R-UI-145 an address breaks after its dots, slashes and colons, a run of them staying with the piece before', () => {
@@ -55,6 +55,29 @@ describe('breakParts', () => {
     ]);
     // Inside a word it is no version: "1" in "node-v18" or "v1.2" is cut as usual.
     expect(breakParts('node-v18/v1.2/1.tgz', IDENTITY_MARKS, '1')).toEqual(['node-v18/', 'v1.', '2/', '1.', 'tgz']);
+  });
+
+  it('R-UI-145 a short version is one piece; a long one breaks after its dots and hyphens, its numbers together and no short tail', () => {
+    expect(versionParts('19.1.0')).toEqual(['19.1.0']);
+    expect(versionParts('2026.11.26')).toEqual(['2026.11.26']);
+    expect(versionParts('1.0.0-rc.10')).toEqual(['1.0.0-rc.10']);
+    expect(versionParts('')).toEqual([]);
+    expect(versionParts('1.0.0-beta.20261205.1')).toEqual(['1.0.0-beta.', '20261205.1']);
+    expect(versionParts('2.0.0-alpha.1+build.5')).toEqual(['2.0.0-alpha.', '1+build.5']);
+    expect(versionParts('sha256:3fa851f63fa8')).toEqual(['sha256:', '3fa851f63fa8']);
+    expect(versionParts('3.1.0-preview-candidate.x')).toEqual(['3.1.0-preview-', 'candidate.x']);
+  });
+
+  it('R-UI-145 a short version stands whole and never breaks; a long one is text with a place to break after each piece', async () => {
+    const short = await renderScreen(VersionText, { inputs: { value: '19.1.0' } });
+    expect(short.root.querySelector('.whole')?.textContent).toBe('19.1.0');
+    expect(short.root.querySelectorAll('wbr')).toHaveLength(0);
+    const long = await renderScreen(VersionText, { inputs: { value: '1.0.0-beta.20261205.1' } });
+    expect(long.root.querySelector('.whole')).toBeNull();
+    // One text, so a row's accessible name reads the version as written; the places to break are `<wbr>`s, no boxes.
+    expect(long.root.querySelectorAll('wbr')).toHaveLength(2);
+    expect(long.root.querySelectorAll('span')).toHaveLength(0);
+    expect(long.root.textContent).toBe('1.0.0-beta.20261205.1');
   });
 
   it('a value without a mark is one piece, an empty one none; the marks of a character class are taken as text', () => {

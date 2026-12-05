@@ -8727,6 +8727,13 @@ sentence under the endpoints' title smaller than on every other page; a page tit
   ([Q-UI-567](#q-ui-567--an-audit-actions-key-breaks-after-its-dots-only)); a resource's identifier is cut on one line with its
   whole value as the title ([Q-UI-568](#q-ui-568--an-audit-target-the-entry-knows-by-name-shows-the-name-another-its-identifier-on-one-line));
   a hash in running text is its short form ([Q-UI-570](#q-ui-570--a-hash-in-running-text-is-its-short-form-with-the-whole-as-its-title)).
+- **A version beside a name stays whole where it is short** (12 characters or fewer: 19.1.0, 4.12.0, 2026.11.26), so it counts in its
+  column's least width; a longer one (a long prerelease, a digest) breaks after its dots, hyphens, plus signs and colon, its leading
+  numbers together and never with a last piece shorter than three characters ("1.0.0-beta." / "20261205.1"). It holds wherever a list
+  sets a version muted beside a name: the audit log's target and an opened row's items, the top bar's **Downloads** and a remote's
+  **Downloads** (`quader-version-text` of [break-parts.ts](../../web/src/app/shared/break-parts.ts),
+  [Q-UI-1655](#q-ui-1655--a-downloads-repository-and-unit-in-the-audit-log-count-their-longest-piece-in-the-logs-least-width)): the
+  audit log stood "react-dom 19.1." / "0" and "left-pad 1." / "3.0" at 1,024 px.
 - **A format and a class stand on the line of their row**, and so does a row's control in every table
   ([Q-UI-562](#q-ui-562--a-format-and-a-class-are-centred-on-the-line-of-their-cell)): a group's **Remove** stood 5 px below the
   member's name.
@@ -33273,6 +33280,16 @@ Veröffentlicht 83, Schreiben erlaubt 107, Hochgeladen 78, Gelöscht 53, Gepusht
 
 **Applied in the spec:** R-UI-037; the glossary ([GLOSSARY.md](../../web/src/locale/GLOSSARY.md)).
 
+**Follow-up of 2026-12-05 (the development agent):** the German log's first load, the profile's own events before a render's answers,
+needed 698 px at 1,024 px against 697 px of room and stood as blocks: Target 162 px ("observability-" of acme-observability-agent),
+Time 139, Actor 121 ("Administrator"), Action 156 and Outcome 119. The Action's 156 px was "Auslieferungsregel" (124 px) of the
+three delivery-rule actions, a run of letters wider than the column's 7.5 rem; the other columns hold whole words. Measured in Inter at
+14 px, ten runs of the German actions were wider than 120 px (zwischengespeichert 141.5, Wiederverwendetes 133.1, vertrauenswürdiges
+131.9, Speicherschlüssels 127.9, Auslieferungsregel 124.3, Gruppenmitglieder 123.2, Zugriffseinstellung 123.1, Wiederherstellung 121.2,
+Authentifizierungs 120.9, Speicherschlüssel 120.5); each now carries a soft hyphen at the joint of its compound (Q-UI-1091), so the
+action column keeps its 7.5 rem and the first load needs 694 px. A layout fixture measures every run of every German action and act
+against the 120 px ([layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts)).
+
 ### Q-UI-1491 · A row of several events names the act, not its first event's action
 
 Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
@@ -35088,6 +35105,13 @@ sign or a comma as a target's name does (R-UI-171), plain text so its hyphens st
 `quader-audit-log th.target .name-cell .count quader-parts-text .piece` of [_list-screens.scss](../../web/src/styles/_list-screens.scss),
 `count` of [audit-target.ts](../../web/src/app/features/audit/audit-target.ts), `actorParts` of
 [audit-log.ts](../../web/src/app/features/audit/audit-log.ts); its fixture in [layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts).
+
+**Second follow-up of 2026-12-05 (the development agent):** a version beside the unit was a piece of `quader-parts-text` cut after its
+dots and breaking anywhere, so it counted nothing and stood "react-dom 19.1." / "0", "left-pad 1." / "3.0" and "2026.11." / "26" in the
+German and the English log at 1,024 px (on main before this change too). A version now stands whole where it is short and breaks after
+its dots and hyphens only where it is long (R-UI-145); "2026.11.26", the longest short one of the profile's, stands whole in the German
+and the English log at 1,024 px, and a digest breaks after its colon ("sha256:" / "3fa851f63fa8"). A long version is text with a `<wbr>`
+after each piece, not a box per piece: boxes put spaces into a row's accessible name ("12.0.0-rc. 3+build. 20261124.1842").
 
 ### Q-UI-1656 · Set up client offers the distributing Bastions beside the client
 

@@ -30,6 +30,7 @@ import { DataTable, TableColumn } from '../../../shared/ui/data-table';
 import { TechnicalDetails } from '../../../shared/technical-details';
 import { NoValue } from '../../../shared/ui/no-value';
 import { TimeAgo } from '../../../shared/ui/time-ago';
+import { VersionText } from '../../../shared/break-parts';
 import { UPSTREAM_PROJECT, isUpstreamProject } from '../../../core/upstream-project';
 import {
   AccountOfferReader,
@@ -82,7 +83,7 @@ type FilterState = (typeof FILTER_STATES)[number];
  */
 @Component({
   selector: 'quader-remote-downloads',
-  imports: [Busy, Loading, DataTable, DownloadLimitNotice, DownloadSyncs, ErrorNotice, MalwareMark, NoValue, RouterLink, TechnicalDetails, TimeAgo, ValueTextView],
+  imports: [Busy, Loading, DataTable, DownloadLimitNotice, DownloadSyncs, ErrorNotice, MalwareMark, NoValue, RouterLink, TechnicalDetails, TimeAgo, ValueTextView, VersionText],
   templateUrl: './remote-downloads.html',
   styleUrls: ['./download-lists.scss', './remote-downloads.scss'],
 })

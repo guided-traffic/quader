@@ -65,3 +65,61 @@ export class PartsText {
     breakParts(this.value(), this.marks(), this.keep()).map((p) => ({ space: /^\s/.test(p), text: p.trimStart() })),
   );
 }
+
+/** The marks after which a long version breaks: its dots, hyphens and plus signs, and the colon of a digest. */
+export const VERSION_MARKS = '.-+:';
+/** A version of at most this many characters stands whole: 19.1.0, 4.12.0, 2026.11.26, 1.0.0-rc.10. */
+export const VERSION_WHOLE = 12;
+
+/**
+ * A version in the pieces after which it may break: one piece, never broken, where it is short (`VERSION_WHOLE`); a longer one (a long
+ * prerelease, a digest) after its dots, hyphens, plus signs and colon, where a piece of digits joins the piece after it, so the numbers
+ * of a version stay together ("1.0.0-beta."), and a last piece of fewer than three characters joins the one before it, so no line holds
+ * a tail of one character ("20261205.1", never "20261205." / "1").
+ */
+export function versionParts(version: string): string[] {
+  if (version === '') return [];
+  if (version.length <= VERSION_WHOLE) return [version];
+  const joined: string[] = [];
+  let carry = '';
+  for (const p of breakParts(version, VERSION_MARKS)) {
+    if (/^\d+[.\-+:]*$/.test(p)) {
+      carry += p;
+      continue;
+    }
+    joined.push(carry + p);
+    carry = '';
+  }
+  if (carry !== '') {
+    if (joined.length > 0 && carry.length < 3) joined[joined.length - 1] += carry;
+    else joined.push(carry);
+  } else if (joined.length > 1 && joined[joined.length - 1]!.length < 3) {
+    const tail = joined.pop()!;
+    joined[joined.length - 1] += tail;
+  }
+  return joined;
+}
+
+/**
+ * A version as it stands muted beside a name in a list (the audit log's target and the items of an opened row, the downloads of the
+ * top bar, a remote's Downloads): a short one whole and never broken, so it counts in its column's least width ("19.1." / "0" stood in
+ * the audit log at 1,024 px); a long one as text with a place to break after each of its pieces (`versionParts`), a piece longer than
+ * the line breaking where its container lets it. Plain text, not a box per piece: boxes put a space between the pieces in a row's
+ * accessible name ("12.0.0-rc. 3+build. 20261124.1842").
+ */
+@Component({
+  selector: 'quader-version-text',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `@if (whole()) {<span class="whole">{{ value() }}</span>} @else {@for (p of pieces(); track $index) {{{ p }}<wbr />}}`,
+  styles: `
+    .whole {
+      overflow-wrap: normal;
+      white-space: nowrap;
+    }
+  `,
+})
+export class VersionText {
+  readonly value = input.required<string>();
+  protected readonly pieces = computed(() => versionParts(this.value()));
+  protected readonly whole = computed(() => this.value() !== '' && this.value().length <= VERSION_WHOLE);
+}

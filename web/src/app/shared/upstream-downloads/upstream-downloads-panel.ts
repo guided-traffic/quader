@@ -21,6 +21,7 @@ import { finishedFigures, originText, outcomeBadge, runningFigures, subjectOf, s
 import { limitQueueText } from './limit-words';
 import { Loading } from '../ui/loading';
 import { docHref } from '../../core/help-topics';
+import { VersionText } from '../break-parts';
 
 /** Where this device keeps the newest end of the finished downloads **Hide all** hid (R-UI-212). */
 export const HIDDEN_BEFORE_KEY = 'quader.upstream-downloads.hidden-before';
@@ -38,7 +39,7 @@ const DEFAULT_POLL_SECONDS = 2;
  */
 @Component({
   selector: 'quader-upstream-downloads-panel',
-  imports: [Loading, NgTemplateOutlet, QuaderDrawer, RouterLink, FormatIconView, TimeAgo],
+  imports: [Loading, NgTemplateOutlet, QuaderDrawer, RouterLink, FormatIconView, TimeAgo, VersionText],
   templateUrl: './upstream-downloads-panel.html',
   styleUrl: './upstream-downloads-panel.scss',
 })

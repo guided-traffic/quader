@@ -180,7 +180,8 @@
               <span class="target-lines">
                 @for (line of tg.lines; track $index; let first = $first) {
                   <!-- The repository's line, then the package, the folder or the file in it in bold; a resource's name alone. A name
-                       breaks after a slash, a dot or an at sign, never inside a word (R-UI-171). -->
+                       breaks after a slash, a dot or an at sign, never inside a word (R-UI-171); a short version never breaks, a long one
+                       after its dots and hyphens (`quader-version-text`). -->
                   <span class="target-line" [class.subject]="!first || tg.lines.length === 1"
                     >@for (p of line; track $index) {<ng-container>{{ p.sep }}</ng-container
                       >@if (p.link) {<a
@@ -192,10 +193,16 @@
                           [class.minor]="p.minor"
                           [class.loose]="p.loose"
                           [class.count]="p.count"
-                          ><quader-parts-text [value]="p.text" [marks]="nameMarks" /></a
+                          >@if (p.version) {<quader-version-text [value]="p.text" />} @else {<quader-parts-text
+                              [value]="p.text"
+                              [marks]="nameMarks"
+                            />}</a
                         >} @else {<span translate="no" [class.minor]="p.minor" [class.loose]="p.loose" [class.count]="p.count"
-                          ><quader-parts-text [value]="p.text" [marks]="nameMarks"
-                        /></span>}}</span
+                          >@if (p.version) {<quader-version-text [value]="p.text" />} @else {<quader-parts-text
+                              [value]="p.text"
+                              [marks]="nameMarks"
+                            />}</span
+                        >}}</span
                   >
                 }
                 @if (tg.kind; as kind) {
@@ -325,7 +332,7 @@
                               @if (!isFile(it.action)) {
                                 <!-- An item that is no file names what its event did, and the version it did it to: the version a push
                                      published, a version or a manifest a delete removed, a write allowed (R-OPS-056). -->
-                                <span class="item-act">{{ actionLabel(it.action) }}@if (it.version) {&ngsp;<span class="subject-version" translate="no">{{ it.version }}</span>}</span>
+                                <span class="item-act">{{ actionLabel(it.action) }}@if (it.version) {&ngsp;<span class="subject-version" translate="no"><quader-version-text [value]="it.version" /></span>}</span>
                               } @else if (e.repository) {
                                 <a [routerLink]="fileLink(e.repository, it.path)" translate="no"><quader-parts-text [value]="it.path" [marks]="pathMarks" /></a>
                               } @else {

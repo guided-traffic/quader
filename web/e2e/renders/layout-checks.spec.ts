@@ -2567,3 +2567,37 @@ test.describe('the switches of one column stand on one line (switch-apart)', () 
     ]);
   });
 });
+
+// The audit log's action column is 7.5 rem (120 px) in both languages (Q-UI-1490): a German action's name with a run of letters wider than
+// that counted in the log's least width and stood the German log as blocks at 1,024 px ("Auslieferungsregel", 124 px: 698 px of 697).
+// Every run between spaces, hyphens and soft hyphens of every German action and act fits the column, in Inter at the row's 14 px; a long
+// compound carries a soft hyphen at its joint (Q-UI-1091). Milliseconds: one page, a few hundred words measured.
+test("R-UI-037 every word of a German audit action's name fits the action column's 7.5 rem", async ({ page }) => {
+  const xlf = readFileSync(join(web, 'src', 'locale', 'messages.de.xlf'), 'utf8');
+  const words = new Set<string>();
+  for (const m of xlf.matchAll(/<unit id="audit\.(?:action|act)\.[^"]+">[\s\S]*?<target>([\s\S]*?)<\/target>/g)) {
+    const text = m[1]!.replace(/<[^>]+>/g, ' ').replace(/&#xAD;/gi, '­');
+    for (const run of text.split(/[\s\-/­]+/)) if (run !== '') words.add(run);
+  }
+  expect(words.size).toBeGreaterThan(100);
+  await page.setContent(
+    `<!doctype html><html lang="de"><head><style>${fonts}${base}</style></head><body><main class="content"></main></body></html>`,
+  );
+  await page.evaluate(async () => {
+    await document.fonts.load('400 14px "Inter Variable"', 'a');
+    await document.fonts.ready;
+  });
+  const wide = await page.evaluate((all) => {
+    const main = document.querySelector('main')!;
+    return all
+      .map((w) => {
+        const s = document.createElement('span');
+        s.style.whiteSpace = 'nowrap';
+        s.textContent = w;
+        main.appendChild(s);
+        return { w, px: Math.round(s.getBoundingClientRect().width * 10) / 10 };
+      })
+      .filter((x) => x.px > 120);
+  }, [...words]);
+  expect(wide).toEqual([]);
+});
