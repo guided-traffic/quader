@@ -1995,6 +1995,23 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   [bastion.md](../spec/bastion.md), no channel built. Gaps H-2577 (a remote OCI repository's tags are not selected), H-2578 (instance
   selectors by name), H-2579 (a rule's removal is permanent while the trash can is not built), H-2580 (a version's read shows one row's
   mark), H-2581 ([permissions.md](../security/permissions.md): a rule keeps running after its author lost `delete`).
+- **Finding, run 47536082195 (2026-12-05, head 99738c251, W82-A): four jobs red after the landing of the cleanup engine:
+  `integration (shard b)`, `integration (shard c)`, `web` and `coverage generator (links and rules)`.** **Cause, the landing's
+  gate:** it ran the new integration package `cleanup` and no other area, and no web test, so four conventions that hold every new
+  table, event and link were never asked. (1) `cleanup_rules.revision`, the rule's ETag, was not a registered revision column
+  (R-ARCH-009): `TestRevisionColumns` of the areas `conventions` and `postgres` and the migration checks `TestDebMigrations` and
+  `TestM2Migrations` (shard c), which call the same check, failed on it. (2) `cleanup_rules`, `cleanup_marks` and `cleanup_exceptions`
+  hold a cascading key to `repositories` and stood in neither list of the purge of a retired repository
+  (`TestR_REPO_067_EveryTableThatReferencesARepositoryIsPurgedOrKeptByADecision`, Q-REPO-376); [docs/developer/database.md](../developer/database.md)
+  still sent a builder to the area `upstream` for that check, which moved to `conventions` on 2026-11-23. (3) The eleven `cleanup.*`
+  audit events had no plain name (R-UI-037). (4) The ADR text of `docs/decisions.md` linked R-STOR-038 by the anchor of its old
+  heading. **Fixed in the commit above this entry's:** the revision column registered (`tables_cleanup.go`); the rules kept as
+  configuration, the marks and exceptions in a third list `withContent` of the conventions test, which asserts that they cascade from
+  `package_versions` and `items`, whose rows the purge deletes, so no migration replaces the purge
+  ([Q-STOR-553](../spec/storage.md#q-stor-553--the-purge-of-a-retired-repository-keeps-its-cleanup-rules-and-their-marks-and-exceptions-go-with-the-content));
+  English and German names of the eleven events (glossary row "cleanup rule … Bereinigungsregel"); the anchor; the database page's
+  area. Gates run: `make test`, `make lint`, `make generate-check`, `make web-test`, `make web-i18n-check`, the coverage tool's
+  `-check` and `-links`, and the integration areas `conventions`, `postgres`, `cleanup` and `upstream`.
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
   `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,
