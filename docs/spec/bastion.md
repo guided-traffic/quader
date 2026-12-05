@@ -348,7 +348,7 @@ Priority: **MVP** · Covers: DIST-025
 | Operation | Capability | Answer |
 |---|---|---|
 | `POST /api/v1/bastions` `{"name", "description"}` | `endpoints:write` | `201` with the registration |
-| `GET /api/v1/bastions`, `GET /api/v1/bastions/{name}` | `endpoints:read`; `GET /api/v1/bastions/{name}` also `limits:read`, which reads `id`, `name`, `limits`, `status`, `state` and `running` only (R-BAS-093, R-BAS-133) | name, description, `disabled`, `state` and `running` (R-BAS-133), its tokens (ID, hint, `expiresAt`, `createdAt`, `lastUsedAt`), and the last contact of R-BAS-010: time, client address, Bastion release, interface version, reported base URL, replica |
+| `GET /api/v1/bastions`, `GET /api/v1/bastions/{name}` | `endpoints:read`; `GET /api/v1/bastions/{name}` also `limits:read`, which reads `id`, `name`, `limits`, `status`, `state`, `running` and `asOf` only (R-BAS-093, R-BAS-133) | name, description, `disabled`, `state` and `running` (R-BAS-133), its tokens (ID, hint, `expiresAt`, `createdAt`, `lastUsedAt`), and the last contact of R-BAS-010: time, client address, Bastion release, interface version, reported base URL, replica |
 | `PATCH /api/v1/bastions/{name}` `{"description", "disabled"}` | `endpoints:write` | `200`; `disabled` is `soft`, `hard` or `null` (R-BAS-133) |
 | `DELETE /api/v1/bastions/{name}` | `endpoints:write` | `204`; revokes its tokens (`token.revoked`, journaled) |
 | `POST /api/v1/bastions/{name}/tokens` `{"description", "ttlSeconds"}` | `endpoints:write`; a session needs a recent authentication ([api-and-ui.md](api-and-ui.md) R-API-007) | `201` with the token secret, once (R-AUTH-022); `409 managed_by_config` for a declared registration (R-BAS-133) |
@@ -5530,9 +5530,11 @@ of the main installation decides; the chart keeps what the installation of the p
 - **Permissions** ([Q-BAS-325](#q-bas-325--the-limit-members-of-a-registration-need-limitswrite-the-others-endpointswrite)):
   `PATCH /api/v1/bastions/{name}` takes `limits` with `limits:write` and the other members with `endpoints:write`; `GET` shows `limits` to
   a holder of `endpoints:read` or `limits:read`. `GET /api/v1/bastions/{name}` admits either: `endpoints:read` reads every member,
-  `limits:read` alone reads `id`, `name`, `limits` and `status` (the state the replicas reported, its blocks among it) and no other
-  member, so the limits page and its tab **Blocks** (R-UI-241) work for a holder of `limits:read` without the tokens, contacts, networks,
-  switches and description; a caller with neither gets `403`. The list `GET /api/v1/bastions` stays `endpoints:read`'s. `GET
+  `limits:read` alone reads `id`, `name`, `limits`, `status` (the state the replicas reported, its blocks among it), `state` and
+  `running` (R-BAS-133) and `asOf` ([api-and-ui.md](api-and-ui.md) Q-UI-1701) and no other member. `asOf` is the server's clock at the
+  read, no datum of the registration: it tells its reader nothing but the time, and the limits page judges the blocks' times by it. So
+  the limits page and its tab **Blocks** (R-UI-241) work for a holder of `limits:read` without the tokens, contacts, networks, switches
+  and description; a caller with neither gets `403`. The list `GET /api/v1/bastions` stays `endpoints:read`'s. `GET
   /api/v1/bastions/presets` (`limits:read`) lists the three presets of R-LIM-046 as `bastionmain.Presets` holds and the patch applies
   them, which the preset's dialog reads ([api-and-ui.md](api-and-ui.md) Q-UI-1485); `presets` is therefore no registration name. *Built on
   2026-11-26 (the day's findings, batch B):* `GetBastion`, `toBastionLimits` and `ListBastionPresets` of
@@ -8139,7 +8141,8 @@ Priority: **MVP** · Covers: DIST-025
   authentication: a disable narrows, and an enable restores a state the administrator had); absent is unchanged, `null` enables, any
   other value is `400` at `/disabled`. Soft to hard is allowed at any time; hard to soft changes nothing that runs. `quader admin bastion
   disable <name> [--hard]` and `quader admin bastion enable <name>` do the same from a `web` pod (R-AUTH-015's pattern). The
-  registration reads `disabled` `{mode, at}` or null, `state` and `running`; `state` and `running` also for a holder of `limits:read`.
+  registration reads `disabled` `{mode, at}` or null, `state`, `running` and `asOf`, the server's time at which `state` was judged
+  ([api-and-ui.md](api-and-ui.md) Q-UI-1701); `state`, `running` and `asOf` also for a holder of `limits:read`.
 - **Told within seconds.** `bastion.disabled` and `bastion.enabled` map to the feed's `settings` entry (R-BAS-015): every replica
   handshakes again within one poll of the feed (`bastions.feed.poll_interval`, 2 s, plus a round trip: about 3 s) and applies its
   registration's configuration whole. The change area `bastion_configuration` brings it into every main replica's snapshot of the

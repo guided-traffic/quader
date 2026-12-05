@@ -11396,8 +11396,9 @@ type BannerInput struct {
 type BannerInputSeverity string
 
 // Bastion A Bastion registration, a principal of the kind `bastion` (R-BAS-004). Every member is present for a caller that holds
-// `endpoints:read`; a caller that reads one registration with `limits:read` alone reads `id`, `name`, `limits`, `status`, `state`
-// and `running`, and every other member is absent (R-BAS-093, R-BAS-133).
+// `endpoints:read`; a caller that reads one registration with `limits:read` alone reads `id`, `name`, `limits`, `status`, `state`,
+// `running` and `asOf`, and every other member is absent (R-BAS-093, R-BAS-133). `asOf` is the server's clock at the read, no
+// datum of the registration, and the limits page judges the blocks' times by it.
 type Bastion struct {
 	// AsOf The server's time at which the registration was read and `state` judged (Q-UI-1701). The card judges every time of the
 	// registration by it, how long ago a replica was heard, which reports are current, when a token expires, never by the

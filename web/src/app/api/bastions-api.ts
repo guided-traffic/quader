@@ -13,7 +13,7 @@ import { Schema } from './types';
 
 /**
  * A registration as one registration's read answers a holder of `limits:read` without `endpoints:read` (R-BAS-093): `id`, `name`,
- * `limits`, `status`, `state` and `running`; every other member is absent.
+ * `limits`, `status`, `state`, `running` and `asOf`, the server's clock at the read; every other member is absent.
  */
 export type BastionView = Schema<'Bastion'>;
 /** A registration with every member, as the list, the writes and the read of a holder of `endpoints:read` answer it. */

@@ -16456,8 +16456,9 @@ export interface components {
         };
         /**
          * @description A Bastion registration, a principal of the kind `bastion` (R-BAS-004). Every member is present for a caller that holds
-         *     `endpoints:read`; a caller that reads one registration with `limits:read` alone reads `id`, `name`, `limits`, `status`, `state`
-         *     and `running`, and every other member is absent (R-BAS-093, R-BAS-133).
+         *     `endpoints:read`; a caller that reads one registration with `limits:read` alone reads `id`, `name`, `limits`, `status`, `state`,
+         *     `running` and `asOf`, and every other member is absent (R-BAS-093, R-BAS-133). `asOf` is the server's clock at the read, no
+         *     datum of the registration, and the limits page judges the blocks' times by it.
          * @example {
          *       "id": "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a40",
          *       "name": "partners",

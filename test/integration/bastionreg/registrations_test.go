@@ -418,7 +418,8 @@ func TestR_BAS_004_CapabilitiesGateTheOperations(t *testing.T) {
 			members = append(members, k)
 		}
 		sort.Strings(members)
-		if strings.Join(members, ",") != "id,limits,name,running,state,status" {
+		// asOf is the server's clock at the read, no datum of the registration: the limits page judges the blocks' times by it (Q-UI-1701).
+		if strings.Join(members, ",") != "asOf,id,limits,name,running,state,status" {
 			t.Errorf("the members a holder of limits:read reads: %v", members)
 		}
 		if full := r.call("GET", bastions+"/partners", c.auditor, nil).json(t); full["tokens"] == nil || full["contacts"] == nil || full["egress"] == nil {
