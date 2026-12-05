@@ -108,11 +108,12 @@ type FlightLockOptions struct {
 }
 
 type flightLock struct {
-	v    *Valkey
-	ttl  time.Duration
-	poll time.Duration
-	uid  string
-	lost prometheus.Counter
+	v     *Valkey
+	ttl   time.Duration
+	poll  time.Duration
+	uid   string
+	lost  prometheus.Counter
+	clock flightClock
 
 	mu   sync.Mutex
 	subs map[string]*flightSub
@@ -121,7 +122,12 @@ type flightLock struct {
 // NewFlightLock creates the lock. With v == nil every call returns
 // [ErrUnavailable], which is the single-replica and the test configuration.
 func NewFlightLock(v *Valkey, o FlightLockOptions) FlightLock {
-	l := &flightLock{v: v, ttl: o.TTL, poll: o.PollInterval, uid: o.InstanceUID, subs: map[string]*flightSub{}}
+	return newFlightLock(v, o, wallClock{})
+}
+
+// newFlightLock is NewFlightLock with the clock of the poll and the extension.
+func newFlightLock(v *Valkey, o FlightLockOptions, clock flightClock) *flightLock {
+	l := &flightLock{v: v, ttl: o.TTL, poll: o.PollInterval, uid: o.InstanceUID, clock: clock, subs: map[string]*flightSub{}}
 	if l.ttl <= 0 {
 		l.ttl = defaultFlightLockTTL
 	}
@@ -157,6 +163,40 @@ func NewFlightLock(v *Valkey, o FlightLockOptions) FlightLock {
 	}
 	return l
 }
+
+// flightClock makes the timer of a waiter's poll and the ticker of a hold's
+// extension. The lock runs on [wallClock]; the tests run it on a manual clock
+// that also expires their stand-in Valkey's keys, so the bounds of R-ARCH-033
+// (a killed holder frees the flight within TTL + poll) are checked in the
+// lock's own time and not in the speed of the machine that runs them.
+type flightClock interface {
+	newTimer(d time.Duration) flightTimer
+	newTicker(d time.Duration) flightTimer
+}
+
+// flightTimer is the part of a [time.Timer] or a [time.Ticker] the lock uses.
+type flightTimer interface {
+	ch() <-chan time.Time
+	reset(d time.Duration)
+	stop()
+}
+
+type wallClock struct{}
+
+func (wallClock) newTimer(d time.Duration) flightTimer  { return wallTimer{time.NewTimer(d)} }
+func (wallClock) newTicker(d time.Duration) flightTimer { return wallTicker{time.NewTicker(d)} }
+
+type wallTimer struct{ t *time.Timer }
+
+func (w wallTimer) ch() <-chan time.Time  { return w.t.C }
+func (w wallTimer) reset(d time.Duration) { w.t.Reset(d) }
+func (w wallTimer) stop()                 { w.t.Stop() }
+
+type wallTicker struct{ t *time.Ticker }
+
+func (w wallTicker) ch() <-chan time.Time  { return w.t.C }
+func (w wallTicker) reset(d time.Duration) { w.t.Reset(d) }
+func (w wallTicker) stop()                 { w.t.Stop() }
 
 func (l *flightLock) keys(f FlightKey) (Key, Channel, error) {
 	if !f.valid() {
@@ -238,13 +278,13 @@ type FlightHold struct {
 // fetch carries on, and the hold never deletes the other holder's key.
 func (h *FlightHold) extend(ctx context.Context) {
 	defer close(h.done)
-	t := time.NewTicker(h.l.ttl / 3)
-	defer t.Stop()
+	t := h.l.clock.newTicker(h.l.ttl / 3)
+	defer t.stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-t.C:
+		case <-t.ch():
 		}
 		ok, err := h.l.v.setIfEq(ctx, h.key, h.token, h.token)
 		if err != nil || ctx.Err() != nil {
@@ -395,8 +435,8 @@ func (l *flightLock) Wait(ctx context.Context, f FlightKey) (Outcome, error) {
 		return "", l.fail(ctx, err)
 	}
 	defer leave()
-	tick := time.NewTimer(l.poll)
-	defer tick.Stop()
+	tick := l.clock.newTimer(l.poll)
+	defer tick.stop()
 	for {
 		_, found, err := l.v.get(ctx, k)
 		if err != nil {
@@ -409,8 +449,8 @@ func (l *flightLock) Wait(ctx context.Context, f FlightKey) (Outcome, error) {
 		case o := <-w.msg:
 			return o, nil
 		case <-w.wake:
-		case <-tick.C:
-			tick.Reset(l.poll)
+		case <-tick.ch():
+			tick.reset(l.poll)
 		case <-ctx.Done():
 			return "", ctx.Err()
 		}

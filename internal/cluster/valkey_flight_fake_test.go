@@ -16,12 +16,14 @@ import (
 
 // memServer is a small in-memory Valkey for the tests of the mechanisms built
 // on keys and channels: GET, SET with NX, PX and IFEQ, DELIFEQ, PUBLISH and
-// SUBSCRIBE with RESP3 pushes. Expiry uses the wall clock. The tests reach into
-// it to lose a key, drop messages or cut the Pub/Sub connection.
+// SUBSCRIBE with RESP3 pushes. Expiry uses the wall clock, or the manual clock
+// of useClock. The tests reach into it to lose a key, drop messages or cut the
+// Pub/Sub connection.
 type memServer struct {
 	ln net.Listener
 
 	mu    sync.Mutex
+	now   func() time.Time
 	data  map[string]memValue
 	subs  map[string]map[*memConn]bool
 	conns map[*memConn]bool
@@ -53,7 +55,7 @@ func newMemServer(t *testing.T) *memServer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &memServer{ln: ln, data: map[string]memValue{}, subs: map[string]map[*memConn]bool{}, conns: map[*memConn]bool{}}
+	s := &memServer{ln: ln, now: time.Now, data: map[string]memValue{}, subs: map[string]map[*memConn]bool{}, conns: map[*memConn]bool{}}
 	t.Cleanup(func() {
 		_ = ln.Close()
 		s.mu.Lock()
@@ -79,6 +81,14 @@ func newMemServer(t *testing.T) *memServer {
 }
 
 func (s *memServer) addr() string { return s.ln.Addr().String() }
+
+// useClock expires the keys by c: a key written with PX d lives until the test
+// has advanced c past d, however long the machine takes meanwhile.
+func (s *memServer) useClock(c *manualClock) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.now = c.Now
+}
 
 func (s *memServer) serve(c *memConn) {
 	defer func() {
@@ -106,7 +116,7 @@ const respNull = "_\r\n"
 
 func (s *memServer) live(key string) (memValue, bool) {
 	v, ok := s.data[key]
-	if ok && !v.exp.IsZero() && time.Now().After(v.exp) {
+	if ok && !v.exp.IsZero() && s.now().After(v.exp) {
 		delete(s.data, key)
 		return memValue{}, false
 	}
@@ -199,7 +209,7 @@ func (s *memServer) set(args []string) string {
 	}
 	nv := memValue{val: val}
 	if px > 0 {
-		nv.exp = time.Now().Add(px)
+		nv.exp = s.now().Add(px)
 	}
 	s.data[key] = nv
 	return "+OK\r\n"
@@ -263,7 +273,7 @@ func (s *memServer) lose(key string) {
 func (s *memServer) plant(key, raw string, ttl time.Duration) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.data[key] = memValue{val: raw, exp: time.Now().Add(ttl)}
+	s.data[key] = memValue{val: raw, exp: s.now().Add(ttl)}
 }
 
 // subscribers is the number of connections subscribed to ch.
@@ -285,5 +295,113 @@ func (s *memServer) cutSubscribers() {
 	s.mu.Unlock()
 	for _, c := range cut {
 		_ = c.c.Close()
+	}
+}
+
+// manualClock is a [flightClock] whose time moves only when a test advances it.
+// A lock and its memServer on one manualClock share one time: a waiter polls, a
+// hold extends and a key expires when the test moves the clock, never because
+// the machine was slow, so a bound such as TTL + poll is asserted in that time.
+// As with package time, a channel holds at most one tick, and a ticker that
+// missed several periods delivers one.
+type manualClock struct {
+	mu     sync.Mutex
+	now    time.Time
+	timers map[*manualTimer]bool
+}
+
+type manualTimer struct {
+	c      *manualClock
+	tick   chan time.Time
+	at     time.Time     // when it fires; zero while stopped
+	period time.Duration // a ticker's period; zero for a timer
+}
+
+func newManualClock() *manualClock {
+	return &manualClock{now: time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC), timers: map[*manualTimer]bool{}}
+}
+
+// Now is the clock's time.
+func (c *manualClock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.now
+}
+
+func (c *manualClock) newTimer(d time.Duration) flightTimer  { return c.start(d, 0) }
+func (c *manualClock) newTicker(d time.Duration) flightTimer { return c.start(d, d) }
+
+func (c *manualClock) start(d, period time.Duration) *manualTimer {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	t := &manualTimer{c: c, tick: make(chan time.Time, 1), at: c.now.Add(d), period: period}
+	c.timers[t] = true
+	return t
+}
+
+// armed is the number of timers and tickers that fire when the clock reaches
+// them: a test waits for the one it is about to drive to exist.
+func (c *manualClock) armed() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var n int
+	for t := range c.timers {
+		if !t.at.IsZero() {
+			n++
+		}
+	}
+	return n
+}
+
+// Advance moves the clock by d and fires every timer and ticker it reaches.
+func (c *manualClock) Advance(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.now = c.now.Add(d)
+	for t := range c.timers {
+		if t.at.IsZero() || t.at.After(c.now) {
+			continue
+		}
+		select {
+		case t.tick <- c.now:
+		default:
+		}
+		if t.period == 0 {
+			t.at = time.Time{}
+			continue
+		}
+		for !t.at.After(c.now) {
+			t.at = t.at.Add(t.period)
+		}
+	}
+}
+
+func (t *manualTimer) ch() <-chan time.Time { return t.tick }
+
+// reset arms the timer d from now and drops a tick not yet received, as
+// time.Timer.Reset does since Go 1.23.
+func (t *manualTimer) reset(d time.Duration) {
+	t.c.mu.Lock()
+	defer t.c.mu.Unlock()
+	t.drain()
+	t.at = t.c.now.Add(d)
+	if t.period != 0 {
+		t.period = d
+	}
+	t.c.timers[t] = true
+}
+
+func (t *manualTimer) stop() {
+	t.c.mu.Lock()
+	defer t.c.mu.Unlock()
+	t.drain()
+	t.at = time.Time{}
+	delete(t.c.timers, t)
+}
+
+func (t *manualTimer) drain() {
+	select {
+	case <-t.tick:
+	default:
 	}
 }

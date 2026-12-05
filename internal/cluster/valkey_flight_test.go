@@ -26,21 +26,46 @@ type flightFixture struct {
 	v    *Valkey
 	reg  *prometheus.Registry
 	lock FlightLock
+	clk  *manualClock // nil: the wall clock
 }
 
 // fixtureCommandTimeout is the command timeout of the fixture's client: what one call to the server may take.
 const fixtureCommandTimeout = time.Second
 
+// waitGuard ends a case whose Wait, extension or look never comes. It is no bound of R-ARCH-033: a case that claims a
+// time states it in the fixture's manualClock, so a slow runner only makes the case take longer (run 47511729847).
+const waitGuard = 30 * time.Second
+
+// newFlightFixture runs the lock's poll and extension and the server's expiry on a manualClock, fx.clk: nothing
+// polls, extends or expires until the case advances it, however long the runner takes meanwhile.
 func newFlightFixture(t *testing.T, ttl, poll time.Duration) *flightFixture {
 	t.Helper()
+	return newFlightFixtureOn(t, ttl, poll, newManualClock())
+}
+
+// newWallFlightFixture runs them on the wall clock, for a case that needs them to run by themselves or that measures
+// wall time.
+func newWallFlightFixture(t *testing.T, ttl, poll time.Duration) *flightFixture {
+	t.Helper()
+	return newFlightFixtureOn(t, ttl, poll, nil)
+}
+
+func newFlightFixtureOn(t *testing.T, ttl, poll time.Duration, clk *manualClock) *flightFixture {
+	t.Helper()
 	srv := newMemServer(t)
+	var clock flightClock = wallClock{}
+	if clk != nil {
+		srv.useClock(clk)
+		clock = clk
+	}
 	cfg := standaloneCfg(srv.addr())
 	cfg.CommandTimeout = fixtureCommandTimeout
 	v, _ := newTestValkey(t, cfg)
 	eventually(t, "availability", 5*time.Second, v.Available)
 	eventually(t, "the Pub/Sub connection", 5*time.Second, func() bool { return v.Status().Subscribed })
 	reg := prometheus.NewRegistry()
-	return &flightFixture{srv: srv, v: v, reg: reg, lock: NewFlightLock(v, FlightLockOptions{TTL: ttl, PollInterval: poll, Registerer: reg})}
+	lock := newFlightLock(v, FlightLockOptions{TTL: ttl, PollInterval: poll, Registerer: reg}, clock)
+	return &flightFixture{srv: srv, v: v, reg: reg, lock: lock, clk: clk}
 }
 
 func lockKeyName(f FlightKey) string { return "quader:" + testKS + ":lock:fetch:v1:" + f.String() }
@@ -152,21 +177,28 @@ func TestFlightLockAcquire(t *testing.T) {
 		}
 	})
 	t.Run("R-ARCH-033 the hold extends the lock every third of the TTL while the fetch runs", func(t *testing.T) {
+		// The extension's ticker and the key's expiry run on one manual clock: a runner that stalls the hold's goroutine
+		// cannot let the key expire between two extensions, and every third of the TTL is one extension.
 		fx := newFlightFixture(t, fixtureTTL, fixturePoll)
+		clk := fx.clk
 		h, _, _ := fx.lock.Acquire(t.Context(), testFlight)
 		token, _ := fx.srv.value(lockKeyName(testFlight))
-		time.Sleep(2*fixtureTTL + 100*time.Millisecond) // two lifetimes
+		eventually(t, "the extension's ticker", waitGuard, func() bool { return clk.armed() == 1 })
+		extensions := func() (n int) {
+			for _, c := range fx.srv.commands("SET") {
+				if len(c) == 7 && c[1] == lockKeyName(testFlight) && c[2] == token && strings.EqualFold(c[3], "IFEQ") && c[4] == token && strings.EqualFold(c[5], "PX") && c[6] == "600" {
+					n++
+				}
+			}
+			return n
+		}
+		for i := 1; i <= 6; i++ { // two lifetimes of the key, in thirds
+			clk.Advance(fixtureTTL / 3)
+			eventually(t, "extension SET key token IFEQ token PX 600 at "+(time.Duration(i)*fixtureTTL/3).String(), waitGuard,
+				func() bool { return extensions() == i })
+		}
 		if got, found := fx.srv.value(lockKeyName(testFlight)); !found || got != token {
 			t.Fatalf("lock after two TTLs = %q, %v: the hold did not extend it", got, found)
-		}
-		var ext int
-		for _, c := range fx.srv.commands("SET") {
-			if len(c) == 7 && c[1] == lockKeyName(testFlight) && c[2] == token && strings.EqualFold(c[3], "IFEQ") && c[4] == token && strings.EqualFold(c[5], "PX") && c[6] == "600" {
-				ext++
-			}
-		}
-		if ext < 5 {
-			t.Fatalf("%d extensions SET key token IFEQ token PX 600 in %s, want about 6", ext, 2*fixtureTTL)
 		}
 		if h.Lost() {
 			t.Fatal("Lost() although nothing took the lock")
@@ -178,6 +210,7 @@ func TestFlightLockAcquire(t *testing.T) {
 func TestFlightLockLost(t *testing.T) {
 	t.Run("R-ARCH-033 an extension that finds the key gone counts the loss and stops, and Release never deletes the next holder's key", func(t *testing.T) {
 		fx := newFlightFixture(t, fixtureTTL, fixturePoll)
+		clk := fx.clk
 		a, _, _ := fx.lock.Acquire(t.Context(), testFlight)
 		fx.srv.lose(lockKeyName(testFlight)) // a failover that lost the write
 		b, ok, err := fx.lock.Acquire(t.Context(), testFlight)
@@ -185,7 +218,9 @@ func TestFlightLockLost(t *testing.T) {
 			t.Fatalf("Acquire after the loss = %v, %v", ok, err)
 		}
 		bToken, _ := fx.srv.value(lockKeyName(testFlight))
-		eventually(t, "the first hold to notice", 2*fixtureTTL, a.Lost)
+		eventually(t, "the tickers of both holds", waitGuard, func() bool { return clk.armed() == 2 })
+		clk.Advance(fixtureTTL / 3) // the first extension of each hold
+		eventually(t, "the first hold to notice", waitGuard, a.Lost)
 		if got := gaugeValue(t, fx.reg, "quader_flight_lock_lost_total", ""); got != 1 {
 			t.Fatalf("quader_flight_lock_lost_total = %v, want 1", got)
 		}
@@ -206,9 +241,20 @@ func TestFlightLockLost(t *testing.T) {
 	})
 	t.Run("R-ARCH-033 a hold stops extending after the loss", func(t *testing.T) {
 		fx := newFlightFixture(t, fixtureTTL, fixturePoll)
+		clk := fx.clk
 		a, _, _ := fx.lock.Acquire(t.Context(), testFlight)
+		eventually(t, "the extension's ticker", waitGuard, func() bool { return clk.armed() == 1 })
 		fx.srv.lose(lockKeyName(testFlight))
-		eventually(t, "the loss", 2*fixtureTTL, a.Lost)
+		clk.Advance(fixtureTTL / 3)
+		eventually(t, "the loss", waitGuard, a.Lost)
+		select {
+		case <-a.done:
+		case <-time.After(waitGuard):
+			t.Fatal("the extension loop runs on after the loss")
+		}
+		if clk.armed() != 0 {
+			t.Fatal("the extension's ticker runs on after the loss")
+		}
 		setsOfLock := func() (n int) {
 			for _, c := range fx.srv.commands("SET") {
 				if c[1] == lockKeyName(testFlight) {
@@ -218,7 +264,7 @@ func TestFlightLockLost(t *testing.T) {
 			return n
 		}
 		n := setsOfLock()
-		time.Sleep(fixtureTTL)
+		clk.Advance(fixtureTTL) // three more thirds: no extension
 		if got := setsOfLock(); got != n {
 			t.Fatalf("%d SET commands on the lock after the loss", got-n)
 		}
@@ -316,20 +362,26 @@ func startWait(ctx context.Context, l FlightLock, f FlightKey) <-chan waitResult
 	return out
 }
 
-func expect(t *testing.T, ch <-chan waitResult, within time.Duration, what string) waitResult {
+// expect returns what Wait returned. It fails after waitGuard, which is no bound of the case: the case states its time
+// in a manualClock or with a poll that cannot have fired.
+func expect(t *testing.T, ch <-chan waitResult, what string) waitResult {
 	t.Helper()
 	select {
 	case r := <-ch:
 		return r
-	case <-time.After(within):
-		t.Fatalf("%s: Wait did not return within %s", what, within)
+	case <-time.After(waitGuard):
+		t.Fatalf("%s: Wait did not return within the guard of %s", what, waitGuard)
 		return waitResult{}
 	}
 }
 
 func TestFlightLockWait(t *testing.T) {
+	// The cases that state a time run on a manualClock: it moves only when the case moves it, so a waiter's poll and the
+	// key's expiry happen at the logical time the case names, and a runner that stalls the test (-race, coverage, a CPU
+	// limit) only makes it take longer (run 47511729847). A case on a frozen clock that returns proves that neither the
+	// poll nor the expiry ended the wait.
 	t.Run("R-ARCH-033 a waiter returns the outcome the holder publishes, long before its poll", func(t *testing.T) {
-		fx := newFlightFixture(t, fixtureTTL, time.Hour)
+		fx := newFlightFixture(t, fixtureTTL, fixturePoll)
 		h, _, _ := fx.lock.Acquire(t.Context(), testFlight)
 		res := startWait(t.Context(), fx.lock, testFlight)
 		eventually(t, "the subscription", 5*time.Second, func() bool { return fx.srv.subscribers(fillChannel(testFlight)) == 1 })
@@ -341,12 +393,12 @@ func TestFlightLockWait(t *testing.T) {
 		case <-time.After(150 * time.Millisecond):
 		}
 		_ = h.Release(t.Context(), OutcomeStored, "")
-		if r := expect(t, res, 2*time.Second, "after Release"); r.err != nil || r.o != OutcomeStored {
+		if r := expect(t, res, "after Release"); r.err != nil || r.o != OutcomeStored {
 			t.Fatalf("Wait = %+v, want stored", r)
 		}
 	})
 	t.Run("R-ARCH-033 a failed outcome is returned as such", func(t *testing.T) {
-		fx := newFlightFixture(t, fixtureTTL, time.Hour)
+		fx := newFlightFixture(t, fixtureTTL, fixturePoll)
 		h, _, _ := fx.lock.Acquire(t.Context(), testFlight)
 		res := startWait(t.Context(), fx.lock, testFlight)
 		eventually(t, "the subscription", 5*time.Second, func() bool { return fx.srv.subscribers(fillChannel(testFlight)) == 1 })
@@ -354,39 +406,47 @@ func TestFlightLockWait(t *testing.T) {
 		// show it a missing key and no outcome, which Wait answers with gone.
 		eventually(t, "the first look at the key", 5*time.Second, func() bool { return fx.srv.count("GET") == 1 })
 		_ = h.Release(t.Context(), OutcomeFailed, "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")
-		if r := expect(t, res, 2*time.Second, "after Release"); r.err != nil || r.o != OutcomeFailed {
+		if r := expect(t, res, "after Release"); r.err != nil || r.o != OutcomeFailed {
 			t.Fatalf("Wait = %+v, want failed", r)
 		}
 	})
 	t.Run("R-ARCH-033 Wait returns at once when the lock is gone", func(t *testing.T) {
-		fx := newFlightFixture(t, fixtureTTL, time.Hour)
-		if r := expect(t, startWait(t.Context(), fx.lock, testFlight), time.Second, "no lock"); r.err != nil || r.o != OutcomeGone {
+		// At once: on a clock that does not move, no poll fires.
+		fx := newFlightFixture(t, fixtureTTL, fixturePoll)
+		if r := expect(t, startWait(t.Context(), fx.lock, testFlight), "no lock"); r.err != nil || r.o != OutcomeGone {
 			t.Fatalf("Wait = %+v, want gone", r)
+		}
+		if n := fx.srv.count("GET"); n != 1 {
+			t.Fatalf("the waiter looked at the key %d times, want once", n)
 		}
 	})
 	t.Run("R-ARCH-033 with every message dropped the poll completes the wait", func(t *testing.T) {
 		fx := newFlightFixture(t, fixtureTTL, fixturePoll)
+		clk := fx.clk
 		h, _, _ := fx.lock.Acquire(t.Context(), testFlight)
 		res := startWait(t.Context(), fx.lock, testFlight)
-		eventually(t, "the subscription", 5*time.Second, func() bool { return fx.srv.subscribers(fillChannel(testFlight)) == 1 })
+		eventually(t, "the subscription", waitGuard, func() bool { return fx.srv.subscribers(fillChannel(testFlight)) == 1 })
+		// The waiter has seen the key held and armed its poll; a Release before this GET would show it gone at once.
+		eventually(t, "the first look at the key", waitGuard, func() bool { return fx.srv.count("GET") == 1 })
 		fx.srv.dropPublish.Store(true)
-		start := time.Now()
 		_ = h.Release(t.Context(), OutcomeStored, "")
-		r := expect(t, res, 2*time.Second, "poll")
+		clk.Advance(fixturePoll) // one poll interval: nothing but the poll can wake the waiter
+		r := expect(t, res, "poll")
 		if r.err != nil || r.o != OutcomeGone {
 			t.Fatalf("Wait = %+v, want gone from the poll", r)
 		}
-		if took := r.at.Sub(start); took > 3*fixturePoll {
-			t.Fatalf("the poll took %s, want about %s", took, fixturePoll)
+		if n := fx.srv.count("GET"); n != 2 {
+			t.Fatalf("the waiter looked at the key %d times, want twice: at the start and at the poll one interval later", n)
 		}
 	})
 	t.Run("R-ARCH-033 a context that ends ends the wait with its own error", func(t *testing.T) {
+		// On a clock that does not move neither the poll nor the key's expiry can end the wait: only the context can.
 		fx := newFlightFixture(t, fixtureTTL, fixturePoll)
 		h, _, _ := fx.lock.Acquire(t.Context(), testFlight)
 		defer func() { _ = h.Release(t.Context(), OutcomeFailed, "") }()
 		ctx, cancel := context.WithTimeout(t.Context(), 250*time.Millisecond)
 		defer cancel()
-		r := expect(t, startWait(ctx, fx.lock, testFlight), 2*time.Second, "deadline")
+		r := expect(t, startWait(ctx, fx.lock, testFlight), "deadline")
 		if !errors.Is(r.err, context.DeadlineExceeded) || errors.Is(r.err, ErrUnavailable) {
 			t.Fatalf("Wait = %+v, want the context's deadline error", r)
 		}
@@ -412,22 +472,27 @@ func TestFlightLockWait(t *testing.T) {
 	})
 	t.Run("R-ARCH-033 a killed holder frees the flight within the TTL plus the poll interval", func(t *testing.T) {
 		fx := newFlightFixture(t, fixtureTTL, fixturePoll)
-		h, _, _ := fx.lock.Acquire(t.Context(), testFlight)
-		h.stop() // the process dies: no extension, no release
+		clk := fx.clk
+		h, _, _ := fx.lock.Acquire(t.Context(), testFlight) // the key expires TTL after this moment of clk
+		h.stop()                                            // the process dies: no extension, no release
 		<-h.done
-		start := time.Now()
-		r := expect(t, startWait(t.Context(), fx.lock, testFlight), fixtureTTL+fixturePoll+500*time.Millisecond, "takeover")
+		res := startWait(t.Context(), fx.lock, testFlight)
+		eventually(t, "the waiter's first look at the key", waitGuard, func() bool { return fx.srv.count("GET") == 1 })
+		// Move the clock one poll interval at a time up to TTL + poll, and let the waiter look at the key after each:
+		// it must return gone by the look at TTL + poll, and not while the key lives.
+		looks := 1
+		for elapsed := time.Duration(0); elapsed < fixtureTTL+fixturePoll && len(res) == 0; {
+			clk.Advance(fixturePoll)
+			elapsed += fixturePoll
+			looks++
+			eventually(t, "the waiter's look at "+elapsed.String(), waitGuard, func() bool { return fx.srv.count("GET") >= looks || len(res) > 0 })
+		}
+		r := expect(t, res, "takeover by TTL + poll")
 		if r.err != nil || r.o != OutcomeGone {
 			t.Fatalf("Wait = %+v, want gone", r)
 		}
-		// The takeover itself is bounded per change by expect's ttl+poll+500 ms above. The tight bound, ttl+poll plus
-		// 150 ms of scheduling, is a tail latency that a CPU-throttled runner stretches (Q-ARCH-220), so it is enforced
-		// with QUADER_PERF_GATE=1 and logged otherwise.
-		if took := r.at.Sub(start); took > fixtureTTL+fixturePoll+150*time.Millisecond {
-			if os.Getenv("QUADER_PERF_GATE") == "1" {
-				t.Fatalf("the waiter needed %s, want at most ttl+poll = %s (and scheduling)", took, fixtureTTL+fixturePoll)
-			}
-			t.Logf("the waiter needed %s, more than ttl+poll = %s and 150 ms of scheduling; enforced with QUADER_PERF_GATE=1 (Q-ARCH-220)", took, fixtureTTL+fixturePoll)
+		if n, living := fx.srv.count("GET"), int(fixtureTTL/fixturePoll); n <= living {
+			t.Fatalf("Wait returned gone at look %d, while the key still lived (it lives for %d polls of %s)", n, living, fixturePoll)
 		}
 		h2, ok, err := fx.lock.Acquire(t.Context(), testFlight)
 		if err != nil || !ok {
@@ -435,11 +500,32 @@ func TestFlightLockWait(t *testing.T) {
 		}
 		_ = h2.Release(t.Context(), OutcomeStored, "")
 	})
+	t.Run("R-ARCH-033 a killed holder frees the flight within the TTL plus the poll interval of the wall clock", func(t *testing.T) {
+		// The case above holds the bound per change in the lock's own time. In wall time the takeover is a tail latency
+		// that a CPU-throttled runner stretches (Q-ARCH-220): make test-performance measures it with real timers.
+		if os.Getenv("QUADER_PERF_GATE") != "1" {
+			t.Skip("the wall-clock takeover is enforced with QUADER_PERF_GATE=1 (make test-performance, Q-ARCH-220)")
+		}
+		fx := newWallFlightFixture(t, fixtureTTL, fixturePoll)
+		h, _, _ := fx.lock.Acquire(t.Context(), testFlight)
+		h.stop() // the process dies: no extension, no release
+		<-h.done
+		start := time.Now()
+		r := expect(t, startWait(t.Context(), fx.lock, testFlight), "takeover")
+		if r.err != nil || r.o != OutcomeGone {
+			t.Fatalf("Wait = %+v, want gone", r)
+		}
+		took := r.at.Sub(start)
+		if took > fixtureTTL+fixturePoll+150*time.Millisecond {
+			t.Fatalf("the waiter needed %s, want at most ttl+poll = %s and 150 ms of scheduling", took, fixtureTTL+fixturePoll)
+		}
+		t.Logf("the waiter needed %s (ttl+poll = %s)", took, fixtureTTL+fixturePoll)
+	})
 }
 
 func TestFlightLockSubscriptions(t *testing.T) {
 	t.Run("R-ARCH-033 fifty waiters of one flight cost one SUBSCRIBE and all hear the outcome", func(t *testing.T) {
-		fx := newFlightFixture(t, fixtureTTL, time.Hour)
+		fx := newFlightFixture(t, fixtureTTL, fixturePoll) // neither poll nor expiry: only the message
 		h, _, _ := fx.lock.Acquire(t.Context(), testFlight)
 		const n = 50
 		results := make([]<-chan waitResult, n)
@@ -464,14 +550,14 @@ func TestFlightLockSubscriptions(t *testing.T) {
 		}
 		_ = h.Release(t.Context(), OutcomeStored, "")
 		for i, ch := range results {
-			if r := expect(t, ch, 2*time.Second, "waiter"); r.err != nil || r.o != OutcomeStored {
+			if r := expect(t, ch, "waiter"); r.err != nil || r.o != OutcomeStored {
 				t.Fatalf("waiter %d: %+v", i, r)
 			}
 		}
 		eventually(t, "the last waiter to unsubscribe", 5*time.Second, func() bool { return fx.srv.subscribers(fillChannel(testFlight)) == 0 })
 	})
 	t.Run("R-ARCH-033 two flights have two channels", func(t *testing.T) {
-		fx := newFlightFixture(t, fixtureTTL, time.Hour)
+		fx := newFlightFixture(t, fixtureTTL, fixturePoll)
 		other := NewFlightKey(7, "/other", "")
 		ha, _, _ := fx.lock.Acquire(t.Context(), testFlight)
 		hb, _, _ := fx.lock.Acquire(t.Context(), other)
@@ -483,7 +569,7 @@ func TestFlightLockSubscriptions(t *testing.T) {
 		// Both waiters have seen their key held; a Release before a first GET shows a missing key (gone).
 		eventually(t, "the first look of both waiters", 5*time.Second, func() bool { return fx.srv.count("GET") == 2 })
 		_ = ha.Release(t.Context(), OutcomeStored, "")
-		if r := expect(t, ra, 2*time.Second, "flight a"); r.o != OutcomeStored {
+		if r := expect(t, ra, "flight a"); r.o != OutcomeStored {
 			t.Fatalf("a: %+v", r)
 		}
 		select {
@@ -492,17 +578,18 @@ func TestFlightLockSubscriptions(t *testing.T) {
 		case <-time.After(150 * time.Millisecond):
 		}
 		_ = hb.Release(t.Context(), OutcomeFailed, "")
-		if r := expect(t, rb, 2*time.Second, "flight b"); r.o != OutcomeFailed {
+		if r := expect(t, rb, "flight b"); r.o != OutcomeFailed {
 			t.Fatalf("b: %+v", r)
 		}
 	})
 	t.Run("R-ARCH-031 a re-subscription after a lost Pub/Sub connection wakes the waiters to check their key", func(t *testing.T) {
-		fx := newFlightFixture(t, fixtureTTL, time.Hour) // no poll within the test
+		fx := newFlightFixture(t, fixtureTTL, fixturePoll) // no poll and no expiry within the test
 		h, _, _ := fx.lock.Acquire(t.Context(), testFlight)
 		defer func() { _ = h.Release(t.Context(), OutcomeFailed, "") }()
 		res := startWait(t.Context(), fx.lock, testFlight)
 		eventually(t, "the subscription", 5*time.Second, func() bool { return fx.srv.subscribers(fillChannel(testFlight)) == 1 })
-		time.Sleep(100 * time.Millisecond)
+		// The waiter has seen the key held: a loss before its first GET would show it gone at once, not at the reconnect.
+		eventually(t, "the first look at the key", waitGuard, func() bool { return fx.srv.count("GET") == 1 })
 		fx.srv.lose(lockKeyName(testFlight)) // gone without a message
 		select {
 		case r := <-res:
@@ -510,7 +597,7 @@ func TestFlightLockSubscriptions(t *testing.T) {
 		case <-time.After(200 * time.Millisecond):
 		}
 		fx.srv.cutSubscribers()
-		if r := expect(t, res, 5*time.Second, "reconnect"); r.err != nil || r.o != OutcomeGone {
+		if r := expect(t, res, "reconnect"); r.err != nil || r.o != OutcomeGone {
 			t.Fatalf("Wait = %+v, want gone after the re-subscription", r)
 		}
 	})
@@ -631,7 +718,7 @@ func TestFlightLockOptions(t *testing.T) {
 // under -race to see the shared subscription table.
 func TestFlightLockConcurrentFlights(t *testing.T) {
 	t.Run("R-ARCH-033 many flights, holders and waiters at once", func(t *testing.T) {
-		fx := newFlightFixture(t, fixtureTTL, fixturePoll)
+		fx := newWallFlightFixture(t, fixtureTTL, fixturePoll) // a waiter that missed the message needs the poll to run by itself
 		var wg sync.WaitGroup
 		for i := range 20 {
 			f := NewFlightKey(1, "/p/"+string(rune('a'+i)), "")
