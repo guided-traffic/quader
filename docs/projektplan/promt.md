@@ -1847,7 +1847,7 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   (e) a and b together; all but "now" with the version table's 12 px cells (H-2173). Recommended (b). **The owner's answer:
   "Paketliste bei 1024 px: Option e".** By his rule a pattern decided at one place applies wherever the same thing shows: every
   package list with these columns (a project's, the search results, a namespace, a repository's packages and images, the Bastion).
-- **The owner, 2026-12-05 evening:** "Ich möchte, dass du jetzt im Nachtmodus weiter machst. Bringe alles aus dem Plan sauber nach
+- **The owner, 2026-12-05 shortly after midnight:** "Ich möchte, dass du jetzt im Nachtmodus weiter machst. Bringe alles aus dem Plan sauber nach
   main. Triff Entscheidungen so, dass sie gut fürs Produkt sind. Du kannst mir die getroffenen Entscheidungen morgen früh vorstellen,
   wenn du dir unsicher bist. Auf jeden Fall will ich morgen Früh alle aktuellen Aufgaben abgearbeitet wissen." — read by the
   development agent: tonight a UI change whose option he already chose lands after the agent's own look at its renders (rule 11's
@@ -1865,7 +1865,7 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   the other way round; (2) "Helm configuration" in the screens stays (his term, about 100 texts); the compose README says that it
   means `quader.yaml` and `quader.env` there. Next when a slot frees: package B's leftovers (a token name cut at 24 characters where
   the column has room; the Bastion card judging times by the browser's clock).
-- **The night's record, 2026-12-05 to 06 (development agent), everything on `main` and released:** the CI view's pipeline picker
+- **The night's record, the night to 2026-12-05 (development agent), everything on `main` and released:** the CI view's pipeline picker
   with its bundle, Entra and the upstream spacing (P5, up to 428583953), P3 (up to c5dbc5ed7), the provider connections shot
   (3a18820b2); #102b with the owner's "b" (e14693453: a probe's download ahead counts in the remote's ceiling of the caller's class);
   the kept and not built lines of #17 to #98 on their gap sections (01ef2a625, 83129afd5); package B's leftovers (058d1fcbb, Q-UI-1700,
@@ -1888,6 +1888,17 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   every screen it touches in both languages, and a changed UI wording is searched in `web/e2e` before the push. **Open, for the owner
   alone:** real Entra and Bitbucket tokens for the CI provider connections, an image scan on his installation, the Ansible hub account
   (H-842), zstd in the runner image (container-images needs his release), the upload limits' figures (Q-LIM-27) and the facts of H-1052.
+- **The owner, 2026-12-05 morning:** "zstd im runner-image darfst du selbstständig installieren und releasen / Was brauchst du von
+  Ansible Galaxy & Bitbucket von mir? Wo wollen wir es ablegen? Entra kann ich im Moment nicht bieten. / Was für ein Image-Scan willst
+  du machen?" — read by the development agent: (1) zstd: a builder puts Quader's pinned zstd (1.5.7, the verified source) into the
+  runner image, releases it, moves the runners' tag after the nightly and removes `.github/actions/zstd` where every job runs on the
+  image; the owner's release covers that one commit in container-images and flux-runner. (2) The image scan was a stale point of the
+  list of 2026-11-23: his installation scans (187 images detected by `vuln-scanner-trivy` in the 72 hours before 2026-12-05 09:30,
+  read from its logs); closed. (3) Bitbucket: an OAuth consumer of a Bitbucket Cloud workspace with the callback
+  `https://quader.k8s-main.wds18.net/auth/connect/bitbucket/callback` and read permissions; its key goes into `config.ci.providers` of
+  his HelmRelease, its secret into `s-quader-ci-bitbucket.enc.yml` (prepared in his Flux checkout, not committed). (4) "Ansible
+  Galaxy" needs nothing (public); H-842 is Red Hat's Automation Hub, which needs an offline token of a Red Hat account with hub
+  access, entered by him as the credential of a remote repository on his installation. (5) Entra stays open; nothing waits on it.
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
