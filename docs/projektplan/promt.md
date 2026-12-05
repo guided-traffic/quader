@@ -1943,6 +1943,22 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   before the limit changed ([Q-HA-512](../spec/ha-and-helm.md#q-ha-512--the-npm-ci-loops-of-the-drain-per-role-start-a-command-at-most-every-11-s));
   the other npm loads keep their closed loops. Not run on a cluster: the next nightly's `drain-roles` shows about 530 commands and the
   replicas' CPU in its evidence. The bound itself stays: R-HA-059 "A drain per role" and Q-HA-497.
+- **Finding, run 47504201417 (2026-12-05, head 9e029d01b): `integration (shard b)` red in both attempts in
+  `TestR_STOR_049_AProjectsFiguresCountWhatTheCallerReads`, "an anonymous caller": the list counted 0 repositories, the read 1.** The
+  commits since the green run 47475914622 change no product code. **Cause, a race of the test:** the cluster client sends the requests
+  in turn (create on a, the three repositories on b, a, b in the random order of a Go map, the member on a, then the anonymous read on b
+  and the anonymous list on a). Replica a learns of a repository b created only from the change log (500 ms in the stack) or from the
+  build its own member write starts, which runs after the write's answer. An authenticated case waits for it with
+  `Quader-Authz-Min-Epoch`; an anonymous request cannot name an epoch (R-AUTHZ-032, by design, so it cannot probe), so a's list
+  answered on the index that did not yet hold `pub/npm-open`. Shown with a probe (poll 3 s, the repository created on b): a answered
+  the anonymous list and read with 0 repositories, b with 1, and a answered 1 after an authenticated read with the member's epoch.
+  The product is right: a project's figures follow the caller's list of its repositories on that replica's index, as R-STOR-049 asks.
+  It hit both attempts on the CI runner and none of ten local runs of the package. **Fix (test only):** before the per-caller
+  cases the test brings every replica to the member's epoch by an authenticated read that names it (the build that read waits for is
+  one snapshot taken after the repositories were created), and `projectFigures` and `listedSizes` take the subtest's `t`, so a failure
+  ends the subtest and no longer panics with "subtest may have called FailNow on a parent test". Left: the other helpers of the
+  package's fixture (`create`, `member`, `fold`, `logical`, `overviewArtifacts`) still fail through the parent's `t` when a subtest
+  calls them.
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
