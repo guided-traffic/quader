@@ -247,7 +247,7 @@ func startHolderWatch(t testing.TB) *holderWatch {
    AND l.database = (SELECT oid FROM pg_database WHERE datname = current_database());
 \watch 0.2
 `
-	w.cmd = exec.Command("kubectl", "--context", cfg.kubeContext, "-n", cfg.namespace, "exec", "-i", pgPrimary(t), "-c", "postgres", "--", "psql", "-U", "postgres", "-d", "quader", "-At", "-F", "|")
+	w.cmd = exec.Command("kubectl", "--context", cfg.kubeContext, "-n", cfg.namespace, "exec", "-i", pgPrimary(t), "-c", "postgres", "--", "psql", "-U", "postgres", "-d", pgQuader, "-At", "-F", "|")
 	w.cmd.Stdin = strings.NewReader(query)
 	out, err := w.cmd.StdoutPipe()
 	if err != nil {

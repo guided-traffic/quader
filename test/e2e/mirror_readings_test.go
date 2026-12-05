@@ -144,7 +144,7 @@ func terminateSamplerSessions(ctx context.Context) {
 	if err != nil {
 		return
 	}
-	_, _ = kubectlCtx(ctx, "-n", cfg.namespace, "exec", primary, "-c", "postgres", "--", "psql", "-U", "postgres", "-d", "quader", "-At", "-c",
+	_, _ = kubectlCtx(ctx, "-n", cfg.namespace, "exec", primary, "-c", "postgres", "--", "psql", "-U", "postgres", "-d", pgQuader, "-At", "-c",
 		"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = '"+pgSamplerApp+"' AND pid <> pg_backend_pid()")
 }
 
@@ -192,7 +192,7 @@ func (r *readings) samplePG(ctx context.Context) {
 		}
 		starts++
 		cmd := exec.CommandContext(ctx, "kubectl", "--context", cfg.kubeContext, "-n", cfg.namespace, "exec", "-i", primary, "-c", "postgres", "--",
-			"env", "PGAPPNAME="+pgSamplerApp, "psql", "-U", "postgres", "-d", "quader", "-At")
+			"env", "PGAPPNAME="+pgSamplerApp, "psql", "-U", "postgres", "-d", pgQuader, "-At")
 		cmd.Stdin = strings.NewReader(pgSettingsQuery + pgSampleQuery)
 		var stderr bytes.Buffer
 		cmd.Stderr = &stderr

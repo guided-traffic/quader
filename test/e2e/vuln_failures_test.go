@@ -35,7 +35,7 @@ func trySQL(query string) (out, primary string, ok bool) {
 	if err != nil || primary == "" {
 		return "", primary, false
 	}
-	out, err = kubectl("-n", cfg.namespace, "exec", primary, "-c", "postgres", "--", "psql", "-U", "postgres", "-d", "quader", "-At", "-F", "|", "-c", query)
+	out, err = kubectl("-n", cfg.namespace, "exec", primary, "-c", "postgres", "--", "psql", "-U", "postgres", "-d", pgQuader, "-At", "-F", "|", "-c", query)
 	if err != nil {
 		return "", primary, false
 	}

@@ -79,7 +79,7 @@ func TestNPMHA_R_REPO_058_DrainOfTheNodeOfAMirrorPass(t *testing.T) {
 		if err != nil || strings.TrimSpace(primary) == "" {
 			return sample{}, false
 		}
-		out, err := kubectl("-n", cfg.namespace, "exec", strings.TrimSpace(primary), "-c", "postgres", "--", "psql", "-U", "postgres", "-d", "quader", "-At", "-F", "|", "-c",
+		out, err := kubectl("-n", cfg.namespace, "exec", strings.TrimSpace(primary), "-c", "postgres", "--", "psql", "-U", "postgres", "-d", pgQuader, "-At", "-F", "|", "-c",
 			`SELECT j.state, j.attempt, coalesce(r.name, '') FROM quader.job j LEFT JOIN quader.replica r ON r.instance_uid = j.locked_by WHERE j.id = '`+jobID+`'`)
 		f := strings.Split(strings.TrimSpace(out), "|")
 		if err != nil || len(f) != 3 {

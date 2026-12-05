@@ -64,7 +64,7 @@ func (f pitrFile) key() string {
 // pitrSQL runs a statement as the superuser on the database of the new cluster.
 func pitrSQL(t testing.TB, query string) string {
 	t.Helper()
-	out, err := kubectl("-n", cfg.namespace, "exec", pitrCluster+"-1", "-c", "postgres", "--", "psql", "-U", "postgres", "-d", "quader", "-At", "-F", "|", "-c", query)
+	out, err := kubectl("-n", cfg.namespace, "exec", pitrCluster+"-1", "-c", "postgres", "--", "psql", "-U", "postgres", "-d", pgQuader, "-At", "-F", "|", "-c", query)
 	if err != nil {
 		t.Fatal(err)
 	}

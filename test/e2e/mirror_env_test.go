@@ -682,7 +682,7 @@ func (s *jobSampler) loop() {
 			}
 			primary = strings.TrimSpace(p)
 		}
-		out, err := kubectl("-n", cfg.namespace, "exec", primary, "-c", "postgres", "--", "psql", "-U", "postgres", "-d", "quader", "-At", "-F", "|", "-c",
+		out, err := kubectl("-n", cfg.namespace, "exec", primary, "-c", "postgres", "--", "psql", "-U", "postgres", "-d", pgQuader, "-At", "-F", "|", "-c",
 			`SELECT dedup_key, count(*) FROM quader.job WHERE kind = 'mirror-pass' AND state IN ('queued', 'running', 'cancelling') GROUP BY dedup_key`)
 		if err != nil {
 			primary = ""

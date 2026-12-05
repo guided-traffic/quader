@@ -186,13 +186,13 @@ func bakSQL(ctx context.Context, query string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return kubectlCtx(ctx, "-n", cfg.namespace, "exec", strings.TrimSpace(prim), "-c", "postgres", "--", "psql", "-U", "postgres", "-d", "quader", "-At", "-F", "|", "-c", "SET search_path TO quader; "+query)
+	return kubectlCtx(ctx, "-n", cfg.namespace, "exec", strings.TrimSpace(prim), "-c", "postgres", "--", "psql", "-U", "postgres", "-d", pgQuader, "-At", "-F", "|", "-c", query)
 }
 
 // krSQL runs a statement on the database of the restored installation.
 func krSQL(t testing.TB, query string) string {
 	t.Helper()
-	out, err := kubectl("-n", restoreNS, "exec", "quader-db-1", "-c", "postgres", "--", "psql", "-U", "postgres", "-d", "quader", "-At", "-F", "|", "-c", query)
+	out, err := kubectl("-n", restoreNS, "exec", "quader-db-1", "-c", "postgres", "--", "psql", "-U", "postgres", "-d", pgQuader, "-At", "-F", "|", "-c", query)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -568,7 +568,7 @@ func logBackupRuns(t testing.TB, job string) {
 		(SELECT count(*) FROM quader.backup_blob_pin p WHERE p.run_id = r.id), (SELECT coalesce(sum(p.size), 0) FROM quader.backup_blob_pin p WHERE p.run_id = r.id),
 		coalesce(r.error::text, '-')
 		FROM quader.backup_run r WHERE r.job_name = '%s' ORDER BY r.started_at`, job)
-	out, err := kubectl("-n", cfg.namespace, "exec", strings.TrimSpace(primary), "-c", "postgres", "--", "psql", "-U", "postgres", "-d", "quader", "-At", "-F", " | ", "-c", q)
+	out, err := kubectl("-n", cfg.namespace, "exec", strings.TrimSpace(primary), "-c", "postgres", "--", "psql", "-U", "postgres", "-d", pgQuader, "-At", "-F", " | ", "-c", q)
 	if err != nil {
 		t.Logf("the runs of Job %s: %v", job, err)
 		return

@@ -268,7 +268,7 @@ func TestE1_14Exposure(t *testing.T) {
 		randomPAT := func() string { raw, _ := token.Generate(token.TypePAT); return raw }
 		lockDone := make(chan error, 1)
 		go func() {
-			_, err := kubectl("-n", cfg.namespace, "exec", pgPrimary(t), "-c", "postgres", "--", "psql", "-U", "postgres", "-d", "quader", "-At", "-c",
+			_, err := kubectl("-n", cfg.namespace, "exec", pgPrimary(t), "-c", "postgres", "--", "psql", "-U", "postgres", "-d", pgQuader, "-At", "-c",
 				"BEGIN; LOCK TABLE quader.api_token IN ACCESS EXCLUSIVE MODE; SELECT pg_sleep(14); COMMIT;")
 			lockDone <- err
 		}()

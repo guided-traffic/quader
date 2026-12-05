@@ -33,7 +33,7 @@ func sampleJob(id string) (s vulnSample, ok bool) {
 	if err != nil || strings.TrimSpace(primary) == "" {
 		return s, false
 	}
-	out, err := kubectl("-n", cfg.namespace, "exec", strings.TrimSpace(primary), "-c", "postgres", "--", "psql", "-U", "postgres", "-d", "quader", "-At", "-F", "|", "-c",
+	out, err := kubectl("-n", cfg.namespace, "exec", strings.TrimSpace(primary), "-c", "postgres", "--", "psql", "-U", "postgres", "-d", pgQuader, "-At", "-F", "|", "-c",
 		`SELECT j.state, j.attempt, coalesce(r.name, ''), coalesce(j.checkpoint->>'batches', '') FROM quader.job j LEFT JOIN quader.replica r ON r.instance_uid = j.locked_by WHERE j.id = '`+id+`'`)
 	f := strings.Split(strings.TrimSpace(out), "|")
 	if err != nil || len(f) != 4 {

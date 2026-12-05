@@ -351,12 +351,19 @@ func pgPrimary(t testing.TB) string {
 	return strings.TrimSpace(kn(t, "get", "cluster", "quader-db", "-o", "jsonpath={.status.currentPrimary}"))
 }
 
+// pgQuader is the database every psql of the suite opens on an installation's PostgreSQL: the database quader with the schema
+// quader on search_path, the session setting every connection of Quader carries (R-HA-014). The schema's trigger functions name
+// their tables without the schema and resolve them through it (00001_foundation.sql): a statement of a session without it, the
+// superuser's default "$user", public, fails in such a trigger even when the statement itself names quader.<table> (nightly
+// 47479778912, the vuln_finding triggers of 00194).
+const pgQuader = "dbname=quader options=-csearch_path=quader"
+
 // sql runs a statement as the superuser on the current primary; it retries while a failover moves it.
 func sql(t testing.TB, query string) string {
 	t.Helper()
 	var last error
 	for i := 0; i < 30; i++ {
-		out, err := kubectl("-n", cfg.namespace, "exec", pgPrimary(t), "-c", "postgres", "--", "psql", "-U", "postgres", "-d", "quader", "-At", "-F", "|", "-c", query)
+		out, err := kubectl("-n", cfg.namespace, "exec", pgPrimary(t), "-c", "postgres", "--", "psql", "-U", "postgres", "-d", pgQuader, "-At", "-F", "|", "-c", query)
 		if err == nil {
 			return strings.TrimSpace(out)
 		}
