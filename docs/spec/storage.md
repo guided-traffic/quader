@@ -12115,6 +12115,23 @@ owner objects. Built: [R-STOR-040](#r-stor-040--runs-scheduling-limits-and-concu
 the batch bound the database's work, the version and time bounds bound one run and its audit events, the two retentions bound the
 history's tables.
 
+### Q-STOR-553 · The purge of a retired repository keeps its cleanup rules, and their marks and exceptions go with the content
+
+Status: **Decided by the development agent** after run 47536082195 (2026-12-05) found the three tables of 00204 outside the purge's lists
+([R-REPO-067](repositories-and-proxy.md#r-repo-067--the-reconcile-with-the-catalog),
+[Q-REPO-376](repositories-and-proxy.md#q-repo-376--a-preset-the-product-no-longer-offers-leaves-a-tombstone-without-content)); it stands
+until the owner objects. Built: [R-STOR-037](#r-stor-037--cleanup-rule-model-and-lifecycle), the lists of
+[conventions_test.go](../../test/integration/conventions/conventions_test.go).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `cleanup_rules` kept as configuration; `cleanup_marks` and `cleanup_exceptions` go with the versions and files they name, through their cascading keys to `package_versions` and `items`, whose rows the purge deletes (chosen) | A rule is a person's decision like a delivery rule and stays with the repository's configuration; a mark or an exception names one version or file and cannot outlive it; no migration | The purge's function does not name the two tables, so the conventions test holds them in a third list |
+| (b) The purge deletes all three by statements of its own | Every table in one of two lists | The rules, which are configuration, go; a new migration replaces the function for what the cascade already does |
+| (c) All three kept | No change of the purge | A mark or exception is not kept: its version is gone, so "kept" would be a false entry |
+
+**Choice:** (a). `cleanup_runs` holds its repository by `ON DELETE SET NULL` and is no cascading table: the history outlives the
+repository (R-STOR-042).
+
 ## What this does not cover
 
 ### H-11 · Object-store principals bypass Quader's authorization and integrity checks

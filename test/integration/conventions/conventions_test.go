@@ -52,6 +52,8 @@ func text(t *testing.T, conn *pgx.Conn, sql string) string {
 // purged and kept are the tables whose rows reference a repository by a cascading foreign key, as the purge of a retired well-known
 // repository treats them (upstream_repository_purge of migration 00086, replaced last by 00120, Q-REPO-376, Q-CUR-111): content goes,
 // configuration stays. A table a later migration adds fails this test until it is put into one of the lists and, when purged, into the function.
+// withContent are the tables whose rows also cascade from the versions or files the purge deletes (package_versions, items), so they go
+// with the content without a statement of their own (Q-STOR-553).
 // What the purge does with the rows is TestR_REPO_067_ThePurgeOfARetiredRepository's (area upstream).
 var (
 	purged = []string{
@@ -66,15 +68,18 @@ var (
 		"upload_sessions", "upstream_download_finished", "usage_bucket", "usage_daily_summary", "usage_limit_event", "vuln_finding",
 	}
 	kept = []string{
-		"authz_policy_selector", "deb_signing_keys", "endpoint_exposure_rule", "limit_assignment", "limit_ceiling", "namespace_claims",
+		"authz_policy_selector", "cleanup_rules", "deb_signing_keys", "endpoint_exposure_rule", "limit_assignment", "limit_ceiling",
+		"namespace_claims",
 		"remote_delivery_requests", "remote_delivery_rules", "remote_download_syncs", "repository_bastion", "repository_secrets", "service_account",
 		"signature_releases", "upstream_account_credential",
 		"virtual_deploy_targets", "virtual_members", "virtual_pin_rules",
 	}
+	withContent = []string{"cleanup_exceptions", "cleanup_marks"}
 )
 
 // TestR_REPO_067_EveryTableThatReferencesARepositoryIsPurgedOrKeptByADecision: the schema's cascading keys to repositories are the
-// two lists above, and the purge's function deletes from every purged one (Q-REPO-376).
+// three lists above, the purge's function deletes from every purged one (Q-REPO-376), and every table of withContent cascades from
+// package_versions and items as well (Q-STOR-553).
 func TestR_REPO_067_EveryTableThatReferencesARepositoryIsPurgedOrKeptByADecision(t *testing.T) {
 	conn := schema(t)
 	got := strings.Split(text(t, conn, `SELECT string_agg(DISTINCT c.conrelid::regclass::text, ',' ORDER BY c.conrelid::regclass::text)
@@ -82,7 +87,7 @@ func TestR_REPO_067_EveryTableThatReferencesARepositoryIsPurgedOrKeptByADecision
 	for i := range got {
 		got[i] = strings.TrimPrefix(got[i], "quader.")
 	}
-	want := slices.Sorted(slices.Values(append(slices.Clone(purged), kept...)))
+	want := slices.Sorted(slices.Values(slices.Concat(purged, kept, withContent)))
 	if !slices.Equal(got, want) {
 		t.Fatalf("tables with a cascading key to repositories\n got %v\nwant %v", got, want)
 	}
@@ -90,6 +95,12 @@ func TestR_REPO_067_EveryTableThatReferencesARepositoryIsPurgedOrKeptByADecision
 	for _, table := range purged {
 		if !strings.Contains(body, "DELETE FROM "+table+" ") {
 			t.Errorf("upstream_repository_purge does not purge %s", table)
+		}
+	}
+	for _, table := range withContent {
+		if text(t, conn, `SELECT count(*)::text FROM pg_constraint WHERE contype = 'f' AND confdeltype = 'c'
+		                   AND conrelid = '`+table+`'::regclass AND confrelid IN ('package_versions'::regclass, 'items'::regclass)`) != "2" {
+			t.Errorf("%s does not cascade from both package_versions and items", table)
 		}
 	}
 }

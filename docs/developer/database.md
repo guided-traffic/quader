@@ -190,8 +190,10 @@ live replica runs a release below its `requires-app` (the contract guard), and o
 2. New table: register its export class in the owning package (`tables.Register`); a `bigint` revision column
    (`rev_seq`, `revision`, `epoch`, `*_version`) needs `meta.RegisterRevisionColumn`. The integration tests
    `TestTableRegistry` and `TestRevisionColumns` fail otherwise. A table with an `ON DELETE CASCADE` key to `repositories`
-   also runs the integration area `upstream`: its `TestR_REPO_067_ThePurgeOfARetiredRepository` holds every such table as content
-   (deleted by `upstream_repository_purge`, which the migration then replaces with the added delete) or as configuration (kept).
+   also runs the integration area `conventions`: its `TestR_REPO_067_EveryTableThatReferencesARepositoryIsPurgedOrKeptByADecision`
+   holds every such table as content
+   (deleted by `upstream_repository_purge`, which the migration then replaces with the added delete), as configuration (kept), or
+   as rows that cascade from the `package_versions` or `items` the purge deletes as well (`withContent`, Q-STOR-553).
    Every migration runs the integration area `postgres` as well, which holds the schema's conventions (export classes, revision
    columns, blob references, the steps' headers): a `bigint` column that only copies another row's counter or holds a number from
    outside gets a name the revision-column rule does not claim, not a registration.

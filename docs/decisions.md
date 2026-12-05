@@ -5672,7 +5672,7 @@ selections that cleanup needs, such as `*-SNAPSHOT`. Patterns that skip administ
 administrator's build could leak internal names upstream. Separate symbol include and exclude lists
 per remote: a second list to keep in step, which claims and pin rules never reach.
 
-**Spec:** [R-REPO-005](spec/repositories-and-proxy.md#r-repo-005--include-and-exclude-patterns), [R-AUTHZ-004](spec/authorization.md#r-authz-004--repository-selectors), [R-AUTHZ-005](spec/authorization.md#r-authz-005--package-name-and-path-patterns), [R-STOR-038](spec/storage.md#r-stor-038--package-cleanup-policy-scope-and-conditions), [R-NUGET-015](spec/formats/nuget.md#r-nuget-015--remote-repository-proxying-caching-and-url-rewriting); decided:
+**Spec:** [R-REPO-005](spec/repositories-and-proxy.md#r-repo-005--include-and-exclude-patterns), [R-AUTHZ-004](spec/authorization.md#r-authz-004--repository-selectors), [R-AUTHZ-005](spec/authorization.md#r-authz-005--package-name-and-path-patterns), [R-STOR-038](spec/storage.md#r-stor-038--conditions-patterns-and-protections), [R-NUGET-015](spec/formats/nuget.md#r-nuget-015--remote-repository-proxying-caching-and-url-rewriting); decided:
 [Q-STOR-9](spec/storage.md#q-stor-9--one-pattern-syntax-across-retention-and-permissions), [Q-NUGET-7](spec/formats/nuget.md#q-nuget-7--patterns-and-repository-level-upstream-documents).
 
 ### ADR-038 · Upstream failures: classified outcomes, a shared circuit, bounded stale serving
@@ -13913,10 +13913,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-264 questions on [spec/storage.md](spec/storage.md).
+265 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 264 questions</summary>
+<summary>Q-STOR: 265 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14184,6 +14184,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-550](spec/storage.md#q-stor-550--a-full-gate-leaves-a-run-queued-and-its-start-comes-from-a-runs-end-or-the-dispatch) | A full gate leaves a run queued, and its start comes from a run's end or the dispatch | Decided by the development agent | (a) A run gets its job only when a slot is free: the transaction that queues a run, a run's end and the dispatch each lock the gate's row, count the running runs and start the oldest waiting ones | — |
 | [Q-STOR-551](spec/storage.md#q-stor-551--an-instance-wide-rules-selectors-are-matched-by-name-when-a-run-starts) | An instance-wide rule's selectors are matched by name when a run starts | Decided by the development agent under the owner's rule of no backward compatibility before the first stable release (2026-11-06, simplest first) | (a) Both lists matched by name when a run starts | — |
 | [Q-STOR-552](spec/storage.md#q-stor-552--the-bounds-are-keys-of-cleanup-and-a-runs-duration-is-one-key-not-a-field-of-each-rule) | The bounds are keys of cleanup, and a run's duration is one key, not a field of each rule | Decided by the development agent under the owner's rules "simple by default" and "no invented options" | (a) `cleanup.*` keys of the configuration, `cleanup.max_run_duration` (2h) among them; no `maxRunDurationMinutes` per rule | [ADR-332](#adr-332--cleanup-rules-one-engine-over-every-formats-versions) |
+| [Q-STOR-553](spec/storage.md#q-stor-553--the-purge-of-a-retired-repository-keeps-its-cleanup-rules-and-their-marks-and-exceptions-go-with-the-content) | The purge of a retired repository keeps its cleanup rules, and their marks and exceptions go with the content | Decided by the development agent after run 47536082195 (2026-12-05) found the three tables of 00204 outside the purge's lists ([R-REPO-067](spec/repositories-and-proxy.md#r-repo-067--the-reconcile-with-the-catalog), [Q-REPO-376](spec/repositories-and-proxy.md#q-repo-376--a-preset-the-product-no-longer-offers-leaves-a-tombstone-without-content)) | (a) `cleanup_rules` kept as configuration; `cleanup_marks` and `cleanup_exceptions` go with the versions and files they name, through their cascading keys to `package_versions` and `items`, whose rows the purge deletes | — |
 
 </details>
 

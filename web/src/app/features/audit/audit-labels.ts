@@ -163,6 +163,28 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.ci.package_ownership.conflict:CI job refused: the package has another owner`;
     case 'ci.token.revoked':
       return $localize`:@@audit.action.ci.token.revoked:CI token revoked`;
+    case 'cleanup.exception.removed':
+      return $localize`:@@audit.action.cleanup.exception.removed:Exception of a cleanup rule removed`;
+    case 'cleanup.marks.executed':
+      return $localize`:@@audit.action.cleanup.marks.executed:Deletion of versions marked by a cleanup rule started`;
+    case 'cleanup.rule.changed':
+      return $localize`:@@audit.action.cleanup.rule.changed:Cleanup rule changed`;
+    case 'cleanup.rule.created':
+      return $localize`:@@audit.action.cleanup.rule.created:Cleanup rule created`;
+    case 'cleanup.rule.deleted':
+      return $localize`:@@audit.action.cleanup.rule.deleted:Cleanup rule deleted`;
+    case 'cleanup.rules.disabled':
+      return $localize`:@@audit.action.cleanup.rules.disabled:Every cleanup rule disabled`;
+    case 'cleanup.run.finished':
+      return $localize`:@@audit.action.cleanup.run.finished:Cleanup run finished`;
+    case 'cleanup.run.started':
+      return $localize`:@@audit.action.cleanup.run.started:Cleanup run started`;
+    case 'cleanup.run.stopped':
+      return $localize`:@@audit.action.cleanup.run.stopped:Cleanup run stopped`;
+    case 'cleanup.version.kept':
+      return $localize`:@@audit.action.cleanup.version.kept:Version kept against a cleanup rule`;
+    case 'cleanup.version.marked':
+      return $localize`:@@audit.action.cleanup.version.marked:Versions marked for deletion by a cleanup rule`;
     case 'deb.coordinates.changed':
       return $localize`:@@audit.action.deb.coordinates.changed:Debian package coordinates changed`;
     case 'deb.coordinates.removed':
