@@ -643,6 +643,47 @@ The curation of a remote repository: its delivery rules, the upstream catalogue,
 
 </details>
 
+## `cleanup`
+
+The cleanup rules of the repositories: rules over the versions of every format that delete them, or schedule their deletion, permanently on a schedule or once; their runs, previews, marks and the versions kept against them.
+
+<details>
+<summary>29 operations</summary>
+
+| Summary | Operation | Permission |
+|---|---|---|
+| List the cleanup rules of a repository | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules` | Signed in |
+| Create a cleanup rule of a repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules` | Signed in |
+| Read a cleanup rule of a repository | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}` | Signed in |
+| Replace a cleanup rule of a repository | `PUT` `/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}` | Signed in |
+| Delete a cleanup rule of a repository | `DELETE` `/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}` | Signed in |
+| List the runs of a cleanup rule of a repository | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/runs` | Signed in |
+| Run or preview a cleanup rule of a repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/runs` | Signed in |
+| Delete the versions a cleanup rule scheduled for deletion | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/execute` | Signed in |
+| List the versions a cleanup rule of a repository scheduled for deletion | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/marks` | Signed in |
+| List the versions kept against a cleanup rule of a repository | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/exceptions` | Signed in |
+| Remove a kept version's exception from a cleanup rule of a repository | `DELETE` `/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/exceptions/{exceptionId}` | Signed in |
+| List the instance-wide cleanup rules | `GET` `/api/v1/cleanup-rules` | Administrator |
+| Create an instance-wide cleanup rule | `POST` `/api/v1/cleanup-rules` | Administrator |
+| Disable every cleanup rule | `POST` `/api/v1/cleanup-rules/disable-all` | Administrator |
+| Read an instance-wide cleanup rule | `GET` `/api/v1/cleanup-rules/{ruleKey}` | Administrator |
+| Replace an instance-wide cleanup rule | `PUT` `/api/v1/cleanup-rules/{ruleKey}` | Administrator |
+| Delete an instance-wide cleanup rule | `DELETE` `/api/v1/cleanup-rules/{ruleKey}` | Administrator |
+| List the runs of an instance-wide cleanup rule | `GET` `/api/v1/cleanup-rules/{ruleKey}/runs` | Administrator |
+| Run or preview an instance-wide cleanup rule | `POST` `/api/v1/cleanup-rules/{ruleKey}/runs` | Administrator |
+| Delete the versions an instance-wide cleanup rule scheduled for deletion | `POST` `/api/v1/cleanup-rules/{ruleKey}/execute` | Administrator |
+| List the versions an instance-wide cleanup rule scheduled for deletion | `GET` `/api/v1/cleanup-rules/{ruleKey}/marks` | Administrator |
+| List the versions kept against an instance-wide cleanup rule | `GET` `/api/v1/cleanup-rules/{ruleKey}/exceptions` | Administrator |
+| Remove a kept version's exception from an instance-wide cleanup rule | `DELETE` `/api/v1/cleanup-rules/{ruleKey}/exceptions/{exceptionId}` | Administrator |
+| List every cleanup run | `GET` `/api/v1/cleanup-runs` | Administrator |
+| Read a cleanup run | `GET` `/api/v1/cleanup-runs/{runId}` | Signed in |
+| List what a cleanup run did to each version | `GET` `/api/v1/cleanup-runs/{runId}/items` | Signed in |
+| Download a cleanup run's report | `GET` `/api/v1/cleanup-runs/{runId}/report` | Signed in |
+| Stop a cleanup run | `POST` `/api/v1/cleanup-runs/{runId}/stop` | Signed in |
+| Keep a version a cleanup rule scheduled for deletion | `POST` `/api/v1/cleanup-marks/{markId}/keep` | Signed in |
+
+</details>
+
 ## `items`
 
 Files and folders of a repository, their listing, statistics and deletion.

@@ -69,6 +69,7 @@ The backup lane is built (phase 7, [backup.md](backup.md)): its contracts and th
 | [coverage.md](coverage.md) | The requirement coverage generator, its rules and its evidence record |
 | [database.md](database.md) | PostgreSQL connections, pools, migrations, sqlc and the job and change tables |
 | [blob-store.md](blob-store.md) | The S3 blob layer on one to eight object-store connections: keys, spool, commit, copies, download, garbage collection, the orphan sweep, the reconciliation, the scrub, the storage summary and the connections' list |
+| [cleanup.md](cleanup.md) | The cleanup rules: the engine, its tables, the selection and its protections, runs, the gate, marks and their execution, the formats' part, the API, the tests and how to add a condition |
 | [backup.md](backup.md) | The backup lane: the on-target format, the run record and its lease, the ports, the restore fix-ups, the revocation journal, the command tree and how to add to them |
 | [coordination.md](coordination.md) | Change log, signals, leases, the job queue and the replica registry |
 | [valkey.md](valkey.md) | The Valkey client, Sentinel discovery, key families, degraded mode, the flight lock and the negative store |

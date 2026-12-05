@@ -31,6 +31,7 @@ var (
 // reason. Every other comparison of two strings or byte slices one of which is named like a secret is a violation.
 var ConstantTimeAllowed = map[string]string{
 	"internal/blob/sweep.go listAll":                "the object store's continuation token of a listing, which the store itself handed out",
+	"internal/cleanup/select.go order":              "the stored sort keys of two versions of a package, ordered for a cleanup rule",
 	"internal/malware/store/store.go verdictEvents": "the name of a malware signature in a verdict, no credential",
 	"internal/packages/view/images.go earlier":      "the sort keys of two rows of a list",
 	"internal/packages/view/order.go keyAfter":      "the sort keys of two rows of a list",

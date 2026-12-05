@@ -207,7 +207,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `content`
 
 <details>
-<summary>43 events</summary>
+<summary>50 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
@@ -221,6 +221,13 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `artifact.deployed` | with the change | `overwritten`, `package`, `path`, `sha256`, `size`, `unit`, `version` |
 | `artifact.downloaded` | after the request | `bastion`, `connection`, `delivery`, `encrypted`, `linkExpiresAt`, `origin`, `package`, `path`, `replica`, `sha256`, `size`, `unit`, `version` |
 | `bastion.data_key.handed` | with the change | `bastion`, `connection`, `linkExpiresAt`, `package`, `replica`, `sha256`, `storageKeyId`, `unit`, `version` |
+| `cleanup.exception.removed` | with the change | `exception`, `key`, `mark`, `package`, `path`, `scope`, `version` |
+| `cleanup.marks.executed` | with the change | `bytes`, `bytesFreed`, `errorCode`, `evaluated`, `failed`, `key`, `kind`, `marked`, `removed`, `run`, `scope`, `selected`, `status`, `unmarked`, `unmatched` |
+| `cleanup.run.finished` | with the change | `bytes`, `bytesFreed`, `errorCode`, `evaluated`, `failed`, `key`, `kind`, `marked`, `removed`, `run`, `scope`, `selected`, `status`, `unmarked`, `unmatched` |
+| `cleanup.run.started` | with the change | `bytes`, `bytesFreed`, `errorCode`, `evaluated`, `failed`, `key`, `kind`, `marked`, `removed`, `run`, `scope`, `selected`, `status`, `unmarked`, `unmatched` |
+| `cleanup.run.stopped` | with the change | `bytes`, `bytesFreed`, `errorCode`, `evaluated`, `failed`, `key`, `kind`, `marked`, `removed`, `run`, `scope`, `selected`, `status`, `unmarked`, `unmatched` |
+| `cleanup.version.kept` | with the change | `exception`, `key`, `mark`, `package`, `path`, `scope`, `version` |
+| `cleanup.version.marked` | with the change | `count`, `key`, `run`, `scope` |
 | `deb.coordinates.changed` | with the change | `added`, `path`, `removed` |
 | `deb.coordinates.removed` | with the change | `path`, `removed`, `sha256` |
 | `deb.package.deleted` | with the change | `architecture`, `job`, `package`, `path`, `sha256`, `unit`, `version` |
@@ -308,10 +315,14 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `config`
 
 <details>
-<summary>29 events</summary>
+<summary>33 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
+| `cleanup.rule.changed` | with the change | `key`, `revision`, `rule`, `scope` |
+| `cleanup.rule.created` | with the change | `key`, `revision`, `rule`, `scope` |
+| `cleanup.rule.deleted` | with the change | `key`, `revision`, `rule`, `scope` |
+| `cleanup.rules.disabled` | with the change | `disabled` |
 | `limits.assignment.created` | with the change | `capped`, `id`, `overrides`, `place`, `profile`, `reason`, `who` |
 | `limits.assignment.deleted` | with the change | `capped`, `id`, `overrides`, `place`, `profile`, `reason`, `who` |
 | `limits.assignment.updated` | with the change | `capped`, `id`, `overrides`, `place`, `profile`, `reason`, `who` |

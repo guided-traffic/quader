@@ -550,6 +550,10 @@ func (s *Server) ListPackageVersions(w http.ResponseWriter, r *http.Request, id 
 		httpserver.Problem(w, r, err)
 		return
 	}
+	if err := s.addVersionListCleanup(ctx, page.Items, out.Items); err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
 	WritePage(w, r, out)
 }
 
@@ -662,6 +666,10 @@ func (s *Server) GetPackageVersion(w http.ResponseWriter, r *http.Request, id ge
 		return
 	}
 	if err := s.addBadges(ctx, d, &out); err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	if err := s.addVersionCleanup(ctx, d, &out); err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}

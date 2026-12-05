@@ -7,7 +7,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 400 Bad Request
 
 <details>
-<summary>99 codes</summary>
+<summary>101 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -49,6 +49,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `invalid_member` | **Invalid member.** A virtual repository member is missing, being deleted, of another format, duplicated or the repository itself. |
 | `invalid_path` | **Invalid path.** The path has an empty, "." or ".." segment, a NUL, a backslash, a control character or a bidirectional control, is not valid UTF-8, or exceeds the length limits. |
 | `invalid_pattern` | **Invalid pattern or selector.** A package-name pattern, path pattern or repository selector has invalid syntax or exceeds the limits of R-AUTHZ-005. |
+| `invalid_schedule` | **Invalid schedule.** The schedule is not an expression of five fields in UTC (minute, hour, day of month, month, day of week 0-6 or SUN-SAT); seconds, `?` and `7` are not accepted. |
 | `invalid_scope` | **Invalid scope.** The token scope has an unknown field or action, an unknown endpoint, or exceeds the size limits. |
 | `invalid_ttl` | **Invalid lifetime.** Give ttlSeconds (at least 60, or 0 for a non-expiring service-account token) or expiresAt, not both, and at least 60 seconds ahead. |
 | `invalid_version_range` | **Invalid version range.** The format refuses the version range of an exposure rule, or the range is longer than 256 characters. |
@@ -89,6 +90,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `public_issuer_required` | **Public issuer required.** An issuer whose URL is public by construction (gitlab.com) is a public issuer. |
 | `repository_outside_project` | **Repository outside the project.** A project policy, a CI mapping of a project or a virtual repository of a project names a repository that is not in the project; a key that does not exist answers the same. |
 | `role_not_allowed` | **Role not allowed.** System roles are bound to users, groups and service accounts only; never to anonymous, authenticated or CI identity mappings. |
+| `schedule_too_frequent` | **Schedule too frequent.** Two consecutive runs of the schedule lie closer than cleanup.min\_schedule\_interval; choose a schedule that runs less often. |
 | `secret_value_required` | **Secret value required.** A project Owner gives an upstream secret as a value: a secret reference is the installation's, and a stored credential does not follow a change of url, of an extra host that receives credentials or of forwardAuthOnRedirect. |
 | `template_invalid` | **Template invalid.** The template has a syntax error, an unknown filter or source, or a bad argument. |
 | `template_unanchored` | **Template unanchored.** A template in repositories needs literal text next to every substitution, so a claim value alone cannot select a repository. |
@@ -209,7 +211,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>87 codes</summary>
+<summary>89 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -229,6 +231,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `break_glass_immutable` | **The local administrator is immutable.** The local administrator cannot be deleted or renamed through the API; it is set in the Helm configuration. |
 | `ci_provider_app_only` | **Connect through the app.** The provider connection has an app registration: connect through it instead of pasting a token. |
 | `ci_provider_token_only` | **Connect with a token.** The provider connection has no app registration: paste a token with read access instead. |
+| `cleanup_run_active` | **Cleanup run active.** A run of this cleanup rule is queued or running; the answer names it. Wait for it to end, or stop it. |
 | `conflict` | **Conflict.** The request conflicts with the current state of the resource. |
 | `connect_required` | **Connect the account.** This sign-in holds no access to the account at the provider, or the provider no longer accepts it: connect the account again (startUrl), or paste a token where the connection has no app. |
 | `connection_unavailable` | **Connection unavailable.** The connection to the object store is failing on the replica that answered (its circuit is open, or the probe could not be written), so no test link was made. Try again when the connection works; the System page shows its state. |
@@ -282,6 +285,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `repository_not_distributed` | **Repository not distributed.** The Bastion named for the client setup does not distribute the repository, so it would refuse every read of it; the project's Owner chooses the Bastion in the repository's settings first. |
 | `repository_referenced` | **Repository referenced.** Virtual repositories list this repository as a member or deploy target; delete with detach=true or remove the references first. |
 | `role_binding_managed_by_configuration` | **Role binding managed by the Helm configuration.** The binding is declared in config.authz.role\_bindings of the Helm configuration and is applied by quader migrate; remove it there. |
+| `rule_disabled` | **Rule disabled.** The cleanup rule is disabled: it can be previewed, edited and deleted, but a run that changes content needs it enabled. |
 | `session_exhausted` | **Upload session exhausted.** The upload session sealed as many segments under its data key as one key may; it is aborted. Start the upload again. |
 | `shadowing_unconfirmed` | **Shadowing not confirmed.** The change would let a virtual repository answer for names from other members than today: a configuration change puts local packages in place of what a remote member serves or another repository's claim decided; switching on a registry lets it answer beside the local packages; removing or narrowing a claim lets the other members answer for the names it kept. shadowed lists them and unchecked the names whose remote members could not be asked. Nothing was stored. Send the same change again with confirmShadowing set to the answer's confirmation, which covers exactly these names, to make it; each name is then audited. |
 | `signature_limit_reached` | **Signature limit reached.** The version holds 16 signatures, the most it takes; remove one first. |
@@ -412,7 +416,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 429 Too Many Requests
 
 <details>
-<summary>8 codes</summary>
+<summary>9 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -421,6 +425,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `break_glass_locked` | **Local administrator locked.** Too many failed local logins; the account is locked until the Retry-After period has passed or an administrator unlocks it. |
 | `catalogue_budget_exhausted` | **Catalogue budget used up.** The upstream catalogue's requests of this repository or of this person within the last minute reached their bound, or the upstream rate limits Quader. Try again after the Retry-After period; an answer from the catalogue's cache costs nothing. |
 | `ci_provider_rate_limited` | **Provider rate limit.** The provider limits the requests of this account; try again after the time it names (retryAt, Retry-After). |
+| `cleanup_queue_full` | **Cleanup queue full.** As many cleanup runs wait as the installation allows (cleanup.queue\_size). Try again once runs have ended. |
 | `download_queue_full` | **Download queue full.** The repository's download queue holds as many waiting downloads as it may (proxy.downloads.max\_waiting\_per\_repository). Wait until rows finish, or cancel some. |
 | `rate_limited` | **Too many requests.** Retry after the period in the Retry-After header. |
 | `too_many_requests` | **Too many open requests.** You hold the most open requests you may in this repository (proxy.delivery.open\_requests\_per\_person). Withdraw one, or wait for a decision. |

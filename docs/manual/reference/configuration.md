@@ -305,6 +305,25 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 
 </details>
 
+## `cleanup`
+
+<details>
+<summary>9 keys</summary>
+
+| Key and variable | Type and default | Description |
+|---|---|---|
+| `cleanup.batch_size` `QUADER_CLEANUP_BATCH_SIZE` | integer, 1 to 10000; default `500` | Versions (or files) a run removes or marks in one transaction. |
+| `cleanup.error_threshold_percent` `QUADER_CLEANUP_ERROR_THRESHOLD_PERCENT` | integer, 1 to 100; default `10` | A run stops as failed when this share of its removals failed, after at least 100 attempts. |
+| `cleanup.history_retention` `QUADER_CLEANUP_HISTORY_RETENTION` | duration, at least 24h; default `2160h` | How long a finished cleanup run is kept. |
+| `cleanup.item_detail_retention` `QUADER_CLEANUP_ITEM_DETAIL_RETENTION` | duration, at least 1h; default `720h` | How long the versions a run selected, marked or removed are kept; the run's CSV report is read from them. |
+| `cleanup.max_concurrent_runs` `QUADER_CLEANUP_MAX_CONCURRENT_RUNS` | integer, 1 to 100; default `3` | Cleanup runs (previews, applications and executions of marks) that run at the same time across the replicas; further runs wait as queued. |
+| `cleanup.max_run_duration` `QUADER_CLEANUP_MAX_RUN_DURATION` | duration, 1m to 24h; default `2h` | How long one cleanup run may run, counted from its first start; it then stops with stopped-limit and the next run goes on. |
+| `cleanup.max_versions_per_run` `QUADER_CLEANUP_MAX_VERSIONS_PER_RUN` | integer, 1 to 10000000; default `100000` | Versions (or files) one run removes or marks before it stops with stopped-limit; the next run goes on from what is left. It also bounds the audit events of one run. |
+| `cleanup.min_schedule_interval` `QUADER_CLEANUP_MIN_SCHEDULE_INTERVAL` | duration, 1m to 720h; default `6h` | The shortest time between two runs a permanent cleanup rule's schedule may name; a schedule two of whose fire times in the four years after its save lie closer answers 422 schedule\_too\_frequent. |
+| `cleanup.queue_size` `QUADER_CLEANUP_QUEUE_SIZE` | integer, 1 to 10000; default `10` | Cleanup runs that may wait; a person's further run answers 429 cleanup\_queue\_full and a scheduled one is put off to the next dispatch. |
+
+</details>
+
 ## `cluster`
 
 <details>
@@ -499,7 +518,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 
 | Key and variable | Type and default | Description |
 |---|---|---|
-| `maintenance.tasks` `QUADER_MAINTENANCE_TASKS` | map; default `{"backup-check":{"Enabled":true,"Schedule":"40 5 * * *"},"gc":{"Enabled":true,"Schedule":"*/30 * * * *"},"gc-full":{"Enabled":true,"Schedule":"0 2 * * 0"},"limits-cleanup":{"Enabled":true,"Schedule":"25 3 * * *"},"oci-sweep":{"Enabled":true,"Schedule":"0 * * * *"},"orphan-sweep":{"Enabled":true,"Schedule":"0 5 * * 6"},"remote-downloads-dispatch":{"Enabled":true,"Schedule":"* * * * *"},"remote-examination-cleanup":{"Enabled":true,"Schedule":"0 4 * * *"},"scrub":{"Enabled":true,"Schedule":"7 * * * *"},"storage-reconcile":{"Enabled":true,"Schedule":"* * * * *"},"storage-summary":{"Enabled":true,"Schedule":"17 * * * *"},"vuln-findings-retention":{"Enabled":true,"Schedule":"50 3 * * *"},"vuln-image-scan":{"Enabled":true,"Schedule":"*/5 * * * *"},"vuln-sync-kev":{"Enabled":true,"Schedule":"41 */6 * * *"},"vuln-sync-osv":{"Enabled":true,"Schedule":"*/15 * * * *"},"vuln-sync-osv-full":{"Enabled":true,"Schedule":"17 3 * * 0"},"vuln-sync-trivy-db":{"Enabled":true,"Schedule":"23 */6 * * *"}}` |  |
+| `maintenance.tasks` `QUADER_MAINTENANCE_TASKS` | map; default `{"backup-check":{"Enabled":true,"Schedule":"40 5 * * *"},"cleanup-dispatch":{"Enabled":true,"Schedule":"* * * * *"},"gc":{"Enabled":true,"Schedule":"*/30 * * * *"},"gc-full":{"Enabled":true,"Schedule":"0 2 * * 0"},"limits-cleanup":{"Enabled":true,"Schedule":"25 3 * * *"},"oci-sweep":{"Enabled":true,"Schedule":"0 * * * *"},"orphan-sweep":{"Enabled":true,"Schedule":"0 5 * * 6"},"remote-downloads-dispatch":{"Enabled":true,"Schedule":"* * * * *"},"remote-examination-cleanup":{"Enabled":true,"Schedule":"0 4 * * *"},"scrub":{"Enabled":true,"Schedule":"7 * * * *"},"storage-reconcile":{"Enabled":true,"Schedule":"* * * * *"},"storage-summary":{"Enabled":true,"Schedule":"17 * * * *"},"vuln-findings-retention":{"Enabled":true,"Schedule":"50 3 * * *"},"vuln-image-scan":{"Enabled":true,"Schedule":"*/5 * * * *"},"vuln-sync-kev":{"Enabled":true,"Schedule":"41 */6 * * *"},"vuln-sync-osv":{"Enabled":true,"Schedule":"*/15 * * * *"},"vuln-sync-osv-full":{"Enabled":true,"Schedule":"17 3 * * 0"},"vuln-sync-trivy-db":{"Enabled":true,"Schedule":"23 */6 * * *"}}` |  |
 
 </details>
 

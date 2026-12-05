@@ -10046,6 +10046,573 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002). */
+                repoKey: components["parameters"]["CleanupRepoKey"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the cleanup rules of a repository
+         * @description The repository's own cleanup rules by key, then the instance-wide rules that reach it, which carry `readOnly: true` here
+         *     (storage.md R-STOR-037). Each rule carries its marks' count, its last run and its warnings. Cursor pagination (R-API-010). Needs
+         *     `manage` on the repository or the system role `admin`; a repository hidden from the caller answers `404`.
+         */
+        get: operations["listRepositoryCleanupRules"];
+        put?: never;
+        /**
+         * Create a cleanup rule of a repository
+         * @description Stores a cleanup rule of a local or remote repository (R-STOR-037, R-STOR-038). Without `action` it schedules the deletion of what it
+         *     selects (marks it); without `execute` its marks wait for `POST …/execute`; without `enabled` it is enabled. A one-time rule without
+         *     `runAt` runs at once. A rule on a remote repository answers the warning `remote_cache`. A virtual repository and a system repository of
+         *     the project `upstream` answer `422 not_applicable`; a key the repository has already `409 already_exists`; a schedule that is no
+         *     expression of R-STOR-025 `422 invalid_schedule`, one that runs more often than `cleanup.min_schedule_interval`
+         *     `422 schedule_too_frequent`; a condition the format does not offer `422 not_applicable`. Writes `cleanup.rule.created`. Needs
+         *     `manage` and `delete` on the repository, or the system role `admin`.
+         */
+        post: operations["createRepositoryCleanupRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002). */
+                repoKey: components["parameters"]["CleanupRepoKey"];
+                /** @description The cleanup rule's key. */
+                ruleKey: components["parameters"]["CleanupRuleKey"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a cleanup rule of a repository
+         * @description The rule with its `ETag` (R-API-012). Needs `manage` on the repository or the system role `admin`.
+         */
+        get: operations["getRepositoryCleanupRule"];
+        /**
+         * Replace a cleanup rule of a repository
+         * @description Replaces the rule's configuration; the key stays (R-STOR-037). `If-Match` is required (`428` without, `412` when stale). A rule with a
+         *     queued or running run answers `409 cleanup_run_active`. Its marks stay; an execution evaluates each again against the rule as it
+         *     is then. Writes `cleanup.rule.changed`. Needs `manage` and `delete` on the repository, or the system role `admin`.
+         */
+        put: operations["replaceRepositoryCleanupRule"];
+        post?: never;
+        /**
+         * Delete a cleanup rule of a repository
+         * @description Deletes the rule with its marks and exceptions; its runs stay in the history (R-STOR-037). Honours `If-Match`. A rule with a queued
+         *     or running run answers `409 cleanup_run_active`. Writes `cleanup.rule.deleted`. Needs `manage` and `delete` on the repository, or
+         *     the system role `admin`.
+         */
+        delete: operations["deleteRepositoryCleanupRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002). */
+                repoKey: components["parameters"]["CleanupRepoKey"];
+                /** @description The cleanup rule's key. */
+                ruleKey: components["parameters"]["CleanupRuleKey"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the runs of a cleanup rule of a repository
+         * @description The rule's runs, newest first (R-STOR-042). Needs `manage` on the repository or the system role `admin`.
+         */
+        get: operations["listRepositoryCleanupRuleRuns"];
+        put?: never;
+        /**
+         * Run or preview a cleanup rule of a repository
+         * @description Queues a run of the rule (R-STOR-041): with `dryRun: true` a preview that changes nothing and lists what the rule selects with the
+         *     bytes its removal would free; otherwise the rule's action (delete, or mark for a scheduled deletion). The run starts once fewer
+         *     than `cleanup.max_concurrent_runs` run. A preview is allowed on a disabled rule; a run that changes content of a disabled rule
+         *     answers `409 rule_disabled`; an open run of the rule `409 cleanup_run_active`; a full queue `429 cleanup_queue_full`. Writes
+         *     `cleanup.run.started`. Needs `manage` and `delete` on the repository, or the system role `admin`.
+         */
+        post: operations["runRepositoryCleanupRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/execute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002). */
+                repoKey: components["parameters"]["CleanupRepoKey"];
+                /** @description The cleanup rule's key. */
+                ruleKey: components["parameters"]["CleanupRuleKey"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete the versions a cleanup rule scheduled for deletion
+         * @description The button "Delete scheduled versions now" (R-STOR-041): queues the execution of every mark of the rule, whatever its time. Each
+         *     marked version is evaluated again against the rule and the protections; one the rule no longer selects (downloaded since, now the
+         *     latest, kept) loses its mark and stays, so an execution only ever deletes less than the marks said. A disabled rule answers
+         *     `409 rule_disabled`, an open run `409 cleanup_run_active`, a full queue `429 cleanup_queue_full`. Writes `cleanup.marks.executed`.
+         *     Needs `manage` and `delete` on the repository, or the system role `admin`.
+         */
+        post: operations["executeRepositoryCleanupRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/marks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002). */
+                repoKey: components["parameters"]["CleanupRepoKey"];
+                /** @description The cleanup rule's key. */
+                ruleKey: components["parameters"]["CleanupRuleKey"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the versions a cleanup rule of a repository scheduled for deletion
+         * @description The rule's marks, oldest first, with their times. Needs `manage` on the repository or the system role `admin`.
+         */
+        get: operations["listRepositoryCleanupRuleMarks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002). */
+                repoKey: components["parameters"]["CleanupRepoKey"];
+                /** @description The cleanup rule's key. */
+                ruleKey: components["parameters"]["CleanupRuleKey"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the versions kept against a cleanup rule of a repository
+         * @description The versions a person kept (`POST /api/v1/cleanup-marks/{markId}/keep`), newest first. Needs `manage` on the repository or the system role `admin`.
+         */
+        get: operations["listRepositoryCleanupRuleExceptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/exceptions/{exceptionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002). */
+                repoKey: components["parameters"]["CleanupRepoKey"];
+                /** @description The cleanup rule's key. */
+                ruleKey: components["parameters"]["CleanupRuleKey"];
+                /** @description The exception's id. */
+                exceptionId: components["parameters"]["CleanupExceptionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a kept version's exception from a cleanup rule of a repository
+         * @description The rule may mark and delete the version again. Writes `cleanup.exception.removed`. Needs `manage` and `delete` on the repository, or the system role `admin`.
+         */
+        delete: operations["deleteRepositoryCleanupRuleException"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cleanup-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the instance-wide cleanup rules
+         * @description The instance-wide rules by key (R-STOR-037), each with its marks' count, last run and warnings. System role `admin`.
+         */
+        get: operations["listCleanupRules"];
+        put?: never;
+        /**
+         * Create an instance-wide cleanup rule
+         * @description Stores an instance-wide rule (R-STOR-037, R-STOR-038): `spec.formats` (at least one) and `spec.repositories.include` (selectors of
+         *     an instance context, R-AUTHZ-004: `web/npm-ci`, `*\/npm-ci-*`, `@any-local:npm`) name what it reaches; it reaches local and remote
+         *     repositories, never a virtual one or a system repository of the project `upstream`. The key `disable-all` is reserved
+         *     (`422 reserved_name`). Otherwise as a repository's rule. Writes `cleanup.rule.created`. System role `admin`.
+         */
+        post: operations["createCleanupRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cleanup-rules/disable-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Disable every cleanup rule
+         * @description Disables every enabled cleanup rule of every scope at once (R-STOR-041); runs already queued or running go on and can be stopped
+         *     through `POST /api/v1/cleanup-runs/{runId}/stop`. Writes `cleanup.rules.disabled`. System role `admin`.
+         */
+        post: operations["disableAllCleanupRules"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cleanup-rules/{ruleKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The instance-wide cleanup rule's key; `disable-all` is reserved. */
+                ruleKey: components["parameters"]["CleanupInstanceRuleKey"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read an instance-wide cleanup rule
+         * @description The rule with its `ETag` (R-API-012). System role `admin`.
+         */
+        get: operations["getCleanupRule"];
+        /**
+         * Replace an instance-wide cleanup rule
+         * @description As for a repository's rule; `If-Match` is required. Writes `cleanup.rule.changed`. System role `admin`.
+         */
+        put: operations["replaceCleanupRule"];
+        post?: never;
+        /**
+         * Delete an instance-wide cleanup rule
+         * @description As for a repository's rule. Writes `cleanup.rule.deleted`. System role `admin`.
+         */
+        delete: operations["deleteCleanupRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cleanup-rules/{ruleKey}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The instance-wide cleanup rule's key; `disable-all` is reserved. */
+                ruleKey: components["parameters"]["CleanupInstanceRuleKey"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the runs of an instance-wide cleanup rule
+         * @description The rule's runs, newest first (R-STOR-042). System role `admin`.
+         */
+        get: operations["listCleanupRuleRuns"];
+        put?: never;
+        /**
+         * Run or preview an instance-wide cleanup rule
+         * @description As for a repository's rule (R-STOR-041). Writes `cleanup.run.started`. System role `admin`.
+         */
+        post: operations["runCleanupRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cleanup-rules/{ruleKey}/execute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The instance-wide cleanup rule's key; `disable-all` is reserved. */
+                ruleKey: components["parameters"]["CleanupInstanceRuleKey"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete the versions an instance-wide cleanup rule scheduled for deletion
+         * @description As for a repository's rule (R-STOR-041). Writes `cleanup.marks.executed`. System role `admin`.
+         */
+        post: operations["executeCleanupRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cleanup-rules/{ruleKey}/marks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The instance-wide cleanup rule's key; `disable-all` is reserved. */
+                ruleKey: components["parameters"]["CleanupInstanceRuleKey"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the versions an instance-wide cleanup rule scheduled for deletion
+         * @description The rule's marks in every repository it reaches, oldest first. System role `admin`.
+         */
+        get: operations["listCleanupRuleMarks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cleanup-rules/{ruleKey}/exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The instance-wide cleanup rule's key; `disable-all` is reserved. */
+                ruleKey: components["parameters"]["CleanupInstanceRuleKey"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the versions kept against an instance-wide cleanup rule
+         * @description The versions a person kept, newest first. System role `admin`.
+         */
+        get: operations["listCleanupRuleExceptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cleanup-rules/{ruleKey}/exceptions/{exceptionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The instance-wide cleanup rule's key; `disable-all` is reserved. */
+                ruleKey: components["parameters"]["CleanupInstanceRuleKey"];
+                /** @description The exception's id. */
+                exceptionId: components["parameters"]["CleanupExceptionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a kept version's exception from an instance-wide cleanup rule
+         * @description The rule may mark and delete the version again. Writes `cleanup.exception.removed`. System role `admin`.
+         */
+        delete: operations["deleteCleanupRuleException"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cleanup-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List every cleanup run
+         * @description Every run of every rule, newest first, the runs of deleted rules included (R-STOR-042). System role `admin`.
+         */
+        get: operations["listCleanupRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cleanup-runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The cleanup run's id. */
+                runId: components["parameters"]["CleanupRunId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a cleanup run
+         * @description One run with its counters and the rule as it ran (R-STOR-042). A run of a repository's rule needs `manage` on that repository or
+         *     the system role `admin`; a run of an instance-wide rule, or of a rule whose repository is gone, the system role `admin`.
+         */
+        get: operations["getCleanupRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cleanup-runs/{runId}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The cleanup run's id. */
+                runId: components["parameters"]["CleanupRunId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List what a cleanup run did to each version
+         * @description The versions (or files) a run selected, marked, unmarked, removed, found no longer matching or failed on, in their order, kept for
+         *     `cleanup.item_detail_retention` (R-STOR-042); `status` filters. Permission as for the run.
+         */
+        get: operations["listCleanupRunItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cleanup-runs/{runId}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The cleanup run's id. */
+                runId: components["parameters"]["CleanupRunId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Download a cleanup run's report
+         * @description The run's items as CSV (RFC 4180, UTF-8, a header and one row per item, R-STOR-042) while they are kept; a run whose items are gone,
+         *     or that selected nothing, answers the header alone. Permission as for the run.
+         */
+        get: operations["getCleanupRunReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cleanup-runs/{runId}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The cleanup run's id. */
+                runId: components["parameters"]["CleanupRunId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop a cleanup run
+         * @description A queued run ends `stopped` at once; a running one ends `stopped` after its current batch, on whichever replica runs it (R-STOR-041).
+         *     What it removed stays removed. A run that ended answers as it is. Writes `cleanup.run.stopped`. A run of a repository's rule needs
+         *     `manage` and `delete` on that repository or the system role `admin`; any other run the system role `admin`.
+         */
+        post: operations["stopCleanupRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cleanup-marks/{markId}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The mark's id. */
+                markId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep a version a cleanup rule scheduled for deletion
+         * @description Removes the mark and records an exception of the version for the mark's rule: that rule never marks or deletes the version again
+         *     until the exception is removed (R-STOR-041). Writes `cleanup.version.kept`. Needs `delete` on the version (its package and lead
+         *     file); a mark the caller may not read answers `404`.
+         */
+        post: operations["keepCleanupMark"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -15401,6 +15968,11 @@ export interface components {
              *     manifests, config and layers; absent while the scanning is off.
              */
             malware?: components["schemas"]["MalwareSummary"];
+            /**
+             * @description Present while a cleanup rule has the row the version is described by scheduled for deletion (storage.md R-STOR-041); in a list
+             *     narrowed to one repository, that repository's row.
+             */
+            cleanup?: components["schemas"]["VersionCleanup"];
         };
         PackageVersionList: {
             items: components["schemas"]["PackageVersionSummary"][];
@@ -15523,6 +16095,8 @@ export interface components {
             files: components["schemas"]["PackageFile"][];
             /** @description The version's malware state, decided by its worst part (R-MAL-039); absent while the scanning is off. */
             malware?: components["schemas"]["MalwareSummary"];
+            /** @description Present while a cleanup rule has the version's row scheduled for deletion (storage.md R-STOR-041). */
+            cleanup?: components["schemas"]["VersionCleanup"];
             /**
              * @description The parts of an image that `files` does not list - each platform's manifest of an index, each manifest's config and layers -
              *     with their member `malware` (R-MAL-039), so that the image's details show each part's state; empty for a version of any other
@@ -22620,6 +23194,253 @@ export interface components {
                 enforced: boolean;
             }[];
         };
+        /**
+         * @description What a cleanup rule selects by; every given condition holds (AND), at least one is required (R-STOR-038). The package's latest
+         *     version, versions its format protects (npm dist-tags, Debian's newest per suite) and versions kept against the rule are never
+         *     selected.
+         */
+        CleanupConditions: {
+            /** @description The version's last download (or, never downloaded, its creation) is older than so many days. */
+            notDownloadedForDays?: number;
+            /** @description The version was stored longer ago than so many days. */
+            olderThanDays?: number;
+            /** @description The newest so many versions of each package, in the format's order, are never selected. Not for a format without versions. */
+            keepNewest?: number;
+            /** @description The version's major is below the major of its release line's latest release. Only for a format with release lines. */
+            notInCurrentMajor?: boolean;
+            /** @description In every major.minor below its line's latest, every version below that minor's highest. Only for a format with release lines. */
+            olderPatchOfOlderMinor?: boolean;
+            /** @description Only pre-releases (the format's notion). Not for a format without versions. */
+            prereleasesOnly?: boolean;
+        };
+        /** @description An include and an exclude list (R-AUTHZ-005 globs); a unit matches an include, if any, and no exclude. */
+        CleanupPatterns: {
+            include?: string[];
+            exclude?: string[];
+        };
+        /** @description The repository selectors of an instance-wide rule (R-AUTHZ-004, instance context). */
+        CleanupRepositories: {
+            include: string[];
+            exclude?: string[];
+        };
+        CleanupSpec: {
+            conditions: components["schemas"]["CleanupConditions"];
+            packages?: components["schemas"]["CleanupPatterns"];
+            versions?: components["schemas"]["CleanupPatterns"];
+            paths?: components["schemas"]["CleanupPatterns"];
+            /** @description The formats an instance-wide rule reaches, at least one; a repository's rule names none. */
+            formats?: string[];
+            repositories?: components["schemas"]["CleanupRepositories"] | null;
+        };
+        /** @description How the marks of a rule that schedules its deletions are executed. */
+        CleanupExecute: {
+            /**
+             * @description button: by POST …/execute only; at: at a date and time (a one-time rule); afterDays: so many days after each mark (a permanent rule).
+             * @enum {string}
+             */
+            mode: "button" | "at" | "afterDays";
+            /** Format: date-time */
+            at?: string | null;
+            afterDays?: number;
+        };
+        CleanupRuleInput: {
+            key: string;
+            description?: string;
+            /** @default true */
+            enabled: boolean;
+            /** @enum {string} */
+            lifetime: "once" | "permanent";
+            /** @description A permanent rule's schedule, five fields in UTC (R-STOR-025), at most every `cleanup.min_schedule_interval`. */
+            schedule?: string;
+            /**
+             * Format: date-time
+             * @description When a one-time rule runs; absent or null runs it at once.
+             */
+            runAt?: string | null;
+            /**
+             * @default schedule
+             * @enum {string}
+             */
+            action: "delete" | "schedule";
+            execute?: components["schemas"]["CleanupExecute"];
+            spec: components["schemas"]["CleanupSpec"];
+        };
+        CleanupWarning: {
+            /** @enum {string} */
+            code: "remote_cache";
+            detail: string;
+        };
+        CleanupRule: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            /** @enum {string} */
+            scope: "repository" | "instance";
+            /** @description The repository of a repository's rule, `<projectKey>/<repoKey>`. */
+            repository: string | null;
+            description: string;
+            enabled: boolean;
+            /** @enum {string} */
+            lifetime: "once" | "permanent";
+            schedule: string | null;
+            /** Format: date-time */
+            runAt: string | null;
+            /** @enum {string} */
+            action: "delete" | "schedule";
+            execute: components["schemas"]["CleanupExecute"];
+            spec: components["schemas"]["CleanupSpec"];
+            /** Format: date-time */
+            nextRunAt: string | null;
+            revision: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** @description The id of the principal who created the rule; null once that principal is gone. */
+            createdBy: string | null;
+            /** @description The id of the principal who changed the rule last. */
+            updatedBy: string | null;
+            /** @description The versions the rule holds marked for a scheduled deletion. */
+            marks: number;
+            lastRun: components["schemas"]["CleanupRun"] | null;
+            /** @description True for an instance-wide rule listed at a repository, which only an administrator changes. */
+            readOnly: boolean;
+            warnings: components["schemas"]["CleanupWarning"][];
+        };
+        CleanupRulePage: {
+            items: components["schemas"]["CleanupRule"][];
+            nextCursor: string | null;
+        };
+        CleanupRunInput: {
+            /**
+             * @description A preview that changes nothing.
+             * @default false
+             */
+            dryRun: boolean;
+        };
+        CleanupRunError: {
+            /** @description stopped, deletions_paused, max_versions_per_run, max_run_duration, error_threshold, worker_lost, rule_gone or failed. */
+            code: string;
+            detail: string;
+        };
+        CleanupRun: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Null once the rule was deleted.
+             */
+            ruleId: string | null;
+            ruleKey: string;
+            /** @enum {string} */
+            scope: "repository" | "instance";
+            repository: string | null;
+            /** @enum {string} */
+            kind: "preview" | "apply" | "execute";
+            /** @enum {string} */
+            trigger: "person" | "schedule";
+            /** @enum {string} */
+            status: "queued" | "running" | "stopping" | "completed" | "completed-with-errors" | "stopped" | "stopped-limit" | "failed";
+            /** Format: date-time */
+            queuedAt: string;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+            evaluated: number;
+            selected: number;
+            marked: number;
+            unmarked: number;
+            removed: number;
+            /** @description Marks an execution found the rule no longer selects; their versions stay. */
+            unmatched: number;
+            failed: number;
+            /** @description The logical size of what the run selected, marked or removed. */
+            bytes: number;
+            /** @description Of it, the content no other item holds, which collection frees after storage.gc.grace_period. */
+            bytesFreed: number;
+            error: components["schemas"]["CleanupRunError"] | null;
+            /** @description The rule as the run ran it. */
+            rule: Record<string, never>;
+        };
+        CleanupRunPage: {
+            items: components["schemas"]["CleanupRun"][];
+            nextCursor: string | null;
+        };
+        CleanupRunItem: {
+            seq: number;
+            repository: string;
+            package: string;
+            version: string;
+            path: string;
+            /** @enum {string} */
+            status: "selected" | "marked" | "unmarked" | "removed" | "unmatched" | "failed";
+            sizeBytes: number;
+            bytesFreed: number;
+            /** Format: date-time */
+            createdAt: string | null;
+            /** Format: date-time */
+            lastDownloadedAt: string | null;
+            message: string | null;
+        };
+        CleanupRunItemPage: {
+            items: components["schemas"]["CleanupRunItem"][];
+            nextCursor: string | null;
+        };
+        CleanupMark: {
+            /** Format: uuid */
+            id: string;
+            repository: string;
+            package: string;
+            version: string;
+            /** Format: date-time */
+            markedAt: string;
+            /**
+             * Format: date-time
+             * @description When the mark is executed; null waits for the button.
+             */
+            executeAt: string | null;
+        };
+        CleanupMarkPage: {
+            items: components["schemas"]["CleanupMark"][];
+            nextCursor: string | null;
+        };
+        CleanupException: {
+            /** Format: uuid */
+            id: string;
+            repository: string;
+            package: string;
+            version: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description The id of the principal who kept the version. */
+            createdBy: string | null;
+        };
+        CleanupExceptionPage: {
+            items: components["schemas"]["CleanupException"][];
+            nextCursor: string | null;
+        };
+        CleanupRulesDisabled: {
+            disabled: number;
+        };
+        CleanupKept: {
+            /** Format: uuid */
+            exceptionId: string;
+        };
+        /** @description The version is scheduled for deletion by a cleanup rule (R-STOR-041): the mark with the earliest time. */
+        VersionCleanup: {
+            scheduled: boolean;
+            /** Format: uuid */
+            markId: string;
+            /** @description The rule's key. */
+            rule: string;
+            /** @enum {string} */
+            scope: "repository" | "instance";
+            /** Format: date-time */
+            markedAt: string;
+            /** Format: date-time */
+            executeAt: string | null;
+        };
     };
     responses: {
         /** @description The operation belongs to the Bastion work and is not built in this release yet (`bastion_not_implemented`). */
@@ -22814,6 +23635,16 @@ export interface components {
         };
     };
     parameters: {
+        /** @description The repository key (R-REPO-002). */
+        CleanupRepoKey: string;
+        /** @description The cleanup rule's key. */
+        CleanupRuleKey: string;
+        /** @description The instance-wide cleanup rule's key; `disable-all` is reserved. */
+        CleanupInstanceRuleKey: string;
+        /** @description The cleanup run's id. */
+        CleanupRunId: string;
+        /** @description The exception's id. */
+        CleanupExceptionId: string;
         /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
         ProjectKey: string;
         /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
@@ -43089,6 +43920,1057 @@ export interface operations {
             404: components["responses"]["NotFound"];
             415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listRepositoryCleanupRules: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002). */
+                repoKey: components["parameters"]["CleanupRepoKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of rules. */
+            200: {
+                headers: {
+                    Link: components["headers"]["Link"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupRulePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    createRepositoryCleanupRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002). */
+                repoKey: components["parameters"]["CleanupRepoKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "key": "ci-prereleases",
+                 *       "description": "CI pre-releases nobody pulled for 30 days",
+                 *       "lifetime": "permanent",
+                 *       "schedule": "30 2 * * *",
+                 *       "action": "schedule",
+                 *       "execute": {
+                 *         "mode": "afterDays",
+                 *         "afterDays": 14
+                 *       },
+                 *       "spec": {
+                 *         "conditions": {
+                 *           "notDownloadedForDays": 30,
+                 *           "prereleasesOnly": true,
+                 *           "keepNewest": 5
+                 *         },
+                 *         "versions": {
+                 *           "include": [
+                 *             "*-ci.*"
+                 *           ],
+                 *           "exclude": []
+                 *         }
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["CleanupRuleInput"];
+            };
+        };
+        responses: {
+            /** @description The rule. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupRule"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getRepositoryCleanupRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002). */
+                repoKey: components["parameters"]["CleanupRepoKey"];
+                /** @description The cleanup rule's key. */
+                ruleKey: components["parameters"]["CleanupRuleKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rule. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupRule"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    replaceRepositoryCleanupRule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012). */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002). */
+                repoKey: components["parameters"]["CleanupRepoKey"];
+                /** @description The cleanup rule's key. */
+                ruleKey: components["parameters"]["CleanupRuleKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CleanupRuleInput"];
+            };
+        };
+        responses: {
+            /** @description The rule after the change. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupRule"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deleteRepositoryCleanupRule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012). */
+                "If-Match"?: components["parameters"]["IfMatchOptional"];
+            };
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002). */
+                repoKey: components["parameters"]["CleanupRepoKey"];
+                /** @description The cleanup rule's key. */
+                ruleKey: components["parameters"]["CleanupRuleKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rule is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listRepositoryCleanupRuleRuns: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002). */
+                repoKey: components["parameters"]["CleanupRepoKey"];
+                /** @description The cleanup rule's key. */
+                ruleKey: components["parameters"]["CleanupRuleKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of runs. */
+            200: {
+                headers: {
+                    Link: components["headers"]["Link"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupRunPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    runRepositoryCleanupRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002). */
+                repoKey: components["parameters"]["CleanupRepoKey"];
+                /** @description The cleanup rule's key. */
+                ruleKey: components["parameters"]["CleanupRuleKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CleanupRunInput"];
+            };
+        };
+        responses: {
+            /** @description The run, queued or running. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupRun"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    executeRepositoryCleanupRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002). */
+                repoKey: components["parameters"]["CleanupRepoKey"];
+                /** @description The cleanup rule's key. */
+                ruleKey: components["parameters"]["CleanupRuleKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The execution, queued or running. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupRun"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listRepositoryCleanupRuleMarks: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002). */
+                repoKey: components["parameters"]["CleanupRepoKey"];
+                /** @description The cleanup rule's key. */
+                ruleKey: components["parameters"]["CleanupRuleKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of marks. */
+            200: {
+                headers: {
+                    Link: components["headers"]["Link"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupMarkPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listRepositoryCleanupRuleExceptions: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002). */
+                repoKey: components["parameters"]["CleanupRepoKey"];
+                /** @description The cleanup rule's key. */
+                ruleKey: components["parameters"]["CleanupRuleKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of exceptions. */
+            200: {
+                headers: {
+                    Link: components["headers"]["Link"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupExceptionPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deleteRepositoryCleanupRuleException: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002). */
+                repoKey: components["parameters"]["CleanupRepoKey"];
+                /** @description The cleanup rule's key. */
+                ruleKey: components["parameters"]["CleanupRuleKey"];
+                /** @description The exception's id. */
+                exceptionId: components["parameters"]["CleanupExceptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The exception is removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listCleanupRules: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of rules. */
+            200: {
+                headers: {
+                    Link: components["headers"]["Link"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupRulePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    createCleanupRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CleanupRuleInput"];
+            };
+        };
+        responses: {
+            /** @description The rule. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupRule"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    disableAllCleanupRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description How many rules were disabled. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupRulesDisabled"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getCleanupRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The instance-wide cleanup rule's key; `disable-all` is reserved. */
+                ruleKey: components["parameters"]["CleanupInstanceRuleKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rule. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupRule"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    replaceCleanupRule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012). */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description The instance-wide cleanup rule's key; `disable-all` is reserved. */
+                ruleKey: components["parameters"]["CleanupInstanceRuleKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CleanupRuleInput"];
+            };
+        };
+        responses: {
+            /** @description The rule after the change. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupRule"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deleteCleanupRule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012). */
+                "If-Match"?: components["parameters"]["IfMatchOptional"];
+            };
+            path: {
+                /** @description The instance-wide cleanup rule's key; `disable-all` is reserved. */
+                ruleKey: components["parameters"]["CleanupInstanceRuleKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rule is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listCleanupRuleRuns: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /** @description The instance-wide cleanup rule's key; `disable-all` is reserved. */
+                ruleKey: components["parameters"]["CleanupInstanceRuleKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of runs. */
+            200: {
+                headers: {
+                    Link: components["headers"]["Link"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupRunPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    runCleanupRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The instance-wide cleanup rule's key; `disable-all` is reserved. */
+                ruleKey: components["parameters"]["CleanupInstanceRuleKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CleanupRunInput"];
+            };
+        };
+        responses: {
+            /** @description The run, queued or running. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupRun"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    executeCleanupRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The instance-wide cleanup rule's key; `disable-all` is reserved. */
+                ruleKey: components["parameters"]["CleanupInstanceRuleKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The execution, queued or running. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupRun"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listCleanupRuleMarks: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /** @description The instance-wide cleanup rule's key; `disable-all` is reserved. */
+                ruleKey: components["parameters"]["CleanupInstanceRuleKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of marks. */
+            200: {
+                headers: {
+                    Link: components["headers"]["Link"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupMarkPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listCleanupRuleExceptions: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /** @description The instance-wide cleanup rule's key; `disable-all` is reserved. */
+                ruleKey: components["parameters"]["CleanupInstanceRuleKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of exceptions. */
+            200: {
+                headers: {
+                    Link: components["headers"]["Link"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupExceptionPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deleteCleanupRuleException: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The instance-wide cleanup rule's key; `disable-all` is reserved. */
+                ruleKey: components["parameters"]["CleanupInstanceRuleKey"];
+                /** @description The exception's id. */
+                exceptionId: components["parameters"]["CleanupExceptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The exception is removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listCleanupRuns: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of runs. */
+            200: {
+                headers: {
+                    Link: components["headers"]["Link"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupRunPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getCleanupRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The cleanup run's id. */
+                runId: components["parameters"]["CleanupRunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupRun"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listCleanupRunItems: {
+        parameters: {
+            query?: {
+                status?: "selected" | "marked" | "unmarked" | "removed" | "unmatched" | "failed";
+                /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /** @description The cleanup run's id. */
+                runId: components["parameters"]["CleanupRunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of items. */
+            200: {
+                headers: {
+                    Link: components["headers"]["Link"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupRunItemPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getCleanupRunReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The cleanup run's id. */
+                runId: components["parameters"]["CleanupRunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    stopCleanupRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The cleanup run's id. */
+                runId: components["parameters"]["CleanupRunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupRun"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    keepCleanupMark: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The mark's id. */
+                markId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The exception. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupKept"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

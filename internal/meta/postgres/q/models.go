@@ -659,6 +659,99 @@ type ClamavVersion struct {
 	FilesRemovedAt pgtype.Timestamptz
 }
 
+type CleanupException struct {
+	ID        pgtype.UUID
+	RuleID    pgtype.UUID
+	RepoID    int64
+	VersionID pgtype.Int8
+	ItemID    pgtype.Int8
+	CreatedAt pgtype.Timestamptz
+	CreatedBy pgtype.UUID
+}
+
+type CleanupMark struct {
+	ID        pgtype.UUID
+	RuleID    pgtype.UUID
+	RepoID    int64
+	VersionID pgtype.Int8
+	ItemID    pgtype.Int8
+	RunID     pgtype.UUID
+	MarkedAt  pgtype.Timestamptz
+	ExecuteAt pgtype.Timestamptz
+}
+
+type CleanupRule struct {
+	ID               pgtype.UUID
+	RepoID           pgtype.Int8
+	Key              string
+	Description      string
+	Enabled          bool
+	Lifetime         string
+	Schedule         pgtype.Text
+	RunAt            pgtype.Timestamptz
+	Action           string
+	ExecuteMode      string
+	ExecuteAt        pgtype.Timestamptz
+	ExecuteAfterDays pgtype.Int4
+	Spec             json.RawMessage
+	NextRunAt        pgtype.Timestamptz
+	Revision         int64
+	CreatedAt        pgtype.Timestamptz
+	CreatedBy        pgtype.UUID
+	UpdatedAt        pgtype.Timestamptz
+	UpdatedBy        pgtype.UUID
+}
+
+type CleanupRun struct {
+	ID           pgtype.UUID
+	RuleID       pgtype.UUID
+	Scope        string
+	RepoID       pgtype.Int8
+	RuleKey      string
+	RuleSnapshot json.RawMessage
+	Kind         string
+	Trigger      string
+	TriggeredBy  pgtype.UUID
+	Status       string
+	JobID        pgtype.UUID
+	QueuedAt     pgtype.Timestamptz
+	StartedAt    pgtype.Timestamptz
+	FinishedAt   pgtype.Timestamptz
+	Evaluated    int64
+	Selected     int64
+	Marked       int64
+	Unmarked     int64
+	Removed      int64
+	Unmatched    int64
+	Failed       int64
+	Bytes        int64
+	BytesFreed   int64
+	ErrorCode    pgtype.Text
+	ErrorDetail  pgtype.Text
+}
+
+type CleanupRunGate struct {
+	ID int16
+}
+
+type CleanupRunItem struct {
+	RunID          pgtype.UUID
+	Seq            int64
+	RepoID         int64
+	Repository     string
+	Package        string
+	Version        string
+	Path           string
+	VersionID      pgtype.Int8
+	ItemID         pgtype.Int8
+	Size           int64
+	BytesFreed     int64
+	CreatedAt      pgtype.Timestamptz
+	LastDownloadAt pgtype.Timestamptz
+	Status         string
+	Message        pgtype.Text
+}
+
 type CliLogin struct {
 	ID                 pgtype.UUID
 	PublicIDSha256     []byte

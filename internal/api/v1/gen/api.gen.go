@@ -1567,6 +1567,255 @@ func (e CiWarningCode) Valid() bool {
 	}
 }
 
+// Defines values for CleanupExecuteMode.
+const (
+	AfterDays CleanupExecuteMode = "afterDays"
+	At        CleanupExecuteMode = "at"
+	Button    CleanupExecuteMode = "button"
+)
+
+// Valid indicates whether the value is a known member of the CleanupExecuteMode enum.
+func (e CleanupExecuteMode) Valid() bool {
+	switch e {
+	case AfterDays:
+		return true
+	case At:
+		return true
+	case Button:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CleanupRuleAction.
+const (
+	CleanupRuleActionDelete   CleanupRuleAction = "delete"
+	CleanupRuleActionSchedule CleanupRuleAction = "schedule"
+)
+
+// Valid indicates whether the value is a known member of the CleanupRuleAction enum.
+func (e CleanupRuleAction) Valid() bool {
+	switch e {
+	case CleanupRuleActionDelete:
+		return true
+	case CleanupRuleActionSchedule:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CleanupRuleLifetime.
+const (
+	CleanupRuleLifetimeOnce      CleanupRuleLifetime = "once"
+	CleanupRuleLifetimePermanent CleanupRuleLifetime = "permanent"
+)
+
+// Valid indicates whether the value is a known member of the CleanupRuleLifetime enum.
+func (e CleanupRuleLifetime) Valid() bool {
+	switch e {
+	case CleanupRuleLifetimeOnce:
+		return true
+	case CleanupRuleLifetimePermanent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CleanupRuleScope.
+const (
+	CleanupRuleScopeInstance   CleanupRuleScope = "instance"
+	CleanupRuleScopeRepository CleanupRuleScope = "repository"
+)
+
+// Valid indicates whether the value is a known member of the CleanupRuleScope enum.
+func (e CleanupRuleScope) Valid() bool {
+	switch e {
+	case CleanupRuleScopeInstance:
+		return true
+	case CleanupRuleScopeRepository:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CleanupRuleInputAction.
+const (
+	CleanupRuleInputActionDelete   CleanupRuleInputAction = "delete"
+	CleanupRuleInputActionSchedule CleanupRuleInputAction = "schedule"
+)
+
+// Valid indicates whether the value is a known member of the CleanupRuleInputAction enum.
+func (e CleanupRuleInputAction) Valid() bool {
+	switch e {
+	case CleanupRuleInputActionDelete:
+		return true
+	case CleanupRuleInputActionSchedule:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CleanupRuleInputLifetime.
+const (
+	CleanupRuleInputLifetimeOnce      CleanupRuleInputLifetime = "once"
+	CleanupRuleInputLifetimePermanent CleanupRuleInputLifetime = "permanent"
+)
+
+// Valid indicates whether the value is a known member of the CleanupRuleInputLifetime enum.
+func (e CleanupRuleInputLifetime) Valid() bool {
+	switch e {
+	case CleanupRuleInputLifetimeOnce:
+		return true
+	case CleanupRuleInputLifetimePermanent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CleanupRunKind.
+const (
+	Apply   CleanupRunKind = "apply"
+	Execute CleanupRunKind = "execute"
+	Preview CleanupRunKind = "preview"
+)
+
+// Valid indicates whether the value is a known member of the CleanupRunKind enum.
+func (e CleanupRunKind) Valid() bool {
+	switch e {
+	case Apply:
+		return true
+	case Execute:
+		return true
+	case Preview:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CleanupRunScope.
+const (
+	CleanupRunScopeInstance   CleanupRunScope = "instance"
+	CleanupRunScopeRepository CleanupRunScope = "repository"
+)
+
+// Valid indicates whether the value is a known member of the CleanupRunScope enum.
+func (e CleanupRunScope) Valid() bool {
+	switch e {
+	case CleanupRunScopeInstance:
+		return true
+	case CleanupRunScopeRepository:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CleanupRunStatus.
+const (
+	CleanupRunStatusCompleted           CleanupRunStatus = "completed"
+	CleanupRunStatusCompletedWithErrors CleanupRunStatus = "completed-with-errors"
+	CleanupRunStatusFailed              CleanupRunStatus = "failed"
+	CleanupRunStatusQueued              CleanupRunStatus = "queued"
+	CleanupRunStatusRunning             CleanupRunStatus = "running"
+	CleanupRunStatusStopped             CleanupRunStatus = "stopped"
+	CleanupRunStatusStoppedLimit        CleanupRunStatus = "stopped-limit"
+	CleanupRunStatusStopping            CleanupRunStatus = "stopping"
+)
+
+// Valid indicates whether the value is a known member of the CleanupRunStatus enum.
+func (e CleanupRunStatus) Valid() bool {
+	switch e {
+	case CleanupRunStatusCompleted:
+		return true
+	case CleanupRunStatusCompletedWithErrors:
+		return true
+	case CleanupRunStatusFailed:
+		return true
+	case CleanupRunStatusQueued:
+		return true
+	case CleanupRunStatusRunning:
+		return true
+	case CleanupRunStatusStopped:
+		return true
+	case CleanupRunStatusStoppedLimit:
+		return true
+	case CleanupRunStatusStopping:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CleanupRunTrigger.
+const (
+	CleanupRunTriggerPerson   CleanupRunTrigger = "person"
+	CleanupRunTriggerSchedule CleanupRunTrigger = "schedule"
+)
+
+// Valid indicates whether the value is a known member of the CleanupRunTrigger enum.
+func (e CleanupRunTrigger) Valid() bool {
+	switch e {
+	case CleanupRunTriggerPerson:
+		return true
+	case CleanupRunTriggerSchedule:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CleanupRunItemStatus.
+const (
+	CleanupRunItemStatusFailed    CleanupRunItemStatus = "failed"
+	CleanupRunItemStatusMarked    CleanupRunItemStatus = "marked"
+	CleanupRunItemStatusRemoved   CleanupRunItemStatus = "removed"
+	CleanupRunItemStatusSelected  CleanupRunItemStatus = "selected"
+	CleanupRunItemStatusUnmarked  CleanupRunItemStatus = "unmarked"
+	CleanupRunItemStatusUnmatched CleanupRunItemStatus = "unmatched"
+)
+
+// Valid indicates whether the value is a known member of the CleanupRunItemStatus enum.
+func (e CleanupRunItemStatus) Valid() bool {
+	switch e {
+	case CleanupRunItemStatusFailed:
+		return true
+	case CleanupRunItemStatusMarked:
+		return true
+	case CleanupRunItemStatusRemoved:
+		return true
+	case CleanupRunItemStatusSelected:
+		return true
+	case CleanupRunItemStatusUnmarked:
+		return true
+	case CleanupRunItemStatusUnmatched:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CleanupWarningCode.
+const (
+	RemoteCache CleanupWarningCode = "remote_cache"
+)
+
+// Valid indicates whether the value is a known member of the CleanupWarningCode enum.
+func (e CleanupWarningCode) Valid() bool {
+	switch e {
+	case RemoteCache:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ClientSetupCredentials.
 const (
 	ClientSetupCredentialsEnv         ClientSetupCredentials = "env"
@@ -8146,6 +8395,24 @@ func (e ValkeyViewState) Valid() bool {
 	}
 }
 
+// Defines values for VersionCleanupScope.
+const (
+	VersionCleanupScopeInstance   VersionCleanupScope = "instance"
+	VersionCleanupScopeRepository VersionCleanupScope = "repository"
+)
+
+// Valid indicates whether the value is a known member of the VersionCleanupScope enum.
+func (e VersionCleanupScope) Valid() bool {
+	switch e {
+	case VersionCleanupScopeInstance:
+		return true
+	case VersionCleanupScopeRepository:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for VirtualFormatName.
 const (
 	VirtualFormatNameAnsible VirtualFormatName = "ansible"
@@ -9022,6 +9289,36 @@ func (e GetCiSnippetParamsFormat) Valid() bool {
 	case GetCiSnippetParamsFormatNpm:
 		return true
 	case GetCiSnippetParamsFormatNuget:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListCleanupRunItemsParamsStatus.
+const (
+	ListCleanupRunItemsParamsStatusFailed    ListCleanupRunItemsParamsStatus = "failed"
+	ListCleanupRunItemsParamsStatusMarked    ListCleanupRunItemsParamsStatus = "marked"
+	ListCleanupRunItemsParamsStatusRemoved   ListCleanupRunItemsParamsStatus = "removed"
+	ListCleanupRunItemsParamsStatusSelected  ListCleanupRunItemsParamsStatus = "selected"
+	ListCleanupRunItemsParamsStatusUnmarked  ListCleanupRunItemsParamsStatus = "unmarked"
+	ListCleanupRunItemsParamsStatusUnmatched ListCleanupRunItemsParamsStatus = "unmatched"
+)
+
+// Valid indicates whether the value is a known member of the ListCleanupRunItemsParamsStatus enum.
+func (e ListCleanupRunItemsParamsStatus) Valid() bool {
+	switch e {
+	case ListCleanupRunItemsParamsStatusFailed:
+		return true
+	case ListCleanupRunItemsParamsStatusMarked:
+		return true
+	case ListCleanupRunItemsParamsStatusRemoved:
+		return true
+	case ListCleanupRunItemsParamsStatusSelected:
+		return true
+	case ListCleanupRunItemsParamsStatusUnmarked:
+		return true
+	case ListCleanupRunItemsParamsStatusUnmatched:
 		return true
 	default:
 		return false
@@ -13491,6 +13788,296 @@ type ClaimedNameMatchList struct {
 	NextCursor *string            `json:"nextCursor"`
 }
 
+// CleanupConditions What a cleanup rule selects by; every given condition holds (AND), at least one is required (R-STOR-038). The package's latest
+// version, versions its format protects (npm dist-tags, Debian's newest per suite) and versions kept against the rule are never
+// selected.
+type CleanupConditions struct {
+	// KeepNewest The newest so many versions of each package, in the format's order, are never selected. Not for a format without versions.
+	KeepNewest *int `json:"keepNewest,omitempty"`
+
+	// NotDownloadedForDays The version's last download (or, never downloaded, its creation) is older than so many days.
+	NotDownloadedForDays *int `json:"notDownloadedForDays,omitempty"`
+
+	// NotInCurrentMajor The version's major is below the major of its release line's latest release. Only for a format with release lines.
+	NotInCurrentMajor *bool `json:"notInCurrentMajor,omitempty"`
+
+	// OlderPatchOfOlderMinor In every major.minor below its line's latest, every version below that minor's highest. Only for a format with release lines.
+	OlderPatchOfOlderMinor *bool `json:"olderPatchOfOlderMinor,omitempty"`
+
+	// OlderThanDays The version was stored longer ago than so many days.
+	OlderThanDays *int `json:"olderThanDays,omitempty"`
+
+	// PrereleasesOnly Only pre-releases (the format's notion). Not for a format without versions.
+	PrereleasesOnly *bool `json:"prereleasesOnly,omitempty"`
+}
+
+// CleanupException defines model for CleanupException.
+type CleanupException struct {
+	CreatedAt time.Time `json:"createdAt"`
+
+	// CreatedBy The id of the principal who kept the version.
+	CreatedBy  *string            `json:"createdBy"`
+	Id         openapi_types.UUID `json:"id"`
+	Package    string             `json:"package"`
+	Repository string             `json:"repository"`
+	Version    string             `json:"version"`
+}
+
+// CleanupExceptionPage defines model for CleanupExceptionPage.
+type CleanupExceptionPage struct {
+	Items      []CleanupException `json:"items"`
+	NextCursor *string            `json:"nextCursor"`
+}
+
+// CleanupExecute How the marks of a rule that schedules its deletions are executed.
+type CleanupExecute struct {
+	AfterDays *int       `json:"afterDays,omitempty"`
+	At        *time.Time `json:"at,omitempty"`
+
+	// Mode button: by POST …/execute only; at: at a date and time (a one-time rule); afterDays: so many days after each mark (a permanent rule).
+	Mode CleanupExecuteMode `json:"mode"`
+}
+
+// CleanupExecuteMode button: by POST …/execute only; at: at a date and time (a one-time rule); afterDays: so many days after each mark (a permanent rule).
+type CleanupExecuteMode string
+
+// CleanupKept defines model for CleanupKept.
+type CleanupKept struct {
+	ExceptionId openapi_types.UUID `json:"exceptionId"`
+}
+
+// CleanupMark defines model for CleanupMark.
+type CleanupMark struct {
+	// ExecuteAt When the mark is executed; null waits for the button.
+	ExecuteAt  *time.Time         `json:"executeAt"`
+	Id         openapi_types.UUID `json:"id"`
+	MarkedAt   time.Time          `json:"markedAt"`
+	Package    string             `json:"package"`
+	Repository string             `json:"repository"`
+	Version    string             `json:"version"`
+}
+
+// CleanupMarkPage defines model for CleanupMarkPage.
+type CleanupMarkPage struct {
+	Items      []CleanupMark `json:"items"`
+	NextCursor *string       `json:"nextCursor"`
+}
+
+// CleanupPatterns An include and an exclude list (R-AUTHZ-005 globs); a unit matches an include, if any, and no exclude.
+type CleanupPatterns struct {
+	Exclude *[]string `json:"exclude,omitempty"`
+	Include *[]string `json:"include,omitempty"`
+}
+
+// CleanupRepositories The repository selectors of an instance-wide rule (R-AUTHZ-004, instance context).
+type CleanupRepositories struct {
+	Exclude *[]string `json:"exclude,omitempty"`
+	Include []string  `json:"include"`
+}
+
+// CleanupRule defines model for CleanupRule.
+type CleanupRule struct {
+	Action    CleanupRuleAction `json:"action"`
+	CreatedAt time.Time         `json:"createdAt"`
+
+	// CreatedBy The id of the principal who created the rule; null once that principal is gone.
+	CreatedBy   *string `json:"createdBy"`
+	Description string  `json:"description"`
+	Enabled     bool    `json:"enabled"`
+
+	// Execute How the marks of a rule that schedules its deletions are executed.
+	Execute  CleanupExecute      `json:"execute"`
+	Id       openapi_types.UUID  `json:"id"`
+	Key      string              `json:"key"`
+	LastRun  *CleanupRun         `json:"lastRun"`
+	Lifetime CleanupRuleLifetime `json:"lifetime"`
+
+	// Marks The versions the rule holds marked for a scheduled deletion.
+	Marks     int        `json:"marks"`
+	NextRunAt *time.Time `json:"nextRunAt"`
+
+	// ReadOnly True for an instance-wide rule listed at a repository, which only an administrator changes.
+	ReadOnly bool `json:"readOnly"`
+
+	// Repository The repository of a repository's rule, `<projectKey>/<repoKey>`.
+	Repository *string          `json:"repository"`
+	Revision   int              `json:"revision"`
+	RunAt      *time.Time       `json:"runAt"`
+	Schedule   *string          `json:"schedule"`
+	Scope      CleanupRuleScope `json:"scope"`
+	Spec       CleanupSpec      `json:"spec"`
+	UpdatedAt  time.Time        `json:"updatedAt"`
+
+	// UpdatedBy The id of the principal who changed the rule last.
+	UpdatedBy *string          `json:"updatedBy"`
+	Warnings  []CleanupWarning `json:"warnings"`
+}
+
+// CleanupRuleAction defines model for CleanupRule.Action.
+type CleanupRuleAction string
+
+// CleanupRuleLifetime defines model for CleanupRule.Lifetime.
+type CleanupRuleLifetime string
+
+// CleanupRuleScope defines model for CleanupRule.Scope.
+type CleanupRuleScope string
+
+// CleanupRuleInput defines model for CleanupRuleInput.
+type CleanupRuleInput struct {
+	Action      *CleanupRuleInputAction `json:"action,omitempty"`
+	Description *string                 `json:"description,omitempty"`
+	Enabled     *bool                   `json:"enabled,omitempty"`
+
+	// Execute How the marks of a rule that schedules its deletions are executed.
+	Execute  *CleanupExecute          `json:"execute,omitempty"`
+	Key      string                   `json:"key"`
+	Lifetime CleanupRuleInputLifetime `json:"lifetime"`
+
+	// RunAt When a one-time rule runs; absent or null runs it at once.
+	RunAt *time.Time `json:"runAt,omitempty"`
+
+	// Schedule A permanent rule's schedule, five fields in UTC (R-STOR-025), at most every `cleanup.min_schedule_interval`.
+	Schedule *string     `json:"schedule,omitempty"`
+	Spec     CleanupSpec `json:"spec"`
+}
+
+// CleanupRuleInputAction defines model for CleanupRuleInput.Action.
+type CleanupRuleInputAction string
+
+// CleanupRuleInputLifetime defines model for CleanupRuleInput.Lifetime.
+type CleanupRuleInputLifetime string
+
+// CleanupRulePage defines model for CleanupRulePage.
+type CleanupRulePage struct {
+	Items      []CleanupRule `json:"items"`
+	NextCursor *string       `json:"nextCursor"`
+}
+
+// CleanupRulesDisabled defines model for CleanupRulesDisabled.
+type CleanupRulesDisabled struct {
+	Disabled int `json:"disabled"`
+}
+
+// CleanupRun defines model for CleanupRun.
+type CleanupRun struct {
+	// Bytes The logical size of what the run selected, marked or removed.
+	Bytes int `json:"bytes"`
+
+	// BytesFreed Of it, the content no other item holds, which collection frees after storage.gc.grace_period.
+	BytesFreed int                `json:"bytesFreed"`
+	Error      *CleanupRunError   `json:"error"`
+	Evaluated  int                `json:"evaluated"`
+	Failed     int                `json:"failed"`
+	FinishedAt *time.Time         `json:"finishedAt"`
+	Id         openapi_types.UUID `json:"id"`
+	Kind       CleanupRunKind     `json:"kind"`
+	Marked     int                `json:"marked"`
+	QueuedAt   time.Time          `json:"queuedAt"`
+	Removed    int                `json:"removed"`
+	Repository *string            `json:"repository"`
+
+	// Rule The rule as the run ran it.
+	Rule map[string]interface{} `json:"rule"`
+
+	// RuleId Null once the rule was deleted.
+	RuleId    *openapi_types.UUID `json:"ruleId"`
+	RuleKey   string              `json:"ruleKey"`
+	Scope     CleanupRunScope     `json:"scope"`
+	Selected  int                 `json:"selected"`
+	StartedAt *time.Time          `json:"startedAt"`
+	Status    CleanupRunStatus    `json:"status"`
+	Trigger   CleanupRunTrigger   `json:"trigger"`
+	Unmarked  int                 `json:"unmarked"`
+
+	// Unmatched Marks an execution found the rule no longer selects; their versions stay.
+	Unmatched int `json:"unmatched"`
+}
+
+// CleanupRunKind defines model for CleanupRun.Kind.
+type CleanupRunKind string
+
+// CleanupRunScope defines model for CleanupRun.Scope.
+type CleanupRunScope string
+
+// CleanupRunStatus defines model for CleanupRun.Status.
+type CleanupRunStatus string
+
+// CleanupRunTrigger defines model for CleanupRun.Trigger.
+type CleanupRunTrigger string
+
+// CleanupRunError defines model for CleanupRunError.
+type CleanupRunError struct {
+	// Code stopped, deletions_paused, max_versions_per_run, max_run_duration, error_threshold, worker_lost, rule_gone or failed.
+	Code   string `json:"code"`
+	Detail string `json:"detail"`
+}
+
+// CleanupRunInput defines model for CleanupRunInput.
+type CleanupRunInput struct {
+	// DryRun A preview that changes nothing.
+	DryRun *bool `json:"dryRun,omitempty"`
+}
+
+// CleanupRunItem defines model for CleanupRunItem.
+type CleanupRunItem struct {
+	BytesFreed       int                  `json:"bytesFreed"`
+	CreatedAt        *time.Time           `json:"createdAt"`
+	LastDownloadedAt *time.Time           `json:"lastDownloadedAt"`
+	Message          *string              `json:"message"`
+	Package          string               `json:"package"`
+	Path             string               `json:"path"`
+	Repository       string               `json:"repository"`
+	Seq              int                  `json:"seq"`
+	SizeBytes        int                  `json:"sizeBytes"`
+	Status           CleanupRunItemStatus `json:"status"`
+	Version          string               `json:"version"`
+}
+
+// CleanupRunItemStatus defines model for CleanupRunItem.Status.
+type CleanupRunItemStatus string
+
+// CleanupRunItemPage defines model for CleanupRunItemPage.
+type CleanupRunItemPage struct {
+	Items      []CleanupRunItem `json:"items"`
+	NextCursor *string          `json:"nextCursor"`
+}
+
+// CleanupRunPage defines model for CleanupRunPage.
+type CleanupRunPage struct {
+	Items      []CleanupRun `json:"items"`
+	NextCursor *string      `json:"nextCursor"`
+}
+
+// CleanupSpec defines model for CleanupSpec.
+type CleanupSpec struct {
+	// Conditions What a cleanup rule selects by; every given condition holds (AND), at least one is required (R-STOR-038). The package's latest
+	// version, versions its format protects (npm dist-tags, Debian's newest per suite) and versions kept against the rule are never
+	// selected.
+	Conditions CleanupConditions `json:"conditions"`
+
+	// Formats The formats an instance-wide rule reaches, at least one; a repository's rule names none.
+	Formats *[]string `json:"formats,omitempty"`
+
+	// Packages An include and an exclude list (R-AUTHZ-005 globs); a unit matches an include, if any, and no exclude.
+	Packages *CleanupPatterns `json:"packages,omitempty"`
+
+	// Paths An include and an exclude list (R-AUTHZ-005 globs); a unit matches an include, if any, and no exclude.
+	Paths        *CleanupPatterns     `json:"paths,omitempty"`
+	Repositories *CleanupRepositories `json:"repositories,omitempty"`
+
+	// Versions An include and an exclude list (R-AUTHZ-005 globs); a unit matches an include, if any, and no exclude.
+	Versions *CleanupPatterns `json:"versions,omitempty"`
+}
+
+// CleanupWarning defines model for CleanupWarning.
+type CleanupWarning struct {
+	Code   CleanupWarningCode `json:"code"`
+	Detail string             `json:"detail"`
+}
+
+// CleanupWarningCode defines model for CleanupWarning.Code.
+type CleanupWarningCode string
+
 // ClientSetup defines model for ClientSetup.
 type ClientSetup struct {
 	Client      string                 `json:"client"`
@@ -17721,6 +18308,9 @@ type PackageVersion struct {
 	// AliasesMore With `aliases`, it names 100 versions and the content has more.
 	AliasesMore *bool `json:"aliasesMore,omitempty"`
 
+	// Cleanup Present while a cleanup rule has the version's row scheduled for deletion (storage.md R-STOR-041).
+	Cleanup *VersionCleanup `json:"cleanup,omitempty"`
+
 	// Deprecation The version's deprecation, its own or its package's, in the repository its metadata was read from (R-API-085); absent when it
 	// is not deprecated. `alternatePackage.packageId` names the alternate package where the caller may read it.
 	Deprecation *PackageDeprecation `json:"deprecation,omitempty"`
@@ -17951,6 +18541,10 @@ type PackageVersionSummary struct {
 
 	// AliasesMore With `group=content` only, `aliases` names 100 versions and the content has more.
 	AliasesMore *bool `json:"aliasesMore,omitempty"`
+
+	// Cleanup Present while a cleanup rule has the row the version is described by scheduled for deletion (storage.md R-STOR-041); in a list
+	// narrowed to one repository, that repository's row.
+	Cleanup *VersionCleanup `json:"cleanup,omitempty"`
 
 	// Deprecation The version's deprecation, its own or its package's (R-API-085); absent when it is not deprecated.
 	Deprecation *PackageDeprecation `json:"deprecation,omitempty"`
@@ -23731,6 +24325,21 @@ type Version struct {
 	Version string `json:"version"`
 }
 
+// VersionCleanup The version is scheduled for deletion by a cleanup rule (R-STOR-041): the mark with the earliest time.
+type VersionCleanup struct {
+	ExecuteAt *time.Time         `json:"executeAt"`
+	MarkId    openapi_types.UUID `json:"markId"`
+	MarkedAt  time.Time          `json:"markedAt"`
+
+	// Rule The rule's key.
+	Rule      string              `json:"rule"`
+	Scheduled bool                `json:"scheduled"`
+	Scope     VersionCleanupScope `json:"scope"`
+}
+
+// VersionCleanupScope defines model for VersionCleanup.Scope.
+type VersionCleanupScope string
+
 // VirtualFormatName The formats whose classes contain `virtual`. The create form offers these for a virtual repository.
 type VirtualFormatName string
 
@@ -24548,6 +25157,21 @@ type BackupRunId = openapi_types.UUID
 // BastionInterface defines model for BastionInterface.
 type BastionInterface = int
 
+// CleanupExceptionId defines model for CleanupExceptionId.
+type CleanupExceptionId = openapi_types.UUID
+
+// CleanupInstanceRuleKey defines model for CleanupInstanceRuleKey.
+type CleanupInstanceRuleKey = string
+
+// CleanupRepoKey defines model for CleanupRepoKey.
+type CleanupRepoKey = string
+
+// CleanupRuleKey defines model for CleanupRuleKey.
+type CleanupRuleKey = string
+
+// CleanupRunId defines model for CleanupRunId.
+type CleanupRunId = openapi_types.UUID
+
 // ConfirmShadowing defines model for ConfirmShadowing.
 type ConfirmShadowing = string
 
@@ -25119,6 +25743,77 @@ type ListCiViewRepositoriesParams struct {
 	// Cursor The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
+
+// ListCleanupRulesParams defines parameters for ListCleanupRules.
+type ListCleanupRulesParams struct {
+	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// DeleteCleanupRuleParams defines parameters for DeleteCleanupRule.
+type DeleteCleanupRuleParams struct {
+	// IfMatch The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012).
+	IfMatch *IfMatchOptional `json:"If-Match,omitempty"`
+}
+
+// ReplaceCleanupRuleParams defines parameters for ReplaceCleanupRule.
+type ReplaceCleanupRuleParams struct {
+	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
+	IfMatch IfMatch `json:"If-Match"`
+}
+
+// ListCleanupRuleExceptionsParams defines parameters for ListCleanupRuleExceptions.
+type ListCleanupRuleExceptionsParams struct {
+	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListCleanupRuleMarksParams defines parameters for ListCleanupRuleMarks.
+type ListCleanupRuleMarksParams struct {
+	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListCleanupRuleRunsParams defines parameters for ListCleanupRuleRuns.
+type ListCleanupRuleRunsParams struct {
+	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListCleanupRunsParams defines parameters for ListCleanupRuns.
+type ListCleanupRunsParams struct {
+	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListCleanupRunItemsParams defines parameters for ListCleanupRunItems.
+type ListCleanupRunItemsParams struct {
+	Status *ListCleanupRunItemsParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListCleanupRunItemsParamsStatus defines parameters for ListCleanupRunItems.
+type ListCleanupRunItemsParamsStatus string
 
 // UpdateDownloadLinkSettingsParams defines parameters for UpdateDownloadLinkSettings.
 type UpdateDownloadLinkSettingsParams struct {
@@ -26055,6 +26750,54 @@ type PutRepositoryClaimsParams struct {
 
 	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
 	IfMatch IfMatch `json:"If-Match"`
+}
+
+// ListRepositoryCleanupRulesParams defines parameters for ListRepositoryCleanupRules.
+type ListRepositoryCleanupRulesParams struct {
+	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// DeleteRepositoryCleanupRuleParams defines parameters for DeleteRepositoryCleanupRule.
+type DeleteRepositoryCleanupRuleParams struct {
+	// IfMatch The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012).
+	IfMatch *IfMatchOptional `json:"If-Match,omitempty"`
+}
+
+// ReplaceRepositoryCleanupRuleParams defines parameters for ReplaceRepositoryCleanupRule.
+type ReplaceRepositoryCleanupRuleParams struct {
+	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
+	IfMatch IfMatch `json:"If-Match"`
+}
+
+// ListRepositoryCleanupRuleExceptionsParams defines parameters for ListRepositoryCleanupRuleExceptions.
+type ListRepositoryCleanupRuleExceptionsParams struct {
+	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListRepositoryCleanupRuleMarksParams defines parameters for ListRepositoryCleanupRuleMarks.
+type ListRepositoryCleanupRuleMarksParams struct {
+	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListRepositoryCleanupRuleRunsParams defines parameters for ListRepositoryCleanupRuleRuns.
+type ListRepositoryCleanupRuleRunsParams struct {
+	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // GetClientSetupParams defines parameters for GetClientSetup.
@@ -27687,6 +28430,15 @@ type ReplaceCiIssuerJSONRequestBody = CiIssuerInput
 // TestCiIssuerJSONRequestBody defines body for TestCiIssuer for application/json ContentType.
 type TestCiIssuerJSONRequestBody = CiIssuerInput
 
+// CreateCleanupRuleJSONRequestBody defines body for CreateCleanupRule for application/json ContentType.
+type CreateCleanupRuleJSONRequestBody = CleanupRuleInput
+
+// ReplaceCleanupRuleJSONRequestBody defines body for ReplaceCleanupRule for application/json ContentType.
+type ReplaceCleanupRuleJSONRequestBody = CleanupRuleInput
+
+// RunCleanupRuleJSONRequestBody defines body for RunCleanupRule for application/json ContentType.
+type RunCleanupRuleJSONRequestBody = CleanupRunInput
+
 // UpdateDownloadLinkSettingsApplicationMergePatchPlusJSONRequestBody defines body for UpdateDownloadLinkSettings for application/merge-patch+json ContentType.
 type UpdateDownloadLinkSettingsApplicationMergePatchPlusJSONRequestBody = DownloadLinkSettingsPatch
 
@@ -27803,6 +28555,15 @@ type InvalidateRepositoryCacheJSONRequestBody = CacheInvalidateRequest
 
 // PutRepositoryClaimsJSONRequestBody defines body for PutRepositoryClaims for application/json ContentType.
 type PutRepositoryClaimsJSONRequestBody = RepositoryClaimsInput
+
+// CreateRepositoryCleanupRuleJSONRequestBody defines body for CreateRepositoryCleanupRule for application/json ContentType.
+type CreateRepositoryCleanupRuleJSONRequestBody = CleanupRuleInput
+
+// ReplaceRepositoryCleanupRuleJSONRequestBody defines body for ReplaceRepositoryCleanupRule for application/json ContentType.
+type ReplaceRepositoryCleanupRuleJSONRequestBody = CleanupRuleInput
+
+// RunRepositoryCleanupRuleJSONRequestBody defines body for RunRepositoryCleanupRule for application/json ContentType.
+type RunRepositoryCleanupRuleJSONRequestBody = CleanupRunInput
 
 // PutDebCoordinatesJSONRequestBody defines body for PutDebCoordinates for application/json ContentType.
 type PutDebCoordinatesJSONRequestBody = DebCoordinatesRequest
@@ -29079,6 +29840,60 @@ type ServerInterface interface {
 	// ListCiViewRepositories List the repositories of the CI view
 	// (GET /api/v1/ci/view/repositories)
 	ListCiViewRepositories(w http.ResponseWriter, r *http.Request, params ListCiViewRepositoriesParams)
+	// KeepCleanupMark Keep a version a cleanup rule scheduled for deletion
+	// (POST /api/v1/cleanup-marks/{markId}/keep)
+	KeepCleanupMark(w http.ResponseWriter, r *http.Request, markId openapi_types.UUID)
+	// ListCleanupRules List the instance-wide cleanup rules
+	// (GET /api/v1/cleanup-rules)
+	ListCleanupRules(w http.ResponseWriter, r *http.Request, params ListCleanupRulesParams)
+	// CreateCleanupRule Create an instance-wide cleanup rule
+	// (POST /api/v1/cleanup-rules)
+	CreateCleanupRule(w http.ResponseWriter, r *http.Request)
+	// DisableAllCleanupRules Disable every cleanup rule
+	// (POST /api/v1/cleanup-rules/disable-all)
+	DisableAllCleanupRules(w http.ResponseWriter, r *http.Request)
+	// DeleteCleanupRule Delete an instance-wide cleanup rule
+	// (DELETE /api/v1/cleanup-rules/{ruleKey})
+	DeleteCleanupRule(w http.ResponseWriter, r *http.Request, ruleKey CleanupInstanceRuleKey, params DeleteCleanupRuleParams)
+	// GetCleanupRule Read an instance-wide cleanup rule
+	// (GET /api/v1/cleanup-rules/{ruleKey})
+	GetCleanupRule(w http.ResponseWriter, r *http.Request, ruleKey CleanupInstanceRuleKey)
+	// ReplaceCleanupRule Replace an instance-wide cleanup rule
+	// (PUT /api/v1/cleanup-rules/{ruleKey})
+	ReplaceCleanupRule(w http.ResponseWriter, r *http.Request, ruleKey CleanupInstanceRuleKey, params ReplaceCleanupRuleParams)
+	// ListCleanupRuleExceptions List the versions kept against an instance-wide cleanup rule
+	// (GET /api/v1/cleanup-rules/{ruleKey}/exceptions)
+	ListCleanupRuleExceptions(w http.ResponseWriter, r *http.Request, ruleKey CleanupInstanceRuleKey, params ListCleanupRuleExceptionsParams)
+	// DeleteCleanupRuleException Remove a kept version's exception from an instance-wide cleanup rule
+	// (DELETE /api/v1/cleanup-rules/{ruleKey}/exceptions/{exceptionId})
+	DeleteCleanupRuleException(w http.ResponseWriter, r *http.Request, ruleKey CleanupInstanceRuleKey, exceptionId CleanupExceptionId)
+	// ExecuteCleanupRule Delete the versions an instance-wide cleanup rule scheduled for deletion
+	// (POST /api/v1/cleanup-rules/{ruleKey}/execute)
+	ExecuteCleanupRule(w http.ResponseWriter, r *http.Request, ruleKey CleanupInstanceRuleKey)
+	// ListCleanupRuleMarks List the versions an instance-wide cleanup rule scheduled for deletion
+	// (GET /api/v1/cleanup-rules/{ruleKey}/marks)
+	ListCleanupRuleMarks(w http.ResponseWriter, r *http.Request, ruleKey CleanupInstanceRuleKey, params ListCleanupRuleMarksParams)
+	// ListCleanupRuleRuns List the runs of an instance-wide cleanup rule
+	// (GET /api/v1/cleanup-rules/{ruleKey}/runs)
+	ListCleanupRuleRuns(w http.ResponseWriter, r *http.Request, ruleKey CleanupInstanceRuleKey, params ListCleanupRuleRunsParams)
+	// RunCleanupRule Run or preview an instance-wide cleanup rule
+	// (POST /api/v1/cleanup-rules/{ruleKey}/runs)
+	RunCleanupRule(w http.ResponseWriter, r *http.Request, ruleKey CleanupInstanceRuleKey)
+	// ListCleanupRuns List every cleanup run
+	// (GET /api/v1/cleanup-runs)
+	ListCleanupRuns(w http.ResponseWriter, r *http.Request, params ListCleanupRunsParams)
+	// GetCleanupRun Read a cleanup run
+	// (GET /api/v1/cleanup-runs/{runId})
+	GetCleanupRun(w http.ResponseWriter, r *http.Request, runId CleanupRunId)
+	// ListCleanupRunItems List what a cleanup run did to each version
+	// (GET /api/v1/cleanup-runs/{runId}/items)
+	ListCleanupRunItems(w http.ResponseWriter, r *http.Request, runId CleanupRunId, params ListCleanupRunItemsParams)
+	// GetCleanupRunReport Download a cleanup run's report
+	// (GET /api/v1/cleanup-runs/{runId}/report)
+	GetCleanupRunReport(w http.ResponseWriter, r *http.Request, runId CleanupRunId)
+	// StopCleanupRun Stop a cleanup run
+	// (POST /api/v1/cleanup-runs/{runId}/stop)
+	StopCleanupRun(w http.ResponseWriter, r *http.Request, runId CleanupRunId)
 	// GetDownloadLinkSettings Read the switch of the signed links, its details and each connection's state
 	// (GET /api/v1/download-links/settings)
 	GetDownloadLinkSettings(w http.ResponseWriter, r *http.Request)
@@ -29478,6 +30293,39 @@ type ServerInterface interface {
 	// PutRepositoryClaims Replace the manual namespace claims of a repository
 	// (PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/claims)
 	PutRepositoryClaims(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, params PutRepositoryClaimsParams)
+	// ListRepositoryCleanupRules List the cleanup rules of a repository
+	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules)
+	ListRepositoryCleanupRules(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey CleanupRepoKey, params ListRepositoryCleanupRulesParams)
+	// CreateRepositoryCleanupRule Create a cleanup rule of a repository
+	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules)
+	CreateRepositoryCleanupRule(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey CleanupRepoKey)
+	// DeleteRepositoryCleanupRule Delete a cleanup rule of a repository
+	// (DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey})
+	DeleteRepositoryCleanupRule(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey CleanupRepoKey, ruleKey CleanupRuleKey, params DeleteRepositoryCleanupRuleParams)
+	// GetRepositoryCleanupRule Read a cleanup rule of a repository
+	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey})
+	GetRepositoryCleanupRule(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey CleanupRepoKey, ruleKey CleanupRuleKey)
+	// ReplaceRepositoryCleanupRule Replace a cleanup rule of a repository
+	// (PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey})
+	ReplaceRepositoryCleanupRule(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey CleanupRepoKey, ruleKey CleanupRuleKey, params ReplaceRepositoryCleanupRuleParams)
+	// ListRepositoryCleanupRuleExceptions List the versions kept against a cleanup rule of a repository
+	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/exceptions)
+	ListRepositoryCleanupRuleExceptions(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey CleanupRepoKey, ruleKey CleanupRuleKey, params ListRepositoryCleanupRuleExceptionsParams)
+	// DeleteRepositoryCleanupRuleException Remove a kept version's exception from a cleanup rule of a repository
+	// (DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/exceptions/{exceptionId})
+	DeleteRepositoryCleanupRuleException(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey CleanupRepoKey, ruleKey CleanupRuleKey, exceptionId CleanupExceptionId)
+	// ExecuteRepositoryCleanupRule Delete the versions a cleanup rule scheduled for deletion
+	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/execute)
+	ExecuteRepositoryCleanupRule(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey CleanupRepoKey, ruleKey CleanupRuleKey)
+	// ListRepositoryCleanupRuleMarks List the versions a cleanup rule of a repository scheduled for deletion
+	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/marks)
+	ListRepositoryCleanupRuleMarks(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey CleanupRepoKey, ruleKey CleanupRuleKey, params ListRepositoryCleanupRuleMarksParams)
+	// ListRepositoryCleanupRuleRuns List the runs of a cleanup rule of a repository
+	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/runs)
+	ListRepositoryCleanupRuleRuns(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey CleanupRepoKey, ruleKey CleanupRuleKey, params ListRepositoryCleanupRuleRunsParams)
+	// RunRepositoryCleanupRule Run or preview a cleanup rule of a repository
+	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/runs)
+	RunRepositoryCleanupRule(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey CleanupRepoKey, ruleKey CleanupRuleKey)
 	// GetClientSetup Client setup snippets of a repository
 	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/client-setup)
 	GetClientSetup(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, params GetClientSetupParams)
@@ -33512,6 +34360,680 @@ func (siw *ServerInterfaceWrapper) ListCiViewRepositories(w http.ResponseWriter,
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListCiViewRepositories(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// KeepCleanupMark operation middleware
+func (siw *ServerInterfaceWrapper) KeepCleanupMark(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "markId" -------------
+	var markId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "markId", r.PathValue("markId"), &markId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "markId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.KeepCleanupMark(w, r, markId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCleanupRules operation middleware
+func (siw *ServerInterfaceWrapper) ListCleanupRules(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCleanupRulesParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCleanupRules(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateCleanupRule operation middleware
+func (siw *ServerInterfaceWrapper) CreateCleanupRule(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateCleanupRule(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DisableAllCleanupRules operation middleware
+func (siw *ServerInterfaceWrapper) DisableAllCleanupRules(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DisableAllCleanupRules(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteCleanupRule operation middleware
+func (siw *ServerInterfaceWrapper) DeleteCleanupRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ruleKey" -------------
+	var ruleKey CleanupInstanceRuleKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleKey", r.PathValue("ruleKey"), &ruleKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteCleanupRuleParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatchOptional
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteCleanupRule(w, r, ruleKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCleanupRule operation middleware
+func (siw *ServerInterfaceWrapper) GetCleanupRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ruleKey" -------------
+	var ruleKey CleanupInstanceRuleKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleKey", r.PathValue("ruleKey"), &ruleKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleKey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCleanupRule(w, r, ruleKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplaceCleanupRule operation middleware
+func (siw *ServerInterfaceWrapper) ReplaceCleanupRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ruleKey" -------------
+	var ruleKey CleanupInstanceRuleKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleKey", r.PathValue("ruleKey"), &ruleKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReplaceCleanupRuleParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplaceCleanupRule(w, r, ruleKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCleanupRuleExceptions operation middleware
+func (siw *ServerInterfaceWrapper) ListCleanupRuleExceptions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ruleKey" -------------
+	var ruleKey CleanupInstanceRuleKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleKey", r.PathValue("ruleKey"), &ruleKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCleanupRuleExceptionsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCleanupRuleExceptions(w, r, ruleKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteCleanupRuleException operation middleware
+func (siw *ServerInterfaceWrapper) DeleteCleanupRuleException(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ruleKey" -------------
+	var ruleKey CleanupInstanceRuleKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleKey", r.PathValue("ruleKey"), &ruleKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "exceptionId" -------------
+	var exceptionId CleanupExceptionId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "exceptionId", r.PathValue("exceptionId"), &exceptionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "exceptionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteCleanupRuleException(w, r, ruleKey, exceptionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExecuteCleanupRule operation middleware
+func (siw *ServerInterfaceWrapper) ExecuteCleanupRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ruleKey" -------------
+	var ruleKey CleanupInstanceRuleKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleKey", r.PathValue("ruleKey"), &ruleKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleKey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExecuteCleanupRule(w, r, ruleKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCleanupRuleMarks operation middleware
+func (siw *ServerInterfaceWrapper) ListCleanupRuleMarks(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ruleKey" -------------
+	var ruleKey CleanupInstanceRuleKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleKey", r.PathValue("ruleKey"), &ruleKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCleanupRuleMarksParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCleanupRuleMarks(w, r, ruleKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCleanupRuleRuns operation middleware
+func (siw *ServerInterfaceWrapper) ListCleanupRuleRuns(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ruleKey" -------------
+	var ruleKey CleanupInstanceRuleKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleKey", r.PathValue("ruleKey"), &ruleKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCleanupRuleRunsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCleanupRuleRuns(w, r, ruleKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RunCleanupRule operation middleware
+func (siw *ServerInterfaceWrapper) RunCleanupRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ruleKey" -------------
+	var ruleKey CleanupInstanceRuleKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleKey", r.PathValue("ruleKey"), &ruleKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleKey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RunCleanupRule(w, r, ruleKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCleanupRuns operation middleware
+func (siw *ServerInterfaceWrapper) ListCleanupRuns(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCleanupRunsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCleanupRuns(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCleanupRun operation middleware
+func (siw *ServerInterfaceWrapper) GetCleanupRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runId CleanupRunId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", r.PathValue("runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCleanupRun(w, r, runId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCleanupRunItems operation middleware
+func (siw *ServerInterfaceWrapper) ListCleanupRunItems(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runId CleanupRunId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", r.PathValue("runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCleanupRunItemsParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCleanupRunItems(w, r, runId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCleanupRunReport operation middleware
+func (siw *ServerInterfaceWrapper) GetCleanupRunReport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runId CleanupRunId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", r.PathValue("runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCleanupRunReport(w, r, runId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StopCleanupRun operation middleware
+func (siw *ServerInterfaceWrapper) StopCleanupRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runId CleanupRunId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", r.PathValue("runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StopCleanupRun(w, r, runId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -40443,6 +41965,649 @@ func (siw *ServerInterfaceWrapper) PutRepositoryClaims(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PutRepositoryClaims(w, r, projectKey, repoKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRepositoryCleanupRules operation middleware
+func (siw *ServerInterfaceWrapper) ListRepositoryCleanupRules(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey CleanupRepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListRepositoryCleanupRulesParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRepositoryCleanupRules(w, r, projectKey, repoKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateRepositoryCleanupRule operation middleware
+func (siw *ServerInterfaceWrapper) CreateRepositoryCleanupRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey CleanupRepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateRepositoryCleanupRule(w, r, projectKey, repoKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteRepositoryCleanupRule operation middleware
+func (siw *ServerInterfaceWrapper) DeleteRepositoryCleanupRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey CleanupRepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "ruleKey" -------------
+	var ruleKey CleanupRuleKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleKey", r.PathValue("ruleKey"), &ruleKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteRepositoryCleanupRuleParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatchOptional
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteRepositoryCleanupRule(w, r, projectKey, repoKey, ruleKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRepositoryCleanupRule operation middleware
+func (siw *ServerInterfaceWrapper) GetRepositoryCleanupRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey CleanupRepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "ruleKey" -------------
+	var ruleKey CleanupRuleKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleKey", r.PathValue("ruleKey"), &ruleKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleKey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRepositoryCleanupRule(w, r, projectKey, repoKey, ruleKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplaceRepositoryCleanupRule operation middleware
+func (siw *ServerInterfaceWrapper) ReplaceRepositoryCleanupRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey CleanupRepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "ruleKey" -------------
+	var ruleKey CleanupRuleKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleKey", r.PathValue("ruleKey"), &ruleKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReplaceRepositoryCleanupRuleParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplaceRepositoryCleanupRule(w, r, projectKey, repoKey, ruleKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRepositoryCleanupRuleExceptions operation middleware
+func (siw *ServerInterfaceWrapper) ListRepositoryCleanupRuleExceptions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey CleanupRepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "ruleKey" -------------
+	var ruleKey CleanupRuleKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleKey", r.PathValue("ruleKey"), &ruleKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListRepositoryCleanupRuleExceptionsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRepositoryCleanupRuleExceptions(w, r, projectKey, repoKey, ruleKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteRepositoryCleanupRuleException operation middleware
+func (siw *ServerInterfaceWrapper) DeleteRepositoryCleanupRuleException(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey CleanupRepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "ruleKey" -------------
+	var ruleKey CleanupRuleKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleKey", r.PathValue("ruleKey"), &ruleKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "exceptionId" -------------
+	var exceptionId CleanupExceptionId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "exceptionId", r.PathValue("exceptionId"), &exceptionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "exceptionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteRepositoryCleanupRuleException(w, r, projectKey, repoKey, ruleKey, exceptionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExecuteRepositoryCleanupRule operation middleware
+func (siw *ServerInterfaceWrapper) ExecuteRepositoryCleanupRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey CleanupRepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "ruleKey" -------------
+	var ruleKey CleanupRuleKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleKey", r.PathValue("ruleKey"), &ruleKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleKey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExecuteRepositoryCleanupRule(w, r, projectKey, repoKey, ruleKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRepositoryCleanupRuleMarks operation middleware
+func (siw *ServerInterfaceWrapper) ListRepositoryCleanupRuleMarks(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey CleanupRepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "ruleKey" -------------
+	var ruleKey CleanupRuleKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleKey", r.PathValue("ruleKey"), &ruleKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListRepositoryCleanupRuleMarksParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRepositoryCleanupRuleMarks(w, r, projectKey, repoKey, ruleKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRepositoryCleanupRuleRuns operation middleware
+func (siw *ServerInterfaceWrapper) ListRepositoryCleanupRuleRuns(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey CleanupRepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "ruleKey" -------------
+	var ruleKey CleanupRuleKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleKey", r.PathValue("ruleKey"), &ruleKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListRepositoryCleanupRuleRunsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRepositoryCleanupRuleRuns(w, r, projectKey, repoKey, ruleKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RunRepositoryCleanupRule operation middleware
+func (siw *ServerInterfaceWrapper) RunRepositoryCleanupRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey CleanupRepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "ruleKey" -------------
+	var ruleKey CleanupRuleKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleKey", r.PathValue("ruleKey"), &ruleKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleKey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RunRepositoryCleanupRule(w, r, projectKey, repoKey, ruleKey)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -53899,6 +56064,35 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/upstream/package", wrapper.GetUpstreamPackage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/upstream/readme", wrapper.GetUpstreamReadme)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/upstream/vulnerabilities", wrapper.EvaluateUpstreamVulnerabilities)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules", wrapper.ListRepositoryCleanupRules)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules", wrapper.CreateRepositoryCleanupRule)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}", wrapper.DeleteRepositoryCleanupRule)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}", wrapper.GetRepositoryCleanupRule)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}", wrapper.ReplaceRepositoryCleanupRule)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/runs", wrapper.ListRepositoryCleanupRuleRuns)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/runs", wrapper.RunRepositoryCleanupRule)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/execute", wrapper.ExecuteRepositoryCleanupRule)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/marks", wrapper.ListRepositoryCleanupRuleMarks)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/exceptions", wrapper.ListRepositoryCleanupRuleExceptions)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/exceptions/{exceptionId}", wrapper.DeleteRepositoryCleanupRuleException)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/cleanup-rules", wrapper.ListCleanupRules)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/cleanup-rules", wrapper.CreateCleanupRule)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/cleanup-rules/disable-all", wrapper.DisableAllCleanupRules)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/cleanup-rules/{ruleKey}", wrapper.DeleteCleanupRule)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/cleanup-rules/{ruleKey}", wrapper.GetCleanupRule)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/cleanup-rules/{ruleKey}", wrapper.ReplaceCleanupRule)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/cleanup-rules/{ruleKey}/runs", wrapper.ListCleanupRuleRuns)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/cleanup-rules/{ruleKey}/runs", wrapper.RunCleanupRule)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/cleanup-rules/{ruleKey}/execute", wrapper.ExecuteCleanupRule)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/cleanup-rules/{ruleKey}/marks", wrapper.ListCleanupRuleMarks)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/cleanup-rules/{ruleKey}/exceptions", wrapper.ListCleanupRuleExceptions)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/cleanup-rules/{ruleKey}/exceptions/{exceptionId}", wrapper.DeleteCleanupRuleException)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/cleanup-runs", wrapper.ListCleanupRuns)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/cleanup-runs/{runId}", wrapper.GetCleanupRun)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/cleanup-runs/{runId}/items", wrapper.ListCleanupRunItems)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/cleanup-runs/{runId}/report", wrapper.GetCleanupRunReport)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/cleanup-runs/{runId}/stop", wrapper.StopCleanupRun)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/cleanup-marks/{markId}/keep", wrapper.KeepCleanupMark)
 
 	return m
 }

@@ -1843,6 +1843,90 @@
       },
       "type": "object"
     },
+    "cleanup": {
+      "additionalProperties": false,
+      "properties": {
+        "batch_size": {
+          "default": 500,
+          "description": "Versions (or files) a run removes or marks in one transaction (R-STOR-040).",
+          "maximum": 10000,
+          "minimum": 1,
+          "type": "integer",
+          "x-quader-env": "QUADER_CLEANUP_BATCH_SIZE"
+        },
+        "error_threshold_percent": {
+          "default": 10,
+          "description": "A run stops as failed when this share of its removals failed, after at least 100 attempts (R-STOR-040).",
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer",
+          "x-quader-env": "QUADER_CLEANUP_ERROR_THRESHOLD_PERCENT"
+        },
+        "history_retention": {
+          "default": "2160h",
+          "description": "How long a finished cleanup run is kept (R-STOR-042).",
+          "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
+          "type": "string",
+          "x-quader-env": "QUADER_CLEANUP_HISTORY_RETENTION",
+          "x-quader-minimum": "24h",
+          "x-quader-type": "duration"
+        },
+        "item_detail_retention": {
+          "default": "720h",
+          "description": "How long the versions a run selected, marked or removed are kept; the run's CSV report is read from them (R-STOR-042).",
+          "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
+          "type": "string",
+          "x-quader-env": "QUADER_CLEANUP_ITEM_DETAIL_RETENTION",
+          "x-quader-minimum": "1h",
+          "x-quader-type": "duration"
+        },
+        "max_concurrent_runs": {
+          "default": 3,
+          "description": "Cleanup runs (previews, applications and executions of marks) that run at the same time across the replicas; further runs wait as queued (R-STOR-040).",
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer",
+          "x-quader-env": "QUADER_CLEANUP_MAX_CONCURRENT_RUNS"
+        },
+        "max_run_duration": {
+          "default": "2h",
+          "description": "How long one cleanup run may run, counted from its first start; it then stops with stopped-limit and the next run goes on (R-STOR-040).",
+          "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
+          "type": "string",
+          "x-quader-env": "QUADER_CLEANUP_MAX_RUN_DURATION",
+          "x-quader-maximum": "24h",
+          "x-quader-minimum": "1m",
+          "x-quader-type": "duration"
+        },
+        "max_versions_per_run": {
+          "default": 100000,
+          "description": "Versions (or files) one run removes or marks before it stops with stopped-limit; the next run goes on from what is left (R-STOR-040). It also bounds the audit events of one run.",
+          "maximum": 10000000,
+          "minimum": 1,
+          "type": "integer",
+          "x-quader-env": "QUADER_CLEANUP_MAX_VERSIONS_PER_RUN"
+        },
+        "min_schedule_interval": {
+          "default": "6h",
+          "description": "The shortest time between two runs a permanent cleanup rule's schedule may name; a schedule two of whose fire times in the four years after its save lie closer answers 422 schedule_too_frequent (R-STOR-040).",
+          "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
+          "type": "string",
+          "x-quader-env": "QUADER_CLEANUP_MIN_SCHEDULE_INTERVAL",
+          "x-quader-maximum": "720h",
+          "x-quader-minimum": "1m",
+          "x-quader-type": "duration"
+        },
+        "queue_size": {
+          "default": 10,
+          "description": "Cleanup runs that may wait; a person's further run answers 429 cleanup_queue_full and a scheduled one is put off to the next dispatch (R-STOR-040).",
+          "maximum": 10000,
+          "minimum": 1,
+          "type": "integer",
+          "x-quader-env": "QUADER_CLEANUP_QUEUE_SIZE"
+        }
+      },
+      "type": "object"
+    },
     "cluster": {
       "additionalProperties": false,
       "properties": {
@@ -2802,6 +2886,10 @@
             "backup-check": {
               "Enabled": true,
               "Schedule": "40 5 * * *"
+            },
+            "cleanup-dispatch": {
+              "Enabled": true,
+              "Schedule": "* * * * *"
             },
             "gc": {
               "Enabled": true,

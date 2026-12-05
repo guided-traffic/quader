@@ -481,6 +481,40 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/upstream/readme` | `getUpstreamReadme` | authenticated; the README of a package of the upstream, read through |
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/upstream/vulnerabilities` | `evaluateUpstreamVulnerabilities` | authenticated; the vulnerability verdicts of versions the repository has not stored |
 
+**cleanup** (the cleanup rules, [storage.md](../spec/storage.md) R-STOR-037 to R-STOR-042; a repository's rule needs `manage` on the repository to read and `manage` and `delete` to write, run and execute, which the role `admin` holds)
+
+| Method and path | Operation | Permission |
+|---|---|---|
+| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules` | `listRepositoryCleanupRules` | authenticated; the repository's rules and the instance-wide ones that reach it |
+| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules` | `createRepositoryCleanupRule` | authenticated; create a rule of the repository |
+| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}` | `getRepositoryCleanupRule` | authenticated; read a rule with its ETag |
+| `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}` | `replaceRepositoryCleanupRule` | authenticated · `If-Match`; replace a rule |
+| `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}` | `deleteRepositoryCleanupRule` | authenticated; delete a rule with its marks and exceptions |
+| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/runs` | `listRepositoryCleanupRuleRuns` | authenticated; the rule's runs |
+| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/runs` | `runRepositoryCleanupRule` | authenticated; run the rule, or preview it with `dryRun` |
+| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/execute` | `executeRepositoryCleanupRule` | authenticated; delete the versions the rule scheduled for deletion |
+| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/marks` | `listRepositoryCleanupRuleMarks` | authenticated; the versions the rule scheduled for deletion |
+| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/exceptions` | `listRepositoryCleanupRuleExceptions` | authenticated; the versions kept against the rule |
+| `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/exceptions/{exceptionId}` | `deleteRepositoryCleanupRuleException` | authenticated; remove a kept version's exception |
+| `GET /api/v1/cleanup-rules` | `listCleanupRules` | role `admin` |
+| `POST /api/v1/cleanup-rules` | `createCleanupRule` | role `admin` |
+| `POST /api/v1/cleanup-rules/disable-all` | `disableAllCleanupRules` | role `admin` |
+| `GET /api/v1/cleanup-rules/{ruleKey}` | `getCleanupRule` | role `admin` |
+| `PUT /api/v1/cleanup-rules/{ruleKey}` | `replaceCleanupRule` | role `admin` · `If-Match` |
+| `DELETE /api/v1/cleanup-rules/{ruleKey}` | `deleteCleanupRule` | role `admin` |
+| `GET /api/v1/cleanup-rules/{ruleKey}/runs` | `listCleanupRuleRuns` | role `admin` |
+| `POST /api/v1/cleanup-rules/{ruleKey}/runs` | `runCleanupRule` | role `admin` |
+| `POST /api/v1/cleanup-rules/{ruleKey}/execute` | `executeCleanupRule` | role `admin` |
+| `GET /api/v1/cleanup-rules/{ruleKey}/marks` | `listCleanupRuleMarks` | role `admin` |
+| `GET /api/v1/cleanup-rules/{ruleKey}/exceptions` | `listCleanupRuleExceptions` | role `admin` |
+| `DELETE /api/v1/cleanup-rules/{ruleKey}/exceptions/{exceptionId}` | `deleteCleanupRuleException` | role `admin` |
+| `GET /api/v1/cleanup-runs` | `listCleanupRuns` | role `admin` |
+| `GET /api/v1/cleanup-runs/{runId}` | `getCleanupRun` | authenticated; `manage` on the run's repository or the role `admin` |
+| `GET /api/v1/cleanup-runs/{runId}/items` | `listCleanupRunItems` | authenticated; as the run |
+| `GET /api/v1/cleanup-runs/{runId}/report` | `getCleanupRunReport` | authenticated; as the run |
+| `POST /api/v1/cleanup-runs/{runId}/stop` | `stopCleanupRun` | authenticated; `manage` and `delete` on the run's repository or the role `admin` |
+| `POST /api/v1/cleanup-marks/{markId}/keep` | `keepCleanupMark` | authenticated; `delete` on the marked version |
+
 **items**
 
 | Method and path | Operation | Permission |

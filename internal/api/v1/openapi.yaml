@@ -139,6 +139,14 @@ tags:
       client with their queue, and the requests for an allow.
   # <<< T-24 downloads
   #
+  # >>> W-82 cleanup rules
+  - name: cleanup
+    description: |
+      The cleanup rules of the repositories (storage.md R-STOR-037 to R-STOR-042): rules over the versions of every format that
+      delete them, or schedule their deletion, permanently on a schedule or once; their runs, previews, marks and the versions kept
+      against them.
+  # <<< W-82 cleanup rules
+  #
   # >>> M1 files
   - name: items
     description: Files and folders of a repository, their listing, statistics and deletion.
@@ -25260,6 +25268,1121 @@ paths:
         "503":
           $ref: "#/components/responses/Unavailable"
   # <<< T-24 catalogue
+  # >>> W-82 cleanup rules
+  /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules:
+    parameters:
+      - $ref: "#/components/parameters/ProjectKey"
+      - $ref: "#/components/parameters/CleanupRepoKey"
+    get:
+      operationId: listRepositoryCleanupRules
+      tags: [cleanup]
+      summary: List the cleanup rules of a repository
+      description: |
+        The repository's own cleanup rules by key, then the instance-wide rules that reach it, which carry `readOnly: true` here
+        (storage.md R-STOR-037). Each rule carries its marks' count, its last run and its warnings. Cursor pagination (R-API-010). Needs
+        `manage` on the repository or the system role `admin`; a repository hidden from the caller answers `404`.
+      x-quader-permission:
+        authenticated: true
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of rules.
+          headers:
+            Link:
+              $ref: "#/components/headers/Link"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CleanupRulePage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    post:
+      operationId: createRepositoryCleanupRule
+      tags: [cleanup]
+      summary: Create a cleanup rule of a repository
+      description: |
+        Stores a cleanup rule of a local or remote repository (R-STOR-037, R-STOR-038). Without `action` it schedules the deletion of what it
+        selects (marks it); without `execute` its marks wait for `POST …/execute`; without `enabled` it is enabled. A one-time rule without
+        `runAt` runs at once. A rule on a remote repository answers the warning `remote_cache`. A virtual repository and a system repository of
+        the project `upstream` answer `422 not_applicable`; a key the repository has already `409 already_exists`; a schedule that is no
+        expression of R-STOR-025 `422 invalid_schedule`, one that runs more often than `cleanup.min_schedule_interval`
+        `422 schedule_too_frequent`; a condition the format does not offer `422 not_applicable`. Writes `cleanup.rule.created`. Needs
+        `manage` and `delete` on the repository, or the system role `admin`.
+      x-quader-permission:
+        authenticated: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CleanupRuleInput"
+            example:
+              key: ci-prereleases
+              description: CI pre-releases nobody pulled for 30 days
+              lifetime: permanent
+              schedule: "30 2 * * *"
+              action: schedule
+              execute: {mode: afterDays, afterDays: 14}
+              spec:
+                conditions: {notDownloadedForDays: 30, prereleasesOnly: true, keepNewest: 5}
+                versions: {include: ["*-ci.*"], exclude: []}
+      responses:
+        "201":
+          description: The rule.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CleanupRule"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}:
+    parameters:
+      - $ref: "#/components/parameters/ProjectKey"
+      - $ref: "#/components/parameters/CleanupRepoKey"
+      - $ref: "#/components/parameters/CleanupRuleKey"
+    get:
+      operationId: getRepositoryCleanupRule
+      tags: [cleanup]
+      summary: Read a cleanup rule of a repository
+      description: The rule with its `ETag` (R-API-012). Needs `manage` on the repository or the system role `admin`.
+      x-quader-permission:
+        authenticated: true
+      responses:
+        "200":
+          description: The rule.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CleanupRule"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    put:
+      operationId: replaceRepositoryCleanupRule
+      tags: [cleanup]
+      summary: Replace a cleanup rule of a repository
+      description: |
+        Replaces the rule's configuration; the key stays (R-STOR-037). `If-Match` is required (`428` without, `412` when stale). A rule with a
+        queued or running run answers `409 cleanup_run_active`. Its marks stay; an execution evaluates each again against the rule as it
+        is then. Writes `cleanup.rule.changed`. Needs `manage` and `delete` on the repository, or the system role `admin`.
+      x-quader-permission:
+        authenticated: true
+      x-quader-if-match: required
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CleanupRuleInput"
+      responses:
+        "200":
+          description: The rule after the change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CleanupRule"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    delete:
+      operationId: deleteRepositoryCleanupRule
+      tags: [cleanup]
+      summary: Delete a cleanup rule of a repository
+      description: |
+        Deletes the rule with its marks and exceptions; its runs stay in the history (R-STOR-037). Honours `If-Match`. A rule with a queued
+        or running run answers `409 cleanup_run_active`. Writes `cleanup.rule.deleted`. Needs `manage` and `delete` on the repository, or
+        the system role `admin`.
+      x-quader-permission:
+        authenticated: true
+      parameters:
+        - $ref: "#/components/parameters/IfMatchOptional"
+      responses:
+        "204":
+          description: The rule is deleted.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/runs:
+    parameters:
+      - $ref: "#/components/parameters/ProjectKey"
+      - $ref: "#/components/parameters/CleanupRepoKey"
+      - $ref: "#/components/parameters/CleanupRuleKey"
+    get:
+      operationId: listRepositoryCleanupRuleRuns
+      tags: [cleanup]
+      summary: List the runs of a cleanup rule of a repository
+      description: The rule's runs, newest first (R-STOR-042). Needs `manage` on the repository or the system role `admin`.
+      x-quader-permission:
+        authenticated: true
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of runs.
+          headers:
+            Link:
+              $ref: "#/components/headers/Link"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CleanupRunPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    post:
+      operationId: runRepositoryCleanupRule
+      tags: [cleanup]
+      summary: Run or preview a cleanup rule of a repository
+      description: |
+        Queues a run of the rule (R-STOR-041): with `dryRun: true` a preview that changes nothing and lists what the rule selects with the
+        bytes its removal would free; otherwise the rule's action (delete, or mark for a scheduled deletion). The run starts once fewer
+        than `cleanup.max_concurrent_runs` run. A preview is allowed on a disabled rule; a run that changes content of a disabled rule
+        answers `409 rule_disabled`; an open run of the rule `409 cleanup_run_active`; a full queue `429 cleanup_queue_full`. Writes
+        `cleanup.run.started`. Needs `manage` and `delete` on the repository, or the system role `admin`.
+      x-quader-permission:
+        authenticated: true
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CleanupRunInput"
+      responses:
+        "202":
+          description: The run, queued or running.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CleanupRun"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/execute:
+    parameters:
+      - $ref: "#/components/parameters/ProjectKey"
+      - $ref: "#/components/parameters/CleanupRepoKey"
+      - $ref: "#/components/parameters/CleanupRuleKey"
+    post:
+      operationId: executeRepositoryCleanupRule
+      tags: [cleanup]
+      summary: Delete the versions a cleanup rule scheduled for deletion
+      description: |
+        The button "Delete scheduled versions now" (R-STOR-041): queues the execution of every mark of the rule, whatever its time. Each
+        marked version is evaluated again against the rule and the protections; one the rule no longer selects (downloaded since, now the
+        latest, kept) loses its mark and stays, so an execution only ever deletes less than the marks said. A disabled rule answers
+        `409 rule_disabled`, an open run `409 cleanup_run_active`, a full queue `429 cleanup_queue_full`. Writes `cleanup.marks.executed`.
+        Needs `manage` and `delete` on the repository, or the system role `admin`.
+      x-quader-permission:
+        authenticated: true
+      responses:
+        "202":
+          description: The execution, queued or running.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CleanupRun"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/marks:
+    parameters:
+      - $ref: "#/components/parameters/ProjectKey"
+      - $ref: "#/components/parameters/CleanupRepoKey"
+      - $ref: "#/components/parameters/CleanupRuleKey"
+    get:
+      operationId: listRepositoryCleanupRuleMarks
+      tags: [cleanup]
+      summary: List the versions a cleanup rule of a repository scheduled for deletion
+      description: The rule's marks, oldest first, with their times. Needs `manage` on the repository or the system role `admin`.
+      x-quader-permission:
+        authenticated: true
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of marks.
+          headers:
+            Link:
+              $ref: "#/components/headers/Link"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CleanupMarkPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/exceptions:
+    parameters:
+      - $ref: "#/components/parameters/ProjectKey"
+      - $ref: "#/components/parameters/CleanupRepoKey"
+      - $ref: "#/components/parameters/CleanupRuleKey"
+    get:
+      operationId: listRepositoryCleanupRuleExceptions
+      tags: [cleanup]
+      summary: List the versions kept against a cleanup rule of a repository
+      description: The versions a person kept (`POST /api/v1/cleanup-marks/{markId}/keep`), newest first. Needs `manage` on the repository or the system role `admin`.
+      x-quader-permission:
+        authenticated: true
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of exceptions.
+          headers:
+            Link:
+              $ref: "#/components/headers/Link"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CleanupExceptionPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/exceptions/{exceptionId}:
+    parameters:
+      - $ref: "#/components/parameters/ProjectKey"
+      - $ref: "#/components/parameters/CleanupRepoKey"
+      - $ref: "#/components/parameters/CleanupRuleKey"
+      - $ref: "#/components/parameters/CleanupExceptionId"
+    delete:
+      operationId: deleteRepositoryCleanupRuleException
+      tags: [cleanup]
+      summary: Remove a kept version's exception from a cleanup rule of a repository
+      description: The rule may mark and delete the version again. Writes `cleanup.exception.removed`. Needs `manage` and `delete` on the repository, or the system role `admin`.
+      x-quader-permission:
+        authenticated: true
+      responses:
+        "204":
+          description: The exception is removed.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/cleanup-rules:
+    get:
+      operationId: listCleanupRules
+      tags: [cleanup]
+      summary: List the instance-wide cleanup rules
+      description: The instance-wide rules by key (R-STOR-037), each with its marks' count, last run and warnings. System role `admin`.
+      x-quader-permission:
+        role: admin
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of rules.
+          headers:
+            Link:
+              $ref: "#/components/headers/Link"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CleanupRulePage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    post:
+      operationId: createCleanupRule
+      tags: [cleanup]
+      summary: Create an instance-wide cleanup rule
+      description: |
+        Stores an instance-wide rule (R-STOR-037, R-STOR-038): `spec.formats` (at least one) and `spec.repositories.include` (selectors of
+        an instance context, R-AUTHZ-004: `web/npm-ci`, `*/npm-ci-*`, `@any-local:npm`) name what it reaches; it reaches local and remote
+        repositories, never a virtual one or a system repository of the project `upstream`. The key `disable-all` is reserved
+        (`422 reserved_name`). Otherwise as a repository's rule. Writes `cleanup.rule.created`. System role `admin`.
+      x-quader-permission:
+        role: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CleanupRuleInput"
+      responses:
+        "201":
+          description: The rule.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CleanupRule"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/cleanup-rules/disable-all:
+    post:
+      operationId: disableAllCleanupRules
+      tags: [cleanup]
+      summary: Disable every cleanup rule
+      description: |
+        Disables every enabled cleanup rule of every scope at once (R-STOR-041); runs already queued or running go on and can be stopped
+        through `POST /api/v1/cleanup-runs/{runId}/stop`. Writes `cleanup.rules.disabled`. System role `admin`.
+      x-quader-permission:
+        role: admin
+      responses:
+        "200":
+          description: How many rules were disabled.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CleanupRulesDisabled"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/cleanup-rules/{ruleKey}:
+    parameters:
+      - $ref: "#/components/parameters/CleanupInstanceRuleKey"
+    get:
+      operationId: getCleanupRule
+      tags: [cleanup]
+      summary: Read an instance-wide cleanup rule
+      description: The rule with its `ETag` (R-API-012). System role `admin`.
+      x-quader-permission:
+        role: admin
+      responses:
+        "200":
+          description: The rule.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CleanupRule"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    put:
+      operationId: replaceCleanupRule
+      tags: [cleanup]
+      summary: Replace an instance-wide cleanup rule
+      description: As for a repository's rule; `If-Match` is required. Writes `cleanup.rule.changed`. System role `admin`.
+      x-quader-permission:
+        role: admin
+      x-quader-if-match: required
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CleanupRuleInput"
+      responses:
+        "200":
+          description: The rule after the change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CleanupRule"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    delete:
+      operationId: deleteCleanupRule
+      tags: [cleanup]
+      summary: Delete an instance-wide cleanup rule
+      description: As for a repository's rule. Writes `cleanup.rule.deleted`. System role `admin`.
+      x-quader-permission:
+        role: admin
+      parameters:
+        - $ref: "#/components/parameters/IfMatchOptional"
+      responses:
+        "204":
+          description: The rule is deleted.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/cleanup-rules/{ruleKey}/runs:
+    parameters:
+      - $ref: "#/components/parameters/CleanupInstanceRuleKey"
+    get:
+      operationId: listCleanupRuleRuns
+      tags: [cleanup]
+      summary: List the runs of an instance-wide cleanup rule
+      description: The rule's runs, newest first (R-STOR-042). System role `admin`.
+      x-quader-permission:
+        role: admin
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of runs.
+          headers:
+            Link:
+              $ref: "#/components/headers/Link"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CleanupRunPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    post:
+      operationId: runCleanupRule
+      tags: [cleanup]
+      summary: Run or preview an instance-wide cleanup rule
+      description: As for a repository's rule (R-STOR-041). Writes `cleanup.run.started`. System role `admin`.
+      x-quader-permission:
+        role: admin
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CleanupRunInput"
+      responses:
+        "202":
+          description: The run, queued or running.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CleanupRun"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/cleanup-rules/{ruleKey}/execute:
+    parameters:
+      - $ref: "#/components/parameters/CleanupInstanceRuleKey"
+    post:
+      operationId: executeCleanupRule
+      tags: [cleanup]
+      summary: Delete the versions an instance-wide cleanup rule scheduled for deletion
+      description: As for a repository's rule (R-STOR-041). Writes `cleanup.marks.executed`. System role `admin`.
+      x-quader-permission:
+        role: admin
+      responses:
+        "202":
+          description: The execution, queued or running.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CleanupRun"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/cleanup-rules/{ruleKey}/marks:
+    parameters:
+      - $ref: "#/components/parameters/CleanupInstanceRuleKey"
+    get:
+      operationId: listCleanupRuleMarks
+      tags: [cleanup]
+      summary: List the versions an instance-wide cleanup rule scheduled for deletion
+      description: The rule's marks in every repository it reaches, oldest first. System role `admin`.
+      x-quader-permission:
+        role: admin
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of marks.
+          headers:
+            Link:
+              $ref: "#/components/headers/Link"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CleanupMarkPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/cleanup-rules/{ruleKey}/exceptions:
+    parameters:
+      - $ref: "#/components/parameters/CleanupInstanceRuleKey"
+    get:
+      operationId: listCleanupRuleExceptions
+      tags: [cleanup]
+      summary: List the versions kept against an instance-wide cleanup rule
+      description: The versions a person kept, newest first. System role `admin`.
+      x-quader-permission:
+        role: admin
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of exceptions.
+          headers:
+            Link:
+              $ref: "#/components/headers/Link"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CleanupExceptionPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/cleanup-rules/{ruleKey}/exceptions/{exceptionId}:
+    parameters:
+      - $ref: "#/components/parameters/CleanupInstanceRuleKey"
+      - $ref: "#/components/parameters/CleanupExceptionId"
+    delete:
+      operationId: deleteCleanupRuleException
+      tags: [cleanup]
+      summary: Remove a kept version's exception from an instance-wide cleanup rule
+      description: The rule may mark and delete the version again. Writes `cleanup.exception.removed`. System role `admin`.
+      x-quader-permission:
+        role: admin
+      responses:
+        "204":
+          description: The exception is removed.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/cleanup-runs:
+    get:
+      operationId: listCleanupRuns
+      tags: [cleanup]
+      summary: List every cleanup run
+      description: Every run of every rule, newest first, the runs of deleted rules included (R-STOR-042). System role `admin`.
+      x-quader-permission:
+        role: admin
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of runs.
+          headers:
+            Link:
+              $ref: "#/components/headers/Link"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CleanupRunPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/cleanup-runs/{runId}:
+    parameters:
+      - $ref: "#/components/parameters/CleanupRunId"
+    get:
+      operationId: getCleanupRun
+      tags: [cleanup]
+      summary: Read a cleanup run
+      description: |
+        One run with its counters and the rule as it ran (R-STOR-042). A run of a repository's rule needs `manage` on that repository or
+        the system role `admin`; a run of an instance-wide rule, or of a rule whose repository is gone, the system role `admin`.
+      x-quader-permission:
+        authenticated: true
+      responses:
+        "200":
+          description: The run.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CleanupRun"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/cleanup-runs/{runId}/items:
+    parameters:
+      - $ref: "#/components/parameters/CleanupRunId"
+    get:
+      operationId: listCleanupRunItems
+      tags: [cleanup]
+      summary: List what a cleanup run did to each version
+      description: |
+        The versions (or files) a run selected, marked, unmarked, removed, found no longer matching or failed on, in their order, kept for
+        `cleanup.item_detail_retention` (R-STOR-042); `status` filters. Permission as for the run.
+      x-quader-permission:
+        authenticated: true
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [selected, marked, unmarked, removed, unmatched, failed]
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of items.
+          headers:
+            Link:
+              $ref: "#/components/headers/Link"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CleanupRunItemPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/cleanup-runs/{runId}/report:
+    parameters:
+      - $ref: "#/components/parameters/CleanupRunId"
+    get:
+      operationId: getCleanupRunReport
+      tags: [cleanup]
+      summary: Download a cleanup run's report
+      description: |
+        The run's items as CSV (RFC 4180, UTF-8, a header and one row per item, R-STOR-042) while they are kept; a run whose items are gone,
+        or that selected nothing, answers the header alone. Permission as for the run.
+      x-quader-permission:
+        authenticated: true
+      responses:
+        "200":
+          description: The report.
+          content:
+            text/csv:
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/cleanup-runs/{runId}/stop:
+    parameters:
+      - $ref: "#/components/parameters/CleanupRunId"
+    post:
+      operationId: stopCleanupRun
+      tags: [cleanup]
+      summary: Stop a cleanup run
+      description: |
+        A queued run ends `stopped` at once; a running one ends `stopped` after its current batch, on whichever replica runs it (R-STOR-041).
+        What it removed stays removed. A run that ended answers as it is. Writes `cleanup.run.stopped`. A run of a repository's rule needs
+        `manage` and `delete` on that repository or the system role `admin`; any other run the system role `admin`.
+      x-quader-permission:
+        authenticated: true
+      responses:
+        "202":
+          description: The run.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CleanupRun"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/cleanup-marks/{markId}/keep:
+    parameters:
+      - name: markId
+        in: path
+        required: true
+        description: The mark's id.
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: keepCleanupMark
+      tags: [cleanup]
+      summary: Keep a version a cleanup rule scheduled for deletion
+      description: |
+        Removes the mark and records an exception of the version for the mark's rule: that rule never marks or deletes the version again
+        until the exception is removed (R-STOR-041). Writes `cleanup.version.kept`. Needs `delete` on the version (its package and lead
+        file); a mark the caller may not read answers `404`.
+      x-quader-permission:
+        authenticated: true
+      responses:
+        "200":
+          description: The exception.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CleanupKept"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  # <<< W-82 cleanup rules
 components:
   securitySchemes:
     bearerAuth:
@@ -25315,6 +26438,51 @@ components:
         type: string
         enum: ["true"]
   parameters:
+    # >>> W-82 cleanup rules
+    CleanupRepoKey:
+      name: repoKey
+      in: path
+      required: true
+      description: The repository key (R-REPO-002).
+      schema:
+        type: string
+        pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
+        minLength: 2
+        maxLength: 64
+    CleanupRuleKey:
+      name: ruleKey
+      in: path
+      required: true
+      description: The cleanup rule's key.
+      schema:
+        type: string
+        pattern: "^[A-Za-z0-9_-]{3,64}$"
+    CleanupInstanceRuleKey:
+      name: ruleKey
+      in: path
+      required: true
+      description: The instance-wide cleanup rule's key; `disable-all` is reserved.
+      schema:
+        type: string
+        pattern: "^[A-Za-z0-9_-]{3,64}$"
+        x-quader-reserved-names: [disable-all]
+    CleanupRunId:
+      name: runId
+      in: path
+      required: true
+      description: The cleanup run's id.
+      schema:
+        type: string
+        format: uuid
+    CleanupExceptionId:
+      name: exceptionId
+      in: path
+      required: true
+      description: The exception's id.
+      schema:
+        type: string
+        format: uuid
+    # <<< W-82 cleanup rules
     ProjectKey:
       name: projectKey
       in: path
@@ -33235,6 +34403,11 @@ components:
           description: |
             The version's malware state (R-MAL-039): of the files of the row the version is described by, an image tag's of its
             manifests, config and layers; absent while the scanning is off.
+        cleanup:
+          $ref: "#/components/schemas/VersionCleanup"
+          description: |
+            Present while a cleanup rule has the row the version is described by scheduled for deletion (storage.md R-STOR-041); in a list
+            narrowed to one repository, that repository's row.
     PackageVersionList:
       type: object
       required: [items, nextCursor]
@@ -33411,6 +34584,9 @@ components:
         malware:
           $ref: "#/components/schemas/MalwareSummary"
           description: The version's malware state, decided by its worst part (R-MAL-039); absent while the scanning is off.
+        cleanup:
+          $ref: "#/components/schemas/VersionCleanup"
+          description: Present while a cleanup rule has the version's row scheduled for deletion (storage.md R-STOR-041).
         malwareParts:
           type: array
           description: |
@@ -43960,3 +45136,472 @@ components:
               enforced:
                 type: boolean
     # <<< T-24 catalogue
+    # >>> W-82 cleanup rules
+    CleanupConditions:
+      type: object
+      additionalProperties: false
+      description: |
+        What a cleanup rule selects by; every given condition holds (AND), at least one is required (R-STOR-038). The package's latest
+        version, versions its format protects (npm dist-tags, Debian's newest per suite) and versions kept against the rule are never
+        selected.
+      properties:
+        notDownloadedForDays:
+          type: integer
+          minimum: 1
+          maximum: 36500
+          description: The version's last download (or, never downloaded, its creation) is older than so many days.
+        olderThanDays:
+          type: integer
+          minimum: 1
+          maximum: 36500
+          description: The version was stored longer ago than so many days.
+        keepNewest:
+          type: integer
+          minimum: 1
+          maximum: 10000
+          description: The newest so many versions of each package, in the format's order, are never selected. Not for a format without versions.
+        notInCurrentMajor:
+          type: boolean
+          description: The version's major is below the major of its release line's latest release. Only for a format with release lines.
+        olderPatchOfOlderMinor:
+          type: boolean
+          description: In every major.minor below its line's latest, every version below that minor's highest. Only for a format with release lines.
+        prereleasesOnly:
+          type: boolean
+          description: Only pre-releases (the format's notion). Not for a format without versions.
+    CleanupPatterns:
+      type: object
+      additionalProperties: false
+      description: An include and an exclude list (R-AUTHZ-005 globs); a unit matches an include, if any, and no exclude.
+      properties:
+        include:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+            minLength: 1
+            maxLength: 1024
+        exclude:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+            minLength: 1
+            maxLength: 1024
+    CleanupRepositories:
+      type: object
+      additionalProperties: false
+      description: The repository selectors of an instance-wide rule (R-AUTHZ-004, instance context).
+      required: [include]
+      properties:
+        include:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: string
+            minLength: 1
+            maxLength: 1024
+        exclude:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+            minLength: 1
+            maxLength: 1024
+    CleanupSpec:
+      type: object
+      additionalProperties: false
+      required: [conditions]
+      properties:
+        conditions:
+          $ref: "#/components/schemas/CleanupConditions"
+        packages:
+          $ref: "#/components/schemas/CleanupPatterns"
+        versions:
+          $ref: "#/components/schemas/CleanupPatterns"
+        paths:
+          $ref: "#/components/schemas/CleanupPatterns"
+        formats:
+          type: array
+          maxItems: 50
+          description: The formats an instance-wide rule reaches, at least one; a repository's rule names none.
+          items:
+            type: string
+            minLength: 1
+            maxLength: 64
+        repositories:
+          oneOf:
+            - $ref: "#/components/schemas/CleanupRepositories"
+            - type: "null"
+    CleanupExecute:
+      type: object
+      additionalProperties: false
+      required: [mode]
+      description: How the marks of a rule that schedules its deletions are executed.
+      properties:
+        mode:
+          type: string
+          enum: [button, at, afterDays]
+          description: "button: by POST …/execute only; at: at a date and time (a one-time rule); afterDays: so many days after each mark (a permanent rule)."
+        at:
+          type: [string, "null"]
+          format: date-time
+        afterDays:
+          type: integer
+          minimum: 1
+          maximum: 3650
+    CleanupRuleInput:
+      type: object
+      additionalProperties: false
+      required: [key, lifetime, spec]
+      properties:
+        key:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{3,64}$"
+        description:
+          type: string
+          maxLength: 256
+        enabled:
+          type: boolean
+          default: true
+        lifetime:
+          type: string
+          enum: [once, permanent]
+        schedule:
+          type: string
+          maxLength: 256
+          description: A permanent rule's schedule, five fields in UTC (R-STOR-025), at most every `cleanup.min_schedule_interval`.
+        runAt:
+          type: [string, "null"]
+          format: date-time
+          description: When a one-time rule runs; absent or null runs it at once.
+        action:
+          type: string
+          enum: [delete, schedule]
+          default: schedule
+        execute:
+          $ref: "#/components/schemas/CleanupExecute"
+        spec:
+          $ref: "#/components/schemas/CleanupSpec"
+    CleanupWarning:
+      type: object
+      additionalProperties: false
+      required: [code, detail]
+      properties:
+        code:
+          type: string
+          enum: [remote_cache]
+        detail:
+          type: string
+    CleanupRule:
+      type: object
+      additionalProperties: false
+      required: [id, key, scope, repository, description, enabled, lifetime, schedule, runAt, action, execute, spec, nextRunAt, revision,
+                 createdAt, createdBy, updatedAt, updatedBy, marks, lastRun, readOnly, warnings]
+      properties:
+        id:
+          type: string
+          format: uuid
+        key:
+          type: string
+        scope:
+          type: string
+          enum: [repository, instance]
+        repository:
+          type: [string, "null"]
+          description: The repository of a repository's rule, `<projectKey>/<repoKey>`.
+        description:
+          type: string
+        enabled:
+          type: boolean
+        lifetime:
+          type: string
+          enum: [once, permanent]
+        schedule:
+          type: [string, "null"]
+        runAt:
+          type: [string, "null"]
+          format: date-time
+        action:
+          type: string
+          enum: [delete, schedule]
+        execute:
+          $ref: "#/components/schemas/CleanupExecute"
+        spec:
+          $ref: "#/components/schemas/CleanupSpec"
+        nextRunAt:
+          type: [string, "null"]
+          format: date-time
+        revision:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: [string, "null"]
+          description: The id of the principal who created the rule; null once that principal is gone.
+        updatedBy:
+          type: [string, "null"]
+          description: The id of the principal who changed the rule last.
+        marks:
+          type: integer
+          description: The versions the rule holds marked for a scheduled deletion.
+        lastRun:
+          oneOf:
+            - $ref: "#/components/schemas/CleanupRun"
+            - type: "null"
+        readOnly:
+          type: boolean
+          description: True for an instance-wide rule listed at a repository, which only an administrator changes.
+        warnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/CleanupWarning"
+    CleanupRulePage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CleanupRule"
+        nextCursor:
+          type: [string, "null"]
+    CleanupRunInput:
+      type: object
+      additionalProperties: false
+      properties:
+        dryRun:
+          type: boolean
+          default: false
+          description: A preview that changes nothing.
+    CleanupRunError:
+      type: object
+      additionalProperties: false
+      required: [code, detail]
+      properties:
+        code:
+          type: string
+          description: stopped, deletions_paused, max_versions_per_run, max_run_duration, error_threshold, worker_lost, rule_gone or failed.
+        detail:
+          type: string
+    CleanupRun:
+      type: object
+      additionalProperties: false
+      required: [id, ruleId, ruleKey, scope, repository, kind, trigger, status, queuedAt, startedAt, finishedAt, evaluated, selected, marked,
+                 unmarked, removed, unmatched, failed, bytes, bytesFreed, error, rule]
+      properties:
+        id:
+          type: string
+          format: uuid
+        ruleId:
+          type: [string, "null"]
+          format: uuid
+          description: Null once the rule was deleted.
+        ruleKey:
+          type: string
+        scope:
+          type: string
+          enum: [repository, instance]
+        repository:
+          type: [string, "null"]
+        kind:
+          type: string
+          enum: [preview, apply, execute]
+        trigger:
+          type: string
+          enum: [person, schedule]
+        status:
+          type: string
+          enum: [queued, running, stopping, completed, completed-with-errors, stopped, stopped-limit, failed]
+        queuedAt:
+          type: string
+          format: date-time
+        startedAt:
+          type: [string, "null"]
+          format: date-time
+        finishedAt:
+          type: [string, "null"]
+          format: date-time
+        evaluated:
+          type: integer
+        selected:
+          type: integer
+        marked:
+          type: integer
+        unmarked:
+          type: integer
+        removed:
+          type: integer
+        unmatched:
+          type: integer
+          description: Marks an execution found the rule no longer selects; their versions stay.
+        failed:
+          type: integer
+        bytes:
+          type: integer
+          description: The logical size of what the run selected, marked or removed.
+        bytesFreed:
+          type: integer
+          description: Of it, the content no other item holds, which collection frees after storage.gc.grace_period.
+        error:
+          oneOf:
+            - $ref: "#/components/schemas/CleanupRunError"
+            - type: "null"
+        rule:
+          type: object
+          description: The rule as the run ran it.
+    CleanupRunPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CleanupRun"
+        nextCursor:
+          type: [string, "null"]
+    CleanupRunItem:
+      type: object
+      additionalProperties: false
+      required: [seq, repository, package, version, path, status, sizeBytes, bytesFreed, createdAt, lastDownloadedAt, message]
+      properties:
+        seq:
+          type: integer
+        repository:
+          type: string
+        package:
+          type: string
+        version:
+          type: string
+        path:
+          type: string
+        status:
+          type: string
+          enum: [selected, marked, unmarked, removed, unmatched, failed]
+        sizeBytes:
+          type: integer
+        bytesFreed:
+          type: integer
+        createdAt:
+          type: [string, "null"]
+          format: date-time
+        lastDownloadedAt:
+          type: [string, "null"]
+          format: date-time
+        message:
+          type: [string, "null"]
+    CleanupRunItemPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CleanupRunItem"
+        nextCursor:
+          type: [string, "null"]
+    CleanupMark:
+      type: object
+      additionalProperties: false
+      required: [id, repository, package, version, markedAt, executeAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        repository:
+          type: string
+        package:
+          type: string
+        version:
+          type: string
+        markedAt:
+          type: string
+          format: date-time
+        executeAt:
+          type: [string, "null"]
+          format: date-time
+          description: When the mark is executed; null waits for the button.
+    CleanupMarkPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CleanupMark"
+        nextCursor:
+          type: [string, "null"]
+    CleanupException:
+      type: object
+      additionalProperties: false
+      required: [id, repository, package, version, createdAt, createdBy]
+      properties:
+        id:
+          type: string
+          format: uuid
+        repository:
+          type: string
+        package:
+          type: string
+        version:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: [string, "null"]
+          description: The id of the principal who kept the version.
+    CleanupExceptionPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CleanupException"
+        nextCursor:
+          type: [string, "null"]
+    CleanupRulesDisabled:
+      type: object
+      additionalProperties: false
+      required: [disabled]
+      properties:
+        disabled:
+          type: integer
+    CleanupKept:
+      type: object
+      additionalProperties: false
+      required: [exceptionId]
+      properties:
+        exceptionId:
+          type: string
+          format: uuid
+    VersionCleanup:
+      type: object
+      additionalProperties: false
+      required: [scheduled, markId, rule, scope, markedAt, executeAt]
+      description: "The version is scheduled for deletion by a cleanup rule (R-STOR-041): the mark with the earliest time."
+      properties:
+        scheduled:
+          type: boolean
+        markId:
+          type: string
+          format: uuid
+        rule:
+          type: string
+          description: The rule's key.
+        scope:
+          type: string
+          enum: [repository, instance]
+        markedAt:
+          type: string
+          format: date-time
+        executeAt:
+          type: [string, "null"]
+          format: date-time
+    # <<< W-82 cleanup rules

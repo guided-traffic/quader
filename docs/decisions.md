@@ -3814,6 +3814,38 @@ still resolve (an npm dist-tag) or install from an index (Debian's newest per su
 **Consequences.** Both are additions: no format changes code to keep building, and a future format adds one table (`Lines` of its kit
 sample) or one sentence (`NoVersionLine`). The cleanup engine (W82-A) reads both through `CapabilitiesFor`.
 
+### ADR-332 · Cleanup rules: one engine over every format's versions
+
+**Status:** Decided by the owner's #82 of 2026-12-05 and its widening the same day ("Speicher aufräumen beziehe ich auf alle Formate …
+als Permanente Regel oder einmalige Regel … direkt zu löschen oder als "geplante löschung" zu markieren und dann auf Kopfdruck oder
+Zeitpunkt die geplante Löschung durchzuführen", [promt.md](projektplan/promt.md)) and his answer "b" to O2 (rules on a remote's cache,
+none by default); the form by the development agent ([Q-STOR-546](spec/storage.md#q-stor-546--a-cleanup-rule-is-enabled-when-created-and-schedules-its-deletions-unless-it-says-delete)
+to [Q-STOR-552](spec/storage.md#q-stor-552--the-bounds-are-keys-of-cleanup-and-a-runs-duration-is-one-key-not-a-field-of-each-rule)).
+Built: the engine and the API (package W82-A); the formats' release lines and protections (W82-B), the screens (W82-C) and the
+untagged-image retention (W82-D) are packages of their own.
+
+**Context.** Nothing removed an item that existed: an image's old tags, CI pre-releases and old patch levels stayed forever. The
+specified retention policies (R-STOR-037 to R-STOR-042) were instance-wide, by creation time, and named a `RemoveVersion` hook per format.
+
+**Decision.**
+
+- One rule model with two scopes (a repository's, `manage` and `delete`; instance-wide, `admin`), permanent or one-time, deleting or
+  marking (the default) with an execution by the button, at a time or days after the mark that evaluates each mark again.
+- The conditions read what every version row stores (its order, pre-release flag, creation, its files' downloads); the two conditions of
+  release lines read the format contract's optional `formats.VersionLiner`, and the format's own protections its optional
+  `formats.CleanupProtector` (package W82-B, ADR-331); a format without them has the two conditions refused with the contract's
+  `NoVersionLine` sentence and protects nothing of its own.
+- A version is removed through the item store under its package's row lock, after a re-evaluation; no `RemoveVersion` hook: the storage
+  hooks that keep a format's documents consistent for a person's delete do it for a rule.
+
+**Consequences.** A new format adds its `VersionLine` table and its protections, nothing else. A rule's removal is permanent while the
+trash can is not built (H-2579); a Bastion's cache hits move no last download (H-2576).
+
+**Alternatives considered.** A `RemoveVersion` hook per format: a second removal path beside the storage hooks. Release lines read from the
+version strings by the engine: every format's grammar in one place.
+
+**Spec:** [storage.md](spec/storage.md) R-STOR-037 to R-STOR-042; [operations-and-observability.md](spec/operations-and-observability.md) R-OPS-019 (`cleanup-dispatch`).
+
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
 **Status:** Decided by the owner's words of 2026-11-26 ("Wir brauchen eine Art Scan-Controller, der die Reihenfolge und Abfolge der
@@ -13881,10 +13913,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-257 questions on [spec/storage.md](spec/storage.md).
+264 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 257 questions</summary>
+<summary>Q-STOR: 264 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14145,6 +14177,13 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-543](spec/storage.md#q-stor-543--a-released-copy-is-recorded-and-its-delete-sent-when-its-connection-answers-again) | A released copy is recorded and its delete sent when its connection answers again | Decided by the development agent under the owner's rule of 2026-12-02 | (a) Record the release as (connection, key); every collection run sends the delete of each record on the connections that answer, once per record, claimed as the sweep claims an orphan; a circuit's close enqueues a run; a refusal is a warning with the key, the claim taken back, the record kept; `forget-connection` lists the records | [ADR-239](#adr-239--several-object-store-connections-every-blob-on-every-connection-a-row-per-copy-one-reconciliation-and-a-scrub-per-copy) |
 | [Q-STOR-544](spec/storage.md#q-stor-544--a-delete-of-collection-that-the-store-refuses-releases-the-claim-and-keeps-the-duty) | A delete of collection that the store refuses releases the claim and keeps the duty | Decided by the development agent under the owner's rule of 2026-12-02 | (a) Release a refused copy into `blob_released_copies`, as a copy whose delete was never sent; a blob whose every copy was refused loses its claim at once; count `refused` | — |
 | [Q-STOR-545](spec/storage.md#q-stor-545--a-projects-figures-count-the-repositories-the-caller-reads) | A project's figures count the repositories the caller reads | Decided by the development agent under the permission model (a listing contains only what the caller may read, R-REPO-012) | (a) The figures over the repositories the caller's list of the project shows; over all for a holder of `projects:read` | — |
+| [Q-STOR-546](spec/storage.md#q-stor-546--a-cleanup-rule-is-enabled-when-created-and-schedules-its-deletions-unless-it-says-delete) | A cleanup rule is enabled when created and schedules its deletions unless it says delete | Decided by the development agent under the owner's rules "simple by default" (2026-11-12) and "reliability first" | (a) Enabled when created; without `action` it marks (`schedule`) and its marks wait for the button | [ADR-332](#adr-332--cleanup-rules-one-engine-over-every-formats-versions) |
+| [Q-STOR-547](spec/storage.md#q-stor-547--the-newest-versions-and-the-latest-follow-the-formats-order-not-the-time-of-storing) | The newest versions and the latest follow the format's order, not the time of storing | Decided by the development agent from the plan of W-82 (the owner's "nicht die aktuelle major Version", "älterer Patch-Level einer älteren Minor-Version") | (a) The stored sort key of the format's order; strings the format does not rank after every version, newest first by their time | — |
+| [Q-STOR-548](spec/storage.md#q-stor-548--a-one-time-rules-marks-are-executed-at-a-time-a-permanent-rules-days-after-each-mark) | A one-time rule's marks are executed at a time, a permanent rule's days after each mark | Decided by the development agent | (a) The button for both; a one-time rule also a date and time, a permanent rule also N days after each mark | — |
+| [Q-STOR-549](spec/storage.md#q-stor-549--the-report-is-read-from-the-runs-items) | The report is read from the run's items | Decided by the development agent | (a) The CSV is rendered from `cleanup_run_items` at each request, while they are kept | — |
+| [Q-STOR-550](spec/storage.md#q-stor-550--a-full-gate-leaves-a-run-queued-and-its-start-comes-from-a-runs-end-or-the-dispatch) | A full gate leaves a run queued, and its start comes from a run's end or the dispatch | Decided by the development agent | (a) A run gets its job only when a slot is free: the transaction that queues a run, a run's end and the dispatch each lock the gate's row, count the running runs and start the oldest waiting ones | — |
+| [Q-STOR-551](spec/storage.md#q-stor-551--an-instance-wide-rules-selectors-are-matched-by-name-when-a-run-starts) | An instance-wide rule's selectors are matched by name when a run starts | Decided by the development agent under the owner's rule of no backward compatibility before the first stable release (2026-11-06, simplest first) | (a) Both lists matched by name when a run starts | — |
+| [Q-STOR-552](spec/storage.md#q-stor-552--the-bounds-are-keys-of-cleanup-and-a-runs-duration-is-one-key-not-a-field-of-each-rule) | The bounds are keys of cleanup, and a run's duration is one key, not a field of each rule | Decided by the development agent under the owner's rules "simple by default" and "no invented options" | (a) `cleanup.*` keys of the configuration, `cleanup.max_run_duration` (2h) among them; no `maxRunDurationMinutes` per rule | [ADR-332](#adr-332--cleanup-rules-one-engine-over-every-formats-versions) |
 
 </details>
 

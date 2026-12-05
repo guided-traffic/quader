@@ -18668,3 +18668,20 @@ kind of the catalogue's grammar), which a list then reads once.
 
 *Kept on 2026-12-04 by the development agent:* a list shows the grade, and the version's page shows when, by which unit and against which
 database. That split is the owner's "simple by default, details on demand" (R-UI-067), so the gap stays as it is.
+
+### H-2576 · A download a Bastion serves from its cache moves no last download at the main installation
+
+Stage: R-BAS-039, [storage.md](storage.md) R-STOR-038 (the cleanup condition `notDownloadedForDays`). Subject: every version and image
+of a repository a Bastion serves whose clients fetch it only through that Bastion.
+
+A cache hit at a Bastion reaches the main installation only as the audit event `artifact.downloaded` of `POST /api/v1/bastion/downloads`,
+and only while `audit.record_downloads` is on (default off): it names the repository, the request path and the content's SHA-256, no item
+and no version, its time is the Bastion's, a full buffer drops it (H-391), and it never writes `item_download_stats`. The usage report
+(R-LIM-045) counts requests and bytes per repository and hour, no item. A file link's use is noted on the link (`file_link.last_used_at`),
+not on the item. So a version pulled only through a Bastion counts as not downloaded since the Bastion last fetched it from the main
+installation (a handover or a fill stamps the item, R-STOR-015), and a rule with `notDownloadedForDays` selects it: the main installation
+removes it, the Bastion serves it until its own cache drops it, then answers `404`. Live from the cleanup rules wherever a Bastion serves a
+repository a rule with that condition reaches. What would close it: the intake stamps `item_download_stats.last_download_at` of the item
+the event's repository and SHA-256 name, for every cache hit and not only while downloads are audited, which needs the Bastion to send its
+hits whatever `audit.record_downloads` says; a channel of its own, not built with the rules. Until then the operator of a Bastion leaves
+its repositories out of such rules, or uses `olderThanDays` and `keepNewest` there.

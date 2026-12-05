@@ -77,6 +77,9 @@ type Config struct {
 	// Quader's own signing identity and the job signing (signing.go, signatures.md R-SIG-058).
 	Signing Signing `yaml:"signing"`
 
+	// The cleanup rules' bounds (cleanup.go, storage.md R-STOR-040, R-STOR-042).
+	Cleanup Cleanup `yaml:"cleanup"`
+
 	// ConfigAsCode holds secrets_dir, which the secret references of M2 use.
 	ConfigAsCode AsCode `yaml:"config_as_code"`
 }

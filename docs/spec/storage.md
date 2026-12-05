@@ -2,9 +2,9 @@
 
 Status: built, except R-STOR-009 (properties at deploy time), R-STOR-010 (the client checksum policy and digest sidecars), R-STOR-019
 (copy and move), R-STOR-020 and R-STOR-021 (item properties and property sets), R-STOR-022 and R-STOR-023 (the trash can), R-STOR-029
-(quotas and capacity thresholds, and with them the member `quota` of the storage summary, Q-STOR-370), R-STOR-037 to R-STOR-045
-(retention and cleanup policies, repository caps, the unused remote-cache expiry) and R-STOR-034's `proxy_credentials_file`, which a
-replica refuses at start; the format hooks `RemoveVersion` and `VersionGroup` are not in the contract (below).
+(quotas and capacity thresholds, and with them the member `quota` of the storage summary, Q-STOR-370), R-STOR-043 to R-STOR-045
+(build cleanup, repository caps, the unused remote-cache expiry) and R-STOR-034's `proxy_credentials_file`, which a replica refuses at
+start; the format hook `VersionGroup` is not in the contract (below). The cleanup rules (R-STOR-037 to R-STOR-042) are built.
 
 This page specifies how Quader keeps package content and the metadata that describes it: the
 content-addressed blob store on one or several S3-compatible object-store connections (INV-4,
@@ -70,8 +70,8 @@ offer, used throughout this page:
 | `IngestOptions` | before an upload is spooled | Expected digests from the protocol (npm `integrity`, OCI digest), whether SHA-512 is needed (it is always computed, Q-STOR-2), media type. |
 | `OnCommit` | inside the commit transaction of an upload and of a remote artifact fill (`CommitEvent.Origin`) | Create or update the package and version rows, mark the lead item, write format metadata. The event carries the `PackageWriter` bound to the transaction, which increments `packages.rev_seq` on every write of generic rows (once per package per transaction), and the format's data port (R-STOR-003, architecture.md R-ARCH-009). |
 | `OnItemsRemoved`, and the optional `OnItemsRestored` | inside the delete transaction (milestone M2; reason `delete` only). The trash, move and restore transactions run them from P1: until the trash exists the item store has no restore hook and `OnItemsRestored`, an optional interface found when the format registers (`formats.ItemsRestorer`, Q-ARCH-256), is never called | Keep format indexes consistent (an npm packument no longer lists a removed version); the event names each removed item and the version it belonged to, and carries the `PackageWriter`, which increments `packages.rev_seq`. Formats with version tombstones write them on removal and remove a restored version's tombstone (R-STOR-022, R-STOR-023). The sync delete and every batch of the `items-delete` job raise it, in the removing transaction. |
-| `RemoveVersion` (P1; not yet in the contract) | by retention and cap enforcement | Remove every item that belongs only to one version (an OCI tag with its manifest and exclusively owned children). It joins the contract as an optional interface with the retention it serves (R-ARCH-025, Q-ARCH-256); until then the contract has no such method. |
-| `VersionGroup` (P1; not yet in the contract) | after a push, for repository caps | Name the group whose variants a cap counts (snapshot base version, image name). Same rule as `RemoveVersion`. |
+| `VersionLiner`, `CleanupProtector` (optional) | by the cleanup rules (R-STOR-038) | Name a version's release line, and the versions of a package no rule removes (npm dist-tag targets, Debian's newest per suite). A rule removes a version through the item store and `OnItemsRemoved`, so no hook of its own removes anything ([ADR-332](../decisions.md#adr-332--cleanup-rules-one-engine-over-every-formats-versions)). |
+| `VersionGroup` (P1; not yet in the contract) | after a push, for repository caps | Name the group whose variants a cap counts (snapshot base version, image name). It joins the contract as an optional interface with the caps it serves (R-ARCH-025, Q-ARCH-256). |
 
 ## Blob store layout
 
@@ -2567,7 +2567,6 @@ SELECT state FROM blobs WHERE sha256 = $1 FOR UPDATE;
 -- (2) separate statement, so it runs on a snapshot taken after the lock was granted;
 --     the table list comes from the foreign keys that point at blobs, read in this transaction
 SELECT EXISTS (SELECT 1 FROM items WHERE blob_sha256 = $1)
-    OR EXISTS (SELECT 1 FROM retention_runs WHERE blob_sha256 = $1)
     OR …;
 -- (2b) only when (2) returned false; a separate statement started after (2):
 --      the hold of a running backup (backup-and-restore.md R-BAK-007)
@@ -6313,152 +6312,141 @@ Acceptance criteria:
   revoked since by the lookup (unit, `internal/filelinks`; `TestR_STOR_113_ALinkThatOpenedItsFileRecentlyPassesAThrottledAddress`,
   milliseconds).
 
-## Retention and cleanup
+## Cleanup rules
 
-Retention policies run inside Quader's job framework and delete through the normal delete path,
-so format indexes, the trash can, audit events and webhooks behave exactly as for a manual delete.
-Retention policies are instance-wide and managed by system administrators; they name repositories with the
-selectors of an instance context ([authorization.md](authorization.md) R-AUTHZ-004: `<projectGlob>/<keyGlob>` or a
-class), so one policy can reach repositories of several projects (project-scoped policies: Deferred).
+The owner's #82 of 2026-12-05, widened by him the same day to every format ("Es muss möglichkeiten geben, Artefakte über bestimmte
+Regeln zu löschen … als Permanente Regel oder einmalige Regel … direkt zu löschen oder als "geplante löschung" zu markieren und dann
+auf Kopfdruck oder Zeitpunkt die geplante Löschung durchzuführen", [promt.md](../projektplan/promt.md), [ADR-332](../decisions.md#adr-332--cleanup-rules-one-engine-over-every-formats-versions)).
+A cleanup rule selects versions of packages (the files of a format without versions) by conditions, and deletes them or marks them
+for a scheduled deletion. It runs inside Quader's job framework and removes through the item store, so the formats' storage hooks,
+their journal entries and the deletion events behave exactly as for a person's delete; the file sweep beneath (`oci-sweep`, `gc`,
+`orphan-sweep`, R-STOR-024 to R-STOR-026) frees what no item references any more. The engine is
+[internal/cleanup](../../internal/cleanup); the developer page is [docs/developer/cleanup.md](../developer/cleanup.md).
 
-### R-STOR-037 · Retention policy model and lifecycle
+### R-STOR-037 · Cleanup rule model and lifecycle
 Priority: **P1** · Covers: RET-001, RET-013, RET-019
 
-- Kinds: `package-cleanup` (R-STOR-038) and `build-cleanup` (R-STOR-043).
-- Common fields: `key` (`^[A-Za-z0-9_-]{3,64}$`, unique), `description` (≤ 256 characters),
-  `schedule` (cron, R-STOR-040; empty = manual only), `maxRunDurationMinutes` (1–300),
-  `bypassTrash` (default `false`), `enabled`.
-- The key `disable-all` is reserved, because `/api/v1/retention/policies/disable-all` (R-STOR-041)
-  sits where a policy key would. A create with it answers `422 reserved_name`
-  ([api-and-ui.md](api-and-ui.md) R-API-004). The key schema in the OpenAPI document lists it
-  under `x-quader-reserved-names`. Matching is exact, as in the router, so `Disable-All` is not
-  reserved.
-- A policy is created disabled; a create request with `"enabled": true` is rejected with `422`.
-  Enabling and disabling are separate calls. Disabled policies can be dry-run, edited and
-  deleted; only enabled policies run on schedule or manually.
-- A policy with an active run cannot be updated or deleted (`409`). Deleting a policy keeps its
-  run history (runs keep a snapshot of the configuration).
-- API (permission: system administrator):
+- **Two scopes, one model.** A rule belongs to one repository, written by a holder of `manage` and `delete` on it (the role `admin`
+  holds both everywhere), or is instance-wide, written by the system role `admin`, with `spec.formats` (at least one) and
+  `spec.repositories` (selectors of an instance context, [authorization.md](authorization.md) R-AUTHZ-004, matched by name when a run
+  starts, [Q-STOR-551](#q-stor-551--an-instance-wide-rules-selectors-are-matched-by-name-when-a-run-starts)). The same conditions,
+  engine and runs serve both. A repository lists its own rules and, read only (`readOnly: true`), the instance-wide rules that reach it.
+- **Which repositories have rules** (`cleanup.Eligible`, the one place that decides it): local and remote repositories. A virtual
+  repository holds no content of its own and a system repository of the project `upstream` is cleaned by the product: both answer
+  `422 not_applicable`, and no instance-wide rule reaches them. A remote repository is eligible by the owner's answer to O2 of
+  W-82 (2026-12-05, "b": the same rules on a remote's cache, none by default; D11 holds wherever no rule is set). A rule that reaches
+  a remote repository carries the warning `remote_cache` in every answer: a removed version is fetched again from the upstream on its
+  next request, but one the upstream no longer has is gone for good. The per-remote expiry `remote.cache.unusedRetentionHours`
+  (R-STOR-045, the task `remote-cache-cleanup`) is a mechanism of its own beside the rules: both remove through the item store, and
+  neither selects by the other.
+- **Fields.**
+
+  | Field | Meaning |
+  |---|---|
+  | `key` | `^[A-Za-z0-9_-]{3,64}$`, unique per scope, immutable; `disable-all` is reserved for an instance-wide rule (`422 reserved_name`, R-API-004) |
+  | `description` | at most 256 characters |
+  | `enabled` | `true` when absent; a disabled rule can be previewed, edited and deleted, a run that changes content answers `409 rule_disabled` |
+  | `lifetime` | `once`: runs one time, at `runAt` or at once without it (in the transaction that writes it), then stays as a record with its runs; `permanent`: runs on `schedule` (R-STOR-040) |
+  | `action` | `schedule` when absent: marks what it selects (R-STOR-041); `delete`: removes what it selects in the run |
+  | `execute` | how the marks of a `schedule` rule are executed: `button` when absent (only `POST …/execute`), `at` a date and time (one-time rule), `afterDays` 1 to 3,650 days after each mark (permanent rule) |
+  | `spec` | conditions and patterns (R-STOR-038); instance-wide also `formats` and `repositories` |
+
+- A rule with a queued or running run cannot be replaced or deleted (`409 cleanup_run_active`, naming the run). Deleting a rule
+  removes its marks and exceptions; its runs stay (they keep the rule as it ran).
+- API ([api-operations.md](../developer/api-operations.md), tag `cleanup`). `R` is `/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules`
+  for a repository's rules and `/api/v1/cleanup-rules` for the instance-wide ones:
 
   | Method | Path | Result |
   |---|---|---|
-  | `GET` | `/api/v1/retention/policies?kind=` | list with last-run summary and `nextRunAt` |
-  | `POST` | `/api/v1/retention/policies` | `201`; `409` key exists; `422` invalid; `422 reserved_name` for the key `disable-all` |
-  | `GET`, `PUT`, `DELETE` | `/api/v1/retention/policies/{key}` | `GET` returns `ETag: "<revision>"`; `PUT` replaces the configuration, the key is immutable, and `If-Match` is required ([api-and-ui.md](api-and-ui.md) R-API-012, Q-API-2): `428` `precondition_required` without it, `412` `precondition_failed` when stale, `If-Match: *` for a deliberate blind write; `DELETE` accepts `If-Match` |
-  | `POST` | `/api/v1/retention/policies/{key}/enable`, `…/disable` | `204` |
+  | `GET`, `POST` | `R` | the rules by key; `201` with `ETag`, `409 already_exists`, `422` with every violation |
+  | `GET`, `PUT`, `DELETE` | `R/{ruleKey}` | `GET` answers `ETag: "<revision>"`; `PUT` requires `If-Match` (`428`, `412`, R-API-012); `DELETE` honours it |
+  | `GET`, `POST` | `R/{ruleKey}/runs` | the rule's runs; `202` with a run: `{"dryRun": true}` a preview, otherwise the rule's action |
+  | `POST` | `R/{ruleKey}/execute` | `202` with the execution of every mark (the button) |
+  | `GET` | `R/{ruleKey}/marks`, `R/{ruleKey}/exceptions` | the marks oldest first, the exceptions newest first |
+  | `DELETE` | `R/{ruleKey}/exceptions/{exceptionId}` | `204` |
+  | `POST` | `/api/v1/cleanup-rules/disable-all` | `200 {"disabled": n}`: every enabled rule of every scope (role `admin`) |
+  | `GET` | `/api/v1/cleanup-runs`, `…/{runId}`, `…/{runId}/items`, `…/{runId}/report` | every run (role `admin`); one run, its items, its CSV report (`manage` on its repository, or `admin`) |
+  | `POST` | `/api/v1/cleanup-runs/{runId}/stop` | `202` (`manage` and `delete` on its repository, or `admin`) |
+  | `POST` | `/api/v1/cleanup-marks/{markId}/keep` | `200 {"exceptionId"}` (`delete` on the marked version) |
+
+  A version's reads (`GET /api/v1/packages/{id}/versions`, `…/versions/{version}`) carry the member `cleanup`
+  (`scheduled`, `markId`, `rule`, `scope`, `markedAt`, `executeAt`) while a rule has the row the version is described by marked.
 
 ```sql
-CREATE TABLE retention_policies (
-    key                  text PRIMARY KEY CHECK (key ~ '^[A-Za-z0-9_-]{3,64}$'
-                                             AND key <> 'disable-all'),  -- reserved (R-API-004)
-    kind                 text NOT NULL CHECK (kind IN ('package-cleanup', 'build-cleanup')),
-    description          text NOT NULL DEFAULT '' CHECK (char_length(description) <= 256),
-    enabled              boolean NOT NULL DEFAULT false,
-    schedule             text,
-    max_run_minutes      integer CHECK (max_run_minutes BETWEEN 1 AND 300),
-    bypass_trash         boolean NOT NULL DEFAULT false,
-    spec                 jsonb NOT NULL,          -- scope and conditions, validated against a JSON Schema
-    revision             integer NOT NULL DEFAULT 1,
-    created_at           timestamptz NOT NULL DEFAULT now(),
-    created_by           uuid,
-    updated_at           timestamptz NOT NULL DEFAULT now(),
-    updated_by           uuid
+CREATE TABLE cleanup_rules (
+    id                 uuid        PRIMARY KEY,
+    repo_id            bigint      NULL REFERENCES repositories (id) ON DELETE CASCADE,  -- NULL: instance-wide
+    key                text        NOT NULL CHECK (key ~ '^[A-Za-z0-9_-]{3,64}$' AND key <> 'disable-all'),
+    description        text        NOT NULL DEFAULT '',
+    enabled            boolean     NOT NULL DEFAULT true,
+    lifetime           text        NOT NULL,   -- once | permanent
+    schedule           text        NULL,       -- permanent
+    run_at             timestamptz NULL,       -- once
+    action             text        NOT NULL,   -- delete | schedule
+    execute_mode       text        NOT NULL,   -- button | at | afterDays
+    execute_at         timestamptz NULL,
+    execute_after_days integer     NULL,
+    spec               jsonb       NOT NULL,
+    next_run_at        timestamptz NULL,       -- the dispatch's
+    revision           bigint      NOT NULL DEFAULT 1,
+    created_at, created_by, updated_at, updated_by
 );
 ```
 
-Acceptance criteria:
+*(abridged; the migration is [00204_cleanup_rules.sql](../../internal/meta/postgres/migrations/00204_cleanup_rules.sql))*
 
-- `POST` with `"enabled": true` answers `422`; after `POST …/enable`, the policy runs on its
-  schedule.
-- `PUT` with the current `If-Match` during a run answers `409`.
-- `PUT` without `If-Match` answers `428`; a `PUT` with a stale `If-Match`, for example the tag
-  read before another administrator widened the repository `exclude` list, answers `412` and the
-  stored scope stays as that administrator left it.
-- `POST /api/v1/retention/policies` with key `disable-all` answers `422 reserved_name` and creates
-  no policy.
+Acceptance criteria (built, [test/integration/cleanup](../../test/integration/cleanup)):
 
-### R-STOR-038 · Package cleanup policy: scope and conditions
+- A rule created with only `key`, `lifetime` and a condition is enabled, schedules its deletions and waits for the button.
+- A reader of the repository gets `403` on its rules; an instance-wide create by a repository's maintainer answers `403`.
+- `POST /api/v1/cleanup-rules` with the key `disable-all` answers `422 reserved_name`.
+
+### R-STOR-038 · Conditions, patterns and protections
 Priority: **P1** · Covers: RET-003, RET-004, RET-005, RET-006, RET-007, RET-008, RET-022
 
-```json
-{
-  "key": "npm-ci-prereleases",
-  "kind": "package-cleanup",
-  "description": "Remove CI prereleases nobody pulled for 30 days",
-  "schedule": "30 2 * * 6",
-  "maxRunDurationMinutes": 120,
-  "bypassTrash": false,
-  "spec": {
-    "formats": ["npm"],
-    "repositories": { "include": ["*/npm-ci-*"], "exclude": ["web/npm-ci-pinned"] },
-    "paths": { "include": [], "exclude": [] },
-    "packages": { "include": ["@acme/*"], "exclude": ["@acme/legacy-sdk"] },
-    "versions": { "include": ["*-ci.*"], "exclude": [] },
-    "conditions": {
-      "olderThanDays": 90,
-      "unusedForDays": 30,
-      "properties": { "include": { "lifecycle": ["deprecated"] }, "exclude": { "retain": ["true"] } },
-      "keepNewest": 3
-    }
-  }
-}
-```
+- **Conditions** (`spec.conditions`); every given one holds (AND), and at least one is required, so a rule never selects a whole
+  scope by accident:
 
-*(example)*
+  | Condition | Selects | Formats |
+  |---|---|---|
+  | `notDownloadedForDays` | the version's last download, or its creation if it was never downloaded, is older than the days | every format |
+  | `olderThanDays` | the version was stored longer ago than the days | every format |
+  | `keepNewest` | every version but the newest N of its package in the format's order | formats with versions |
+  | `notInCurrentMajor` | the major is below the major of its line's latest release | formats with release lines |
+  | `olderPatchOfOlderMinor` | in every major.minor below its line's latest, every version but that minor's highest | formats with release lines |
+  | `prereleasesOnly` | pre-releases only (the format's stored `Prerelease` answer) | formats with versions |
 
-- **Scope.** `formats` (at least one) and `repositories.include` (at least one; `@any-local` for
-  all) select **local** repositories only; remote and virtual repositories are never processed
-  (remote caches: R-STOR-045). `paths` narrow by path patterns matched against the lead item's
-  path. `packages` and `versions` match normalized names and versions.
-- **Patterns (Q-STOR-9).** Retention uses the one matcher that
-  [authorization.md](authorization.md) owns, so a pattern copied between a permission policy and a
-  cleanup policy selects the same things:
-  - `repositories.include` and `repositories.exclude` take the repository selectors of an instance context of
-    R-AUTHZ-004 (`web/npm-ci`, `web/npm-ci-*`, `*/npm-ci-*`, `@any-local` with an optional format filter such as
-    `@any-local:npm`), parsed and validated by the same code: a bare key is refused with `422` `invalid_pattern`, and a
-    key selector (both parts literal) must name an existing repository when the policy is saved. Class selectors other than `@any-local` are rejected with
-    `422`, because only local repositories are processed.
-  - In `repositories.include`, key selectors are stored by repository ID as R-AUTHZ-004 states, so
-    a repository deleted and created again under the same name is not covered; a policy whose
-    include selectors all disappeared matches nothing and is reported with `"inert": true`.
-  - In `repositories.exclude`, key selectors are matched by name (project key and key) and are not removed when the
-    repository is deleted. An exclusion protects whatever repository carries the name, so deleting
-    and re-creating a protected repository never exposes it to the policy; binding the exclusion
-    to the ID, as for includes, would silently remove that protection. Authorization has no
-    repository-level exclude list, so this is the only point where retention binds a selector
-    differently.
-  - `packages` and `versions` use the name glob of R-AUTHZ-005 (`*` any run of characters except
-    `/`, `**` any run, `?` one character except `/`, `\` escapes the next character), compared
-    after the format's normalization and with its case rule (NuGet IDs case-insensitive, npm names
-    case-sensitive).
-  - `paths` use the path pattern of R-AUTHZ-005 (`*` within one segment, `**` as a whole segment).
-  - An empty `include` list leaves a dimension unrestricted except for `repositories`, which
-    needs at least one entry; an `exclude` match always removes a version from the scope. Invalid
-    patterns answer `422` `invalid_pattern`.
-- **Conditions.** At least one of `olderThanDays`, `unusedForDays`, `properties.include` and
-  `keepNewest` is required, so a policy cannot select a whole scope by accident. All given
-  conditions combine with AND:
-  1. `olderThanDays`: the version's `created_at` is before run start minus the days.
-  2. `unusedForDays`: the lead item's `last_download_at`, or its `created_at` if it was never
-     downloaded, is before run start minus the days.
-  3. `properties.include`: the lead item carries each listed key with at least one listed value;
-     `properties.exclude`: a version whose lead item carries a listed key and value is never
-     selected.
-  4. `keepNewest: N` (N ≥ 1): per package, the N versions with the latest `created_at` are never
-     selected, whatever the other conditions say; the newest version is therefore always kept.
-- A day is 24 hours counted back from the run's start; no calendar arithmetic.
-- Selected versions are removed through the format plug-in's `RemoveVersion` hook (an optional interface added
-  with retention, R-ARCH-025), into the trash
-  can unless `bypassTrash` is set or the trash can is disabled.
-- Repository caps (R-STOR-044) and policies act independently; whichever keeps less wins.
-- **Version line per format** ([ADR-331](../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules)).
-  The conditions "not in the current major" (a version whose major is below the major of the newest release of its line) and "older
-  patch of an older minor" (in every major and minor of a line but the newest, each version below that group's highest by the format's
-  order) read a version through the format's `VersionLine`: its major, minor and patch and its line. A format without one refuses both
-  with `422` `not_applicable` and the one text of `formats.NoVersionLine`, and the editor does not offer them for it (the owner's answer
-  "a" to O3 of W-82, 2026-12-05: a format without a reliable major and minor order refuses them alike).
-- **Format protections** (always on, no switch): besides the newest release of a package and a version the format withholds, the format's
-  `CleanupProtected` names versions a rule never removes, read again under the package's row lock before a removal.
+  Days are 24 hours counted back from the run's first start; no calendar arithmetic.
+- **The format's order** is the stored sort key ([api-and-ui.md](api-and-ui.md) Q-API-429): versions the format ranks, highest
+  first, then the strings it does not rank (an image tag `latest`, `sha-1a2b`) newest first by their time (Q-API-431). The package's
+  **latest version** is its highest release, else its highest pre-release, else the newest unranked string.
+- **Release lines** come from the format's optional `formats.VersionLiner` ([architecture.md](architecture.md) R-ARCH-008,
+  [ADR-331](../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules)): a version's major, minor and patch and its
+  line (an OCI tag's variant, so `-alpine` tags are measured against `-alpine` tags). The reference of a line is its latest release,
+  else its latest version; a version in no line is never selected by either condition. A rule naming either condition on a format
+  without release lines answers `422 not_applicable` with the one text of `formats.NoVersionLine` (the owner's answer "a" to O3 of
+  W-82: Debian, generic and ClamAV have none). Within a line the order is the stored sort key, which orders as the format's
+  `Compare` does (Q-API-429).
+- **The last download** of a version is the latest `item_download_stats.last_download_at` (R-STOR-015) of its files, its lead item
+  and, for a version whose document is named by digest (an image's tag), of every item of the repository that holds that document (the
+  manifest pulled by digest). A download a Bastion serves from its own cache is not counted (H-2576, [bastion.md](bastion.md)).
+- **Patterns** (`spec.packages`, `spec.versions`, `spec.paths`: `include` and `exclude`, at most 100 each) are the globs of
+  [authorization.md](authorization.md) R-AUTHZ-005, matched against the stored normalized name and version (the repository's own
+  include and exclude patterns match the same, R-REPO-005), and the path of a file for a format without versions. An exclude is the
+  rule's protection of a package or version; an empty include leaves the dimension open.
+- **Protections that hold whatever a rule says** (none is a switch): the package's latest version; the versions the format protects
+  through its optional `formats.CleanupProtector` (npm's dist-tag targets, Debian's newest per suite; package W82-B); the versions the
+  format withholds (a restore's replay, R-HA-054, `ViewAdapter.Withheld`); the versions a person kept against the rule (R-STOR-041).
+  No protection by signature, vulnerability or malware state is built: the owner named none.
+- **Removal.** A version is removed in a transaction that locks its package's row (`SELECT … FOR UPDATE`, the writers' order) and
+  evaluates the package again on what is committed then: a newer version pushed meanwhile becomes the latest, a download flushed
+  meanwhile counts. The format's protections are asked before the selection and again after the lock: a writer of the package (a
+  dist-tag set, a push) waits for the lock, so what it committed before counts. The removal takes the version's files and its
+  lead item through the item store (`RemoveIn`) with the actor `system:cleanup`; the format's storage hook updates its documents and
+  writes its journal entries; `gc` frees the content after `storage.gc.grace_period` and the backup hold. An OCI version is its tag: the
+  tag goes, the manifest stays until its own retention (W82-D) and a workload pinned by digest keeps pulling.
+
+What each format declares ([ADR-331](../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules), package W82-B):
 
 | Format | Version line | Protected by the format | What a removal of a version removes |
 |---|---|---|---|
@@ -6470,219 +6458,149 @@ Priority: **P1** · Covers: RET-003, RET-004, RET-005, RET-006, RET-007, RET-008
 | Generic | none: no versions (each file its own unit) | – | the file |
 | ClamAV | none: a system repository takes no rule | – | – |
 
-Acceptance criteria:
+Acceptance criteria (built, `internal/cleanup` unit tests and test/integration/cleanup):
 
-- Fixture: package `@acme/w` with versions 1.0–1.5 created 200 to 10 days ago, 1.1 downloaded
-  yesterday. A dry run with `olderThanDays: 60, unusedForDays: 60, keepNewest: 2` selects exactly
-  the versions older than 60 days that were not downloaded in 60 days and are not among the two
-  newest.
-- A policy with only `formats` and `repositories` is rejected with `422`.
-- A policy with `repositories.include: ["*/npm-ci-*"]` and `repositories.exclude: ["web/npm-ci-pinned"]`:
-  after `npm-ci-pinned` of project `web` is deleted and created again, a dry run selects nothing in it; `npm-ci-pinned`
-  of project `mobile` is in scope. `repositories.include: ["npm-ci-*"]` is refused with `422` `invalid_pattern`.
+- The fixture of package versions 1.0.0 to 1.5.0 created 200 to 10 days ago, 1.1.0 downloaded yesterday: `olderThanDays: 60,
+  notDownloadedForDays: 60, keepNewest: 2` selects exactly 1.0.0, 1.2.0 and 1.3.0.
+- A rule with only patterns answers `422` (`/spec/conditions` `required`).
+- A version downloaded after its mark is not deleted by the execution.
 
-### R-STOR-039 · Lead item, version units and container images
+### R-STOR-039 · Units: versions, and the files of a format without versions
 Priority: **P1** · Covers: RET-009, RET-010
 
-- Every format plug-in MUST declare the lead item of each version when it commits the version
-  (npm: the tarball; NuGet: the `.nupkg`; Maven: the POM; container images: the manifest or
-  index the tag points at). Conditions are evaluated on the lead item only.
-- A version is removed as one unit through `RemoveVersion` (see above); partially removed versions do not
-  occur. Generic repositories have no versions: each file is its own unit, `keepNewest` is not
-  available (`422`), age, usage and property conditions apply per file.
-- Container images (OCI, Docker and Helm OCI repositories; P1 formats): a tag is a version; an
-  index and its child manifests form one unit and are removed together or not at all; layers
-  and configs are removed when no remaining manifest of the repository references them (the
-  format plug-in owns that rule). `keepNewest` counts tags per image name. Kept revisions of an
-  overwritten tag (R-STOR-044) are removed together with their tag.
-- A format without a lead-item declaration cannot be selected by package policies (`422` on
-  save).
+- The unit of a format with package names is the version (`package_versions`); its files are the items linked to it and its lead
+  item. The unit of a format without package names (generic) is each file: age, downloads and path patterns apply, the conditions of
+  versions and package or version patterns answer `422 not_applicable`, and a path pattern on a format with versions does too.
+- A remote OCI repository's tags are cache entries, not version rows (R-OCI-036): a rule selects none of them (H-2577).
 
-Acceptance criteria:
-
-- For a Maven fixture, a policy whose property condition matches a property set only on the
-  `.jar` of a version, not on its `.pom` (the lead item), selects nothing.
-- Removing a multi-platform image tag by policy removes the index and all child manifests in one
-  transaction; a concurrent `docker pull` of the tag sees either the whole image or `404`.
-
-### R-STOR-040 · Policy scheduling, run limits and concurrency
+### R-STOR-040 · Runs, scheduling, limits and concurrency
 Priority: **P1** · Covers: RET-011, RET-012, RET-018
 
-- Schedules use the schedule syntax of R-STOR-025 (Q-STOR-4): five fields in UTC, day of week
-  0–6 with 0 = Sunday or the names `SUN`–`SAT`. `7`, `?` and six-field expressions are rejected,
-  so an expression written for a dialect whose week starts at 1 = Sunday cannot be misread. An
-  empty schedule means manual runs only (RET-011).
-- Minimum interval (RET-011): saving a policy fails with `422` `schedule_too_frequent` when two
-  consecutive fire times within the 1,461 days (four years, so 29 February occurs) after the
-  save are less than `retention.min_schedule_interval` apart. With the default of 6h,
-  `@hourly`, `0 * * * *` and `0 0,3 * * *` are rejected, `0 */6 * * *` and `30 2 * * 6` accepted.
-  The limit is checked when a policy is saved; changing the key later does not alter stored
-  policies.
-- A run stops when it reaches `maxRunDurationMinutes`, `retention.max_versions_per_run` removed
-  versions, or `retention.error_threshold_percent` failed versions (after at least 100 attempts).
-  Everything removed stays removed; the next run re-evaluates from scratch, so a backlog is
-  worked off incrementally. Selection is idempotent and safe to interrupt at any version.
-- At most `retention.max_concurrent_runs` runs execute system-wide (counted in PostgreSQL); further
-  runs wait as `queued` (visible in the history) up to `retention.queue_size`; beyond that, a
-  scheduled trigger is skipped with a log entry and an audit event, a manual trigger answers
-  `429`. A policy never runs twice at the same time; a trigger while it runs answers `409`.
-- **Run limit across workers.** A worker that claims a run job starts the run in one short
-  transaction that first locks the single row of `retention_run_gate` (`SELECT … FOR UPDATE`),
-  then counts the runs in `running` or `stopping`, and sets the run to `running` only below the
-  limit. Two workers that claim runs at the same moment therefore cannot both take the last slot,
-  and the lock is held for that transaction only, so it works through a transaction-mode pooler.
-  At the limit, the job goes back to `queued` with `run_at` one `jobs.poll_interval` later and
-  without counting the attempt (the release statement of [architecture.md](architecture.md)
-  R-ARCH-016), and the run stays `queued`. A run resumed after a drain is already `running` and
-  keeps its slot without passing the gate again. The enqueuing side (scheduler or manual trigger)
-  applies `retention.queue_size` with the same lock.
-
-  ```sql
-  -- one row, seeded by the migration that creates the table
-  CREATE TABLE retention_run_gate (id smallint PRIMARY KEY DEFAULT 1 CHECK (id = 1));
-  ```
-- Runs are jobs of the `default` queue, claimed by `worker` replicas (R-STOR-046); the scheduler
-  that enqueues due runs is the singleton under the `scheduler` lease of
-  [architecture.md](architecture.md) R-ARCH-016 and R-ARCH-017. "A policy never runs twice at the
-  same time" is the exclusive dedup key `retention:<policy key>` in the job table, in PostgreSQL;
-  no Valkey lock is involved (INV-3, Q-STOR-13).
-- **Drain.** A node drain releases a running run (R-ARCH-016: back to `queued`, `attempt`
-  unchanged). Another worker continues it: it keeps the run row, its counters and its deadline
-  (`maxRunDurationMinutes` counts from the first start) and evaluates the selection again, which is
-  idempotent. The run's status stays `running`; a drain never fails a run.
-- **Lost worker.** A run whose worker disappears without releasing it (crash, node loss: its job
-  lease expires) is marked `failed` with reason `worker-lost`: the job kind is registered with
-  `MaxAttempts: 1`, so the reaper of R-ARCH-016 fails it instead of re-queueing it, and the next
-  scheduled or manual run starts from scratch.
-- **Deletion pause.** Before every batch of removals a run reads the deletion pause of R-STOR-024;
-  while it is set, the run ends with status `stopped` and `error.code = deletions_paused`, and
-  removes nothing more.
-- Runs and garbage collection may overlap (R-STOR-024).
-
-Configuration:
-
-```yaml
-retention:
-  min_schedule_interval: 6h      # default (proposed)
-  max_concurrent_runs: 3         # default (proposed)
-  queue_size: 10                 # default (proposed)
-  max_versions_per_run: 100000   # default (proposed)
-  error_threshold_percent: 10    # default (proposed)
-  batch_size: 500                # default (proposed); versions removed per transaction
-```
-
-Acceptance criteria:
-
-- `schedule: "0 * * * *"` is rejected; `"0 */6 * * *"` is accepted; `"0 3 * * 7"` and
-  `"0 30 3 ? * SUN"` are rejected with `invalid_schedule`.
-- A run with `maxRunDurationMinutes: 1` over 50,000 matching versions stops after about one minute
-  with status `stopped-limit`; the next run continues with the remaining versions.
-- `kubectl drain` of the node whose `worker` runs a retention run over 50,000 matching versions:
-  the run finishes on the other `worker` replica with status `completed`, and its report lists
-  every removed version once.
-- With `retention.max_concurrent_runs: 1` and three `worker` replicas, manual runs of three
-  policies are triggered within one second: at no time are two of them `running`, and all three
-  end `completed`.
-
-### R-STOR-041 · Manual run, dry run, stop and disable all
-Priority: **P1** · Covers: RET-014, RET-015, RET-016, RET-017
-
-| Method | Path | Body | Result |
-|---|---|---|---|
-| `POST` | `/api/v1/retention/policies/{key}/runs` | `{"dryRun": false}` | `202 {"runId": "…"}`; `409` disabled policy for a real run or run active; `429` queue full |
-| `POST` | `/api/v1/retention/runs/{runId}/stop` | — | `202`; status `stopping`, then `stopped` |
-| `POST` | `/api/v1/retention/runs/stop-all` | — | `202`; stops every running and queued run |
-| `POST` | `/api/v1/retention/policies/disable-all` | — | `200 {"disabled": n}` |
-
-- A dry run is allowed on disabled policies, evaluates exactly like a real run, removes nothing
-  and produces a report (R-STOR-042). It reflects the moment it ran.
-- A stopped run cannot be resumed; the next run starts from scratch.
-- A stop reaches the run through PostgreSQL, whichever `web` replica receives it: stop and
-  stop-all set the runs to `stopping` and their jobs to `cancelling` (queued runs end `stopped` at
-  once). The run reads its status before every batch, and the job heartbeat of
-  [architecture.md](architecture.md) R-ARCH-016 cancels its context, so it ends `stopped` after the
-  current batch on whichever `worker` it runs.
-- Every manual trigger, stop and disable-all records the acting principal in the run and in the
-  audit log. Permission: system administrator.
-
-Acceptance criteria:
-
-- A dry run of a disabled policy answers `202`, finishes with status `completed` and
-  `dryRun: true`, and leaves every version in place.
-- `stop-all` during two active runs makes both end as `stopped` within one batch.
-
-### R-STOR-042 · Run history and reports
-Priority: **P1** · Covers: RET-020, RET-021
-
-- Every run, real or dry, is a row with: policy key and configuration snapshot, `dryRun`,
-  `manual`, `triggeredBy`, `status` (`queued`, `running`, `running-with-errors`, `completed`,
-  `completed-with-errors`, `stopping`, `stopped`, `stopped-limit`, `failed`), start and end,
-  versions evaluated, selected, removed, failed, logical and physical bytes freed (physical:
-  blobs no other reference uses at the time of removal).
-- Per-version records (package, version, repository, lead path, size, created, last download,
-  status, message) are kept for `retention.item_detail_retention`.
-- When a run selected at least one version, a CSV report is generated at the end (RFC 4180,
-  UTF-8, one row per version) and stored as a blob referenced by the run row, so it survives as
-  long as the run. Runs that select nothing have no report.
-- API (system administrator):
-
-  | Method | Path | Result |
-  |---|---|---|
-  | `GET` | `/api/v1/retention/runs?policy=&status=&from=&to=&dryRun=&excludeEmpty=&cursor=&limit=&sort=` | newest first |
-  | `GET` | `/api/v1/retention/runs/{runId}` | one run with configuration snapshot |
-  | `GET` | `/api/v1/retention/runs/{runId}/report` | `text/csv`; `404` when none |
-  | `GET` | `/api/v1/retention/runs/{runId}/items?status=&cursor=` | per-version records while retained |
-
-- Timestamps are RFC 3339 throughout.
+- **Kinds.** A run is a *preview* (selects, changes nothing, records what it would remove with the bytes it would free), an *apply*
+  (the rule's action) or an *execute* (the rule's marks, R-STOR-041). Each is a row of `cleanup_runs` and a job `cleanup-run` of the
+  queue `default` (exclusive per run, one attempt), claimed by a `worker` (R-STOR-046).
+- **Schedules** use the dialect of R-STOR-025 (five fields, UTC, day of week 0-6 or `SUN`-`SAT`; `invalid_schedule` otherwise). A
+  schedule two of whose fire times within the 1,461 days after the save lie closer than `cleanup.min_schedule_interval` answers
+  `422 schedule_too_frequent`. The task `cleanup-dispatch` (every minute, queue `maintenance`, mutating: none is queued in the read-only
+  maintenance mode, R-OPS-024) queues a run of every enabled rule whose `next_run_at` came, moves a permanent rule's to its next fire
+  time and clears a one-time rule's; a rule with an open run skips that slot.
+- **One run per rule** (the unique index of the open runs; a second trigger answers `409 cleanup_run_active`). **At most
+  `cleanup.max_concurrent_runs` run across the replicas**: every start of a waiting run happens in a transaction that first locks the
+  one row of `cleanup_run_gate` and counts the running runs, from the transaction that queues a run, from a run's end and from the
+  dispatch; a run beyond the limit waits as `queued` ([Q-STOR-550](#q-stor-550--a-full-gate-leaves-a-run-queued-and-its-start-comes-from-a-runs-end-or-the-dispatch)).
+  Beyond `cleanup.queue_size` waiting runs a person's trigger answers `429 cleanup_queue_full`, the dispatch puts the rule off to its
+  next minute and logs it.
+- **Bounds.** A run stops `stopped-limit` at `cleanup.max_run_duration` (from its first start) or after `cleanup.max_versions_per_run`
+  removed or marked versions (selected, for a preview); it stops `failed` when `cleanup.error_threshold_percent` of its removals failed
+  after at least 100 attempts. Every batch of `cleanup.batch_size` is a transaction of its own; what it removed stays removed and the
+  next run evaluates from scratch.
+- **Before every batch** a run reads its status (a stop) and, when it removes, the deletion pause of R-STOR-024: while it is set, the
+  run ends `stopped` with `deletions_paused` and removes nothing more.
+- **Drain and loss.** A drain releases the run's job; another worker continues the run with its counters and its first start. A run
+  whose job ended or is gone while it runs (a lost worker, a restore) is failed `worker_lost` by the dispatch.
 
 ```sql
-CREATE TABLE retention_runs (
-    id               uuid PRIMARY KEY,
-    policy_key       text,                     -- not a FK: history outlives the policy
-    policy_snapshot  jsonb NOT NULL,
-    dry_run          boolean NOT NULL,
-    manual           boolean NOT NULL,
-    triggered_by     uuid,
-    status           text NOT NULL,
-    started_at       timestamptz,
-    finished_at      timestamptz,
-    counters         jsonb NOT NULL DEFAULT '{}',
-    blob_sha256      bytea REFERENCES blobs (sha256),   -- CSV report; guard and release triggers installed
-    error            text
-);
-CREATE INDEX retention_runs_blob ON retention_runs (blob_sha256);
-CREATE INDEX retention_runs_policy ON retention_runs (policy_key, started_at DESC);
-
-CREATE TABLE retention_run_items (
-    run_id        uuid NOT NULL REFERENCES retention_runs (id) ON DELETE CASCADE,
-    seq           integer NOT NULL,
-    repository    text NOT NULL,
-    package       text NOT NULL,
-    version       text NOT NULL,
-    lead_path     text NOT NULL,
-    size          bigint,
-    created_at    timestamptz,
-    last_download timestamptz,
-    status        text NOT NULL,
-    message       text,
-    PRIMARY KEY (run_id, seq)
-);
+CREATE TABLE cleanup_run_gate (id smallint PRIMARY KEY DEFAULT 1 CHECK (id = 1));  -- one row, seeded by the migration
 ```
 
-Configuration:
+Configuration ([cleanup.go](../../internal/config/cleanup.go), [Q-STOR-552](#q-stor-552--the-bounds-are-keys-of-cleanup-and-a-runs-duration-is-one-key-not-a-field-of-each-rule)):
 
 ```yaml
-retention:
-  history_retention: 2160h       # default (proposed): runs and reports kept 90 days
-  item_detail_retention: 720h    # default (proposed): per-version records kept 30 days
+cleanup:
+  min_schedule_interval: 6h      # default
+  max_concurrent_runs: 3         # default
+  queue_size: 10                 # default
+  max_versions_per_run: 100000   # default
+  max_run_duration: 2h           # default
+  error_threshold_percent: 10    # default
+  batch_size: 500                # default; versions removed or marked per transaction
+  history_retention: 2160h       # default (90 days)
+  item_detail_retention: 720h    # default (30 days)
 ```
 
-Acceptance criteria:
+Acceptance criteria (built, test/integration/cleanup):
 
-- After a dry run that selects three versions, `curl …/runs/{id}/report` returns a CSV with a
-  header and three rows; a run selecting nothing answers `404` for the report.
-- The report blob survives garbage collection while the run row exists and is collected after
-  the run row expires.
+- `0 * * * *` answers `422 schedule_too_frequent`, `0 */6 * * *` is accepted, `0 3 * * 7` answers `invalid_schedule`.
+- With `cleanup.max_concurrent_runs: 1` and a run running, a second rule's run answers `202` with `queued` and runs once the first ended.
+
+### R-STOR-041 · Marks, Keep, execution, stop and disable all
+Priority: **P1** · Covers: RET-014, RET-015, RET-016, RET-017
+
+- **Marks.** An apply of a `schedule` rule marks what it selects (a row of `cleanup_marks` per rule and version, one per run event
+  `cleanup.version.marked` per batch) with the time it is executed: none (the button), the one-time rule's `execute.at`, or
+  `execute.afterDays` after the mark. A version marked already keeps its first mark; a marked version of a package the run evaluated
+  that the rule no longer selects loses its mark (`unmarked`).
+- **Keep.** `POST /api/v1/cleanup-marks/{markId}/keep` (`delete` on the version) removes the mark and records an exception of the
+  version for that rule: the rule never marks or deletes it again until the exception is removed (`cleanup.version.kept`,
+  `cleanup.exception.removed`).
+- **Execution.** The button executes every mark of the rule; the dispatch executes the marks whose time came. Every marked version is
+  evaluated again against the rule and the protections, in the removal's transaction (R-STOR-038): one the rule no longer selects
+  loses its mark and stays (`unmatched`, "no longer matches" in the report). An execution only ever deletes less than the marks said.
+- **Stop.** `POST …/stop` ends a queued run `stopped` at once and tells a running one, which ends `stopped` before its next batch on
+  whichever worker runs it.
+- **Disable all.** `POST /api/v1/cleanup-rules/disable-all` disables every enabled rule (`cleanup.rules.disabled`); open runs go on
+  and are stopped one by one.
+- **Audit**: `cleanup.rule.created`, `cleanup.rule.changed`, `cleanup.rule.deleted`, `cleanup.rules.disabled`, `cleanup.run.started`
+  (a person's or the schedule's trigger), `cleanup.marks.executed`, `cleanup.run.stopped`, `cleanup.run.finished` (status and
+  counts), `cleanup.version.marked`, `cleanup.version.kept`, `cleanup.exception.removed`; every removed file is recorded by the item
+  store's `artifact.deleted` and the format's own events with the actor `system:cleanup`.
+
+```sql
+CREATE TABLE cleanup_marks (
+    id uuid PRIMARY KEY, rule_id uuid NOT NULL REFERENCES cleanup_rules (id) ON DELETE CASCADE,
+    repo_id bigint NOT NULL, version_id bigint NULL, item_id bigint NULL,   -- the version, or the file of a format without versions
+    run_id uuid NULL, marked_at timestamptz NOT NULL, execute_at timestamptz NULL
+);
+CREATE TABLE cleanup_exceptions (
+    id uuid PRIMARY KEY, rule_id uuid NOT NULL REFERENCES cleanup_rules (id) ON DELETE CASCADE,
+    repo_id bigint NOT NULL, version_id bigint NULL, item_id bigint NULL, created_at timestamptz NOT NULL, created_by uuid NULL
+);
+```
+
+Acceptance criteria (built, test/integration/cleanup):
+
+- A kept version is not selected by the next run; the execution of the button removes the other marked versions through npm's own
+  removal (the package document no longer lists them).
+- A mark whose time came is executed by the dispatch.
+
+### R-STOR-042 · Run history, report and metrics
+Priority: **P1** · Covers: RET-020, RET-021
+
+- A run's row keeps the rule as it ran, its kind, trigger, the person who asked, its status (`queued`, `running`, `stopping`,
+  `completed`, `completed-with-errors`, `stopped`, `stopped-limit`, `failed`), its times, its error code and detail, and the counts
+  `evaluated`, `selected`, `marked`, `unmarked`, `removed`, `unmatched`, `failed`, `bytes` (logical size) and `bytesFreed` (of it, the
+  content no other item held, which collection frees after its grace).
+- Each version a run selected, marked, unmarked, removed, found no longer matching or failed on is a row of `cleanup_run_items`
+  (repository, package, version, path, size, bytes freed, created, last download, status, message), kept for
+  `cleanup.item_detail_retention`; the runs for `cleanup.history_retention`. The dispatch removes both in bounded batches.
+- The report `GET /api/v1/cleanup-runs/{runId}/report` is the run's items as CSV (RFC 4180, UTF-8, a header and one row per item),
+  read from those rows while they are kept ([Q-STOR-549](#q-stor-549--the-report-is-read-from-the-runs-items)).
+- Metrics: `quader_cleanup_runs_total{outcome}`, `quader_cleanup_versions_removed_total`, `quader_cleanup_bytes_freed_total`,
+  `quader_cleanup_versions_marked` (gauge, set by the dispatch).
+
+```sql
+CREATE TABLE cleanup_runs (
+    id uuid PRIMARY KEY, rule_id uuid NULL REFERENCES cleanup_rules (id) ON DELETE SET NULL,
+    scope text NOT NULL, repo_id bigint NULL, rule_key text NOT NULL, rule_snapshot jsonb NOT NULL,
+    kind text NOT NULL, trigger text NOT NULL, triggered_by uuid NULL, status text NOT NULL, job_id uuid NULL,
+    queued_at timestamptz NOT NULL, started_at timestamptz NULL, finished_at timestamptz NULL,
+    evaluated bigint, selected bigint, marked bigint, unmarked bigint, removed bigint, unmatched bigint, failed bigint,
+    bytes bigint, bytes_freed bigint, error_code text NULL, error_detail text NULL
+);
+CREATE TABLE cleanup_run_items (
+    run_id uuid NOT NULL REFERENCES cleanup_runs (id) ON DELETE CASCADE, seq bigint,
+    repo_id bigint, repository text, package text, version text, path text, version_id bigint NULL, item_id bigint NULL,
+    size bigint, bytes_freed bigint, created_at timestamptz NULL, last_download_at timestamptz NULL, status text, message text NULL
+);
+```
+
+Acceptance criteria (built, test/integration/cleanup):
+
+- After a preview that selects four versions, the report is a header and four rows, and every version is still stored.
+
+## Build cleanup, caps and the remote-cache expiry
+
+Build cleanup (R-STOR-043) is specified, not built; it would be a kind of rule beside the cleanup rules above.
 
 ### R-STOR-043 · Build cleanup policy and per-build retention
 Priority: **P1** · Covers: RET-023, RET-037
@@ -6855,8 +6773,7 @@ load exceeds one replica (INV-12), so no mechanism on this page may depend on th
 | Usage fold (R-STOR-003), cap enforcement (R-STOR-044, P1) | `worker`, every replica | Loops that lock their rows with `FOR UPDATE SKIP LOCKED`; any number of workers, no lease |
 | Collection, orphan sweep, scrub, reconciliation, remote-cache cleanup (R-STOR-025 to R-STOR-027, R-STOR-045, R-STOR-056) | `worker` | Jobs of the queue `maintenance` with an exclusive dedup key in the job table (Q-STOR-10, Q-STOR-13); each walks every connection of the worker's configuration |
 | Storage summary (R-STOR-028) | `worker` | The task of [operations-and-observability.md](operations-and-observability.md) R-OPS-023; reads are served by any `web` replica from its snapshot table |
-| Retention runs, build retention, background deletes, copies, moves and trash restorations (R-STOR-018, R-STOR-019, R-STOR-023, R-STOR-040, R-STOR-043) | `worker` | Jobs of the queue `default` ([architecture.md](architecture.md) R-ARCH-016; retention runs and build retention with the dedup keys registered there); the retention run limit through the row lock of `retention_run_gate` (R-STOR-040) |
-| Retention reports (R-STOR-042) | `worker` | Written by the run through the upload pipeline and the worker's spool |
+| Cleanup runs, build retention, background deletes, copies, moves and trash restorations (R-STOR-018, R-STOR-019, R-STOR-023, R-STOR-040, R-STOR-043) | `worker` | Jobs of the queue `default` ([architecture.md](architecture.md) R-ARCH-016; a cleanup run exclusive per run, its start through the row lock of `cleanup_run_gate`, R-STOR-040); the task `cleanup-dispatch` on the queue `maintenance` |
 | Startup check (R-STOR-035) | `web`, `worker` | Per replica and connection, before its first readiness (R-STOR-060) |
 
 - **Local storage.** The spool is the only local storage on this page: one per `web` and `worker`
@@ -6933,7 +6850,7 @@ leaves for storage.
   | `pending_sidecars` | `transient` | Declarations waiting for a file for at most `storage.sidecars.pending_ttl` |
   | `repository_usage`, `storage_usage_totals`, `storage_usage_deltas` | `data` | Exported, then recomputed by the restore (below) |
   | `storage_findings`, `storage_events`, `storage_counts` | `data` | The history of the stored content, most wanted after a disaster (R-STOR-108 to R-STOR-110, Q-STOR-515); the copies the restore writes as `missing` open findings of their own, and the task `storage-history` resolves the restored open findings no copy holds any more |
-  | every other table of this page | `data` | Items (trashed ones included), packages, versions, properties, download statistics, property sets, retention policies, runs and run items, `retention_run_gate` (its one row), `cap_outbox` (pending cap evaluations; evaluating a group again is harmless) |
+  | every other table of this page | `data` | Items (trashed ones included), packages, versions, properties, download statistics, property sets, the cleanup rules, their marks, exceptions, runs and run items, `cleanup_run_gate` (its one row; a run caught running is failed `worker_lost` by the restored installation's dispatch), `cap_outbox` (pending cap evaluations; evaluating a group again is harmless) |
 
 - **Restore fix-ups.** In the fix-up transaction of R-BAK-022 the restore calls
   `storage_usage_recount()` (R-STOR-003), because the `blobs` filter drops rows that the exported
@@ -7083,15 +7000,17 @@ storage:
     multipart_max_age: 24h               # default (proposed)
   scrub:
     run_duration: 50m                    # default (R-STOR-027; the period and the throttle are keys of each connection)
-retention:
-  min_schedule_interval: 6h              # default (proposed)
-  max_concurrent_runs: 3                 # default (proposed)
-  queue_size: 10                         # default (proposed)
-  max_versions_per_run: 100000           # default (proposed)
-  error_threshold_percent: 10            # default (proposed)
-  batch_size: 500                        # default (proposed)
-  history_retention: 2160h               # default (proposed)
-  item_detail_retention: 720h            # default (proposed)
+cleanup:                                 # the cleanup rules, R-STOR-040 and R-STOR-042
+  min_schedule_interval: 6h              # default
+  max_concurrent_runs: 3                 # default
+  queue_size: 10                         # default
+  max_versions_per_run: 100000           # default
+  max_run_duration: 2h                   # default
+  error_threshold_percent: 10            # default
+  batch_size: 500                        # default
+  history_retention: 2160h               # default
+  item_detail_retention: 720h            # default
+retention:                               # build cleanup and caps, specified, not built
   build_retention_wait: 60s              # default (proposed)
   caps:
     interval: 5m                         # default (proposed)
@@ -7234,9 +7153,12 @@ connections; each message names the keys.
   last bytes leave (R-STOR-013); the scrub reads every copy whole once per period and catches
   damage at rest (R-STOR-027), and the reconciliation replaces a damaged copy from another
   connection (R-STOR-056).
-- **Mass deletion is privileged and observable.** Retention policies, trash purge, garbage
-  collection and the orphan sweep are system-administrator operations; policies start disabled
-  and can be dry-run; every run, trigger and removal is audited (INV-16).
+- **Mass deletion is privileged and observable.** A repository's cleanup rule needs `manage` and `delete` on the repository, an
+  instance-wide rule the system role `admin`, keeping a marked version `delete` on it; trash purge, garbage collection and the orphan
+  sweep are system-administrator operations. A rule marks by default and waits for the button, every rule can be previewed, every
+  removal is evaluated again under the package's lock, a run is bounded by `cleanup.max_versions_per_run` and stopped by the deletion
+  pause, and every rule change, run, trigger, mark, keep and removal is audited (INV-16). A rule's removal is permanent while the
+  trash can is not built (H-2579).
 - **Download statistics are personal data.** `last_downloader` links a principal to a download;
   it is cleared when the principal is erased (R-STOR-015).
 
@@ -12101,6 +12023,98 @@ counts no repository when that read fails, rather than refusing the write. The d
 it needs `settings:read`, which every role holds only with `projects:read`, and which reads every repository's figure in the
 storage summary anyway (R-OPS-004, R-STOR-028).
 
+### Q-STOR-546 · A cleanup rule is enabled when created and schedules its deletions unless it says delete
+
+Status: **Decided by the development agent** under the owner's rules "simple by default" (2026-11-12) and "reliability first"; it
+stands until the owner objects. Built: [R-STOR-037](#r-stor-037--cleanup-rule-model-and-lifecycle).
+
+Context: the specified retention policy was created disabled and enabled by a call of its own, a guard against a rule that deletes at
+its first schedule. The owner's #82 asks for deleting directly or marking a scheduled deletion that a button or a time executes.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Enabled when created; without `action` it marks (`schedule`) and its marks wait for the button (chosen) | The plain path removes nothing before a person looked at the marks; a rule does what its form says without a second step; `delete` is a deliberate choice | A rule written with `action: delete` and a permanent schedule removes at its first slot |
+| (b) Created disabled, enabled by a call (the specified model) | A second look before anything runs | Two steps for every rule; a disabled rule that marks harms nothing, so the step guards only `delete` |
+| (c) `delete` as the default | One step less for the owner's "direkt löschen" | Nothing reversible on the plain path |
+
+**Choice:** (a). The screen (W82-C) asks for confirmation with the preview's numbers before a first run that deletes; `enabled` stays,
+because `POST /api/v1/cleanup-rules/disable-all` (R-STOR-041) and a pause of one rule need it.
+
+### Q-STOR-547 · The newest versions and the latest follow the format's order, not the time of storing
+
+Status: **Decided by the development agent** from the plan of W-82 (the owner's "nicht die aktuelle major Version", "älterer Patch-Level
+einer älteren Minor-Version"); it stands until the owner objects. Built: [R-STOR-038](#r-stor-038--conditions-patterns-and-protections).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The stored sort key of the format's order; strings the format does not rank after every version, newest first by their time (chosen) | The same "newest" as the package screens and the latest version (Q-API-429, Q-API-431); a backport `1.2.9` pushed after `2.0.0` is not the newest | None found |
+| (b) `created_at` (the specified `keepNewest`) | Format-independent | A backport counts as the newest and keeps an older line alive while a newer release goes |
+
+**Choice:** (a).
+
+### Q-STOR-548 · A one-time rule's marks are executed at a time, a permanent rule's days after each mark
+
+Status: **Decided by the development agent** (the plan's reading of the owner's "auf Kopfdruck oder Zeitpunkt"); it stands until the owner
+objects. Built: [R-STOR-041](#r-stor-041--marks-keep-execution-stop-and-disable-all).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The button for both; a one-time rule also a date and time, a permanent rule also N days after each mark (chosen) | A permanent rule marks again on every run: a fixed date has passed after its first execution, "N days after marking" is the only time a recurring mark can have | Two forms of a time in one field |
+| (b) A date and time for both | One form | A permanent rule's later marks would be executed at once, without the time to look the owner asked for |
+
+**Choice:** (a).
+
+### Q-STOR-549 · The report is read from the run's items
+
+Status: **Decided by the development agent**; it stands until the owner objects. Built: [R-STOR-042](#r-stor-042--run-history-report-and-metrics).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The CSV is rendered from `cleanup_run_items` at each request, while they are kept (chosen) | No blob of the product's own beside the content, no reference triggers, no upload pipeline in a run; the report and the items list can never disagree | After `cleanup.item_detail_retention` (30 days) a run's report is its header alone; the run's counts stay for `cleanup.history_retention` |
+| (b) A CSV blob written at the run's end, referenced by the run (the specified model) | The report outlives the items | A second copy of the items, a blob reference table with its triggers, a write of every run |
+
+**Choice:** (a).
+
+### Q-STOR-550 · A full gate leaves a run queued, and its start comes from a run's end or the dispatch
+
+Status: **Decided by the development agent**; it stands until the owner objects. Built: [R-STOR-040](#r-stor-040--runs-scheduling-limits-and-concurrency).
+
+Context: R-STOR-040 specified a run's job that, at the limit, goes back to `queued` without counting its attempt. The job framework
+releases a job without counting only at a shutdown (R-ARCH-016).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A run gets its job only when a slot is free: the transaction that queues a run, a run's end and the dispatch each lock the gate's row, count the running runs and start the oldest waiting ones (chosen) | No change of the job framework; no job ever waits for a slot; the count and the start are one transaction under one lock, so two replicas cannot take one slot | A slot that frees without a run's end (a lost worker) is taken at the next dispatch, within a minute |
+| (b) A release-without-attempt in the job framework | As specified | A change of R-ARCH-016 for one user |
+
+**Choice:** (a).
+
+### Q-STOR-551 · An instance-wide rule's selectors are matched by name when a run starts
+
+Status: **Decided by the development agent** under the owner's rule of no backward compatibility before the first stable release
+(2026-11-06, simplest first); it stands until the owner objects. Built: [R-STOR-037](#r-stor-037--cleanup-rule-model-and-lifecycle).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Both lists matched by name when a run starts (chosen) | One rule for include and exclude; an exclude protects whatever repository carries the name, as R-STOR-038 asked | A repository deleted and created again under an included name is reached again (H-2578) |
+| (b) Key selectors of the include stored by ID (the specified model) | A re-created repository is not reached | A second binding of selectors beside authorization's, and a rule whose includes all vanished is "inert" |
+
+**Choice:** (a).
+
+### Q-STOR-552 · The bounds are keys of cleanup, and a run's duration is one key, not a field of each rule
+
+Status: **Decided by the development agent** under the owner's rules "simple by default" and "no invented options"; it stands until the
+owner objects. Built: [R-STOR-040](#r-stor-040--runs-scheduling-limits-and-concurrency).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `cleanup.*` keys of the configuration, `cleanup.max_run_duration` (2h) among them; no `maxRunDurationMinutes` per rule (chosen) | The rule's editor holds only what the owner asked for; the operator bounds every run at one place; the section is named as the feature | A rule that should run shorter than the others cannot say so |
+| (b) The specified `retention.*` keys and a duration per rule | As specified | A knob per rule nobody asked for; a name of the feature that no longer exists |
+
+**Choice:** (a). Every key is needed: the schedule's minimum and the queue keep a rule from loading the installation, the concurrency and
+the batch bound the database's work, the version and time bounds bound one run and its audit events, the two retentions bound the
+history's tables.
+
 ## What this does not cover
 
 ### H-11 · Object-store principals bypass Quader's authorization and integrity checks
@@ -12164,3 +12178,33 @@ in any project, holds the same bytes. Live wherever content is uploaded; what ma
 presence elsewhere is itself confidential, not a public package. Accepted by the owner on 2026-11-06: the caller needs the exact
 bytes already, and padding a hit to the time of a write would only narrow the signal. Revisit when an operator has to keep
 confidential files of projects apart; closing it then means answering a hit no sooner than a write of the same size would take.
+
+### H-2577 · A remote OCI repository's tags are not selected by a cleanup rule
+
+Stage: R-STOR-039. Subject: every remote OCI repository with a cleanup rule. A remote's tags are cache entries (R-OCI-036), not rows of
+`package_versions`, so the engine finds no version of an image name in such a repository and a rule there selects nothing; the images
+stay cached, as D11 keeps them without a rule. Live from the owner's answer to O2 of W-82 (2026-12-05) for every remote OCI repository a
+rule is written for; what makes it real is an operator who expects the rule to shrink that cache. What would close it: units of the
+remote's tag entries beside the version rows, removed through the remote's eviction (package W82-D, with the untagged-image retention).
+
+### H-2578 · An instance-wide cleanup rule reaches a repository created again under an included name
+
+Stage: R-STOR-037, [Q-STOR-551](#q-stor-551--an-instance-wide-rules-selectors-are-matched-by-name-when-a-run-starts). Subject: every
+instance-wide rule whose `repositories.include` names a repository by key. The selectors are matched by name when a run starts: a
+repository deleted and created again under that name is cleaned by the rule as the old one was. Dormant until an administrator writes
+such a rule and a repository is re-created under its name; an exclude protects by name, so a protected name stays protected.
+
+### H-2579 · A cleanup rule's removal is permanent
+
+Stage: R-STOR-038, R-STOR-041. Subject: every version a rule with `action: delete` or an execution of marks removes. The trash can
+(R-STOR-022) is not built: a removal is undone only by a point-in-time restore before `gc` collected the content
+(`storage.gc.grace_period`, 24h). Live from the first rule that deletes; what makes it real is a pattern or a condition wider than meant.
+What bounds it: the plain path marks and waits for the button (Q-STOR-546), the preview's numbers, `cleanup.max_versions_per_run`, the
+re-check at every execution, and the deletion pause, which stops every run before its next batch.
+
+### H-2580 · A version's read shows the mark of one of its rows
+
+Stage: R-STOR-037 (the member `cleanup` of a version's reads). Subject: a version stored in several repositories the caller reads.
+The package screens describe a version by its oldest visible row (R-API-029); the member names that row's mark only, so a mark on the
+version's row in another repository shows only where the list is narrowed to that repository, or in the rule's marks. Live wherever one
+version sits in several repositories and a rule marks one of them.

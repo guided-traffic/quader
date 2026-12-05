@@ -242,6 +242,8 @@ type App struct {
 	scannerSrv *httpserver.Server
 	// downloadsState holds the download queue of the remote repositories (wire_remote_downloads.go).
 	downloadsState
+	// cleanupState holds the engine of the cleanup rules (wire_cleanup.go).
+	cleanupState
 	// requestsState holds the requests for an allow and the retention of what was fetched for examination (wire_delivery_requests.go).
 	requestsState
 	// catalogueState holds the upstream catalogue of the remote repositories (wire_upstream_catalogue.go).
@@ -748,8 +750,10 @@ func (a *App) apiOptions(doc *v1.Document, bastion v1.BastionServices, legal *le
 		Cache:     a.cacheAPI(),
 		// The delivery rules of a remote repository (wire_delivery_rules.go).
 		DeliveryRules: a.deliveryRulesAPI(),
-		Deb:           a.debAPI(),
-		Resolution:    a.resolutionExplainer(),
+		// The cleanup rules (wire_cleanup.go).
+		Cleanup:    a.cleanupAPI(),
+		Deb:        a.debAPI(),
+		Resolution: a.resolutionExplainer(),
 		// The imprint and the privacy notice of ui.legal, rendered once above (R-UI-225).
 		Legal: legal,
 		// The operations of the Bastion work answer 501 until their packages are built (wire_bastion.go).

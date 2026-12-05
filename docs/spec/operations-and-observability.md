@@ -3120,6 +3120,7 @@ shared key is offered again on the next scheduler tick, so it is postponed, neve
 | `mirror-dispatch` | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-053: starts the passes of the remote repositories in mode `mirror` that are due; queue `maintenance` (Q-ARCH-321), exclusive | `* * * * *` (repositories-and-proxy.md) |
 | `remote-downloads-dispatch` | [remote-curation.md](remote-curation.md) R-CUR-011: lets the running rows whose job ended wait again, starts the waiting rows of a remote repository's download queue whose next attempt came, goes one step on with every bulk that expands, ends the bulks whose rows all ended, removes finished rows after their retention and sets the gauge `quader_remote_downloads` | `* * * * *` (remote-curation.md) |
 | `remote-examination-cleanup` | [remote-curation.md](remote-curation.md) R-CUR-016: removes what was fetched for examination and not delivered after the repository's `remote.delivery.examinedRetentionDays`, drops the examination rows of versions the rules deliver now, and removes the request entries without an asker after `proxy.delivery.request_retention` (R-CUR-015); mutating | `0 4 * * *` (remote-curation.md) |
+| `cleanup-dispatch` | [storage.md](storage.md) R-STOR-040: fails the cleanup runs whose worker was lost, queues a run of every enabled cleanup rule whose time came and an execution of every rule with marks whose time came, starts the runs that wait for one of `cleanup.max_concurrent_runs` slots, removes the runs and their items after `cleanup.history_retention` and `cleanup.item_detail_retention`, and sets the gauge `quader_cleanup_versions_marked`; queue `maintenance`, exclusive, mutating | `* * * * *` (storage.md) |
 | `remote-cache-cleanup` | [storage.md](storage.md) R-STOR-045; the per-repository expiry setting belongs to [repositories-and-proxy.md](repositories-and-proxy.md) (RET-036, RMT-021); specified, not built | `0 3 * * *` (proposed, storage.md) |
 | `token-cleanup`, `session-cleanup` | [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-043 (R-AUTH-023; R-AUTH-010, R-AUTH-034) | `40 3 * * *` and `*/10 * * * *` (identity-and-authentication.md) |
 | `token-expiry-notice` | [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-043, R-AUTH-032: writes `token.expiring` for tokens entering the notice period | `0 6 * * *` (identity-and-authentication.md) |
@@ -3147,8 +3148,8 @@ shared key is offered again on the next scheduler tick, so it is postponed, neve
 | `bastion-catalogue` | [bastion.md](bastion.md) R-BAS-105: the reconciliation of the Bastions' public catalogues by fingerprints; the job of the same name also runs 5 s after a change (Coalesce key `bastion-catalogue`, queue `default`) | `41 * * * *` (hourly, bastion.md) |
 | `status-badges` | [api-and-ui.md](api-and-ui.md) R-API-087: reads every kept status badge live and rewrites the ones whose state moved; the job of the same name also runs 5 s after a change, while a badge is kept (Coalesce key `status-badges`, queue `default`) | `23 * * * *` (hourly, api-and-ui.md) |
 
-Retention policies ([storage.md](storage.md)) carry their own schedules and appear in the job list,
-not in the task list.
+Cleanup rules ([storage.md](storage.md) R-STOR-037) carry their own schedules: the task `cleanup-dispatch` starts their runs, each a
+job `cleanup-run` of the job list, not a task of its own.
 
 **The table is the registry.** Every task a replica registers is a row of the table, with the schedule it runs when its key is
 absent, and a row that says "specified, not built" names a task no replica registers yet. The unit test

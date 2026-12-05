@@ -200,6 +200,8 @@ type Options struct {
 	// DeliveryRules holds the services of the delivery rules of a remote repository (delivery_rules_api.go); a nil member answers
 	// their operations with 503.
 	DeliveryRules DeliveryRulesServices
+	// Cleanup are the services of the cleanup rules (cleanup_api.go, storage.md R-STOR-037 to R-STOR-042).
+	Cleanup CleanupServices
 	// <<< T-24 rules
 	// >>> T-24 requests
 	// DeliveryRequests holds the services of the requests for an allow and of the discard of what was fetched for examination

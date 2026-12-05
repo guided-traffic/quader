@@ -470,6 +470,19 @@ const (
 	CodeTooManyRequests = "too_many_requests"
 	// CodeDelivered: a discard of a version the rules deliver (409, R-CUR-016).
 	CodeDelivered = "delivered"
+
+	// The cleanup rules (storage.md R-STOR-037 to R-STOR-042).
+	//
+	// CodeInvalidSchedule: a schedule that is no five-field expression of R-STOR-025 (422).
+	CodeInvalidSchedule = "invalid_schedule"
+	// CodeScheduleTooFrequent: two fire times of a cleanup rule's schedule lie closer than cleanup.min_schedule_interval (422, R-STOR-040).
+	CodeScheduleTooFrequent = "schedule_too_frequent"
+	// CodeCleanupRunActive: a run of the rule is queued or running; the answer names it (409, R-STOR-040).
+	CodeCleanupRunActive = "cleanup_run_active"
+	// CodeCleanupQueueFull: cleanup.queue_size runs wait already (429, R-STOR-040).
+	CodeCleanupQueueFull = "cleanup_queue_full"
+	// CodeRuleDisabled: a run that changes content of a disabled cleanup rule (409, R-STOR-041).
+	CodeRuleDisabled = "rule_disabled"
 )
 
 // <<< remote curation
@@ -1130,6 +1143,11 @@ var registry = []CodeInfo{
 	{CodeAlreadyDelivered, Conflict, "Already delivered", "The repository's delivery rules deliver this package or version; there is nothing to ask for."},
 	{CodeTooManyRequests, RateLimited, "Too many open requests", "You hold the most open requests you may in this repository (proxy.delivery.open_requests_per_person). Withdraw one, or wait for a decision."},
 	{CodeDelivered, Conflict, "Delivered", "The repository's delivery rules deliver the version, so it is not held for examination and is not discarded. Remove it as any cached item, or block it first."},
+	{CodeInvalidSchedule, Invalid, "Invalid schedule", "The schedule is not an expression of five fields in UTC (minute, hour, day of month, month, day of week 0-6 or SUN-SAT); seconds, `?` and `7` are not accepted."},
+	{CodeScheduleTooFrequent, Invalid, "Schedule too frequent", "Two consecutive runs of the schedule lie closer than cleanup.min_schedule_interval; choose a schedule that runs less often."},
+	{CodeCleanupRunActive, Conflict, "Cleanup run active", "A run of this cleanup rule is queued or running; the answer names it. Wait for it to end, or stop it."},
+	{CodeCleanupQueueFull, RateLimited, "Cleanup queue full", "As many cleanup runs wait as the installation allows (cleanup.queue_size). Try again once runs have ended."},
+	{CodeRuleDisabled, Conflict, "Rule disabled", "The cleanup rule is disabled: it can be previewed, edited and deleted, but a run that changes content needs it enabled."},
 	// <<< remote curation
 	//
 	// >>> M6b mirror

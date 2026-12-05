@@ -60,10 +60,21 @@ var ownerRightsExempt = map[string]string{
 	"runRepositoryMirror": "repositories:write-config or an Owner of the project, both through the decision point with the scope",
 	"putDeliveryRule":     "manage on the repository or the role admin, through the decision point with the scope (R-CUR-005)",
 	"deleteDeliveryRule":  "manage on the repository or the role admin, through the decision point with the scope (R-CUR-005)",
-	"checkDeliveryRules":  "a question that writes nothing: read on the repository through the decision point with the scope (R-CUR-005)",
-	"switchDeliveryRule":  "manage on the repository or the role admin, through the decision point with the scope (R-CUR-005, R-CUR-024)",
-	"allowStoredPackages": "manage on the repository or the role admin, through the decision point with the scope (R-CUR-005, R-CUR-025)",
-	"revokeBastionToken":  "endpoints:write or tokens:revoke through the decision point, with the scope (requireAny)",
+	// The cleanup rules of a repository (cleanup_api.go, R-STOR-037): manage and delete on the repository, which the role admin holds,
+	// through the decision point with the scope (cleanupRepo); a run's stop on its rule's repository or the role admin (cleanupRun); a
+	// mark's keep delete on the marked version (cleanupDecideKeep).
+	"createRepositoryCleanupRule":          "manage and delete on the repository through the decision point with the scope (R-STOR-037)",
+	"replaceRepositoryCleanupRule":         "manage and delete on the repository through the decision point with the scope (R-STOR-037)",
+	"deleteRepositoryCleanupRule":          "manage and delete on the repository through the decision point with the scope (R-STOR-037)",
+	"runRepositoryCleanupRule":             "manage and delete on the repository through the decision point with the scope (R-STOR-041)",
+	"executeRepositoryCleanupRule":         "manage and delete on the repository through the decision point with the scope (R-STOR-041)",
+	"deleteRepositoryCleanupRuleException": "manage and delete on the repository through the decision point with the scope (R-STOR-041)",
+	"stopCleanupRun":                       "manage and delete on the run's repository, or the role admin, through the decision point with the scope (R-STOR-041)",
+	"keepCleanupMark":                      "delete on the marked version through the decision point with the scope (R-STOR-041)",
+	"checkDeliveryRules":                   "a question that writes nothing: read on the repository through the decision point with the scope (R-CUR-005)",
+	"switchDeliveryRule":                   "manage on the repository or the role admin, through the decision point with the scope (R-CUR-005, R-CUR-024)",
+	"allowStoredPackages":                  "manage on the repository or the role admin, through the decision point with the scope (R-CUR-005, R-CUR-025)",
+	"revokeBastionToken":                   "endpoints:write or tokens:revoke through the decision point, with the scope (requireAny)",
 	"updateBastion": "limits:write for the member limits and endpoints:write for every other member through the decision point, with " +
 		"the scope (bastionPatchAllowed, Q-BAS-325)",
 	// >>> T-24 catalogue
@@ -126,6 +137,16 @@ var ownerRightsReads = map[string]string{
 	"getBastion": "endpoints:read or limits:read through the decision point with the scope (GetBastion, R-BAS-093); nothing of the " +
 		"caller's account",
 	"listDeliveryRules": "decided through the decision point with the scope (requireRuleReader, R-CUR-005)",
+	// The cleanup rules (cleanup_api.go): manage on the repository, or the role admin for a run of no repository's rule, through the
+	// decision point with the scope; nothing of the caller's account.
+	"listRepositoryCleanupRules":          "manage on the repository through the decision point with the scope (R-STOR-037)",
+	"getRepositoryCleanupRule":            "manage on the repository through the decision point with the scope (R-STOR-037)",
+	"listRepositoryCleanupRuleRuns":       "manage on the repository through the decision point with the scope (R-STOR-042)",
+	"listRepositoryCleanupRuleMarks":      "manage on the repository through the decision point with the scope (R-STOR-041)",
+	"listRepositoryCleanupRuleExceptions": "manage on the repository through the decision point with the scope (R-STOR-041)",
+	"getCleanupRun":                       "manage on the run's repository, or the role admin, through the decision point with the scope (R-STOR-042)",
+	"listCleanupRunItems":                 "manage on the run's repository, or the role admin, through the decision point with the scope (R-STOR-042)",
+	"getCleanupRunReport":                 "manage on the run's repository, or the role admin, through the decision point with the scope (R-STOR-042)",
 	"getDeliveryRulesSummary": "decided through the decision point with the scope (readerOrModeWriter: a reader of the rules or a writer " +
 		"of the configuration, R-CUR-005, R-CUR-025)",
 	// >>> T-24 downloads

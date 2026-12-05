@@ -206,6 +206,7 @@ func (a *App) registerFormatJobs(r *jobs.Registry) {
 	nugetdata.RegisterDescribeJob(r, a.nugetDescribe.handler("NuGet remote describe", runLate))
 	a.registerRemoteDescribeTask(r)
 	a.registerDownloadJobs(r)
+	a.registerCleanupJobs(r)
 	sigfetch.RegisterKind(r, a.signatureFetchHandler())
 }
 

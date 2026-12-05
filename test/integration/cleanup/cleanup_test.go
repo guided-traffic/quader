@@ -1,0 +1,443 @@
+//go:build integration
+
+// Package cleanup tests the cleanup rules (storage.md R-STOR-037 to R-STOR-042) against the integration stack: PostgreSQL, the object
+// store and one in-process replica of the role all, with npm publishes as the data (a few hundred bytes each) and the management API as
+// the only client. The ages of versions are set in the database; the runs are real jobs of the replica's worker.
+package cleanup
+
+import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
+	"crypto/sha1" //nolint:gosec // dist.shasum is a SHA-1
+	"crypto/sha512"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/guided-traffic/quader/internal/auth/scope"
+	"github.com/guided-traffic/quader/internal/packages/view"
+	"github.com/guided-traffic/quader/test/integration/testenv"
+)
+
+func TestMain(m *testing.M) { os.Exit(testenv.Main(m)) }
+
+// env is one installation with an npm repository and a generic one, a maintainer (manage, delete, deploy, read on both), a reader
+// (read only) and an administrator.
+type env struct {
+	t                       *testing.T
+	st                      *testenv.Stack
+	r                       *testenv.Replica
+	tokMaint, tokRead, tokA string
+}
+
+func newEnv(t *testing.T, extra ...string) *env {
+	t.Helper()
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "cleanup"})
+	e := &env{t: t, st: st}
+	maint, reader, admin := st.User("maint"), st.User("reader"), st.User("root")
+	st.Repository("npm-ci", "local", "npm", `{"local":{"packageOwnership":"off"}}`)
+	st.Repository("files", "local", "generic", "")
+	st.Repository("debs", "local", "deb", "")
+	st.Policy("maintainers", []string{"read", "deploy", "delete", "manage"}, []string{"npm-ci", "files", "debs"}, maint)
+	st.Policy("readers", []string{"read"}, []string{"npm-ci", "files"}, reader)
+	st.Bind("admin", admin)
+	e.tokMaint, e.tokRead, e.tokA = st.Token(maint, scope.Default()), st.Token(reader, scope.Default()), st.Token(admin, scope.Scope{Inherit: true, Admin: true})
+	// The dispatch runs only when a test asks for it (POST /api/v1/system/tasks/cleanup-dispatch/run), so that no minute of the scheduler
+	// moves a run a test is looking at.
+	env := append([]string{
+		"QUADER_STORAGE_STATS_FLUSH_INTERVAL=1s", "QUADER_JOBS_POLL_INTERVAL=200ms",
+		`QUADER_MAINTENANCE_TASKS={"cleanup-dispatch":{"enabled":false,"schedule":"* * * * *"}}`,
+	}, extra...)
+	e.r = st.Start(t, testenv.ReplicaOptions{Name: "all-1", Role: "all", Env: env})
+	return e
+}
+
+const rules = "/api/v1/projects/it/repositories/npm-ci/cleanup-rules"
+
+func (e *env) do(method, path, token string, body any, hdr ...string) testenv.Answer {
+	e.t.Helper()
+	return e.st.Do(e.r, method, path, token, body, hdr...)
+}
+
+func (e *env) must(a testenv.Answer, status int) map[string]any {
+	e.t.Helper()
+	if a.Status != status {
+		e.t.Fatalf("answered %d, want %d: %s", a.Status, status, a.Body)
+	}
+	if len(a.Body) == 0 {
+		return nil
+	}
+	return a.JSON(e.t)
+}
+
+// publish stores one npm version (a tarball of a few hundred bytes) and makes it ageDays old.
+func (e *env) publish(name, version string, ageDays int) {
+	e.t.Helper()
+	a := e.st.Do(e.r, "PUT", "/api/npm/it/npm-ci/"+strings.ReplaceAll(name, "/", "%2f"), e.tokMaint, npmBody(e.t, name, version))
+	if a.Status != 201 {
+		e.t.Fatalf("publish %s@%s: %d %s", name, version, a.Status, a.Body)
+	}
+	e.st.Exec(`UPDATE package_versions pv SET created_at = now() - make_interval(days => $3)
+		FROM packages p, repositories r WHERE p.id = pv.package_id AND r.id = p.repo_id AND r.key = 'npm-ci' AND p.name = $1 AND pv.version = $2`,
+		name, version, ageDays)
+}
+
+// versions are the live versions of a package of npm-ci, sorted.
+func (e *env) versions(name string) []string {
+	e.t.Helper()
+	var out []string
+	e.st.Query(`SELECT pv.version FROM package_versions pv JOIN packages p ON p.id = pv.package_id JOIN repositories r ON r.id = p.repo_id
+		WHERE r.key = 'npm-ci' AND p.name = $1 AND pv.trashed_at IS NULL ORDER BY pv.version`, func(rows pgx.Rows) error {
+		var v string
+		if err := rows.Scan(&v); err != nil {
+			return err
+		}
+		out = append(out, v)
+		return nil
+	}, name)
+	return out
+}
+
+// waitRun waits for a run to end and returns it.
+func (e *env) waitRun(id string) map[string]any {
+	e.t.Helper()
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		run := e.must(e.do("GET", "/api/v1/cleanup-runs/"+id, e.tokMaint, nil), 200)
+		switch run["status"] {
+		case "queued", "running", "stopping":
+		default:
+			return run
+		}
+		if time.Now().After(deadline) {
+			e.t.Fatalf("the run %s did not end: %v", id, run)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+func num(v any) int64 {
+	f, _ := v.(float64)
+	return int64(f)
+}
+
+// TestR_STOR_041_PreviewMarkKeepExecute: one rule of a repository through its whole life. A preview selects and changes nothing; a run
+// marks; a version's reads carry the mark; Keep removes it and the next run does not mark it again; a version downloaded after its mark
+// is no longer selected and loses its mark at the execution, which deletes only what is still marked and selected, through npm's own
+// removal (the package document no longer lists it); the latest version is never touched. Integration, about 4 s, 5 npm versions of a
+// few hundred bytes.
+func TestR_STOR_041_PreviewMarkKeepExecute(t *testing.T) {
+	e := newEnv(t)
+	for i, v := range []string{"1.0.0", "1.1.0", "1.2.0", "1.3.0", "2.0.0"} {
+		e.publish("@acme/w", v, 200-i*10)
+	}
+
+	rule := e.must(e.do("POST", rules, e.tokMaint, map[string]any{
+		"key": "old-ones", "lifetime": "once", "runAt": time.Now().Add(24 * time.Hour).Format(time.RFC3339),
+		"spec": map[string]any{"conditions": map[string]any{"notDownloadedForDays": 30}},
+	}), 201)
+	if rule["action"] != "schedule" || rule["execute"].(map[string]any)["mode"] != "button" || rule["enabled"] != true || len(rule["warnings"].([]any)) != 0 {
+		t.Fatalf("the defaults of the plain path: %v", rule)
+	}
+	t.Run("a reader may not see or write the rules", func(t *testing.T) {
+		if a := e.do("GET", rules, e.tokRead, nil); a.Status != 403 {
+			t.Fatalf("%d %s", a.Status, a.Body)
+		}
+	})
+
+	t.Run("a preview selects every version but the latest and changes nothing", func(t *testing.T) {
+		run := e.must(e.do("POST", rules+"/old-ones/runs", e.tokMaint, map[string]any{"dryRun": true}), 202)
+		run = e.waitRun(run["id"].(string))
+		if run["status"] != "completed" || num(run["selected"]) != 4 || num(run["bytes"]) <= 0 || num(run["marked"]) != 0 {
+			t.Fatalf("%v", run)
+		}
+		if got := e.versions("@acme/w"); len(got) != 5 {
+			t.Fatalf("a preview removed %v", got)
+		}
+		report := e.do("GET", "/api/v1/cleanup-runs/"+run["id"].(string)+"/report", e.tokMaint, nil)
+		if report.Status != 200 || strings.Count(string(report.Body), "\r\n") != 5 || !strings.Contains(string(report.Body), "it/npm-ci,@acme/w,1.0.0") {
+			t.Fatalf("report %d:\n%s", report.Status, report.Body)
+		}
+	})
+
+	var marks []any
+	t.Run("a run marks, the version's read carries the mark, Keep removes it for good", func(t *testing.T) {
+		run := e.must(e.do("POST", rules+"/old-ones/runs", e.tokMaint, nil), 202)
+		if run = e.waitRun(run["id"].(string)); run["status"] != "completed" || num(run["marked"]) != 4 {
+			t.Fatalf("%v", run)
+		}
+		marks = e.must(e.do("GET", rules+"/old-ones/marks", e.tokMaint, nil), 200)["items"].([]any)
+		if len(marks) != 4 {
+			t.Fatalf("%v", marks)
+		}
+		v := e.must(e.do("GET", "/api/v1/packages/"+view.ID("npm", "@acme/w")+"/versions/1.0.0", e.tokRead, nil), 200)
+		if c, _ := v["cleanup"].(map[string]any); c == nil || c["rule"] != "old-ones" || c["scheduled"] != true {
+			t.Fatalf("the version's read: %v", v["cleanup"])
+		}
+		var keep string
+		for _, m := range marks {
+			if m.(map[string]any)["version"] == "1.0.0" {
+				keep = m.(map[string]any)["id"].(string)
+			}
+		}
+		if a := e.do("POST", "/api/v1/cleanup-marks/"+keep+"/keep", e.tokRead, nil); a.Status != 403 {
+			t.Fatalf("a reader kept a version: %d %s", a.Status, a.Body)
+		}
+		e.must(e.do("POST", "/api/v1/cleanup-marks/"+keep+"/keep", e.tokMaint, nil), 200)
+		run = e.must(e.do("POST", rules+"/old-ones/runs", e.tokMaint, nil), 202)
+		if run = e.waitRun(run["id"].(string)); num(run["marked"]) != 0 || num(run["selected"]) != 3 {
+			t.Fatalf("the kept version was selected again: %v", run)
+		}
+		ex := e.must(e.do("GET", rules+"/old-ones/exceptions", e.tokMaint, nil), 200)["items"].([]any)
+		if len(ex) != 1 || ex[0].(map[string]any)["version"] != "1.0.0" {
+			t.Fatalf("%v", ex)
+		}
+	})
+
+	t.Run("the execution deletes what is still marked and selected; a version downloaded since stays", func(t *testing.T) {
+		a := e.st.Do(e.r, "GET", "/api/npm/it/npm-ci/@acme%2fw/-/w-1.1.0.tgz", e.tokRead, nil)
+		if a.Status != 200 {
+			t.Fatalf("download %d", a.Status)
+		}
+		deadline := time.Now().Add(10 * time.Second)
+		for e.st.Number(`SELECT count(*) FROM item_download_stats s JOIN items i ON i.id = s.item_id WHERE i.path LIKE '%w-1.1.0.tgz'`) == 0 {
+			if time.Now().After(deadline) {
+				t.Fatal("the download statistics were not flushed")
+			}
+			time.Sleep(200 * time.Millisecond)
+		}
+		run := e.must(e.do("POST", rules+"/old-ones/execute", e.tokMaint, nil), 202)
+		if run["kind"] != "execute" {
+			t.Fatalf("%v", run)
+		}
+		run = e.waitRun(run["id"].(string))
+		if run["status"] != "completed" || num(run["removed"]) != 2 || num(run["unmatched"]) != 1 {
+			t.Fatalf("%v", run)
+		}
+		if got := e.versions("@acme/w"); !slices.Equal(got, []string{"1.0.0", "1.1.0", "2.0.0"}) {
+			t.Fatalf("left %v", got)
+		}
+		doc := e.must(e.st.Do(e.r, "GET", "/api/npm/it/npm-ci/@acme%2fw", e.tokRead, nil), 200)
+		vs := doc["versions"].(map[string]any)
+		if _, gone := vs["1.2.0"]; gone || len(vs) != 3 {
+			t.Fatalf("the npm document lists %v", vs)
+		}
+		if n := e.st.Number(`SELECT count(*) FROM cleanup_marks`); n != 0 {
+			t.Fatalf("%d marks left", n)
+		}
+		if n := e.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'cleanup.marks.executed'`); n != 1 {
+			t.Fatalf("%d events cleanup.marks.executed", n)
+		}
+	})
+}
+
+// TestR_STOR_040_DeleteRulesTimesAndTheGate: a deleting rule removes in its run and keeps the newest N; a mark whose time came is
+// executed by the dispatch; a rule with an open run answers 409; with cleanup.max_concurrent_runs 1 a second rule's run waits queued
+// until the first ended; a generic repository's rule selects files, and a version condition there is refused. Integration, about 5 s,
+// 6 npm versions and 2 generic files of a few bytes.
+func TestR_STOR_040_DeleteRulesTimesAndTheGate(t *testing.T) {
+	e := newEnv(t, "QUADER_CLEANUP_MAX_CONCURRENT_RUNS=1")
+	for i, v := range []string{"1.0.0", "1.1.0", "1.2.0", "1.3.0"} {
+		e.publish("left", v, 100-i)
+	}
+	e.publish("right", "1.0.0", 100)
+	e.publish("right", "1.1.0", 1)
+
+	t.Run("a deleting rule keeps the newest two", func(t *testing.T) {
+		e.must(e.do("POST", rules, e.tokMaint, map[string]any{
+			"key": "keep-two", "lifetime": "once", "action": "delete", "enabled": true, "runAt": time.Now().Add(time.Hour).Format(time.RFC3339),
+			"spec": map[string]any{"conditions": map[string]any{"keepNewest": 2}, "packages": map[string]any{"include": []string{"left"}}},
+		}), 201)
+		run := e.waitRun(e.must(e.do("POST", rules+"/keep-two/runs", e.tokMaint, map[string]any{"dryRun": false}), 202)["id"].(string))
+		if run["status"] != "completed" || num(run["removed"]) != 2 {
+			t.Fatalf("%v", run)
+		}
+		if got := e.versions("left"); !slices.Equal(got, []string{"1.2.0", "1.3.0"}) {
+			t.Fatalf("left %v", got)
+		}
+		if got := e.versions("right"); len(got) != 2 {
+			t.Fatalf("right %v", got)
+		}
+	})
+
+	t.Run("the dispatch executes a mark whose time came", func(t *testing.T) {
+		e.must(e.do("POST", rules, e.tokMaint, map[string]any{
+			"key": "old-right", "lifetime": "permanent", "schedule": "0 3 * * *", "execute": map[string]any{"mode": "afterDays", "afterDays": 7},
+			"spec": map[string]any{"conditions": map[string]any{"olderThanDays": 30}, "packages": map[string]any{"include": []string{"right"}}},
+		}), 201)
+		run := e.waitRun(e.must(e.do("POST", rules+"/old-right/runs", e.tokMaint, nil), 202)["id"].(string))
+		if num(run["marked"]) != 1 {
+			t.Fatalf("%v", run)
+		}
+		m := e.must(e.do("GET", rules+"/old-right/marks", e.tokMaint, nil), 200)["items"].([]any)[0].(map[string]any)
+		at, _ := time.Parse(time.RFC3339Nano, m["executeAt"].(string))
+		if d := time.Until(at); d < 6*24*time.Hour || d > 8*24*time.Hour {
+			t.Fatalf("executeAt %v", m["executeAt"])
+		}
+		e.st.Exec(`UPDATE cleanup_marks SET execute_at = now() - interval '1 minute'`)
+		e.must(e.do("POST", "/api/v1/system/tasks/cleanup-dispatch/run", e.tokA, nil), 202)
+		deadline := time.Now().Add(30 * time.Second)
+		for len(e.versions("right")) != 1 {
+			if time.Now().After(deadline) {
+				t.Fatalf("the dispatch executed nothing: %v", e.versions("right"))
+			}
+			time.Sleep(200 * time.Millisecond)
+		}
+		if got := e.versions("right"); got[0] != "1.1.0" {
+			t.Fatalf("right %v", got)
+		}
+	})
+
+	t.Run("one run at a time across the gate; an open run of the rule answers 409", func(t *testing.T) {
+		e.st.Exec(`INSERT INTO cleanup_runs (id, rule_id, scope, repo_id, rule_key, rule_snapshot, kind, trigger, status, started_at)
+			SELECT gen_random_uuid(), id, 'repository', repo_id, key, '{}', 'preview', 'person', 'running', now() FROM cleanup_rules WHERE key = 'keep-two'`)
+		a := e.do("POST", rules+"/keep-two/runs", e.tokMaint, map[string]any{"dryRun": true})
+		if a.Status != 409 || a.Code(t) != "cleanup_run_active" {
+			t.Fatalf("%d %s", a.Status, a.Body)
+		}
+		waiting := e.must(e.do("POST", rules+"/old-right/runs", e.tokMaint, map[string]any{"dryRun": true}), 202)
+		if waiting["status"] != "queued" {
+			t.Fatalf("a second run started beside a running one: %v", waiting)
+		}
+		e.st.Exec(`UPDATE cleanup_runs SET status = 'completed', finished_at = now() WHERE rule_snapshot = '{}'`)
+		e.must(e.do("POST", "/api/v1/system/tasks/cleanup-dispatch/run", e.tokA, nil), 202)
+		if run := e.waitRun(waiting["id"].(string)); run["status"] != "completed" {
+			t.Fatalf("%v", run)
+		}
+	})
+
+	t.Run("release lines: npm's selects the lower major, Debian refuses the condition with the contract's sentence", func(t *testing.T) {
+		for _, v := range []string{"1.0.0", "1.0.1", "2.0.0"} {
+			e.publish("lines", v, 10)
+		}
+		e.must(e.do("POST", rules, e.tokMaint, map[string]any{
+			"key": "old-major", "lifetime": "once", "runAt": time.Now().Add(time.Hour).Format(time.RFC3339),
+			"spec": map[string]any{"conditions": map[string]any{"notInCurrentMajor": true}, "packages": map[string]any{"include": []string{"lines"}}},
+		}), 201)
+		run := e.waitRun(e.must(e.do("POST", rules+"/old-major/runs", e.tokMaint, map[string]any{"dryRun": true}), 202)["id"].(string))
+		items := e.must(e.do("GET", "/api/v1/cleanup-runs/"+run["id"].(string)+"/items", e.tokMaint, nil), 200)["items"].([]any)
+		var got []string
+		for _, it := range items {
+			got = append(got, it.(map[string]any)["version"].(string))
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, []string{"1.0.0", "1.0.1"}) {
+			t.Fatalf("selected %v", got)
+		}
+		a := e.do("POST", "/api/v1/projects/it/repositories/debs/cleanup-rules", e.tokMaint, map[string]any{
+			"key": "old-major", "lifetime": "once", "spec": map[string]any{"conditions": map[string]any{"notInCurrentMajor": true}},
+		})
+		if a.Status != 422 || !strings.Contains(string(a.Body), "no reliable major and minor order") {
+			t.Fatalf("%d %s", a.Status, a.Body)
+		}
+	})
+
+	t.Run("a generic repository's rule takes files; a condition of versions is refused", func(t *testing.T) {
+		for _, p := range []string{"builds/1/app.txt", "releases/1/app.txt"} {
+			if a := e.st.Do(e.r, "PUT", "/files/it/files/"+p, e.tokMaint, []byte("x")); a.Status != 201 {
+				t.Fatalf("upload %s: %d %s", p, a.Status, a.Body)
+			}
+		}
+		e.st.Exec(`UPDATE items SET created_at = now() - interval '40 days' WHERE path LIKE '%/app.txt'`)
+		const files = "/api/v1/projects/it/repositories/files/cleanup-rules"
+		a := e.do("POST", files, e.tokMaint, map[string]any{"key": "bad", "lifetime": "once", "spec": map[string]any{"conditions": map[string]any{"keepNewest": 1}}})
+		if a.Status != 422 || !strings.Contains(string(a.Body), "keepNewest") {
+			t.Fatalf("%d %s", a.Status, a.Body)
+		}
+		e.must(e.do("POST", files, e.tokMaint, map[string]any{
+			"key": "old-builds", "lifetime": "once", "action": "delete",
+			"spec": map[string]any{"conditions": map[string]any{"olderThanDays": 30}, "paths": map[string]any{"include": []string{"builds/**"}}},
+		}), 201)
+		deadline := time.Now().Add(30 * time.Second)
+		for e.st.Number(`SELECT count(*) FROM items i JOIN repositories r ON r.id = i.repo_id WHERE r.key = 'files' AND i.kind = 'file'`) != 1 {
+			if time.Now().After(deadline) {
+				t.Fatal("the one-time rule did not run at its creation")
+			}
+			time.Sleep(200 * time.Millisecond)
+		}
+		if p := e.st.Text(`SELECT i.path FROM items i JOIN repositories r ON r.id = i.repo_id WHERE r.key = 'files' AND i.kind = 'file'`); p != "releases/1/app.txt" {
+			t.Fatalf("left %s", p)
+		}
+	})
+
+	t.Run("an instance-wide rule is the administrator's; disable-all is reserved and disables every rule", func(t *testing.T) {
+		body := map[string]any{
+			"key": "everywhere", "lifetime": "permanent", "schedule": "30 2 * * *",
+			"spec": map[string]any{
+				"conditions": map[string]any{"olderThanDays": 3650}, "formats": []string{"npm"},
+				"repositories": map[string]any{"include": []string{"it/npm-*"}},
+			},
+		}
+		if a := e.do("POST", "/api/v1/cleanup-rules", e.tokMaint, body); a.Status != 403 {
+			t.Fatalf("%d %s", a.Status, a.Body)
+		}
+		e.must(e.do("POST", "/api/v1/cleanup-rules", e.tokA, body), 201)
+		list := e.must(e.do("GET", rules, e.tokMaint, nil), 200)["items"].([]any)
+		last := list[len(list)-1].(map[string]any)
+		if last["key"] != "everywhere" || last["readOnly"] != true {
+			t.Fatalf("the repository's list: %v", last)
+		}
+		body["key"] = "disable-all"
+		if a := e.do("POST", "/api/v1/cleanup-rules", e.tokA, body); a.Status != 422 || a.Code(t) != "reserved_name" {
+			t.Fatalf("%d %s", a.Status, a.Body)
+		}
+		body["key"], body["schedule"] = "too-often", "0 * * * *"
+		if a := e.do("POST", "/api/v1/cleanup-rules", e.tokA, body); a.Status != 422 || !strings.Contains(string(a.Body), "schedule_too_frequent") {
+			t.Fatalf("%d %s", a.Status, a.Body)
+		}
+		d := e.must(e.do("POST", "/api/v1/cleanup-rules/disable-all", e.tokA, nil), 200)
+		if num(d["disabled"]) < 3 || e.st.Number(`SELECT count(*) FROM cleanup_rules WHERE enabled`) != 0 {
+			t.Fatalf("%v", d)
+		}
+	})
+}
+
+// npmBody is the publish document of one npm version with its tarball.
+func npmBody(t testing.TB, name, version string) []byte {
+	t.Helper()
+	members := map[string]any{"name": name, "version": version}
+	raw, _ := json.Marshal(members)
+	var buf bytes.Buffer
+	zw := gzip.NewWriter(&buf)
+	tw := tar.NewWriter(zw)
+	if err := tw.WriteHeader(&tar.Header{Name: "package/package.json", Mode: 0o644, Size: int64(len(raw)), Typeflag: tar.TypeReg}); err != nil {
+		t.Fatal(err)
+	}
+	_, _ = tw.Write(raw)
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	tgz := buf.Bytes()
+	s512 := sha512.Sum512(tgz)
+	s1 := sha1.Sum(tgz) //nolint:gosec // see the import
+	base := name[strings.LastIndex(name, "/")+1:]
+	file := fmt.Sprintf("%s-%s.tgz", base, version)
+	m := map[string]any{
+		"name": name, "version": version, "_id": name + "@" + version,
+		"dist": map[string]any{
+			"integrity": "sha512-" + base64.StdEncoding.EncodeToString(s512[:]), "shasum": hex.EncodeToString(s1[:]),
+			"tarball": "http://x/" + name + "/-/" + file,
+		},
+	}
+	doc := map[string]any{
+		"_id": name, "name": name, "dist-tags": map[string]string{"latest": version}, "versions": map[string]any{version: m}, "access": nil,
+		"_attachments": map[string]any{file: map[string]any{"content_type": "application/octet-stream", "data": base64.StdEncoding.EncodeToString(tgz), "length": len(tgz)}},
+	}
+	b, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}

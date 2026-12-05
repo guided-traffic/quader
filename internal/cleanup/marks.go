@@ -1,0 +1,217 @@
+package cleanup
+
+import (
+	"context"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
+)
+
+// MarkCursor is the position of a page of marks or exceptions: the last one's time and id.
+type MarkCursor struct {
+	At time.Time
+	ID string
+}
+
+// Marks reads a page of a rule's marks, oldest first; repoID narrows an instance-wide rule's marks to one repository (0: all).
+func (s *Service) Marks(ctx context.Context, ruleID string, repoID int64, after MarkCursor, limit int) ([]Mark, error) {
+	var out []Mark
+	err := s.inTx(ctx, func(_ meta.Tx, qs *q.Queries) error {
+		p := q.CleanupMarksPageParams{RuleID: ruleID, RepoID: repoID, MaxRows: int32(min(limit, 10000))} //nolint:gosec // bounded
+		if after.ID != "" {
+			p.AfterUs, p.AfterID = after.At.UnixMicro(), after.ID
+		}
+		rows, err := qs.CleanupMarksPage(ctx, p)
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			out = append(out, Mark{
+				ID: r.ID, RepoID: r.RepoID, VersionID: r.VersionID, ItemID: r.ItemID, Package: r.Package, Version: r.Version,
+				MarkedAt: time.UnixMicro(r.MarkedUs).UTC(), ExecuteAt: fromMicros(r.ExecuteUs),
+			})
+		}
+		return nil
+	})
+	return out, err
+}
+
+// MarkCount is the number of a rule's marks.
+func (s *Service) MarkCount(ctx context.Context, ruleID string) (int64, error) {
+	var n int64
+	err := s.inTx(ctx, func(_ meta.Tx, qs *q.Queries) (err error) {
+		n, err = qs.CleanupMarkCount(ctx, ruleID)
+		return err
+	})
+	return n, err
+}
+
+// MarkTarget is a mark with what a decision on it needs: its rule and what it marks.
+type MarkTarget struct {
+	ID         string
+	RuleID     string
+	RuleKey    string
+	RuleRepoID int64
+	Repo       repository.Repository
+	VersionID  int64
+	ItemID     int64
+	Package    string
+	Version    string
+	Path       string
+}
+
+// Mark reads a mark with its rule and what it marks; found is false for none (or a repository that is gone).
+func (s *Service) Mark(ctx context.Context, id string) (MarkTarget, bool, error) {
+	var rows []q.CleanupMarkGetRow
+	if err := s.inTx(ctx, func(_ meta.Tx, qs *q.Queries) (err error) {
+		rows, err = qs.CleanupMarkGet(ctx, id)
+		return err
+	}); err != nil || len(rows) == 0 {
+		return MarkTarget{}, false, err
+	}
+	r := rows[0]
+	repo, err := s.o.Repos.ByID(ctx, r.RepoID)
+	if err != nil {
+		return MarkTarget{}, false, nil //nolint:nilerr // a repository that is gone takes its marks with it
+	}
+	return MarkTarget{
+		ID: r.ID, RuleID: r.RuleID, RuleKey: r.RuleKey, RuleRepoID: r.RuleRepoID, Repo: repo, VersionID: r.VersionID,
+		ItemID: r.ItemID, Package: r.Package, Version: r.Version, Path: r.Path,
+	}, true, nil
+}
+
+// Keep removes a mark and records the exception of its version (or file) for its rule: the rule never marks or deletes it again until
+// the exception is removed. The caller decided `delete` on the version.
+func (s *Service) Keep(ctx context.Context, m MarkTarget, c Caller) (string, error) {
+	id := uuid.Must(uuid.NewV7()).String()
+	err := s.inTx(ctx, func(tx meta.Tx, qs *q.Queries) error {
+		n, err := qs.CleanupMarkDelete(ctx, m.ID)
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return notFound("The mark")
+		}
+		if _, err := qs.CleanupExceptionInsert(ctx, q.CleanupExceptionInsertParams{
+			ID: id, RuleID: m.RuleID, RepoID: m.Repo.NumericID(), VersionID: m.VersionID, ItemID: m.ItemID, NowUs: s.o.Now().UnixMicro(),
+			Actor: c.PrincipalID,
+		}); err != nil {
+			return err
+		}
+		return s.event(ctx, tx, c, audit.EventCleanupVersionKept, Rule{ID: m.RuleID, Key: m.RuleKey, RepoID: m.RuleRepoID},
+			map[string]any{"package": m.Package, "version": m.Version, "path": m.Path, "mark": m.ID, "exception": id})
+	})
+	return id, err
+}
+
+// Exceptions reads a page of a rule's exceptions, newest first.
+func (s *Service) Exceptions(ctx context.Context, ruleID string, after MarkCursor, limit int) ([]Exception, error) {
+	var out []Exception
+	err := s.inTx(ctx, func(_ meta.Tx, qs *q.Queries) error {
+		p := q.CleanupExceptionsPageParams{RuleID: ruleID, MaxRows: int32(min(limit, 10000))} //nolint:gosec // bounded
+		if after.ID != "" {
+			p.AfterUs, p.AfterID = after.At.UnixMicro(), after.ID
+		}
+		rows, err := qs.CleanupExceptionsPage(ctx, p)
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			out = append(out, Exception{
+				ID: r.ID, RepoID: r.RepoID, VersionID: r.VersionID, ItemID: r.ItemID, Package: r.Package,
+				Version: r.Version, CreatedAt: time.UnixMicro(r.CreatedUs).UTC(), CreatedBy: r.CreatedBy,
+			})
+		}
+		return nil
+	})
+	return out, err
+}
+
+// DeleteException removes an exception of a rule: the rule may mark and delete the version again.
+func (s *Service) DeleteException(ctx context.Context, r Rule, id string, c Caller) error {
+	return s.inTx(ctx, func(tx meta.Tx, qs *q.Queries) error {
+		n, err := qs.CleanupExceptionDelete(ctx, q.CleanupExceptionDeleteParams{ID: id, RuleID: r.ID})
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return notFound("The exception")
+		}
+		return s.event(ctx, tx, c, audit.EventCleanupExceptionRemoved, r, map[string]any{"exception": id})
+	})
+}
+
+// MarksOfVersions reads the marks of versions, for their reads (the badge "deletion scheduled"); a version without one is absent.
+func (s *Service) MarksOfVersions(ctx context.Context, ids []int64) (map[int64][]VersionMark, error) {
+	out := map[int64][]VersionMark{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	err := s.inTx(ctx, func(_ meta.Tx, qs *q.Queries) error {
+		rows, err := qs.CleanupMarksOfVersions(ctx, ids)
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			sc := ScopeRepository
+			if r.RuleRepoID == 0 {
+				sc = ScopeInstance
+			}
+			out[r.VersionID] = append(out[r.VersionID], VersionMark{
+				MarkID: r.ID, RuleKey: r.RuleKey, Scope: sc,
+				MarkedAt: time.UnixMicro(r.MarkedUs).UTC(), ExecuteAt: fromMicros(r.ExecuteUs),
+			})
+		}
+		return nil
+	})
+	return out, err
+}
+
+// selects reports whether an instance-wide rule reaches a repository: one of its formats, eligible, named by an include selector and by
+// no exclude selector.
+func selects(s Spec, repo repository.Repository) bool {
+	if Eligible(repo) != nil || repo.Lifecycle == repository.Deleting || s.Repositories == nil {
+		return false
+	}
+	found := false
+	for _, f := range s.Formats {
+		if f == repo.Format {
+			found = true
+		}
+	}
+	if !found {
+		return false
+	}
+	match := func(list []string) bool {
+		for _, t := range list {
+			sel, err := qname.ParseSelector(t, qname.Context{})
+			if err == nil && selectorMatches(sel, repo) {
+				return true
+			}
+		}
+		return false
+	}
+	return match(s.Repositories.Include) && !match(s.Repositories.Exclude)
+}
+
+// selectorMatches decides a selector of an instance context on a repository (R-AUTHZ-004).
+func selectorMatches(sel qname.Selector, repo repository.Repository) bool {
+	if sel.Format != "" && sel.Format != repo.Format {
+		return false
+	}
+	switch sel.Kind {
+	case qname.SelectorKey:
+		return sel.Project == repo.Name.Project && sel.Key == repo.Name.Key
+	case qname.SelectorPattern:
+		return qname.Glob(sel.ProjectGlob, repo.Name.Project) && qname.Glob(sel.KeyGlob, repo.Name.Key)
+	case qname.SelectorClass:
+		return sel.Class == "any" || sel.Class == string(repo.Class)
+	}
+	return false
+}

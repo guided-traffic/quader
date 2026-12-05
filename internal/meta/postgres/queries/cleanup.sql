@@ -1,0 +1,423 @@
+-- The cleanup rules (storage.md R-STOR-037 to R-STOR-042, internal/cleanup). Times go in and out as microseconds since the epoch; a row
+-- goes out as its JSON document, which the package reads into its own types (R-ARCH-002).
+
+-- name: CleanupRuleInsert :many
+-- A new rule; a key the scope has already inserts nothing (cleanup_rules_key): the answer is empty.
+INSERT INTO cleanup_rules (id, repo_id, key, description, enabled, lifetime, schedule, run_at, action, execute_mode, execute_at,
+                           execute_after_days, spec, next_run_at, created_by, updated_by, created_at, updated_at)
+VALUES (sqlc.arg(id)::text::uuid, NULLIF(sqlc.arg(repo_id)::bigint, 0), sqlc.arg(key)::text, sqlc.arg(description)::text,
+        sqlc.arg(enabled)::bool, sqlc.arg(lifetime)::text, NULLIF(sqlc.arg(schedule)::text, ''),
+        CASE WHEN sqlc.arg(run_at_us)::bigint = 0 THEN NULL ELSE to_timestamp(sqlc.arg(run_at_us)::bigint / 1000000.0) END,
+        sqlc.arg(action)::text, sqlc.arg(execute_mode)::text,
+        CASE WHEN sqlc.arg(execute_at_us)::bigint = 0 THEN NULL ELSE to_timestamp(sqlc.arg(execute_at_us)::bigint / 1000000.0) END,
+        NULLIF(sqlc.arg(execute_after_days)::int, 0), sqlc.arg(spec)::text::jsonb,
+        CASE WHEN sqlc.arg(next_run_us)::bigint = 0 THEN NULL ELSE to_timestamp(sqlc.arg(next_run_us)::bigint / 1000000.0) END,
+        NULLIF(sqlc.arg(actor)::text, '')::uuid, NULLIF(sqlc.arg(actor)::text, '')::uuid,
+        to_timestamp(sqlc.arg(now_us)::bigint / 1000000.0), to_timestamp(sqlc.arg(now_us)::bigint / 1000000.0))
+ON CONFLICT DO NOTHING
+RETURNING to_jsonb(cleanup_rules.*)::text AS doc;
+
+-- name: CleanupRuleGet :many
+-- A rule of a scope by its key; repo_id 0 is the instance-wide scope.
+SELECT to_jsonb(r.*)::text AS doc
+  FROM cleanup_rules r
+ WHERE COALESCE(r.repo_id, 0) = sqlc.arg(repo_id)::bigint AND r.key = sqlc.arg(key)::text;
+
+-- name: CleanupRuleByID :many
+SELECT to_jsonb(r.*)::text AS doc FROM cleanup_rules r WHERE r.id = sqlc.arg(id)::text::uuid;
+
+-- name: CleanupRuleLock :many
+-- A rule locked for a change, a run's start or the dispatch's look at it.
+SELECT to_jsonb(r.*)::text AS doc FROM cleanup_rules r WHERE r.id = sqlc.arg(id)::text::uuid FOR UPDATE;
+
+-- name: CleanupRuleUpdate :many
+-- Replaces a rule's configuration and raises its revision (R-API-012); the key and the scope stay.
+UPDATE cleanup_rules
+   SET description = sqlc.arg(description)::text, enabled = sqlc.arg(enabled)::bool, lifetime = sqlc.arg(lifetime)::text,
+       schedule = NULLIF(sqlc.arg(schedule)::text, ''),
+       run_at = CASE WHEN sqlc.arg(run_at_us)::bigint = 0 THEN NULL ELSE to_timestamp(sqlc.arg(run_at_us)::bigint / 1000000.0) END,
+       action = sqlc.arg(action)::text, execute_mode = sqlc.arg(execute_mode)::text,
+       execute_at = CASE WHEN sqlc.arg(execute_at_us)::bigint = 0 THEN NULL ELSE to_timestamp(sqlc.arg(execute_at_us)::bigint / 1000000.0) END,
+       execute_after_days = NULLIF(sqlc.arg(execute_after_days)::int, 0), spec = sqlc.arg(spec)::text::jsonb,
+       next_run_at = CASE WHEN sqlc.arg(next_run_us)::bigint = 0 THEN NULL ELSE to_timestamp(sqlc.arg(next_run_us)::bigint / 1000000.0) END,
+       revision = revision + 1, updated_by = NULLIF(sqlc.arg(actor)::text, '')::uuid,
+       updated_at = to_timestamp(sqlc.arg(now_us)::bigint / 1000000.0)
+ WHERE id = sqlc.arg(id)::text::uuid
+RETURNING to_jsonb(cleanup_rules.*)::text AS doc;
+
+-- name: CleanupRuleDelete :execrows
+-- A rule goes with its marks and exceptions; its runs stay (rule_id SET NULL).
+DELETE FROM cleanup_rules WHERE id = sqlc.arg(id)::text::uuid;
+
+-- name: CleanupRuleSetNext :exec
+-- The next run of a rule, after the dispatch started one: NULL for a one-time rule that ran.
+UPDATE cleanup_rules
+   SET next_run_at = CASE WHEN sqlc.arg(next_run_us)::bigint = 0 THEN NULL ELSE to_timestamp(sqlc.arg(next_run_us)::bigint / 1000000.0) END
+ WHERE id = sqlc.arg(id)::text::uuid;
+
+-- name: CleanupRulesOfRepo :many
+-- One page of a repository's rules by key, and, with instance set, of the instance-wide rules; repo_id 0 lists the instance-wide ones.
+SELECT to_jsonb(r.*)::text AS doc
+  FROM cleanup_rules r
+ WHERE (COALESCE(r.repo_id, 0) = sqlc.arg(repo_id)::bigint OR (sqlc.arg(instance)::bool AND r.repo_id IS NULL))
+   AND (r.repo_id IS NULL, r.key) > (sqlc.arg(after_instance)::bool, sqlc.arg(after_key)::text)
+ ORDER BY r.repo_id IS NULL, r.key
+ LIMIT sqlc.arg(max_rows)::int;
+
+-- name: CleanupRulesDue :many
+-- The enabled rules whose next run came, at most 100 per dispatch, the longest due first (cleanup_rules_due).
+SELECT id::text AS id
+  FROM cleanup_rules
+ WHERE enabled AND next_run_at <= to_timestamp(sqlc.arg(now_us)::bigint / 1000000.0)
+ ORDER BY next_run_at, id
+ LIMIT 100;
+
+-- name: CleanupRulesWithDueMarks :many
+-- The enabled rules that hold a mark whose time came (cleanup_marks_due), at most 100 per dispatch.
+SELECT DISTINCT m.rule_id::text AS id
+  FROM cleanup_marks m
+  JOIN cleanup_rules r ON r.id = m.rule_id
+ WHERE m.execute_at <= to_timestamp(sqlc.arg(now_us)::bigint / 1000000.0) AND r.enabled
+ LIMIT 100;
+
+-- name: CleanupRulesDisableAll :execrows
+-- Disables every enabled rule, of every scope (R-STOR-041).
+UPDATE cleanup_rules SET enabled = false, revision = revision + 1, updated_by = NULLIF(sqlc.arg(actor)::text, '')::uuid,
+       updated_at = to_timestamp(sqlc.arg(now_us)::bigint / 1000000.0)
+ WHERE enabled;
+
+-- name: CleanupRunInsert :many
+-- A new run, queued; a second open run of the rule inserts nothing (cleanup_runs_active): the answer is empty.
+INSERT INTO cleanup_runs (id, rule_id, scope, repo_id, rule_key, rule_snapshot, kind, trigger, triggered_by, status, queued_at)
+VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(rule_id)::text::uuid, sqlc.arg(scope)::text, NULLIF(sqlc.arg(repo_id)::bigint, 0),
+        sqlc.arg(rule_key)::text, sqlc.arg(snapshot)::text::jsonb, sqlc.arg(kind)::text, sqlc.arg(trigger)::text,
+        NULLIF(sqlc.arg(actor)::text, '')::uuid, 'queued', to_timestamp(sqlc.arg(now_us)::bigint / 1000000.0))
+ON CONFLICT DO NOTHING
+RETURNING to_jsonb(cleanup_runs.*)::text AS doc;
+
+-- name: CleanupRunGet :many
+SELECT to_jsonb(r.*)::text AS doc FROM cleanup_runs r WHERE r.id = sqlc.arg(id)::text::uuid;
+
+-- name: CleanupRunLock :many
+SELECT to_jsonb(r.*)::text AS doc FROM cleanup_runs r WHERE r.id = sqlc.arg(id)::text::uuid FOR UPDATE;
+
+-- name: CleanupRunActiveOfRule :many
+-- The open run of a rule (409 cleanup_run_active names it).
+SELECT to_jsonb(r.*)::text AS doc
+  FROM cleanup_runs r
+ WHERE r.rule_id = sqlc.arg(rule_id)::text::uuid AND r.status IN ('queued', 'running', 'stopping');
+
+-- name: CleanupRunsPage :many
+-- One page of runs, newest first: of one rule, or every run (rule_id empty); the cursor is the last run's queue time and id.
+SELECT to_jsonb(r.*)::text AS doc
+  FROM cleanup_runs r
+ WHERE (sqlc.arg(rule_id)::text = '' OR r.rule_id = NULLIF(sqlc.arg(rule_id)::text, '')::uuid)
+   AND (sqlc.arg(after_us)::bigint = 0
+        OR (r.queued_at, r.id) < (to_timestamp(sqlc.arg(after_us)::bigint / 1000000.0), sqlc.arg(after_id)::text::uuid))
+ ORDER BY r.queued_at DESC, r.id DESC
+ LIMIT sqlc.arg(max_rows)::int;
+
+-- name: CleanupGateLock :one
+-- The lock of the one row of the gate: the start of runs across replicas is serialised behind it (R-STOR-040).
+SELECT id FROM cleanup_run_gate WHERE id = 1 FOR UPDATE;
+
+-- name: CleanupRunsOpenCounts :one
+-- The runs that run and the runs that wait.
+SELECT count(*) FILTER (WHERE status IN ('running', 'stopping'))::int AS running,
+       count(*) FILTER (WHERE status = 'queued')::int AS queued
+  FROM cleanup_runs
+ WHERE status IN ('queued', 'running', 'stopping');
+
+-- name: CleanupRunsQueued :many
+-- The runs that wait, the oldest first.
+SELECT id::text AS id
+  FROM cleanup_runs
+ WHERE status = 'queued'
+ ORDER BY queued_at, id
+ LIMIT sqlc.arg(max_rows)::int;
+
+-- name: CleanupRunStart :execrows
+-- A waiting run starts with its job; a run resumed after a drain keeps its first start.
+UPDATE cleanup_runs
+   SET status = 'running', job_id = sqlc.arg(job_id)::text::uuid,
+       started_at = COALESCE(started_at, to_timestamp(sqlc.arg(now_us)::bigint / 1000000.0))
+ WHERE id = sqlc.arg(id)::text::uuid AND status = 'queued';
+
+-- name: CleanupRunProgress :exec
+-- The counters of a running run, written after every batch.
+UPDATE cleanup_runs
+   SET evaluated = sqlc.arg(evaluated)::bigint, selected = sqlc.arg(selected)::bigint, marked = sqlc.arg(marked)::bigint,
+       unmarked = sqlc.arg(unmarked)::bigint, removed = sqlc.arg(removed)::bigint, unmatched = sqlc.arg(unmatched)::bigint,
+       failed = sqlc.arg(failed)::bigint, bytes = sqlc.arg(bytes)::bigint, bytes_freed = sqlc.arg(bytes_freed)::bigint
+ WHERE id = sqlc.arg(id)::text::uuid;
+
+-- name: CleanupRunFinish :many
+-- A run ends with its status and, for one that did not complete, the reason.
+UPDATE cleanup_runs
+   SET status = sqlc.arg(status)::text, finished_at = to_timestamp(sqlc.arg(now_us)::bigint / 1000000.0),
+       error_code = NULLIF(sqlc.arg(error_code)::text, ''), error_detail = NULLIF(sqlc.arg(error_detail)::text, '')
+ WHERE id = sqlc.arg(id)::text::uuid AND status IN ('queued', 'running', 'stopping')
+RETURNING to_jsonb(cleanup_runs.*)::text AS doc;
+
+-- name: CleanupRunStop :many
+-- A stop: a running run is told to stop after its batch, a waiting one ends at once.
+UPDATE cleanup_runs
+   SET status = CASE WHEN status = 'queued' THEN 'stopped' ELSE 'stopping' END,
+       finished_at = CASE WHEN status = 'queued' THEN to_timestamp(sqlc.arg(now_us)::bigint / 1000000.0) ELSE finished_at END,
+       error_code = CASE WHEN status = 'queued' THEN 'stopped' ELSE error_code END
+ WHERE id = sqlc.arg(id)::text::uuid AND status IN ('queued', 'running')
+RETURNING to_jsonb(cleanup_runs.*)::text AS doc;
+
+-- name: CleanupRunStatus :one
+-- The status of a run, which it reads before every batch.
+SELECT status FROM cleanup_runs WHERE id = sqlc.arg(id)::text::uuid;
+
+-- name: CleanupRunsLost :many
+-- The runs whose job ended or is gone while they still run: their worker was lost (R-STOR-040); they fail.
+UPDATE cleanup_runs r
+   SET status = 'failed', finished_at = to_timestamp(sqlc.arg(now_us)::bigint / 1000000.0), error_code = 'worker_lost',
+       error_detail = 'The replica that ran the cleanup run ended without finishing it; the next run starts from scratch.'
+ WHERE r.status IN ('running', 'stopping')
+   AND NOT EXISTS (SELECT 1 FROM job j WHERE j.id = r.job_id AND j.state IN ('queued', 'running', 'cancelling'))
+RETURNING to_jsonb(r.*)::text AS doc;
+
+-- name: CleanupRunsPrune :execrows
+-- Finished runs older than cleanup.history_retention go, with their items, in batches.
+DELETE FROM cleanup_runs
+ WHERE id IN (SELECT id FROM cleanup_runs
+               WHERE finished_at < to_timestamp(sqlc.arg(before_us)::bigint / 1000000.0)
+               LIMIT sqlc.arg(max_rows)::int);
+
+-- name: CleanupRunItemsPrune :execrows
+-- The items of runs that finished before cleanup.item_detail_retention, in batches.
+DELETE FROM cleanup_run_items
+ WHERE (run_id, seq) IN (SELECT i.run_id, i.seq
+                           FROM cleanup_run_items i
+                           JOIN cleanup_runs r ON r.id = i.run_id
+                          WHERE r.finished_at < to_timestamp(sqlc.arg(before_us)::bigint / 1000000.0)
+                          LIMIT sqlc.arg(max_rows)::int);
+
+-- name: CleanupRunItemsInsert :exec
+-- What a batch did, a JSON array of the items' members.
+INSERT INTO cleanup_run_items (run_id, repo_id, repository, package, version, path, version_id, item_id, size, bytes_freed, created_at,
+                               last_download_at, status, message)
+SELECT sqlc.arg(run_id)::text::uuid, (d ->> 'repoId')::bigint, d ->> 'repository', d ->> 'package', d ->> 'version', d ->> 'path',
+       NULLIF((d ->> 'versionId')::bigint, 0), NULLIF((d ->> 'itemId')::bigint, 0), (d ->> 'size')::bigint, (d ->> 'bytesFreed')::bigint,
+       CASE WHEN (d ->> 'createdUs')::bigint = 0 THEN NULL ELSE to_timestamp((d ->> 'createdUs')::bigint / 1000000.0) END,
+       CASE WHEN (d ->> 'lastDownloadUs')::bigint = 0 THEN NULL ELSE to_timestamp((d ->> 'lastDownloadUs')::bigint / 1000000.0) END,
+       d ->> 'status', NULLIF(d ->> 'message', '')
+  FROM jsonb_array_elements(sqlc.arg(items)::text::jsonb) AS d;
+
+-- name: CleanupRunItemsPage :many
+-- One page of a run's items in their order, optionally of one status.
+SELECT to_jsonb(i.*)::text AS doc
+  FROM cleanup_run_items i
+ WHERE i.run_id = sqlc.arg(run_id)::text::uuid AND i.seq > sqlc.arg(after_seq)::bigint
+   AND (sqlc.arg(status)::text = '' OR i.status = sqlc.arg(status)::text)
+ ORDER BY i.seq
+ LIMIT sqlc.arg(max_rows)::int;
+
+-- name: CleanupPackagesPage :many
+-- One page of a repository's packages by id.
+SELECT id, name
+  FROM packages
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND id > sqlc.arg(after_id)::bigint
+ ORDER BY id
+ LIMIT sqlc.arg(max_rows)::int;
+
+-- name: CleanupPackageLock :many
+-- The package row locked for the removal of its versions; a writer of the package waits (the pattern of Q-OCI-71).
+SELECT id, rev_seq FROM packages WHERE id = sqlc.arg(id)::bigint FOR UPDATE;
+
+-- name: CleanupVersionUnits :many
+-- The live versions of packages with what the conditions read: the stored order, the pre-release flag, the creation, the size of the
+-- version's files, its lead item's path and its last download: the latest of its files', its lead item's and, for a version that names a
+-- document by digest (an image's tag), of every item of the repository that holds that document (the manifest pulled by digest).
+SELECT pv.id, pv.package_id, p.name, pv.version, COALESCE(pv.sort_key, ''::bytea)::bytea AS sort_key,
+       COALESCE(pv.prerelease, false)::bool AS prerelease,
+       (extract(epoch FROM pv.created_at) * 1000000)::bigint AS created_us,
+       COALESCE(li.path, '')::text AS lead_path,
+       COALESCE((SELECT sum(i.size) FROM items i WHERE i.version_id = pv.id AND i.kind = 'file' AND i.trashed_at IS NULL), 0)::bigint AS size,
+       COALESCE((extract(epoch FROM GREATEST(
+           (SELECT max(s.last_download_at) FROM items i JOIN item_download_stats s ON s.item_id = i.id WHERE i.version_id = pv.id),
+           (SELECT s.last_download_at FROM item_download_stats s WHERE s.item_id = pv.lead_item_id),
+           (SELECT max(s.last_download_at) FROM items i JOIN item_download_stats s ON s.item_id = i.id
+             WHERE pv.document_sha256 IS NOT NULL AND i.blob_sha256 = pv.document_sha256 AND i.repo_id = p.repo_id)
+       )) * 1000000)::bigint, 0)::bigint AS last_download_us
+  FROM package_versions pv
+  JOIN packages p ON p.id = pv.package_id
+  LEFT JOIN items li ON li.id = pv.lead_item_id
+ WHERE pv.package_id = ANY(sqlc.arg(package_ids)::bigint[]) AND pv.trashed_at IS NULL
+ ORDER BY pv.package_id, pv.id;
+
+-- name: CleanupFileUnits :many
+-- One page of a repository's files by id, for a format whose unit is the file (no versions): what the conditions read.
+SELECT i.id, i.path, COALESCE(i.size, 0)::bigint AS size, (extract(epoch FROM i.created_at) * 1000000)::bigint AS created_us,
+       COALESCE((extract(epoch FROM s.last_download_at) * 1000000)::bigint, 0)::bigint AS last_download_us
+  FROM items i
+  LEFT JOIN item_download_stats s ON s.item_id = i.id
+ WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.kind = 'file' AND i.trashed_at IS NULL AND NOT i.generated
+   AND i.id > sqlc.arg(after_id)::bigint
+   AND (cardinality(sqlc.arg(ids)::bigint[]) = 0 OR i.id = ANY(sqlc.arg(ids)::bigint[]))
+ ORDER BY i.id
+ LIMIT sqlc.arg(max_rows)::int;
+
+-- name: CleanupVersionPaths :many
+-- The files a version's removal takes: the items linked to it and its lead item.
+SELECT i.version_id::bigint AS version_id, i.path
+  FROM items i
+ WHERE i.version_id = ANY(sqlc.arg(ids)::bigint[]) AND i.kind = 'file' AND i.trashed_at IS NULL
+UNION
+SELECT pv.id AS version_id, i.path
+  FROM package_versions pv
+  JOIN items i ON i.id = pv.lead_item_id
+ WHERE pv.id = ANY(sqlc.arg(ids)::bigint[]) AND i.trashed_at IS NULL;
+
+-- name: CleanupVersionsFreed :many
+-- Per version, the logical size of its content that no item outside the version holds: what its removal frees once collection ran.
+SELECT v.id::bigint AS id,
+       COALESCE((SELECT sum(x.size)
+                   FROM (SELECT DISTINCT i.blob_sha256, i.size
+                           FROM items i
+                          WHERE i.version_id = v.id AND i.kind = 'file' AND i.trashed_at IS NULL
+                            AND NOT EXISTS (SELECT 1 FROM items j
+                                             WHERE j.blob_sha256 = i.blob_sha256 AND j.version_id IS DISTINCT FROM v.id)) x), 0)::bigint AS freed
+  FROM unnest(sqlc.arg(ids)::bigint[]) AS v(id);
+
+-- name: CleanupItemsFreed :many
+-- Per file, its logical size when no other item holds its content.
+SELECT i.id, CASE WHEN EXISTS (SELECT 1 FROM items j WHERE j.blob_sha256 = i.blob_sha256 AND j.id <> i.id) THEN 0
+                  ELSE COALESCE(i.size, 0) END::bigint AS freed
+  FROM items i
+ WHERE i.id = ANY(sqlc.arg(ids)::bigint[]);
+
+-- name: CleanupMarksInsert :execrows
+-- Marks of a run, a JSON array of {"id", "versionId", "itemId", "executeUs"}; a unit the rule has marked already keeps its mark.
+INSERT INTO cleanup_marks (id, rule_id, repo_id, version_id, item_id, run_id, marked_at, execute_at)
+SELECT (d ->> 'id')::uuid, sqlc.arg(rule_id)::text::uuid, sqlc.arg(repo_id)::bigint, NULLIF((d ->> 'versionId')::bigint, 0),
+       NULLIF((d ->> 'itemId')::bigint, 0), sqlc.arg(run_id)::text::uuid, to_timestamp(sqlc.arg(now_us)::bigint / 1000000.0),
+       CASE WHEN (d ->> 'executeUs')::bigint = 0 THEN NULL ELSE to_timestamp((d ->> 'executeUs')::bigint / 1000000.0) END
+  FROM jsonb_array_elements(sqlc.arg(marks)::text::jsonb) AS d
+ON CONFLICT DO NOTHING;
+
+-- name: CleanupMarksDeleteUnits :execrows
+-- A rule's marks of the given units go: they no longer match, or they were removed.
+DELETE FROM cleanup_marks
+ WHERE rule_id = sqlc.arg(rule_id)::text::uuid
+   AND (version_id = ANY(sqlc.arg(version_ids)::bigint[]) OR item_id = ANY(sqlc.arg(item_ids)::bigint[]));
+
+-- name: CleanupMarksOfUnits :many
+-- A rule's marks of the given units, with their times.
+SELECT COALESCE(version_id, 0)::bigint AS version_id, COALESCE(item_id, 0)::bigint AS item_id,
+       COALESCE((extract(epoch FROM execute_at) * 1000000)::bigint, 0)::bigint AS execute_us
+  FROM cleanup_marks
+ WHERE rule_id = sqlc.arg(rule_id)::text::uuid
+   AND (version_id = ANY(sqlc.arg(version_ids)::bigint[]) OR item_id = ANY(sqlc.arg(item_ids)::bigint[]));
+
+-- name: CleanupExceptionsOfUnits :many
+-- A rule's exceptions among the given units.
+SELECT COALESCE(version_id, 0)::bigint AS version_id, COALESCE(item_id, 0)::bigint AS item_id
+  FROM cleanup_exceptions
+ WHERE rule_id = sqlc.arg(rule_id)::text::uuid
+   AND (version_id = ANY(sqlc.arg(version_ids)::bigint[]) OR item_id = ANY(sqlc.arg(item_ids)::bigint[]));
+
+-- name: CleanupMarkedPackages :many
+-- The packages of a rule's marks in a repository whose time came (every mark, with all set: the button), by package id.
+SELECT DISTINCT pv.package_id
+  FROM cleanup_marks m
+  JOIN package_versions pv ON pv.id = m.version_id
+ WHERE m.rule_id = sqlc.arg(rule_id)::text::uuid AND m.repo_id = sqlc.arg(repo_id)::bigint
+   AND (sqlc.arg(all_marks)::bool OR m.execute_at <= to_timestamp(sqlc.arg(now_us)::bigint / 1000000.0))
+   AND pv.package_id > sqlc.arg(after_id)::bigint
+ ORDER BY pv.package_id
+ LIMIT sqlc.arg(max_rows)::int;
+
+-- name: CleanupMarkedItems :many
+-- The files of a rule's marks in a repository whose time came, by item id.
+SELECT m.item_id::bigint AS item_id
+  FROM cleanup_marks m
+ WHERE m.rule_id = sqlc.arg(rule_id)::text::uuid AND m.repo_id = sqlc.arg(repo_id)::bigint AND m.item_id IS NOT NULL
+   AND (sqlc.arg(all_marks)::bool OR m.execute_at <= to_timestamp(sqlc.arg(now_us)::bigint / 1000000.0))
+   AND m.item_id > sqlc.arg(after_id)::bigint
+ ORDER BY m.item_id
+ LIMIT sqlc.arg(max_rows)::int;
+
+-- name: CleanupMarkedRepos :many
+-- The repositories a rule holds marks in.
+SELECT DISTINCT repo_id FROM cleanup_marks WHERE rule_id = sqlc.arg(rule_id)::text::uuid ORDER BY repo_id;
+
+-- name: CleanupMarksPage :many
+-- One page of a rule's marks, oldest first, with what a list shows of each.
+SELECT m.id::text AS id, m.repo_id, COALESCE(m.version_id, 0)::bigint AS version_id, COALESCE(m.item_id, 0)::bigint AS item_id,
+       COALESCE(p.name, i.path, '')::text AS package, COALESCE(pv.version, '')::text AS version,
+       (extract(epoch FROM m.marked_at) * 1000000)::bigint AS marked_us,
+       COALESCE((extract(epoch FROM m.execute_at) * 1000000)::bigint, 0)::bigint AS execute_us
+  FROM cleanup_marks m
+  LEFT JOIN package_versions pv ON pv.id = m.version_id
+  LEFT JOIN packages p ON p.id = pv.package_id
+  LEFT JOIN items i ON i.id = m.item_id
+ WHERE m.rule_id = sqlc.arg(rule_id)::text::uuid
+   AND (sqlc.arg(repo_id)::bigint = 0 OR m.repo_id = sqlc.arg(repo_id)::bigint)
+   AND (sqlc.arg(after_us)::bigint = 0
+        OR (m.marked_at, m.id) > (to_timestamp(sqlc.arg(after_us)::bigint / 1000000.0), sqlc.arg(after_id)::text::uuid))
+ ORDER BY m.marked_at, m.id
+ LIMIT sqlc.arg(max_rows)::int;
+
+-- name: CleanupMarkCount :one
+SELECT count(*)::bigint AS n FROM cleanup_marks WHERE rule_id = sqlc.arg(rule_id)::text::uuid;
+
+-- name: CleanupMarksCountAll :one
+-- Every mark of the installation, for the gauge quader_cleanup_versions_marked.
+SELECT count(*)::bigint AS n FROM cleanup_marks;
+
+-- name: CleanupMarkGet :many
+-- One mark with its rule's key and scope and what it marks.
+SELECT m.id::text AS id, m.rule_id::text AS rule_id, r.key AS rule_key, COALESCE(r.repo_id, 0)::bigint AS rule_repo_id, m.repo_id,
+       COALESCE(m.version_id, 0)::bigint AS version_id, COALESCE(m.item_id, 0)::bigint AS item_id,
+       COALESCE(p.name, '')::text AS package, COALESCE(pv.version, '')::text AS version,
+       COALESCE(li.path, i.path, '')::text AS path
+  FROM cleanup_marks m
+  JOIN cleanup_rules r ON r.id = m.rule_id
+  LEFT JOIN package_versions pv ON pv.id = m.version_id
+  LEFT JOIN packages p ON p.id = pv.package_id
+  LEFT JOIN items li ON li.id = pv.lead_item_id
+  LEFT JOIN items i ON i.id = m.item_id
+ WHERE m.id = sqlc.arg(id)::text::uuid;
+
+-- name: CleanupMarkDelete :execrows
+DELETE FROM cleanup_marks WHERE id = sqlc.arg(id)::text::uuid;
+
+-- name: CleanupMarksOfVersions :many
+-- The marks of versions, for their reads (the badge "deletion scheduled"): the rule's key and scope and the times.
+SELECT m.version_id::bigint AS version_id, m.id::text AS id, r.key AS rule_key, COALESCE(r.repo_id, 0)::bigint AS rule_repo_id,
+       (extract(epoch FROM m.marked_at) * 1000000)::bigint AS marked_us,
+       COALESCE((extract(epoch FROM m.execute_at) * 1000000)::bigint, 0)::bigint AS execute_us
+  FROM cleanup_marks m
+  JOIN cleanup_rules r ON r.id = m.rule_id
+ WHERE m.version_id = ANY(sqlc.arg(ids)::bigint[])
+ ORDER BY m.version_id, m.execute_at NULLS LAST, m.marked_at;
+
+-- name: CleanupExceptionInsert :execrows
+-- A person kept a unit against a rule; a unit kept already stays as it was.
+INSERT INTO cleanup_exceptions (id, rule_id, repo_id, version_id, item_id, created_at, created_by)
+VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(rule_id)::text::uuid, sqlc.arg(repo_id)::bigint, NULLIF(sqlc.arg(version_id)::bigint, 0),
+        NULLIF(sqlc.arg(item_id)::bigint, 0), to_timestamp(sqlc.arg(now_us)::bigint / 1000000.0), NULLIF(sqlc.arg(actor)::text, '')::uuid)
+ON CONFLICT DO NOTHING;
+
+-- name: CleanupExceptionsPage :many
+-- One page of a rule's exceptions, newest first.
+SELECT e.id::text AS id, e.repo_id, COALESCE(e.version_id, 0)::bigint AS version_id, COALESCE(e.item_id, 0)::bigint AS item_id,
+       COALESCE(p.name, i.path, '')::text AS package, COALESCE(pv.version, '')::text AS version,
+       (extract(epoch FROM e.created_at) * 1000000)::bigint AS created_us, COALESCE(e.created_by::text, '')::text AS created_by
+  FROM cleanup_exceptions e
+  LEFT JOIN package_versions pv ON pv.id = e.version_id
+  LEFT JOIN packages p ON p.id = pv.package_id
+  LEFT JOIN items i ON i.id = e.item_id
+ WHERE e.rule_id = sqlc.arg(rule_id)::text::uuid
+   AND (sqlc.arg(after_us)::bigint = 0
+        OR (e.created_at, e.id) < (to_timestamp(sqlc.arg(after_us)::bigint / 1000000.0), sqlc.arg(after_id)::text::uuid))
+ ORDER BY e.created_at DESC, e.id DESC
+ LIMIT sqlc.arg(max_rows)::int;
+
+-- name: CleanupExceptionDelete :execrows
+DELETE FROM cleanup_exceptions WHERE id = sqlc.arg(id)::text::uuid AND rule_id = sqlc.arg(rule_id)::text::uuid;

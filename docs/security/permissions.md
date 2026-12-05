@@ -484,6 +484,22 @@ for it, blocked images: what bounds it is the token, one manifest by its digest 
 scan listener ([oci-registry.md](oci-registry.md#scan-tokens)). The level `internal`, which since 2026-11-20 admits technical subjects as
 well, could not do this: no level opens a `private` repository or lifts a block.
 
+## The cleanup rules
+
+A cleanup rule deletes, so writing one takes more than reading ([storage.md](../spec/storage.md) R-STOR-037 to R-STOR-042,
+[cleanup_api.go](../../internal/api/v1/cleanup_api.go)):
+
+| Act | Decided on |
+|---|---|
+| Read a repository's rules, runs, marks, exceptions, a run's report | `manage` on the repository (the role `admin` holds it everywhere), through the decision point with the request's scope |
+| Write, run, execute, stop a repository's rule; remove an exception | `manage` and `delete` on the repository |
+| Keep a marked version | `delete` on the version (its package and lead file), so a person who may delete it may also keep it |
+| Anything of an instance-wide rule, every run, disable all | the system role `admin` (the declaration `role: admin`) |
+
+A repository hidden from the caller answers `404` for its rules as for its content (`hiddenOr`). The run removes as the system subject
+`system:cleanup` through the item store, so every removal is audited with that actor and the format's own events, and the rule's
+`cleanup.*` events name the person who wrote, triggered, stopped or kept.
+
 ## Database footprint
 
 The engine's statements read `authz_policy*`, `authz_project_policy_entry`, `authz_role_binding`, `project`, `project_admin`,
@@ -524,6 +540,16 @@ replace or delete a project policy, and change members, for as long as the repli
 `authz.cache.max_staleness`. Live for every project write; what makes it real is a member whose role is being removed and who acts
 in that window. The write itself stays inside the project (the rules of the service read the database, not the index), and the
 last-Owner rule counts the rows under the project's lock, so the window widens who may write, not what a project policy can grant.
+
+### H-2581 · A cleanup rule keeps removing after its author lost `delete`
+
+Stage: [storage.md](../spec/storage.md) R-STOR-037, R-STOR-040. Subject: every repository's cleanup rule whose author's `manage` or
+`delete` on the repository is withdrawn later. A rule is decided when it is written, replaced, run by a person or executed by a person;
+its scheduled runs and the executions whose time came run as `system:cleanup` and decide nothing about the author again, unlike the job
+`items-delete`, which decides every batch on the subject that asked (Q-STOR-190). A maintainer who leaves the project leaves the rules
+they wrote running. Live from the cleanup rules for every permanent rule and every timed execution. What bounds it: the rule acts
+only within its own repository and conditions, it is listed on the repository with its author, a holder of `manage` and `delete` can
+disable or delete it, and `POST /api/v1/cleanup-rules/disable-all` stops every rule at once.
 
 ### H-212 · The identity provider's group sync can remove the last administrator
 
