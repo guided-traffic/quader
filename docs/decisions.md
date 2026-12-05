@@ -3788,6 +3788,32 @@ could never publish.
 R-CI-031 to R-CI-039; [identity-and-authentication.md](spec/identity-and-authentication.md) R-AUTH-047;
 [api-and-ui.md](spec/api-and-ui.md) R-UI-279 to R-UI-281.
 
+### ADR-331 · The format contract gains the version line and the protections of the cleanup rules
+
+**Status:** Decided by the development agent on 2026-12-05 under the owner's widening of #82 ("Speicher aufräumen beziehe ich auf alle
+Formate … nicht die aktuelle major Version - älterer Patch-Level einer älteren Minor-Version") and his answer "a" to O3 of W-82 (the two
+order conditions are not offered for Debian; every other format without a reliable major and minor order refuses them alike). It adds to
+the frozen format contract and keeps `ContractVersion` 20.
+
+**Context.** The cleanup rules ([storage.md](spec/storage.md) R-STOR-038) select versions of every format. The core holds each format's
+order (`ViewAdapter.Compare`) and pre-release answer, but not what a version's major and minor are, nor which versions a format's clients
+still resolve (an npm dist-tag) or install from an index (Debian's newest per suite).
+
+**Decision.**
+- `formats.VersionLiner` (`VersionLine(version) (major, minor, patch, line string, ok bool)`) is an optional interface of a `Format`, found
+  by `CapabilitiesOf` (`Capabilities.VersionLine`). npm and Ansible read SemVer's three numbers, NuGet the first three of its up to four,
+  OCI a tag with two or three numbers with its variant as the line (a single number such as a date, four numbers and every tag that is
+  no version are in no line). Debian, generic and ClamAV have none, and a rule naming either order condition for them is refused with the
+  one text `formats.NoVersionLine`. `Validate` refuses a version line on a format without a view.
+- `formats.CleanupProtector` (`CleanupProtected`, `Protection`, the kinds `ProtectedDistTag` and `ProtectedSuiteNewest`) names, per
+  package, the versions a rule never removes beyond the core's protections: npm the dist-tag targets of a local package, Debian the newest
+  version each suite lists per component and architecture (a new statement of its data port, `DebListedVersions`). OCI has none: a tag
+  version's only file is its tag item, so a rule removes the tag and the untagged retention removes the manifest later.
+- Kit check 11 holds a format with a view to a declared line: the fixture's `Lines` read exactly, or `NoVersionLine` saying why.
+
+**Consequences.** Both are additions: no format changes code to keep building, and a future format adds one table (`Lines` of its kit
+sample) or one sentence (`NoVersionLine`). The cleanup engine (W82-A) reads both through `CapabilitiesFor`.
+
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
 **Status:** Decided by the owner's words of 2026-11-26 ("Wir brauchen eine Art Scan-Controller, der die Reihenfolge und Abfolge der

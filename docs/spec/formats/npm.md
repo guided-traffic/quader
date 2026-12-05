@@ -2887,6 +2887,13 @@ Acceptance criteria:
 - End-to-end (the leg `npm`, about 10 s): with `version left-pad@1.1.3 allow` in mode `onlyAllowed`, `npm install left-pad@^1` installs
   1.1.3 from the stub's three versions, and `npm install left-pad@1.3.0` prints the refusal's text.
 
+## Cleanup rules
+
+A cleanup rule ([storage.md](../storage.md) R-STOR-038, [ADR-331](../../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules)) reads an npm version's line as SemVer: major, minor and patch, one line, a pre-release in its release's
+numbers (`VersionLine` of [cleanup.go](../../../internal/formats/npm/cleanup.go)). In a local repository every version a dist-tag names
+is protected (R-NPM-016): `latest`, `next`, `beta` keep their targets. A rule removes a version's tarball and provenance bundle through the
+item store, which unpublishes it as a person's delete does (R-NPM-017: the tombstone, the dist-tags without it).
+
 ## Deferred
 
 | Catalog ID | Priority | Note |

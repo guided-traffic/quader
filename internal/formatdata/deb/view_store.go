@@ -94,6 +94,19 @@ func (s viewStore) Stored(ctx context.Context, repoID int64, pkg string, limit i
 	return out, err
 }
 
+// Listed reads what the repository lists of a package, per suite, component and architecture.
+func (s viewStore) Listed(ctx context.Context, repoID int64, pkg string) ([]rows.Listed, error) {
+	var out []rows.Listed
+	err := s.read(ctx, nil, func(qs *q.Queries) error {
+		rs, err := qs.DebListedVersions(ctx, q.DebListedVersionsParams{RepoID: repoID, Package: pkg})
+		for _, r := range rs {
+			out = append(out, rows.Listed{Suite: r.Suite, Component: r.Component, Architecture: r.Architecture, Version: r.Version})
+		}
+		return err
+	})
+	return out, err
+}
+
 // Find returns the ids of at most limit versions whose control data contains the text.
 func (s viewStore) Find(ctx context.Context, repos []string, text string, limit int) ([]int64, error) {
 	var out []int64

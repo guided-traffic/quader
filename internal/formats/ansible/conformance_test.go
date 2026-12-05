@@ -103,6 +103,10 @@ func conformance(t testing.TB) formattest.Fixture {
 		NoRevision: map[string]string{},
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: "acme.tools", Prereleases: []string{"2.0.0-beta.1"},
+			Lines: map[string]formattest.Line{
+				"1.0.0": {Major: "1", Minor: "0", Patch: "0"}, "1.1.0": {Major: "1", Minor: "1", Patch: "0"},
+				"2.0.0-beta.1": {Major: "2", Minor: "0", Patch: "0"}, "2.0.0": {Major: "2", Minor: "0", Patch: "0"},
+			},
 			Seed: func(h *formattest.Host) error { return seed(versions...)(h) },
 		},
 	}

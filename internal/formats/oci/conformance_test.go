@@ -140,6 +140,11 @@ func conformance() formattest.Fixture {
 		View: &formattest.ViewFixture{
 			// A variant (1.0-alpine) is no pre-release, a tag whose suffix is a pre-release marker is (Q-OCI-270).
 			Versions: []string{"1.0", "1.0-alpine", "2.0-rc.1", "2.0", "3.0"}, Package: "app", Prereleases: []string{"2.0-rc.1"},
+			// A variant is a line of its own, a pre-release is in the line of its release (ADR-331).
+			Lines: map[string]formattest.Line{
+				"1.0": {Major: "1", Minor: "0", Patch: "0"}, "1.0-alpine": {Major: "1", Minor: "0", Patch: "0", Line: "alpine"},
+				"2.0-rc.1": {Major: "2", Minor: "0", Patch: "0"}, "2.0": {Major: "2", Minor: "0", Patch: "0"}, "3.0": {Major: "3", Minor: "0", Patch: "0"},
+			},
 			Seed: func(h *formattest.Host) error {
 				bind(h)
 				h.PutItem(BlobPath("app", sha(seedConfig)), "application/octet-stream", seedConfig)

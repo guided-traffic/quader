@@ -354,6 +354,17 @@ type ViewFixture struct {
 	// the question open.
 	Prereleases   []string
 	NoPrereleases string
+	// Lines are the version lines of every one of Versions as the format's formats.VersionLiner reads them (storage.md R-STOR-038,
+	// ADR-331), the zero Line for a version that is in no line; NoVersionLine says why the format has no version line, so that its
+	// rules refuse the conditions over it. Exactly one of the two is set: a format whose versions are ordered cannot leave the
+	// question open.
+	Lines         map[string]Line
+	NoVersionLine string
+}
+
+// Line is a version's line as formats.VersionLiner reads it; the zero value is a version that is in no line (ok false).
+type Line struct {
+	Major, Minor, Patch, Line string
 }
 
 // NameCase is one package name in its spellings (check 10).

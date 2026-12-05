@@ -1964,6 +1964,15 @@ Acceptance criteria:
   one (in process, no `helm` binary) is `helm-chart` with its facts, its README rendered and its values.
 - Renders (`package-version-oci-chart*`): the README with a table and code, values of 200 lines, the dependencies, a deprecated chart.
 
+## Cleanup rules
+
+A cleanup rule ([storage.md](../storage.md) R-STOR-038, [ADR-331](../../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules)) selects tags. A tag is in a version line when it looks like a semantic version: two or three numbers with an
+optional `v` and suffix (`1.25`, `v1.2.3`); a pre-release suffix (Q-OCI-270) keeps it in its release's line, any other suffix is the line
+(`1.25-alpine` is compared with the `alpine` tags only). `latest`, `sha-…`, a single number (`20`, a date `20240315`) and four numbers have
+no line, so "not in the current major" and "older patch of an older minor" never select them (the owner's answer to O3 of W-82;
+`VersionLine` of [cleanup.go](../../../internal/formats/oci/cleanup.go)). A tag version's only file is its tag item: a rule removes the
+tag, and the manifest it pointed at stays pullable by digest until the untagged retention removes it.
+
 ## Deferred
 
 | Catalog ID | Priority | Note |

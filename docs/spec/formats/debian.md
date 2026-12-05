@@ -2113,6 +2113,15 @@ Acceptance criteria:
 - End-to-end (the leg `deb`, about 10 s): `apt-get install` through the virtual repository of a refused package answers apt's "Unable to
   locate package", an allowed one installs.
 
+## Cleanup rules
+
+A cleanup rule ([storage.md](../storage.md) R-STOR-038, [ADR-331](../../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules)) offers no condition over a Debian version's major and minor: the upstream part is free text (`2024a`, a date
+`20230311`), and the owner chose on 2026-12-05 (O3 of W-82, answer "a") that Debian keeps the conditions of age, downloads, the newest N
+and the patterns only; a rule that names one of the two is refused with `formats.NoVersionLine`. In a local repository the newest version
+of a package that each suite lists per component and architecture is protected (R-DEB-009, `CleanupProtected` of
+[cleanup.go](../../../internal/formats/deb/cleanup.go)). A rule removes the package files of every architecture of a version at once;
+the hook deletes the version once (a later file of the same version finds it gone) and journals each file's deletion.
+
 ## Deferred
 
 | Catalog ID or topic | Priority | Note |

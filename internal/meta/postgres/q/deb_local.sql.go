@@ -495,6 +495,55 @@ func (q *Queries) DebInsertCoordinate(ctx context.Context, arg DebInsertCoordina
 	return result.RowsAffected(), nil
 }
 
+const debListedVersions = `-- name: DebListedVersions :many
+SELECT c.suite, c.component, b.architecture, b.version
+  FROM deb_binaries b
+  JOIN items i ON i.id = b.item_id
+  JOIN deb_coordinates c ON c.item_id = b.item_id
+ WHERE b.repo_id = $1::bigint AND b.package = $2::text AND i.trashed_at IS NULL
+   AND NOT EXISTS (SELECT 1 FROM deb_tombstones t WHERE t.repo_id = b.repo_id AND t.path = i.path)
+ ORDER BY c.suite, c.component, b.architecture, b.version
+`
+
+type DebListedVersionsParams struct {
+	RepoID  int64
+	Package string
+}
+
+type DebListedVersionsRow struct {
+	Suite        string
+	Component    string
+	Architecture string
+	Version      string
+}
+
+// The versions of a package a local repository lists, one row per suite, component and architecture of a live file that the replay did
+// not withhold: what an index generation lists of it. The newest of each is what a cleanup rule keeps (storage.md R-STOR-038).
+func (q *Queries) DebListedVersions(ctx context.Context, arg DebListedVersionsParams) ([]DebListedVersionsRow, error) {
+	rows, err := q.db.Query(ctx, debListedVersions, arg.RepoID, arg.Package)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DebListedVersionsRow{}
+	for rows.Next() {
+		var i DebListedVersionsRow
+		if err := rows.Scan(
+			&i.Suite,
+			&i.Component,
+			&i.Architecture,
+			&i.Version,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const debPutTombstone = `-- name: DebPutTombstone :execrows
 INSERT INTO deb_tombstones (repo_id, path, sha256, withheld_at, deleted_by)
 VALUES ($1::bigint, $2::text, $3::bytea, $4::text::timestamptz,

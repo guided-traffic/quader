@@ -20,6 +20,10 @@ type ViewStore interface {
 	// FindSource returns the ids of at most limit versions of the repositories whose package files name the source package: the
 	// binaries of one source (R-DEB-038, Q-DEB-142).
 	FindSource(ctx context.Context, repos []string, source string, limit int) ([]int64, error)
+	// Listed reads what a local repository lists of a package: one row per suite, component, architecture and version of a live file
+	// the journal replay did not withhold. The cleanup rules keep the newest version of each suite, component and architecture
+	// (storage.md R-STOR-038).
+	Listed(ctx context.Context, repoID int64, pkg string) ([]rows.Listed, error)
 	// Withheld returns the ids of the live versions of the repositories (by "<project>/<repository>") all of whose live files the
 	// journal replay withheld (R-DEB-032).
 	Withheld(ctx context.Context, repos []string) ([]int64, error)

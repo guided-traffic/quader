@@ -36,6 +36,7 @@ formats.CacheStatus: field Stale bool
 formats.CacheStatus: field Stored bool
 formats.CacheStatus: field TTL time.Duration
 formats.Capabilities: field AttestationReferrer AttestationReferrer
+formats.Capabilities: field CleanupProtector CleanupProtector
 formats.Capabilities: field Deprecations DeprecationFinder
 formats.Capabilities: field Deprecator Deprecator
 formats.Capabilities: field DocumentRewriter DocumentRewriter
@@ -49,6 +50,7 @@ formats.Capabilities: field ScreenPublisher ScreenPublisher
 formats.Capabilities: field ServeFacts ServeFactsKeyer
 formats.Capabilities: field SignatureCoverage SignatureCoverage
 formats.Capabilities: field SourceSpeller SourceSpeller
+formats.Capabilities: field VersionLine VersionLiner
 formats.Capabilities: field ViewEmbedder ViewEmbedder
 formats.Capabilities: field ViewRanker ViewRanker
 formats.Capabilities: field ViewSizer ViewSizer
@@ -61,6 +63,7 @@ formats.CatalogueDeclaration: field NoLevels string
 formats.CatalogueDeclaration: field NoSearch string
 formats.CatalogueDeclaration: field Search bool
 formats.Class: alias catalog.Class
+formats.CleanupProtector: method CleanupProtected(context.Context, DataPorts, RepoRef, string) (map[string][]Protection, error)
 formats.Client: field DisplayName string
 formats.Client: field ID string
 formats.Client: field Versions []string
@@ -391,6 +394,8 @@ formats.ProbeHinter: method ProbeHint(ProbeAnswer) (ProbeHint, bool)
 formats.ProbeRoute: field Method string
 formats.ProbeRoute: field Route string
 formats.ProbeRoute: field What string
+formats.Protection: field Detail string
+formats.Protection: field Kind string
 formats.Query: field Package string
 formats.Query: field Params url.Values
 formats.Query: field Path Path
@@ -671,6 +676,7 @@ formats.UploadSessions: method Start(context.Context, *Request, RepoRef, string)
 formats.VersionFetch: method String() string
 formats.VersionFetch: type uint8
 formats.VersionID: type int64
+formats.VersionLiner: method VersionLine(string) (string, string, string, string, bool)
 formats.VersionProber: method VersionProbe(context.Context, discover.Upstream, string, string) (Probe, bool, error)
 formats.VersionRow: field Attributes json.RawMessage
 formats.VersionRow: field CreatedAt time.Time
@@ -837,11 +843,14 @@ formats.MaxSignatureRaw: value = 256 << 10
 formats.Merge: value = (repeated, place 1 of its group)
 formats.Metadata: value = (repeated, place 1 of its group)
 formats.NoSignatureVerdicts: value SignatureVerdicts = noVerdicts{}
+formats.NoVersionLine: value = "The versions of this format have no reliable major and minor order: the conditions \"not in the current major\" and " + "\"older patch of an older minor\" are not available for it."
 formats.OriginFill: value = (repeated, place 1 of its group)
 formats.OriginUpload: value Origin = iota + 1 (place 0 of its group)
 formats.PathComputed: value = (repeated, place 2 of its group)
 formats.PathMetadata: value = (repeated, place 1 of its group)
 formats.PathVolatile: value = (repeated, place 3 of its group)
+formats.ProtectedDistTag: value = "dist-tag"
+formats.ProtectedSuiteNewest: value = "suite-newest"
 formats.ReadAll: value = (repeated, place 1 of its group)
 formats.ReadNone: value ReadShape = iota (place 0 of its group)
 formats.ReadRows: value = (repeated, place 2 of its group)

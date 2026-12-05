@@ -146,6 +146,17 @@ SELECT b.version
  ORDER BY max(i.created_at) DESC, b.version DESC
  LIMIT sqlc.arg(max_rows)::bigint;
 
+-- name: DebListedVersions :many
+-- The versions of a package a local repository lists, one row per suite, component and architecture of a live file that the replay did
+-- not withhold: what an index generation lists of it. The newest of each is what a cleanup rule keeps (storage.md R-STOR-038).
+SELECT c.suite, c.component, b.architecture, b.version
+  FROM deb_binaries b
+  JOIN items i ON i.id = b.item_id
+  JOIN deb_coordinates c ON c.item_id = b.item_id
+ WHERE b.repo_id = sqlc.arg(repo_id)::bigint AND b.package = sqlc.arg(package)::text AND i.trashed_at IS NULL
+   AND NOT EXISTS (SELECT 1 FROM deb_tombstones t WHERE t.repo_id = b.repo_id AND t.path = i.path)
+ ORDER BY c.suite, c.component, b.architecture, b.version;
+
 -- name: DebWithheldVersions :many
 -- The live versions of the repositories (by "<project>/<repository>") all of whose live files the replay withheld.
 SELECT pv.id

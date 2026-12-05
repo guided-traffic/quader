@@ -148,7 +148,7 @@ func viewFixture(a *memView, versions ...string) formattest.Fixture {
 	fx := testformat.Fixture()
 	fx.Skip = nil
 	fx.View = &formattest.ViewFixture{
-		Versions: versions, Package: "view-sample", Prereleases: []string{"1"},
+		Versions: versions, Package: "view-sample", Prereleases: []string{"1"}, NoVersionLine: "the test format has no version line",
 		Seed: func(*formattest.Host) error {
 			a.arrived = slices.Clone(versions)
 			return nil
@@ -253,6 +253,74 @@ func TestR_ARCH_010_Check11ViewAdapter(t *testing.T) {
 		fx.Skip = nil
 		if got := messages(formattest.Evaluate(testformat.New(), fx), formattest.CheckView); !strings.Contains(got, "no view adapter") {
 			t.Fatalf("got %q", got)
+		}
+	})
+}
+
+// linedFormat is a view format with the optional VersionLiner (ADR-331): a version's number is its major; each flag breaks one rule.
+type linedFormat struct {
+	viewFormat
+	flags map[string]bool
+}
+
+func (l linedFormat) VersionLine(v string) (major, minor, patch, line string, ok bool) {
+	n, err := strconv.Atoi(v)
+	switch {
+	case l.flags["junk-in-line"] && err != nil:
+		return "0", "0", "0", "", true
+	case err != nil:
+		return "", "", "", "", false
+	case l.flags["leading-zero"]:
+		return "0" + v, "0", "0", "", true
+	case l.flags["against-order"]:
+		return strconv.Itoa(10 - n), "0", "0", "", true
+	}
+	return v, "0", "0", "", true
+}
+
+// TestR_ARCH_010_Check11VersionLine: check 11 holds a format to a declared version line (storage.md R-STOR-038, ADR-331): a format
+// with a VersionLine names the line of every sample version and reads exactly it, a format without one names why, and each defect
+// of a line fails the check.
+func TestR_ARCH_010_Check11VersionLine(t *testing.T) {
+	versions := []string{"2", "1", "3"}
+	lines := map[string]formattest.Line{"1": {Major: "1", Minor: "0", Patch: "0"}, "2": {Major: "2", Minor: "0", Patch: "0"}, "3": {Major: "3", Minor: "0", Patch: "0"}}
+	run := func(flags ...string) string {
+		a := &memView{flags: map[string]bool{}}
+		f := linedFormat{viewFormat: viewFormat{Format: testformat.New(), a: a}, flags: map[string]bool{}}
+		for _, fl := range flags {
+			f.flags[fl] = true
+		}
+		fx := viewFixture(a, versions...)
+		fx.View.Lines, fx.View.NoVersionLine = lines, ""
+		return messages(formattest.Evaluate(f, fx), formattest.CheckView)
+	}
+	t.Run("R-ARCH-010 a conforming version line passes check 11", func(t *testing.T) {
+		if got := run(); got != "" {
+			t.Fatalf("check 11: %s", got)
+		}
+	})
+	for _, c := range []struct{ name, flag, want string }{
+		{"a number with a leading zero", "leading-zero", "without a leading zero"},
+		{"a line against the order", "against-order", "lower major or minor"},
+		{"a string that is no version in a line", "junk-in-line", "no version is in no line"},
+	} {
+		t.Run("R-ARCH-010 "+c.name+" fails check 11", func(t *testing.T) {
+			if got := run(c.flag); !strings.Contains(got, c.want) {
+				t.Fatalf("%q does not say %q", got, c.want)
+			}
+		})
+	}
+	t.Run("R-ARCH-010 check 11 needs the lines or why the format has none", func(t *testing.T) {
+		a := &memView{}
+		fx := viewFixture(a, versions...)
+		fx.View.NoVersionLine = ""
+		if got := messages(formattest.Evaluate(viewFormat{Format: testformat.New(), a: a}, fx), formattest.CheckView); !strings.Contains(got, "names why") {
+			t.Fatalf("no line, no reason: %q", got)
+		}
+		f := linedFormat{viewFormat: viewFormat{Format: testformat.New(), a: a}}
+		fx = viewFixture(a, versions...)
+		if got := messages(formattest.Evaluate(f, fx), formattest.CheckView); !strings.Contains(got, "names the Lines") {
+			t.Fatalf("a line and a reason: %q", got)
 		}
 	})
 }

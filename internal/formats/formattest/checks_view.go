@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"slices"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/versionkey"
@@ -36,6 +37,7 @@ func (r *run) view() {
 	r.viewCompare(a, v.Versions)
 	r.viewSortKey(a, v.Versions)
 	r.viewPrerelease(a, v)
+	r.viewLines(a, v)
 	r.viewEmpty(a)
 	if v.Seed == nil {
 		r.failf("the View fixture has no Seed: Stored cannot be checked over a package")
@@ -143,6 +145,79 @@ func (r *run) viewPrerelease(a formats.ViewAdapter, v *ViewFixture) {
 	if a.Prerelease(junkVersion) {
 		r.failf("Prerelease(%q) = true: a string that is no version is no pre-release", junkVersion)
 	}
+}
+
+// viewLines checks that the format declares its version line or why it has none (storage.md R-STOR-038, ADR-331): the fixture names the
+// line of every sample version or the reason, exactly as the format implements formats.VersionLiner or does not; the format reads
+// exactly those lines; a number is decimal digits without a leading zero; a version in no line has empty parts and a string that is no
+// version is in none; and within one line the order of the major and minor numbers is never against the format's Compare.
+func (r *run) viewLines(a formats.ViewAdapter, v *ViewFixture) {
+	vl := formats.CapabilitiesOf(r.f).VersionLine
+	switch {
+	case vl == nil && (v.NoVersionLine == "" || len(v.Lines) > 0):
+		r.failf("the format has no VersionLine: the View fixture names why (NoVersionLine) and no Lines")
+		return
+	case vl == nil:
+		return
+	case v.NoVersionLine != "" || len(v.Lines) != len(v.Versions):
+		r.failf("the format has a VersionLine: the View fixture names the Lines of all %d sample versions and no NoVersionLine", len(v.Versions))
+		return
+	}
+	got := map[string]Line{}
+	for _, x := range v.Versions {
+		want, named := v.Lines[x]
+		if !named {
+			r.failf("the View fixture names no line for the sample version %q", x)
+			continue
+		}
+		major, minor, patch, line, ok := vl.VersionLine(x)
+		l := Line{Major: major, Minor: minor, Patch: patch, Line: line}
+		switch {
+		case !ok && l != (Line{}):
+			r.failf("VersionLine(%q) = %+v and not ok: a version in no line has empty parts", x, l)
+		case ok && (!decimal(major) || !decimal(minor) || !decimal(patch)):
+			r.failf("VersionLine(%q) = %+v: a number is decimal digits without a leading zero", x, l)
+		case l != want:
+			r.failf("VersionLine(%q) = %+v, ok %v; the fixture says %+v", x, l, ok, want)
+		}
+		if ok {
+			got[x] = l
+		}
+	}
+	if _, _, _, _, ok := vl.VersionLine(junkVersion); ok {
+		r.failf("VersionLine(%q) is ok: a string that is no version is in no line", junkVersion)
+	}
+	for x, lx := range got {
+		for y, ly := range got {
+			if lx.Line == ly.Line && numberLess(lx, ly) && a.Compare(x, y) >= 0 {
+				r.failf("%q has a lower major or minor than %q in one line, but Compare(%q, %q) = %d", x, y, x, y, a.Compare(x, y))
+			}
+		}
+	}
+}
+
+// decimal reports whether s is decimal digits without a leading zero.
+func decimal(s string) bool {
+	if s == "" || (len(s) > 1 && s[0] == '0') {
+		return false
+	}
+	return strings.Trim(s, "0123456789") == ""
+}
+
+// numberLess reports whether a's major and minor are below b's.
+func numberLess(a, b Line) bool {
+	if c := compareDecimal(a.Major, b.Major); c != 0 {
+		return c < 0
+	}
+	return compareDecimal(a.Minor, b.Minor) < 0
+}
+
+// compareDecimal orders two decimal numbers without leading zeros.
+func compareDecimal(a, b string) int {
+	if len(a) != len(b) {
+		return len(a) - len(b)
+	}
+	return strings.Compare(a, b)
 }
 
 // viewEmpty checks Withheld and Stored over an empty repository of every class the format lists for

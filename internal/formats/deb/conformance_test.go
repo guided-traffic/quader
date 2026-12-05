@@ -200,6 +200,8 @@ func conformance(t testing.TB) formattest.Fixture {
 			Versions: versions, Package: "hello",
 			// The dpkg order has no pre-release and APT installs the highest version its pinning allows (api-and-ui.md Q-API-434).
 			NoPrereleases: "Debian has no notion of a pre-release version",
+			// The owner's answer "a" to O3 of W-82 (ADR-331).
+			NoVersionLine: "the upstream part of a Debian version is free text (2024a, a date 20230311): its leading numbers are no reliable major and minor",
 			Seed: func(h *formattest.Host) error {
 				for _, v := range versions {
 					if err := upload(v, "stable")(h); err != nil {

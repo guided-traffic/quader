@@ -389,6 +389,12 @@ type Capabilities struct {
 	// Deprecator sets and clears a deprecation in a local repository (R-API-085); nil for a format whose protocol carries none
 	// that Quader sets.
 	Deprecator Deprecator
+	// VersionLine reads a version's major, minor and line for the cleanup rules (R-STOR-038, ADR-331); nil for a format whose versions
+	// have no reliable major and minor order, which refuses the two conditions over it with [NoVersionLine].
+	VersionLine VersionLiner
+	// CleanupProtector names the versions a cleanup rule never removes beyond the core's protections (ADR-331); nil for a format that
+	// protects none of its own.
+	CleanupProtector CleanupProtector
 }
 
 // CapabilitiesOf reads the capabilities off a format. It is the one function of the
@@ -446,6 +452,12 @@ func CapabilitiesOf(f Format) Capabilities {
 	}
 	if dp, ok := f.(Deprecator); ok {
 		c.Deprecator = dp
+	}
+	if vl, ok := f.(VersionLiner); ok {
+		c.VersionLine = vl
+	}
+	if cp, ok := f.(CleanupProtector); ok {
+		c.CleanupProtector = cp
 	}
 	if ra := f.Remote(); ra != nil {
 		c.Remote.Discovery, _ = ra.(Discoverer)
@@ -643,9 +655,13 @@ func checkSystemOnly(f Format, d Descriptor) error {
 }
 
 // checkView holds a format with a package view to what the view rests on: package names, the identity of a package, and the rule of
-// what a fetch of a version is, by which the screens count its downloads (R-API-079). A format without a view is not asked.
+// what a fetch of a version is, by which the screens count its downloads (R-API-079). A format without a view has no version line.
 func checkView(f Format, d Descriptor) error {
 	if f.View() == nil {
+		// The cleanup rules order a version line by the view adapter's Compare (ADR-331): a format whose versions nothing orders has none.
+		if CapabilitiesOf(f).VersionLine != nil {
+			return fmt.Errorf("%q reads a version line and has no package view that orders its versions", d.ID)
+		}
 		return nil
 	}
 	if !d.PackageNames {

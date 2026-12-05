@@ -491,6 +491,11 @@ What every leg gains: the unit run under a second, the integration shard that ru
 about 2 s, and the chart job about 2 s. With 25 formats the cost is the same: the format is one more kit run of milliseconds, and the
 client certificates are tested once, on this format, because the admission is the same for any format that would use it.
 
+## Cleanup rules
+
+The definitions repository is a system repository and takes no cleanup rule ([storage.md](../storage.md) R-STOR-038, [ADR-331](../../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules)); its own cleanup is R-MAL-034. The format has
+no version line.
+
 ## Decisions
 
 Each question below was decided by the development agent from the listed options, and the choices stand until the owner objects.

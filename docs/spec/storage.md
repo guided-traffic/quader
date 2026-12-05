@@ -6451,6 +6451,24 @@ Priority: **P1** · Covers: RET-003, RET-004, RET-005, RET-006, RET-007, RET-008
   with retention, R-ARCH-025), into the trash
   can unless `bypassTrash` is set or the trash can is disabled.
 - Repository caps (R-STOR-044) and policies act independently; whichever keeps less wins.
+- **Version line per format** ([ADR-331](../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules)).
+  The conditions "not in the current major" (a version whose major is below the major of the newest release of its line) and "older
+  patch of an older minor" (in every major and minor of a line but the newest, each version below that group's highest by the format's
+  order) read a version through the format's `VersionLine`: its major, minor and patch and its line. A format without one refuses both
+  with `422` `not_applicable` and the one text of `formats.NoVersionLine`, and the editor does not offer them for it (the owner's answer
+  "a" to O3 of W-82, 2026-12-05: a format without a reliable major and minor order refuses them alike).
+- **Format protections** (always on, no switch): besides the newest release of a package and a version the format withholds, the format's
+  `CleanupProtected` names versions a rule never removes, read again under the package's row lock before a removal.
+
+| Format | Version line | Protected by the format | What a removal of a version removes |
+|---|---|---|---|
+| npm | SemVer: major, minor, patch; one line; a pre-release in its release's numbers | every version a dist-tag names (local) | the tarball and the provenance bundle |
+| NuGet | the first three numbers (a missing one `0`); a fourth sorts below the patch; one line | – | `.nupkg`, `.nuspec`, `.snupkg` |
+| Ansible | SemVer: major, minor, patch; one line | – | the collection archive |
+| OCI | a tag with two or three numbers (`v1.2`, `1.25.3`); a variant suffix is its line (`1.25-alpine` in line `alpine`), a pre-release suffix (`-rc.1`) its release's line; `latest`, a single number (`20`, a date `20240315`) and four numbers have none and are never selected by the two conditions | – | the tag only; the manifest goes by the untagged retention after its window |
+| Debian | none: the upstream part is free text (`2024a`, a date `20230311`) | the newest version each suite lists per component and architecture (`all` a group of its own; local) | the package file of every architecture |
+| Generic | none: no versions (each file its own unit) | – | the file |
+| ClamAV | none: a system repository takes no rule | – | – |
 
 Acceptance criteria:
 

@@ -102,7 +102,29 @@ the exact version, so unlisted and deprecated versions count and withheld ones d
 names no versions (R-EP-016, Q-EP-61); the bridge is `formathost.ViewAdapters.Stored`, which is the `authz.StoredPackages` of the rule service, and it asks neither a
 virtual repository nor a format without an adapter. Kit check 11 holds the adapter (`Compare` a total order over the fixture's sample versions, `SortKey` ordering them and a string that is no version as `Compare` does with one key per string, `Prerelease` answering exactly the
 fixture's `Prereleases` over the sample, each a version the format ranks, and false for a string that is no version, or the fixture's
-`NoPrereleases` saying why the format has none, `Withheld` and `Stored` over an empty repository and over a seeded package).
+`NoPrereleases` saying why the format has none, the fixture's `Lines` read exactly by the format's `formats.VersionLiner` or the
+fixture's `NoVersionLine` saying why it has none, `Withheld` and `Stored` over an empty repository and over a seeded package).
+
+**Cleanup rules: version line and protections** ([storage.md](../spec/storage.md) R-STOR-038, ADR-331). Two optional interfaces in
+[cleanup.go](../../internal/formats/cleanup.go) give the cleanup rules what only a format knows. `VersionLiner.VersionLine(version)` reads a
+version as its major, minor and patch (decimal digits without a leading zero) and its line ("" for one line, an OCI tag's variant otherwise),
+for the conditions "not in the current major" and "older patch of an older minor"; a format without it (Debian, generic, ClamAV) refuses
+both with the one problem text `formats.NoVersionLine`, and `Validate` refuses it on a format without a view. `CleanupProtector.CleanupProtected`
+names the versions of one package a rule never removes beyond the core's protections, each with a `formats.Protection`.
+
+| Format | Version line (`VersionLine`) | Protection (`CleanupProtected`) | Files of a version |
+|---|---|---|---|
+| npm | SemVer: the three numbers, one line ([cleanup.go](../../internal/formats/npm/cleanup.go)) | every dist-tag target, local only | tarball (lead) and provenance bundle |
+| NuGet | the first three numbers, a missing one `0`, a fourth below the patch | none | `.nupkg` (lead), `.nuspec`, `.snupkg` |
+| Ansible | SemVer: the three numbers | none | the collection archive (lead) |
+| OCI | a tag with two or three numbers; a variant is its line, a pre-release its release's; every other tag (`latest`, `20`, a date, four numbers) none | none: the tag is the version's only file, the manifest goes by the untagged retention | the tag item `_tags/<tag>` (lead) only |
+| Debian | none (the owner's answer to O3 of W-82: the upstream part is free text) | the newest version per suite, component and architecture, local only | the package file of every architecture |
+| Generic | none (no view, no versions) | none | each file its own unit |
+| ClamAV | none (a system repository takes no rules) | none | – |
+
+The files of a version are the items linked to it (`items.version_id`); removing all of them in one `RemoveIn` keeps each format's
+documents consistent, which `TestR_<FMT>_…_TheRemovalOf…WithoutARequest…` in the format's integration area shows (npm, NuGet, Debian,
+Ansible, OCI; the helpers are in [versionfiles.go](../../test/integration/testenv/versionfiles.go)).
 
 ## The registry
 
@@ -727,6 +749,11 @@ the item store, [oci.md](oci.md#upload-sessions-r-stor-011); the in-memory host 
    `Names.Normalize` is the widest rule the format accepts anywhere (a remote may serve a name a local repository would refuse): `!ok` means the string is no name of the
    format, and routing then refuses it instead of looking up the spelling as written ([virtual.md](virtual.md)); a rule only local repositories apply belongs in `Inspect`.
    A route of kind `Upload` must not accept a write to a path that `Classify` marks computed (`Register` refuses it, R-ARCH-012); a change of rows that no client uploaded, such as a dist-tag, is an `Admin` route.
+   A format with a package view says whether its versions have a major and minor order: it implements `formats.VersionLiner` in its
+   `cleanup.go` with a table test and names the `Lines` of its kit sample, or names `NoVersionLine` in its View fixture (kit check 11
+   fails otherwise). Where some of its versions must outlive every cleanup rule (a tag clients resolve, the newest an index lists), it
+   implements `formats.CleanupProtector` with a unit test, and adds its row to the table of [The package view](#the-package-view) and to
+   the format's spec page ([storage.md](../spec/storage.md) R-STOR-038, ADR-331).
 3. If it has side tables: add the migration ([database.md](database.md)), the port interface in the format package, the implementation in
    `internal/formatdata/<id>` (domain layer, sqlc statements in `queries/`), and its constructor in `formatPorts` in
    [wire_formats.go](../../internal/app/wire_formats.go).

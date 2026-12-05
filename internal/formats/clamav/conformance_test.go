@@ -70,6 +70,7 @@ func conformance() formattest.Fixture {
 		View: &formattest.ViewFixture{
 			Versions: []string{"9", "28189", "28190"}, Package: "daily",
 			NoPrereleases: "a definitions database's version is the number of its build (api-and-ui.md Q-API-434)",
+			NoVersionLine: "a definitions database's version is the number of its build, and the system repository takes no cleanup rule (R-MAL-034)",
 			Seed:          func(h *formattest.Host) error { return seedInUse("daily", false, 9, 28189, 28190)(h) },
 		},
 		Skip: map[formattest.Check]string{

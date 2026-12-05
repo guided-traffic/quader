@@ -2517,6 +2517,12 @@ Acceptance criteria:
 - `ansiblelocal` (integration): the task the screens' publish answers carries `No changelog found` for an archive without a changelog
   (in `TestR_ANS_061_…`).
 
+## Cleanup rules
+
+A cleanup rule ([storage.md](../storage.md) R-STOR-038, [ADR-331](../../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules)) reads a collection's version line as SemVer: major, minor and patch, one line, a pre-release in its
+release's numbers (`VersionLine` of [cleanup.go](../../../internal/formats/ansible/cleanup.go)). Ansible protects no version of its own.
+A rule removes the version's archive, which deletes the version with its tombstone as a person's delete does.
+
 ## Deferred
 
 | Catalog ID or topic | Priority | Note |

@@ -249,7 +249,12 @@ func conformance(f *Format) formattest.Fixture {
 			Versions:    []string{"1.0.0", "1.10.0", "1.2.0", "2.0.0-beta.1", "2.0.0"},
 			Package:     "view.sample",
 			Prereleases: []string{"2.0.0-beta.1"},
-			Seed:        seedVersions("view.sample", "1.0.0", "1.10.0", "1.2.0", "2.0.0-beta.1", "2.0.0"),
+			Lines: map[string]formattest.Line{
+				"1.0.0": {Major: "1", Minor: "0", Patch: "0"}, "1.10.0": {Major: "1", Minor: "10", Patch: "0"},
+				"1.2.0": {Major: "1", Minor: "2", Patch: "0"}, "2.0.0-beta.1": {Major: "2", Minor: "0", Patch: "0"},
+				"2.0.0": {Major: "2", Minor: "0", Patch: "0"},
+			},
+			Seed: seedVersions("view.sample", "1.0.0", "1.10.0", "1.2.0", "2.0.0-beta.1", "2.0.0"),
 		},
 		OptionNames: []string{"--password", "--store-password-in-clear-text", "-Password", "ClearTextPassword", " password: ", "QUADER_TOKEN"},
 		Remote:      remoteFixture(),

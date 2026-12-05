@@ -2940,6 +2940,13 @@ Acceptance criteria:
   left (`TestR_NUGET_039_AVersionStoredBeforeTheReaderIsReadByItsJob`); the members on a replica of the role `api` (R-NUGET-038's case).
 - Web unit (`package-version.spec.ts`): the three notes with their files, none for a package that runs nothing.
 
+## Cleanup rules
+
+A cleanup rule ([storage.md](../storage.md) R-STOR-038, [ADR-331](../../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules)) reads a NuGet version's line as its first three numbers (a missing one `0`), one line; a fourth number sorts
+below the patch by the version order and forms no group of its own, and a pre-release is in its release's numbers (`VersionLine` of
+[cleanup.go](../../../internal/formats/nuget/cleanup.go)). NuGet protects no version of its own. A rule removes the version's `.nupkg`,
+`.nuspec` and `.snupkg` together, which deletes the version with its tombstone as a person's delete does.
+
 ## Deferred
 
 | Catalog ID | Priority | Note |

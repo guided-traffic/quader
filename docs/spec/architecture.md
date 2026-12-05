@@ -2055,6 +2055,8 @@ type Capabilities struct {
 	AttestationReferrer AttestationReferrer // nil for a format whose attestations the API alone serves (signatures.md R-SIG-054)
 	Deprecations  DeprecationFinder    // nil for a format whose versions are never deprecated (api-and-ui.md R-API-085, ADR-286)
 	Deprecator    Deprecator           // nil for a format whose protocol carries no deprecation Quader sets (R-API-085, ADR-286)
+	VersionLine   VersionLiner         // nil for a format without a reliable major and minor order (storage.md R-STOR-038, ADR-331)
+	CleanupProtector CleanupProtector  // nil for a format that protects no version from cleanup beyond the core (ADR-331)
 }
 
 // SourceSpeller is the optional interface of a Format whose items have more than one canonical spelling in a repository (OCI on a Docker Hub
@@ -2182,6 +2184,31 @@ type ViewRanker interface {
 type RankedVersion struct {
 	ID   VersionID
 	Rank int // 0 to 999
+}
+
+// VersionLiner is the optional interface of a Format whose versions have a reliable major and minor order (storage.md R-STOR-038,
+// ADR-331): VersionLine reads a version as its major, minor and patch (decimal digits without a leading zero, "0" for a number not
+// written) and its line ("" for one line; an OCI tag's variant), ok false for a string in no line. The cleanup conditions "not in the
+// current major" and "older patch of an older minor" group by line, major and minor and order within a group by Compare. A format
+// without it (Debian, generic, ClamAV) refuses both conditions with 422 not_applicable and the one text NoVersionLine; Validate refuses
+// it on a format without a view.
+type VersionLiner interface {
+	VersionLine(version string) (major, minor, patch, line string, ok bool)
+}
+
+// CleanupProtector is the optional interface of a Format some of whose versions a cleanup rule never removes beyond the core's
+// protections (the newest release, a withheld version; ADR-331): CleanupProtected names, of one package of a repository, the protected
+// versions with why. It reads outside a transaction, before the selection and again after the removal took the package's row lock.
+// npm protects its dist-tag targets (ProtectedDistTag), Debian the newest version each suite lists per component and architecture
+// (ProtectedSuiteNewest).
+type CleanupProtector interface {
+	CleanupProtected(ctx context.Context, ports DataPorts, repo RepoRef, pkg string) (map[string][]Protection, error)
+}
+
+// Protection is why a CleanupProtector keeps a version: the kind and the instance a run's report names (`next`; `bookworm/main/amd64`).
+type Protection struct {
+	Kind   string // ProtectedDistTag or ProtectedSuiteNewest
+	Detail string
 }
 
 // ServeFactsKeyer names, for a path of a repository, the rows the format's ServeCheck decides on, or the zero key when it
@@ -2761,7 +2788,9 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`); the core never asks the format value (the architecture test allows
-that assertion in `CapabilitiesOf` alone). Today there are eighteen: `ItemsRestorer`, `RemovalLocker`, `ServeFactsKeyer` (`Capabilities.ServeFacts`, Q-ARCH-291), `ViewSizer` (`Capabilities.ViewSizer`, [ADR-177](../decisions.md#adr-177--the-format-contract-gains-the-optional-viewsizer-for-the-size-of-a-version-that-is-not-the-sum-of-its-files)), `ViewEmbedder` (`Capabilities.ViewEmbedder` with the names `EmbeddedIcon` and `EmbeddedLicense`, [ADR-293](../decisions.md#adr-293--the-format-contract-gains-the-kind-of-an-install-template-and-the-reader-of-the-files-a-package-embeds-for-the-screens)), `ScreenPublisher` (`Capabilities.ScreenPublisher`, the same ADR) and `ViewRanker` (`Capabilities.ViewRanker`, [ADR-287](../decisions.md#adr-287--the-format-contract-gains-the-ranked-package-search-the-namespaces-of-a-formats-names-and-what-an-upstream-tells-beside-a-package)) on the format, `Discoverer`,
+that assertion in `CapabilitiesOf` alone). Today there are twenty: `ItemsRestorer`, `RemovalLocker`, `ServeFactsKeyer` (`Capabilities.ServeFacts`, Q-ARCH-291), `ViewSizer` (`Capabilities.ViewSizer`, [ADR-177](../decisions.md#adr-177--the-format-contract-gains-the-optional-viewsizer-for-the-size-of-a-version-that-is-not-the-sum-of-its-files)), `ViewEmbedder` (`Capabilities.ViewEmbedder` with the names `EmbeddedIcon` and `EmbeddedLicense`, [ADR-293](../decisions.md#adr-293--the-format-contract-gains-the-kind-of-an-install-template-and-the-reader-of-the-files-a-package-embeds-for-the-screens)), `ScreenPublisher` (`Capabilities.ScreenPublisher`, the same ADR), `VersionLiner` (`Capabilities.VersionLine`, with the problem text
+`NoVersionLine`) and `CleanupProtector` (`Capabilities.CleanupProtector`, with `Protection` and its kinds `ProtectedDistTag` and
+`ProtectedSuiteNewest`; both [ADR-331](../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules)) and `ViewRanker` (`Capabilities.ViewRanker`, [ADR-287](../decisions.md#adr-287--the-format-contract-gains-the-ranked-package-search-the-namespaces-of-a-formats-names-and-what-an-upstream-tells-beside-a-package)) on the format, `Discoverer`,
 `FillInspector` with `FillStreamer` (`RemoteCaps.FillStreams`, Q-ARCH-267), `MirrorLister`, `Authenticator`, `Revalidator`, `FactsGate`, `DigestAddressed` (`RemoteCaps.Digests`,
 [ADR-319](../decisions.md#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream)), `SharedContent` (`RemoteCaps.Shared`, [Q-OCI-280](formats/oci.md#q-oci-280--a-remote-links-a-blob-another-image-name-holds-instead-of-fetching-it-again)) and `NameServer` (`RemoteCaps.Names`, [ADR-172](../decisions.md#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote)) on its remote adapter (`Capabilities.Remote`, Q-ARCH-267, Q-ARCH-268, Q-ARCH-284,
 [ADR-161](../decisions.md#adr-161--the-format-contract-gains-the-registry-root-the-upstream-handshake-head-revalidation-and-upload-sessions)), and

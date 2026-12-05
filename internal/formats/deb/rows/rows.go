@@ -45,6 +45,11 @@ type Coordinate struct {
 	Component string
 }
 
+// Listed is a version of a package a local repository lists for a suite, a component and an architecture (ViewStore.Listed).
+type Listed struct {
+	Suite, Component, Architecture, Version string
+}
+
 // SuiteSeq is the pair of sequence numbers of a suite a client holds a changeSeq of (R-DEB-006, R-DEB-014).
 type SuiteSeq struct {
 	Suite        string

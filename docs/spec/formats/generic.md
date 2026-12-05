@@ -610,6 +610,11 @@ items, and upload with removal of items not part of the upload. The server suppl
 copy, move, delete and property operations ([storage.md](../storage.md), search); this page adds no
 generic-specific endpoint. A search that matches nothing returns an empty result, not an error.
 
+## Cleanup rules
+
+A generic repository has no versions: a cleanup rule ([storage.md](../storage.md) R-STOR-038, [ADR-331](../../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules)) selects each file as its own unit by age, downloads and path patterns,
+and refuses "keep the newest N" and the two conditions over a version line (`formats.NoVersionLine`).
+
 ## Decisions
 
 Each question below was decided by the development agent from the listed options; the choices stand until the owner objects.
