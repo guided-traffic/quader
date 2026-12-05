@@ -27,7 +27,7 @@
   - listitem: 2–3
   - listitem: "4"
   - listitem: 5–6
-- 'img "Events per day: 132 events in this time range, the most <time> <time> – <time> <time>: 6 events."'
+- 'img "Events per day: <n> events in this time range, the most <time> <time> – <time> <time>: 6 events."'
 - table "Audit events, newest first":
   - caption: Audit events, newest first
   - rowgroup:

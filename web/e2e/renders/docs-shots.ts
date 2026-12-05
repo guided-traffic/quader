@@ -169,7 +169,17 @@ export const docsShots: readonly DocsShot[] = [
     region: 'main [data-testid="scanner-replicas"]',
   },
   // The log searched for a person over a month: the search's chip, the strip of her steady days, the rows with their targets (R-UI-037).
-  { id: 'audit-log', screen: 'audit-search', kind: 'admin', state: 'steady', region: 'main quader-audit-log', height: 560 },
+  // The seed (audit-search.ts, month) leaves out the Saturdays and Sundays of the walk's calendar, so the month's total is 120, 126 or
+  // 132 events by the weekday the walk runs on: the strip's total is masked; its busiest day (six events on every working day) is not.
+  {
+    id: 'audit-log',
+    screen: 'audit-search',
+    kind: 'admin',
+    state: 'steady',
+    region: 'main quader-audit-log',
+    height: 560,
+    masks: [[/\b\d[\d,.]*\s+events in this time range\b/g, '<n> events in this time range']],
+  },
   {
     id: 'general-maintenance',
     screen: 'admin-settings-general-sections',
