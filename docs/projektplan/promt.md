@@ -1865,6 +1865,29 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   the other way round; (2) "Helm configuration" in the screens stays (his term, about 100 texts); the compose README says that it
   means `quader.yaml` and `quader.env` there. Next when a slot frees: package B's leftovers (a token name cut at 24 characters where
   the column has room; the Bastion card judging times by the browser's clock).
+- **The night's record, 2026-12-05 to 06 (development agent), everything on `main` and released:** the CI view's pipeline picker
+  with its bundle, Entra and the upstream spacing (P5, up to 428583953), P3 (up to c5dbc5ed7), the provider connections shot
+  (3a18820b2); #102b with the owner's "b" (e14693453: a probe's download ahead counts in the remote's ceiling of the caller's class);
+  the kept and not built lines of #17 to #98 on their gap sections (01ef2a625, 83129afd5); package B's leftovers (058d1fcbb, Q-UI-1700,
+  Q-UI-1701); Ansible #122 and #124 (92ab7e344, H-2101, H-2143); the glossary's "freigeben", the index of the mirror's usage-delta
+  read (migration 00203, measured), every package list as the owner's option e (Q-UI-1702) and the test repairs below (up to
+  5be155556); the audit log at 1,024 px (the push of this entry). Renders of all of it for the morning:
+  https://claude.ai/artifact/JyxixQPXuJ8a1Nv8Re1WY3. **Decided by the development agent besides the queue's two:** (1) a holder of
+  `limits:read` reads a Bastion registration's `asOf`, the server's clock at the read (R-BAS-093), since the card judges the age of its
+  figures by it and the value says nothing else; (2) the package lists' cells take the version table's 12 px and a repository name keeps
+  9 rem; (3) in the audit log a group's count never breaks and an actor breaks only after `/ . @ ,`; a version of up to 12 characters
+  beside a name never breaks, a longer one only after its separators (R-UI-145), wherever a version stands beside a name (the audit
+  target and opened row, the Downloads panel, a remote's Downloads tab); ten German audit action words wider than the column's 7.5 rem
+  carry a soft hyphen at their joint (Q-UI-1091). **Findings of the night and their fixes:** run 47448394935 (abcc62776): the audit
+  log's docs shot counted the month's events, which depend on the weekday the walk runs (masked, 3236c9b3b); the break-glass lockout
+  opened its forwards before every api pod was ready (f531ec36e, the same wait in 21 e2e places, 673a222e9). Run 47459254014
+  (92ab7e344): `TestR_BAS_004` refused the new `asOf` member for `limits:read`, because the landing gate had not run the Bastion's
+  integration packages (5be155556). c5dbc5ed7's image build failed once in the Bastion's `build:embed` and passed on a re-run. The German
+  audit rows broke "Versionen" inside the word and a version after its last dot, already on `main` before the night (fixed with the
+  audit log). **Lesson, kept as practice:** a landing gate runs the integration packages of every API it touches and the renders of
+  every screen it touches in both languages, and a changed UI wording is searched in `web/e2e` before the push. **Open, for the owner
+  alone:** real Entra and Bitbucket tokens for the CI provider connections, an image scan on his installation, the Ansible hub account
+  (H-842), zstd in the runner image (container-images needs his release), the upload limits' figures (Q-LIM-27) and the facts of H-1052.
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
