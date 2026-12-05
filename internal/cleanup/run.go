@@ -81,6 +81,8 @@ type executor struct {
 	stop   string
 	detail string
 	err    error
+	// draft collects the preview of an unsaved rule in memory (PreviewDraft): no run row, no item row, no rule's marks or exceptions.
+	draft *draftSink
 }
 
 func (s *Service) newExecutor(_ context.Context, run Run) (*executor, error) {
@@ -144,18 +146,22 @@ func (x *executor) check(ctx context.Context) bool {
 	}
 	var status string
 	var paused string
-	err := x.s.inTx(ctx, func(_ meta.Tx, qs *q.Queries) error {
-		var err error
-		if status, err = qs.CleanupRunStatus(ctx, x.run.ID); err != nil {
-			return err
-		}
-		if x.deletes() {
-			st, err := qs.MaintenanceDeletionsState(ctx)
-			paused = st.PausedAt
-			return err
-		}
-		return nil
-	})
+	var err error
+	// An unsaved rule's preview has no run row to stop and deletes nothing: only its bounds hold.
+	if x.draft == nil {
+		err = x.s.inTx(ctx, func(_ meta.Tx, qs *q.Queries) error {
+			var err error
+			if status, err = qs.CleanupRunStatus(ctx, x.run.ID); err != nil {
+				return err
+			}
+			if x.deletes() {
+				st, err := qs.MaintenanceDeletionsState(ctx)
+				paused = st.PausedAt
+				return err
+			}
+			return nil
+		})
+	}
 	switch {
 	case err != nil:
 		x.fail(err)
@@ -206,6 +212,9 @@ func errText(err error) string {
 
 // progress writes the counters.
 func (x *executor) progress(ctx context.Context) {
+	if x.draft != nil {
+		return
+	}
 	c := x.c
 	err := x.s.inTx(ctx, func(_ meta.Tx, qs *q.Queries) error {
 		return qs.CleanupRunProgress(ctx, q.CleanupRunProgressParams{
@@ -353,6 +362,10 @@ type ruleState struct {
 func (x *executor) stateOf(ctx context.Context, qs *q.Queries, us []Unit) (ruleState, error) {
 	vs, fs := unitIDs(us)
 	st := ruleState{kept: map[int64]bool{}, marked: map[int64]int64{}}
+	if x.ruleID == "" {
+		// An unsaved rule has no exceptions and no marks.
+		return st, nil
+	}
 	ex, err := qs.CleanupExceptionsOfUnits(ctx, q.CleanupExceptionsOfUnitsParams{RuleID: x.ruleID, VersionIds: vs, ItemIds: fs})
 	if err != nil {
 		return st, err
@@ -571,7 +584,9 @@ func (x *executor) preview(ctx context.Context, repo repository.Repository, pick
 			bytes += u.Size
 			free += fr[u.id()]
 		}
-		if err := insertItems(ctx, qs, x.run.ID, rows); err != nil {
+		if x.draft != nil {
+			x.draft.add(rows)
+		} else if err := insertItems(ctx, qs, x.run.ID, rows); err != nil {
 			return err
 		}
 		x.c.Selected += int64(len(picked))

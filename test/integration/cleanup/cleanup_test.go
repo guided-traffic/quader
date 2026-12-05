@@ -169,6 +169,34 @@ func TestR_STOR_041_PreviewMarkKeepExecute(t *testing.T) {
 		}
 	})
 
+	t.Run("an unsaved rule's preview answers what the stored rule's preview selects and stores nothing", func(t *testing.T) {
+		before := e.st.Number(`SELECT (SELECT count(*) FROM cleanup_rules) + (SELECT count(*) FROM cleanup_runs) + (SELECT count(*) FROM cleanup_run_items) + (SELECT count(*) FROM audit_event WHERE action LIKE 'cleanup.%')`)
+		body := map[string]any{"key": "not-stored", "lifetime": "once", "spec": map[string]any{"conditions": map[string]any{"notDownloadedForDays": 30}}}
+		if a := e.do("POST", rules+"/preview", e.tokRead, body); a.Status != 403 {
+			t.Fatalf("a reader previewed a rule: %d %s", a.Status, a.Body)
+		}
+		p := e.must(e.do("POST", rules+"/preview", e.tokMaint, body), 200)
+		items, _ := p["items"].([]any)
+		if p["status"] != "completed" || num(p["selected"]) != 4 || num(p["bytes"]) <= 0 || len(items) != 4 || p["more"] != false || p["error"] != nil {
+			t.Fatalf("%v", p)
+		}
+		var got []string
+		for _, it := range items {
+			if m := it.(map[string]any); m["status"] == "selected" {
+				got = append(got, m["version"].(string))
+			}
+		}
+		if slices.Sort(got); !slices.Equal(got, []string{"1.0.0", "1.1.0", "1.2.0", "1.3.0"}) {
+			t.Fatalf("the items: %v", items)
+		}
+		if after := e.st.Number(`SELECT (SELECT count(*) FROM cleanup_rules) + (SELECT count(*) FROM cleanup_runs) + (SELECT count(*) FROM cleanup_run_items) + (SELECT count(*) FROM audit_event WHERE action LIKE 'cleanup.%')`); after != before {
+			t.Fatalf("the preview wrote %d rows or events", after-before)
+		}
+		if a := e.do("POST", rules, e.tokMaint, map[string]any{"key": "preview", "lifetime": "once", "spec": body["spec"]}); a.Status != 422 || !strings.Contains(string(a.Body), "reserved_name") {
+			t.Fatalf("the key preview was stored: %d %s", a.Status, a.Body)
+		}
+	})
+
 	var marks []any
 	t.Run("a run marks, the version's read carries the mark, Keep removes it for good", func(t *testing.T) {
 		run := e.must(e.do("POST", rules+"/old-ones/runs", e.tokMaint, nil), 202)

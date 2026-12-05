@@ -37,6 +37,7 @@ flowchart LR
 | [internal/cleanup/validate.go](../../internal/cleanup/validate.go) | The validation of a rule in its scope (`validate`), `Eligible`, the warnings |
 | [internal/cleanup/select.go](../../internal/cleanup/select.go) | The engine's port of a format (`Format`, `NoFormat`), the order, the latest version, the conditions and the release lines: pure functions |
 | [internal/cleanup/service.go](../../internal/cleanup/service.go) | Create, replace, delete, disable all, trigger, the gate (`enqueueRun`, `startQueued`), stop, the reads |
+| [internal/cleanup/draft.go](../../internal/cleanup/draft.go) | The preview of an unsaved rule (`PreviewDraft`, Q-STOR-554): the executor of a stored preview with its items kept in memory, nothing written |
 | [internal/cleanup/run.go](../../internal/cleanup/run.go) | The job's handler: the executor, its checks before every batch, preview, mark, the removal of a package, files, finish, the report |
 | [internal/cleanup/marks.go](../../internal/cleanup/marks.go) | Marks, Keep, exceptions, the marks of versions for their reads, the selectors of an instance-wide rule |
 | [internal/cleanup/served.go](../../internal/cleanup/served.go) | A Bastion's reports (bastion.md R-BAS-140): `skipServed` notes a repository as `skipped` while a registration that distributes it is overdue with its reports of cache hits or lost one within the rule's days (`BastionServedUnknown`), only for a rule with `notDownloadedForDays` |
@@ -84,6 +85,11 @@ sentence (`422 not_applicable`); without a protector it protects nothing of its 
 | [validate_test.go](../../internal/cleanup/validate_test.go): the defaults, the required condition, schedules, executions per lifetime, conditions per format, scopes, the reserved key, the remote warning | unit | milliseconds | none |
 | [test/integration/cleanup](../../test/integration/cleanup): preview, mark, the badge, Keep, the execution with a download since; a deleting rule, a mark whose time came through the dispatch, the gate at one run, a generic repository, an instance-wide rule, disable-all | integration | about 20 s with two replica starts | 11 npm versions and 2 files of a few hundred bytes |
 
+## The screens
+
+The screens of the rules (api-and-ui.md R-UI-282) are [web/src/app/features/cleanup](../../web/src/app/features/cleanup); the page
+[web-ui.md](web-ui.md#the-cleanup-screens) maps them.
+
 ## Adding a condition
 
 1. Add the member to `Conditions` ([model.go](../../internal/cleanup/model.go)) and to `any()`; decide it in `dateConditions` (a unit
@@ -92,3 +98,5 @@ sentence (`422 not_applicable`); without a protector it protects nothing of its 
 2. Refuse it in `checkConditions` ([validate.go](../../internal/cleanup/validate.go)) where a format cannot answer it.
 3. Add it to `CleanupConditions` in [api/openapi.yaml](../../api/openapi.yaml) and run `make generate`.
 4. Write it into R-STOR-038's table ([storage.md](../spec/storage.md)).
+5. Offer it in the editor ([cleanup-rule-editor.html](../../web/src/app/features/cleanup/cleanup-rule-editor.html)), say it in
+   `conditionTexts` and decide which formats offer it in `capsOf` ([cleanup-model.ts](../../web/src/app/features/cleanup/cleanup-model.ts)).

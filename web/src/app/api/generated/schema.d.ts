@@ -10116,6 +10116,37 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002). */
+                repoKey: components["parameters"]["CleanupRepoKey"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview a cleanup rule of a repository that is not stored
+         * @description What a rule with this body would select now (R-STOR-040, Q-STOR-554): the body of a create, validated as a create validates it
+         *     (the key too, though no rule is stored under it), evaluated as a stored rule's preview evaluates it, without the marks and
+         *     exceptions only a stored rule has.
+         *     Answers the counters of a preview's run, its first 20 items in the order a run records them, `more` when it selected more, and
+         *     the rule's warnings. Nothing is stored and no audit event is written: a preview reads what the repository's lists show its
+         *     holders. It answers within 20 seconds and `cleanup.max_versions_per_run`; one that reaches a bound answers `stopped-limit` with
+         *     what it found. Needs what a create needs: `manage` and `delete` on the repository, or the system role `admin`.
+         */
+        post: operations["previewRepositoryCleanupRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}": {
         parameters: {
             query?: never;
@@ -10125,7 +10156,7 @@ export interface paths {
                 projectKey: components["parameters"]["ProjectKey"];
                 /** @description The repository key (R-REPO-002). */
                 repoKey: components["parameters"]["CleanupRepoKey"];
-                /** @description The cleanup rule's key. */
+                /** @description The cleanup rule's key; `preview` is reserved. */
                 ruleKey: components["parameters"]["CleanupRuleKey"];
             };
             cookie?: never;
@@ -10164,7 +10195,7 @@ export interface paths {
                 projectKey: components["parameters"]["ProjectKey"];
                 /** @description The repository key (R-REPO-002). */
                 repoKey: components["parameters"]["CleanupRepoKey"];
-                /** @description The cleanup rule's key. */
+                /** @description The cleanup rule's key; `preview` is reserved. */
                 ruleKey: components["parameters"]["CleanupRuleKey"];
             };
             cookie?: never;
@@ -10199,7 +10230,7 @@ export interface paths {
                 projectKey: components["parameters"]["ProjectKey"];
                 /** @description The repository key (R-REPO-002). */
                 repoKey: components["parameters"]["CleanupRepoKey"];
-                /** @description The cleanup rule's key. */
+                /** @description The cleanup rule's key; `preview` is reserved. */
                 ruleKey: components["parameters"]["CleanupRuleKey"];
             };
             cookie?: never;
@@ -10230,7 +10261,7 @@ export interface paths {
                 projectKey: components["parameters"]["ProjectKey"];
                 /** @description The repository key (R-REPO-002). */
                 repoKey: components["parameters"]["CleanupRepoKey"];
-                /** @description The cleanup rule's key. */
+                /** @description The cleanup rule's key; `preview` is reserved. */
                 ruleKey: components["parameters"]["CleanupRuleKey"];
             };
             cookie?: never;
@@ -10257,7 +10288,7 @@ export interface paths {
                 projectKey: components["parameters"]["ProjectKey"];
                 /** @description The repository key (R-REPO-002). */
                 repoKey: components["parameters"]["CleanupRepoKey"];
-                /** @description The cleanup rule's key. */
+                /** @description The cleanup rule's key; `preview` is reserved. */
                 ruleKey: components["parameters"]["CleanupRuleKey"];
             };
             cookie?: never;
@@ -10284,7 +10315,7 @@ export interface paths {
                 projectKey: components["parameters"]["ProjectKey"];
                 /** @description The repository key (R-REPO-002). */
                 repoKey: components["parameters"]["CleanupRepoKey"];
-                /** @description The cleanup rule's key. */
+                /** @description The cleanup rule's key; `preview` is reserved. */
                 ruleKey: components["parameters"]["CleanupRuleKey"];
                 /** @description The exception's id. */
                 exceptionId: components["parameters"]["CleanupExceptionId"];
@@ -10352,12 +10383,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cleanup-rules/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview an instance-wide cleanup rule that is not stored
+         * @description As the preview of a repository's unsaved rule, over every repository the body's formats and selectors reach (R-STOR-040,
+         *     Q-STOR-554). Nothing is stored and no audit event is written. System role `admin`.
+         */
+        post: operations["previewCleanupRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cleanup-rules/{ruleKey}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The instance-wide cleanup rule's key; `disable-all` is reserved. */
+                /** @description The instance-wide cleanup rule's key; `disable-all` and `preview` are reserved. */
                 ruleKey: components["parameters"]["CleanupInstanceRuleKey"];
             };
             cookie?: never;
@@ -10388,7 +10440,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description The instance-wide cleanup rule's key; `disable-all` is reserved. */
+                /** @description The instance-wide cleanup rule's key; `disable-all` and `preview` are reserved. */
                 ruleKey: components["parameters"]["CleanupInstanceRuleKey"];
             };
             cookie?: never;
@@ -10415,7 +10467,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description The instance-wide cleanup rule's key; `disable-all` is reserved. */
+                /** @description The instance-wide cleanup rule's key; `disable-all` and `preview` are reserved. */
                 ruleKey: components["parameters"]["CleanupInstanceRuleKey"];
             };
             cookie?: never;
@@ -10438,7 +10490,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description The instance-wide cleanup rule's key; `disable-all` is reserved. */
+                /** @description The instance-wide cleanup rule's key; `disable-all` and `preview` are reserved. */
                 ruleKey: components["parameters"]["CleanupInstanceRuleKey"];
             };
             cookie?: never;
@@ -10461,7 +10513,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description The instance-wide cleanup rule's key; `disable-all` is reserved. */
+                /** @description The instance-wide cleanup rule's key; `disable-all` and `preview` are reserved. */
                 ruleKey: components["parameters"]["CleanupInstanceRuleKey"];
             };
             cookie?: never;
@@ -10484,7 +10536,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description The instance-wide cleanup rule's key; `disable-all` is reserved. */
+                /** @description The instance-wide cleanup rule's key; `disable-all` and `preview` are reserved. */
                 ruleKey: components["parameters"]["CleanupInstanceRuleKey"];
                 /** @description The exception's id. */
                 exceptionId: components["parameters"]["CleanupExceptionId"];
@@ -23445,6 +23497,24 @@ export interface components {
             /** @description The rule as the run ran it. */
             rule: Record<string, never>;
         };
+        /** @description What an unsaved rule would select now (Q-STOR-554); nothing is stored. */
+        CleanupDraftPreview: {
+            /** @enum {string} */
+            status: "completed" | "stopped-limit";
+            evaluated: number;
+            selected: number;
+            /** @description The logical size of what it selected. */
+            bytes: number;
+            /** @description Of it, the content no other item holds. */
+            bytesFreed: number;
+            /** @description The first units it selected, in the order a run records them, each with the status `selected`. */
+            items: components["schemas"]["CleanupRunItem"][];
+            /** @description It selected more units than `items` names. */
+            more: boolean;
+            /** @description Why it stopped early (`max_run_duration`, `max_versions_per_run`); null for a complete preview. */
+            error: components["schemas"]["CleanupRunError"] | null;
+            warnings: components["schemas"]["CleanupWarning"][];
+        };
         CleanupRunPage: {
             items: components["schemas"]["CleanupRun"][];
             nextCursor: string | null;
@@ -23722,9 +23792,9 @@ export interface components {
     parameters: {
         /** @description The repository key (R-REPO-002). */
         CleanupRepoKey: string;
-        /** @description The cleanup rule's key. */
+        /** @description The cleanup rule's key; `preview` is reserved. */
         CleanupRuleKey: string;
-        /** @description The instance-wide cleanup rule's key; `disable-all` is reserved. */
+        /** @description The instance-wide cleanup rule's key; `disable-all` and `preview` are reserved. */
         CleanupInstanceRuleKey: string;
         /** @description The cleanup run's id. */
         CleanupRunId: string;
@@ -44180,6 +44250,45 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
+    previewRepositoryCleanupRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002). */
+                repoKey: components["parameters"]["CleanupRepoKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CleanupRuleInput"];
+            };
+        };
+        responses: {
+            /** @description What the rule would select now; nothing is stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupDraftPreview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
     getRepositoryCleanupRule: {
         parameters: {
             query?: never;
@@ -44189,7 +44298,7 @@ export interface operations {
                 projectKey: components["parameters"]["ProjectKey"];
                 /** @description The repository key (R-REPO-002). */
                 repoKey: components["parameters"]["CleanupRepoKey"];
-                /** @description The cleanup rule's key. */
+                /** @description The cleanup rule's key; `preview` is reserved. */
                 ruleKey: components["parameters"]["CleanupRuleKey"];
             };
             cookie?: never;
@@ -44227,7 +44336,7 @@ export interface operations {
                 projectKey: components["parameters"]["ProjectKey"];
                 /** @description The repository key (R-REPO-002). */
                 repoKey: components["parameters"]["CleanupRepoKey"];
-                /** @description The cleanup rule's key. */
+                /** @description The cleanup rule's key; `preview` is reserved. */
                 ruleKey: components["parameters"]["CleanupRuleKey"];
             };
             cookie?: never;
@@ -44275,7 +44384,7 @@ export interface operations {
                 projectKey: components["parameters"]["ProjectKey"];
                 /** @description The repository key (R-REPO-002). */
                 repoKey: components["parameters"]["CleanupRepoKey"];
-                /** @description The cleanup rule's key. */
+                /** @description The cleanup rule's key; `preview` is reserved. */
                 ruleKey: components["parameters"]["CleanupRuleKey"];
             };
             cookie?: never;
@@ -44314,7 +44423,7 @@ export interface operations {
                 projectKey: components["parameters"]["ProjectKey"];
                 /** @description The repository key (R-REPO-002). */
                 repoKey: components["parameters"]["CleanupRepoKey"];
-                /** @description The cleanup rule's key. */
+                /** @description The cleanup rule's key; `preview` is reserved. */
                 ruleKey: components["parameters"]["CleanupRuleKey"];
             };
             cookie?: never;
@@ -44349,7 +44458,7 @@ export interface operations {
                 projectKey: components["parameters"]["ProjectKey"];
                 /** @description The repository key (R-REPO-002). */
                 repoKey: components["parameters"]["CleanupRepoKey"];
-                /** @description The cleanup rule's key. */
+                /** @description The cleanup rule's key; `preview` is reserved. */
                 ruleKey: components["parameters"]["CleanupRuleKey"];
             };
             cookie?: never;
@@ -44390,7 +44499,7 @@ export interface operations {
                 projectKey: components["parameters"]["ProjectKey"];
                 /** @description The repository key (R-REPO-002). */
                 repoKey: components["parameters"]["CleanupRepoKey"];
-                /** @description The cleanup rule's key. */
+                /** @description The cleanup rule's key; `preview` is reserved. */
                 ruleKey: components["parameters"]["CleanupRuleKey"];
             };
             cookie?: never;
@@ -44430,7 +44539,7 @@ export interface operations {
                 projectKey: components["parameters"]["ProjectKey"];
                 /** @description The repository key (R-REPO-002). */
                 repoKey: components["parameters"]["CleanupRepoKey"];
-                /** @description The cleanup rule's key. */
+                /** @description The cleanup rule's key; `preview` is reserved. */
                 ruleKey: components["parameters"]["CleanupRuleKey"];
             };
             cookie?: never;
@@ -44470,7 +44579,7 @@ export interface operations {
                 projectKey: components["parameters"]["ProjectKey"];
                 /** @description The repository key (R-REPO-002). */
                 repoKey: components["parameters"]["CleanupRepoKey"];
-                /** @description The cleanup rule's key. */
+                /** @description The cleanup rule's key; `preview` is reserved. */
                 ruleKey: components["parameters"]["CleanupRuleKey"];
             };
             cookie?: never;
@@ -44505,7 +44614,7 @@ export interface operations {
                 projectKey: components["parameters"]["ProjectKey"];
                 /** @description The repository key (R-REPO-002). */
                 repoKey: components["parameters"]["CleanupRepoKey"];
-                /** @description The cleanup rule's key. */
+                /** @description The cleanup rule's key; `preview` is reserved. */
                 ruleKey: components["parameters"]["CleanupRuleKey"];
                 /** @description The exception's id. */
                 exceptionId: components["parameters"]["CleanupExceptionId"];
@@ -44623,12 +44732,45 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
+    previewCleanupRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CleanupRuleInput"];
+            };
+        };
+        responses: {
+            /** @description What the rule would select now; nothing is stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupDraftPreview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
     getCleanupRule: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The instance-wide cleanup rule's key; `disable-all` is reserved. */
+                /** @description The instance-wide cleanup rule's key; `disable-all` and `preview` are reserved. */
                 ruleKey: components["parameters"]["CleanupInstanceRuleKey"];
             };
             cookie?: never;
@@ -44662,7 +44804,7 @@ export interface operations {
                 "If-Match": components["parameters"]["IfMatch"];
             };
             path: {
-                /** @description The instance-wide cleanup rule's key; `disable-all` is reserved. */
+                /** @description The instance-wide cleanup rule's key; `disable-all` and `preview` are reserved. */
                 ruleKey: components["parameters"]["CleanupInstanceRuleKey"];
             };
             cookie?: never;
@@ -44706,7 +44848,7 @@ export interface operations {
                 "If-Match"?: components["parameters"]["IfMatchOptional"];
             };
             path: {
-                /** @description The instance-wide cleanup rule's key; `disable-all` is reserved. */
+                /** @description The instance-wide cleanup rule's key; `disable-all` and `preview` are reserved. */
                 ruleKey: components["parameters"]["CleanupInstanceRuleKey"];
             };
             cookie?: never;
@@ -44741,7 +44883,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description The instance-wide cleanup rule's key; `disable-all` is reserved. */
+                /** @description The instance-wide cleanup rule's key; `disable-all` and `preview` are reserved. */
                 ruleKey: components["parameters"]["CleanupInstanceRuleKey"];
             };
             cookie?: never;
@@ -44772,7 +44914,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The instance-wide cleanup rule's key; `disable-all` is reserved. */
+                /** @description The instance-wide cleanup rule's key; `disable-all` and `preview` are reserved. */
                 ruleKey: components["parameters"]["CleanupInstanceRuleKey"];
             };
             cookie?: never;
@@ -44809,7 +44951,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The instance-wide cleanup rule's key; `disable-all` is reserved. */
+                /** @description The instance-wide cleanup rule's key; `disable-all` and `preview` are reserved. */
                 ruleKey: components["parameters"]["CleanupInstanceRuleKey"];
             };
             cookie?: never;
@@ -44845,7 +44987,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description The instance-wide cleanup rule's key; `disable-all` is reserved. */
+                /** @description The instance-wide cleanup rule's key; `disable-all` and `preview` are reserved. */
                 ruleKey: components["parameters"]["CleanupInstanceRuleKey"];
             };
             cookie?: never;
@@ -44881,7 +45023,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description The instance-wide cleanup rule's key; `disable-all` is reserved. */
+                /** @description The instance-wide cleanup rule's key; `disable-all` and `preview` are reserved. */
                 ruleKey: components["parameters"]["CleanupInstanceRuleKey"];
             };
             cookie?: never;
@@ -44912,7 +45054,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The instance-wide cleanup rule's key; `disable-all` is reserved. */
+                /** @description The instance-wide cleanup rule's key; `disable-all` and `preview` are reserved. */
                 ruleKey: components["parameters"]["CleanupInstanceRuleKey"];
                 /** @description The exception's id. */
                 exceptionId: components["parameters"]["CleanupExceptionId"];

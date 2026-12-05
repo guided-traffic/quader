@@ -64,6 +64,7 @@ var ownerRightsExempt = map[string]string{
 	// through the decision point with the scope (cleanupRepo); a run's stop on its rule's repository or the role admin (cleanupRun); a
 	// mark's keep delete on the marked version (cleanupDecideKeep).
 	"createRepositoryCleanupRule":          "manage and delete on the repository through the decision point with the scope (R-STOR-037)",
+	"previewRepositoryCleanupRule":         "manage and delete on the repository through the decision point with the scope, as a create (Q-STOR-554)",
 	"replaceRepositoryCleanupRule":         "manage and delete on the repository through the decision point with the scope (R-STOR-037)",
 	"deleteRepositoryCleanupRule":          "manage and delete on the repository through the decision point with the scope (R-STOR-037)",
 	"runRepositoryCleanupRule":             "manage and delete on the repository through the decision point with the scope (R-STOR-041)",

@@ -87,6 +87,10 @@ const (
 // ReservedKey is the key no instance-wide rule may have: POST /api/v1/cleanup-rules/disable-all sits where its key would (R-API-004).
 const ReservedKey = "disable-all"
 
+// PreviewKey is the key no rule of either scope may have: POST …/cleanup-rules/preview, the preview of an unsaved rule, sits where its
+// key would (R-API-004, Q-STOR-554).
+const PreviewKey = "preview"
+
 // Conditions are what a rule selects by; every given one must hold (AND). At least one is required, so a rule never selects a whole
 // scope by accident (R-STOR-038). A zero or false member is not given.
 type Conditions struct {

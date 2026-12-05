@@ -115,6 +115,8 @@ func TestR_STOR_037_ARuleIsValidatedInItsScope(t *testing.T) {
 			Formats:    []string{"npm"}, Repositories: &Repositories{Include: []string{"npm-ci"}},
 		}}, "invalid_pattern"},
 		{"the reserved key", Target{}, Input{Key: ReservedKey, Lifetime: Once, Spec: instance}, "reserved_name"},
+		{"the key of the unsaved rule's preview, instance-wide", Target{}, Input{Key: PreviewKey, Lifetime: Once, Spec: instance}, "reserved_name"},
+		{"the key of the unsaved rule's preview, a repository's", Target{Repo: repo(repository.Local, "npm")}, Input{Key: PreviewKey, Lifetime: Once, Spec: cond}, "reserved_name"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			out, err := validate(c.in, c.t, fakeFormats{}, now, 6*time.Hour)

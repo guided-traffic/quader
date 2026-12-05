@@ -1567,6 +1567,24 @@ func (e CiWarningCode) Valid() bool {
 	}
 }
 
+// Defines values for CleanupDraftPreviewStatus.
+const (
+	CleanupDraftPreviewStatusCompleted    CleanupDraftPreviewStatus = "completed"
+	CleanupDraftPreviewStatusStoppedLimit CleanupDraftPreviewStatus = "stopped-limit"
+)
+
+// Valid indicates whether the value is a known member of the CleanupDraftPreviewStatus enum.
+func (e CleanupDraftPreviewStatus) Valid() bool {
+	switch e {
+	case CleanupDraftPreviewStatusCompleted:
+		return true
+	case CleanupDraftPreviewStatusStoppedLimit:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CleanupExecuteMode.
 const (
 	AfterDays CleanupExecuteMode = "afterDays"
@@ -13839,6 +13857,31 @@ type CleanupConditions struct {
 	// PrereleasesOnly Only pre-releases (the format's notion). Not for a format without versions.
 	PrereleasesOnly *bool `json:"prereleasesOnly,omitempty"`
 }
+
+// CleanupDraftPreview What an unsaved rule would select now (Q-STOR-554); nothing is stored.
+type CleanupDraftPreview struct {
+	// Bytes The logical size of what it selected.
+	Bytes int `json:"bytes"`
+
+	// BytesFreed Of it, the content no other item holds.
+	BytesFreed int `json:"bytesFreed"`
+
+	// Error Why it stopped early (`max_run_duration`, `max_versions_per_run`); null for a complete preview.
+	Error     *CleanupRunError `json:"error"`
+	Evaluated int              `json:"evaluated"`
+
+	// Items The first units it selected, in the order a run records them, each with the status `selected`.
+	Items []CleanupRunItem `json:"items"`
+
+	// More It selected more units than `items` names.
+	More     bool                      `json:"more"`
+	Selected int                       `json:"selected"`
+	Status   CleanupDraftPreviewStatus `json:"status"`
+	Warnings []CleanupWarning          `json:"warnings"`
+}
+
+// CleanupDraftPreviewStatus defines model for CleanupDraftPreview.Status.
+type CleanupDraftPreviewStatus string
 
 // CleanupException defines model for CleanupException.
 type CleanupException struct {
@@ -28485,6 +28528,9 @@ type TestCiIssuerJSONRequestBody = CiIssuerInput
 // CreateCleanupRuleJSONRequestBody defines body for CreateCleanupRule for application/json ContentType.
 type CreateCleanupRuleJSONRequestBody = CleanupRuleInput
 
+// PreviewCleanupRuleJSONRequestBody defines body for PreviewCleanupRule for application/json ContentType.
+type PreviewCleanupRuleJSONRequestBody = CleanupRuleInput
+
 // ReplaceCleanupRuleJSONRequestBody defines body for ReplaceCleanupRule for application/json ContentType.
 type ReplaceCleanupRuleJSONRequestBody = CleanupRuleInput
 
@@ -28610,6 +28656,9 @@ type PutRepositoryClaimsJSONRequestBody = RepositoryClaimsInput
 
 // CreateRepositoryCleanupRuleJSONRequestBody defines body for CreateRepositoryCleanupRule for application/json ContentType.
 type CreateRepositoryCleanupRuleJSONRequestBody = CleanupRuleInput
+
+// PreviewRepositoryCleanupRuleJSONRequestBody defines body for PreviewRepositoryCleanupRule for application/json ContentType.
+type PreviewRepositoryCleanupRuleJSONRequestBody = CleanupRuleInput
 
 // ReplaceRepositoryCleanupRuleJSONRequestBody defines body for ReplaceRepositoryCleanupRule for application/json ContentType.
 type ReplaceRepositoryCleanupRuleJSONRequestBody = CleanupRuleInput
@@ -29907,6 +29956,9 @@ type ServerInterface interface {
 	// DisableAllCleanupRules Disable every cleanup rule
 	// (POST /api/v1/cleanup-rules/disable-all)
 	DisableAllCleanupRules(w http.ResponseWriter, r *http.Request)
+	// PreviewCleanupRule Preview an instance-wide cleanup rule that is not stored
+	// (POST /api/v1/cleanup-rules/preview)
+	PreviewCleanupRule(w http.ResponseWriter, r *http.Request)
 	// DeleteCleanupRule Delete an instance-wide cleanup rule
 	// (DELETE /api/v1/cleanup-rules/{ruleKey})
 	DeleteCleanupRule(w http.ResponseWriter, r *http.Request, ruleKey CleanupInstanceRuleKey, params DeleteCleanupRuleParams)
@@ -30354,6 +30406,9 @@ type ServerInterface interface {
 	// CreateRepositoryCleanupRule Create a cleanup rule of a repository
 	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules)
 	CreateRepositoryCleanupRule(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey CleanupRepoKey)
+	// PreviewRepositoryCleanupRule Preview a cleanup rule of a repository that is not stored
+	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/preview)
+	PreviewRepositoryCleanupRule(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey CleanupRepoKey)
 	// DeleteRepositoryCleanupRule Delete a cleanup rule of a repository
 	// (DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey})
 	DeleteRepositoryCleanupRule(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey CleanupRepoKey, ruleKey CleanupRuleKey, params DeleteRepositoryCleanupRuleParams)
@@ -34521,6 +34576,20 @@ func (siw *ServerInterfaceWrapper) DisableAllCleanupRules(w http.ResponseWriter,
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DisableAllCleanupRules(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewCleanupRule operation middleware
+func (siw *ServerInterfaceWrapper) PreviewCleanupRule(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewCleanupRule(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -42125,6 +42194,41 @@ func (siw *ServerInterfaceWrapper) CreateRepositoryCleanupRule(w http.ResponseWr
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateRepositoryCleanupRule(w, r, projectKey, repoKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewRepositoryCleanupRule operation middleware
+func (siw *ServerInterfaceWrapper) PreviewRepositoryCleanupRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey CleanupRepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewRepositoryCleanupRule(w, r, projectKey, repoKey)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -56157,6 +56261,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/upstream/vulnerabilities", wrapper.EvaluateUpstreamVulnerabilities)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules", wrapper.ListRepositoryCleanupRules)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules", wrapper.CreateRepositoryCleanupRule)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/preview", wrapper.PreviewRepositoryCleanupRule)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}", wrapper.DeleteRepositoryCleanupRule)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}", wrapper.GetRepositoryCleanupRule)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}", wrapper.ReplaceRepositoryCleanupRule)
@@ -56169,6 +56274,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/cleanup-rules", wrapper.ListCleanupRules)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/cleanup-rules", wrapper.CreateCleanupRule)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/cleanup-rules/disable-all", wrapper.DisableAllCleanupRules)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/cleanup-rules/preview", wrapper.PreviewCleanupRule)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/cleanup-rules/{ruleKey}", wrapper.DeleteCleanupRule)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/cleanup-rules/{ruleKey}", wrapper.GetCleanupRule)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/cleanup-rules/{ruleKey}", wrapper.ReplaceCleanupRule)

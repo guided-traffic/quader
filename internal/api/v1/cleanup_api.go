@@ -1016,3 +1016,66 @@ func (s *Server) addVersionCleanup(ctx context.Context, d view.VersionDetail, ou
 	out.Cleanup = versionCleanup(marks[d.VersionID])
 	return nil
 }
+
+// cleanupDraftPreviewRep is the answer of the preview of an unsaved rule (CleanupDraftPreview).
+type cleanupDraftPreviewRep struct {
+	Status     string              `json:"status"`
+	Evaluated  int64               `json:"evaluated"`
+	Selected   int64               `json:"selected"`
+	Bytes      int64               `json:"bytes"`
+	BytesFreed int64               `json:"bytesFreed"`
+	Items      []cleanupRunItemRep `json:"items"`
+	More       bool                `json:"more"`
+	Error      *cleanupRunErr      `json:"error"`
+	Warnings   []cleanupWarningRep `json:"warnings"`
+}
+
+// cleanupPreviewDraft answers the preview of an unsaved rule in its target (Q-STOR-554): nothing is stored, no event is written.
+func (s *Server) cleanupPreviewDraft(w http.ResponseWriter, r *http.Request, t cleanup.Target) {
+	svc, _, err := s.cleanupSvc()
+	var in cleanup.Input
+	if err == nil {
+		in, err = s.cleanupReadRuleBody(w, r)
+	}
+	var p cleanup.DraftPreview
+	if err == nil {
+		p, err = svc.PreviewDraft(r.Context(), t, in)
+	}
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	out := cleanupDraftPreviewRep{
+		Status: p.Status, Evaluated: p.Evaluated, Selected: p.Selected, Bytes: p.Bytes, BytesFreed: p.BytesFreed, More: p.More,
+		Items: make([]cleanupRunItemRep, 0, len(p.Items)), Warnings: make([]cleanupWarningRep, 0, len(p.Warnings)),
+	}
+	for _, it := range p.Items {
+		out.Items = append(out.Items, cleanupRunItemRep{
+			Seq: it.Seq, Repository: it.Repository, Package: it.Package, Version: it.Version, Path: it.Path, Status: it.Status,
+			SizeBytes: it.Size, BytesFreed: it.BytesFreed, CreatedAt: it.CreatedAt, LastDownloadedAt: it.LastDownloadAt, Message: it.Message,
+		})
+	}
+	for _, wr := range p.Warnings {
+		out.Warnings = append(out.Warnings, cleanupWarningRep{Code: wr.Code, Detail: wr.Detail})
+	}
+	if p.Code != "" {
+		out.Error = &cleanupRunErr{Code: p.Code, Detail: p.Detail}
+	}
+	writeJSON(w, r, http.StatusOK, out)
+}
+
+// PreviewRepositoryCleanupRule implements POST …/cleanup-rules/preview: what an unsaved rule of the repository would select. It needs
+// what a create needs (manage and delete, or admin).
+func (s *Server) PreviewRepositoryCleanupRule(w http.ResponseWriter, r *http.Request, projectKey string, repoKey string) {
+	repo, err := s.cleanupRepo(r.Context(), projectKey, repoKey, true)
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	s.cleanupPreviewDraft(w, r, cleanup.Target{Repo: repo})
+}
+
+// PreviewCleanupRule implements POST /api/v1/cleanup-rules/preview: what an unsaved instance-wide rule would select (role admin).
+func (s *Server) PreviewCleanupRule(w http.ResponseWriter, r *http.Request) {
+	s.cleanupPreviewDraft(w, r, cleanup.Target{})
+}

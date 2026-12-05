@@ -71,6 +71,11 @@ func (x *executor) skipServed(ctx context.Context, repo repository.Repository) b
 		return false
 	}
 	row := itemRow{RepoID: repo.NumericID(), Repository: repo.Name.String(), Status: ItemSkipped, Message: reason}
+	if x.draft != nil {
+		// An unsaved rule's preview names the skipped repository among its items, written nowhere (Q-STOR-554).
+		x.draft.add([]itemRow{row})
+		return true
+	}
 	if err := x.s.inTx(ctx, func(_ meta.Tx, qs *q.Queries) error {
 		return insertItems(ctx, qs, x.run.ID, []itemRow{row})
 	}); err != nil {

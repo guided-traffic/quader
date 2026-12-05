@@ -489,6 +489,7 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 |---|---|---|
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules` | `listRepositoryCleanupRules` | authenticated; the repository's rules and the instance-wide ones that reach it |
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules` | `createRepositoryCleanupRule` | authenticated; create a rule of the repository |
+| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/preview` | `previewRepositoryCleanupRule` | authenticated; what create needs, nothing stored |
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}` | `getRepositoryCleanupRule` | authenticated; read a rule with its ETag |
 | `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}` | `replaceRepositoryCleanupRule` | authenticated · `If-Match`; replace a rule |
 | `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}` | `deleteRepositoryCleanupRule` | authenticated; delete a rule with its marks and exceptions |
@@ -500,6 +501,7 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/exceptions/{exceptionId}` | `deleteRepositoryCleanupRuleException` | authenticated; remove a kept version's exception |
 | `GET /api/v1/cleanup-rules` | `listCleanupRules` | role `admin` |
 | `POST /api/v1/cleanup-rules` | `createCleanupRule` | role `admin` |
+| `POST /api/v1/cleanup-rules/preview` | `previewCleanupRule` | role `admin` |
 | `POST /api/v1/cleanup-rules/disable-all` | `disableAllCleanupRules` | role `admin` |
 | `GET /api/v1/cleanup-rules/{ruleKey}` | `getCleanupRule` | role `admin` |
 | `PUT /api/v1/cleanup-rules/{ruleKey}` | `replaceCleanupRule` | role `admin` · `If-Match` |

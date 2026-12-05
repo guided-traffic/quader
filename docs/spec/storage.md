@@ -6365,6 +6365,7 @@ Priority: **P1** · Covers: RET-001, RET-013, RET-019
   | `GET`, `POST` | `R` | the rules by key; `201` with `ETag`, `409 already_exists`, `422` with every violation |
   | `GET`, `PUT`, `DELETE` | `R/{ruleKey}` | `GET` answers `ETag: "<revision>"`; `PUT` requires `If-Match` (`428`, `412`, R-API-012); `DELETE` honours it |
   | `GET`, `POST` | `R/{ruleKey}/runs` | the rule's runs; `202` with a run: `{"dryRun": true}` a preview, otherwise the rule's action |
+  | `POST` | `R/preview` | `200` with what a rule of this body would select now, nothing stored ([Q-STOR-554](#q-stor-554--a-rule-that-is-not-stored-is-previewed-in-its-request-and-the-preview-writes-nothing)); the key `preview` is reserved in both scopes |
   | `POST` | `R/{ruleKey}/execute` | `202` with the execution of every mark (the button) |
   | `GET` | `R/{ruleKey}/marks`, `R/{ruleKey}/exceptions` | the marks oldest first, the exceptions newest first |
   | `DELETE` | `R/{ruleKey}/exceptions/{exceptionId}` | `204` |
@@ -12158,6 +12159,24 @@ until the owner objects. Built: [R-STOR-037](#r-stor-037--cleanup-rule-model-and
 
 **Choice:** (a). `cleanup_runs` holds its repository by `ON DELETE SET NULL` and is no cascading table: the history outlives the
 repository (R-STOR-042).
+
+### Q-STOR-554 · A rule that is not stored is previewed in its request, and the preview writes nothing
+
+Status: **Decided by the development agent** at the coordinator's review of 2026-12-05 (the editor's first preview stored a disabled rule,
+api-and-ui.md Q-UI-1703); it stands until the owner objects. Built: [R-STOR-040](#r-stor-040--runs-scheduling-limits-and-concurrency),
+[draft.go](../../internal/cleanup/draft.go).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `POST …/cleanup-rules/preview` and `POST /api/v1/cleanup-rules/preview` take the body of a create and answer, within the request, what a stored rule's preview would hold: its counters, its first 20 items in the order a run records them, `more`, its warnings; no rule, run, item row or audit event is written (chosen) | The editor shows the numbers before anything exists; the executor of a stored preview evaluates it, so both select alike | A request that evaluates a repository: bounded at 20 s and `cleanup.max_versions_per_run`, it answers `stopped-limit` with what it found |
+| (b) A run row without a rule, its job and its items as for a stored preview | The gate and the report as for every run | Rows and a `cleanup.run.started` for a rule that does not exist; a run whose rule never was |
+| (c) The editor stores a disabled rule and previews it (the first build) | No engine change | Audit events and stray rules for rules nobody created |
+
+**Choice:** (a). It needs what a create needs: `manage` and `delete` on the repository (`authenticated` with the decision of the
+handler), the role `admin` for an instance-wide rule; it validates the body as a create (`422` alike). An unsaved rule has no marks and no
+exceptions. **No audit event:** a preview reads what the repository's lists already show to a holder of `manage`, and R-OPS-017's
+`audit.read` is about reads of the audit trail, not of content; the rule and the run a person then creates or starts are audited as
+before. The key `preview` is reserved in both scopes (`422 reserved_name`), since the operation sits where a rule of that key would.
 
 ## What this does not cover
 

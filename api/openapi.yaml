@@ -25449,6 +25449,57 @@ paths:
           $ref: "#/components/responses/Internal"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/preview:
+    parameters:
+      - $ref: "#/components/parameters/ProjectKey"
+      - $ref: "#/components/parameters/CleanupRepoKey"
+    post:
+      operationId: previewRepositoryCleanupRule
+      tags: [cleanup]
+      summary: Preview a cleanup rule of a repository that is not stored
+      description: |
+        What a rule with this body would select now (R-STOR-040, Q-STOR-554): the body of a create, validated as a create validates it
+        (the key too, though no rule is stored under it), evaluated as a stored rule's preview evaluates it, without the marks and
+        exceptions only a stored rule has.
+        Answers the counters of a preview's run, its first 20 items in the order a run records them, `more` when it selected more, and
+        the rule's warnings. Nothing is stored and no audit event is written: a preview reads what the repository's lists show its
+        holders. It answers within 20 seconds and `cleanup.max_versions_per_run`; one that reaches a bound answers `stopped-limit` with
+        what it found. Needs what a create needs: `manage` and `delete` on the repository, or the system role `admin`.
+      x-quader-permission:
+        authenticated: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CleanupRuleInput"
+      responses:
+        "200":
+          description: What the rule would select now; nothing is stored.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CleanupDraftPreview"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}:
     parameters:
       - $ref: "#/components/parameters/ProjectKey"
@@ -25908,6 +25959,47 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/cleanup-rules/preview:
+    post:
+      operationId: previewCleanupRule
+      tags: [cleanup]
+      summary: Preview an instance-wide cleanup rule that is not stored
+      description: |
+        As the preview of a repository's unsaved rule, over every repository the body's formats and selectors reach (R-STOR-040,
+        Q-STOR-554). Nothing is stored and no audit event is written. System role `admin`.
+      x-quader-permission:
+        role: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CleanupRuleInput"
+      responses:
+        "200":
+          description: What the rule would select now; nothing is stored.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CleanupDraftPreview"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
@@ -26532,19 +26624,20 @@ components:
       name: ruleKey
       in: path
       required: true
-      description: The cleanup rule's key.
+      description: The cleanup rule's key; `preview` is reserved.
       schema:
         type: string
         pattern: "^[A-Za-z0-9_-]{3,64}$"
+        x-quader-reserved-names: [preview]
     CleanupInstanceRuleKey:
       name: ruleKey
       in: path
       required: true
-      description: The instance-wide cleanup rule's key; `disable-all` is reserved.
+      description: The instance-wide cleanup rule's key; `disable-all` and `preview` are reserved.
       schema:
         type: string
         pattern: "^[A-Za-z0-9_-]{3,64}$"
-        x-quader-reserved-names: [disable-all]
+        x-quader-reserved-names: [disable-all, preview]
     CleanupRunId:
       name: runId
       in: path
@@ -45595,6 +45688,43 @@ components:
         rule:
           type: object
           description: The rule as the run ran it.
+    CleanupDraftPreview:
+      type: object
+      additionalProperties: false
+      required: [status, evaluated, selected, bytes, bytesFreed, items, more, error, warnings]
+      description: What an unsaved rule would select now (Q-STOR-554); nothing is stored.
+      properties:
+        status:
+          type: string
+          enum: [completed, stopped-limit]
+        evaluated:
+          type: integer
+        selected:
+          type: integer
+        bytes:
+          type: integer
+          description: The logical size of what it selected.
+        bytesFreed:
+          type: integer
+          description: Of it, the content no other item holds.
+        items:
+          type: array
+          maxItems: 20
+          description: The first units it selected, in the order a run records them, each with the status `selected`.
+          items:
+            $ref: "#/components/schemas/CleanupRunItem"
+        more:
+          type: boolean
+          description: It selected more units than `items` names.
+        error:
+          oneOf:
+            - $ref: "#/components/schemas/CleanupRunError"
+            - type: "null"
+          description: Why it stopped early (`max_run_duration`, `max_versions_per_run`); null for a complete preview.
+        warnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/CleanupWarning"
     CleanupRunPage:
       type: object
       required: [items, nextCursor]

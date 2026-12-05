@@ -650,12 +650,13 @@ The curation of a remote repository: its delivery rules, the upstream catalogue,
 The cleanup rules of the repositories: rules over the versions of every format that delete them, or schedule their deletion, permanently on a schedule or once; their runs, previews, marks and the versions kept against them.
 
 <details>
-<summary>29 operations</summary>
+<summary>31 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
 | List the cleanup rules of a repository | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules` | Signed in |
 | Create a cleanup rule of a repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules` | Signed in |
+| Preview a cleanup rule of a repository that is not stored | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/preview` | Signed in |
 | Read a cleanup rule of a repository | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}` | Signed in |
 | Replace a cleanup rule of a repository | `PUT` `/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}` | Signed in |
 | Delete a cleanup rule of a repository | `DELETE` `/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}` | Signed in |
@@ -668,6 +669,7 @@ The cleanup rules of the repositories: rules over the versions of every format t
 | List the instance-wide cleanup rules | `GET` `/api/v1/cleanup-rules` | Administrator |
 | Create an instance-wide cleanup rule | `POST` `/api/v1/cleanup-rules` | Administrator |
 | Disable every cleanup rule | `POST` `/api/v1/cleanup-rules/disable-all` | Administrator |
+| Preview an instance-wide cleanup rule that is not stored | `POST` `/api/v1/cleanup-rules/preview` | Administrator |
 | Read an instance-wide cleanup rule | `GET` `/api/v1/cleanup-rules/{ruleKey}` | Administrator |
 | Replace an instance-wide cleanup rule | `PUT` `/api/v1/cleanup-rules/{ruleKey}` | Administrator |
 | Delete an instance-wide cleanup rule | `DELETE` `/api/v1/cleanup-rules/{ruleKey}` | Administrator |

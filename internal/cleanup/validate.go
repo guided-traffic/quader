@@ -130,6 +130,8 @@ func validate(in Input, t Target, formats Formats, now time.Time, minInterval ti
 		add(fieldErr("/key", "invalid", "A key has 3 to 64 letters, digits, '_' and '-'."))
 	} else if t.Instance() && in.Key == ReservedKey {
 		return in, errs.E(errs.Unprocessable, errs.CodeReservedName, "The key "+strconv.Quote(ReservedKey)+" is reserved: POST /api/v1/cleanup-rules/disable-all sits where its rule would.")
+	} else if in.Key == PreviewKey {
+		return in, errs.E(errs.Unprocessable, errs.CodeReservedName, "The key "+strconv.Quote(PreviewKey)+" is reserved: POST …/cleanup-rules/preview sits where its rule would.")
 	}
 	if len([]rune(in.Description)) > 256 {
 		add(fieldErr("/description", "invalid", "A description has at most 256 characters."))
