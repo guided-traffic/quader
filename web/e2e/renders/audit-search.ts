@@ -13,7 +13,10 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
-const TOKEN_CI = '0192f0b1-2c3d-7e4f-8a5b-6c7d8e9f0b31';
+/** The rows a question is answered with (`answer`): the app asks for 100, the pictures need each kind of row, not their number. */
+const ROWS = 20;
+
+const TOKEN_CI ='0192f0b1-2c3d-7e4f-8a5b-6c7d8e9f0b31';
 const TOKEN_PRIYA = '0192f0b1-2c3d-7e4f-8a5b-6c7d8e9f0b11';
 const TOKEN_SAM = '0192f0b1-2c3d-7e4f-8a5b-6c7d8e9f0b21';
 const priya = { type: 'user', id: '0192f0b1-2c3d-7e4f-8a5b-6c7d8e9f0a11', name: 'priya', tokenId: TOKEN_PRIYA, authMethod: 'bearer' };
@@ -215,9 +218,12 @@ async function answer(page: Page): Promise<() => Promise<void>> {
   const suggest = (url: URL): boolean => url.pathname === '/api/v1/search/suggestions';
   const token = (url: URL): boolean => /^\/api\/v1\/tokens\/[0-9a-f-]{36}$/.test(url.pathname);
   const repository = (url: URL): boolean => url.pathname === '/api/v1/repositories';
+  // The newest ROWS rows of a question, and the list ends there (no cursor: the app reads a short page with one on, R-API-010); the
+  // strip counts the whole month. A page of 100 stood about 23,900 px high at 390 px, past the 16,000 px a picture keeps, and the
+  // layout checks of each such picture took 6 s (the timeout of run 47509819494).
   await page.route(rows, (route) => {
     const q = new URL(route.request().url()).searchParams;
-    const list = chosen(events, q).slice(0, 100).map((event) => ({ event, group: null }));
+    const list = chosen(events, q).slice(0, ROWS).map((event) => ({ event, group: null }));
     const withPull = chosen([pull['event'] as Json], q).length > 0 ? [pull, ...list] : list;
     return json(route, { items: withPull, nextCursor: null });
   });
@@ -269,18 +275,31 @@ async function clear(page: Page): Promise<void> {
   }
 }
 
-/**
- * The walk of the owner's four questions (R-UI-037): the log of the day without a search, the month; the search open with its matches;
- * a steady user's month and a user's burst; a token; an address; a person and a /24 set together, at 30 days and at 24 hours. The
- * controls by their place, not their words, so the German pass walks it too.
- */
-export async function* auditSearch(page: Page): AsyncGenerator<string> {
+/** The log read again with the walk's answers, at 24 hours; returns what undoes them. */
+async function opened(page: Page): Promise<() => Promise<void>> {
   const undo = await answer(page);
   await page.reload();
   await settled(page);
+  return undo;
+}
+
+/** A button of the time range by its place: 0 is 24 hours, 2 is 30 days. */
+const horizon = (page: Page, i: number) => page.locator('main .horizon button').nth(i);
+
+/*
+ * The walk of the owner's four questions (R-UI-037), in two screens that the parts of the renders (paths.ts) take apart: a state is three
+ * widths, two schemes and their settles, and the nine in one screen ran out of a test's five minutes on a runner (run 47509819494). The
+ * controls by their place, not their words, so the German pass walks them too.
+ */
+
+/**
+ * The log and a person: the log of the day without a search, the month; the search open with its matches; a steady user's month and a
+ * user's burst.
+ */
+export async function* auditSearch(page: Page): AsyncGenerator<string> {
+  const undo = await opened(page);
   yield 'day';
-  const horizon = (i: number) => page.locator('main .horizon button').nth(i);
-  await horizon(2).click();
+  await horizon(page, 2).click();
   await settled(page);
   yield 'month';
   await page.locator('main quader-audit-search input[role="combobox"]').fill('pri');
@@ -294,7 +313,14 @@ export async function* auditSearch(page: Page): AsyncGenerator<string> {
   await clear(page);
   await choose(page, 'sam', '@sam');
   yield 'burst';
-  await clear(page);
+  await undo();
+}
+
+/** A token and an address at 30 days: a token; an address; a person and a /24 set together; the token and the /24 at 24 hours. */
+export async function* auditSearchChips(page: Page): AsyncGenerator<string> {
+  const undo = await opened(page);
+  await horizon(page, 2).click();
+  await settled(page);
   await choose(page, 'release pipeline', 'qdr_sat_3mQx');
   yield 'token';
   await clear(page);
@@ -305,7 +331,7 @@ export async function* auditSearch(page: Page): AsyncGenerator<string> {
   await choose(page, '10.40.0.0/24', '10.40.0.0/24');
   yield 'chips';
   // The day of the CI identity's token in its network: a pull every hour.
-  await horizon(0).click();
+  await horizon(page, 0).click();
   await settled(page);
   await clear(page);
   await choose(page, 'release pipeline', 'qdr_sat_3mQx');

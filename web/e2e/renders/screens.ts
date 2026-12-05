@@ -101,7 +101,7 @@ import {
   seededBastion,
 } from './bastions';
 import { auditRows } from './audit-rows';
-import { auditSearch } from './audit-search';
+import { auditSearch, auditSearchChips } from './audit-search';
 import { downloadsWalk } from './downloads';
 import { cachedDeb, cachedNpm } from './cached';
 import { debMemberDates } from './deb-member-dates';
@@ -4739,10 +4739,13 @@ export const screens: readonly Screen[] = [
   // then the log of one pull's events. In the German pass too: the action's words stand whole at 1,440, 1,024 and 390 px (Q-UI-1490).
   { id: 'admin-audit-rows', path: '/ui/admin/audit', kinds: admins, walk: auditRows, tables: 'quader-audit-log quader-data-table', de: true },
   // The search by person, token and address and the strip of the counts (R-UI-037, the owner's review of 2026-12-04), answered in the
-  // browser: a steady month, a burst, a token, an address, a person and a /24 at 30 days and a token and a /24 at 24 hours; under the
-  // admin area as the administrator and under Security audit as the auditor, the same screen.
+  // browser: the day, the month, the search open, a steady month and a burst; then (-chips) a token, an address, a person and a /24 at
+  // 30 days and a token and a /24 at 24 hours. Two screens, which the parts of the renders take apart (run 47509819494). Under the admin
+  // area as the administrator and under Security audit as the auditor, the same screen.
   { id: 'audit-search', path: '/ui/admin/audit', kinds: admins, walk: auditSearch, tables: 'quader-audit-log quader-data-table', de: true },
+  { id: 'audit-search-chips', path: '/ui/admin/audit', kinds: admins, walk: auditSearchChips, tables: 'quader-audit-log quader-data-table', de: true },
   { id: 'security-audit-search', path: '/ui/security/audit', kinds: ['auditor'], walk: auditSearch, tables: 'quader-audit-log quader-data-table', de: true },
+  { id: 'security-audit-search-chips', path: '/ui/security/audit', kinds: ['auditor'], walk: auditSearchChips, tables: 'quader-audit-log quader-data-table', de: true },
   { id: 'admin-advisory-sources', path: '/ui/admin/advisory-sources', kinds: admins, walk: databaseCommandsOpen },
   // The auditor reads the sources (settings:read).
   { id: 'admin-advisory-sources-read', path: '/ui/admin/advisory-sources', kinds: ['auditor'] },
