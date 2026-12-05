@@ -142,7 +142,7 @@ func (fx *nugetFixture) upstreamRepos(t testing.TB, purpose string, settings map
 // connection) goes to a new forward (getOverForward); the clock of the bound keeps running.
 func nugetReadableOnEveryReplica(t testing.TB, token string, keys ...string) {
 	t.Helper()
-	addrs, stop := packagesForwards(t)
+	addrs, stop := packagesForwardsEvery(t)
 	defer stop()
 	const within = 3 * time.Second
 	for i, addr := range addrs {

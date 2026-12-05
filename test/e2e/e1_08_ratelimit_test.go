@@ -300,7 +300,7 @@ func TestE1_08RateLimits(t *testing.T) {
 		var c createdToken
 		pat.JSON(t, &c)
 
-		addrs, stop := apiForwards(t)
+		addrs, stop := apiForwardsEvery(t)
 		defer stop()
 		direct := newAPI(t, withRoundRobin(addrs...))
 		// A successful validation marks the token in Valkey; the burst must not lock it out on the other replicas.
@@ -384,7 +384,7 @@ func TestE1_08RateLimits(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-038 E1.8 the login flow: 40 starts from one address over three replicas get 429 from the 31st on", func(t *testing.T) {
-		addrs, stop := apiForwards(t)
+		addrs, stop := apiForwardsEvery(t)
 		defer stop()
 		direct := newAPI(t, withRoundRobin(addrs...))
 		var got []int
@@ -414,7 +414,7 @@ func TestE1_08RateLimits(t *testing.T) {
 
 	t.Run("R-AUTH-038 E1.8 with Valkey stopped the thresholds hold: at most 300 validations, the login flow limit and quader_ratelimit_fallback 1 on each replica", func(t *testing.T) {
 		withValkeyStopped(t, func() {
-			addrs, stop := apiForwards(t)
+			addrs, stop := apiForwardsEvery(t)
 			defer stop()
 			direct := newAPI(t, withRoundRobin(addrs...))
 			started := time.Now()

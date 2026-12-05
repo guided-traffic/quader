@@ -89,7 +89,7 @@ func awaitFlush(t testing.TB) {
 // grant are known there (R-AUTHZ-028).
 func awaitPathOnEveryReplica(t testing.TB, token, path string) {
 	t.Helper()
-	addrs, stop := packagesForwards(t)
+	addrs, stop := packagesForwardsEvery(t)
 	defer stop()
 	for i, addr := range addrs {
 		a := apiAtPod(t, addr, token)

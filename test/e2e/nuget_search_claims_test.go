@@ -36,7 +36,7 @@ func newClaimTiming(t *testing.T, purpose string) *claimTiming {
 	c := &claimTiming{t: t, fx: fx, stub: nugetStub(t), id: stem + "." + word, pattern: stem + ".*"}
 	c.path = nugetAddr(repos.all) + "/v3/search?take=20&q=" + strings.ToLower(word)
 	c.stub.nugetPublish(t, c.id, "1.0.0")
-	addrs, stop := packagesForwards(t)
+	addrs, stop := packagesForwardsEvery(t)
 	t.Cleanup(stop)
 	for _, a := range addrs {
 		c.pods = append(c.pods, newAPI(t, withRoundRobin(a)).withToken(fx.token))

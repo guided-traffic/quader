@@ -1428,7 +1428,7 @@ func packagesForwards(t testing.TB) ([]string, func()) {
 // pods within the bound of R-AUTHZ-028, and the packages pods are not the ones that /api/v1 requests through the edge reach.
 func awaitTokenRefusedOnPackagesPods(t testing.TB, token string) {
 	t.Helper()
-	addrs, stop := packagesForwards(t)
+	addrs, stop := packagesForwardsEvery(t)
 	defer stop()
 	for i, addr := range addrs {
 		a := apiAtPod(t, addr, token)
@@ -1441,23 +1441,37 @@ func awaitTokenRefusedOnPackagesPods(t testing.TB, token string) {
 // apiForwards is packagesForwards for the api pods: the management API, the sign-in and the UI.
 func apiForwards(t testing.TB) ([]string, func()) { return podForwardsOf(t, selAPI, 8080) }
 
-// apiForwardsEvery is apiForwards for a test that has to reach every replica: it waits, a minute at most, until every pod the api
-// Deployment asks for is ready and opens a forward to each. apiForwards takes the pods that are ready at the moment it lists them, and
-// one readiness probe that misses its 3 s takes a pod out of that list for a probe period (failureThreshold 1): right after Valkey came
-// back on a busy kind node, one of the three was out, the round robin had two forwards, and the break-glass lockout's answers came from
-// two replicas (run 47448394935, 2026-12-05). A forward reaches its pod whatever the pod's readiness says afterwards.
+// apiForwardsEvery is apiForwards for a test that has to reach every replica (podForwardsEvery).
 func apiForwardsEvery(t testing.TB) ([]string, func()) {
 	t.Helper()
-	want, err := strconv.Atoi(strings.TrimSpace(kn(t, "get", "deployment", "quader-api", "-o", "jsonpath={.spec.replicas}")))
+	return podForwardsEvery(t, selAPI, "quader-api", 8080)
+}
+
+// packagesForwardsEvery is packagesForwards for a test that has to reach every replica (podForwardsEvery).
+func packagesForwardsEvery(t testing.TB) ([]string, func()) {
+	t.Helper()
+	return podForwardsEvery(t, selPackages, "quader-packages", 8080)
+}
+
+// podForwardsEvery is podForwardsOf for a test that has to reach every replica: it waits, two minutes at most, until as many pods of
+// the selector are ready as the Deployment asks for and opens a forward to each. podForwardsOf takes the pods that are ready at the
+// moment it lists them, and one readiness probe that misses its 3 s takes a pod out of that list for a probe period (failureThreshold
+// 1): right after Valkey came back on a busy kind node, one of the three api pods was out, the round robin had two forwards, and the
+// break-glass lockout's answers came from two replicas (run 47448394935, 2026-12-05). A test that waits for something on every
+// replica would pass by such a pod unchecked instead. The bound covers a pod that a test before deleted and whose replacement still
+// starts. A forward reaches its pod whatever the pod's readiness says afterwards.
+func podForwardsEvery(t testing.TB, selector, deployment string, port int) ([]string, func()) {
+	t.Helper()
+	want, err := strconv.Atoi(strings.TrimSpace(kn(t, "get", "deployment", deployment, "-o", "jsonpath={.spec.replicas}")))
 	if err != nil {
-		t.Fatalf("the replicas of the api Deployment: %v", err)
+		t.Fatalf("the replicas of the Deployment %s: %v", deployment, err)
 	}
 	var ready []string
-	waitFor(t, fmt.Sprintf("all %d api pods to be ready", want), time.Minute, time.Second, func() bool {
-		ready = readyPodsOf(t, selAPI)
+	waitFor(t, fmt.Sprintf("all %d pods of %s to be ready", want, deployment), 2*time.Minute, time.Second, func() bool {
+		ready = readyPodsOf(t, selector)
 		return len(ready) == want
 	})
-	return podForwards(t, selAPI, ready, 8080)
+	return podForwards(t, selector, ready, port)
 }
 
 // podForwardsOf opens the forwards to a listener (8443 is the endpoint customers) of every ready pod of a selector.

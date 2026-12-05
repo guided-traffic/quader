@@ -120,7 +120,7 @@ func TestVuln_R_VULN_017_NPMAuditThroughEveryRepository(t *testing.T) {
 	// Warm the package documents the audits make the registries serve (npm asks for the document of every flagged package): through
 	// each repository, for both names, a miss included (npm-remote holds no quader-test-alias; its negative answer is cached).
 	// The caches are the replicas' own (INV-18), so every replica is asked, one by one.
-	addrs, stopForwards := packagesForwards(t)
+	addrs, stopForwards := packagesForwardsEvery(t)
 	for _, addr := range addrs {
 		a := apiAtPod(t, addr, e.npm.token)
 		for _, key := range repos {

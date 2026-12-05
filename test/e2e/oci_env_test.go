@@ -160,7 +160,7 @@ func ociReadableOnEveryReplica(t testing.TB, token string, keys ...string) {
 // ociReadableOnEveryReplicaFor probes with an image name the repository admits (a mirror admits its include patterns only).
 func ociReadableOnEveryReplicaFor(t testing.TB, token, name string, keys ...string) {
 	t.Helper()
-	addrs, stop := packagesForwards(t)
+	addrs, stop := packagesForwardsEvery(t)
 	defer stop()
 	const within = 5 * time.Second
 	for i, addr := range addrs {

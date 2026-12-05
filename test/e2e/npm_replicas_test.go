@@ -85,9 +85,9 @@ func TestNPMReplicas(t *testing.T) {
 	// makes the validator of all the others stale at once. The validator is computed from PostgreSQL and the
 	// configuration, so no replica holds it.
 	t.Run("R-NPM-046 E2.10 a validator is answered 304 by every replica and changes with a publish", func(t *testing.T) {
-		webs := packagesReplicas(t, 3)
-		addrs, stop := packagesForwards(t)
+		addrs, stop := packagesForwardsEvery(t) // waits for every packages pod, so the list below finds all three
 		defer stop()
+		webs := packagesReplicas(t, 3)
 		if len(addrs) != len(webs) {
 			t.Fatalf("%d forwards for %d packages pods", len(addrs), len(webs))
 		}
@@ -305,7 +305,7 @@ func cacheInvalidationOnEveryReplica(t *testing.T, fx *npmFixture) {
 	s := stub(t)
 	s.resetAll(t)
 	defer s.resetAll(t)
-	addrs, stop := packagesForwards(t)
+	addrs, stop := packagesForwardsEvery(t)
 	defer stop()
 	path := npmAddr(repos.remote) + "/" + url.PathEscape(pkg)
 	for i := range addrs {

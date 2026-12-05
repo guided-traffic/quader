@@ -139,7 +139,7 @@ func (fx *debFixture) createRepo(t testing.TB, key string, body map[string]any) 
 // second for the poll and the request): the key file of every Debian repository with keys answers 200.
 func debReadableOnEveryReplica(t testing.TB, token string, keys ...string) {
 	t.Helper()
-	addrs, stop := packagesForwards(t)
+	addrs, stop := packagesForwardsEvery(t)
 	defer stop()
 	const within = 10 * time.Second
 	for i, addr := range addrs {

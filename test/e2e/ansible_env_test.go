@@ -121,7 +121,7 @@ func (fx *ansibleFixture) createRepo(t testing.TB, key string, body map[string]a
 // second for the poll and the request): the discovery document of the repository answers 200.
 func ansibleReadableOnEveryReplica(t testing.TB, token string, keys ...string) {
 	t.Helper()
-	addrs, stop := packagesForwards(t)
+	addrs, stop := packagesForwardsEvery(t)
 	defer stop()
 	const within = 10 * time.Second
 	for i, addr := range addrs {

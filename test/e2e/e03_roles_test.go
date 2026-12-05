@@ -231,7 +231,7 @@ func TestE03Roles(t *testing.T) {
 	t.Run("R-ARCH-001 R-EP-005 E6a.5 a route of the other role's family answers the 404 of an unknown path at the pod, with a credential and the same body as a path that does not exist", func(t *testing.T) {
 		tok := adminToken(t)
 		check := func(selector, role string, paths []string) {
-			addrs, stop := podForwardsOf(t, selector, 8080)
+			addrs, stop := podForwardsEvery(t, selector, "quader-"+role, 8080)
 			defer stop()
 			for i, addr := range addrs {
 				a := apiAtPod(t, addr, tok)

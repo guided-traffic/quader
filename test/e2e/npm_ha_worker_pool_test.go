@@ -33,7 +33,7 @@ func canonical(t testing.TB, raw []byte) string {
 // (R-ARCH-001): the answer of one of them is logged, and a mirror's status is read where the management API is.
 func sameStatusOnEveryReplica(t *testing.T, e *mirrorEnv, key string) mirrorStatus {
 	t.Helper()
-	addrs, stop := apiForwards(t)
+	addrs, stop := apiForwardsEvery(t)
 	defer stop()
 	if len(addrs) != 3 {
 		t.Fatalf("%d api pods, want 3", len(addrs))

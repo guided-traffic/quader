@@ -58,8 +58,8 @@ func (rc replicaClients) as(t testing.TB) replicaClients {
 
 func (e *vulnEnv) replicaClients(t testing.TB) (replicaClients, func()) {
 	t.Helper()
-	apiAddrs, stopAPI := apiForwards(t)
-	pkgAddrs, stopPkg := packagesForwards(t)
+	apiAddrs, stopAPI := apiForwardsEvery(t)
+	pkgAddrs, stopPkg := packagesForwardsEvery(t)
 	var rc replicaClients
 	adm := adminToken(t)
 	for _, addr := range apiAddrs {
@@ -263,7 +263,7 @@ func TestVuln_R_VULN_010_ClaimedNamesAreInternal(t *testing.T) {
 // ETag on every replica; the same once more with Valkey stopped, for the page.
 func TestVuln_R_VULN_011_R_VULN_018_AnAdvisoryAppearsLate(t *testing.T) {
 	e := vulnFx(t)
-	addrs, stop := packagesForwards(t)
+	addrs, stop := packagesForwardsEvery(t)
 	defer stop()
 	pageETags := func(t *testing.T) []string {
 		var out []string

@@ -74,7 +74,7 @@ func downloadAhead(t testing.TB, adm *api, key, name, version string) {
 // failed on the transport of the pod's forward goes to a new forward (getOverForward).
 func awaitOnEveryPackagesReplica(t testing.TB, token, what, path string, ok func(reply) bool, h ...string) {
 	t.Helper()
-	addrs, stop := packagesForwards(t)
+	addrs, stop := packagesForwardsEvery(t)
 	defer stop()
 	start := time.Now()
 	for i, addr := range addrs {

@@ -38,7 +38,7 @@ func customersAPI(t testing.TB, token string) *api {
 // (port-forward to :8443), so a request provably reaches the replica and not another one.
 func customersOnPods(t testing.TB, token string) ([]*api, func()) {
 	t.Helper()
-	addrs, stop := podForwardsOf(t, selPackages, 8443)
+	addrs, stop := podForwardsEvery(t, selPackages, "quader-packages", 8443)
 	var out []*api
 	for _, a := range addrs {
 		c := customersAPI(t, token)
