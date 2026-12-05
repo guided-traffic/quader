@@ -1913,6 +1913,13 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   (container-images), releases it and moves the runners' tag (flux-runner) without asking, after a nightly has ended, so one version
   stays on every runner. Checked at a run's start against the hosted image's software list and whenever a job log names another
   version. The release covers zstd alone; any other change in container-images still needs his word.
+- **The next decision presented, 2026-12-05 afternoon:** no question was left in the queue (#54 to #131 decided by his rules; Q-LIM-27's
+  upload figures are his "Later"; H-1052 is his Q-AUTHZ-268 of 2026-11-20), so the question was which of the 14 parked features to
+  pull next: (a) #82 the storage sweep (R-STOR-045, untagged manifests' retention, H-580, H-2031, H-1842), (b) #79 a scheduled
+  `backup verify`, (c) #68 quotas, (d) none. Recommended (a): the only parked problem that grows by itself, every CI build of a moved
+  tag keeps its image and layers forever. **The owner's answer: "#82 Speicher aufräumen".** Next: a planner works #82 out against
+  main (D11 keeps a remote's cache out of it); the owner's own figure, the safety window for digest pulls, and any other choice the
+  plan finds are presented one at a time before the build.
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
   `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,
