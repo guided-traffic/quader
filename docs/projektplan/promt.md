@@ -2012,6 +2012,23 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   English and German names of the eleven events (glossary row "cleanup rule … Bereinigungsregel"); the anchor; the database page's
   area. Gates run: `make test`, `make lint`, `make generate-check`, `make web-test`, `make web-i18n-check`, the coverage tool's
   `-check` and `-links`, and the integration areas `conventions`, `postgres`, `cleanup` and `upstream`.
+- **W82-E built (2026-12-05): a Bastion's cache hits count as downloads at the main installation** (W-82's R1, H-2576). Decided by the
+  development agent under the owner's D11, "a Bastion serves every format" and the Bastion principles
+  ([Q-BAS-561](../spec/bastion.md#q-bas-561--a-bastion-reports-its-cache-hits-per-content-once-a-minute-and-the-cleanup-condition-waits-for-its-reports),
+  [R-BAS-140](../spec/bastion.md#r-bas-140--a-bastions-cache-hits-count-as-downloads-at-the-main-installation)). Each replica counts
+  every serve it reports as a download per repository and content, whatever `audit.record_downloads` says, and every minute of its clock
+  cuts the count into reports of at most 10,000 rows with a UUID, sent as `served` of the reporting batch (interface version 24); a report
+  waits until taken, keeps its ID, and is spooled at the drain. The intake stamps, in one transaction with the ID in
+  `bastion_spooled_event`, every live item that holds the content in the repositories the registration distributes (through a virtual
+  repository its distributed members), times placed back from the receipt by their distance to `sentAt`; `bastion_served` keeps the
+  registration's time of report and of loss (migration `00205_bastion_served`, also the run item status `skipped`; W82-D's planned 00205
+  takes the next number at landing). `notDownloadedForDays` judges no repository whose registration is overdue (15 minutes) or lost a
+  download within the rule's days: one `skipped` row with the reason. Metrics `quader_bastion_served_*`, the reported check
+  `servedDownloads`. H-2576 narrowed to a replica that ends without its drain, one replica cut off alone, content at several paths, a
+  registration nobody disables and other sweeps that do not ask `BastionServedUnknown` (W82-D's untagged window and the remote period
+  take the stamp but must ask it to hold back); [security/bastion.md](../security/bastion.md) H-2582 (a Bastion token moves the
+  statistics of its distributed repositories). Tests: 5 unit (milliseconds, the bound test 0.5 s), integration `bastioniface` (about 1 s),
+  `bastion` (inside the existing downloads test, about 1 s per variant; the world's stats flush set to 1 s), `cleanup` (about 4 s).
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
   `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,
