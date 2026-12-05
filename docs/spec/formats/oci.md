@@ -823,8 +823,12 @@ The content-management category of the distribution specification is supported (
     next hourly run. **An operator runs the task with `{"dryRun": true}` first** (`POST /api/v1/system/tasks/oci-sweep/run`): its
     result counts what no tag reaches, what it would mark and what it would remove. On an installation that holds untagged manifests
     when this is first deployed, the first run only marks them, so they go a window later, all on the same day.
-  - A pull by digest through a Bastion's cache reaches the main installation as no download, so an image pulled only there goes once
-    its window ran out ([H-2576](../bastion.md#h-2576--a-download-a-bastion-serves-from-its-cache-moves-no-last-download-at-the-main-installation)); a repository's own longer window is the workaround.
+  - A pull by digest a Bastion serves from its cache reaches the main installation by the Bastion's reports ([bastion.md](../bastion.md)
+    R-BAS-140). While a registration that distributes the repository is overdue (`BastionServedUnknown`: its last report older than
+    15 minutes) or lost a download it served within the window, the pulls of the window are not known: the manifest phase removes
+    nothing in that repository, the run's result names it under `held` with the reason and the run logs it, and a later run sweeps it once
+    the reports go through ([served.go](../../../internal/formatdata/oci/served.go)). The blob phase is not held: no pull by digest
+    reaches a layer no manifest references.
   - A remote repository's manifests are cache entries and are never removed by the window (D11); its cache cleanup is R-STOR-045
     and the cleanup rules (W-82). H-580 closed on 2026-12-05.
 

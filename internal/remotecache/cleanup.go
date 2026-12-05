@@ -93,6 +93,8 @@ type Result struct {
 	Removed      int `json:"removed"`
 	// Paused is set when the deletion pause (R-HA-025) stopped the run; the next run continues.
 	Paused bool `json:"paused,omitempty"`
+	// Held are the repositories the run left because a Bastion's downloads are not known (served.go).
+	Held []HeldRepository `json:"held,omitempty"`
 }
 
 // Checkpoint is where a run that stopped continues: the repository and the path after which the next batch starts.
@@ -144,7 +146,17 @@ func (c *Cleaner) Clean(ctx context.Context, from Checkpoint, save func(Checkpoi
 			after = from.Path
 		}
 		before := c.o.Now().Add(-time.Duration(hours) * time.Hour)
-		n, paused, err := c.cleanRepo(ctx, rm, repo, before, after, save)
+		why, err := c.servedHold(ctx, repo.NumericID(), before)
+		if err == nil && why != "" {
+			res.Held = append(res.Held, HeldRepository{Repository: repo.Name.String(), Reason: why})
+			c.o.Log.Info("remote-cache-cleanup held a repository: a Bastion's downloads are not known", "repository", repo.Name.String(), "reason", why)
+			continue
+		}
+		var n int
+		var paused bool
+		if err == nil {
+			n, paused, err = c.cleanRepo(ctx, rm, repo, before, after, save)
+		}
 		res.Removed += n
 		if paused {
 			res.Paused = true

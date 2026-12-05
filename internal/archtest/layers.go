@@ -196,6 +196,8 @@ func layerTable() []layerRule {
 		// The quader Bastion (R-BAS-001, Q-BAS-51): the wire contract, the answers' validity rules and the metrics are
 		// leaves that the main installation's side and the Bastion's share or read; they import nothing of the module.
 		{"internal/bastion/iface", layerLeaf},
+		// Whether a Bastion's downloads are known to a sweep that deletes by a last download (R-BAS-140): pure, over iface.
+		{"internal/bastion/servedknown", layerLeaf},
 		// The bounds of the public catalogue's transfer (R-BAS-101, Q-BAS-345): figures both sides read, outside the interface's
 		// shape so that a measurement moves them without a raise.
 		{"internal/bastion/cataloguebounds", layerLeaf},

@@ -119,6 +119,8 @@ type SweepResult struct {
 	ManifestsKept        int `json:"manifestsKept"`
 	// Bounded is set when the run stopped removing at MaxManifestsPerRun; the next run continues.
 	Bounded bool `json:"bounded"`
+	// Held are the repositories whose untagged images the run did not remove, because a Bastion's pulls by digest are not known (served.go).
+	Held []HeldRepository `json:"held,omitempty"`
 }
 
 func (r *SweepResult) add(o SweepResult) {
@@ -130,6 +132,7 @@ func (r *SweepResult) add(o SweepResult) {
 	r.ManifestsRemoved += o.ManifestsRemoved
 	r.ManifestsKept += o.ManifestsKept
 	r.Bounded = r.Bounded || o.Bounded
+	r.Held = append(r.Held, o.Held...)
 }
 
 // Run is the handler of the kind. It is idempotent, as every handler is: a run that stops halfway leaves the rest to the next one.
@@ -185,9 +188,15 @@ func (s *Sweeper) Sweep(ctx context.Context, args SweepArgs) (SweepResult, error
 			if r.RetentionDays >= 1 && r.RetentionDays <= MaxUntaggedRetentionDays {
 				window = time.Duration(r.RetentionDays) * 24 * time.Hour
 			}
-			var got SweepResult
-			got, err = s.sweepUntagged(ctx, rm, ref, window, args.DryRun, budget)
-			total.add(got)
+			var why string
+			if why, err = s.servedHold(ctx, ref.ID, window); err == nil && why != "" {
+				total.Held = append(total.Held, HeldRepository{Repository: ref.Name.String(), Reason: why})
+				s.o.Log.Info("oci-sweep held the untagged images of a repository: a Bastion's pulls are not known", "repository", ref.Name.String(), "reason", why)
+			} else if err == nil {
+				var got SweepResult
+				got, err = s.sweepUntagged(ctx, rm, ref, window, args.DryRun, budget)
+				total.add(got)
+			}
 		}
 		if err == nil {
 			var got SweepResult
