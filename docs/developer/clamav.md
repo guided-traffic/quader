@@ -80,7 +80,9 @@ The task `malware-sync-db` ([task.go](../../internal/malware/database/task.go), 
    `repository` it reads the root of the repository `malware.database.repository` names. A listing that names a `.cld`, a `.cud` or any
    other file is `database_invalid`, and so is a `.cud` at the repository's root (Q-MAL-82); of a `.cvd` and a `.cld` there the higher version
    counts. One without `main` and `daily` waits while no set was ever in use and fails `database_missing` after
-   (`missing`, Q-MAL-98); an updater that does not answer the same with `updater_unavailable`.
+   (`missing`, Q-MAL-98); an updater that does not answer the same with `updater_unavailable`, but only at the job's last of
+   `database.Attempts` (nine) attempts: before it `Task.Run(ctx, last)` records nothing and returns the failure for the queue's retry, so
+   a rollout of the updater leaves no failure (Q-MAL-142).
 2. **Only what is new.** Each file whose path `<db>/<version>/<file>` `upstream/clamav` holds already is taken as it is (an unchanged
    `main.cvd`); every other one is fetched into the spool and checked: the header names the listed version (else the updater replaced it,
    and the run ends without a failure), and it passes `clamd`'s check (`Task.verified`, `signature_invalid` otherwise): a `.cvd`'s

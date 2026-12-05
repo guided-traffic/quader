@@ -12668,10 +12668,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MAL
 
-114 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
+115 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
 
 <details>
-<summary>Q-MAL: 114 questions</summary>
+<summary>Q-MAL: 115 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12789,6 +12789,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-139](spec/malware-scanning.md#q-mal-139--a-list-at-a-bastion-names-no-class-the-versions-page-does) | A list at a Bastion names no class; the version's page does | Decided by the development agent on 2026-11-27 (W-36's package P8), superseded for every list on 2026-11-29 by (b) | (a) A list's mark says the word in its state's tone; a clean check stands without a class, in the look the main installation gives a check it cannot class, and its details say which page tells when it was checked and under which signatures | — |
 | [Q-MAL-140](spec/malware-scanning.md#q-mal-140--a-badge-says-unchecked-whatever-the-unit-waits-for) | A badge says Unchecked whatever the unit waits for | Decided by the development agent on 2026-12-01 (the status badges' package 1) | (a) **Unchecked** with the hourglass, neutral, for every unit that waits | — |
 | [Q-MAL-141](spec/malware-scanning.md#q-mal-141--a-verdict-of-an-older-engine-gains-a-sixth-of-the-cycle) | A verdict of an older engine gains a sixth of the cycle | Decided by the development agent under the owner's rule of 2026-12-02 | (a) A fixed term while the verdict's engine is older than the scanners': a sixth of the cycle, 5 days under the defaults | [ADR-310](#adr-310--rescans-are-ranked-by-scan-pressure-with-the-floor-of-what-was-downloaded-lately) |
+| [Q-MAL-142](spec/malware-scanning.md#q-mal-142--an-updater-away-for-a-rollout-is-asked-again-not-recorded) | An updater away for a rollout is asked again, not recorded | Decided by the development agent on 2026-12-05 | (a) with nine attempts. | — |
 
 </details>
 

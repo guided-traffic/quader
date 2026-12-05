@@ -12755,6 +12755,12 @@ Its entry in the decision log: [ADR-225](../decisions.md#adr-225--the-clamav-upd
 
 **Choice:** (a). **Applied in the spec:** R-HA-069.
 
+**Follow-up of 2026-12-05 (the development agent):** the price (a) names, a recorded `updater_unavailable` for the minute of a rollout or
+a drain, wrote `malware.database.failed` into the owner's audit log at every release. It is no longer paid: the worker's task asks
+again under the queue's backoff and records the failure only when the updater stays away past its nine attempts, about 8.5 minutes
+([malware-scanning.md](malware-scanning.md#q-mal-142--an-updater-away-for-a-rollout-is-asked-again-not-recorded) Q-MAL-142). The choice
+of one replica replaced, not rolled, stands.
+
 ### Q-HA-377 · `freshclam.conf`: whole signed files, no `NotifyClamd`, and the mirror as a value
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
