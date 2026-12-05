@@ -3791,7 +3791,7 @@
       </notes>
       <segment>
         <source>Package name released</source>
-        <target>Paketname freigegeben</target>
+        <target>Paketname zurückgegeben</target>
       </segment>
     </unit>
     <unit id="audit.action.authz.ownership.removed">
@@ -61595,7 +61595,7 @@
     </unit>
     <unit id="malware.col.verdict">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:254</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:255</note>
       </notes>
       <segment>
         <source>Verdict</source>
@@ -61604,7 +61604,7 @@
     </unit>
     <unit id="malware.col.actions">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:255</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:256</note>
         <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:210</note>
         <note category="location">src/app/features/vulnerabilities/signature-releases.ts:188</note>
       </notes>
@@ -61615,7 +61615,7 @@
     </unit>
     <unit id="malware.row.open">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:304</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:305</note>
       </notes>
       <segment>
         <source>Every file of <ph id="0" equiv="file" disp="findName(f)"/></source>
@@ -61624,8 +61624,8 @@
     </unit>
     <unit id="malware.withdraw">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:329</note>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:394</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:330</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:395</note>
       </notes>
       <segment>
         <source>Withdraw release</source>
@@ -61634,7 +61634,7 @@
     </unit>
     <unit id="malware.release">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:329</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:330</note>
       </notes>
       <segment>
         <source>Release</source>
@@ -61643,7 +61643,7 @@
     </unit>
     <unit id="malware.released">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:385</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:386</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="file" disp="findName(f)"/> is released in every repository that holds it.</source>
@@ -61652,7 +61652,7 @@
     </unit>
     <unit id="malware.withdraw.title">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:391</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:392</note>
       </notes>
       <segment>
         <source>Withdraw the release of <ph id="0" equiv="file" disp="findName(f)"/>?</source>
@@ -61661,7 +61661,7 @@
     </unit>
     <unit id="malware.withdraw.text">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:392</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:393</note>
       </notes>
       <segment>
         <source>Every repository that holds these bytes refuses them again from the next download.</source>
@@ -61670,7 +61670,7 @@
     </unit>
     <unit id="malware.withdrawn">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:399</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:400</note>
       </notes>
       <segment>
         <source>The release of <ph id="0" equiv="file" disp="findName(f)"/> is withdrawn.</source>
