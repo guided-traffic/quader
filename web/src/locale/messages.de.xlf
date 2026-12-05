@@ -4277,7 +4277,7 @@
       </notes>
       <segment>
         <source>Exception of a cleanup rule removed</source>
-        <target>Ausnahme einer Bereinigungsregel entfernt</target>
+        <target>Ausnahme einer Bereinigungs&#xAD;regel entfernt</target>
       </segment>
     </unit>
     <unit id="audit.action.cleanup.marks.executed">
@@ -4286,7 +4286,7 @@
       </notes>
       <segment>
         <source>Deletion of versions marked by a cleanup rule started</source>
-        <target>Löschen der von einer Bereinigungsregel vorgemerkten Versionen gestartet</target>
+        <target>Löschen der von einer Bereinigungs&#xAD;regel vorgemerkten Versionen gestartet</target>
       </segment>
     </unit>
     <unit id="audit.action.cleanup.rule.changed">
@@ -4295,7 +4295,7 @@
       </notes>
       <segment>
         <source>Cleanup rule changed</source>
-        <target>Bereinigungsregel geändert</target>
+        <target>Bereinigungs&#xAD;regel geändert</target>
       </segment>
     </unit>
     <unit id="audit.action.cleanup.rule.created">
@@ -4304,7 +4304,7 @@
       </notes>
       <segment>
         <source>Cleanup rule created</source>
-        <target>Bereinigungsregel angelegt</target>
+        <target>Bereinigungs&#xAD;regel angelegt</target>
       </segment>
     </unit>
     <unit id="audit.action.cleanup.rule.deleted">
@@ -4313,7 +4313,7 @@
       </notes>
       <segment>
         <source>Cleanup rule deleted</source>
-        <target>Bereinigungsregel gelöscht</target>
+        <target>Bereinigungs&#xAD;regel gelöscht</target>
       </segment>
     </unit>
     <unit id="audit.action.cleanup.rules.disabled">
@@ -4322,7 +4322,7 @@
       </notes>
       <segment>
         <source>Every cleanup rule disabled</source>
-        <target>Alle Bereinigungsregeln deaktiviert</target>
+        <target>Alle Bereinigungs&#xAD;regeln deaktiviert</target>
       </segment>
     </unit>
     <unit id="audit.action.cleanup.run.finished">
@@ -4331,7 +4331,7 @@
       </notes>
       <segment>
         <source>Cleanup run finished</source>
-        <target>Bereinigungslauf beendet</target>
+        <target>Bereinigungs&#xAD;lauf beendet</target>
       </segment>
     </unit>
     <unit id="audit.action.cleanup.run.started">
@@ -4340,7 +4340,7 @@
       </notes>
       <segment>
         <source>Cleanup run started</source>
-        <target>Bereinigungslauf gestartet</target>
+        <target>Bereinigungs&#xAD;lauf gestartet</target>
       </segment>
     </unit>
     <unit id="audit.action.cleanup.run.stopped">
@@ -4349,7 +4349,7 @@
       </notes>
       <segment>
         <source>Cleanup run stopped</source>
-        <target>Bereinigungslauf gestoppt</target>
+        <target>Bereinigungs&#xAD;lauf gestoppt</target>
       </segment>
     </unit>
     <unit id="audit.action.cleanup.version.kept">
@@ -4358,7 +4358,7 @@
       </notes>
       <segment>
         <source>Version kept against a cleanup rule</source>
-        <target>Version gegen eine Bereinigungsregel behalten</target>
+        <target>Version gegen eine Bereinigungs&#xAD;regel behalten</target>
       </segment>
     </unit>
     <unit id="audit.action.cleanup.version.marked">
@@ -4367,7 +4367,7 @@
       </notes>
       <segment>
         <source>Versions marked for deletion by a cleanup rule</source>
-        <target>Versionen von einer Bereinigungsregel zum Löschen vorgemerkt</target>
+        <target>Versionen von einer Bereinigungs&#xAD;regel zum Löschen vorgemerkt</target>
       </segment>
     </unit>
     <unit id="audit.action.deb.coordinates.changed">
