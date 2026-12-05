@@ -2,7 +2,7 @@ import german from '../../../../locale/messages.de.xlf' with { loader: 'text' };
 import { clearTranslations, loadTranslations } from '@angular/localize';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { vi } from 'vitest';
+import { onTestFinished, vi } from 'vitest';
 import { ApiError } from '../../../api/problem';
 import { RemoteDownloadsApi } from '../../../api/remote-downloads-api';
 import { RepositoriesApi } from '../../../api/repositories-api';
@@ -642,6 +642,11 @@ describe('The tab Upstream of a remote repository', () => {
   });
 
   it('R-CUR-018 the catalogue states its own refusals in words: the upstream offline until a time, the budget used up, a document too large', async () => {
+    // One instant for the screen and the expectation: the screen formats the end of the wait from the clock when it renders, the
+    // expectation again afterwards, and a second that ticked over in between named another second (expected 01:41:27, got 01:41:26).
+    // The clock stands still, 1 ms before a second ticks over, so the two reads are the same instant however long the render takes.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 5, 1, 41, 26, 999) });
+    onTestFinished(() => void vi.useRealTimers());
     const offline = await open({ fake: (c) => (c.capsError = new ApiError(503, { code: 'upstream_assumed_offline', detail: 'x' }, 'rid', 600)) });
     expect(text(offline.root.querySelector('[data-testid="upstream-state"]')!)).toContain(`The upstream is assumed offline until ${clockAfter(600)}; Quader retries then.`);
     expect(offline.root.querySelector('quader-error-notice')).toBeNull();
