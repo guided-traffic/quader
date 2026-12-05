@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ApiError } from '../../api/problem';
 import { RepositoriesApi } from '../../api/repositories-api';
 import { SearchApi } from '../../api/search-api';
@@ -379,22 +379,37 @@ describe('Live suggestions (R-UI-097)', () => {
   it('R-UI-097 an anonymous caller waits for three characters and 500 ms, and sends at most four requests in 4 s', async () => {
     const { root, fixture, search } = await render('anonymous');
     await open(fixture, root);
+    // The field's clock is the test's, stepped to the millisecond. On the host's clock the window was measured between the fake's
+    // records, which come after the field's own reads of the clock: a stall of the first request between the two (a loaded host)
+    // made 4 s measure 3993 ms. Stepped, no time passes but the steps, and a request is shown not to leave a millisecond early.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
+    onTestFinished(() => void vi.useRealTimers());
+    const step = async (ms: number): Promise<void> => {
+      await vi.advanceTimersByTimeAsync(ms);
+      await settle(fixture);
+    };
     typeText(root, 'we');
     await settle(fixture);
     // Two characters are no question: nothing is scheduled, so the list is not busy (a scheduled request makes it busy at once).
     expect(root.querySelector('[role="listbox"]')).not.toBeNull();
     expect(root.querySelector('[role="listbox"][aria-busy="true"]')).toBeNull();
+    await step(1_000);
     expect(search.requests).toHaveLength(0);
-    // Each text is typed once the request of the one before is out; the fifth waits until the first has left the window of 4 s.
-    const typed: number[] = [];
-    for (const t of ['web', 'webx', 'weby', 'webz', 'webq']) {
-      typed.push(performance.now());
+    // Each text is typed when the request of the one before is out, and goes out 500 ms after its key.
+    for (const [i, t] of ['web', 'webx', 'weby', 'webz'].entries()) {
       typeText(root, t);
-      await requested(fixture, search, typed.length);
+      await step(499);
+      expect(search.requests, `before the pause of ${t} is over`).toHaveLength(i);
+      await step(1);
+      expect(search.requests.map((r) => r.q).at(-1)).toBe(t);
     }
+    // The fifth waits until the first has left the window of 4 s: 4,000 ms after the first went out, not 500 ms after its key.
+    typeText(root, 'webq');
+    await step(search.sentAt[0]! + 4_000 - performance.now() - 1);
+    expect(search.requests).toHaveLength(4);
+    await step(1);
     expect(search.requests.map((r) => r.q)).toEqual(['web', 'webx', 'weby', 'webz', 'webq']);
-    typed.forEach((at, i) => expect(search.sentAt[i]! - at, `the pause before ${search.requests[i]!.q}`).toBeGreaterThanOrEqual(500 - EARLY_MS));
-    expect(search.sentAt[4]! - search.sentAt[0]!).toBeGreaterThanOrEqual(4000 - EARLY_MS);
+    expect(search.sentAt[4]! - search.sentAt[0]!).toBe(4_000);
   });
 
   it('R-UI-097 the keyboard: Down enters the list and crosses groups, Up from the first entry returns to the text, nothing wraps, Enter opens, Escape closes and then empties', async () => {

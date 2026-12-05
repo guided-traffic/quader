@@ -1,10 +1,12 @@
 import { outputToObservable } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
+import { afterEach, beforeEach, vi } from 'vitest';
 import { ApiError } from '../../api/problem';
 import { MirrorStatus, RepositoriesApi } from '../../api/repositories-api';
 import { FakeRepositoriesApi, sampleMirrorStatus } from '../../api/testing/fakes-catalog';
+import { LIVE_SLOW_MS } from '../../core/live-refresh';
 import { button, expectAccessible, renderScreen, settle, text } from '../../testing/screen';
-import { MirrorStatusPanel, mirrorActive, stateInfo } from './mirror-status';
+import { MIRROR_POLL_INTERVAL_MS, MirrorStatusPanel, mirrorActive, stateInfo } from './mirror-status';
 
 const JOB = {
   id: '0193f2c4-7a7e-7b51-9b1e-2f0d6c9e1a10',
@@ -26,8 +28,6 @@ const PASS = {
   discoveryDone: false,
   job: JOB,
 };
-
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function render(
   statuses: readonly MirrorStatus[],
@@ -251,36 +251,52 @@ describe('Mirror status panel', () => {
   });
 
   describe('polling', () => {
-    it('R-UI-021 R-UI-213 reads the status again while a pass runs and slows to every 30 s when it has ended', async () => {
-      const { r, fake } = await render(
-        [
-          sampleMirrorStatus({ state: 'running', pass: PASS }),
-          sampleMirrorStatus({ state: 'waiting', pass: { ...PASS, packagesDone: 90 } }),
-          sampleMirrorStatus(),
-        ],
-        { intervalMs: 15 },
-      );
-      await wait(150);
+    // The panel's waits run on the test's clock, stepped to the millisecond, at the real intervals: on the host's clock a loaded
+    // machine fired 15 ms waits late, and a fixed real wait of 80 or 150 ms saw one read less than it counted ("expected 2 to be
+    // greater than 2"). Stepped, a read is shown not to come a millisecond early and to come on time.
+    beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+    afterEach(() => void vi.useRealTimers());
+    /** Lets `ms` of the panel's time pass, and the reads it started answer. */
+    const elapse = async (r: { fixture: Parameters<typeof settle>[0] }, ms: number): Promise<void> => {
+      await vi.advanceTimersByTimeAsync(ms);
       await settle(r.fixture);
+    };
+
+    it('R-UI-021 R-UI-213 reads the status again while a pass runs and slows to every 30 s when it has ended', async () => {
+      const statuses = [
+        sampleMirrorStatus({ state: 'running', pass: PASS }),
+        sampleMirrorStatus({ state: 'waiting', pass: { ...PASS, packagesDone: 90 } }),
+        sampleMirrorStatus(),
+      ];
+      const { r, fake } = await render(statuses, { intervalMs: MIRROR_POLL_INTERVAL_MS });
+      expect(fake.mirrorStatusCalls).toBe(1);
+      await elapse(r, MIRROR_POLL_INTERVAL_MS - 1);
+      expect(fake.mirrorStatusCalls).toBe(1);
+      await elapse(r, 1);
+      expect(fake.mirrorStatusCalls).toBe(2);
+      expect(stateOf(r.root).getAttribute('data-state')).toBe('waiting');
+      await elapse(r, MIRROR_POLL_INTERVAL_MS);
       expect(fake.mirrorStatusCalls).toBe(3);
       expect(stateOf(r.root).getAttribute('data-state')).toBe('scheduled');
-      await wait(100);
+      // The pass has ended: the next read waits half a minute.
+      await elapse(r, LIVE_SLOW_MS - 1);
       expect(fake.mirrorStatusCalls).toBe(3);
+      await elapse(r, 1);
+      expect(fake.mirrorStatusCalls).toBe(4);
     });
 
     it('R-UI-021 R-UI-213 reads a mirror that is not running once in its first 30 s, and stops polling when the panel is left', async () => {
-      const idle = await render([sampleMirrorStatus()], { intervalMs: 15 });
-      await wait(80);
+      const idle = await render([sampleMirrorStatus()], { intervalMs: MIRROR_POLL_INTERVAL_MS });
+      await elapse(idle.r, LIVE_SLOW_MS - 1);
       expect(idle.fake.mirrorStatusCalls).toBe(1);
 
-      const running = await render([sampleMirrorStatus({ state: 'running', pass: PASS })], { intervalMs: 15 });
-      await wait(80);
-      const calls = running.fake.mirrorStatusCalls;
-      expect(calls).toBeGreaterThan(2);
+      const running = await render([sampleMirrorStatus({ state: 'running', pass: PASS })], { intervalMs: MIRROR_POLL_INTERVAL_MS });
+      await elapse(running.r, MIRROR_POLL_INTERVAL_MS);
+      await elapse(running.r, MIRROR_POLL_INTERVAL_MS);
+      expect(running.fake.mirrorStatusCalls).toBe(3);
       running.r.fixture.destroy();
-      const after = running.fake.mirrorStatusCalls;
-      await wait(80);
-      expect(running.fake.mirrorStatusCalls).toBe(after);
+      await vi.advanceTimersByTimeAsync(LIVE_SLOW_MS * 2);
+      expect(running.fake.mirrorStatusCalls).toBe(3);
     });
 
     it('R-UI-021 a changed refresh input reads the status at once', async () => {
