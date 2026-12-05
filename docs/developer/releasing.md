@@ -512,18 +512,15 @@ inputs determine, from where, and what caches it; the development agent read it 
 
 All entries live in the GitHub Actions cache of the repository: 10 GB, entries not read for 7 days are deleted, and beyond 10 GB the
 least recently used go first. A run on a pull request reads the entries of `main` and writes its own, which only that pull request
-reads. `actions/cache` compresses with zstd when `zstd` is on PATH and with gzip otherwise, and the method is part of an entry's version.
-The self-hosted runners' image has no `zstd` and the GitHub-hosted image has 1.5.7, so every key was two entries, one per runner kind,
-each filled on its own first miss. Since [Q-ARCH-1061](../spec/architecture.md#q-arch-1061--the-actions-cache-writes-zstd-on-every-runner-kind-from-a-zstd-built-at-its-pin)
-every job runs [.github/actions/zstd](../../.github/actions/zstd/action.yml) before its first step that uses the cache: it keeps a zstd
-on PATH that reports `ZSTD_VERSION` of [tools/versions.env](../../tools/versions.env) (the hosted image's), else restores the program
-from the cache (key `zstd-<version>-<os>-<arch>-<digest>`, about a megabyte), else downloads the release's source archive, checks it
-against `ZSTD_SHA256`, builds it with `make zstd-release` as the hosted image does (about 6 s on 8 cores) and saves it; `zstdmt` and
-`unzstd`, the names tar is given, are links to it. So an entry is one entry on both kinds. The step is bounded at 5 minutes and fails
-nothing: a failure is a warning, and that job's entries are gzip ones of its own kind, as before. Whether the entries are shared is
-read in the first runs: the cache list (`gh cache list`) then shows one entry per key, the self-hosted jobs' logs `zstd 1.5.7 restored
-from the cache` or `built`. `zstd` in the runners' image at the pin would make the step a probe of milliseconds there too; that image is
-another repository and the owner's to change.
+reads. `actions/cache` compresses with zstd when `zstd` is on PATH and with gzip otherwise, and the method (not the program's version)
+is part of an entry's version. Both runner kinds have zstd 1.6.0 on PATH, so an entry is one entry on both
+([Q-ARCH-1061](../spec/architecture.md#q-arch-1061--the-actions-cache-writes-zstd-on-every-runner-kind-from-a-zstd-built-at-its-pin)):
+the GitHub-hosted Ubuntu 24.04 image builds the latest release from its source archive (1.6.0 in image 20261129.29), and the self-hosted runners' image
+(`guidedtraffic/actions-runner`, [container-images](https://github.com/guided-traffic/container-images) `actions-runner/Containerfile`)
+builds the same version the same way since 2026-12-05, after a check of the archive's SHA-256, with `zstdmt` and `unzstd`, the names
+tar is given, as links. No job step puts zstd on PATH. A job's log names the method in its cache steps (`Cache Size: … (… B)` after
+`/usr/bin/tar … --use-compress-program zstdmt`, or `unzstd` on a restore); `-z` there means gzip, which only a runner without zstd writes.
+A newer zstd on the hosted image keeps the entries shared; by the rule of one version the runners' image then follows it.
 
 | Cache | Key | Path | Measured size | On a miss | On a hit, not contacted |
 |---|---|---|---|---|---|

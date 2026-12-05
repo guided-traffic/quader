@@ -73,10 +73,6 @@ jobs:
           host="$(tools/sbom-generator/registry.sh start)"
           echo "host=${host}" >> "$GITHUB_OUTPUT"
 
-      - name: Put the pinned zstd on PATH
-        timeout-minutes: 5
-        uses: ./.github/actions/zstd
-
       # The token of this job can write: the download sends a placeholder in its place (H-589 closed).
       - name: Install the pinned Docker Buildx
         timeout-minutes: 16

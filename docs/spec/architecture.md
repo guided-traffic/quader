@@ -11914,38 +11914,40 @@ section 14). **Applied in the spec:** nothing changes in the pipeline. Measureme
 
 ### Q-ARCH-1061 · The Actions cache writes zstd on every runner kind, from a zstd built at its pin
 
-Status: **Decided by the development agent** (2026-11-24) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** (2026-11-24, (c)); changed to (a) on 2026-12-05, when the owner released the change of the
+runners' image — selected from the options below; it stands until the owner objects.
 Refines [Q-ARCH-523](#q-arch-523--the-go-module-cache-the-download-cache-keyed-by-gosum-completed-by-every-job-saved-by-the-first-that-missed)
 and [Q-ARCH-638](#q-arch-638--a-run-builds-each-set-of-clients-images-once-in-a-job-of-its-own-and-the-legs-only-load-it).
 
 Context: `actions/cache` compresses an entry with zstd when `zstd --version` answers on PATH and with gzip otherwise, and the method is
-part of the entry's version. The self-hosted runners' image (`guidedtraffic/actions-runner`, Ubuntu 24.04) has no zstd, the
-GitHub-hosted Ubuntu 24.04 image has zstd 1.5.7, built by its image scripts from the release's source archive. So every key was two
+part of the entry's version (the method, not the program's version: `getCompressionMethod` of `@actions/cache` answers zstd for any
+zstd on PATH). The self-hosted runners' image (`guidedtraffic/actions-runner`, Ubuntu 24.04) has no zstd, the
+GitHub-hosted Ubuntu 24.04 image had zstd 1.5.7 (1.6.0 in its image 20261129.29), built by its image scripts from the latest release's source archive. So every key was two
 entries, one per runner kind, each filled on its own first miss: the Go modules (165 MB gzip, 161 MB zstd), the clients images
 (NuGet 803 against 737 MB, OCI 335 against 320 MB), the tools, the npm caches. Two versions of one tool, by the owner's rule, are
 the finding: the newer one goes everywhere. The runners' image is another repository that takes no commit without the owner's word.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) zstd in the runners' image (one line of its package list) | Every self-hosted job has it | Nothing per job | Another repository, the owner's word each time; the image's Ubuntu package is 1.5.5, not the hosted image's 1.5.7 |
+| (a) zstd in the runners' image, built there from the release's source archive at the hosted image's version after a check of its SHA-256, as the hosted image builds it (not the Ubuntu package, which is 1.5.5) (chosen since 2026-12-05) | Every self-hosted job has it | Nothing per job, nothing in this repository; one version on both kinds | Another repository, the owner's word for each change of it (given for this one on 2026-12-05); the version is pinned in that image, and follows the hosted image's by hand |
 | (b) Each job installs `zstd` with `apt-install.sh` | The Ubuntu package | Two lines | An index update of the Ubuntu archive in every job (24 to 51 s measured, and the archive is the host that hung a gating job for 19 minutes, F-158); 1.5.5 against the hosted 1.5.7 |
-| (c) A composite action puts zstd at a pin on PATH before the job's first cache step: the hosted image's own when it reports the pin, else the program restored from the cache, else built once from the release's source archive (SHA-256 pinned) as the hosted image builds it, and saved (chosen) | `ZSTD_VERSION` and `ZSTD_SHA256` in `tools/versions.env` | One version on both kinds, read from the one pin file; no archive of Ubuntu; a hit costs a restore of about a megabyte; a failure leaves the job on gzip with a warning and fails nothing | A step in about 60 jobs; a build of about 6 s on 8 cores (24 s in the runners' image under emulation on the development machine) once per week of the cache and per runner kind |
+| (c) A composite action puts zstd at a pin on PATH before the job's first cache step: the hosted image's own when it reports the pin, else the program restored from the cache, else built once from the release's source archive (SHA-256 pinned) as the hosted image builds it, and saved (chosen on 2026-11-24, removed on 2026-12-05) | `ZSTD_VERSION` and `ZSTD_SHA256` in `tools/versions.env` | One version on both kinds, read from the one pin file; no archive of Ubuntu; a hit costs a restore of about a megabyte; a failure leaves the job on gzip with a warning and fails nothing | A step in about 60 jobs; a build of about 6 s on 8 cores (24 s in the runners' image under emulation on the development machine) once per week of the cache and per runner kind |
 | (d) Hide the hosted runners' zstd, so both kinds write gzip | One entry per key | No download at all | The older, larger and slower format everywhere, against the rule that the newer version goes everywhere; a PATH trick on a runner the repository does not own |
 
-**Choice:** (c). Each job runs `.github/actions/zstd` (timeout 5 minutes: a stalled restore of the program is a miss after a minute,
-the download has 60 s, the build 120 s) before its first step that uses the cache (`go-modules`, `go-tool`, `client-images`,
-`install-buildx`, `actions/setup-node` with `cache:`, `actions/cache`), under the same condition; before the Go setup where the module
-cache follows it, since that step must stay right after the setup. The rows of the job `client-images` stay per runner kind: with one
-entry the second kind's row finds the first's and only looks it up, and a row whose zstd step failed writes a gzip entry that its own
-kind's legs, on gzip as well, still find. **Rationale:** (c) solves it inside this repository and follows the pin rule: one version,
-pinned once, the hosted image's version, and a check that the archive is the release's. (a) remains the cheaper end state and is named
-to the owner: `zstd` in the package list of `container-images/actions-runner/Containerfile` would make the step a probe of a few
-milliseconds on the self-hosted runners too, provided the image's version equals the pin (else the step still builds the pin). The
-development agent revisits (c) if the image carries zstd at the pin, or if the build fails on the runners. **Applied:**
-[.github/actions/zstd](../../.github/actions/zstd/action.yml) and its [install.sh](../../.github/actions/zstd/install.sh), the pins,
-every workflow job that uses the cache. Tests: `TestEveryCacheStepRunsAfterThePinnedZstd`,
-`TestTheCacheActionsAreTheOnesTheZstdRuleKnows`, `TestThePinnedZstdIsBuiltFromTheVerifiedSourceOnceAndNeverFailsAJob` (a source archive
-of one Makefile, unit, about 2 s) and `TestTheZstdPinHasItsDigest` ([zstd_test.go](../../internal/tools/ciworkflows/zstd_test.go)).
+**Choice:** (a). The image `guidedtraffic/actions-runner` builds zstd 1.6.0 from the release's source archive (SHA-256
+`2ba599ae…e9b8`, the digest of the release's `.sha256` file), `make zstd-release`, with `zstdmt` and `unzstd` (the names `actions/cache` gives
+tar) as links, in `container-images/actions-runner/Containerfile`; the runners start the tag that carries it
+([flux-runner](https://github.com/guided-traffic/flux-runner), the four `image:` lines). Every job of this repository runs on a
+self-hosted runner of that image or on a GitHub-hosted `ubuntu-24.04` runner, whose image carries zstd 1.6.0 itself, so both kinds
+write and read one zstd entry per key and no job step is needed. The rows of the job `client-images` stay per runner kind: the second
+kind's row finds the first's entry and only looks it up. **Rationale:** (a) was the cheaper end state from the start and waited only for
+the owner's word on the other repository; with it the step in about 60 jobs, its pin and its tests are gone (one version, pinned in
+the one place that installs it). The pin of (c), 1.5.7, had fallen behind: the hosted image 20261129.29 builds the latest release,
+1.6.0 (read in the log of job 145537247446 on 2026-12-05, where the action replaced it with 1.5.7), so the image takes 1.6.0, the
+newer version, on both kinds. A newer zstd on the hosted image keeps the entries shared (the method is the same); by the rule of one
+version the image then follows it with a change in `container-images`. The development agent revisits (a) if a runner kind without
+zstd enters the workflows. **Applied:** `container-images` commits abfe59f and 4ce0f43 (the image), the runners' tag in flux-runner, and the removal of
+`.github/actions/zstd`, its steps, `ZSTD_VERSION` and `ZSTD_SHA256` and `internal/tools/ciworkflows/zstd_test.go` from this repository.
 Elsewhere: [releasing.md, The caches](../developer/releasing.md#the-caches).
 
 ### Q-ARCH-1062 · A nightly leg records the jobs of Test and Release that ran beside it, and nothing holds a push

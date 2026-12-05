@@ -136,11 +136,6 @@ jobs:
         timeout-minutes: 9
         uses: ./.github/actions/build-tools
 
-      - name: Put the pinned zstd on PATH
-        if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 5
-        uses: ./.github/actions/zstd
-
       - name: Install the pinned Docker Buildx
         if: steps.leg.outputs.run == 'true'
         timeout-minutes: 16
@@ -188,8 +183,8 @@ jobs:
   # miss it builds the set once, every fetch bounded and retried, and saves the tar. The reason: on 2026-11-23 (45158700734) eight
   # legs of this workflow built the same NuGet image side by side against a slow Ubuntu archive, and seven ran into the step's limit
   # of 30 minutes without a test. Two runner kinds: `self-hosted` for the legs on `large` (the same runner image), `ubuntu-24.04` for
-  # the GitHub-hosted legs; both put the pinned zstd on PATH (Q-ARCH-1061), so the second row of a set finds the first's entry,
-  # and a row whose zstd step failed writes a gzip entry its own kind's legs still find. Like the job image it asks select-leg with no sets: a
+  # the GitHub-hosted legs; both have zstd on PATH (the self-hosted runners in their image, Q-ARCH-1061), so the second row
+  # of a set finds the first's entry. Like the job image it asks select-leg with no sets: a
   # dispatch of any part looks every set up (a lookup, or a build that the next run then finds), and a scheduled run that defers to
   # a recent full run skips it with its legs. A failed row leaves its reason as an artifact; the legs still start and fail at their
   # load step with that sentence. Runs beside the job image, which the legs need as well, so a hit adds no wall time.
@@ -234,11 +229,6 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-
-      - name: Put the pinned zstd on PATH
-        if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 5
-        uses: ./.github/actions/zstd
 
       - name: Install the pinned Docker Buildx
         if: steps.leg.outputs.run == 'true'
@@ -330,11 +320,6 @@ jobs:
         with:
           version: ${{ env.KUBECTL_VERSION }}
 
-      - name: Put the pinned zstd on PATH
-        if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 5
-        uses: ./.github/actions/zstd
-
       - name: Install the pinned kind
         if: steps.leg.outputs.run == 'true'
         timeout-minutes: 10
@@ -400,11 +385,6 @@ jobs:
           sets: ${{ inputs.sets }}
           token: ${{ github.token }}
 
-      - name: Put the pinned zstd on PATH
-        if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 5
-        uses: ./.github/actions/zstd
-
       - name: Set up Go
         if: steps.leg.outputs.run == 'true'
         timeout-minutes: 5
@@ -462,11 +442,6 @@ jobs:
       - name: Load the tool pins
         if: steps.leg.outputs.run == 'true'
         uses: ./.github/actions/load-pins
-
-      - name: Put the pinned zstd on PATH
-        if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 5
-        uses: ./.github/actions/zstd
 
       - name: Set up Go
         if: steps.leg.outputs.run == 'true'
@@ -571,11 +546,6 @@ jobs:
       - name: Load the tool pins
         if: steps.leg.outputs.run == 'true'
         uses: ./.github/actions/load-pins
-
-      - name: Put the pinned zstd on PATH
-        if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 5
-        uses: ./.github/actions/zstd
 
       - name: Set up Go
         if: steps.leg.outputs.run == 'true'
@@ -726,11 +696,6 @@ jobs:
       - name: Load the tool pins
         if: steps.leg.outputs.run == 'true'
         uses: ./.github/actions/load-pins
-
-      - name: Put the pinned zstd on PATH
-        if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 5
-        uses: ./.github/actions/zstd
 
       - name: Set up Go
         if: steps.leg.outputs.run == 'true'
@@ -923,11 +888,6 @@ jobs:
       - name: Load the tool pins
         if: steps.leg.outputs.run == 'true'
         uses: ./.github/actions/load-pins
-
-      - name: Put the pinned zstd on PATH
-        if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 5
-        uses: ./.github/actions/zstd
 
       - name: Set up Go
         if: steps.leg.outputs.run == 'true'
@@ -1185,11 +1145,6 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         uses: ./.github/actions/load-pins
 
-      - name: Put the pinned zstd on PATH
-        if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 5
-        uses: ./.github/actions/zstd
-
       - name: Set up Go
         if: steps.leg.outputs.run == 'true'
         uses: actions/setup-go@v7
@@ -1402,11 +1357,6 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         uses: ./.github/actions/load-pins
 
-      - name: Put the pinned zstd on PATH
-        if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 5
-        uses: ./.github/actions/zstd
-
       - name: Set up Go
         if: steps.leg.outputs.run == 'true'
         uses: actions/setup-go@v7
@@ -1605,11 +1555,6 @@ jobs:
       - name: Load the tool pins
         if: steps.leg.outputs.run == 'true'
         uses: ./.github/actions/load-pins
-
-      - name: Put the pinned zstd on PATH
-        if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 5
-        uses: ./.github/actions/zstd
 
       - name: Set up Go
         if: steps.leg.outputs.run == 'true'
@@ -1813,11 +1758,6 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         uses: ./.github/actions/load-pins
 
-      - name: Put the pinned zstd on PATH
-        if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 5
-        uses: ./.github/actions/zstd
-
       - name: Set up Go
         if: steps.leg.outputs.run == 'true'
         uses: actions/setup-go@v7
@@ -2013,11 +1953,6 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         uses: ./.github/actions/load-pins
 
-      - name: Put the pinned zstd on PATH
-        if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 5
-        uses: ./.github/actions/zstd
-
       - name: Set up Go
         if: steps.leg.outputs.run == 'true'
         uses: actions/setup-go@v7
@@ -2203,11 +2138,6 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         uses: ./.github/actions/load-pins
 
-      - name: Put the pinned zstd on PATH
-        if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 5
-        uses: ./.github/actions/zstd
-
       - name: Set up Go
         if: steps.leg.outputs.run == 'true'
         uses: actions/setup-go@v7
@@ -2392,11 +2322,6 @@ jobs:
       - name: Load the tool pins
         if: steps.leg.outputs.run == 'true'
         uses: ./.github/actions/load-pins
-
-      - name: Put the pinned zstd on PATH
-        if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 5
-        uses: ./.github/actions/zstd
 
       - name: Set up Go
         if: steps.leg.outputs.run == 'true'
@@ -2601,11 +2526,6 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         uses: ./.github/actions/load-pins
 
-      - name: Put the pinned zstd on PATH
-        if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 5
-        uses: ./.github/actions/zstd
-
       - name: Set up Go
         if: steps.leg.outputs.run == 'true'
         uses: actions/setup-go@v7
@@ -2802,11 +2722,6 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         uses: ./.github/actions/load-pins
 
-      - name: Put the pinned zstd on PATH
-        if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 5
-        uses: ./.github/actions/zstd
-
       - name: Set up Go
         if: steps.leg.outputs.run == 'true'
         uses: actions/setup-go@v7
@@ -2991,11 +2906,6 @@ jobs:
       - name: Load the tool pins
         if: steps.leg.outputs.run == 'true'
         uses: ./.github/actions/load-pins
-
-      - name: Put the pinned zstd on PATH
-        if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 5
-        uses: ./.github/actions/zstd
 
       - name: Set up Go
         if: steps.leg.outputs.run == 'true'
@@ -3194,11 +3104,6 @@ jobs:
       - name: Load the tool pins
         if: steps.leg.outputs.run == 'true'
         uses: ./.github/actions/load-pins
-
-      - name: Put the pinned zstd on PATH
-        if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 5
-        uses: ./.github/actions/zstd
 
       - name: Set up Go
         if: steps.leg.outputs.run == 'true'
@@ -3436,11 +3341,6 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         uses: ./.github/actions/load-pins
 
-      - name: Put the pinned zstd on PATH
-        if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 5
-        uses: ./.github/actions/zstd
-
       - name: Set up Go
         if: steps.leg.outputs.run == 'true'
         uses: actions/setup-go@v7
@@ -3659,11 +3559,6 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         uses: ./.github/actions/load-pins
 
-      - name: Put the pinned zstd on PATH
-        if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 5
-        uses: ./.github/actions/zstd
-
       - name: Set up Go
         if: steps.leg.outputs.run == 'true'
         uses: actions/setup-go@v7
@@ -3861,11 +3756,6 @@ jobs:
       - name: Load the tool pins
         if: steps.leg.outputs.run == 'true'
         uses: ./.github/actions/load-pins
-
-      - name: Put the pinned zstd on PATH
-        if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 5
-        uses: ./.github/actions/zstd
 
       - name: Set up Go
         if: steps.leg.outputs.run == 'true'
@@ -4073,11 +3963,6 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         uses: ./.github/actions/load-pins
 
-      - name: Put the pinned zstd on PATH
-        if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 5
-        uses: ./.github/actions/zstd
-
       - name: Set up Go
         if: steps.leg.outputs.run == 'true'
         uses: actions/setup-go@v7
@@ -4275,11 +4160,6 @@ jobs:
       - name: Load the tool pins
         if: steps.leg.outputs.run == 'true'
         uses: ./.github/actions/load-pins
-
-      - name: Put the pinned zstd on PATH
-        if: steps.leg.outputs.run == 'true'
-        timeout-minutes: 5
-        uses: ./.github/actions/zstd
 
       - name: Set up Go
         if: steps.leg.outputs.run == 'true'
