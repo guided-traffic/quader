@@ -11,7 +11,7 @@ import { TabStrip } from '../../../shared/ui/tab-strip';
  * The tabs of a repository's page (R-UI-052): its content, for a remote repository **Upstream** and **Downloads** (remote-curation.md
  * R-CUR-018, Q-CUR-1), and **Details**, always the last (Q-UI-1067).
  */
-export type RepositoryTab = 'content' | 'upstream' | 'downloads' | 'details';
+export type RepositoryTab = 'content' | 'upstream' | 'downloads' | 'cleanup' | 'details';
 
 /** The most open requests the strip counts by itself; more read "100+". */
 const REQUESTS_COUNTED = 100;
@@ -19,7 +19,8 @@ const REQUESTS_COUNTED = 100;
 /**
  * The tab strip of a repository's page (R-UI-052, R-CUR-018, Q-CUR-1, Q-UI-1067): the content, captioned as the list is (**Packages**,
  * **Images**, **Files**), at `…/repositories/{key}`; for a remote repository and a signed-in reader **Upstream** at `…/upstream` and
- * **Downloads** at `…/downloads`; and **Details** at `…/details` where the repository has any, always last. The tabs are links with
+ * **Downloads** at `…/downloads`; for a holder of `manage` of a local or remote repository **Cleanup** at `…/cleanup` (storage.md
+ * R-STOR-037); and **Details** at `…/details` where the repository has any, always last. The tabs are links with
  * `aria-current="page"` as the page System status has them (R-UI-164); the page shows the strip only where it holds two tabs or more
  * (Q-UI-652). **Upstream** carries the count of open requests for those who may answer them (`Upstream 3`), **Downloads** the count
  * of failed rows when there are any (`Downloads · 2 failed`): the tab Downloads (and Upstream) passes the counts it read after every
@@ -39,6 +40,11 @@ const REQUESTS_COUNTED = 100;
         <a class="tab-link" [routerLink]="downloadsLink()" [attr.aria-current]="current() === 'downloads' ? 'page' : null"
           ><ng-container i18n="@@repo.tab.downloads">Downloads</ng-container
           >@if (failed(); as n) {&ngsp;<span class="tab-note" i18n="@@repo.tab.downloads-failed">· {{ n }} failed</span>}</a
+        >
+      }
+      @if (cleanup()) {
+        <a class="tab-link" [routerLink]="cleanupLink()" [attr.aria-current]="current() === 'cleanup' ? 'page' : null" i18n="@@repo.tab.cleanup"
+          >Cleanup</a
         >
       }
       @if (details()) {
@@ -70,6 +76,8 @@ export class RepositoryTabs {
   readonly current = input.required<RepositoryTab>();
   /** The tabs **Upstream** and **Downloads**: a remote repository, for a signed-in reader (Q-CUR-150). */
   readonly remote = input(false);
+  /** The tab **Cleanup**: a local or remote repository, for a holder of `manage` (storage.md R-STOR-037). */
+  readonly cleanup = input(false);
   /** The tab **Details**: the repository has a further address, an upstream or members to show (Q-UI-1067). */
   readonly details = input(false);
   /** The queue's counts as the tab Downloads read them last; `null` makes the strip read them once itself. */
@@ -84,6 +92,7 @@ export class RepositoryTabs {
   protected readonly upstreamLink = computed(() => [...this.base(), 'upstream']);
   protected readonly downloadsLink = computed(() => [...this.base(), 'downloads']);
   protected readonly detailsLink = computed(() => [...this.base(), 'details']);
+  protected readonly cleanupLink = computed(() => [...this.base(), 'cleanup']);
 
   /**
    * The tab that is open passes the counts it read (Downloads after every read of its own, Upstream with its strip's counts); on any

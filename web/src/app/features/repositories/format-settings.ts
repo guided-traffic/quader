@@ -1,7 +1,8 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, input, model } from '@angular/core';
+import { Component, computed, inject, input, model } from '@angular/core';
 import { FieldProblem } from '../../api/problem';
 import { fieldMessage } from '../../shared/field-errors';
+import { InheritedSetting, InstallationValues } from './inherited-setting';
 import { JsonObject } from '../../shared/merge-patch';
 import {
   SettingNode,
@@ -46,7 +47,7 @@ export function formatPartNodes(nodes: readonly SettingNode[], part: FormatPart)
  */
 @Component({
   selector: 'quader-format-settings',
-  imports: [NgTemplateOutlet],
+  imports: [NgTemplateOutlet, InheritedSetting],
   template: `
     <div class="format-settings" [id]="sectionId()" tabindex="-1">
       @for (e of errors(sectionId()); track $index) {
@@ -173,7 +174,18 @@ export function formatPartNodes(nodes: readonly SettingNode[], part: FormatPart)
             @default {
               <div class="field">
                 <label class="field-label" [for]="n.id">{{ n.label }}</label>
-                @if (isMultiline(n)) {
+                @if (inherits(n)) {
+                  <!-- A setting whose empty value follows the installation's (R-UI-084): the installation's figure or a value of its own. -->
+                  <quader-inherited-setting
+                    [pointer]="n.pointer"
+                    [controlId]="n.id"
+                    [label]="n.label"
+                    [value]="current(n)"
+                    [describedBy]="describedBy(n)"
+                    [invalid]="invalid(n) !== null"
+                    (valueChange)="set(n, $event)"
+                  />
+                } @else if (isMultiline(n)) {
                   <textarea
                     class="area-input field-w-full"
                     [id]="n.id"
@@ -394,6 +406,13 @@ export class FormatSettings {
     else now.delete(option);
     const entries = options.filter((o) => now.has(o));
     this.set(n, entries.length === 0 ? undefined : entries);
+  }
+
+  private readonly installation = inject(InstallationValues);
+
+  /** A setting whose empty value follows a value of the installation (`InstallationValues`). */
+  protected inherits(n: SettingNode): boolean {
+    return n.kind === 'number' && this.installation.inherits(n.pointer);
   }
 
   protected isUrl(n: SettingNode): boolean {

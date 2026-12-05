@@ -1,0 +1,107 @@
+// The editor of a cleanup rule (storage.md R-STOR-037): the conditions as sentences with their figures in their fields, the lifetime and
+// the action as choices, the patterns behind Advanced settings.
+
+.cleanup-editor {
+  max-inline-size: var(--quader-settings-measure);
+}
+
+.editor-section {
+  margin: 0 0 var(--quader-space-5);
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.section-legend {
+  margin-block-end: var(--quader-space-2);
+  padding: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+// A condition: its box and its words, the figure's field, the words after it and the help sign, on one line that wraps between them.
+.condition,
+.inline-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--quader-space-2);
+  row-gap: var(--quader-space-1);
+  margin-block: var(--quader-space-1);
+}
+
+.nested {
+  margin-inline-start: calc(1rem + var(--quader-space-2));
+  margin-block: var(--quader-space-1) var(--quader-space-2);
+}
+
+.format-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--quader-space-1) var(--quader-space-4);
+  margin-block: var(--quader-space-1) var(--quader-space-3);
+}
+
+.field-error {
+  margin: 0 0 var(--quader-space-2);
+  color: var(--quader-status-bad);
+  font: var(--quader-type-body-small);
+}
+
+.pattern-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--quader-space-4);
+}
+
+@container content (max-width: 40rem) {
+  .pattern-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.editor-preview {
+  margin-block: var(--quader-space-5);
+
+  h2 {
+    margin-block-end: var(--quader-space-2);
+  }
+}
+
+.preview-line {
+  margin-block: 0 var(--quader-space-3);
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--quader-space-2);
+  margin-block-start: var(--quader-space-5);
+}
+
+.help-row {
+  margin-block: var(--quader-space-1);
+}
+
+// The choice of how often holds its longest option and no more: the time of day stands beside it.
+.cadence {
+  inline-size: auto;
+  max-inline-size: 100%;
+}
+
+// A figure's field holds its figure and no more (the owner's "a field is as wide as its expected input"): four digits of days, three of
+// the newest versions kept, with the field's padding and border; no spinner (a text field of digits).
+.digits-4 {
+  inline-size: calc(4ch + 2 * var(--quader-space-3) + 2px);
+}
+
+.digits-3 {
+  inline-size: calc(3ch + 2 * var(--quader-space-3) + 2px);
+}
+
+// A package name or a path of the sample breaks anywhere where it is longer than its line, once the list stands as blocks (a generated
+// client's name at 390 px); in the table's form it keeps one line as every identifier does.
+.quader-data-table.stacked .name-cell {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

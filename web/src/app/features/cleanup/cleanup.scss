@@ -1,0 +1,56 @@
+// The cleanup screens (storage.md R-STOR-037 to R-STOR-042): a rule's page and its editor.
+
+.rule-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--quader-space-2);
+  margin: 0;
+}
+
+.rule-summary {
+  margin-block: var(--quader-space-4);
+}
+
+.plain-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cleanup-section {
+  margin-block-start: var(--quader-space-6);
+
+  > h2 {
+    margin-block-end: var(--quader-space-2);
+  }
+}
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--quader-space-2);
+  margin-block-end: var(--quader-space-2);
+
+  h2 {
+    margin: 0;
+  }
+}
+
+.preview-line {
+  margin-block: 0 var(--quader-space-3);
+}
+
+.row-actions {
+  align-items: center;
+  justify-content: space-between;
+  margin-block-start: var(--quader-space-2);
+}
+
+// A package name or a path of the sample breaks anywhere where it is longer than its line, once the list stands as blocks (a generated
+// client's name at 390 px); in the table's form it keeps one line as every identifier does.
+.quader-data-table.stacked .name-cell {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

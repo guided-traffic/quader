@@ -284,6 +284,11 @@ export interface DocPages {
     | 'the-settings-page'
     | 'what-a-link-costs'
     | 'what-the-switch-does';
+  'administer/cleanup-rules':
+    | 'related-settings'
+    | 'scheduled-deletions'
+    | 'what-always-stays'
+    | 'write-a-rule';
   'administer/dashboard': 'how-to-read-the-figures' | 'what-it-shows';
   'bastion/what-a-bastion-is':
     | 'the-two-sides'

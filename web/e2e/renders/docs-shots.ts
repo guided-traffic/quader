@@ -139,6 +139,10 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'upstream-registries', screen: 'admin-upstream', kind: 'admin', state: '', region: 'main quader-upstream-registries' },
   { id: 'download-limits-rules', screen: 'admin-limits', kind: 'admin', state: '', region: 'main quader-limits-frame' },
   { id: 'download-links', screen: 'admin-settings-storage-links', kind: 'admin', state: '', region: 'main quader-storage-download-links' },
+  // Cleanup rules (docs/manual/administer/cleanup-rules.md): a repository's tab Cleanup with its rules, scheduled versions and runs, and the
+  // editor of a new rule.
+  { id: 'cleanup-tab', screen: 'cleanup-tab-npm', kind: 'power', state: '', region: 'main quader-repository-cleanup' },
+  { id: 'cleanup-editor', screen: 'cleanup-editor-npm', kind: 'power', state: '', region: 'main form.cleanup-editor' },
   { id: 'admin-dashboard', screen: 'admin-dashboard', kind: 'admin', state: '', region: 'main quader-dashboard', maskNumbers: true, masks: [SCRUB_STATE] },
   // Bastion (docs/manual/bastion/): the card of a healthy registration opened, the section Limits of one that warns, the row of the
   // direct reads with the connections a Bastion cannot read, and a project's packages on a Bastion's web interface.

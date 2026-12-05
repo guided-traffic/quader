@@ -1,0 +1,113 @@
+- region "Rules About Rules":
+  - heading "Rules About Rules" [level=2]:
+    - text: Rules
+    - button "About Rules"
+  - link "New cleanup rule":
+    - /url: /ui/projects/web-frontend/repositories/npm-internal/cleanup/new
+  - table "Cleanup rules":
+    - caption: Cleanup rules
+    - rowgroup:
+      - row "Rule What it does When Last run Scheduled About the column Scheduled":
+        - columnheader "Rule"
+        - columnheader "What it does"
+        - columnheader "When"
+        - columnheader "Last run"
+        - columnheader "Scheduled About the column Scheduled":
+          - text: Scheduled
+          - button "About the column Scheduled"
+    - rowgroup:
+      - 'row "prerelease-sweep Deletes: pre-releases only Once, at <time> Completed 1 version selected · 259 B, 259 B freed 0"':
+        - rowheader "prerelease-sweep":
+          - link "prerelease-sweep":
+            - /url: /ui/projects/web-frontend/repositories/npm-internal/cleanup/prerelease-sweep
+        - 'cell "Deletes: pre-releases only"'
+        - cell "Once, at <time>"
+        - cell "Completed 1 version selected · 259 B, 259 B freed"
+        - cell "0"
+      - 'row "stale-versions Old builds of the helpers, deleted two weeks after they are scheduled. Schedules for deletion: all but the newest version of each package Every day at <time> UTC Next <time> Completed 2 versions scheduled for deletion 2"':
+        - rowheader "stale-versions Old builds of the helpers, deleted two weeks after they are scheduled.":
+          - link "stale-versions":
+            - /url: /ui/projects/web-frontend/repositories/npm-internal/cleanup/stale-versions
+          - text: Old builds of the helpers, deleted two weeks after they are scheduled.
+        - 'cell "Schedules for deletion: all but the newest version of each package"'
+        - cell "Every day at <time> UTC Next <time>":
+          - text: Every day at <time> UTC Next
+          - time: <time>
+        - cell "Completed 2 versions scheduled for deletion"
+        - cell "2"
+- region "Scheduled for deletion":
+  - heading "Scheduled for deletion" [level=2]
+  - table "Versions scheduled for deletion":
+    - caption: Versions scheduled for deletion
+    - rowgroup:
+      - row "Package Version Rule Scheduled on Deletion on About the column Deletion on Actions":
+        - columnheader "Package"
+        - columnheader "Version"
+        - columnheader "Rule"
+        - columnheader "Scheduled on"
+        - columnheader "Deletion on About the column Deletion on":
+          - text: Deletion on
+          - button "About the column Deletion on"
+        - columnheader "Actions"
+    - rowgroup:
+      - row "@acme/build-helpers Version 2.4.0-rc.1 Rule stale-versions Scheduled on <time> <time> Deletion on <time> Keep":
+        - rowheader "@acme/build-helpers"
+        - cell "Version 2.4.0-rc.1"
+        - cell "Rule stale-versions"
+        - cell "Scheduled on <time> <time>":
+          - text: Scheduled on
+          - time: <time> <time>
+        - cell "Deletion on <time>":
+          - text: Deletion on
+          - time: <time>
+        - cell "Keep":
+          - button "Keep"
+      - row "@acme/build-helpers Version 2.2.0 Rule stale-versions Scheduled on <time> <time> Deletion on <time> Keep":
+        - rowheader "@acme/build-helpers"
+        - cell "Version 2.2.0"
+        - cell "Rule stale-versions"
+        - cell "Scheduled on <time> <time>":
+          - text: Scheduled on
+          - time: <time> <time>
+        - cell "Deletion on <time>":
+          - text: Deletion on
+          - time: <time>
+        - cell "Keep":
+          - button "Keep"
+- region "Runs":
+  - heading "Runs" [level=2]
+  - table "Runs, newest first":
+    - caption: Runs, newest first
+    - rowgroup:
+      - row "Started Rule Kind Status Outcome Actions":
+        - columnheader "Started"
+        - columnheader "Rule"
+        - columnheader "Kind"
+        - columnheader "Status"
+        - columnheader "Outcome"
+        - columnheader "Actions"
+    - rowgroup:
+      - row "<time> <time> prerelease-sweep Preview Completed 1 version selected · 259 B, 259 B freed Report (CSV)":
+        - rowheader "<time> <time>":
+          - time: <time> <time>
+        - cell "prerelease-sweep":
+          - link "prerelease-sweep":
+            - /url: /ui/projects/web-frontend/repositories/npm-internal/cleanup/prerelease-sweep
+        - cell "Preview"
+        - cell "Completed"
+        - cell "1 version selected · 259 B, 259 B freed"
+        - cell "Report (CSV)":
+          - link "Report (CSV)":
+            - /url: /api/v1/cleanup-runs/<id>/report
+      - row "<time> <time> stale-versions Scheduling Completed 2 versions scheduled for deletion Report (CSV)":
+        - rowheader "<time> <time>":
+          - time: <time> <time>
+        - cell "stale-versions":
+          - link "stale-versions":
+            - /url: /ui/projects/web-frontend/repositories/npm-internal/cleanup/stale-versions
+        - cell "Scheduling"
+        - cell "Completed"
+        - cell "2 versions scheduled for deletion"
+        - cell "Report (CSV)":
+          - link "Report (CSV)":
+            - /url: /api/v1/cleanup-runs/<id>/report

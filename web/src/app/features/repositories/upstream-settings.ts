@@ -43,6 +43,7 @@ const MEMBER_POINTERS = [
   '/remote/extraHosts',
   '/remote/cache/metadataTtlSeconds',
   '/remote/cache/notFoundTtlSeconds',
+  '/remote/cache/unusedRetentionHours',
   '/remote/availability/mode',
   '/remote/downloadOnProbe',
 ];
@@ -76,6 +77,9 @@ export function upstreamPointerLabel(pointer: string): string | null {
   }
   if (pointer.startsWith('/remote/cache/notFoundTtlSeconds')) {
     return $localize`:@@upstream.notfound-ttl:Negative cache period in seconds`;
+  }
+  if (pointer.startsWith('/remote/cache/unusedRetentionHours')) {
+    return $localize`:@@upstream.unused:Remove cached files no client used`;
   }
   if (pointer.startsWith('/remote/availability')) return $localize`:@@upstream.offline:Offline`;
   if (pointer.startsWith('/remote/downloadOnProbe')) {
@@ -431,6 +435,46 @@ export function upstreamAuthLabel(mode: string): string {
             }
           </div>
 
+          <!-- The cache's own expiry (storage.md R-STOR-045, the owner's O2 "b" of W-82): kept forever is the default and a value of the
+               choice; a period stands in its field, with what it costs. -->
+          <div class="field">
+            <label class="field-label" for="f-remote-cache-unusedRetentionHours" i18n="@@upstream.unused">Remove cached files no client used</label>
+            <div class="inline-fields">
+              <select
+                id="f-remote-cache-unusedRetentionHours"
+                class="select-input unused-choice"
+                [attr.aria-invalid]="invalid('/remote/cache/unusedRetentionHours')"
+                (change)="set({ unusedRetentionDays: $any($event.target).value === 'after' ? 90 : null })"
+              >
+                <option value="never" [selected]="upstream().unusedRetentionDays === null" i18n="@@upstream.unused.never">Never: keep every cached file</option>
+                <option value="after" [selected]="upstream().unusedRetentionDays !== null" i18n="@@upstream.unused.after">After a period without a download</option>
+              </select>
+              @if (upstream().unusedRetentionDays !== null) {
+                <input
+                  class="text-input field-w-number"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  spellcheck="false"
+                  [attr.aria-label]="unusedDaysLabel"
+                  [value]="upstream().unusedRetentionDays"
+                  [attr.aria-invalid]="invalid('/remote/cache/unusedRetentionHours')"
+                  (input)="set({ unusedRetentionDays: number($any($event.target).value) })"
+                />
+                <span i18n="@@upstream.unused.days">days</span>
+              }
+            </div>
+            @if (upstream().unusedRetentionDays !== null) {
+              <p class="hint warn-line">
+                <span class="material-icons inline warn" aria-hidden="true">warning</span
+                ><span i18n="@@repo.warning.unused-cache-removed">Cached files no client used for this period are removed. One the upstream no longer has cannot be fetched again.</span>
+              </p>
+            }
+            @for (e of problems('/remote/cache/unusedRetentionHours'); track $index) {
+              <p class="field-error">{{ message(e) }}</p>
+            }
+          </div>
+
           <div class="field">
             <label class="check-row" for="f-remote-downloadOnProbe">
               <input
@@ -480,6 +524,21 @@ export function upstreamAuthLabel(mode: string): string {
   styles: `
     .upstream {
       margin-block-start: var(--quader-space-6);
+    }
+    .inline-fields {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--quader-space-2);
+    }
+    .unused-choice {
+      inline-size: auto;
+      max-inline-size: 100%;
+    }
+    .warn-line {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--quader-space-1);
     }
     .upstream > .hint {
       margin-block: 0 var(--quader-space-4);
@@ -692,6 +751,8 @@ export class UpstreamSettings {
     const v = value ?? fallback;
     return v === null ? '' : String(v);
   }
+
+  protected readonly unusedDaysLabel = $localize`:@@upstream.unused.days-label:Days without a download`;
 
   protected number(text: string): number | string {
     const v = numberOrText(text);

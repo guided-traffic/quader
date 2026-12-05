@@ -1,3 +1,4 @@
+import { CleanupBadge } from './cleanup-badge';
 import { DownloadLink } from '../../shared/download-link';
 import { NamespaceOf } from './namespace-of';
 import { DecimalPipe, NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
@@ -162,6 +163,7 @@ interface TabEntry {
 @Component({
   selector: 'quader-package-version-view',
   imports: [
+    CleanupBadge,
     Loading,
     StatusBadgeMenu,
     ValueTextView,
@@ -652,6 +654,12 @@ export class PackageVersionView {
     this.switchVersions.reload();
     this.summary.reload();
   }
+  /** After Keep of the version's scheduled deletion (storage.md R-STOR-041): the version is read again, so the badge goes. */
+  protected readonly kept = (): void => {
+    this.details.reload();
+  };
+  /** The repositories that hold the version, for Keep: whoever may delete it in one of them keeps it. */
+  protected readonly holders = computed(() => (this.detail()?.repositories ?? []).map((r) => r.key));
   protected readonly links = computed(() => {
     const d = this.detail();
     if (!d) return [];

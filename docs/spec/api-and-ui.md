@@ -4219,6 +4219,7 @@ selected tab live in query parameters; a version of a package is an object with 
 | `/projects/{project}/repositories/{key}/upstream` (`?q=&name=&level=&namesOnly=`) | The tab Upstream of a remote repository: the search, the levels and the packages of its upstream, the requests, the rules; a local or virtual repository's address leads to its content | [remote-curation.md](remote-curation.md) R-CUR-018 |
 | `/projects/{project}/repositories/{key}/downloads` (`?state=&failure=&bulk=`) | The tab Downloads of a remote repository: its download queue; a local or virtual repository's address leads to its content | [remote-curation.md](remote-curation.md) R-CUR-018 |
 | `/projects/{project}/repositories/{key}/details` | The tab Details of a repository, the last: its further addresses, the upstream it caches, the members it resolves from; a repository without details for its reader leads to its content | R-UI-052, Q-UI-1067 |
+| `/projects/{project}/repositories/{key}/cleanup`, `/projects/{project}/repositories/{key}/cleanup/new`, `/projects/{project}/repositories/{key}/cleanup/{rule}`, `/projects/{project}/repositories/{key}/cleanup/{rule}/edit` | The tab Cleanup of a local or remote repository for a holder of `manage` (a repository without it for its reader leads to its content), the editor of a new rule, a rule's page and its editor | R-UI-282 |
 | `/projects/{project}/repositories/{key}/setup` (`?client=&bastion=`) | Set up client: the snippets and the guide of the repository | R-UI-120 |
 | `/projects/{project}/repositories/{key}/files/{path…}` | A folder or a file of the repository; `…/files` alone is the root | R-UI-010 |
 | `/projects/{project}/repositories/{key}/trash` | Trash can of the repository (P1, specified, not built) | R-UI-014 |
@@ -4264,6 +4265,7 @@ selected tab live in query parameters; a version of a package is an object with 
 | `/admin/endpoints`, `/admin/endpoints/{endpoint}`, `/admin/endpoints/{endpoint}/rules/new`, `/admin/endpoints/{endpoint}/rules/{name}` | Endpoints and exposure rules | [endpoints.md](endpoints.md) R-EP-017 |
 | `/admin/system`, `/admin/system/jobs`, `/admin/system/backups` | System status and its tabs: jobs and backups (the tab Storage moved to Settings › Storage, ADR-316) | R-UI-038, R-UI-048, R-UI-164 |
 | `/admin/settings` (leads to `general`), `/admin/settings/general`, `/admin/settings/auth`, `/admin/settings/storage` | The group Settings: General, Authentication (Q-UI-326); Storage, the page of the stored content with its section **Download links** (R-UI-262, R-UI-200) | R-UI-031 to R-UI-034, R-UI-200, R-UI-262 |
+| `/admin/cleanup`, `/admin/cleanup/new`, `/admin/cleanup/{rule}`, `/admin/cleanup/{rule}/edit` | Cleanup rules of the group Settings (the role `admin`): the instance-wide rules and every run, the editor, a rule's page | R-UI-282 |
 | `/admin/settings/sign-in` | The group Settings: Sign-in (P1, specified, not built) | R-UI-031 to R-UI-034 |
 | `/admin/settings/malware` | The group Settings: Malware scanning, the switch **Only checked artifacts can be downloaded**, the backlog, the scanners and the signature database ([malware-scanning.md](malware-scanning.md) R-MAL-023) | R-MAL-023 |
 | `/admin/settings/vulnerabilities` | The group Settings: Vulnerability scanning, beside Malware scanning and built as it: what blocks the image scanning, its counts and reasons, the last failure, the image scanners and the vulnerability database with **Import now** ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-053) | R-VULN-053 |
@@ -13540,6 +13542,51 @@ access the provider no longer takes, a connect that failed), `admin-ci-picker-bi
 Acceptance criteria:
 
 - Rendered: each step with realistic data, the empty, error and connect states, a write pick on a Bitbucket issuer with the note.
+
+### R-UI-282 · The screens of the cleanup rules
+Priority: **P1** · Covers: RET-001, RET-014, RET-015
+
+The screens of [storage.md](storage.md) R-STOR-037 to R-STOR-042 (the owner's #82: "als Permanente Regel oder einmalige Regel … direkt zu
+löschen oder als "geplante löschung" zu markieren und dann auf Kopfdruck oder Zeitpunkt die geplante Löschung durchzuführen"). The plain path
+first: a rule is a name, conditions as sentences with their figures in their fields, when it runs and what it does; patterns and the
+description are **Advanced settings**, every help is behind its info sign.
+
+- **The tab Cleanup** of a local or remote repository (`…/repositories/{key}/cleanup`), shown to a holder of `manage`
+  ([Q-UI-1704](#q-ui-1704--the-cleanup-rules-are-a-tab-of-the-repository-and-pages-below-it-not-a-section-of-its-settings)): its rules and the
+  instance-wide rules that reach it (read only), each with what it does in one sentence, when it runs, its last run and how many versions it
+  holds scheduled; **New cleanup rule**; the versions its rules scheduled for deletion with **Keep**; the newest runs with their CSV report.
+  A remote repository says once that a version the upstream no longer has cannot come back (the warning `remote_cache`).
+- **The editor** ("New cleanup rule for web-frontend/npm-internal", "New instance-wide cleanup rule"): the defaults are values in the fields
+  (permanent, every day at 02:30 UTC, schedules for deletion what was not downloaded for 180 days, all but the newest 5, deleted by the
+  button); a condition the format cannot answer is not offered (generic has files; Debian and the ClamAV definitions have no release line).
+  **Preview** shows the count, the bytes and the first versions it would hit, nothing stored
+  ([Q-UI-1703](#q-ui-1703--the-editor-previews-the-rule-its-form-says-through-the-engines-preview-of-an-unsaved-rule)); a rule that deletes
+  asks with the preview's numbers before it is saved enabled.
+- **A rule's page**: the rule in sentences, **Preview**, **Run now** (a rule that deletes asks with its preview's numbers), the scheduled
+  versions with **Keep** and **Delete scheduled versions now** (asking with their count), the runs with their report and **Stop**, the kept
+  versions with **Remove**, **Edit**, **Disable** or **Enable**, **Delete rule**.
+- **The badge Deletion scheduled** with the time of the deletion on every format's version list, opened item and version page, its tooltip
+  naming the rule and when it was scheduled; **Keep** beside it for a reader who may delete the version (`CLEANUP_KEEP_ACT`).
+- **Admin area › Cleanup rules** (the system role `admin`): the instance-wide rules, **Disable all** asking first, the runs of every rule.
+- Live (R-UI-213): fast while a run is open; a package's versions are read again for marks
+  ([Q-UI-1707](#q-ui-1707--a-packages-versions-are-read-again-for-the-marks-of-a-cleanup-run)).
+
+Two settings of the same topic (package W82-D): **Admin area › Settings › Storage › Untagged images**, the installation's days, read only with
+where it is set while the Helm configuration declares it; and a repository's own value, a choice that names the installation's figure
+([Q-UI-1705](#q-ui-1705--a-setting-that-follows-the-installation-is-a-choice-that-names-the-installations-figure)); a remote's
+**Remove cached files no client used** in its upstream details ([Q-UI-1706](#q-ui-1706--a-remotes-cache-expiry-is-a-choice-whose-default-keeps-every-file)).
+
+Built: [features/cleanup](../../web/src/app/features/cleanup), [cleanup-badge.ts](../../web/src/app/views/packages/cleanup-badge.ts),
+[cleanup-keep-act.ts](../../web/src/app/features/packages/cleanup-keep-act.ts),
+[untagged-images-section.ts](../../web/src/app/features/settings/storage/untagged-images-section.ts),
+[inherited-setting.ts](../../web/src/app/features/repositories/inherited-setting.ts). Tests: [cleanup.spec.ts](../../web/src/app/features/cleanup/cleanup.spec.ts),
+[cleanup-model.spec.ts](../../web/src/app/features/cleanup/cleanup-model.spec.ts). Rendered ([cleanup.ts](../../web/e2e/renders/cleanup.ts)):
+`cleanup-tab-*`, `cleanup-rule-*`, `cleanup-editor-*`, `cleanup-admin*`, `cleanup-badge-*`.
+
+Acceptance criteria:
+
+- Rendered: the tab of npm, OCI and Debian with rules, marks and runs; a rule with its preview; the editor of npm, Debian and a remote, and the
+  admin area's; the badge on npm, OCI and Debian; both languages.
 
 ## Deferred
 
@@ -35948,6 +35995,69 @@ from a wider width. The layout check `broken` keeps the format's word on one lin
 
 **Applied in the spec:** R-UI-006, R-UI-052, R-UI-098, R-UI-220; Q-UI-1666; H-2173.
 
+### Q-UI-1703 · The editor previews the rule its form says, through the engine's preview of an unsaved rule
+
+Status: **Decided by the development agent** under the owner's rules "simple by default" and "reliability first"; it stands until the owner
+objects. R-UI-282; the engine's side is [storage.md](storage.md) Q-STOR-554.
+
+Context: the task asked for the preview before a rule is saved; the engine previewed a stored rule only (`POST …/runs {"dryRun": true}`).
+
+| Option | For | Against |
+|---|---|---|
+| (a) **Preview** of a new rule stores it disabled, previews it, and **Save** enables it; leaving removes it (the first build) | The API as it was | `cleanup.rule.created` and `cleanup.rule.deleted` in the audit log for rules nobody created; a closed browser leaves a stray rule; an edit's preview changes the stored rule |
+| (b) The engine previews an unsaved rule, `POST …/cleanup-rules/preview` with the body of a create (chosen) | Nothing stored, no event; the same preview for a new rule and an edited one | A second entry into the executor (Q-STOR-554) |
+| (c) A preview only on a stored rule's page | Simplest | A one-time rule that runs when saved runs before anyone saw what it hits |
+
+**Choice:** (b), replacing (a) at the coordinator's review of 2026-12-05 before the owner's preview. **Preview** stands beside **Save** for a
+new and an edited rule; a rule that deletes asks with the numbers of a preview of what the form says (the one shown, or one taken then)
+before it is saved enabled (Q-STOR-546).
+
+### Q-UI-1704 · The cleanup rules are a tab of the repository and pages below it, not a section of its settings
+
+Status: **Decided by the development agent** (the task's "a repository tab Cleanup"; the owner's "details on demand"); it stands until the
+owner objects. R-UI-282.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The tab **Cleanup** beside the content, for a holder of `manage`; a rule's page and its editor below it (chosen) | The scheduled versions and the runs are content to look at, not settings; nothing in the creation flow | One tab more for whoever manages |
+| (b) A section of the settings page | One place for everything configured | A list of runs and scheduled versions among form sections; the settings page reads `repositories:read-config`, the rules `manage` |
+
+**Choice:** (a).
+
+### Q-UI-1705 · A setting that follows the installation is a choice that names the installation's figure
+
+Status: **Decided by the development agent** under the owner's rule "a default is a value in the field" (2026-11-12); it stands until the
+owner objects. R-UI-282, R-UI-084.
+
+Context: a local OCI repository's `oci.untaggedManifestRetentionDays` (W82-D) is empty for the installation's value, which the schema-built
+form showed as an empty number field. The repository settings already had one inherited value, **Hide existence**, a select whose first option
+is "Use the installation setting".
+
+| Option | For | Against |
+|---|---|---|
+| (a) The pattern of **Hide existence**, a select, with the installation's figure in its option: "The installation's value (90 days)" or "A value of its own" and its field, which starts at the figure (chosen) | The value in force is visible; the existing pattern | A reader without `settings:read` sees the option without the figure |
+| (b) The installation's figure in the number field | One control | A value typed or not typed looks the same; a change of the installation's value would not reach a repository that only kept the shown figure |
+
+**Choice:** (a): [inherited-setting.ts](../../web/src/app/features/repositories/inherited-setting.ts), named by the setting's pointer in
+`InstallationValues`.
+
+### Q-UI-1706 · A remote's cache expiry is a choice whose default keeps every file
+
+Status: **Decided by the development agent** under the same rule; it stands until the owner objects. R-UI-282, storage.md R-STOR-045.
+
+`remote.cache.unusedRetentionHours` had no field. It stands in the remote's upstream details beside the cache periods as **Remove cached
+files no client used**: "Never: keep every cached file" (0, the default) or "After a period without a download" with its days (90 when
+chosen; sent as hours), and the warning `unused_cache_removed`'s sentence under it while a period is set.
+
+### Q-UI-1707 · A package's versions are read again for the marks of a cleanup run
+
+Status: **Decided by the development agent** under the owner's rule "no view needs a reload" (2026-11-24); it stands until the owner
+objects. R-UI-282, R-UI-213.
+
+A package page reads its versions again only when its summary changes (a version added, removed or downloaded). A mark changes no summary.
+The page now reads them every minute while a version carries a mark (its **Keep** and its deletion show) and every fifth minute otherwise (a
+mark a run set shows): one request per 500 versions every five minutes for a page that is seen.
+
 ## What this does not cover
 
 ### H-2221 · A Helm chart's dependencies are not matched to the charts Quader holds
@@ -36347,3 +36457,9 @@ version holds its package, a remote one with what it has cached (R-API-029's fil
 remote has not cached yet stays text, though the client installing through that repository would fetch it. Live for every such
 dependency until a client fetched it once; it costs the reader a search, never a wrong page. Debian's side is
 [formats/debian.md](formats/debian.md) H-2134.
+
+### H-2584 · A file of a generic repository shows no badge Deletion scheduled
+
+Stage: R-UI-282, storage.md R-STOR-039. A cleanup rule of a generic repository marks files, and its tab and its page list them with **Keep**;
+a file's page and a folder's rows show no badge, because a file's read carries no member `cleanup` (only a version's reads do). Live for every
+generic repository with a rule that schedules its deletions.

@@ -24,6 +24,7 @@ import { DownloadLinksSection } from './download-links-section';
 import { EncryptionSection } from './encryption-section';
 import { IntegritySection } from './integrity-section';
 import { ProblemsSection } from './problems-section';
+import { UntaggedImagesSection } from './untagged-images-section';
 import { periodLong, periodWord } from './storage-history';
 import { shownConnections } from './storage-model';
 import { StorageSummary } from './storage-summary';
@@ -59,6 +60,7 @@ export function periodOf(value: string | undefined): StoragePeriod {
   selector: 'quader-storage-page',
   imports: [
     AvailabilitySection,
+    UntaggedImagesSection,
     Busy,
     ConnectionsSection,
     DamagedBlobs,

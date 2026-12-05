@@ -1,3 +1,4 @@
+import type { VersionCleanup } from '../../api/cleanup-api';
 import { MalwareSummary } from '../../api/malware-api';
 import { PackageDeprecation, PackageVersionSummary } from '../../api/packages-api';
 import { SignatureStatus } from '../../api/signatures-api';
@@ -51,6 +52,8 @@ export interface VersionRow {
   readonly unlisted: boolean;
   /** Its malware state, its worst stored part's (R-MAL-039); null while the scanning is off. */
   readonly malware: MalwareSummary | null;
+  /** The mark of a cleanup rule that scheduled it for deletion (storage.md R-STOR-041); null for none. */
+  readonly cleanup: VersionCleanup | null;
 }
 
 /** The sortable columns, by the name the address carries (`?sort=-published`). */
@@ -92,6 +95,7 @@ export function versionRows(
     deprecation: v.deprecation ?? null,
     unlisted: v.unlisted ?? false,
     malware: v.malware ?? null,
+    cleanup: v.cleanup ?? null,
   }));
 }
 

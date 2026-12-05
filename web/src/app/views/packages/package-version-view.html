@@ -32,6 +32,10 @@
         ><quader-signature-badge [state]="sig.state" [stale]="sig.stale"
       /></a>
     }
+    <!-- A cleanup rule scheduled the version for deletion (storage.md R-STOR-041): the time, and Keep for whoever may delete it. -->
+    @if (detail(); as d) {
+      <quader-cleanup-badge [cleanup]="d.cleanup" [repositories]="holders()" [changed]="kept" />
+    }
     <!-- A version of the ClamAV definitions says its state (R-UI-194): In use, Previous, Superseded, Files removed. -->
     @if (clamav()?.state; as st) {
       <span [class]="stateClass(st)">

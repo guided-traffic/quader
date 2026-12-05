@@ -2521,6 +2521,26 @@ the API through `LimitsApi` (R-UI-177 to R-UI-186). The files, the hand-written 
 account's page are on [usage-and-limits.md](usage-and-limits.md#the-screens). A download link that a limit may refuse carries
 `quaderDownload` ([download-link.ts](../../web/src/app/shared/download-link.ts)).
 
+## The cleanup screens
+
+The cleanup rules of [cleanup.md](cleanup.md) (api-and-ui.md R-UI-282) in [features/cleanup/](../../web/src/app/features/cleanup/):
+
+| File | Responsibility |
+|---|---|
+| `cleanup-model.ts` | Pure: the conditions a format offers (`capsOf`), a rule and a run in words, the editor's draft and the input it sends, the draft's own problems |
+| `repository-cleanup.ts` | The tab **Cleanup** of a repository (`…/cleanup`, a tab of [repository-content](../../web/src/app/features/repositories/content/repository-content.ts)) |
+| `cleanup-rule-page.ts` / `.html` | A rule's page, of a repository and of the instance: preview, run, the scheduled versions, runs, kept versions |
+| `cleanup-rule-editor.ts` / `.html` | The editor; **Preview** asks the engine's preview of an unsaved rule, nothing stored (Q-UI-1703, Q-STOR-554) |
+| `cleanup-admin.ts` | **Admin area › Settings › Cleanup rules** (`/admin/cleanup`, the role `admin`, the nav entry's `role`) |
+| `cleanup-tables.ts` | The tables of rules, runs, scheduled versions and kept versions every page shares |
+| `cleanup-acts.ts` | The questions with numbers before a deletion, and a preview an act waits for |
+
+The badge **Deletion scheduled** is a view ([views/packages/cleanup-badge.ts](../../web/src/app/views/packages/cleanup-badge.ts)); its **Keep** is
+the place `CLEANUP_KEEP_ACT` of `views/acts.ts`, which the package pages and a repository's page provide. The API is
+[cleanup-api.ts](../../web/src/app/api/cleanup-api.ts), its fake `api/testing/fakes-cleanup.ts`; the render seed's rules and runs are
+[e2e/renders/cleanup.ts](../../web/e2e/renders/cleanup.ts). A setting whose empty value follows the installation (a local OCI repository's
+retention of untagged images) is drawn by [inherited-setting.ts](../../web/src/app/features/repositories/inherited-setting.ts) (Q-UI-1705).
+
 ## The storage page
 
 **Admin area › Settings › Storage** (R-UI-262 to R-UI-265, [ADR-316](../decisions.md#adr-316--one-page-for-the-stored-content-the-tab-storage-of-system-status-goes))

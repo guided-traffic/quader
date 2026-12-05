@@ -1,5 +1,6 @@
 import { Injectable, Provider } from '@angular/core';
 import { ApiError } from '../problem';
+import { OciInstanceSettings, OciSettingsApi } from '../oci-settings-api';
 import { Page, PageFetcher } from '../pagination';
 import {
   DamagedBlob,
@@ -345,5 +346,31 @@ export class FakeStorageApi extends StorageApi {
 }
 
 export function provideStorageFakes(): Provider[] {
-  return [{ provide: StorageApi, useClass: FakeStorageApi }];
+  return [
+    { provide: StorageApi, useClass: FakeStorageApi },
+    { provide: OciSettingsApi, useClass: FakeOciSettingsApi },
+  ];
+}
+
+/** The installation's retention of untagged images in memory: 90 days, not declared; every write is recorded. */
+@Injectable()
+export class FakeOciSettingsApi extends OciSettingsApi {
+  current: OciInstanceSettings = { untaggedManifestRetentionDays: 90, declared: false };
+  failure: ApiError | null = null;
+  readonly puts: number[] = [];
+
+  async get(): Promise<OciInstanceSettings> {
+    return this.current;
+  }
+
+  async put(days: number): Promise<OciInstanceSettings> {
+    this.puts.push(days);
+    const f = this.failure;
+    if (f) {
+      this.failure = null;
+      throw f;
+    }
+    this.current = { ...this.current, untaggedManifestRetentionDays: days };
+    return this.current;
+  }
 }

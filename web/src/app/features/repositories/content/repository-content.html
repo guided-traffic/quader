@@ -64,7 +64,8 @@
       [current]="currentTab()"
       [remote]="remoteTabs()"
       [details]="hasDetails()"
-      [counts]="currentTab() === 'content' || currentTab() === 'details' ? null : queueCounts()"
+      [cleanup]="cleanupTab()"
+      [counts]="currentTab() === 'content' || currentTab() === 'details' || currentTab() === 'cleanup' ? null : queueCounts()"
       [requestCount]="currentTab() === 'upstream' ? requestCount() : undefined"
     />
   }
@@ -99,6 +100,11 @@
       </div>
     } @else {
       <quader-loading size="page" i18n="@@repo.content.loading">Loading the repository's content.</quader-loading>
+    }
+  } @else if (view() === 'cleanup') {
+    <!-- The tab Cleanup (storage.md R-STOR-037): the repository's cleanup rules, their scheduled deletions and runs. -->
+    @if (cleanupTab()) {
+      <quader-repository-cleanup [project]="project()" [key]="key()" [format]="r.format" [remote]="r.class === 'remote'" />
     }
   } @else if (view() === 'downloads') {
     @if (remoteTabs()) {

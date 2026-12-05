@@ -1,0 +1,612 @@
+import {
+  CleanupConditions,
+  CleanupPatterns,
+  CleanupRule,
+  CleanupRuleInput,
+  CleanupRun,
+  CleanupScope,
+  CleanupSpec,
+} from '../../api/cleanup-api';
+import { formatTime } from '../../shared/time-format';
+import { formatSize } from '../packages/format-size';
+
+/*
+ * The words and the form of the cleanup rules (storage.md R-STOR-037 to R-STOR-042): which conditions a format offers, a rule as
+ * plain sentences, the editor's draft and the input it sends, a run's outcome. Pure functions, so the rules are tested without a screen.
+ */
+
+/** What a format's versions answer to (R-STOR-038, R-STOR-039, formats.NoVersionLine of the format contract). */
+export interface ConditionCaps {
+  /** The format has versions: keep the newest, pre-releases, package and version patterns; a format without (generic) has files. */
+  readonly versioned: boolean;
+  /** The format reads a release line (major, minor, patch): the two order conditions. */
+  readonly lines: boolean;
+  /** The format has pre-releases. */
+  readonly prereleases: boolean;
+}
+
+/**
+ * The conditions each format offers, as the server decides them (`checkConditions` of internal/cleanup/validate.go): generic has files,
+ * not versions; Debian (the owner's answer "a" to O3 of W-82) and the ClamAV definitions have no release line; Debian has no
+ * pre-releases, so the condition would select nothing. A format this table does not know is offered what every versioned format
+ * answers, without the release lines: the server refuses what it cannot answer, and the editor never offers a condition that selects
+ * the wrong versions.
+ */
+export function capsOf(format: string): ConditionCaps {
+  switch (format) {
+    case 'generic':
+      return { versioned: false, lines: false, prereleases: false };
+    case 'deb':
+      return { versioned: true, lines: false, prereleases: false };
+    case 'clamav':
+      return { versioned: true, lines: false, prereleases: false };
+    case 'npm':
+    case 'nuget':
+    case 'ansible':
+    case 'oci':
+      return { versioned: true, lines: true, prereleases: true };
+    default:
+      return { versioned: true, lines: false, prereleases: true };
+  }
+}
+
+/** What every one of several formats answers to: an instance-wide rule offers a condition only where each of its formats does. */
+export function capsOfAll(formats: readonly string[]): ConditionCaps {
+  if (formats.length === 0) return { versioned: true, lines: true, prereleases: true };
+  const all = formats.map(capsOf);
+  return {
+    versioned: all.every((c) => c.versioned),
+    lines: all.every((c) => c.lines),
+    prereleases: all.every((c) => c.prereleases),
+  };
+}
+
+/** What a rule's unit is called: an image's tag (OCI), a file (a format without versions), else a version. */
+export type CleanupUnit = 'version' | 'tag' | 'file';
+
+export function unitOf(formats: readonly string[]): CleanupUnit {
+  if (formats.length === 1 && formats[0] === 'oci') return 'tag';
+  if (formats.length > 0 && formats.every((f) => !capsOf(f).versioned)) return 'file';
+  return 'version';
+}
+
+/** "1 day", "180 days". */
+export function daysText(n: number): string {
+  const count = n.toLocaleString(locale());
+  return n === 1 ? $localize`:@@cleanup.unit.day-one:1\u00a0day` : $localize`:@@cleanup.unit.day-other:${count}:count:\u00a0days`;
+}
+
+/** "1 version", "37 versions" (tags, files), with the number in the locale's grouping. */
+export function units(n: number, unit: CleanupUnit): string {
+  const count = n.toLocaleString(locale());
+  switch (unit) {
+    case 'tag':
+      return n === 1 ? $localize`:@@cleanup.unit.tag-one:1\u00a0tag` : $localize`:@@cleanup.unit.tag-other:${count}:count:\u00a0tags`;
+    case 'file':
+      return n === 1 ? $localize`:@@cleanup.unit.file-one:1\u00a0file` : $localize`:@@cleanup.unit.file-other:${count}:count:\u00a0files`;
+    default:
+      return n === 1 ? $localize`:@@cleanup.unit.version-one:1\u00a0version` : $localize`:@@cleanup.unit.version-other:${count}:count:\u00a0versions`;
+  }
+}
+
+function locale(): string {
+  return (typeof $localize !== 'undefined' && $localize.locale) || 'en-US';
+}
+
+// ---- A rule in sentences ---------------------------------------------------------------------------------------------------------
+
+/** The conditions of a rule, one phrase each, in the editor's order. */
+export function conditionTexts(c: CleanupConditions, unit: CleanupUnit): string[] {
+  const out: string[] = [];
+  if (c.notDownloadedForDays) {
+    const n = c.notDownloadedForDays;
+    const count = n.toLocaleString(locale());
+    out.push(
+      n === 1
+        ? $localize`:@@cleanup.cond.not-downloaded-one:not downloaded for 1\u00a0day`
+        : $localize`:@@cleanup.cond.not-downloaded:not downloaded for ${count}:count:\u00a0days`,
+    );
+  }
+  if (c.olderThanDays) {
+    const n = c.olderThanDays;
+    const count = n.toLocaleString(locale());
+    out.push(
+      n === 1 ? $localize`:@@cleanup.cond.older-than-one:older than 1\u00a0day` : $localize`:@@cleanup.cond.older-than:older than ${count}:count:\u00a0days`,
+    );
+  }
+  if (c.keepNewest === 1) {
+    out.push(
+      unit === 'tag'
+        ? $localize`:@@cleanup.cond.keep-newest-tags-one:all but the newest tag of each image`
+        : $localize`:@@cleanup.cond.keep-newest-one:all but the newest version of each package`,
+    );
+  } else if (c.keepNewest) {
+    const n = units(c.keepNewest, unit);
+    out.push(
+      unit === 'tag'
+        ? $localize`:@@cleanup.cond.keep-newest-tags:all but the newest ${n}:units: of each image`
+        : $localize`:@@cleanup.cond.keep-newest:all but the newest ${n}:units: of each package`,
+    );
+  }
+  if (c.notInCurrentMajor) out.push($localize`:@@cleanup.cond.not-current-major:not in the current major version`);
+  if (c.olderPatchOfOlderMinor) out.push($localize`:@@cleanup.cond.older-patch:older patch levels of older minor versions`);
+  if (c.prereleasesOnly) out.push($localize`:@@cleanup.cond.prereleases:pre-releases only`);
+  return out;
+}
+
+/** What a rule does with what it selects, as the head of its sentence. */
+export function actionText(action: CleanupRule['action']): string {
+  return action === 'delete'
+    ? $localize`:@@cleanup.action.deletes:Deletes`
+    : $localize`:@@cleanup.action.schedules:Schedules for deletion`;
+}
+
+/** A rule's sentence: "Schedules for deletion: not downloaded for 180 days, all but the newest 5 versions of each package". */
+export function ruleSentence(rule: Pick<CleanupRule, 'action' | 'spec'>, unit: CleanupUnit): string {
+  return `${actionText(rule.action)}: ${conditionTexts(rule.spec.conditions, unit).join(', ')}`;
+}
+
+const DAILY = /^(\d{1,2}) (\d{1,2}) \* \* \*$/;
+const WEEKLY = /^(\d{1,2}) (\d{1,2}) \* \* (0|SUN|sun)$/;
+
+/** The time of day of a schedule's minute and hour fields, `02:30`. */
+function hhmm(hour: string, minute: string): string {
+  return `${hour.padStart(2, '0')}:${minute.padStart(2, '0')}`;
+}
+
+/** When a permanent rule runs, in words: every day or every Sunday at a time (UTC), or its expression. */
+export function scheduleText(schedule: string | null | undefined): string {
+  const s = (schedule ?? '').trim();
+  const d = DAILY.exec(s);
+  if (d) {
+    const at = hhmm(d[2]!, d[1]!);
+    return $localize`:@@cleanup.when.daily:Every day at ${at}:time:\u00a0UTC`;
+  }
+  const w = WEEKLY.exec(s);
+  if (w) {
+    const at = hhmm(w[2]!, w[1]!);
+    return $localize`:@@cleanup.when.weekly:Every Sunday at ${at}:time:\u00a0UTC`;
+  }
+  return $localize`:@@cleanup.when.custom:On the schedule ${s}:schedule: (UTC)`;
+}
+
+/** When a rule runs: a permanent rule's schedule, a one-time rule's time, or "Once". */
+export function whenText(rule: Pick<CleanupRule, 'lifetime' | 'schedule' | 'runAt'>): string {
+  if (rule.lifetime === 'permanent') return scheduleText(rule.schedule);
+  if (rule.runAt) {
+    const at = formatTime(rule.runAt, { part: 'stamp' });
+    return $localize`:@@cleanup.when.once-at:Once, at ${at}:time:`;
+  }
+  return $localize`:@@cleanup.when.once:Once`;
+}
+
+/** When the versions a rule scheduled for deletion are deleted; null for a rule that deletes at once. */
+export function executeText(rule: Pick<CleanupRule, 'action' | 'execute'>): string | null {
+  if (rule.action === 'delete') return null;
+  const e = rule.execute;
+  if (e.mode === 'at' && e.at) {
+    const at = formatTime(e.at, { part: 'stamp' });
+    return $localize`:@@cleanup.execute.at:Deletion on ${at}:time:`;
+  }
+  if (e.mode === 'afterDays' && e.afterDays) {
+    const d = daysText(e.afterDays);
+    return $localize`:@@cleanup.execute.after:Deleted ${d}:days: after being scheduled`;
+  }
+  return $localize`:@@cleanup.execute.button:Deleted when someone presses Delete scheduled versions now`;
+}
+
+// ---- Runs ------------------------------------------------------------------------------------------------------------------------
+
+/** A run's status as a badge: green only for a run that completed (the owner's rule of 2026-11-02). */
+export function runStatusBadge(status: CleanupRun['status']): { readonly text: string; readonly cls: string } {
+  switch (status) {
+    case 'queued':
+      return { text: $localize`:@@cleanup.status.queued:Queued`, cls: 'badge' };
+    case 'running':
+      return { text: $localize`:@@cleanup.status.running:Running`, cls: 'badge info' };
+    case 'stopping':
+      return { text: $localize`:@@cleanup.status.stopping:Stopping`, cls: 'badge info' };
+    case 'completed':
+      return { text: $localize`:@@cleanup.status.completed:Completed`, cls: 'badge ok' };
+    case 'completed-with-errors':
+      return { text: $localize`:@@cleanup.status.completed-errors:Completed with errors`, cls: 'badge warn' };
+    case 'stopped':
+      return { text: $localize`:@@cleanup.status.stopped:Stopped`, cls: 'badge warn' };
+    case 'stopped-limit':
+      return { text: $localize`:@@cleanup.status.stopped-limit:Stopped at a limit`, cls: 'badge warn' };
+    default:
+      return { text: $localize`:@@cleanup.status.failed:Failed`, cls: 'badge bad' };
+  }
+}
+
+/** Whether a run has not ended: it is read again while it runs, and it can be stopped. */
+export function runOpen(run: Pick<CleanupRun, 'status'>): boolean {
+  return run.status === 'queued' || run.status === 'running' || run.status === 'stopping';
+}
+
+/** What a run was: a preview, a run of the rule's action (marking or deleting), or the deletion of what was scheduled. */
+export function runKindText(run: Pick<CleanupRun, 'kind' | 'rule'>): string {
+  if (run.kind === 'preview') return $localize`:@@cleanup.kind.preview:Preview`;
+  if (run.kind === 'execute') return $localize`:@@cleanup.kind.execute:Scheduled deletion`;
+  const action = (run.rule as { action?: string } | null)?.action;
+  return action === 'delete' ? $localize`:@@cleanup.kind.delete:Deletion` : $localize`:@@cleanup.kind.mark:Scheduling`;
+}
+
+/**
+ * The repositories a preview or a run did not judge (status `skipped`, R-BAS-140): a Bastion that distributes them has not reported the
+ * downloads it served, so "not downloaded for N days" cannot tell; the server's reason stays under its details, the screen says it in its
+ * own words.
+ */
+export function skippedRepositories(items: readonly { readonly status: string; readonly repository: string }[]): string[] {
+  return items.filter((i) => i.status === 'skipped').map((i) => i.repository);
+}
+
+/** The sentence of a repository a preview did not judge. */
+export function skippedText(repository: string): string {
+  return $localize`:@@cleanup.skipped:${repository}:repository: was not judged: a Bastion that distributes it has not reported the downloads it served lately, so "not downloaded for" cannot tell yet.`;
+}
+
+/** What a preview selected, a stored rule's or an unsaved one's (Q-STOR-554): the count, and the bytes and the bytes it frees. */
+export function previewOutcome(p: { readonly selected: number; readonly bytes: number; readonly bytesFreed: number }, unit: CleanupUnit): string {
+  const n = units(p.selected, unit);
+  const out = $localize`:@@cleanup.outcome.selected:${n}:units: selected`;
+  if (p.selected === 0) return out;
+  const bytes = formatSize(p.bytes);
+  const freed = formatSize(p.bytesFreed);
+  return `${out} · ${$localize`:@@cleanup.outcome.bytes-freed:${bytes}:size:, ${freed}:freed: freed`}`;
+}
+
+/** A run's outcome in one line of counts: what it selected, marked, deleted, found no longer matching, failed on, and the bytes. */
+export function runOutcome(run: CleanupRun, unit: CleanupUnit): string {
+  const parts: string[] = [];
+  const freed = formatSize(run.bytesFreed);
+  if (run.kind === 'preview') {
+    parts.push(previewOutcome(run, unit));
+  } else if (run.kind === 'apply' && (run.rule as { action?: string } | null)?.action !== 'delete') {
+    const n = units(run.marked, unit);
+    parts.push($localize`:@@cleanup.outcome.marked:${n}:units: scheduled for deletion`);
+    if (run.unmarked > 0) {
+      const u = units(run.unmarked, unit);
+      parts.push($localize`:@@cleanup.outcome.unmarked:${u}:units: no longer scheduled`);
+    }
+  } else {
+    const n = units(run.removed, unit);
+    parts.push($localize`:@@cleanup.outcome.removed:${n}:units: deleted`);
+    if (run.removed > 0) parts.push($localize`:@@cleanup.outcome.freed:${freed}:freed: freed`);
+  }
+  if (run.unmatched > 0) {
+    const u = units(run.unmatched, unit);
+    parts.push($localize`:@@cleanup.outcome.unmatched:${u}:units: no longer matching`);
+  }
+  if (run.failed > 0) {
+    const u = units(run.failed, unit);
+    parts.push($localize`:@@cleanup.outcome.failed:${u}:units: failed`);
+  }
+  return parts.join(' · ');
+}
+
+// ---- The editor's draft ------------------------------------------------------------------------------------------------------------
+
+/** The editor's fields, as the person sees them: numbers and dates as the text of their fields. */
+export interface CleanupDraft {
+  readonly key: string;
+  readonly description: string;
+  readonly enabled: boolean;
+  readonly notDownloaded: boolean;
+  readonly notDownloadedDays: string;
+  readonly olderThan: boolean;
+  readonly olderThanDays: string;
+  readonly keepNewest: boolean;
+  readonly keepNewestCount: string;
+  readonly notInCurrentMajor: boolean;
+  readonly olderPatchOfOlderMinor: boolean;
+  readonly prereleasesOnly: boolean;
+  readonly lifetime: 'permanent' | 'once';
+  /** A permanent rule's schedule: every day or every Sunday at `time` (UTC), or an expression of its own. */
+  readonly cadence: 'daily' | 'weekly' | 'custom';
+  readonly time: string;
+  readonly cron: string;
+  /** A one-time rule runs when it is saved, or at a date and time. */
+  readonly onceWhen: 'now' | 'at';
+  readonly runAt: string;
+  readonly action: 'schedule' | 'delete';
+  /** How the versions a `schedule` rule marked are deleted: the button, at a date and time (once), N days after (permanent). */
+  readonly execute: 'button' | 'later';
+  readonly executeAt: string;
+  readonly afterDays: string;
+  readonly packagesInclude: string;
+  readonly packagesExclude: string;
+  readonly versionsInclude: string;
+  readonly versionsExclude: string;
+  readonly pathsInclude: string;
+  readonly pathsExclude: string;
+  /** An instance-wide rule: the formats and the repository selectors it reaches. */
+  readonly formats: readonly string[];
+  readonly repositoriesInclude: string;
+  readonly repositoriesExclude: string;
+}
+
+/**
+ * The defaults of a new rule (the plan of W-82, enterprise-generous, a default is a value in the field): a permanent rule that runs
+ * every day at 02:30 UTC and schedules for deletion what was not downloaded for 180 days, all but the newest 5 versions of each
+ * package, executed by the button; the other figures stand in their fields for when a condition is ticked (older than 365 days, 14
+ * days after being scheduled). An instance-wide rule reaches every local repository of npm.
+ */
+export function newDraft(scope: CleanupScope, format: string | null): CleanupDraft {
+  const caps = format ? capsOf(format) : capsOfAll(['npm']);
+  return {
+    key: '',
+    description: '',
+    enabled: true,
+    notDownloaded: true,
+    notDownloadedDays: '180',
+    olderThan: false,
+    olderThanDays: '365',
+    keepNewest: caps.versioned,
+    keepNewestCount: '5',
+    notInCurrentMajor: false,
+    olderPatchOfOlderMinor: false,
+    prereleasesOnly: false,
+    lifetime: 'permanent',
+    cadence: 'daily',
+    time: '02:30',
+    cron: '30 2 * * *',
+    onceWhen: 'now',
+    runAt: '',
+    action: 'schedule',
+    execute: 'button',
+    executeAt: '',
+    afterDays: '14',
+    packagesInclude: '',
+    packagesExclude: '',
+    versionsInclude: '',
+    versionsExclude: '',
+    pathsInclude: '',
+    pathsExclude: '',
+    formats: scope.kind === 'instance' ? ['npm'] : [],
+    repositoriesInclude: scope.kind === 'instance' ? '@any-local' : '',
+    repositoriesExclude: '',
+  };
+}
+
+function lines(p: CleanupPatterns | undefined, side: 'include' | 'exclude'): string {
+  return (p?.[side] ?? []).join('\n');
+}
+
+/** The value of a `datetime-local` field for a time, in the browser's zone (`2026-12-19T02:30`). */
+export function localInput(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const two = (n: number): string => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+
+/** The time of a `datetime-local` field's value, read in the browser's zone; null for an empty or unreadable one. */
+export function fromLocalInput(value: string): string | null {
+  if (!value) return null;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+/** The draft of a stored rule, for its editor. */
+export function draftOf(rule: CleanupRule, scope: CleanupScope): CleanupDraft {
+  const base = newDraft(scope, null);
+  const c = rule.spec.conditions;
+  const schedule = (rule.schedule ?? '').trim();
+  const daily = DAILY.exec(schedule);
+  const weekly = WEEKLY.exec(schedule);
+  const at = daily ?? weekly;
+  return {
+    ...base,
+    key: rule.key,
+    description: rule.description,
+    enabled: rule.enabled,
+    notDownloaded: !!c.notDownloadedForDays,
+    notDownloadedDays: String(c.notDownloadedForDays ?? base.notDownloadedDays),
+    olderThan: !!c.olderThanDays,
+    olderThanDays: String(c.olderThanDays ?? base.olderThanDays),
+    keepNewest: !!c.keepNewest,
+    keepNewestCount: String(c.keepNewest ?? base.keepNewestCount),
+    notInCurrentMajor: !!c.notInCurrentMajor,
+    olderPatchOfOlderMinor: !!c.olderPatchOfOlderMinor,
+    prereleasesOnly: !!c.prereleasesOnly,
+    lifetime: rule.lifetime,
+    cadence: rule.lifetime === 'permanent' ? (daily ? 'daily' : weekly ? 'weekly' : 'custom') : base.cadence,
+    time: at ? hhmm(at[2]!, at[1]!) : base.time,
+    cron: schedule || base.cron,
+    onceWhen: rule.runAt ? 'at' : 'now',
+    runAt: localInput(rule.runAt),
+    action: rule.action,
+    execute: rule.execute.mode === 'button' ? 'button' : 'later',
+    executeAt: localInput(rule.execute.at),
+    afterDays: String(rule.execute.afterDays ?? base.afterDays),
+    packagesInclude: lines(rule.spec.packages, 'include'),
+    packagesExclude: lines(rule.spec.packages, 'exclude'),
+    versionsInclude: lines(rule.spec.versions, 'include'),
+    versionsExclude: lines(rule.spec.versions, 'exclude'),
+    pathsInclude: lines(rule.spec.paths, 'include'),
+    pathsExclude: lines(rule.spec.paths, 'exclude'),
+    formats: rule.spec.formats ?? [],
+    repositoriesInclude: (rule.spec.repositories?.include ?? []).join('\n'),
+    repositoriesExclude: (rule.spec.repositories?.exclude ?? []).join('\n'),
+  };
+}
+
+/** The entries of a field of one per line, trimmed, without empty lines. */
+export function listOf(text: string): string[] {
+  return text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l !== '');
+}
+
+function patterns(include: string, exclude: string): CleanupPatterns | undefined {
+  const i = listOf(include);
+  const e = listOf(exclude);
+  if (i.length === 0 && e.length === 0) return undefined;
+  return { ...(i.length ? { include: i } : {}), ...(e.length ? { exclude: e } : {}) };
+}
+
+/** The schedule a draft's fields say: `30 2 * * *` for every day at 02:30, `30 2 * * 0` for Sundays, else the expression. */
+export function scheduleOf(d: Pick<CleanupDraft, 'cadence' | 'time' | 'cron'>): string {
+  if (d.cadence === 'custom') return d.cron.trim();
+  const m = /^(\d{1,2}):(\d{2})$/.exec(d.time.trim());
+  const hour = m ? String(Number(m[1])) : '2';
+  const minute = m ? String(Number(m[2])) : '30';
+  return `${minute} ${hour} * * ${d.cadence === 'weekly' ? '0' : '*'}`;
+}
+
+function int(text: string): number {
+  const t = text.trim();
+  return /^\d+$/.test(t) ? Number(t) : Number.NaN;
+}
+
+/**
+ * The input a draft sends: only the conditions that are ticked and that the formats offer, the schedule or the time of the lifetime,
+ * the execution of a rule that schedules its deletions, the patterns of the unit (package and version patterns, or paths for files),
+ * and for an instance-wide rule its formats and repositories. A number the person typed wrongly goes as it is and the server names it.
+ */
+export function inputOf(d: CleanupDraft, scope: CleanupScope, caps: ConditionCaps): CleanupRuleInput {
+  const conditions: CleanupConditions = {
+    ...(d.notDownloaded ? { notDownloadedForDays: int(d.notDownloadedDays) } : {}),
+    ...(d.olderThan ? { olderThanDays: int(d.olderThanDays) } : {}),
+    ...(d.keepNewest && caps.versioned ? { keepNewest: int(d.keepNewestCount) } : {}),
+    ...(d.notInCurrentMajor && caps.lines ? { notInCurrentMajor: true } : {}),
+    ...(d.olderPatchOfOlderMinor && caps.lines ? { olderPatchOfOlderMinor: true } : {}),
+    ...(d.prereleasesOnly && caps.prereleases ? { prereleasesOnly: true } : {}),
+  };
+  const spec: CleanupSpec = { conditions };
+  if (caps.versioned) {
+    const p = patterns(d.packagesInclude, d.packagesExclude);
+    const v = patterns(d.versionsInclude, d.versionsExclude);
+    if (p) spec.packages = p;
+    if (v) spec.versions = v;
+  } else {
+    const p = patterns(d.pathsInclude, d.pathsExclude);
+    if (p) spec.paths = p;
+  }
+  if (scope.kind === 'instance') {
+    spec.formats = [...d.formats];
+    const exclude = listOf(d.repositoriesExclude);
+    spec.repositories = { include: listOf(d.repositoriesInclude), ...(exclude.length ? { exclude } : {}) };
+  }
+  const input: CleanupRuleInput = {
+    key: d.key.trim(),
+    description: d.description.trim(),
+    enabled: d.enabled,
+    lifetime: d.lifetime,
+    action: d.action,
+    spec,
+  };
+  if (d.lifetime === 'permanent') input.schedule = scheduleOf(d);
+  else input.runAt = d.onceWhen === 'at' ? fromLocalInput(d.runAt) : null;
+  if (d.action === 'schedule') {
+    if (d.execute === 'button') input.execute = { mode: 'button' };
+    else if (d.lifetime === 'once') input.execute = { mode: 'at', at: fromLocalInput(d.executeAt) };
+    else input.execute = { mode: 'afterDays', afterDays: int(d.afterDays) };
+  }
+  return input;
+}
+
+/** The fields of the editor a problem of the server or of the draft is shown at. */
+export type DraftField =
+  | 'key'
+  | 'conditions'
+  | 'notDownloaded'
+  | 'olderThan'
+  | 'keepNewest'
+  | 'schedule'
+  | 'runAt'
+  | 'executeAt'
+  | 'afterDays'
+  | 'packages'
+  | 'versions'
+  | 'paths'
+  | 'formats'
+  | 'repositories'
+  | 'description';
+
+/** The editor's field of a server problem's JSON pointer; null for a pointer the editor has no field for (its summary names it). */
+export function fieldOfPointer(pointer: string): DraftField | null {
+  const map: readonly (readonly [string, DraftField])[] = [
+    ['/spec/conditions/notDownloadedForDays', 'notDownloaded'],
+    ['/spec/conditions/olderThanDays', 'olderThan'],
+    ['/spec/conditions/keepNewest', 'keepNewest'],
+    ['/spec/conditions', 'conditions'],
+    ['/spec/packages', 'packages'],
+    ['/spec/versions', 'versions'],
+    ['/spec/paths', 'paths'],
+    ['/spec/formats', 'formats'],
+    ['/spec/repositories', 'repositories'],
+    ['/execute/afterDays', 'afterDays'],
+    ['/execute/at', 'executeAt'],
+    ['/execute', 'executeAt'],
+    ['/schedule', 'schedule'],
+    ['/runAt', 'runAt'],
+    ['/key', 'key'],
+    ['/description', 'description'],
+  ];
+  for (const [prefix, field] of map) if (pointer === prefix || pointer.startsWith(`${prefix}/`)) return field;
+  return null;
+}
+
+const KEY = /^[A-Za-z0-9_-]{3,64}$/;
+
+function days(text: string, max: number): string | null {
+  const n = int(text);
+  if (Number.isNaN(n) || n < 1 || n > max) {
+    const top = max.toLocaleString(locale());
+    return $localize`:@@cleanup.check.range:Enter a whole number from 1 to ${top}:max:.`;
+  }
+  return null;
+}
+
+/** The draft's own problems, before anything is sent: what the server would refuse for certain. */
+export function draftProblems(d: CleanupDraft, scope: CleanupScope, caps: ConditionCaps, isNew: boolean): Map<DraftField, string> {
+  const out = new Map<DraftField, string>();
+  if (isNew && !KEY.test(d.key.trim())) {
+    out.set('key', $localize`:@@cleanup.check.key:Use 3 to 64\u00a0letters, digits, hyphens or underscores.`);
+  }
+  const any =
+    d.notDownloaded ||
+    d.olderThan ||
+    (d.keepNewest && caps.versioned) ||
+    (d.notInCurrentMajor && caps.lines) ||
+    (d.olderPatchOfOlderMinor && caps.lines) ||
+    (d.prereleasesOnly && caps.prereleases);
+  if (!any) out.set('conditions', $localize`:@@cleanup.check.condition:Tick at least one condition, so that the rule never selects everything.`);
+  if (d.notDownloaded) {
+    const p = days(d.notDownloadedDays, 36500);
+    if (p) out.set('notDownloaded', p);
+  }
+  if (d.olderThan) {
+    const p = days(d.olderThanDays, 36500);
+    if (p) out.set('olderThan', p);
+  }
+  if (d.keepNewest && caps.versioned) {
+    const p = days(d.keepNewestCount, 10000);
+    if (p) out.set('keepNewest', p);
+  }
+  if (d.lifetime === 'permanent') {
+    if (d.cadence === 'custom' ? d.cron.trim() === '' : !/^([01]?\d|2[0-3]):[0-5]\d$/.test(d.time.trim())) {
+      out.set('schedule', $localize`:@@cleanup.check.schedule:Enter a time of day such as 02:30, or a schedule of five fields.`);
+    }
+  } else if (d.onceWhen === 'at' && !fromLocalInput(d.runAt)) {
+    out.set('runAt', $localize`:@@cleanup.check.date:Choose a date and a time.`);
+  }
+  if (d.action === 'schedule' && d.execute === 'later') {
+    if (d.lifetime === 'once' && !fromLocalInput(d.executeAt)) out.set('executeAt', $localize`:@@cleanup.check.date:Choose a date and a time.`);
+    if (d.lifetime === 'permanent') {
+      const p = days(d.afterDays, 3650);
+      if (p) out.set('afterDays', p);
+    }
+  }
+  if (scope.kind === 'instance') {
+    if (d.formats.length === 0) out.set('formats', $localize`:@@cleanup.check.formats:Choose at least one format.`);
+    if (listOf(d.repositoriesInclude).length === 0) {
+      out.set('repositories', $localize`:@@cleanup.check.repositories:Name at least one repository selector, such as @any-local.`);
+    }
+  }
+  return out;
+}

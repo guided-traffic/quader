@@ -132,6 +132,7 @@ function upstreamFormOf(repo: Repository): UpstreamForm {
     clearPassword: false,
     metadataTtl: r.cache?.metadataTtlSeconds ?? null,
     notFoundTtl: r.cache?.notFoundTtlSeconds ?? null,
+    unusedRetentionDays: r.cache?.unusedRetentionHours ? r.cache.unusedRetentionHours / 24 : null,
     offline: r.availability?.mode === 'offline',
     downloadOnProbe: r.downloadOnProbe ?? true,
   };

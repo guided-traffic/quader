@@ -23,6 +23,7 @@ import { ClientCommandMenu } from '../packages/client-command-menu';
 import { VersionSize } from '../packages/version-size';
 import { versionCommands, versionsCommands } from '../../features/packages/package-links';
 import { ImageTags } from '../packages/image-tags';
+import { CleanupBadge } from '../packages/cleanup-badge';
 import { ContentShape } from './content-shape';
 
 /**
@@ -47,7 +48,7 @@ export const OPENED_OTHER_TAGS = 4;
  */
 @Component({
   selector: 'quader-repository-item-versions',
-  imports: [TimeAgo, RouterLink, CopyButton, DataTable, DeprecationMark, GradeLabel, MalwareMark, NoValue, ClientCommandMenu, SecurityCell, VersionSize, ImageTags],
+  imports: [TimeAgo, RouterLink, CopyButton, DataTable, DeprecationMark, GradeLabel, MalwareMark, NoValue, ClientCommandMenu, SecurityCell, VersionSize, ImageTags, CleanupBadge],
   template: `
     <quader-data-table
       [caption]="caption()"
@@ -77,12 +78,15 @@ export const OPENED_OTHER_TAGS = 4;
                 [limit]="otherTags"
                 [signatures]="v.signatures ?? null"
               />
+              <quader-cleanup-badge [cleanup]="v.cleanup" [repositories]="v.repositories" [changed]="kept" [compact]="true" />
             } @else {
               <a [routerLink]="versionLink(v.version)" translate="no">{{ v.version }}</a>
               @if (v.prerelease) {
                 <span class="badge" i18n="@@repo.content.prerelease">Pre-release</span>
               }
               <quader-deprecation-mark [deprecation]="v.deprecation" [unlisted]="v.unlisted" />
+              <!-- A cleanup rule scheduled it for deletion (storage.md R-STOR-041), with Keep for whoever may delete it. -->
+              <quader-cleanup-badge [cleanup]="v.cleanup" [repositories]="v.repositories" [changed]="kept" [compact]="true" />
             }
             <!-- Its size under it, muted, as on the package's page (H-2173): the size has no column of its own. -->
             <span class="secondary size-line"><quader-version-size [bytes]="v.sizeBytes ?? null" [partial]="v.sizePartial" /></span>
@@ -311,6 +315,9 @@ export class RepositoryItemVersions {
    * The list's Retry (R-UI-216): the versions, and their grades when their read failed with them, so the rows that come back carry
    * their grades as a fresh load does (Q-UI-1196).
    */
+  /** After Keep: the versions are read again in place, so the badge goes. */
+  protected readonly kept = (): void => void this.readAgain();
+
   protected retryVersions(): void {
     void this.versions.reload();
     if (this.report.error()) this.report.reload();

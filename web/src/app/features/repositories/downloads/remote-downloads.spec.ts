@@ -707,12 +707,13 @@ describe('The tab strip of a remote repository', () => {
   it('R-CUR-018 a remote repository has the strip of its content, Upstream, Downloads and Details with addresses, the failed count on Downloads', async () => {
     const { root } = await page(REMOTE, { failed: 2 });
     const links = [...root.querySelectorAll<HTMLAnchorElement>('quader-repository-tabs a.tab-link')];
-    expect(links.map((a) => text(a))).toEqual(['Packages', 'Upstream', 'Downloads · 2 failed', 'Details']);
+    expect(links.map((a) => text(a))).toEqual(['Packages', 'Upstream', 'Downloads · 2 failed', 'Cleanup', 'Details']);
     expect(links[0]!.getAttribute('aria-current')).toBe('page');
     expect(links[0]!.getAttribute('href')).toBe('/projects/web/repositories/npmjs');
     expect(links[1]!.getAttribute('href')).toBe('/projects/web/repositories/npmjs/upstream');
     expect(links[2]!.getAttribute('href')).toBe('/projects/web/repositories/npmjs/downloads');
-    expect(links[3]!.getAttribute('href')).toBe('/projects/web/repositories/npmjs/details');
+    expect(links[3]!.getAttribute('href')).toBe('/projects/web/repositories/npmjs/cleanup');
+    expect(links[4]!.getAttribute('href')).toBe('/projects/web/repositories/npmjs/details');
     await expectAccessible(root);
   });
 

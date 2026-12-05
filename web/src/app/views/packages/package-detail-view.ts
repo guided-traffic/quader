@@ -1,3 +1,4 @@
+import { CleanupBadge } from './cleanup-badge';
 import { DecimalPipe } from '@angular/common';
 import { NamespaceOf } from './namespace-of';
 import { LIVE_IDLE_MS, live, refreshResource } from '../../core/live-refresh';
@@ -71,9 +72,13 @@ function sameVersion(a: { id: string; version: string } | undefined, b: { id: st
   return a === b || (!!a && !!b && a.id === b.id && a.version === b.version);
 }
 
+/** Every so many live reads the versions are read for the marks a cleanup run set (storage.md R-STOR-041): five minutes. */
+const MARKS_EVERY = 5;
+
 @Component({
   selector: 'quader-package-detail-view',
   imports: [Loading, DeprecationMark,
+    CleanupBadge,
     ClientCommandMenu,
     StatusBadgeMenu,
     MalwareMark,
@@ -337,6 +342,20 @@ export class PackageDetailView {
     return p ? `${p.versionCount} ${p.latestVersion} ${p.updatedAt} ${p.downloadCount}` : '';
   });
 
+  /** The live reads since the versions were last read for a mark a cleanup run set. */
+  private ticks = 0;
+  /** A version carries a cleanup rule's mark. */
+  private readonly marked = computed(() => (valueOf(this.versions) ?? []).some((v) => !!v.cleanup));
+  private readonly reread = live({
+    reload: async () => {
+      const id = this.pkg()?.id;
+      if (id) await refreshResource(this.versions, () => collectAll(this.api.versions(id, this.versionQuery())));
+    },
+    every: () => null,
+  });
+  /** After Keep: the versions are read again at once, so the badge goes. */
+  protected readonly kept = (): void => void this.reread.now();
+
   constructor() {
     // The package is read again every minute while the page is seen (R-UI-213): its summary and the grades, one request each, and
     // its versions (a request per 500) only when the summary says a version was added, removed or downloaded.
@@ -350,7 +369,10 @@ export class PackageDetailView {
         if (this.report.hasValue()) {
           reads.push(refreshResource(this.report, () => noneOnRefusal(this.vulnerabilityApi.packageReport(id))));
         }
-        if (this.stamp() !== before || this.clamav()) {
+        // A cleanup rule's marks change no summary (storage.md R-STOR-041): while a version carries one its Keep or its deletion is
+        // read every minute, and a mark a run sets shows within the fifth minute.
+        this.ticks = (this.ticks + 1) % MARKS_EVERY;
+        if (this.stamp() !== before || this.clamav() || this.marked() || this.ticks === 0) {
           reads.push(refreshResource(this.versions, () => collectAll(this.api.versions(id, this.versionQuery()))));
         }
         await Promise.all(reads);

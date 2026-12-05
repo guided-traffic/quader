@@ -96,3 +96,18 @@ export interface SignatureAddActInputs extends Readonly<Record<string, unknown>>
   readonly version: string;
   readonly changed: () => void;
 }
+
+/**
+ * **Keep** beside a version's badge **Deletion scheduled** (storage.md R-STOR-041): removes the cleanup rule's mark and keeps the
+ * version against that rule. The component receives {@link CleanupKeepActInputs} and draws nothing for a reader who may not delete the
+ * version in one of its repositories.
+ */
+export const CLEANUP_KEEP_ACT = new InjectionToken<ActSlot>('CLEANUP_KEEP_ACT');
+
+/** The inputs of the component at {@link CLEANUP_KEEP_ACT}; `changed` is called once the version was kept, and the view reads again. */
+export interface CleanupKeepActInputs extends Readonly<Record<string, unknown>> {
+  readonly markId: string;
+  /** `<project>/<key>` of the repositories that hold the version. */
+  readonly repositories: readonly string[];
+  readonly changed: () => void;
+}

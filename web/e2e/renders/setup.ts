@@ -34,6 +34,7 @@ import { seedUsedBy } from './used-by';
 import { seedRoles } from './roles';
 import { seedFileLinks } from './file-links';
 import { seedSizes } from './sizes';
+import { seedCleanup } from './cleanup';
 
 /**
  * The global setup of `make ui-renders`: waits for the edge (the dev server of the UI development profile), seeds the data
@@ -93,6 +94,8 @@ export default async function setup(): Promise<void> {
     // Not while the trust job judges the rows of an earlier epoch again: it would overwrite the seed's (signatures.ts trustSettled).
     await trustSettled(admin);
     seedSignatures();
+    // A few cleanup rules and their runs, after the content they mark: no run deletes (storage.md R-STOR-037 to R-STOR-042).
+    await seedCleanup(admin);
     // The remotes of public registries were offline through the seed, which so reached no public registry.
     await publicRemotesOnline(admin);
     // The profile's Bastion mirrors the public catalogue of the seed (R-UI-230): after everything the catalogue shows.

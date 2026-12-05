@@ -1,3 +1,4 @@
+import { provideCleanupFakes } from './fakes-cleanup';
 import { Provider } from '@angular/core';
 import { provideViewReads } from '../providers';
 import { LegalApi, LegalPages } from '../legal-api';
@@ -601,5 +602,6 @@ export function provideFakeApis(): Provider[] {
     // >>> T-26 upstream downloads
     ...provideUpstreamDownloadsFakes(),
     // <<< T-26 upstream downloads
+    ...provideCleanupFakes(),
   ];
 }

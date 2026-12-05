@@ -1,3 +1,5 @@
+import { RepositoryCleanup } from '../../cleanup/repository-cleanup';
+import { cleanupKeepAct } from '../../packages/package-acts';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { VisibilityIcon, levelName } from '../../../shared/ui/visibility-level';
 import { DistributionMark } from '../../../shared/ui/distribution-mark';
@@ -74,7 +76,7 @@ export const TYPE_TO_CONFIRM_ABOVE = 100;
  */
 @Component({
   selector: 'quader-repository-content',
-  imports: [Busy, Loading, 
+  imports: [Busy, Loading, RepositoryCleanup,
     FormatIconView,
     DistributionMark, VisibilityIcon,
     CdkMenu,
@@ -98,7 +100,7 @@ export const TYPE_TO_CONFIRM_ABOVE = 100;
   ],
   // Share by link at the end of a file's row of the folder view (R-UI-278, views/acts.ts): offered where a link can exist and the reader
   // may create one, which the constructor keeps in step with the page.
-  providers: [{ provide: FILE_LINK_ACT, useFactory: () => ({ component: FileLinkAct, offered: signal(false) }) }],
+  providers: [{ provide: FILE_LINK_ACT, useFactory: () => ({ component: FileLinkAct, offered: signal(false) }) }, cleanupKeepAct()],
   templateUrl: './repository-content.html',
   styleUrl: './repository-content.scss',
 })
@@ -267,8 +269,28 @@ export class RepositoryContent {
    * Without them there is no tab, and the content alone has no strip, for one tab is no strip (Q-UI-652).
    */
   protected readonly hasDetails = computed(() => !!this.upstream() || this.members().length > 0 || this.otherAddresses().length > 0);
+  /**
+   * The tab **Cleanup** (storage.md R-STOR-037, the owner's #82): a local or remote repository that is no system repository of
+   * `upstream` (the product cleans those, `cleanup.Eligible`), for a holder of `manage`, who reads its rules.
+   */
+  private readonly manages = resource({
+    params: () => (this.session.state() === 'authenticated' ? this.ref() : null),
+    loader: async ({ params }) => {
+      if (!params) return false;
+      try {
+        const [manage] = await this.session.check([{ repository: params, action: 'manage' }]);
+        return !!manage;
+      } catch {
+        return false;
+      }
+    },
+  });
+  protected readonly cleanupTab = computed(() => {
+    const r = this.repository();
+    return !!r && (r.class === 'local' || r.class === 'remote') && !this.systemRepo() && (valueOf(this.manages) ?? false);
+  });
   /** The strip: two tabs or more. */
-  protected readonly tabStrip = computed(() => this.remoteTabs() || this.hasDetails());
+  protected readonly tabStrip = computed(() => this.remoteTabs() || this.hasDetails() || this.cleanupTab());
   /**
    * Whether the page knows that it has no Details: the reader's view carries its addresses; the full document's address is built from
    * the catalog and the server's base URL, which may answer after the repository.
@@ -291,7 +313,7 @@ export class RepositoryContent {
   /** The tab the strip marks: the content's for a folder or a file too. */
   protected readonly currentTab = computed<RepositoryTab>(() => {
     const v = this.view();
-    return v === 'downloads' || v === 'upstream' || v === 'details' ? v : 'content';
+    return v === 'downloads' || v === 'upstream' || v === 'details' || v === 'cleanup' ? v : 'content';
   });
 
   protected upstreamRead(caps: UpstreamCatalogue): void {
@@ -365,7 +387,8 @@ export class RepositoryContent {
   protected readonly item = computed(() => valueOf(this.itemRead) ?? null);
   protected readonly itemFailure = failureOf(this.itemRead);
   /** What the page shows below the header: the packages, a folder, a file, or nothing yet. */
-  protected readonly view = computed<'items' | 'folder' | 'file' | 'loading' | 'downloads' | 'upstream' | 'details'>(() => {
+  protected readonly view = computed<'items' | 'folder' | 'file' | 'loading' | 'downloads' | 'upstream' | 'details' | 'cleanup'>(() => {
+    if (this.tab() === 'cleanup') return 'cleanup';
     if (this.tab() === 'downloads') return 'downloads';
     if (this.tab() === 'upstream') return 'upstream';
     if (this.tab() === 'details') return 'details';
@@ -498,6 +521,12 @@ export class RepositoryContent {
       // A route without the data `tab` (a folder, a file) binds no tab: only the two tabs of a remote lead away.
       const tab = this.tab();
       if ((tab !== 'downloads' && tab !== 'upstream') || !this.repository() || !known || this.remoteTabs()) return;
+      untracked(() => void this.router.navigate(['/projects', this.project(), 'repositories', this.key()], { replaceUrl: true }));
+    });
+    // The address of the tab Cleanup of a repository without it for this reader (a virtual or system repository, no manage) leads to
+    // its content, once the check answered.
+    effect(() => {
+      if (this.tab() !== 'cleanup' || !this.repository() || this.manages.isLoading() || this.cleanupTab()) return;
       untracked(() => void this.router.navigate(['/projects', this.project(), 'repositories', this.key()], { replaceUrl: true }));
     });
     // The address of the tab Details of a repository that has none for this reader leads to its content (Q-UI-1067).

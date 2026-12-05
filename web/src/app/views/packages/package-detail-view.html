@@ -88,6 +88,8 @@
                 [more]="v.aliasesMore"
                 [signatures]="v.signatures"
               />
+              <!-- A cleanup rule scheduled the image's tag for deletion (storage.md R-STOR-041), with Keep for whoever may delete it. -->
+              <quader-cleanup-badge [cleanup]="v.cleanup" [repositories]="v.repositories" [changed]="kept" [compact]="true" />
               <!-- The image's digest under its tags, as a file's hash stands under its path (R-UI-222, Q-UI-1318): the first twelve hex
                    digits, the whole as its title; its copy button is the tag's page's, a button here put the table into blocks at 1,024 px.
                    The image's size beside it (H-2173): the size has no column of its own. -->
@@ -114,6 +116,8 @@
                 }
                 <!-- The badge of the version's signatures (R-SIG-035); nothing for a state without one. -->
                 <quader-signature-badge [state]="v.signatures?.state" [stale]="v.signatures?.stale ?? false" />
+                <!-- A cleanup rule scheduled the version for deletion (storage.md R-STOR-041), with Keep for whoever may delete it. -->
+                <quader-cleanup-badge [cleanup]="v.cleanup" [repositories]="v.repositories" [changed]="kept" [compact]="true" />
               </span>
               <!-- Its size under it, muted, as a file's size stands under its path (H-2173, Q-UI-1002): no column of its own. -->
               <span class="secondary size-line"><quader-version-size [bytes]="v.sizeBytes" [partial]="v.sizePartial" /></span>

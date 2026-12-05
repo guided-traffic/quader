@@ -758,15 +758,17 @@ describe('Repository content page', () => {
     // The full document of an Owner: the address for downloads by path is built as the reader's view lists it.
     const local = await open(NPM_REPO);
     const links = [...local.root.querySelectorAll<HTMLAnchorElement>('quader-repository-tabs a.tab-link')];
-    expect(links.map((a) => text(a))).toEqual(['Packages', 'Details']);
+    // Cleanup stands before Details for a holder of manage (R-UI-282); Details stays the last.
+    expect(links.map((a) => text(a))).toEqual(['Packages', 'Cleanup', 'Details']);
     expect(links[0]!.getAttribute('aria-current')).toBe('page');
-    expect(links[1]!.getAttribute('href')).toBe('/projects/web/repositories/npm-local/details');
+    expect(links[1]!.getAttribute('href')).toBe('/projects/web/repositories/npm-local/cleanup');
+    expect(links[2]!.getAttribute('href')).toBe('/projects/web/repositories/npm-local/details');
     expect(local.root.querySelector('quader-disclosure, .repository-details')).toBeNull();
     expect(local.root.querySelector('quader-repository-items')).not.toBeNull();
 
     const tab = await open(NPM_REPO, undefined, undefined, { tab: 'details' });
     const current = [...tab.root.querySelectorAll<HTMLAnchorElement>('quader-repository-tabs a.tab-link')];
-    expect(current[1]!.getAttribute('aria-current')).toBe('page');
+    expect(current[2]!.getAttribute('aria-current')).toBe('page');
     expect(tab.root.querySelector('quader-repository-items')).toBeNull();
     expect(text(tab.root.querySelector('.repository-details')!)).toContain('Address for downloads by path (curl, wget)');
     expect(tab.root.querySelector<HTMLInputElement>('.repository-details quader-address-field input')?.value).toMatch(/\/files\/web\/npm-local\/?$/);
@@ -774,7 +776,7 @@ describe('Repository content page', () => {
 
     // A remote repository's strip ends with Details, after Upstream and Downloads; its Details names the upstream.
     const remote = await open({ key: 'npm-cache', project: 'web', class: 'remote', format: 'npm', remote: { url: 'https://registry.npmjs.org' } }, undefined, undefined, { tab: 'details' });
-    expect([...remote.root.querySelectorAll('quader-repository-tabs a.tab-link')].map((a) => text(a))).toEqual(['Packages', 'Upstream', 'Downloads', 'Details']);
+    expect([...remote.root.querySelectorAll('quader-repository-tabs a.tab-link')].map((a) => text(a))).toEqual(['Packages', 'Upstream', 'Downloads', 'Cleanup', 'Details']);
     expect(text(remote.root.querySelector('.repository-details')!)).toMatch(/Caches ?https:\/\/registry\.npmjs\.org/);
   });
 
@@ -782,6 +784,8 @@ describe('Repository content page', () => {
     const r = await renderScreen(RepositoryContent, {
       inputs: { project: 'web', key: 'generic-local', tab: 'details' },
       setup: (get) => {
+        // A reader who does not manage the repository: no tab Cleanup either (R-UI-282).
+        (get(SessionApi) as FakeSessionApi).allow = (c) => c.action !== 'manage';
         (get(RepositoriesApi) as FakeRepositoriesApi).formatsResult = [GENERIC_FORMAT];
         (get(FilesApi) as FakeFilesApi).children = () => async () => ({ items: [], nextCursor: null });
       },

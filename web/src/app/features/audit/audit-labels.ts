@@ -295,6 +295,8 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.npm.unpublish:npm version unpublished`;
     case 'oci.manifest.deleted':
       return $localize`:@@audit.action.oci.manifest.deleted:Image manifest deleted`;
+    case 'oci.settings.changed':
+      return $localize`:@@audit.action.oci.settings.changed:Retention of untagged images changed`;
     case 'oci.reinstate':
       return $localize`:@@audit.action.oci.reinstate:Withheld image manifest reinstated`;
     case 'package.deleted':

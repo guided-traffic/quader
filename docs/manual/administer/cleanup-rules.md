@@ -1,0 +1,46 @@
+# Cleanup rules
+
+Delete old versions by rules, once or on a schedule, at once or after a scheduled deletion that someone keeps or confirms.
+
+![A repository's tab Cleanup: its rules, the versions they scheduled for deletion with Keep, and their runs](../shots/cleanup-tab.light.png)
+
+**Who:** holders of `manage` see a repository's rules; `manage` and `delete` write and run them. Instance-wide rules are the role `admin`'s.
+**Where:** a repository's tab **Cleanup**; instance-wide rules under **Admin area › Settings › Cleanup rules**.
+
+## Write a rule
+
+**New cleanup rule** opens the editor. Its fields start at values you can keep:
+
+| Part | What you choose | Starts at |
+|---|---|---|
+| **Which versions** | Every ticked condition must hold: not downloaded for N days, older than N days, all but the newest N of each package, not in the current major version, older patch levels of older minor versions, pre-releases only | not downloaded for 180 days, all but the newest 5 |
+| **When** | **Permanently, on a schedule** (every day, every Sunday or a schedule of five fields, UTC) or **Once** (when saved, or at a date and time) | every day at 02:30 UTC |
+| **Then** | **Schedule them for deletion** (deleted by the button, or at a time, or N days after being scheduled) or **Delete them at once** | scheduled, deleted by the button |
+
+**Advanced settings** holds package, version or path patterns and a description. A condition the format cannot answer is not offered: Debian
+and the ClamAV definitions have no major and minor order, a generic repository has files instead of versions.
+
+![The editor of a new rule for an npm repository](../shots/cleanup-editor.light.png)
+
+**Preview** shows how many versions the rule would hit, their size and the first of them, without changing anything. A rule that deletes
+asks with these numbers before it is saved.
+
+## What always stays
+
+The newest version of every package, a version an npm tag names, the newest version of each Debian suite, and a version someone kept.
+On a remote repository a deleted version is fetched again on the next request, unless the upstream no longer has it.
+
+## Scheduled deletions
+
+A scheduled version shows **Deletion scheduled** on its package's version list and its page, with the time it is deleted. **Keep** removes
+the mark and keeps the version against that rule; the rule's page lists the kept versions, each removable. **Delete scheduled versions now** on
+the rule's page deletes the rest; each is checked again first, and one downloaded since stays.
+
+Every run is listed with its counts and a **Report (CSV)** of what it selected, scheduled or deleted. **Disable all** under **Admin area ›
+Settings › Cleanup rules** stops every rule at once.
+
+## Related settings
+
+- **Admin area › Settings › Storage › Untagged images**: how long an image that lost its last tag stays for pulls by its digest (90 days).
+  A local OCI repository can keep a value of its own in its **Advanced settings**.
+- A remote repository's upstream details: **Remove cached files no client used**, never by default.

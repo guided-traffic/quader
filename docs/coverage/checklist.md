@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 806 specified, 1,433 open. 1,456 spec requirements:
-816 cover catalog features, 640 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 806 specified, 1,433 open. 1,457 spec requirements:
+817 cover catalog features, 640 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -827,7 +827,7 @@ Catalog page: [retention-and-cleanup.md](../features/retention-and-cleanup.md) Â
 
 | ID | Feature | Priority | Status | Covered by |
 |---|---|---|---|---|
-| RET-001 | Retention policy model | P1 | specified | [R-STOR-037](../spec/storage.md) |
+| RET-001 | Retention policy model | P1 | specified | [R-UI-282](../spec/api-and-ui.md), [R-STOR-037](../spec/storage.md) |
 | RET-002 | Global and project-scoped policies | P2 | open | â€“ |
 | RET-003 | Repository and path scope | P1 | specified | [R-STOR-038](../spec/storage.md) |
 | RET-004 | Package name and version selectors | P1 | specified | [R-STOR-038](../spec/storage.md) |
@@ -840,8 +840,8 @@ Catalog page: [retention-and-cleanup.md](../features/retention-and-cleanup.md) Â
 | RET-011 | Cron schedule | P1 | specified | [R-STOR-040](../spec/storage.md) |
 | RET-012 | Maximum run duration and incremental processing | P1 | specified | [R-STOR-040](../spec/storage.md) |
 | RET-013 | Enable and disable a policy | P1 | specified | [R-STOR-037](../spec/storage.md) |
-| RET-014 | Manual run | P1 | specified | [R-STOR-041](../spec/storage.md) |
-| RET-015 | Dry run | P1 | specified | [R-STOR-041](../spec/storage.md) |
+| RET-014 | Manual run | P1 | specified | [R-UI-282](../spec/api-and-ui.md), [R-STOR-041](../spec/storage.md) |
+| RET-015 | Dry run | P1 | specified | [R-UI-282](../spec/api-and-ui.md), [R-STOR-041](../spec/storage.md) |
 | RET-016 | Stop a run and stop all runs | P1 | specified | [R-STOR-041](../spec/storage.md) |
 | RET-017 | Disable all policies | P1 | specified | [R-STOR-041](../spec/storage.md) |
 | RET-018 | Run concurrency, queuing and limits | P1 | specified | [R-STOR-040](../spec/storage.md) |

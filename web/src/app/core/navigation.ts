@@ -26,6 +26,8 @@ export interface NavItem {
    * while the server offers the caller **Connected accounts** (R-UI-280).
    */
   readonly feature?: 'malware' | 'ci-accounts';
+  /** A system role the entry needs besides its capability: the instance-wide cleanup rules are the role `admin`'s (R-STOR-037). */
+  readonly role?: 'admin';
 }
 
 /** A section of the sidebar with nested entries that can be folded. */
@@ -249,6 +251,14 @@ export const NAV_AREAS: readonly NavArea[] = [
               // The fifth page of the group (R-UI-200, Q-UI-950): the storage settings, with the switch of the signed links.
               { route: '/admin/settings/storage', icon: 'cloud_download', label: $localize`:@@nav.settings.storage:Storage`, capability: 'settings:read' },
               // <<< download-links
+              // After Storage (storage.md R-STOR-037): the instance-wide cleanup rules and every run, the system role admin's.
+              {
+                route: '/admin/cleanup',
+                icon: 'auto_delete',
+                label: $localize`:@@nav.cleanup:Cleanup rules`,
+                capability: 'settings:read',
+                role: 'admin',
+              },
             ],
           },
         ],
@@ -344,8 +354,11 @@ export class Navigation {
     const capabilities = this.session.capabilities();
     const malware = this.malware.enabled();
     const ciAccounts = this.ciAccounts.offered();
-    const allowed = (i: Pick<NavItem, 'capability' | 'feature'>) =>
-      (!i.capability || capabilities.includes(i.capability)) && (i.feature !== 'malware' || malware) && (i.feature !== 'ci-accounts' || ciAccounts);
+    const allowed = (i: Pick<NavItem, 'capability' | 'feature' | 'role'>) =>
+      (!i.capability || capabilities.includes(i.capability)) &&
+      (i.feature !== 'malware' || malware) &&
+      (i.feature !== 'ci-accounts' || ciAccounts) &&
+      (!i.role || this.session.hasRole(i.role));
     const entries = (list: readonly NavEntry[]): NavEntry[] =>
       list.flatMap((e): NavEntry[] => {
         if (e.kind === 'item') return allowed(e) ? [e] : [];

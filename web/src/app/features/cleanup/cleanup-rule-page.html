@@ -1,0 +1,201 @@
+@if (failure(); as f) {
+  <quader-error-notice [error]="f" (retry)="failure.retry()" />
+} @else if (data(); as d) {
+  @let r = d.rule;
+  <quader-page-header [heading]="r.key" [name]="true" [description]="r.description" [descriptionAsWritten]="true">
+    <p meta class="rule-facts">
+      @if (r.scope === 'instance') {
+        <span class="badge" i18n="@@cleanup.instance-wide">Instance-wide</span>
+      } @else if (r.repository) {
+        <span class="badge" translate="no">{{ r.repository }}</span>
+      }
+      @if (r.lifetime === 'once') {
+        <span class="badge" i18n="@@cleanup.badge.once">One-time</span>
+      } @else {
+        <span class="badge" i18n="@@cleanup.badge.permanent">Permanent</span>
+      }
+      @if (!r.enabled) {
+        <span class="badge warn" i18n="@@cleanup.disabled">Disabled</span>
+      }
+    </p>
+    @if (canWrite()) {
+      <ng-container actions>
+        <button class="btn btn-default" type="button" data-testid="cleanup-preview" [disabled]="busy() !== null || !!openRun()" [quaderBusy]="busy() === 'preview'" (click)="runPreview()">
+          <ng-container i18n="@@cleanup.preview">Preview</ng-container>
+        </button>
+        <button class="btn btn-default" type="button" data-testid="cleanup-run" [disabled]="busy() !== null || !!openRun() || !r.enabled" [quaderBusy]="busy() === 'run'" (click)="runNow()">
+          <ng-container i18n="@@cleanup.run-now">Run now</ng-container>
+        </button>
+        <a class="btn btn-default" [routerLink]="editLink()" i18n="@@cleanup.edit">Edit</a>
+        <button class="btn btn-default btn-icon" type="button" [attr.aria-label]="actionsLabel" [cdkMenuTriggerFor]="ruleMenu">
+          <span class="material-icons" aria-hidden="true">more_vert</span>
+        </button>
+        <ng-template #ruleMenu>
+          <div class="menu" cdkMenu>
+            <button class="menu-item" type="button" cdkMenuItem (cdkMenuItemTriggered)="toggle()">
+              @if (r.enabled) {
+                <ng-container i18n="@@cleanup.disable">Disable</ng-container>
+              } @else {
+                <ng-container i18n="@@cleanup.enable">Enable</ng-container>
+              }
+            </button>
+            <button class="menu-item" type="button" cdkMenuItem (cdkMenuItemTriggered)="remove()" i18n="@@cleanup.delete.action">Delete rule</button>
+          </div>
+        </ng-template>
+      </ng-container>
+    }
+  </quader-page-header>
+
+  @if (remoteWarning()) {
+    <p class="banner-warning" role="note">
+      <span class="material-icons inline warn" aria-hidden="true">warning</span>
+      <span i18n="@@cleanup.remote-warning"
+        >A cleanup rule removes content from this remote repository's cache. A client's next request fetches a removed version again from
+        the upstream, but a version the upstream no longer has is gone for good.</span
+      >
+    </p>
+  }
+  @if (actFailure(); as f) {
+    <quader-error-notice [error]="f" />
+  }
+
+  <dl class="facts rule-summary">
+    <dt>{{ action() }}</dt>
+    <dd>
+      <ul class="plain-list">
+        @for (c of conditions(); track $index) {
+          <li>{{ c }}</li>
+        }
+      </ul>
+    </dd>
+    <dt i18n="@@cleanup.fact.when">When</dt>
+    <dd>
+      {{ when() }}
+      @if (r.nextRunAt && r.enabled && r.lifetime === 'permanent') {
+        <span class="muted"
+          >&ngsp;·&ngsp;<ng-container i18n="@@cleanup.next">Next</ng-container>&ngsp;<time [attr.datetime]="r.nextRunAt">{{ r.nextRunAt | time: 'stamp' }}</time></span
+        >
+      }
+    </dd>
+    @if (execute(); as e) {
+      <dt i18n="@@cleanup.fact.then">Then</dt>
+      <dd>{{ e }}</dd>
+    }
+    @if (r.spec.formats?.length) {
+      <dt i18n="@@cleanup.fact.formats">Formats</dt>
+      <dd translate="no">{{ r.spec.formats!.join(', ') }}</dd>
+    }
+    @if (r.spec.repositories; as repos) {
+      <dt i18n="@@cleanup.fact.repositories">Repositories</dt>
+      <dd translate="no">
+        {{ repos.include.join(', ') }}
+        @if (repos.exclude?.length) {
+          <span class="muted">&ngsp;·&ngsp;<ng-container i18n="@@cleanup.fact.except">except</ng-container>&ngsp;{{ repos.exclude!.join(', ') }}</span>
+        }
+      </dd>
+    }
+    @for (p of patternFacts(); track p.label) {
+      <dt>{{ p.label }}</dt>
+      <dd translate="no">
+        {{ p.include }}
+        @if (p.exclude) {
+          <span class="muted">&ngsp;·&ngsp;<ng-container i18n="@@cleanup.fact.except">except</ng-container>&ngsp;{{ p.exclude }}</span>
+        }
+      </dd>
+    }
+  </dl>
+
+  @if (preview(); as p) {
+    <section class="cleanup-section" aria-labelledby="cleanup-preview-heading" data-testid="cleanup-preview-result">
+      <h2 id="cleanup-preview-heading" i18n="@@cleanup.preview.heading">Preview</h2>
+      @if (open(p)) {
+        <quader-loading i18n="@@cleanup.preview.running">Running the preview: nothing is changed.</quader-loading>
+      } @else {
+        <p class="preview-line">
+          <span [class]="badge(p).cls">{{ badge(p).text }}</span>&ngsp;<strong>{{ outcome(p) }}</strong>
+          <span class="muted">&ngsp;·&ngsp;<time [attr.datetime]="p.finishedAt">{{ p.finishedAt | time: 'stamp' }}</time></span>
+        </p>
+        @if (itemsFailure(); as f) {
+          <quader-error-notice [error]="f" (retry)="itemsFailure.retry()" />
+        } @else if (sample(); as s) {
+          @for (r of skipped(s.items); track r) {
+          <p class="banner-warning" role="note" data-testid="cleanup-skipped">
+            <span class="material-icons inline warn" aria-hidden="true">warning</span>
+            <span>{{ skippedText(r) }}</span>
+          </p>
+        }
+          @if (selected(s.items).length > 0) {
+            <quader-data-table group="cleanup-sample" [caption]="sampleCaption" [columns]="sampleColumns()">
+              @for (i of selected(s.items); track i.seq) {
+                <tr>
+                  @if (scope().kind === 'instance') {
+                    <td translate="no">{{ i.repository }}</td>
+                  }
+                  <th scope="row" translate="no" class="wrap"><span class="name-cell">{{ itemName(i) }}</span></th>
+                  @if (unit() !== 'file') {
+                    <td translate="no">{{ i.version }}</td>
+                  }
+                  <td class="numeric">{{ size(i.sizeBytes) }}</td>
+                  <td><time [attr.datetime]="i.createdAt">{{ i.createdAt | time: 'stamp' }}</time></td>
+                  <td>
+                    @if (i.lastDownloadedAt; as at) {
+                      <time [attr.datetime]="at">{{ at | time: 'stamp' }}</time>
+                    } @else {
+                      <span class="muted" i18n="@@pkg.ver.never">Never</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </quader-data-table>
+            <p class="row-actions">
+              @if (s.more) {
+                <span class="hint" i18n="@@cleanup.preview.first">The first {{ s.items.length }} of the selection; the report lists every one.</span>
+              }
+              <a class="btn btn-default btn-sm" [href]="report(p)" download i18n="@@cleanup.run.report">Report (CSV)</a>
+            </p>
+          }
+        } @else {
+          <quader-loading i18n="@@cleanup.preview.loading">Loading what the preview selected.</quader-loading>
+        }
+      }
+    </section>
+  }
+
+  <section class="cleanup-section" aria-labelledby="cleanup-marks-heading">
+    <div class="section-head">
+      <h2 id="cleanup-marks-heading">
+        <ng-container i18n="@@cleanup.marks.heading">Scheduled for deletion</ng-container>
+        @if (r.marks > 0) {
+          &ngsp;<span class="badge">{{ r.marks }}</span>
+        }
+      </h2>
+      @if (canWrite() && r.action === 'schedule' && r.marks > 0) {
+        <button class="btn btn-default" type="button" data-testid="cleanup-execute" [disabled]="busy() !== null || !!openRun() || !r.enabled" [quaderBusy]="busy() === 'execute'" (click)="executeMarks()">
+          <ng-container i18n="@@cleanup.execute">Delete scheduled versions now</ng-container>
+        </button>
+      }
+    </div>
+    @if (r.action === 'delete') {
+      <p class="hint" i18n="@@cleanup.marks.none-delete">This rule deletes what it selects at once; it schedules nothing.</p>
+    } @else {
+      <quader-cleanup-marks [marks]="d.marks" [unit]="unit()" [canKeep]="canWrite()" [keeping]="keeping()" (keep)="keep($event)" />
+      @if (d.moreMarks) {
+        <p class="hint" i18n="@@cleanup.marks.first">The first 100&nbsp;scheduled versions, those scheduled longest ago first.</p>
+      }
+    }
+  </section>
+
+  <section class="cleanup-section" aria-labelledby="cleanup-runs-heading">
+    <h2 id="cleanup-runs-heading" i18n="@@cleanup.runs.heading">Runs</h2>
+    <quader-cleanup-runs [runs]="d.runs" [unit]="unit()" [canStop]="canWrite()" [stopping]="stopping()" (stop)="stop($event)" />
+  </section>
+
+  @if (d.exceptions.length > 0) {
+    <section class="cleanup-section" aria-labelledby="cleanup-kept-heading">
+      <h2 id="cleanup-kept-heading" i18n="@@cleanup.exceptions.heading">Kept versions</h2>
+      <quader-cleanup-exceptions [exceptions]="d.exceptions" [canRemove]="canWrite()" [removing]="removing()" (remove)="removeException($event)" />
+    </section>
+  }
+} @else {
+  <quader-loading size="page" i18n="@@cleanup.rule.loading">Loading the cleanup rule.</quader-loading>
+}

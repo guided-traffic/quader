@@ -45,6 +45,11 @@ export interface UpstreamForm {
   /** `remote.cache.metadataTtlSeconds`; `null` follows the format's default. A text that is no number stays text for the server to reject. */
   readonly metadataTtl: number | string | null;
   readonly notFoundTtl: number | string | null;
+  /**
+   * `remote.cache.unusedRetentionHours` in days (storage.md R-STOR-045): null keeps every cached file, the default; a number removes a
+   * cached file no client downloaded for so many days. A text that is no number stays text for the server to reject.
+   */
+  readonly unusedRetentionDays: number | string | null;
   /** `remote.availability.mode: offline` (INV-11, R-REPO-030). */
   readonly offline: boolean;
   /** `remote.downloadOnProbe`: a request for one version without its content starts the download in the background (R-REPO-065). */
@@ -61,6 +66,7 @@ export const EMPTY_UPSTREAM: UpstreamForm = {
   clearPassword: false,
   metadataTtl: null,
   notFoundTtl: null,
+  unusedRetentionDays: null,
   offline: false,
   downloadOnProbe: true,
 };
@@ -227,6 +233,11 @@ export function upstreamOf(
   const cache: JsonObject = {};
   if (!sameNumber(form.metadataTtl, defaults.metadataTtlSeconds)) cache['metadataTtlSeconds'] = form.metadataTtl;
   if (!sameNumber(form.notFoundTtl, defaults.notFoundTtlSeconds)) cache['notFoundTtlSeconds'] = form.notFoundTtl;
+  // Kept forever (0, the default) is left unwritten; days go as hours, the API's unit.
+  if (form.unusedRetentionDays !== null) {
+    const d = form.unusedRetentionDays;
+    cache['unusedRetentionHours'] = typeof d === 'number' ? Math.round(d * 24) : d;
+  }
   // The edit form names both objects even when empty, so that a member set back to its default is
   // cleared with `null` inside them and the patch never nulls the whole object, which holds members
   // the form does not edit (`storeArtifacts`, `failureThreshold`, ...).

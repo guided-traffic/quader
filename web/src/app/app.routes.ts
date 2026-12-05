@@ -213,6 +213,12 @@ export const routes: Routes = [
             loadChildren: () => import('./features/system/system.routes').then((m) => m.SYSTEM_ROUTES),
           },
           {
+            // The instance-wide cleanup rules and every run (storage.md R-STOR-037; the system role admin).
+            path: 'cleanup',
+            data: wrapper($localize`:@@route.cleanup.admin.title:Cleanup rules`),
+            loadChildren: () => import('./features/cleanup/cleanup.routes').then((m) => m.ADMIN_CLEANUP_ROUTES),
+          },
+          {
             path: 'settings',
             data: wrapper($localize`:@@nav.settings:Settings`),
             loadChildren: () =>

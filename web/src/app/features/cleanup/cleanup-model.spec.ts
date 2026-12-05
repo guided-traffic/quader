@@ -1,0 +1,137 @@
+import { describe, expect, it } from 'vitest';
+import { cleanupRule, cleanupRun } from '../../api/testing/fakes-cleanup';
+import {
+  capsOf,
+  capsOfAll,
+  conditionTexts,
+  draftOf,
+  draftProblems,
+  inputOf,
+  newDraft,
+  ruleSentence,
+  runOutcome,
+  scheduleOf,
+  scheduleText,
+  skippedRepositories,
+  unitOf,
+} from './cleanup-model';
+
+const repo = { kind: 'repository', repository: 'web/npm-internal' } as const;
+const instance = { kind: 'instance' } as const;
+
+describe('The cleanup rules in words and as a form (R-STOR-037, R-STOR-038)', () => {
+  it('R-STOR-038 offers the order conditions only where the format reads a release line, and versions only where it has them', () => {
+    expect(capsOf('npm')).toEqual({ versioned: true, lines: true, prereleases: true });
+    expect(capsOf('oci')).toEqual({ versioned: true, lines: true, prereleases: true });
+    // The owner's answer "a" to O3 of W-82: Debian has no release line, and no pre-releases.
+    expect(capsOf('deb')).toEqual({ versioned: true, lines: false, prereleases: false });
+    expect(capsOf('generic')).toEqual({ versioned: false, lines: false, prereleases: false });
+    // A format the table does not know is offered no order condition.
+    expect(capsOf('cargo').lines).toBe(false);
+    expect(capsOfAll(['npm', 'deb'])).toEqual({ versioned: true, lines: false, prereleases: false });
+    expect(unitOf(['oci'])).toBe('tag');
+    expect(unitOf(['generic'])).toBe('file');
+    expect(unitOf(['npm', 'nuget'])).toBe('version');
+  });
+
+  it('R-STOR-038 says a rule as one sentence, with the singular for one', () => {
+    const rule = cleanupRule({ spec: { conditions: { notDownloadedForDays: 180, keepNewest: 5, prereleasesOnly: true } } });
+    expect(ruleSentence(rule, 'version')).toBe(
+      'Schedules for deletion: not downloaded for 180\u00a0days, all but the newest 5\u00a0versions of each package, pre-releases only',
+    );
+    expect(conditionTexts({ olderThanDays: 1, keepNewest: 1 }, 'tag')).toEqual(['older than 1\u00a0day', 'all but the newest tag of each image']);
+    expect(ruleSentence(cleanupRule({ action: 'delete', spec: { conditions: { notInCurrentMajor: true } } }), 'version')).toBe(
+      'Deletes: not in the current major version',
+    );
+  });
+
+  it('R-STOR-040 reads a schedule of every day or every Sunday as words and any other as its expression', () => {
+    expect(scheduleText('30 2 * * *')).toBe('Every day at 02:30\u00a0UTC');
+    expect(scheduleText('0 3 * * 0')).toBe('Every Sunday at 03:00\u00a0UTC');
+    expect(scheduleText('0 */6 * * *')).toBe('On the schedule 0 */6 * * * (UTC)');
+    expect(scheduleOf({ cadence: 'daily', time: '04:05', cron: '' })).toBe('5 4 * * *');
+    expect(scheduleOf({ cadence: 'weekly', time: '23:00', cron: '' })).toBe('0 23 * * 0');
+    expect(scheduleOf({ cadence: 'custom', time: '', cron: ' 0 */6 * * * ' })).toBe('0 */6 * * *');
+  });
+
+  it('R-STOR-037 starts a new rule from values in its fields: permanent, every day at 02:30, scheduled, 180 days, the newest 5', () => {
+    const input = inputOf({ ...newDraft(repo, 'npm'), key: 'stale' }, repo, capsOf('npm'));
+    expect(input).toEqual({
+      key: 'stale',
+      description: '',
+      enabled: true,
+      lifetime: 'permanent',
+      action: 'schedule',
+      schedule: '30 2 * * *',
+      execute: { mode: 'button' },
+      spec: { conditions: { notDownloadedForDays: 180, keepNewest: 5 } },
+    });
+    // A format without versions starts without Keep the newest.
+    expect(newDraft(repo, 'generic').keepNewest).toBe(false);
+  });
+
+  it('R-STOR-038 sends only the conditions the format offers, and paths for a format of files', () => {
+    const d = { ...newDraft(repo, 'deb'), key: 'x', notInCurrentMajor: true, olderPatchOfOlderMinor: true, prereleasesOnly: true };
+    expect(inputOf(d, repo, capsOf('deb')).spec.conditions).toEqual({ notDownloadedForDays: 180, keepNewest: 5 });
+    const g = { ...newDraft(repo, 'generic'), key: 'x', keepNewest: true, pathsInclude: 'builds/*\n\n', packagesInclude: 'a' };
+    const spec = inputOf(g, repo, capsOf('generic')).spec;
+    expect(spec.conditions).toEqual({ notDownloadedForDays: 180 });
+    expect(spec.paths).toEqual({ include: ['builds/*'] });
+    expect(spec.packages).toBeUndefined();
+  });
+
+  it('R-STOR-041 sends the time of a one-time rule and when its marks are deleted', () => {
+    const once = { ...newDraft(repo, 'npm'), key: 'x', lifetime: 'once' as const, onceWhen: 'at' as const, runAt: '2027-01-15T03:00', execute: 'later' as const, executeAt: '2027-01-29T03:00' };
+    const input = inputOf(once, repo, capsOf('npm'));
+    expect(input.runAt).toBe(new Date('2027-01-15T03:00').toISOString());
+    expect(input.execute).toEqual({ mode: 'at', at: new Date('2027-01-29T03:00').toISOString() });
+    expect(input.schedule).toBeUndefined();
+    const later = inputOf({ ...newDraft(repo, 'npm'), key: 'x', execute: 'later' }, repo, capsOf('npm'));
+    expect(later.execute).toEqual({ mode: 'afterDays', afterDays: 14 });
+    // A rule that deletes at once has no execution.
+    expect(inputOf({ ...newDraft(repo, 'npm'), key: 'x', action: 'delete' }, repo, capsOf('npm')).execute).toBeUndefined();
+  });
+
+  it('R-STOR-037 sends an instance-wide rule with its formats and repository selectors', () => {
+    const d = { ...newDraft(instance, null), key: 'all', formats: ['npm', 'nuget'], repositoriesInclude: '@any-local\n', repositoriesExclude: 'web/npm-internal' };
+    const spec = inputOf(d, instance, capsOfAll(d.formats)).spec;
+    expect(spec.formats).toEqual(['npm', 'nuget']);
+    expect(spec.repositories).toEqual({ include: ['@any-local'], exclude: ['web/npm-internal'] });
+  });
+
+  it('R-STOR-037 reads a stored rule back into the form it was written with', () => {
+    const rule = cleanupRule({
+      schedule: '0 3 * * 0',
+      execute: { mode: 'afterDays', afterDays: 30 },
+      spec: { conditions: { olderThanDays: 400 }, packages: { exclude: ['@acme/keep-*'] } },
+    });
+    const d = draftOf(rule, repo);
+    expect(d).toMatchObject({ cadence: 'weekly', time: '03:00', olderThan: true, olderThanDays: '400', notDownloaded: false, execute: 'later', afterDays: '30', packagesExclude: '@acme/keep-*' });
+    expect(inputOf(d, repo, capsOf('npm'))).toMatchObject({ schedule: '0 3 * * 0', execute: { mode: 'afterDays', afterDays: 30 }, spec: rule.spec });
+  });
+
+  it('R-STOR-038 refuses a rule without a condition, a wrong name and a figure out of range before anything is sent', () => {
+    const none = { ...newDraft(repo, 'npm'), key: 'a b', notDownloaded: false, keepNewest: false };
+    const problems = draftProblems(none, repo, capsOf('npm'), true);
+    expect([...problems.keys()]).toEqual(['key', 'conditions']);
+    const range = draftProblems({ ...newDraft(repo, 'npm'), key: 'ok-key', notDownloadedDays: '0' }, repo, capsOf('npm'), true);
+    expect(range.get('notDownloaded')).toBe('Enter a whole number from 1 to 36,500.');
+    // A condition the format does not offer does not count as the one required.
+    const deb = { ...newDraft(repo, 'deb'), key: 'ok-key', notDownloaded: false, keepNewest: false, notInCurrentMajor: true };
+    expect(draftProblems(deb, repo, capsOf('deb'), true).has('conditions')).toBe(true);
+  });
+
+  it('R-STOR-042 says a run in counts: what a preview selected, what a run scheduled, what an execution deleted', () => {
+    expect(runOutcome(cleanupRun({ kind: 'preview', selected: 3, bytes: 3_145_728, bytesFreed: 2_097_152 }), 'version')).toBe(
+      '3\u00a0versions selected · 3.0\u00a0MiB, 2.0\u00a0MiB freed',
+    );
+    expect(runOutcome(cleanupRun({ kind: 'apply', marked: 1, unmarked: 2 }), 'tag')).toBe('1\u00a0tag scheduled for deletion · 2\u00a0tags no longer scheduled');
+    expect(runOutcome(cleanupRun({ kind: 'execute', removed: 4, unmatched: 1, bytesFreed: 1024 }), 'version')).toBe(
+      '4\u00a0versions deleted · 1.0\u00a0KiB freed · 1\u00a0version no longer matching',
+    );
+  });
+
+  it('R-STOR-038 names the repositories a preview did not judge while a Bastion has not reported its downloads (R-BAS-140)', () => {
+    expect(skippedRepositories([{ status: 'selected', repository: 'web/npm' }, { status: 'skipped', repository: 'web/images' }])).toEqual(['web/images']);
+  });
+});

@@ -168,7 +168,7 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
     },
     '/oci/untaggedManifestRetentionDays': {
       title: $localize`:@@format-setting.oci.untaggedManifestRetentionDays.title:Keep untagged images (days)`,
-      description: $localize`:@@format-setting.oci.untaggedManifestRetentionDays.description:Days an image that lost its last tag is kept for pulls by its digest, counted from the later of losing the tag and its last pull by digest; then it is removed. Leave it empty for the installation's value, 90\u00a0days unless an administrator changed it.`,
+      description: $localize`:@@format-setting.oci.untaggedManifestRetentionDays.description:Days an image that lost its last tag is kept for pulls by its digest, counted from the later of losing the tag and its last pull by digest; then it is removed. Without a value of its own the repository follows the installation's, 90\u00a0days unless an administrator changed it.`,
     },
   };
 }

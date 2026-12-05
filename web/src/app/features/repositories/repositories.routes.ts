@@ -88,6 +88,21 @@ export const PROJECT_REPOSITORIES_ROUTES: Routes = [
         loadComponent: loadContent,
       },
       {
+        // The tab Cleanup of a local or remote repository (storage.md R-STOR-037, the owner's #82): its cleanup rules, their scheduled
+        // deletions and runs, for holders of manage. A repository without the tab for its reader leads to its content.
+        path: 'cleanup',
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            title: $localize`:@@route.repositories.cleanup.title:Cleanup`,
+            data: { tab: 'cleanup' },
+            loadComponent: loadContent,
+          },
+          { path: '', loadChildren: () => import('../cleanup/cleanup.routes').then((m) => m.REPOSITORY_CLEANUP_ROUTES) },
+        ],
+      },
+      {
         // The tab Details of every repository (R-UI-052, Q-UI-1067), the last of the strip: the same page with the further addresses,
         // the upstream and the members. A repository that has none for its reader leads to its content.
         path: 'details',

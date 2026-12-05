@@ -1,0 +1,396 @@
+<quader-page-header [heading]="title()" />
+
+@if (loadFailure(); as f) {
+  <quader-error-notice [error]="f" (retry)="loadFailure.retry()" />
+} @else if (!ready()) {
+  <quader-loading size="page" i18n="@@cleanup.rule.loading">Loading the cleanup rule.</quader-loading>
+} @else {
+  @let d = draft();
+  @if (remote()) {
+    <p class="banner-warning" role="note" data-testid="cleanup-remote">
+      <span class="material-icons inline warn" aria-hidden="true">warning</span>
+      <span i18n="@@cleanup.remote-warning"
+        >A cleanup rule removes content from this remote repository's cache. A client's next request fetches a removed version again from
+        the upstream, but a version the upstream no longer has is gone for good.</span
+      >
+    </p>
+  }
+  <form class="cleanup-editor" (submit)="save($event)" novalidate>
+    <quader-error-summary [items]="summary()" [error]="saveFailure()" />
+    @if (notice(); as f) {
+      <quader-error-notice [error]="f" />
+    }
+
+    @if (isNew()) {
+      <div id="cleanup-key">
+        <quader-text-field
+          [label]="nameLabel"
+          [help]="nameHelp"
+          [hint]="nameHint"
+          width="name"
+          name="key"
+          [required]="true"
+          [value]="d.key"
+          (valueChange)="set('key', $event)"
+          [error]="problem('key')"
+        />
+      </div>
+    }
+
+    @if (scope().kind === 'instance') {
+      <fieldset class="editor-section" id="cleanup-formats">
+        <legend class="section-legend" i18n="@@cleanup.editor.reaches">Reaches</legend>
+        <p class="field-label" i18n="@@cleanup.editor.formats">Formats</p>
+        <div class="format-choices">
+          @for (f of formats.value() ?? []; track f.name) {
+            <label class="check-row">
+              <input type="checkbox" [checked]="d.formats.includes(f.name)" (change)="toggleFormat(f.name, checked($event))" />
+              <span translate="no">{{ f.label }}</span>
+            </label>
+          }
+        </div>
+        @if (problem('formats'); as p) {
+          <p class="field-error">{{ p }}</p>
+        }
+        <div id="cleanup-repositories">
+          <quader-text-field
+            [label]="repositoriesLabel"
+            [help]="repositoriesHelp"
+            type="textarea"
+            width="full"
+            [grow]="true"
+            [minRows]="1"
+            name="repositories"
+            [value]="d.repositoriesInclude"
+            (valueChange)="set('repositoriesInclude', $event)"
+            [error]="problem('repositories')"
+          />
+        </div>
+      </fieldset>
+    }
+
+    <fieldset class="editor-section" id="cleanup-conditions">
+      <legend class="section-legend"
+        ><span class="help-anchor">
+          @switch (unit()) {
+            @case ('file') {
+              <ng-container i18n="@@cleanup.editor.which-files">Which files</ng-container>
+            }
+            @case ('tag') {
+              <ng-container i18n="@@cleanup.editor.which-tags">Which tags</ng-container>
+            }
+            @default {
+              <ng-container i18n="@@cleanup.editor.which">Which versions</ng-container>
+            }
+          }</span
+        ><quader-help [text]="conditionsHelp" [about]="conditionsAbout" /></legend>
+
+      <div class="condition" id="cleanup-notDownloaded">
+        <label class="check-row">
+          <input type="checkbox" [checked]="d.notDownloaded" (change)="set('notDownloaded', checked($event))" />
+          <span i18n="@@cleanup.editor.not-downloaded-before">Not downloaded for</span>
+        </label>
+        <input
+          class="text-input field-w-number digits-4"
+          type="text"
+          inputmode="numeric"
+          autocomplete="off"
+          [attr.aria-label]="notDownloadedAria"
+          [value]="d.notDownloadedDays"
+          [disabled]="!d.notDownloaded"
+          [attr.aria-invalid]="problem('notDownloaded') ? 'true' : null"
+          (input)="set('notDownloadedDays', value($event))"
+        />
+        <!-- The words after the field and the sign stay together: the sign follows the last word. -->
+        <span class="tail"><span class="help-anchor" i18n="@@cleanup.editor.not-downloaded-after">days</span><quader-help [text]="notDownloadedHelp" [about]="notDownloadedAria" /></span>
+      </div>
+      @if (problem('notDownloaded'); as p) {
+        <p class="field-error">{{ p }}</p>
+      }
+
+      <div class="condition" id="cleanup-olderThan">
+        <label class="check-row">
+          <input type="checkbox" [checked]="d.olderThan" (change)="set('olderThan', checked($event))" />
+          <span i18n="@@cleanup.editor.older-than-before">Older than</span>
+        </label>
+        <input
+          class="text-input field-w-number digits-4"
+          type="text"
+          inputmode="numeric"
+          autocomplete="off"
+          [attr.aria-label]="olderThanAria"
+          [value]="d.olderThanDays"
+          [disabled]="!d.olderThan"
+          [attr.aria-invalid]="problem('olderThan') ? 'true' : null"
+          (input)="set('olderThanDays', value($event))"
+        />
+        <!-- The words after the field and the sign stay together: the sign follows the last word. -->
+        <span class="tail"><span class="help-anchor" i18n="@@cleanup.editor.older-than-after">days</span><quader-help [text]="olderThanHelp" [about]="olderThanAria" /></span>
+      </div>
+      @if (problem('olderThan'); as p) {
+        <p class="field-error">{{ p }}</p>
+      }
+
+      @if (caps().versioned) {
+        <div class="condition" id="cleanup-keepNewest">
+          <label class="check-row">
+            <input type="checkbox" [checked]="d.keepNewest" (change)="set('keepNewest', checked($event))" />
+            <span i18n="@@cleanup.editor.keep-newest-before">All but the newest</span>
+          </label>
+          <input
+            class="text-input field-w-number digits-3"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            [attr.aria-label]="keepNewestAria"
+            [value]="d.keepNewestCount"
+            [disabled]="!d.keepNewest"
+            [attr.aria-invalid]="problem('keepNewest') ? 'true' : null"
+            (input)="set('keepNewestCount', value($event))"
+          />
+          <span class="tail">
+            @if (unit() === 'tag') {
+              <span class="help-anchor" i18n="@@cleanup.editor.keep-newest-after-tags">tags of each image</span>
+            } @else {
+              <span class="help-anchor" i18n="@@cleanup.editor.keep-newest-after">versions of each package</span>
+            }<quader-help [text]="keepNewestHelp" [about]="keepNewestAria"
+          /></span>
+        </div>
+        @if (problem('keepNewest'); as p) {
+          <p class="field-error">{{ p }}</p>
+        }
+      }
+
+      @if (caps().lines) {
+        <div class="check-row help-row">
+          <input id="c-not-current-major" type="checkbox" [checked]="d.notInCurrentMajor" (change)="set('notInCurrentMajor', checked($event))" />
+          <span><label class="help-anchor" for="c-not-current-major" i18n="@@cleanup.editor.not-current-major">Not in the current major version</label><quader-help [text]="majorHelp" [about]="majorAbout" /></span>
+        </div>
+        <div class="check-row help-row">
+          <input id="c-older-patch" type="checkbox" [checked]="d.olderPatchOfOlderMinor" (change)="set('olderPatchOfOlderMinor', checked($event))" />
+          <span><label class="help-anchor" for="c-older-patch" i18n="@@cleanup.editor.older-patch">Older patch levels of older minor versions</label><quader-help [text]="patchHelp" [about]="patchAbout" /></span>
+        </div>
+      }
+
+      @if (caps().prereleases) {
+        <div class="check-row help-row">
+          <input id="c-prereleases" type="checkbox" [checked]="d.prereleasesOnly" (change)="set('prereleasesOnly', checked($event))" />
+          <span><label class="help-anchor" for="c-prereleases" i18n="@@cleanup.editor.prereleases">Pre-releases only</label><quader-help [text]="prereleaseHelp" [about]="prereleaseAbout" /></span>
+        </div>
+      }
+      @if (problem('conditions'); as p) {
+        <p class="field-error">{{ p }}</p>
+      }
+    </fieldset>
+
+    <fieldset class="editor-section" id="cleanup-schedule">
+      <legend class="section-legend" i18n="@@cleanup.editor.when">When</legend>
+      <label class="check-row">
+        <input type="radio" name="lifetime" [checked]="d.lifetime === 'permanent'" (change)="set('lifetime', 'permanent')" />
+        <span i18n="@@cleanup.editor.permanent">Permanently, on a schedule</span>
+      </label>
+      @if (d.lifetime === 'permanent') {
+        <div class="nested">
+          <div class="inline-fields">
+            <select class="select-input cadence" [attr.aria-label]="cadenceAria" (change)="set('cadence', $any(value($event)))">
+              <option value="daily" [selected]="d.cadence === 'daily'" i18n="@@cleanup.editor.daily">Every day</option>
+              <option value="weekly" [selected]="d.cadence === 'weekly'" i18n="@@cleanup.editor.weekly">Every Sunday</option>
+              <option value="custom" [selected]="d.cadence === 'custom'" i18n="@@cleanup.editor.custom">On a schedule of its own</option>
+            </select>
+            @if (d.cadence === 'custom') {
+              <input
+                class="text-input field-w-name"
+                spellcheck="false"
+                autocomplete="off"
+                translate="no"
+                [attr.aria-label]="cronAria"
+                [value]="d.cron"
+                [attr.aria-invalid]="problem('schedule') ? 'true' : null"
+                (input)="set('cron', value($event))"
+              /><quader-help [text]="cronHelp" [about]="cronAria" />
+            } @else {
+              <span i18n="@@cleanup.editor.at">at</span>
+              <input
+                class="text-input field-w-duration"
+                type="time"
+                [attr.aria-label]="timeAria"
+                [value]="d.time"
+                [attr.aria-invalid]="problem('schedule') ? 'true' : null"
+                (input)="set('time', value($event))"
+              />
+              <span>UTC</span>
+            }
+          </div>
+          @if (problem('schedule'); as p) {
+            <p class="field-error">{{ p }}</p>
+          }
+        </div>
+      }
+      <label class="check-row">
+        <input type="radio" name="lifetime" [checked]="d.lifetime === 'once'" (change)="set('lifetime', 'once')" />
+        <span i18n="@@cleanup.editor.once">Once</span>
+      </label>
+      @if (d.lifetime === 'once') {
+        <div class="nested" id="cleanup-runAt">
+          <label class="check-row">
+            <input type="radio" name="once-when" [checked]="d.onceWhen === 'now'" (change)="set('onceWhen', 'now')" />
+            <span i18n="@@cleanup.editor.once-now">When it is saved</span>
+          </label>
+          <div class="inline-fields">
+            <label class="check-row">
+              <input type="radio" name="once-when" [checked]="d.onceWhen === 'at'" (change)="set('onceWhen', 'at')" />
+              <span i18n="@@cleanup.editor.once-at">At</span>
+            </label>
+            <input
+              class="text-input field-w-bytes"
+              type="datetime-local"
+              [attr.aria-label]="runAtAria"
+              [value]="d.runAt"
+              [disabled]="d.onceWhen !== 'at'"
+              [attr.aria-invalid]="problem('runAt') ? 'true' : null"
+              (input)="set('runAt', value($event))"
+            />
+          </div>
+          @if (problem('runAt'); as p) {
+            <p class="field-error">{{ p }}</p>
+          }
+        </div>
+      }
+    </fieldset>
+
+    <fieldset class="editor-section" id="cleanup-executeAt">
+      <legend class="section-legend" i18n="@@cleanup.editor.then">Then</legend>
+      <div class="check-row help-row">
+        <input id="c-schedule" type="radio" name="action" [checked]="d.action === 'schedule'" (change)="set('action', 'schedule')" />
+        <span><label class="help-anchor" for="c-schedule" i18n="@@cleanup.editor.schedule">Schedule them for deletion</label><quader-help [text]="scheduleHelp" [about]="scheduleAbout" /></span>
+      </div>
+      @if (d.action === 'schedule') {
+        <div class="nested" id="cleanup-afterDays">
+          <label class="check-row">
+            <input type="radio" name="execute" [checked]="d.execute === 'button'" (change)="set('execute', 'button')" />
+            <span i18n="@@cleanup.editor.execute-button">Delete them when someone presses Delete scheduled versions now</span>
+          </label>
+          <div class="inline-fields">
+            <label class="check-row">
+              <input type="radio" name="execute" [checked]="d.execute === 'later'" (change)="set('execute', 'later')" />
+              @if (d.lifetime === 'once') {
+                <span i18n="@@cleanup.editor.execute-at">Delete them at</span>
+              } @else {
+                <span i18n="@@cleanup.editor.execute-after-before">Delete them</span>
+              }
+            </label>
+            @if (d.lifetime === 'once') {
+              <input
+                class="text-input field-w-bytes"
+                type="datetime-local"
+                [attr.aria-label]="executeAtAria"
+                [value]="d.executeAt"
+                [disabled]="d.execute !== 'later'"
+                [attr.aria-invalid]="problem('executeAt') ? 'true' : null"
+                (input)="set('executeAt', value($event))"
+              />
+            } @else {
+              <input
+                class="text-input field-w-number digits-4"
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                [attr.aria-label]="afterDaysAria"
+                [value]="d.afterDays"
+                [disabled]="d.execute !== 'later'"
+                [attr.aria-invalid]="problem('afterDays') ? 'true' : null"
+                (input)="set('afterDays', value($event))"
+              />
+              <span i18n="@@cleanup.editor.execute-after-after">days after they were scheduled</span>
+            }
+          </div>
+          @if (problem('executeAt') ?? problem('afterDays'); as p) {
+            <p class="field-error">{{ p }}</p>
+          }
+        </div>
+      }
+      <div class="check-row help-row">
+        <input id="c-delete" type="radio" name="action" [checked]="d.action === 'delete'" (change)="set('action', 'delete')" />
+        <span><label class="help-anchor" for="c-delete" i18n="@@cleanup.editor.delete">Delete them at once</label><quader-help [text]="deleteHelp" [about]="deleteAbout" /></span>
+      </div>
+    </fieldset>
+
+    <quader-disclosure [heading]="advancedHeading" [hint]="advancedHint">
+      <div id="cleanup-description">
+        <quader-text-field
+          [label]="descriptionLabel"
+          width="full"
+          name="description"
+          [value]="d.description"
+          (valueChange)="set('description', $event)"
+          [error]="problem('description')"
+        />
+      </div>
+      @if (caps().versioned) {
+        <div id="cleanup-packages" class="pattern-pair">
+          <quader-text-field [label]="packagesIncludeLabel" [hint]="patternHint" type="textarea" width="full" [grow]="true" [minRows]="1" name="packages-include" [value]="d.packagesInclude" (valueChange)="set('packagesInclude', $event)" [error]="problem('packages')" />
+          <quader-text-field [label]="packagesExcludeLabel" [hint]="patternHint" type="textarea" width="full" [grow]="true" [minRows]="1" name="packages-exclude" [value]="d.packagesExclude" (valueChange)="set('packagesExclude', $event)" />
+        </div>
+        <div id="cleanup-versions" class="pattern-pair">
+          <quader-text-field [label]="versionsIncludeLabel" [hint]="patternHint" type="textarea" width="full" [grow]="true" [minRows]="1" name="versions-include" [value]="d.versionsInclude" (valueChange)="set('versionsInclude', $event)" [error]="problem('versions')" />
+          <quader-text-field [label]="versionsExcludeLabel" [hint]="patternHint" type="textarea" width="full" [grow]="true" [minRows]="1" name="versions-exclude" [value]="d.versionsExclude" (valueChange)="set('versionsExclude', $event)" />
+        </div>
+      } @else {
+        <div id="cleanup-paths" class="pattern-pair">
+          <quader-text-field [label]="pathsIncludeLabel" [hint]="patternHint" type="textarea" width="full" [grow]="true" [minRows]="1" name="paths-include" [value]="d.pathsInclude" (valueChange)="set('pathsInclude', $event)" [error]="problem('paths')" />
+          <quader-text-field [label]="pathsExcludeLabel" [hint]="patternHint" type="textarea" width="full" [grow]="true" [minRows]="1" name="paths-exclude" [value]="d.pathsExclude" (valueChange)="set('pathsExclude', $event)" />
+        </div>
+      }
+      @if (scope().kind === 'instance') {
+        <quader-text-field [label]="excludeRepositoriesLabel" type="textarea" width="full" [grow]="true" [minRows]="1" name="repositories-exclude" [value]="d.repositoriesExclude" (valueChange)="set('repositoriesExclude', $event)" />
+      }
+    </quader-disclosure>
+
+    @if (previewed(); as p) {
+      <section class="editor-preview" aria-labelledby="cleanup-editor-preview" data-testid="cleanup-preview-result">
+        <h2 id="cleanup-editor-preview" i18n="@@cleanup.preview.heading">Preview</h2>
+        <p class="preview-line"><span [class]="badge(p).cls">{{ badge(p).text }}</span>&ngsp;<strong>{{ outcome(p) }}</strong></p>
+        @for (r of skipped(p.items); track r) {
+          <p class="banner-warning" role="note" data-testid="cleanup-skipped">
+            <span class="material-icons inline warn" aria-hidden="true">warning</span>
+            <span>{{ skippedText(r) }}</span>
+          </p>
+        }
+        @if (selected(p.items).length > 0) {
+          <quader-data-table group="cleanup-sample" [caption]="sampleCaption" [columns]="sampleColumns()">
+            @for (i of selected(p.items); track i.seq) {
+              <tr>
+                @if (scope().kind === 'instance') {
+                  <td translate="no">{{ i.repository }}</td>
+                }
+                <th scope="row" translate="no" class="wrap"><span class="name-cell">{{ i.package || i.path }}</span></th>
+                @if (unit() !== 'file') {
+                  <td translate="no">{{ i.version }}</td>
+                }
+                <td class="numeric">{{ size(i.sizeBytes) }}</td>
+                <td>
+                  @if (i.lastDownloadedAt; as at) {
+                    <time [attr.datetime]="at">{{ at | time: 'stamp' }}</time>
+                  } @else {
+                    <span class="muted" i18n="@@pkg.ver.never">Never</span>
+                  }
+                </td>
+              </tr>
+            }
+          </quader-data-table>
+          @if (p.more) {
+            <p class="hint" i18n="@@cleanup.preview.first-editor">The first {{ p.items.length }} of the selection; the rule's page offers the whole report of a preview once it is saved.</p>
+          }
+        }
+      </section>
+    }
+
+    <div class="form-actions">
+      <button class="btn btn-confirm" type="submit" [disabled]="busy() !== null" [quaderBusy]="busy() === 'save'">{{ saveLabel() }}</button>
+      <button class="btn btn-default" type="button" data-testid="cleanup-editor-preview" [disabled]="busy() !== null" [quaderBusy]="busy() === 'preview'" (click)="preview()">
+        <ng-container i18n="@@cleanup.preview">Preview</ng-container>
+      </button>
+      <a class="btn btn-tertiary" [routerLink]="cancelLink()" i18n="@@cleanup.editor.cancel">Cancel</a>
+    </div>
+  </form>
+}

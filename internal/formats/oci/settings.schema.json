@@ -46,7 +46,7 @@
     },
     "untaggedManifestRetentionDays": {
       "title": "Keep untagged images (days)",
-      "description": "Days an image that lost its last tag is kept for pulls by its digest, counted from the later of losing the tag and its last pull by digest; then it is removed. Leave it empty for the installation's value, 90 days unless an administrator changed it.",
+      "description": "Days an image that lost its last tag is kept for pulls by its digest, counted from the later of losing the tag and its last pull by digest; then it is removed. Without a value of its own the repository follows the installation's, 90 days unless an administrator changed it.",
       "type": "integer",
       "minimum": 1,
       "maximum": 3650,

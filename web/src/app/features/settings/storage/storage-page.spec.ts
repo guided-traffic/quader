@@ -120,6 +120,7 @@ describe('Admin area › Settings › Storage (R-UI-262)', () => {
       'Integrity',
       'Problems',
       'Download links',
+      'Untagged images',
     ]);
     expect(text(section(root, 'availability'))).toContain('One store: no copy elsewhere');
     expect(root.querySelector('[data-tile="connections"] a')?.getAttribute('href')).toBe('/admin/settings/storage#connections');

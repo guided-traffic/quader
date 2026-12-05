@@ -139,6 +139,7 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
         clearPassword: false,
         metadataTtl: 60,
         notFoundTtl: 1800,
+        unusedRetentionDays: null,
         offline: true,
         downloadOnProbe: true,
       });

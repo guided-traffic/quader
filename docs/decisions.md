@@ -13917,10 +13917,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-265 questions on [spec/storage.md](spec/storage.md).
+266 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 265 questions</summary>
+<summary>Q-STOR: 266 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14189,15 +14189,16 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-551](spec/storage.md#q-stor-551--an-instance-wide-rules-selectors-are-matched-by-name-when-a-run-starts) | An instance-wide rule's selectors are matched by name when a run starts | Decided by the development agent under the owner's rule of no backward compatibility before the first stable release (2026-11-06, simplest first) | (a) Both lists matched by name when a run starts | — |
 | [Q-STOR-552](spec/storage.md#q-stor-552--the-bounds-are-keys-of-cleanup-and-a-runs-duration-is-one-key-not-a-field-of-each-rule) | The bounds are keys of cleanup, and a run's duration is one key, not a field of each rule | Decided by the development agent under the owner's rules "simple by default" and "no invented options" | (a) `cleanup.*` keys of the configuration, `cleanup.max_run_duration` (2h) among them; no `maxRunDurationMinutes` per rule | [ADR-332](#adr-332--cleanup-rules-one-engine-over-every-formats-versions) |
 | [Q-STOR-553](spec/storage.md#q-stor-553--the-purge-of-a-retired-repository-keeps-its-cleanup-rules-and-their-marks-and-exceptions-go-with-the-content) | The purge of a retired repository keeps its cleanup rules, and their marks and exceptions go with the content | Decided by the development agent after run 47536082195 (2026-12-05) found the three tables of 00204 outside the purge's lists ([R-REPO-067](spec/repositories-and-proxy.md#r-repo-067--the-reconcile-with-the-catalog), [Q-REPO-376](spec/repositories-and-proxy.md#q-repo-376--a-preset-the-product-no-longer-offers-leaves-a-tombstone-without-content)) | (a) `cleanup_rules` kept as configuration; `cleanup_marks` and `cleanup_exceptions` go with the versions and files they name, through their cascading keys to `package_versions` and `items`, whose rows the purge deletes | — |
+| [Q-STOR-554](spec/storage.md#q-stor-554--a-rule-that-is-not-stored-is-previewed-in-its-request-and-the-preview-writes-nothing) | A rule that is not stored is previewed in its request, and the preview writes nothing | Decided by the development agent at the coordinator's review of 2026-12-05 (the editor's first preview stored a disabled rule, api-and-ui.md Q-UI-1703) | (a) `POST …/cleanup-rules/preview` and `POST /api/v1/cleanup-rules/preview` take the body of a create and answer, within the request, what a stored rule's preview would hold: its counters, its first 20 items in the order a run records them, `more`, its warnings; no rule, run, item row or audit event is written | — |
 
 </details>
 
 ### Q-UI
 
-902 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+907 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 902 questions</summary>
+<summary>Q-UI: 907 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15103,6 +15104,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1700](spec/api-and-ui.md#q-ui-1700--a-technical-tokens-name-uses-the-room-its-column-has) | A technical token's name uses the room its column has | Decided by the development agent | (a), for every list that shows a technical token's name cut: [technical-token-table.ts](../web/src/app/features/service-accounts/technical-token-table.ts) and [token-table.ts](../web/src/app/shared/access/token-table.ts), the rule in [_list-screens.scss](../web/src/styles/_list-screens.scss). | — |
 | [Q-UI-1701](spec/api-and-ui.md#q-ui-1701--a-bastions-card-judges-its-times-by-the-servers-time-of-the-read) | A Bastion's card judges its times by the server's time of the read | Decided by the development agent | (a) The registration carries `asOf`, the server's time of the read at which `state` was judged; the card, its limits and the blocks judge every time at it | — |
 | [Q-UI-1702](spec/api-and-ui.md#q-ui-1702--a-list-of-packages-has-no-columns-format-and-updated) | A list of packages has no columns Format and Updated | Decided by the owner on 2026-12-05 | (e) | — |
+| [Q-UI-1703](spec/api-and-ui.md#q-ui-1703--the-editor-previews-the-rule-its-form-says-through-the-engines-preview-of-an-unsaved-rule) | The editor previews the rule its form says, through the engine's preview of an unsaved rule | Decided by the development agent under the owner's rules "simple by default" and "reliability first" | (b), replacing (a) at the coordinator's review of 2026-12-05 before the owner's preview. | — |
+| [Q-UI-1704](spec/api-and-ui.md#q-ui-1704--the-cleanup-rules-are-a-tab-of-the-repository-and-pages-below-it-not-a-section-of-its-settings) | The cleanup rules are a tab of the repository and pages below it, not a section of its settings | Decided by the development agent | (a) The tab **Cleanup** beside the content, for a holder of `manage`; a rule's page and its editor below it | — |
+| [Q-UI-1705](spec/api-and-ui.md#q-ui-1705--a-setting-that-follows-the-installation-is-a-choice-that-names-the-installations-figure) | A setting that follows the installation is a choice that names the installation's figure | Decided by the development agent under the owner's rule "a default is a value in the field" (2026-11-12) | (a): [inherited-setting.ts](../web/src/app/features/repositories/inherited-setting.ts), named by the setting's pointer in `InstallationValues`. | — |
+| [Q-UI-1706](spec/api-and-ui.md#q-ui-1706--a-remotes-cache-expiry-is-a-choice-whose-default-keeps-every-file) | A remote's cache expiry is a choice whose default keeps every file | Decided by the development agent under the same rule | — | — |
+| [Q-UI-1707](spec/api-and-ui.md#q-ui-1707--a-packages-versions-are-read-again-for-the-marks-of-a-cleanup-run) | A package's versions are read again for the marks of a cleanup run | Decided by the development agent under the owner's rule "no view needs a reload" (2026-11-24) | — | — |
 
 </details>
 

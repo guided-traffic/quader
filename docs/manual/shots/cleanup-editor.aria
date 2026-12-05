@@ -1,0 +1,65 @@
+- text: Name
+- button "About Name"
+- textbox "Name"
+- paragraph: 3 to 64 letters, digits, hyphens or underscores
+- group "Which versions About Which versions":
+  - text: Which versions
+  - button "About Which versions"
+  - checkbox "Not downloaded for" [checked]
+  - text: Not downloaded for
+  - textbox "Days not downloaded": "180"
+  - text: days
+  - button "About Days not downloaded"
+  - checkbox "Older than"
+  - text: Older than
+  - textbox "Days since it was stored" [disabled]: "365"
+  - text: days
+  - button "About Days since it was stored"
+  - checkbox "All but the newest" [checked]
+  - text: All but the newest
+  - textbox "Newest versions kept of each package": "5"
+  - text: versions of each package
+  - button "About Newest versions kept of each package"
+  - checkbox "Not in the current major version"
+  - text: Not in the current major version
+  - button "About Not in the current major version"
+  - checkbox "Older patch levels of older minor versions"
+  - text: Older patch levels of older minor versions
+  - button "About Older patch levels of older minor versions"
+  - checkbox "Pre-releases only"
+  - text: Pre-releases only
+  - button "About Pre-releases only"
+- group "When":
+  - text: When
+  - radio "Permanently, on a schedule" [checked]
+  - text: Permanently, on a schedule
+  - combobox "How often the rule runs":
+    - option "Every day" [selected]
+    - option "Every Sunday"
+    - option "On a schedule of its own"
+  - text: at
+  - textbox "Time of day (UTC)": <time>
+  - text: UTC
+  - radio "Once"
+  - text: Once
+- group "Then":
+  - text: Then
+  - radio "Schedule them for deletion" [checked]
+  - text: Schedule them for deletion
+  - button "About Schedule them for deletion"
+  - radio "Delete them when someone presses Delete scheduled versions <time>" [checked]
+  - text: Delete them when someone presses Delete scheduled versions <time>
+  - radio "Delete them"
+  - text: Delete them
+  - textbox "Days after being scheduled" [disabled]: "14"
+  - text: days after they were scheduled
+  - radio "Delete them at once"
+  - text: Delete them at once
+  - button "About Delete them at once"
+- heading "Advanced settings" [level=2]:
+  - button "Advanced settings"
+- paragraph: Patterns and a description.
+- button "Create rule"
+- button "Preview"
+- link "Cancel":
+  - /url: /ui/projects/web-frontend/repositories/npm-internal/cleanup

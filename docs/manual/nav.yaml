@@ -68,6 +68,7 @@ sections:
       - { id: import, kind: runbook }
       - { id: download-limits, kind: task }
       - { id: download-links, kind: task }
+      - { id: cleanup-rules, kind: task }
       - { id: dashboard, kind: task }
 
   - id: bastion

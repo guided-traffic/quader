@@ -146,6 +146,11 @@
   <div class="page-section links-section">
     <quader-storage-download-links (settingsChange)="links.set($event)" />
   </div>
+
+  <!-- How long an image that lost its last tag stays for pulls by digest (formats/oci.md R-OCI-018, the owner's O1 of W-82). -->
+  <div class="page-section links-section">
+    <quader-storage-untagged-images />
+  </div>
 } @else if (!failure()) {
   <quader-loading size="page" i18n="@@storage.loading">Loading the storage.</quader-loading>
 }
