@@ -58,14 +58,17 @@ Who looked at the trail, and for what, is in the trail itself (R-OPS-017, [Q-OPS
 | Read | Event | When it is written |
 |---|---|---|
 | The export | `audit.exported`: the range, the filters and the format, or the row | every export, committed before the first byte |
-| The list of events or rows (with its filters), one event, one row's events | `audit.read`: the reader, `read`, the range and filters, or the event or row | once per principal and query in 15 minutes, committed before the answer |
+| The list of events or rows (with its filters), the timeline, one event, one row's events | `audit.read`: the reader, `read`, the range and filters, or the event or row | once per principal and query in 15 minutes, committed before the answer; the rows and the timeline of one query are one look |
 
 A read writes `audit.read` in the transaction that opens its window, a row of `audit_read_mark` in the database every replica shares,
 so the same query through another replica within the window writes nothing, and two replicas never both write it: the second waits on
 the row ([reads.go](../../internal/audit/reads.go)). A read that cannot be recorded is not answered, and a read that answers 404 or 400
 reads nothing and writes nothing. The query is the filters and the range at the window's grain, not the page: a next page and the
 screen's refresh every 30 seconds are the same query, so a screen kept open for an hour leaves at most five events; a new filter is a new one
-(`TestR_OPS_017_AReadOfTheTrailIsAnEventOncePerQueryAndWindow` in [reads_test.go](../../test/integration/audit/reads_test.go)). What the
+(`TestR_OPS_017_AReadOfTheTrailIsAnEventOncePerQueryAndWindow` in [reads_test.go](../../test/integration/audit/reads_test.go)). The
+screen reads its rows and its timeline of the same filters and range at once; they are one look, so whichever comes first writes the
+event, naming its own kind in `read`, and the other writes nothing: the event says that the reader looked at that query, not which
+of the two answers arrived first. What the
 screen shows without asking the server again, an event or a row opened from the list it holds, is recorded by the read of that list.
 
 The export's event is committed in its own transaction before the first byte, so an export that cannot be recorded does not run. It

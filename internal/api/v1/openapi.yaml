@@ -1399,7 +1399,8 @@ paths:
         of six hours, 30 days 30 of a day, 90 days 30 of three days, 52 weeks 52 of a week. The first cell may start before
         `from`; it counts from `from`. Every cell is present, oldest first, an empty one with 0. The counts are of events, not of
         the rows of `GET /api/v1/audit/rows`: a download of 13 items counts 13. A read that answers writes `audit.read` as the
-        list's does.
+        list's does, in one window with the rows of the same filters and range: the screen reads both as one look, so the first
+        of the two writes the event and the other nothing.
       x-quader-permission:
         permission: audit:read
       parameters:

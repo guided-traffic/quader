@@ -11,22 +11,25 @@ import (
 )
 
 // TestR_OPS_017_AReadOfTheTrailIsAnEventOncePerQueryAndWindow: a read of the trail writes audit.read with the reader and the query,
-// once per principal and query in the window (Q-OPS-474), across the replicas: the same list read again, its next page or the same
-// read on another replica write nothing new, and a new filter or one event opened writes one more.
+// once per principal and query in the window (Q-OPS-474), across the replicas: the same list read again, its next page, the same read
+// on another replica or the timeline of the same query (the screen's one look, follow-up of 2026-12-05) write nothing new, and a new
+// filter or one event opened writes one more.
 func TestR_OPS_017_AReadOfTheTrailIsAnEventOncePerQueryAndWindow(t *testing.T) {
 	f := newAPIFx(t, itstack.Options{})
 	want(t, f.cl.Do(f.admin.Name, "POST", policiesPath, policy("p")), 201, "")
 	reads := func() int64 { return f.e.Number("SELECT count(*) FROM audit_event WHERE action = 'audit.read'") }
 	from, to := time.Now().Add(-time.Hour).UTC().Format(time.RFC3339), time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
-	list := rowsPath + "?action=authz.*&from=" + url.QueryEscape(from) + "&to=" + url.QueryEscape(to)
+	query := "?action=authz.*&from=" + url.QueryEscape(from) + "&to=" + url.QueryEscape(to)
+	list := rowsPath + query
 	me := f.auditor.Name
 
 	want(t, f.a.Do(me, "GET", list, nil), 200, "")
 	want(t, f.a.Do(me, "GET", list, nil), 200, "")
 	want(t, f.a.Do(me, "GET", list+"&limit=1", nil), 200, "")
 	want(t, f.b.Do(me, "GET", list, nil), 200, "")
+	want(t, f.b.Do(me, "GET", timelinePath+query, nil), 200, "")
 	if n := reads(); n != 1 {
-		t.Fatalf("%d audit.read events after one query read four times on two replicas, want 1", n)
+		t.Fatalf("%d audit.read events after one query read four times on two replicas and its timeline, want 1", n)
 	}
 	ev := f.find(t, "action=audit.read", 1)[0] // a read of its own: a new filter
 	fl, _ := detail(ev, "filters").(map[string]any)

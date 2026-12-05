@@ -42,8 +42,8 @@ type Read struct {
 	ID string
 }
 
-// key is the identity of the read for its window: the principal (its kind and ID, or its name when it has none), the kind, the ID,
-// the filters, and the bounds of the range at the window's grain. A range that moves with the clock, such as the screen's last 24
+// key is the identity of the read for its window: the principal (its kind and ID, or its name when it has none), the look (look), the
+// ID, the filters, and the bounds of the range at the window's grain. A range that moves with the clock, such as the screen's last 24
 // hours read again every 30 seconds, stays one query until its bounds pass into the next quarter of an hour; a range the reader
 // changes by more is a new one.
 func (r Read) key(a Actor) []byte {
@@ -60,7 +60,7 @@ func (r Read) key(a Actor) []byte {
 	}
 	field(a.Kind)
 	field(firstNonEmpty(a.ID, a.Name))
-	field(r.Kind)
+	field(r.look())
 	field(strings.ToLower(r.ID))
 	field(bound(r.From))
 	field(bound(r.To))
@@ -77,6 +77,17 @@ func (r Read) key(a Actor) []byte {
 	}
 	sum := sha256.Sum256([]byte(b.String()))
 	return sum[:]
+}
+
+// look is the kind of the read as its window counts it (Q-OPS-474, follow-up of 2026-12-05): the rows and the timeline of the same
+// filters and range are one look, because the audit log's screen reads both at once when it opens and at each refresh, and one look
+// is one entry. The read that comes first writes the event and names its own kind; the other adds nothing. Every other kind is its
+// own look.
+func (r Read) look() string {
+	if r.Kind == ReadTimeline {
+		return ReadRows
+	}
+	return r.Kind
 }
 
 // Details are the event's details: the kind, and the range and filters of a list or the ID of what was read, as the caller gave

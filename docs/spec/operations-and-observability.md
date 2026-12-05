@@ -2587,7 +2587,7 @@ asynchronous. "Hook" marks events that webhooks may select (R-OPS-037).
 | `system.storage.keys_destroyed` | T | — | `quader admin storage keys destroy` destroyed every key of a retired connection (R-STOR-099); actor `system:admin`. Journal flag with a required entry `{"connection", "keyIds", "destroyedAt"}`, so a restore destroys the keys again ([ha-and-helm.md](ha-and-helm.md) R-HA-054) | `connection`, `keyIds`, `exports` (`count`, `lastAt`), `backupListing` (`runId`, `listedAt`, `target`, or null), `retainedHoldingSealed` |
 | `system.storage.versions_restored` | T | — | `quader admin storage restore-versions` removed delete markers from the blob bucket (R-HA-025 step 5, Q-HA-270); actor `system:admin`; none for a dry run or a run that removed nothing | `before`, `markersRemoved`, `restored`, `remaining` |
 | `audit.exported` | T | — | R-OPS-017 | `from`, `to`, `filters`, `format` |
-| `audit.read` | T | — | A read of the trail: the list of events or rows, one event, one row's events; once per principal and query in 15 minutes ([Q-OPS-474](#q-ops-474--a-read-of-the-trail-is-an-event-once-per-reader-query-and-window)) | `read`, `from`, `to`, `filters`, `event`, `row` |
+| `audit.read` | T | — | A read of the trail: the list of events or rows, the strip, one event, one row's events; once per principal and query in 15 minutes, the rows and the strip of one query being one look ([Q-OPS-474](#q-ops-474--a-read-of-the-trail-is-an-event-once-per-reader-query-and-window)) | `read`, `from`, `to`, `filters`, `event`, `row` |
 | `webhook.created`, `webhook.updated`, `webhook.deleted` | T | — | R-OPS-038 | `changes` |
 | `webhook.secret_rotated`, `webhook.tested`, `webhook.redelivered` | T | — | R-OPS-040, R-OPS-041, R-OPS-043, R-OPS-044 | `secret_name` |
 | `webhook.disabled_by_receiver`, `webhook.suspended` | T | — | R-OPS-042, R-OPS-039 | `status`, `reason` |
@@ -2686,7 +2686,10 @@ API (requires `audit:read`, the capability of R-AUTHZ-010; a system administrato
   cannot be recorded is not answered. It is written once per principal and query in 15 minutes, across the replicas, so the next page
   and the screen's live refresh (R-UI-213) write nothing new; the range counts at the grain of a quarter of an hour, so a range that
   moves with the clock is a new query each quarter of an hour ([Q-OPS-474](#q-ops-474--a-read-of-the-trail-is-an-event-once-per-reader-query-and-window)).
+  The rows and the strip of the same filters and range are one look, which the screen makes by reading both when it opens: the first of
+  the two writes the event with its own `read`, the other adds nothing (Q-OPS-474, follow-up of 2026-12-05).
   Built: [reads.go](../../internal/audit/reads.go), `recordRead` in [audit_api.go](../../internal/api/v1/audit_api.go);
+  `TestR_OPS_017_AReadsWindowKeysThePrincipalAndTheQuery` (unit, [reads_test.go](../../internal/audit/reads_test.go)),
   `TestR_OPS_017_AReadOfTheTrailIsAnEventOncePerQueryAndWindow` ([reads_test.go](../../test/integration/audit/reads_test.go)).
 - **Long exports and drains** follow [api-and-ui.md](api-and-ui.md) R-API-017 and the streamed
   downloads of R-API-051. The export is ordered by `(occurred_at, id)`, which the primary key of
@@ -8120,6 +8123,17 @@ adding a reader, a longer one would let a reader's return to the same query with
 the answer is sent and a read that cannot be recorded is not answered, as the export; a read that answers 404 or 400 writes nothing. A
 claim deletes up to 100 ended windows (`FOR UPDATE SKIP LOCKED`), so the table holds about the open ones; it is transient for a
 restore. What the screen shows from the list it holds (an event or a row opened from it) is recorded by the read of that list.
+
+**Follow-up of 2026-12-05 (the development agent):** the owner asked "Wieso wird das einmalige Anschauen des Autdit-Logs mit zwei
+Eintraegen quittiert?". The screen reads its rows (`GET /api/v1/audit/rows`) and its strip (`GET /api/v1/audit/timeline`) with the same
+filters and range when it opens, and the key held the read's kind, so one look wrote one `audit.read` with `read: rows` and one with
+`read: timeline`. One look is one entry: the key now counts the rows and the timeline of the same filters and range as one look
+(`Read.look`), so the first of the two claims the window and writes the event, and the other adds nothing. The event's `read` stays the
+kind of the read that opened the window; it does not also name the second read, because the trail is append-only and naming it would
+take an amended event or a second one, the very entry this removes; a reader who sees `rows` or `timeline` with a range and filters
+knows that both are one question of the same events. Every other distinction stays: another filter, range or reader writes a new event,
+the list of events (`GET /api/v1/audit/events`, the API's own list) is its own look, and one event and one row's events stay their own.
+`audit_read_mark` keeps its schema; a window opened under the old key ends within 15 minutes, as the table is transient.
 
 **Applied in the spec:** R-OPS-016's table (`audit.read`), R-OPS-017 (**Reads are audited**), Q-OPS-50's row on reading the trail.
 Code: [reads.go](../../internal/audit/reads.go), [events_audit.go](../../internal/audit/events_audit.go),
