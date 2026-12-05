@@ -1978,6 +1978,23 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   version once per file. Section 7's two gaps are closed by one integration test per format (npm, NuGet, Debian, Ansible, OCI): all
   files of a version are linked through `items.version_id`, and a version-sized removal as the system actor `cleanup` keeps every
   format's documents consistent.
+- **W82-A built (2026-12-05), the cleanup engine of #82, on W82-B's interfaces.** The cleanup rules over every format
+  ([storage.md](../spec/storage.md) R-STOR-037 to R-STOR-042 rewritten to what is built, Q-STOR-546 to Q-STOR-552,
+  [ADR-332](../decisions.md#adr-332--cleanup-rules-one-engine-over-every-formats-versions), [docs/developer/cleanup.md](../developer/cleanup.md)).
+  Migration `00204_cleanup_rules.sql`: `cleanup_rules`, `cleanup_runs`, `cleanup_run_items`, `cleanup_marks`, `cleanup_exceptions`,
+  `cleanup_run_gate`. A repository's rules (`manage` and `delete`) and instance-wide ones (`admin`), permanent or one-time, marking by
+  default and waiting for the button, or deleting; marks executed by the button, at a time (one-time) or N days after the mark
+  (permanent), each evaluated again under the package's row lock with the format's protections asked again there; Keep with an
+  exception per rule; previews with the bytes freed; the gate of `cleanup.max_concurrent_runs`; the task `cleanup-dispatch`; the member
+  `cleanup` of a version's reads for W82-C's badge; the API of the tag `cleanup` (29 operations). O2 "b" is built: local and remote
+  repositories are eligible (`cleanup.Eligible`, the one place), a rule reaching a remote answers the warning `remote_cache`. W82-D's
+  `remote-cache-cleanup` applies a remote's `remote.cache.unusedRetentionHours` on its own; a cleanup rule on a remote is an explicit rule
+  beside it, both remove through the item store, neither selects by the other. **R1 (Bastion), investigated:** no report of a Bastion's
+  cache hit reaches `item_download_stats`; only `artifact.downloaded` audit events (off by default, no item or version, the Bastion's
+  clock, lossy) and hourly usage figures without items reach the main installation; recorded as H-2576 on
+  [bastion.md](../spec/bastion.md), no channel built. Gaps H-2577 (a remote OCI repository's tags are not selected), H-2578 (instance
+  selectors by name), H-2579 (a rule's removal is permanent while the trash can is not built), H-2580 (a version's read shows one row's
+  mark), H-2581 ([permissions.md](../security/permissions.md): a rule keeps running after its author lost `delete`).
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
   `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,
