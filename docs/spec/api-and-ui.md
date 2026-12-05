@@ -9225,8 +9225,9 @@ Priority: **MVP** · Covers: quader-only
 A status or a badge, a chip, a button's label, a tab, a table's header, a date or a time, a key or an identifier in a cell (an
 element the app marks `translate="no"`), a number with its unit, a format, a class and a visibility level stand on one line
 (R-UI-145, Q-UI-428, Q-UI-563). A technical token's name in a list of tokens (a service account's, Tokens of the admin area) is
-one such unit: cut with an ellipsis where its place is narrower, its whole name the title (`.ellipsis`), never broken at a hyphen (at
-390 px it broke at every hyphen, a finding of 2026-11-30). The toggle of an inline fold is a button, so its label stays on one line
+one such unit: whole where its column has the room, cut with an ellipsis only where the column is narrower, its whole name the title
+(`.fit-name`, [Q-UI-1700](#q-ui-1700--a-technical-tokens-name-uses-the-room-its-column-has)), never broken at a hyphen (at 390 px it broke
+at every hyphen, a finding of 2026-11-30; `.ellipsis` then cut a name of 63 characters at 24 beside the room for all of it). The toggle of an inline fold is a button, so its label stays on one line
 too; only the toggle that is a section's heading wraps as the heading does (Q-UI-810). Not covered: a name that breaks inside itself beside its icon
 (Q-UI-425), a key a list lets break after its hyphens (`th.wrap-name`, Q-UI-303), and the name of a row that stands as a block
 (R-UI-174).
@@ -11378,6 +11379,12 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   the preset's name, the mode, "150 MB/s" or **Unlimited** (Q-UI-960 for a row), the same signs, warnings and **Details** as text.
 - Every change sends `PATCH /api/v1/bastions/{name}` with the card's `ETag`; a `412` or a refusal stands under its row with every fact
   of its answer (R-UI-216), and the control keeps the server's value.
+- **The card's clock is the server's** ([Q-UI-1701](#q-ui-1701--a-bastions-card-judges-its-times-by-the-servers-time-of-the-read)):
+  every time of the card is judged at the registration's `asOf`, the server's time of the read that answered it, at which its `state` was
+  judged: the replicas' last contact and the warning of silence, which reports are **Now**, the hosts of the last 24 hours, the tokens'
+  expiry, "Created", "Last built" and the blocks of the limits' page. Never by the browser's clock: with it ten minutes ahead the card
+  said "No replica has made contact for 11 minutes." beside **Connected**, with it behind it counted a report of 12 minutes ago as the
+  state now beside **Contact lost**.
 
 *Amended on 2026-11-28 (B-1128e, the owner on the card `artifacts`: "Das hier müsstest du auch nochmal neu anordnen. Sieht nicht schön
 aus so durcheinander", and on the orange line of a catalogue a restart loses: "keine Handlungsempfehlung, sondern … ein Hinweis, der in die
@@ -11505,6 +11512,12 @@ Acceptance criteria:
   page with its header, fifty rows, **Load more**, the filter asked of the server, axe; a reader's list without acts and the plain line.
 - Rendered (rule 11), W-41's C2: `admin-bastions-projects` (the section opened with two projects and empty, and the search of **Allow a
   project**) and `admin-bastion-projects` (the page with twelve), English and German, light and dark, at 1,440, 1,024 and 390 px.
+- The card's clock (Q-UI-1701): Vitest "R-UI-240 the card judges its times by the server's time of the read, the browser's clock %i
+  minutes apart" ([bastions.spec.ts](../../web/src/app/features/bastions/bastions.spec.ts), two cases, the browser's clock 10 minutes
+  ahead and behind, two cards, a few hundred ms): a replica heard a minute before the read reads "Last contact 1 minute ago" without a
+  warning, one silent for 12 minutes warns; both fail when the card reads the browser's clock. Go
+  `TestR_BAS_133_TheRegistrationCarriesTheServersTimeItsStateWasJudgedAt` (microseconds): `asOf` is the read's time in UTC for both
+  readers, and the state is judged at it.
 
 ### R-UI-241 · A Bastion's limits page
 Priority: **MVP** · Covers: quader-only
@@ -35761,6 +35774,48 @@ Options: a main setting of the issuer; a setting under **More settings**. Chosen
 that runs the CI system, is a value in the field and right for a standard installation; an administrator changes it only where two
 connections serve one host (the owner's rule of 2026-11-12, details on demand). **Applied in the spec:** R-UI-281, [ci-federation.md](ci-federation.md)
 R-CI-001.
+
+### Q-UI-1700 · A technical token's name uses the room its column has
+
+Status: **Decided by the development agent** (a leftover of package B, 2026-12-05).
+
+Context: R-UI-171, R-UI-173. A technical token's name in a service account's list and in Tokens of the admin area was cut by `.ellipsis`,
+whose 24 characters are the measure of an address or a digest in a cell: a name of 63 characters (the renders' seed has one) was cut at
+24 where its column had the room for all of it.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `.fit-name`: a line of the cell's whole width cut with an ellipsis, its own width no part of the column's (`contain: inline-size`), its title the whole name (chosen) | The column is as wide as its declared width, its other values and the list's room make it, and the name takes all of it | A service account's list, whose token column takes what the others leave (`prefer`), shows the whole name wherever the page has the room; no other column gives up room for it, so no list stacks sooner | In Tokens of the admin area, whose columns share the room, a long name is cut at what the column's other values make it (about 230 px at 1,440 px) |
+| (b) An inline grid of one track `minmax(0, max-content)`, as an npm tag's badge (Q-UI-1191) | The name asks no least width and its whole length as the column's natural width | Whole wherever the list could give it the room | Rendered on 2026-12-05: in Tokens at 1,440 px the shared room went to the long name, and "CI exchange gitlab-internal job 1" stood in two lines (the check `cramped`) |
+| (c) `.ellipsis` with its cap raised (40 characters) | One number changed | Nothing new | Still cut beside room on a wide page; a long name's least width pushes the list into blocks sooner |
+| (d) The name breaks after its hyphens (`th.wrap-name`) | Whole at every width | No cut | What 2026-11-30 removed: at 390 px the name broke at every hyphen beside the row's actions |
+
+**Choice:** (a), for every list that shows a technical token's name cut: [technical-token-table.ts](../../web/src/app/features/service-accounts/technical-token-table.ts)
+and [token-table.ts](../../web/src/app/shared/access/token-table.ts), the rule in [_list-screens.scss](../../web/src/styles/_list-screens.scss).
+An address, a host or a digest keeps `.ellipsis` and its 24 characters (R-UI-173). Tested by the layout fixtures "a technical token's
+name fits its column" (Chromium, Firefox, WebKit, about a second each): whole in a list of 1,200 px, the check `clipped` finds `.ellipsis`
+cutting it there, cut at the column's edge in 400 px without widening the list. **Applied in the spec:** R-UI-171.
+
+### Q-UI-1701 · A Bastion's card judges its times by the server's time of the read
+
+Status: **Decided by the development agent** (a leftover of package B, 2026-12-05).
+
+Context: R-UI-240, [bastion.md](bastion.md) R-BAS-133, Q-BAS-511. The badge's state is judged by the server's clock (`bastionmain.StateOf`
+at the read); every other time of the card (the last contact, the warning of silence, the reports of **Now**, the hosts of the last 24
+hours, a token's expiry, "Created", "Last built", the blocks) was judged by the browser's clock. With the browser ten minutes ahead the
+card said "No replica has made contact for 11 minutes." beside **Connected**; ten minutes behind, "Last contact in 9 minutes" and a
+replica silent for 12 minutes as current beside **Contact lost**. No other screen had a server time to reuse: every live view reads
+`Date.now()`; `asOf` names the time of an answer in `StoredBackups` and `UpstreamDownloadList`, which the screens do not read.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The registration carries `asOf`, the server's time of the read at which `state` was judged; the card, its limits and the blocks judge every time at it (chosen) | One member of `Bastion`, set where `state` is | The card's words and the badge come from one instant; `asOf` is the name the API already gives the time of an answer; a test sets it | The card's relative times hold the read's instant until the next live read (seconds while seen, R-UI-213), as they did |
+| (b) The server sends each age (`heardSecondsAgo`, …) | No clock in the browser | — | A member per time of the card, and the 5-minute rule a second time in the server's document |
+| (c) The offset between the HTTP `Date` header and the browser's clock, kept by the API client for every screen | Every view at once | — | A second mechanism beside the answers' own times, whole seconds only, and a change of every screen nobody found wrong |
+
+**Choice:** (a). `judgedAt` of [bastion-state.ts](../../web/src/app/features/bastions/bastion-state.ts); `toBastionLimits` of
+[bastion_registrations_api.go](../../internal/api/v1/bastion_registrations_api.go) sets it for both readers. **Applied in the spec:**
+R-UI-240, the API's `Bastion.asOf` ([openapi.yaml](../../api/openapi.yaml)).
 
 ## What this does not cover
 

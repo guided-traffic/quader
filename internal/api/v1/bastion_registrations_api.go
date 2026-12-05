@@ -110,12 +110,14 @@ func catalogueOutcome(c *bastionmain.CatalogueOutcome) *gen.BastionCatalogueOutc
 
 // toBastionLimits is a registration as a holder of limits:read without endpoints:read reads it (R-BAS-093): its name, its limits, the
 // state its replicas reported and the Bastion's state (R-BAS-133), and none of its tokens, contacts, networks, switches, the replicas'
-// direct reads from the object store or description.
+// direct reads from the object store or description. Its asOf is the server's time the state was judged at, by which the card judges
+// every other time of the registration, never by the browser's clock (Q-UI-1701).
 func toBastionLimits(b bastionmain.Registration) gen.Bastion {
-	state, running := bastionmain.StateOf(b, time.Now())
+	now := time.Now()
+	state, running := bastionmain.StateOf(b, now)
 	out := gen.Bastion{
 		Id: uuidOf(b.ID), Name: b.Name, Limits: bastionLimitsRep(b.Limits, b.Preset), Status: make([]gen.BastionReplicaStatus, 0, len(b.Status)),
-		State: gen.BastionState(state), Running: running,
+		State: gen.BastionState(state), Running: running, AsOf: utc(now),
 	}
 	for _, st := range b.Status {
 		var rep gen.BastionReplicaStatus

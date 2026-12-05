@@ -20,7 +20,7 @@ import { stateOfRatio } from '../usage/usage-words';
 import { BastionEgress } from './bastion-egress';
 import { BastionLimitDetails } from './bastion-limit-details';
 import { BastionPresetDialog, PresetDialogData } from './bastion-preset-dialog';
-import { bastionState, blockedText, edgeBelowFigures, limitedText, megabytesPerSecond, stateParts } from './bastion-state';
+import { bastionState, blockedText, edgeBelowFigures, judgedAt, limitedText, megabytesPerSecond, stateParts } from './bastion-state';
 import { PRESET_NAMES, PresetName, modeName, presetLabel } from './presets';
 
 const MB = 1e6;
@@ -294,11 +294,8 @@ export class BastionLimits {
   protected readonly preset = computed(() => this.bastion().limits.preset);
   protected readonly mode = computed(() => this.bastion().limits.mode);
 
-  /** The time the state is judged at: the moment the registration was read. */
-  private readonly now = computed(() => {
-    this.bastion();
-    return Date.now();
-  });
+  /** The time the state is judged at: the server's time of the read that answered the registration, never the browser's (Q-UI-1701). */
+  private readonly now = computed(() => judgedAt(this.bastion()));
   protected readonly state = computed(() => bastionState(this.bastion(), this.now()));
   protected readonly parts = computed(() => {
     const s = this.state();

@@ -604,6 +604,20 @@ td.class-cell .material-icons {
       vertical-align: top;
     }
 
+    // A name that uses the room its column has (a technical token's, R-UI-171, Q-UI-1700): a line of the cell's whole width, whole where
+    // the column holds it, cut with an ellipsis only where the column is narrower, its whole name the title. Its own width is no part of
+    // the column's (`contain: inline-size`): the column is as wide as its declared width, its other values and the list's room make it,
+    // and the name takes all of that. `.ellipsis` cut a name of 63 characters at 24 beside the room for all of it (2026-12-04); a name
+    // that asked for its whole length took the room of the other columns and left "CI exchange gitlab-internal job 1" in two lines in
+    // Tokens at 1,440 px.
+    .fit-name {
+      display: block;
+      contain: inline-size;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
     // A long address or identifier wraps instead of pushing the action column out of view.
     td code {
       overflow-wrap: anywhere;
@@ -982,7 +996,8 @@ td.class-cell .material-icons {
 
     // A value cut with an ellipsis takes its field's column of values before it is cut (R-UI-173): its 24 characters are the
     // measure of a table's column, and a field of a block has the line (an image's platform digests at 1,024 px, Q-UI-1050). A row's
-    // name cut so (a technical token's) takes what the row's actions leave of the block's first line.
+    // name that fits its column (`.fit-name`, a technical token's) takes what the row's actions leave of the block's first line by its
+    // own rule.
     :is(td, th) .ellipsis {
       max-inline-size: 100%;
     }

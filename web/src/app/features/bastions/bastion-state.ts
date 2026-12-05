@@ -32,6 +32,16 @@ export interface BastionState {
   readonly blocked: number;
 }
 
+/**
+ * The time a registration is judged at (Q-UI-1701): the server's time of the read that answered it, `asOf`, the instant its `state` was
+ * judged. Every age, freshness and expiry of the card and the limits counts from it, never from the browser's clock: a clock ten minutes
+ * ahead made the card say "No replica has made contact for 11 minutes." beside **Connected**, one behind kept reports of fifteen
+ * minutes ago as the state now.
+ */
+export function judgedAt(bastion: Pick<Bastion, 'asOf'>): number {
+  return Date.parse(bastion.asOf);
+}
+
 /** The reports of the last five minutes, the newest first. */
 export function freshReports(bastion: Pick<Bastion, 'status'>, now: number): ReplicaStatus[] {
   return bastion.status.filter((s) => now - Date.parse(s.reportedAt) <= REPORT_FRESH_MS);

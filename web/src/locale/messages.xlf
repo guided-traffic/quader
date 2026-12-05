@@ -6270,7 +6270,7 @@
         <note category="location">src/app/features/bastions/bastion-card.ts:210,211</note>
       </notes>
       <segment>
-        <source>Created <pc id="0" equivStart="START_TAG_QUADER_TIME_AGO" equivEnd="CLOSE_TAG_QUADER_TIME_AGO" type="other" dispStart="&lt;quader-time-ago [at]=&quot;bastion().createdAt&quot; absolute=&quot;title&quot; /&gt;" dispEnd="&lt;quader-time-ago [at]=&quot;bastion().createdAt&quot; absolute=&quot;title&quot; /&gt;"></pc></source>
+        <source>Created <pc id="0" equivStart="START_TAG_QUADER_TIME_AGO" equivEnd="CLOSE_TAG_QUADER_TIME_AGO" type="other" dispStart="&lt;quader-time-ago [at]=&quot;bastion().createdAt&quot; absolute=&quot;title&quot; [now]=&quot;now()&quot; /&gt;" dispEnd="&lt;quader-time-ago [at]=&quot;bastion().createdAt&quot; absolute=&quot;title&quot; [now]=&quot;now()&quot; /&gt;"></pc></source>
       </segment>
     </unit>
     <unit id="bastion.replicas.heading">
@@ -6345,7 +6345,7 @@
         <note category="location">src/app/features/bastions/bastion-card.ts:325,326</note>
       </notes>
       <segment>
-        <source>Created <pc id="0" equivStart="START_TAG_QUADER_TIME_AGO" equivEnd="CLOSE_TAG_QUADER_TIME_AGO" type="other" dispStart="&lt;quader-time-ago [at]=&quot;t.createdAt&quot; absolute=&quot;title&quot; /&gt;" dispEnd="&lt;quader-time-ago [at]=&quot;t.createdAt&quot; absolute=&quot;title&quot; /&gt;"></pc></source>
+        <source>Created <pc id="0" equivStart="START_TAG_QUADER_TIME_AGO" equivEnd="CLOSE_TAG_QUADER_TIME_AGO" type="other" dispStart="&lt;quader-time-ago [at]=&quot;t.createdAt&quot; absolute=&quot;title&quot; [now]=&quot;now()&quot; /&gt;" dispEnd="&lt;quader-time-ago [at]=&quot;t.createdAt&quot; absolute=&quot;title&quot; [now]=&quot;now()&quot; /&gt;"></pc></source>
       </segment>
     </unit>
     <unit id="bastion.token.never">
@@ -6511,7 +6511,7 @@
     </unit>
     <unit id="bastion.state.lost-tip">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:682</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:679</note>
       </notes>
       <segment>
         <source>No replica has made contact for <ph id="0" equiv="duration" disp="this.duration(newest.contactAt)"/>.</source>
@@ -6519,7 +6519,7 @@
     </unit>
     <unit id="bastion.state.disabled-hard-tip">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:690</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:687</note>
       </notes>
       <segment>
         <source>Hard, since <ph id="0" equiv="time" disp="since"/></source>
@@ -6527,7 +6527,7 @@
     </unit>
     <unit id="bastion.state.disabled-soft-tip">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:691</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:688</note>
       </notes>
       <segment>
         <source>Soft, since <ph id="0" equiv="time" disp="since"/></source>
@@ -6535,7 +6535,7 @@
     </unit>
     <unit id="bastion.state.unconfirmed-tip">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:694</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:691</note>
       </notes>
       <segment>
         <source>No replica has confirmed it yet. The main installation refuses its requests; its replicas serve from their cache until their next contact, at most their grace period.</source>
@@ -6543,7 +6543,7 @@
     </unit>
     <unit id="bastion.state.running-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:704</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:701</note>
       </notes>
       <segment>
         <source>1 download still running</source>
@@ -6551,7 +6551,7 @@
     </unit>
     <unit id="bastion.state.running">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:705</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:702</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="b.running"/> downloads still running</source>
@@ -6559,7 +6559,7 @@
     </unit>
     <unit id="bastion.replicas.shared-help">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:726</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:723</note>
       </notes>
       <segment>
         <source>The replicas count every limit and block together, through the Bastion&apos;s own Valkey.</source>
@@ -6567,7 +6567,7 @@
     </unit>
     <unit id="bastion.replicas.per-replica-help-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:729</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:726</note>
       </notes>
       <segment>
         <source>Without Valkey the one replica counts alone, at the whole of each figure.</source>
@@ -6575,7 +6575,7 @@
     </unit>
     <unit id="bastion.replicas.per-replica-help">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:731</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:728</note>
       </notes>
       <segment>
         <source>Without Valkey each replica counts alone: each figure divided by <ph id="0" equiv="count" disp="s.replicas"/> replicas, and a block holds only on the replica that set it. A Valkey of the Bastion&apos;s own shares them.</source>
@@ -6583,7 +6583,7 @@
     </unit>
     <unit id="bastion.replicas.unavailable-help">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:733</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:730</note>
       </notes>
       <segment>
         <source>While the Bastion&apos;s Valkey cannot be reached, each replica counts alone at its share of each figure.</source>
@@ -6591,7 +6591,7 @@
     </unit>
     <unit id="bastion.replicas.refused-help">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:735</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:732</note>
       </notes>
       <segment>
         <source>A Bastion never uses the main installation&apos;s Valkey: give it a Valkey of its own. Until then each replica counts alone.</source>
@@ -6599,7 +6599,7 @@
     </unit>
     <unit id="bastion.replicas.silent">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:778</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:775</note>
       </notes>
       <segment>
         <source>No replica has made contact for <ph id="0" equiv="duration" disp="this.duration(h.since)"/>.</source>
@@ -6607,7 +6607,7 @@
     </unit>
     <unit id="bastion.replicas.quiet">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:779</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:776</note>
       </notes>
       <segment>
         <source>Last contact <ph id="0" equiv="time" disp="this.ago(h.since)"/></source>
@@ -6615,7 +6615,7 @@
     </unit>
     <unit id="bastion.replicas.releases">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:783</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:780</note>
       </notes>
       <segment>
         <source>The replicas run different versions: <ph id="0" equiv="versions" disp="h.releases.join(&apos;, &apos;)"/>.</source>
@@ -6623,7 +6623,7 @@
     </unit>
     <unit id="bastion.replicas.address-silent">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:786</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:783</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="host" disp="d.host"/>: no contact for <ph id="1" equiv="duration" disp="this.duration(d.since)"/>.</source>
@@ -6631,7 +6631,7 @@
     </unit>
     <unit id="bastion.replicas.valkey-unavailable">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:790</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:787</note>
       </notes>
       <segment>
         <source>Valkey unreachable: the replicas count their limits alone.</source>
@@ -6639,7 +6639,7 @@
     </unit>
     <unit id="bastion.replicas.valkey-refused">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:792</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:789</note>
       </notes>
       <segment>
         <source>The configured Valkey is the main installation&apos;s; this Bastion does not use it.</source>
@@ -6647,7 +6647,7 @@
     </unit>
     <unit id="bastion.replicas.shared">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:796</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:793</note>
       </notes>
       <segment>
         <source>limits shared through Valkey</source>
@@ -6655,7 +6655,7 @@
     </unit>
     <unit id="bastion.replicas.per-replica">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:797</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:794</note>
       </notes>
       <segment>
         <source>limits per replica</source>
@@ -6663,7 +6663,7 @@
     </unit>
     <unit id="bastion.tokens.expired">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:809</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:806</note>
       </notes>
       <segment>
         <source>“<ph id="0" equiv="description" disp="this.tokenName(h.token)"/>” has expired.</source>
@@ -6671,7 +6671,7 @@
     </unit>
     <unit id="bastion.tokens.soon">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:811</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:808</note>
       </notes>
       <segment>
         <source>“<ph id="0" equiv="description" disp="this.tokenName(h.token)"/>” expires <ph id="1" equiv="time" disp="this.ago(h.token.expiresAt!)"/>.</source>
@@ -6679,7 +6679,7 @@
     </unit>
     <unit id="bastion.tokens.never">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:814</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:811</note>
       </notes>
       <segment>
         <source>None expires</source>
@@ -6687,7 +6687,7 @@
     </unit>
     <unit id="bastion.tokens.next">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:815</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:812</note>
       </notes>
       <segment>
         <source>The next expires <ph id="0" equiv="time" disp="this.ago(h.next)"/></source>
@@ -6695,7 +6695,7 @@
     </unit>
     <unit id="bastion.draft-restored">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:828</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:825</note>
       </notes>
       <segment>
         <source>Your entries were restored. Issue the token again.</source>
@@ -6703,7 +6703,7 @@
     </unit>
     <unit id="bastion.replicas.ok-half">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:852</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:849</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="h.deployments"/> addresses · each holds half of the ceiling, slots and throughput · last contact <ph id="1" equiv="time" disp="ago"/> · version <ph id="2" equiv="release" disp="h.release"/></source>
@@ -6711,7 +6711,7 @@
     </unit>
     <unit id="bastion.replicas.ok-part">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:855</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:852</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="h.deployments"/> addresses · each holds 1/<ph id="1" equiv="share" disp="h.sharing"/> of the ceiling, slots and throughput · last contact <ph id="2" equiv="time" disp="ago"/> · version <ph id="3" equiv="release" disp="h.release"/></source>
@@ -6719,7 +6719,7 @@
     </unit>
     <unit id="bastion.replicas.ok-many">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:858</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:855</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="h.deployments"/> addresses · last contact <ph id="1" equiv="time" disp="ago"/> · version <ph id="2" equiv="release" disp="h.release"/></source>
@@ -6727,7 +6727,7 @@
     </unit>
     <unit id="bastion.replicas.ok">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:859</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:856</note>
       </notes>
       <segment>
         <source>Last contact <ph id="0" equiv="time" disp="ago"/> · version <ph id="1" equiv="release" disp="h.release"/></source>
@@ -6735,7 +6735,7 @@
     </unit>
     <unit id="bastion.replicas.no-base-url">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:864</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:861</note>
       </notes>
       <segment>
         <source>No base URL reported</source>
@@ -6743,7 +6743,7 @@
     </unit>
     <unit id="bastion.replicas.group-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:866</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:863</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="host" disp="host"/> · 1 replica</source>
@@ -6751,7 +6751,7 @@
     </unit>
     <unit id="bastion.replicas.group">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:867</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:864</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="host" disp="host"/> · <ph id="1" equiv="count" disp="d.contacts.length"/> replicas</source>
@@ -6759,7 +6759,7 @@
     </unit>
     <unit id="bastion.secret-note">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:888</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:885</note>
       </notes>
       <segment>
         <source>For <ph id="0" equiv="name" disp="this.bastion().name"/>: <ph id="1" equiv="description" disp="s.description"/></source>
@@ -6767,8 +6767,8 @@
     </unit>
     <unit id="bastion.disabled-done">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:912</note>
-        <note category="location">src/app/features/bastions/bastion-card.ts:929</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:909</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:926</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="name"/> is being disabled.</source>
@@ -6776,7 +6776,7 @@
     </unit>
     <unit id="bastion.disable-hard-title">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:920</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:917</note>
       </notes>
       <segment>
         <source>Disable <ph id="0" equiv="name" disp="name"/> hard?</source>
@@ -6784,7 +6784,7 @@
     </unit>
     <unit id="bastion.disable-hard-text-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:923</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:920</note>
       </notes>
       <segment>
         <source>1 running download is cut.</source>
@@ -6792,7 +6792,7 @@
     </unit>
     <unit id="bastion.disable-hard-text">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:924</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:921</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="running"/> running downloads are cut.</source>
@@ -6800,7 +6800,7 @@
     </unit>
     <unit id="bastion.disable-hard-confirm">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:926</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:923</note>
       </notes>
       <segment>
         <source>Disable hard</source>
@@ -6808,7 +6808,7 @@
     </unit>
     <unit id="bastion.enabled-done">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:934</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:931</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="name"/> is enabled.</source>
@@ -6816,7 +6816,7 @@
     </unit>
     <unit id="bastion.delete-title">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:947</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:944</note>
       </notes>
       <segment>
         <source>Delete this Bastion?</source>
@@ -6824,7 +6824,7 @@
     </unit>
     <unit id="bastion.delete-text">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:948</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:945</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="name"/> and its tokens are removed; the tokens stop working at once. This cannot be undone.</source>
@@ -6832,7 +6832,7 @@
     </unit>
     <unit id="bastion.delete-confirm">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:949</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:946</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -6840,7 +6840,7 @@
     </unit>
     <unit id="bastion.deleted">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:953</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:950</note>
       </notes>
       <segment>
         <source>Bastion deleted.</source>
@@ -6848,7 +6848,7 @@
     </unit>
     <unit id="bastion.invalidate-text">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:960</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:957</note>
       </notes>
       <segment>
         <source>“<ph id="0" equiv="description" disp="description"/>” stops working at once on every replica, for good. A replica that still uses it can no longer reach the main installation.</source>
@@ -6856,7 +6856,7 @@
     </unit>
     <unit id="bastion.invalidate-title">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:963</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:960</note>
       </notes>
       <segment>
         <source>Invalidate this token?</source>
@@ -6864,7 +6864,7 @@
     </unit>
     <unit id="bastion.invalidate-confirm">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:965</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:962</note>
       </notes>
       <segment>
         <source>Invalidate</source>
@@ -6872,7 +6872,7 @@
     </unit>
     <unit id="bastion.invalidated">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-card.ts:968</note>
+        <note category="location">src/app/features/bastions/bastion-card.ts:965</note>
       </notes>
       <segment>
         <source>Token invalidated.</source>
@@ -7441,7 +7441,7 @@
     <unit id="switch.on">
       <notes>
         <note category="location">src/app/features/bastions/bastion-handover.ts:264</note>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:192</note>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:194</note>
         <note category="location">src/app/features/repositories/conflict-fields.ts:85</note>
         <note category="location">src/app/features/repositories/conflict-fields.ts:106</note>
         <note category="location">src/app/features/upstream/upstream-words.ts:61</note>
@@ -7457,7 +7457,7 @@
     <unit id="switch.off">
       <notes>
         <note category="location">src/app/features/bastions/bastion-handover.ts:265</note>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:192</note>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:194</note>
         <note category="location">src/app/features/repositories/conflict-fields.ts:85</note>
         <note category="location">src/app/features/repositories/conflict-fields.ts:106</note>
         <note category="location">src/app/features/upstream/upstream-words.ts:61</note>
@@ -7798,7 +7798,7 @@
     <unit id="limits.unlimited">
       <notes>
         <note category="location">src/app/features/bastions/bastion-limit-details.ts:338</note>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:339</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:336</note>
         <note category="location">src/app/features/limits/figure-fields.ts:78,79</note>
         <note category="location">src/app/features/limits/figures.ts:85</note>
         <note category="location">src/app/features/limits/figures.ts:270</note>
@@ -8093,7 +8093,7 @@
     </unit>
     <unit id="bastion.state.meter">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:317</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:314</note>
       </notes>
       <segment>
         <source>Throughput of <ph id="0" equiv="name" disp="this.bastion().name"/> against its maximum</source>
@@ -8101,7 +8101,7 @@
     </unit>
     <unit id="bastion.state.meter-text">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:322</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:319</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="rate" disp="megabytesPerSecond(s.bytesPerSecond, this.locale)"/> of <ph id="1" equiv="cap" disp="megabytesPerSecond(cap, this.locale)"/></source>
@@ -8109,7 +8109,7 @@
     </unit>
     <unit id="bastion.throughput.invalid">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:346</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:343</note>
       </notes>
       <segment>
         <source>A whole number of MB/s from 1, or empty for unlimited.</source>
@@ -8117,7 +8117,7 @@
     </unit>
     <unit id="bastion.preset.applied">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:363</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:360</note>
       </notes>
       <segment>
         <source>The preset <ph id="0" equiv="preset" disp="presetLabel(preset)"/> applies to <ph id="1" equiv="name" disp="this.bastion().name"/>.</source>
@@ -8125,7 +8125,7 @@
     </unit>
     <unit id="bastion.mode.switched">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:382</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:379</note>
       </notes>
       <segment>
         <source>Mode of <ph id="0" equiv="name" disp="name"/>: <ph id="1" equiv="mode" disp="modeName(result.value.limits.mode)"/>.</source>
@@ -8133,7 +8133,7 @@
     </unit>
     <unit id="bastion.throughput.saved">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:399</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:396</note>
       </notes>
       <segment>
         <source>The maximum throughput of <ph id="0" equiv="name" disp="name"/> is saved.</source>
@@ -8489,7 +8489,7 @@
     </unit>
     <unit id="bastion.block-reason.refusals">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:132</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:142</note>
       </notes>
       <segment>
         <source>Too many requests refused by its flood protection</source>
@@ -8497,7 +8497,7 @@
     </unit>
     <unit id="bastion.block-reason.failed-auth">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:134</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:144</note>
       </notes>
       <segment>
         <source>Too many failed sign-ins</source>
@@ -8505,7 +8505,7 @@
     </unit>
     <unit id="bastion.block-reason.refused-requests">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:136</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:146</note>
       </notes>
       <segment>
         <source>Too many requests refused by its download limits</source>
@@ -8513,7 +8513,7 @@
     </unit>
     <unit id="bastion.state.cache">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:158</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:168</note>
       </notes>
       <segment>
         <source>Cache <ph id="0" equiv="used" disp="used"/> of <ph id="1" equiv="capacity" disp="gigabytes(s.capacityBytes, locale)"/></source>
@@ -8521,7 +8521,7 @@
     </unit>
     <unit id="bastion.state.hits">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:160</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:170</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="percent" disp="formatNumber(s.hitRatio * 100, locale, &apos;1.0-0&apos;)"/> % hits</source>
@@ -8529,7 +8529,7 @@
     </unit>
     <unit id="bastion.state.protected">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:162</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:172</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="bytes" disp="gigabytes(s.protectedBytes, locale)"/> protected</source>
@@ -8537,7 +8537,7 @@
     </unit>
     <unit id="bastion.state.read">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:163</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:173</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="rate" disp="megabytesPerSecond(s.bytesPerSecond, locale)"/> from the main installation</source>
@@ -8545,7 +8545,7 @@
     </unit>
     <unit id="bastion.state.limited-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:170</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:180</note>
       </notes>
       <segment>
         <source>1 caller limited</source>
@@ -8553,7 +8553,7 @@
     </unit>
     <unit id="bastion.state.limited">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:171</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:181</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(n, locale)"/> callers limited</source>
@@ -8561,7 +8561,7 @@
     </unit>
     <unit id="bastion.state.blocked-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:177</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:187</note>
       </notes>
       <segment>
         <source>1 address blocked</source>
@@ -8569,7 +8569,7 @@
     </unit>
     <unit id="bastion.state.blocked">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:178</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:188</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(n, locale)"/> addresses blocked</source>
@@ -8597,7 +8597,7 @@
         <note category="location">src/app/features/bastions/bastion-switches.ts:64,66</note>
       </notes>
       <segment>
-        <source>Last built <pc id="0" equivStart="START_TAG_QUADER_TIME_AGO" equivEnd="CLOSE_TAG_QUADER_TIME_AGO" type="other" dispStart="&lt;quader-time-ago [at]=&quot;builtAt()&quot; absolute=&quot;title&quot; /&gt;" dispEnd="&lt;quader-time-ago [at]=&quot;builtAt()&quot; absolute=&quot;title&quot; /&gt;"></pc></source>
+        <source>Last built <pc id="0" equivStart="START_TAG_QUADER_TIME_AGO" equivEnd="CLOSE_TAG_QUADER_TIME_AGO" type="other" dispStart="&lt;quader-time-ago [at]=&quot;builtAt()&quot; absolute=&quot;title&quot; [now]=&quot;now()&quot; /&gt;" dispEnd="&lt;quader-time-ago [at]=&quot;builtAt()&quot; absolute=&quot;title&quot; [now]=&quot;now()&quot; /&gt;"></pc></source>
       </segment>
     </unit>
     <unit id="bastion.switches.catalogue-pending">
@@ -8674,7 +8674,7 @@
     </unit>
     <unit id="bastion.switches.gui-label">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:186</note>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:188</note>
       </notes>
       <segment>
         <source>Web interface of <ph id="0" equiv="name" disp="this.bastion().name"/></source>
@@ -8682,7 +8682,7 @@
     </unit>
     <unit id="bastion.switches.docs-label">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:187</note>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:189</note>
       </notes>
       <segment>
         <source>Documentation in the web interface of <ph id="0" equiv="name" disp="this.bastion().name"/></source>
@@ -8690,7 +8690,7 @@
     </unit>
     <unit id="bastion.switches.hide-label">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:188</note>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:190</note>
       </notes>
       <segment>
         <source>Hide repositories in the web interface of <ph id="0" equiv="name" disp="this.bastion().name"/></source>
@@ -8698,7 +8698,7 @@
     </unit>
     <unit id="bastion.switches.gui-on-done">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:218</note>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:220</note>
       </notes>
       <segment>
         <source>Web interface switched on.</source>
@@ -8706,7 +8706,7 @@
     </unit>
     <unit id="bastion.switches.gui-off-done">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:219</note>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:221</note>
       </notes>
       <segment>
         <source>Web interface switched off.</source>
@@ -8714,7 +8714,7 @@
     </unit>
     <unit id="bastion.switches.hide-on-done">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:223</note>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:225</note>
       </notes>
       <segment>
         <source>Repositories hidden in the web interface.</source>
@@ -8722,7 +8722,7 @@
     </unit>
     <unit id="bastion.switches.hide-off-done">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:224</note>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:226</note>
       </notes>
       <segment>
         <source>Repositories shown in the web interface.</source>
@@ -8730,7 +8730,7 @@
     </unit>
     <unit id="bastion.switches.docs-on-done">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:227</note>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:229</note>
       </notes>
       <segment>
         <source>Documentation switched on.</source>
@@ -8738,7 +8738,7 @@
     </unit>
     <unit id="bastion.switches.docs-off-done">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-switches.ts:228</note>
+        <note category="location">src/app/features/bastions/bastion-switches.ts:230</note>
       </notes>
       <segment>
         <source>Documentation switched off.</source>
@@ -38589,7 +38589,7 @@
     </unit>
     <unit id="tt-table.expires-line">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:61,62</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:62,63</note>
       </notes>
       <segment>
         <source>expires <pc id="0" equivStart="START_TAG_QUADER_TIME_AGO" equivEnd="CLOSE_TAG_QUADER_TIME_AGO" type="other" dispStart="&lt;quader-time-ago [at]=&quot;s.expiresAt&quot; absolute=&quot;title&quot; /&gt;" dispEnd="&lt;quader-time-ago [at]=&quot;s.expiresAt&quot; absolute=&quot;title&quot; /&gt;"></pc></source>
@@ -38597,7 +38597,7 @@
     </unit>
     <unit id="tt-table.never-expires">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:63,65</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:64,66</note>
       </notes>
       <segment>
         <source>never expires</source>
@@ -38605,7 +38605,7 @@
     </unit>
     <unit id="tt-table.soon">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:70,71</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:71,72</note>
       </notes>
       <segment>
         <source>Expires soon</source>
@@ -38613,7 +38613,7 @@
     </unit>
     <unit id="tt-table.expired">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:102,103</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:103,104</note>
       </notes>
       <segment>
         <source>Expired</source>
@@ -38621,7 +38621,7 @@
     </unit>
     <unit id="tt-table.revoked">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:104,105</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:105,106</note>
       </notes>
       <segment>
         <source>Revoked</source>
@@ -38629,7 +38629,7 @@
     </unit>
     <unit id="tt-table.not-used">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:112,114</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:113,115</note>
       </notes>
       <segment>
         <source>Not used yet</source>
@@ -38637,7 +38637,7 @@
     </unit>
     <unit id="tt-table.rotate">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:119,120</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:120,121</note>
       </notes>
       <segment>
         <source>Rotate</source>
@@ -38645,7 +38645,7 @@
     </unit>
     <unit id="tt-table.revoke">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:125,126</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:126,127</note>
       </notes>
       <segment>
         <source>Revoke</source>
@@ -38653,7 +38653,7 @@
     </unit>
     <unit id="tt-table.renew">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:132,133</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:133,134</note>
       </notes>
       <segment>
         <source>Issue new secret</source>
@@ -38661,7 +38661,7 @@
     </unit>
     <unit id="tt-table.edit-description">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:157,159</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:158,160</note>
       </notes>
       <segment>
         <source> Edit description </source>
@@ -38669,7 +38669,7 @@
     </unit>
     <unit id="tt-table.delete">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:159,161</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:160,162</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -38677,7 +38677,7 @@
     </unit>
     <unit id="tt-table.caption">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:190</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:191</note>
       </notes>
       <segment>
         <source>Technical tokens</source>
@@ -38685,7 +38685,7 @@
     </unit>
     <unit id="tt-table.empty">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:191</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:192</note>
       </notes>
       <segment>
         <source>This account has no technical token yet.</source>
@@ -38693,7 +38693,7 @@
     </unit>
     <unit id="tt-table.actions-for">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:201</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:202</note>
       </notes>
       <segment>
         <source>Actions for <ph id="0" equiv="name" disp="t.name"/></source>
@@ -38701,7 +38701,7 @@
     </unit>
     <unit id="tt-table.set-limit">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:213</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:214</note>
       </notes>
       <segment>
         <source>Set limit</source>
@@ -38709,7 +38709,7 @@
     </unit>
     <unit id="tt-table.change-limit">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:214</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:215</note>
       </notes>
       <segment>
         <source>Change limit</source>
@@ -38717,7 +38717,7 @@
     </unit>
     <unit id="tt-table.rotate-tip">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:215</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:216</note>
       </notes>
       <segment>
         <source>Rotate: a new secret now, the old one ends after the overlap you choose. The token keeps its name and its limit.</source>
@@ -38725,7 +38725,7 @@
     </unit>
     <unit id="tt-table.token">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:222</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:223</note>
       </notes>
       <segment>
         <source>Token</source>
@@ -38733,7 +38733,7 @@
     </unit>
     <unit id="tt-table.limit">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:227</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:228</note>
       </notes>
       <segment>
         <source>Limit</source>
@@ -38741,7 +38741,7 @@
     </unit>
     <unit id="tt-table.help.limit-day">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:229</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:230</note>
       </notes>
       <segment>
         <source>The download limit of this token: its own rule at the account&apos;s place, or the default of technical tokens. Below it, what the token downloaded in the last 24 hours.</source>
@@ -38749,7 +38749,7 @@
     </unit>
     <unit id="tt-table.help.limit">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:230</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:231</note>
       </notes>
       <segment>
         <source>The download limit of this token: its own rule at the account&apos;s place, or the default of technical tokens.</source>
@@ -38757,7 +38757,7 @@
     </unit>
     <unit id="tt-table.ended">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:234</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:235</note>
       </notes>
       <segment>
         <source>Ended</source>
@@ -38765,7 +38765,7 @@
     </unit>
     <unit id="tt-table.last-used">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:237</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:238</note>
       </notes>
       <segment>
         <source>Last used</source>
@@ -38773,7 +38773,7 @@
     </unit>
     <unit id="tt-table.help.last-used">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:238</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:239</note>
       </notes>
       <segment>
         <source>The last time a secret of the token authenticated a request. Not every use is recorded immediately.</source>
@@ -38781,7 +38781,7 @@
     </unit>
     <unit id="tt-table.actions">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-token-table.ts:240</note>
+        <note category="location">src/app/features/service-accounts/technical-token-table.ts:241</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -50121,7 +50121,7 @@
     <unit id="token-table.empty">
       <notes>
         <note category="location">src/app/features/tokens/token-admin.ts:78</note>
-        <note category="location">src/app/shared/access/token-table.ts:190</note>
+        <note category="location">src/app/shared/access/token-table.ts:191</note>
       </notes>
       <segment>
         <source>No token matches.</source>
@@ -58033,7 +58033,7 @@
     </unit>
     <unit id="token-table.admin-inactive">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:117,119</note>
+        <note category="location">src/app/shared/access/token-table.ts:118,120</note>
       </notes>
       <segment>
         <source>Administrator rights inactive: the owner is no administrator now</source>
@@ -58041,7 +58041,7 @@
     </unit>
     <unit id="token-table.unknown-endpoints">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:125,127</note>
+        <note category="location">src/app/shared/access/token-table.ts:126,128</note>
       </notes>
       <segment>
         <source>Bound to an endpoint that is not configured:</source>
@@ -58049,7 +58049,7 @@
     </unit>
     <unit id="token-table.soon">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:138,139</note>
+        <note category="location">src/app/shared/access/token-table.ts:139,140</note>
       </notes>
       <segment>
         <source>Expires soon</source>
@@ -58057,7 +58057,7 @@
     </unit>
     <unit id="token-table.never">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:142,144</note>
+        <note category="location">src/app/shared/access/token-table.ts:143,145</note>
       </notes>
       <segment>
         <source>Never</source>
@@ -58065,7 +58065,7 @@
     </unit>
     <unit id="token-table.not-used">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:149,151</note>
+        <note category="location">src/app/shared/access/token-table.ts:150,152</note>
       </notes>
       <segment>
         <source>Not used yet</source>
@@ -58073,7 +58073,7 @@
     </unit>
     <unit id="token-table.rotate">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:162,163</note>
+        <note category="location">src/app/shared/access/token-table.ts:163,164</note>
       </notes>
       <segment>
         <source>Rotate</source>
@@ -58081,7 +58081,7 @@
     </unit>
     <unit id="token-table.revoke">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:168,169</note>
+        <note category="location">src/app/shared/access/token-table.ts:169,170</note>
       </notes>
       <segment>
         <source>Revoke</source>
@@ -58089,7 +58089,7 @@
     </unit>
     <unit id="token-table.state.expired">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:174,176</note>
+        <note category="location">src/app/shared/access/token-table.ts:175,177</note>
       </notes>
       <segment>
         <source>Expired</source>
@@ -58097,7 +58097,7 @@
     </unit>
     <unit id="token-table.state.revoked">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:177,179</note>
+        <note category="location">src/app/shared/access/token-table.ts:178,180</note>
       </notes>
       <segment>
         <source>Revoked</source>
@@ -58105,7 +58105,7 @@
     </unit>
     <unit id="token-table.caption">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:205</note>
+        <note category="location">src/app/shared/access/token-table.ts:206</note>
       </notes>
       <segment>
         <source>Tokens</source>
@@ -58113,7 +58113,7 @@
     </unit>
     <unit id="token-table.rotate-tip">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:206</note>
+        <note category="location">src/app/shared/access/token-table.ts:207</note>
       </notes>
       <segment>
         <source>Rotate: a new value now, the old one ends after the overlap you choose</source>
@@ -58121,7 +58121,7 @@
     </unit>
     <unit id="token-table.select">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:216</note>
+        <note category="location">src/app/shared/access/token-table.ts:217</note>
       </notes>
       <segment>
         <source>Select</source>
@@ -58129,7 +58129,7 @@
     </unit>
     <unit id="token-table.token">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:218</note>
+        <note category="location">src/app/shared/access/token-table.ts:219</note>
       </notes>
       <segment>
         <source>Token</source>
@@ -58137,7 +58137,7 @@
     </unit>
     <unit id="token-table.owner">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:219</note>
+        <note category="location">src/app/shared/access/token-table.ts:220</note>
       </notes>
       <segment>
         <source>Owner</source>
@@ -58145,7 +58145,7 @@
     </unit>
     <unit id="token-table.scope">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:222</note>
+        <note category="location">src/app/shared/access/token-table.ts:223</note>
       </notes>
       <segment>
         <source>Scope</source>
@@ -58153,7 +58153,7 @@
     </unit>
     <unit id="token-table.help.scope">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:223</note>
+        <note category="location">src/app/shared/access/token-table.ts:224</note>
       </notes>
       <segment>
         <source>What the token may do: all permissions of its owner, or only the listed repository grants.</source>
@@ -58161,7 +58161,7 @@
     </unit>
     <unit id="token-table.expires">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:226</note>
+        <note category="location">src/app/shared/access/token-table.ts:227</note>
       </notes>
       <segment>
         <source>Expires</source>
@@ -58169,7 +58169,7 @@
     </unit>
     <unit id="token-table.last-used">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:229</note>
+        <note category="location">src/app/shared/access/token-table.ts:230</note>
       </notes>
       <segment>
         <source>Last used</source>
@@ -58177,7 +58177,7 @@
     </unit>
     <unit id="token-table.help.last-used">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:230</note>
+        <note category="location">src/app/shared/access/token-table.ts:231</note>
       </notes>
       <segment>
         <source>The last time the token authenticated a request. Not every use is recorded immediately.</source>
@@ -58185,7 +58185,7 @@
     </unit>
     <unit id="token-table.created">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:235</note>
+        <note category="location">src/app/shared/access/token-table.ts:236</note>
       </notes>
       <segment>
         <source>Created</source>
@@ -58193,7 +58193,7 @@
     </unit>
     <unit id="token-table.actions">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:237</note>
+        <note category="location">src/app/shared/access/token-table.ts:238</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -58201,7 +58201,7 @@
     </unit>
     <unit id="token-table.select-one">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:269</note>
+        <note category="location">src/app/shared/access/token-table.ts:270</note>
       </notes>
       <segment>
         <source>Select <ph id="0" equiv="description" disp="description"/></source>

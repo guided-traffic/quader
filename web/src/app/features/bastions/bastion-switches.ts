@@ -8,7 +8,7 @@ import { asApiError } from '../../shared/paged-resource';
 import { Setting } from '../../shared/ui/setting';
 import { Switch } from '../../shared/ui/switch';
 import { TimeAgo } from '../../shared/ui/time-ago';
-import { catalogueNote } from './bastion-state';
+import { catalogueNote, judgedAt } from './bastion-state';
 
 type SwitchName = 'gui' | 'docs' | 'hideRepositories';
 
@@ -61,7 +61,7 @@ type SwitchName = 'gui' | 'docs' | 'hideRepositories';
         @switch (note()?.kind) {
           @case ('built') {
             <span class="muted" data-testid="bastion-catalogue-line" i18n="@@bastion.switches.catalogue-built"
-              >Last built <quader-time-ago [at]="builtAt()" absolute="title" /></span>
+              >Last built <quader-time-ago [at]="builtAt()" absolute="title" [now]="now()" /></span>
           }
           @case ('pending') {
             <span class="muted" data-testid="bastion-catalogue-line" i18n="@@bastion.switches.catalogue-pending">Not built yet</span>
@@ -171,6 +171,8 @@ export class BastionSwitches {
   protected readonly gui = linkedSignal(() => this.bastion().switches.gui);
   protected readonly docs = linkedSignal(() => this.bastion().switches.docs);
   protected readonly hideRepositories = linkedSignal(() => this.bastion().switches.hideRepositories);
+  /** The time the last build is judged at: the server's time of the read, never the browser's (Q-UI-1701). */
+  protected readonly now = computed(() => judgedAt(this.bastion()));
   /** The builder's last run while the web interface is on, as the registration read last says it. */
   protected readonly note = computed(() =>
     catalogueNote({ switches: { ...this.bastion().switches, gui: this.gui() }, catalogue: this.bastion().catalogue, contacts: this.bastion().contacts }),

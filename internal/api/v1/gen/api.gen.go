@@ -11399,6 +11399,11 @@ type BannerInputSeverity string
 // `endpoints:read`; a caller that reads one registration with `limits:read` alone reads `id`, `name`, `limits`, `status`, `state`
 // and `running`, and every other member is absent (R-BAS-093, R-BAS-133).
 type Bastion struct {
+	// AsOf The server's time at which the registration was read and `state` judged (Q-UI-1701). The card judges every time of the
+	// registration by it, how long ago a replica was heard, which reports are current, when a token expires, never by the
+	// browser's clock, so its words agree with `state` whatever that clock says.
+	AsOf time.Time `json:"asOf"`
+
 	// Catalogue The last outcome of the builder of the registration's public catalogue (R-BAS-104, R-BAS-105); null while the builder holds
 	// no catalogue for it: the web interface is off, or no run followed the switch yet.
 	Catalogue *BastionCatalogueOutcome `json:"catalogue,omitempty"`

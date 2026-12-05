@@ -2014,6 +2014,31 @@ describe("A Bastion's replicas and tokens, one line each (R-UI-240)", () => {
     ]);
   });
 
+  // The browser's clock ten minutes ahead of the server's and ten minutes behind it (Q-UI-1701): the fixture's times are the server's, and
+  // the fake stamps each read with the server's time as the API does. Judged by the browser's clock, the card said "No replica has made
+  // contact for 11 minutes." beside Connected with the clock ahead, and kept a replica silent for 12 minutes as current with it behind.
+  it.each([10, -10])('R-UI-240 the card judges its times by the server\'s time of the read, the browser\'s clock %i minutes apart', async (skew) => {
+    const server = Date.now();
+    vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true, now: server + skew * 60_000 });
+    onTestFinished(() => void vi.useRealTimers());
+    const ago = (m: number): string => new Date(server - m * 60_000).toISOString();
+    const { root } = await renderScreen(BastionList, {
+      setup: (g) => {
+        const api = g(BastionsApi) as FakeBastionsApi;
+        api.serverClock = () => Date.now() - skew * 60_000;
+        api.bastions = [
+          sampleBastion({ contacts: [sampleBastionContact({ contactAt: ago(1) })] }),
+          sampleBastion({ id: 'b-2', name: 'standby', state: 'contactLost', contacts: [sampleBastionContact({ contactAt: ago(12) })] }),
+        ];
+      },
+    });
+    const replicas = (name: string): HTMLElement => section(root, name, 'replicas');
+    expect(text(replicas('partners').querySelector('.note')!)).toBe('Last contact 1 minute ago · version 0.15.0');
+    expect(replicas('partners').querySelector('.note.warning')).toBeNull();
+    expect(text(replicas('partners').querySelector('tbody td quader-time-ago')!)).toBe('1 minute ago');
+    expect(text(replicas('standby').querySelector('.note.warning')!)).toBe('warningNo replica has made contact for 12 minutes.');
+  });
+
   it('R-UI-240 W-39 a token expiring within 30 days warns with its name and one time, the declared one by the screen\'s name', async () => {
     const { root } = await renderScreen(BastionList, {
       setup: (g) =>

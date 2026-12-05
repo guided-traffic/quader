@@ -116,6 +116,7 @@ function registrations(frankfurtOn: boolean, handovers: readonly Json[] = []): {
         disabled: null,
         state: 'connected',
         running: 0,
+        asOf: at(0),
         declared: null,
         switches: { handover: frankfurtOn, gui: true, docs: true, hideRepositories: false },
         // What the main installation last built for its web interface (R-BAS-104): built a few minutes ago in the walks of the direct
@@ -162,6 +163,7 @@ function registrations(frankfurtOn: boolean, handovers: readonly Json[] = []): {
         disabled: null,
         state: 'connected',
         running: 0,
+        asOf: at(0),
         // Declared in the Helm values (R-BAS-127, Q-UI-1497 to Q-UI-1499): the lock line with the Secret, no Delete, the networks in
         // their fields and the warning of its replica's unlisted address with its Add, unavailable (R-UI-270), the declared token
         // without an expiry and without Revoke beside one issued on the screen.
@@ -189,6 +191,7 @@ function registrations(frankfurtOn: boolean, handovers: readonly Json[] = []): {
         disabled: null,
         state: 'noContact',
         running: 0,
+        asOf: at(0),
         declared: null,
         // Registered a moment ago and never contacted: no token, no replica, no report, the web interface off, nothing built (Q-UI-1616:
         // its section in plain view all the same).
@@ -208,6 +211,7 @@ function registrations(frankfurtOn: boolean, handovers: readonly Json[] = []): {
         disabled: null,
         state: 'connected',
         running: 0,
+        asOf: at(0),
         declared: null,
         // Healthy (W-39's 2.2): one replica a minute ago, its address listed, a token a year away, the web interface built, the direct
         // reads off, Internet in Enforce at 200 MB/s: every section closed and one line.
@@ -550,6 +554,8 @@ function healthy(name: string, id: string, contacts: Json[], over: Json = {}): J
     disabled: null,
     state: 'connected',
     running: 0,
+    // The server's time of the read, by which the card judges every time (Q-UI-1701): the browser's, as the fixture's times are.
+    asOf: at(0),
     declared: null,
     switches: { handover: false, gui: true, docs: true, hideRepositories: false },
     catalogue: { outcome: 'built', reason: null, checkedAt: at(-1 / 1440), builtAt: at(-3 / 1440) },

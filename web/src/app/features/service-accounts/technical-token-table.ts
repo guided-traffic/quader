@@ -49,9 +49,10 @@ export interface TokenLimitsView {
     <quader-data-table [caption]="caption()" [columns]="columns()" [empty]="tokens().length === 0" [emptyText]="emptyText()" group="technical-tokens">
       @for (t of tokens(); track t.id) {
         <tr>
-          <!-- A token's name is one unit (R-UI-171): whole on its line, or cut with the whole name as its title, never broken at a hyphen. -->
+          <!-- A token's name is one unit (R-UI-171): whole on its line where its column has the room, cut with the whole name as its
+               title only where the column is narrower (Q-UI-1700), never broken at a hyphen. -->
           <th scope="row">
-            <span class="ellipsis" translate="no" [attr.title]="t.name">{{ t.name }}</span>
+            <span class="fit-name" translate="no" [attr.title]="t.name">{{ t.name }}</span>
             @if (secretOf(t); as s) {
               <!-- An active token's secret with its expiry on one line (Q-UI-761): the hint names the secret that expires. -->
               <span class="secondary"

@@ -16451,6 +16451,7 @@ export interface components {
          *       "disabled": null,
          *       "state": "connected",
          *       "running": 0,
+         *       "asOf": "2026-11-02T10:07:12Z",
          *       "declared": null,
          *       "switches": {
          *         "handover": false,
@@ -16546,6 +16547,13 @@ export interface components {
          *     }
          */
         Bastion: {
+            /**
+             * Format: date-time
+             * @description The server's time at which the registration was read and `state` judged (Q-UI-1701). The card judges every time of the
+             *     registration by it, how long ago a replica was heard, which reports are current, when a token expires, never by the
+             *     browser's clock, so its words agree with `state` whatever that clock says.
+             */
+            asOf: string;
             /**
              * @description Set while the installation's configuration declares the registration (`bastions.declared`, R-BAS-127): its
              *     `description`, its `egress` and its declared token follow the configuration, which `quader migrate` applies on every

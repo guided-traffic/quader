@@ -201,6 +201,23 @@ func TestR_BAS_075_TheReplicasHandoversReachTheDocument(t *testing.T) {
 	}
 }
 
+// TestR_BAS_133_TheRegistrationCarriesTheServersTimeItsStateWasJudgedAt: a registration's asOf is the server's time of the read, in UTC,
+// for a holder of endpoints:read and of limits:read alone, and the state is judged at that instant: a replica heard 4 minutes 59 seconds
+// before it is connected. The card judges every other time by it, never by the browser's clock. Microseconds, no database.
+func TestR_BAS_133_TheRegistrationCarriesTheServersTimeItsStateWasJudgedAt(t *testing.T) {
+	before := time.Now()
+	reg := bastionmain.Registration{Contacts: []bastionmain.Contact{{Replica: "bastion-0", ContactAt: before.Add(-bastionmain.FreshContact + time.Second)}}}
+	for name, got := range map[string]gen.Bastion{"endpoints:read": toBastion(reg), "limits:read": toBastionLimits(reg)} {
+		after := time.Now()
+		if got.AsOf.Before(before) || got.AsOf.After(after) || got.AsOf.Location() != time.UTC {
+			t.Errorf("%s: asOf %v, want the time of the read between %v and %v in UTC", name, got.AsOf, before, after)
+		}
+		if want, _ := bastionmain.StateOf(reg, got.AsOf); got.State != gen.BastionState(want) || got.State != gen.BastionStateConnected {
+			t.Errorf("%s: state %q, judged at asOf it is %q", name, got.State, want)
+		}
+	}
+}
+
 // TestR_BAS_131_TheSwitchHideRepositoriesIsReadAndPatched: the registration's representation carries switches.hideRepositories, and a
 // merge patch reads it as the other switches: absent and null are unchanged, a boolean is the switch, any other value is refused. The
 // write, the revision and the 412 of a stale ETag are the service's (test/integration/bastionreg). Microseconds, no database.

@@ -97,9 +97,10 @@ export function expiresSoon(token: Pick<Token, 'state' | 'expiresAt'>, now: numb
           }
           <th scope="row" class="wrap-name">
             <!-- A service-account token is a secret of a technical token: its name, and below it the secret's hint (R-UI-181). The name is
-                 one unit (R-UI-171): whole on its line, or cut with the whole name as its title, never broken at a hyphen. -->
+                 one unit (R-UI-171): whole on its line where its column has the room, cut with the whole name as its title only where the
+                 column is narrower (Q-UI-1700), never broken at a hyphen. -->
             @if (t.technicalToken; as tt) {
-              <span class="ellipsis" translate="no" [attr.title]="tt.name">{{ tt.name }}</span>
+              <span class="fit-name" translate="no" [attr.title]="tt.name">{{ tt.name }}</span>
             } @else {
               <span [attr.translate]="t.description === '' ? null : 'no'">{{ name(t) }}</span>
             }

@@ -34974,8 +34974,15 @@ components:
         A Bastion registration, a principal of the kind `bastion` (R-BAS-004). Every member is present for a caller that holds
         `endpoints:read`; a caller that reads one registration with `limits:read` alone reads `id`, `name`, `limits`, `status`, `state`
         and `running`, and every other member is absent (R-BAS-093, R-BAS-133).
-      required: [id, name, limits, status, state, running]
+      required: [id, name, limits, status, state, running, asOf]
       properties:
+        asOf:
+          type: string
+          format: date-time
+          description: |
+            The server's time at which the registration was read and `state` judged (Q-UI-1701). The card judges every time of the
+            registration by it, how long ago a replica was heard, which reports are current, when a token expires, never by the
+            browser's clock, so its words agree with `state` whatever that clock says.
         declared:
           description: |
             Set while the installation's configuration declares the registration (`bastions.declared`, R-BAS-127): its
@@ -35051,6 +35058,7 @@ components:
         disabled: null
         state: connected
         running: 0
+        asOf: "2026-11-02T10:07:12Z"
         declared: null
         switches: {handover: false, gui: true, docs: false, hideRepositories: false}
         catalogue: {outcome: built, reason: null, checkedAt: "2026-11-02T10:06:30Z", builtAt: "2026-11-02T10:06:30Z"}

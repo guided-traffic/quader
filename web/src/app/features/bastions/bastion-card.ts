@@ -26,7 +26,7 @@ import { BastionHandover } from './bastion-handover';
 import { BastionLimits } from './bastion-limits';
 import { BastionProjects, CARD_PROJECTS } from './bastion-projects';
 import { BastionSwitches } from './bastion-switches';
-import { ContactHealth, Deployment, Sharing, TokenHealth, contactHealth, deployments, headHosts, heardAt, newestContact, sharing, sharingWarns, tokenExpiry, tokenHealth } from './bastion-state';
+import { ContactHealth, Deployment, Sharing, TokenHealth, contactHealth, deployments, headHosts, heardAt, judgedAt, newestContact, sharing, sharingWarns, tokenExpiry, tokenHealth } from './bastion-state';
 import { ADDRESS_MARKS, PartsText } from '../../shared/break-parts';
 import { Busy } from '../../shared/ui/busy';
 
@@ -207,7 +207,7 @@ export function stateBadge(state: Bastion['state']): StateBadge {
             <quader-bastion-switches details-start part="details" [bastion]="bastion()" (changed)="changed.emit()" />
             <!-- The projects it allows, one closed line before Details (R-BAS-134, Q-UI-1637). -->
             <quader-bastion-projects before-details [name]="bastion().name" [limit]="cardProjects" />
-            <p details-end class="created" data-testid="bastion-created" i18n="@@bastion.created">Created <quader-time-ago [at]="bastion().createdAt" absolute="title" /></p>
+            <p details-end class="created" data-testid="bastion-created" i18n="@@bastion.created">Created <quader-time-ago [at]="bastion().createdAt" absolute="title" [now]="now()" /></p>
           </quader-bastion-limits>
 
           <!-- The replicas, one line (Q-UI-1622): a warning opens the section by itself; none yet is a plain line in its place. The line
@@ -252,7 +252,7 @@ export function stateBadge(state: Bastion['state']): StateBadge {
                           ></span
                         >
                       </th>
-                      <td><quader-time-ago [at]="heard()(c).at" absolute="title" /></td>
+                      <td><quader-time-ago [at]="heard()(c).at" absolute="title" [now]="now()" /></td>
                     </tr>
                   }
                 }
@@ -322,13 +322,13 @@ export function stateBadge(state: Bastion['state']): StateBadge {
                           ><code translate="no">{{ t.hint }}</code
                           >@if (t.declared && bastion().declared?.secretName; as secretName) {<span i18n="@@bastion.token.secret"
                               >Secret <code translate="no">{{ secretName }}</code></span
-                            >}<span i18n="@@bastion.token.created">Created <quader-time-ago [at]="t.createdAt" absolute="title" /></span></span
+                            >}<span i18n="@@bastion.token.created">Created <quader-time-ago [at]="t.createdAt" absolute="title" [now]="now()" /></span></span
                         ></span
                       >
                     </th>
                     <td>
                       @if (t.expiresAt; as at) {
-                        <quader-time-ago [at]="at" absolute="title" />
+                        <quader-time-ago [at]="at" absolute="title" [now]="now()" />
                       } @else {
                         <span i18n="@@bastion.token.never">Never</span>
                       }
@@ -343,7 +343,7 @@ export function stateBadge(state: Bastion['state']): StateBadge {
                     </td>
                     <td>
                       @if (t.lastUsedAt; as at) {
-                        <quader-time-ago [at]="at" absolute="title" />
+                        <quader-time-ago [at]="at" absolute="title" [now]="now()" />
                       } @else {
                         <span class="muted no-time" i18n="@@bastion.token.unused">Not used yet</span>
                       }
@@ -660,11 +660,8 @@ export class BastionCard {
   /** An address breaks after its dots, slashes and colons, each piece whole while it fits (`PartsText`). */
   protected readonly addressMarks = ADDRESS_MARKS;
 
-  /** The time the card is judged at: the moment the registration was read. */
-  private readonly now = computed(() => {
-    this.bastion();
-    return Date.now();
-  });
+  /** The time the card is judged at: the server's time of the read that answered the registration, never the browser's (Q-UI-1701). */
+  protected readonly now = computed(() => judgedAt(this.bastion()));
 
   protected readonly hosts = computed(() => headHosts(this.bastion(), this.now()));
   protected readonly groups = computed<Deployment[]>(() => deployments(this.bastion()));

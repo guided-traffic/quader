@@ -123,6 +123,7 @@ export function sampleBastion(over: Partial<Bastion> = {}): Bastion {
     disabled: null,
     state: 'connected',
     running: 0,
+    asOf: new Date().toISOString(),
     switches: { handover: false, gui: false, docs: false, hideRepositories: false },
     catalogue: null,
     limits: sampleBastionLimits(),
@@ -164,6 +165,8 @@ export class FakeBastionsApi extends BastionsApi {
   presetTable: readonly BastionPreset[] = BASTION_PRESETS;
   failure: ApiError | null = null;
   listFailure: ApiError | null = null;
+  /** The server's clock, which stamps a read's `asOf` as the server does (Q-UI-1701); a test of a skewed browser clock sets it apart. */
+  serverClock: () => number = () => Date.now();
   bastions: Bastion[] = [
     sampleBastion(),
     sampleBastion({
@@ -203,11 +206,16 @@ export class FakeBastionsApi extends BastionsApi {
 
   override async list(): Promise<readonly Bastion[]> {
     if (this.listFailure) throw this.listFailure;
-    return [...this.bastions].sort((a, b) => a.name.localeCompare(b.name));
+    return [...this.bastions].sort((a, b) => a.name.localeCompare(b.name)).map((b) => this.read(b));
   }
 
   override async get(name: string): Promise<Versioned<BastionView>> {
-    return { value: this.find(name), etag: this.etagOf(name) };
+    return { value: this.read(this.find(name)), etag: this.etagOf(name) };
+  }
+
+  /** A registration as a read answers it: judged at the server's time, its `asOf` (Q-UI-1701). */
+  private read(b: Bastion): Bastion {
+    return { ...b, asOf: new Date(this.serverClock()).toISOString() };
   }
 
   override async presets(): Promise<readonly BastionPreset[]> {

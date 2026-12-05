@@ -373,6 +373,55 @@ test.describe('a text cut with room beside it (R-UI-173)', () => {
   });
 });
 
+test.describe("a technical token's name fits its column (R-UI-171)", () => {
+  // A token's name of 63 characters in the first column of a list, with the app's stylesheet: the column declares its least width
+  // (9.5 rem, as the token lists do) and the list is as wide as its room.
+  const name = 'release-pipeline-production-eu-central-1-artifact-publisher-ci1';
+  const list = (width: number, cls: 'fit-name' | 'ellipsis'): string => {
+    const cell =
+      cls === 'fit-name'
+        ? `<span id="name" class="fit-name" translate="no" title="${name}">${name}</span>`
+        : `<span id="name" class="ellipsis" translate="no" title="${name}">${name}</span>`;
+    return (
+      `<div class="quader-data-table" style="inline-size: ${width}px"><div class="table-frame"><div class="table-scroll">` +
+      '<table class="data" style="inline-size: 100%"><thead><tr><th scope="col" style="min-inline-size: 9.5rem">Token</th>' +
+      '<th scope="col">Last used</th><th scope="col">Actions</th></tr></thead><tbody><tr>' +
+      `<th scope="row">${cell}<code class="secondary" translate="no">qdr_tt_k3…</code></th>` +
+      '<td>4 minutes ago</td><td class="actions"><button type="button" class="btn btn-tertiary">Rotate</button></td>' +
+      '</tr></tbody></table></div></div></div>'
+    );
+  };
+  const cut = (page: Page): Promise<number> =>
+    page.evaluate(() => {
+      const el = document.getElementById('name')!;
+      return el.scrollWidth - el.clientWidth;
+    });
+
+  test('R-UI-171 a name of 63 characters stands whole where the column has the room; cut at 24 characters beside it, the check clipped finds it', async ({
+    page,
+  }) => {
+    const whole = await check(page, list(1200, 'fit-name'), '', true);
+    expect(whole, describe(whole)).toEqual([]);
+    expect(await cut(page)).toBeLessThanOrEqual(1);
+    const capped = await check(page, list(1200, 'ellipsis'), '', true);
+    expect(only(capped, 'clipped'), describe(capped)).toHaveLength(1);
+  });
+
+  test('R-UI-171 where the column has no room the name is cut with an ellipsis at its edge and asks no more of the column than its declared width', async ({
+    page,
+  }) => {
+    const narrow = await check(page, list(400, 'fit-name'), '', true);
+    expect(narrow, describe(narrow)).toEqual([]);
+    expect(await cut(page)).toBeGreaterThan(1);
+    // The list is no wider than its room: the name did not widen the column past it.
+    const over = await page.evaluate(() => {
+      const region = document.querySelector('.table-scroll')!;
+      return region.scrollWidth - region.clientWidth;
+    });
+    expect(over).toBeLessThanOrEqual(0);
+  });
+});
+
 test.describe('a button joined to a field (R-UI-175)', () => {
   test('R-UI-175 a joined button that the line rule gave margins of -8 px is 48 px beside a field of 32 and is found', async ({
     page,

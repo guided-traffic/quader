@@ -11,7 +11,7 @@ import { PageHeader } from '../../shared/ui/page-header';
 import { TabStrip } from '../../shared/ui/tab-strip';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { LimitRules } from '../limits/limit-rules';
-import { ReportedBlock, blockReasonText, reportedBlocks } from './bastion-state';
+import { ReportedBlock, blockReasonText, judgedAt, reportedBlocks } from './bastion-state';
 
 /**
  * The registration the tabs of a Bastion's limits page read (R-UI-241): its name from the address, and the registration with the state
@@ -151,7 +151,7 @@ export class BastionRulesTab {
       @for (b of blocks(); track b.replica + b.address) {
         <tr>
           <th scope="row" class="wrap-name" translate="no">{{ b.address }}</th>
-          <td><quader-time-ago [at]="b.until" absolute="title" /></td>
+          <td><quader-time-ago [at]="b.until" absolute="title" [now]="now()" /></td>
           <td>{{ reasonText(b.reason) }}</td>
           <td class="wrap-name replica" translate="no">{{ b.replica }}</td>
         </tr>
@@ -180,6 +180,11 @@ export class BastionBlocksTab {
 
   protected readonly blocks = computed<readonly ReportedBlock[]>(() => {
     const b = this.state.bastion();
-    return b ? reportedBlocks(b, Date.now()) : [];
+    return b ? reportedBlocks(b, judgedAt(b)) : [];
+  });
+  /** The blocks are judged at the server's time of the read, never the browser's (Q-UI-1701). */
+  protected readonly now = computed(() => {
+    const b = this.state.bastion();
+    return b ? judgedAt(b) : null;
   });
 }

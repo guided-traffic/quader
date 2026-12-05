@@ -315,6 +315,9 @@ At most four builders at once (rule 10 of the project plan). The waves are the o
   theirs, and at its end the card's **Created** (`[details-end]`). The card (`bastion-card.ts`, Q-UI-1622, Q-UI-1623, Q-UI-1629) has a
   head with the state, the mark **Helm configuration** (a lock and the words) and the actions, and ends with the closed sections **Replicas** and **Tokens**,
   whose line is `contactHealth` and `tokenHealth` of `bastion-state.ts` (`tokenExpiry` and `BASTION_TOKEN_WARN_DAYS` moved there too).
+  Every time of the card, of its limits (`bastion-limits.ts`, `bastion-switches.ts`) and of the blocks' page is judged at `judgedAt` of
+  `bastion-state.ts`, the registration's `asOf` (the server's time of the read that judged `state`, set by `toBastionLimits`), never at
+  the browser's clock; the card passes it to each `<quader-time-ago [now]>` (Q-UI-1701).
 - **Reworked by W-41 C1** (2026-11-27, R-UI-240, Q-UI-1640 to Q-UI-1643, bastion.md R-BAS-133, R-BAS-131): the card folds to its head
   (`open`, a `linkedSignal` of `cardWarns` in [bastion-fold.ts](../../web/src/app/features/bastions/bastion-fold.ts), which also holds
   `BastionFold`, the viewer's choices in local storage; the list passes `single` and reads fast while a card is `disabling` or
