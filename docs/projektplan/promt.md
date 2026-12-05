@@ -1979,6 +1979,26 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   beside it, left as it is: the `month` picture in light is taken in the window's first height at every width (the shot finds an
   overlay pane with text and does not grow the window; which one is not checked, likely the tooltip of the time range's button the walk
   clicked); and every screen pays at least five settles a state.
+- **Finding, run 47511729847 (2026-12-05, head b96fcf66a): `unit tests` red in `TestFlightLockWait`, "a killed holder frees the flight
+  within the TTL plus the poll interval": "takeover: Wait did not return within 1.2s".** The commit touched only an integration test
+  and the plan. **Cause, the test's clock:** the case asserted R-ARCH-033 in wall time, TTL 600 ms + poll 100 ms + 500 ms of slack,
+  while the key's expiry (`memServer`), the waiter's poll timer and the hold's extension ticker all ran on the wall clock too; under
+  `-race` and coverage on a loaded runner a stall of the waiter's goroutine above the slack failed it, whatever the lock did (not
+  reproduced locally). The siblings had the same weakness: the dropped-message case held the poll to 300 ms of wall time (it failed 5
+  times in one local run of 150 parallel copies at `GOMAXPROCS=1` beside a CPU burner, none in two more), the extension case wanted
+  five extensions and a living key after 1.3 s of sleep (it failed 2 of 2 under a SIGSTOP throttle of 400 ms in 500 ms), the loss
+  cases waited 1.2 s for an extension, the re-subscription case slept 100 ms for the waiter's first look, and every case on the wall
+  clock let a stalled extension expire the 600 ms key. **Fixed in the commit above this entry's (test, with a seam that keeps
+  production as it was):** the lock takes its poll timer and extension ticker from a `flightClock` (`wallClock` in production, the
+  same `time.NewTimer`/`time.NewTicker`); the tests run the lock and `memServer`'s expiry on one `manualClock` that moves only on
+  `Advance`, and assert in looks and extensions: the killed holder is freed at the look at TTL + poll and not before the TTL, the
+  dropped message one poll later (exactly two looks), one extension per third of the TTL for two lifetimes, the loss at the first
+  extension. `expect` lost its bound; its 30 s `waitGuard` only ends a hang. The takeover in wall time is a case of its own, run only
+  with `QUADER_PERF_GATE=1` (`make test-performance`, Q-ARCH-220); `TestFlightLockConcurrentFlights` keeps the wall clock (a waiter
+  that missed the message needs the poll to run by itself). Two mutations (poll at twice the interval, extension at half the TTL) fail
+  the new cases. Left as they were, other wall-clock bounds of the package: the open-breaker case's 250 ms
+  (`TestFlightLockUnavailable`, no call is proven by the server's command count; the bound needs a seam in the command path),
+  `valkey_negative_test.go`'s 10 s, `valkey_test.go`'s 5 s and `replica_registry_stop_test.go`'s 2 s.
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
