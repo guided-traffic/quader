@@ -1908,6 +1908,11 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   1.6.0, so `.github/actions/zstd`, its 62 steps, `ZSTD_VERSION`/`ZSTD_SHA256` and `zstd_test.go` are removed; the cache method stays
   zstd on both kinds and an entry stays one (`@actions/cache` keys the method, not the program's version). Open: a later move of the
   hosted image's zstd is followed by the runners' image by hand.
+- **The owner, 2026-12-05 midday, on the open point above:** "zstd update selbstständig nachziehen" — a standing release: when the
+  GitHub-hosted `ubuntu-24.04` image moves to a newer zstd, the development agent builds that version into the runners' image
+  (container-images), releases it and moves the runners' tag (flux-runner) without asking, after a nightly has ended, so one version
+  stays on every runner. Checked at a run's start against the hosted image's software list and whenever a job log names another
+  version. The release covers zstd alone; any other change in container-images still needs his word.
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
   `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,
