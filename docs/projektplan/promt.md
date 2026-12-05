@@ -1899,6 +1899,15 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   his HelmRelease, its secret into `s-quader-ci-bitbucket.enc.yml` (prepared in his Flux checkout, not committed). (4) "Ansible
   Galaxy" needs nothing (public); H-842 is Red Hat's Automation Hub, which needs an offline token of a Red Hat account with hub
   access, entered by him as the credential of a remote repository on his installation. (5) Entra stays open; nothing waits on it.
+- **zstd in the runners' image, 2026-12-05 (Q-ARCH-1061, the owner's release of the morning):** the GitHub-hosted ubuntu-24.04 image
+  carries zstd 1.6.0 (image 20261129.29, the latest release it builds; the log of job 145537247446 shows the action replacing it with
+  the pin 1.5.7), so by the rule of one version the runners' image builds 1.6.0, not the pin, from the release's source after its
+  SHA-256 check: container-images abfe59f (1.5.7) and 4ce0f43 (1.6.0), tag `2.338.2-20261205091059` (build 47502715025, `zstd
+  --version` 1.6.0 read in the image on amd64 and arm64), rolled out after the nightly 47479778912 had ended (flux-runner e866e0c;
+  both scale sets carry the tag, read on the cluster). Every job runs on `self-hosted`, `large` or `ubuntu-24.04`, all with zstd
+  1.6.0, so `.github/actions/zstd`, its 62 steps, `ZSTD_VERSION`/`ZSTD_SHA256` and `zstd_test.go` are removed; the cache method stays
+  zstd on both kinds and an entry stays one (`@actions/cache` keys the method, not the program's version). Open: a later move of the
+  hosted image's zstd is followed by the runners' image by hand.
 - **Finding, 2026-12-04: `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` red once (shard a, run 47257457654, released all the same).** The
   commits since the green run change only docs, the measurement tool and an OpenAPI description; the test writes a signature and a
   deprecation directly and reads the list on a replica of the role api right after — likely a read before its own write is visible. A
