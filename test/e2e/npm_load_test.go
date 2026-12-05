@@ -295,7 +295,8 @@ func pacedSATokens(t testing.TB, adm *api, sa string, n, ttl int) []string {
 
 // ciLoopScript is one npm ci loop: the lockfile install with an empty client cache, again and again until the file
 // stop appears, on the loop's two tokens in turn. Each command writes `R ci <start ms> <end ms> <exit status> <n>`;
-// the output of a failed one stays.
+// the output of a failed one stays. With CI_EVERY_MS set, a command starts at most that often, counted from the start of the
+// previous one (npmLoadOpts.ciEvery); without it the next starts as soon as the last ended.
 const ciLoopScript = `#!/bin/sh
 mkdir -p out caches
 first="$QUADER_TOKEN"
@@ -312,6 +313,9 @@ while [ ! -e stop ]; do
   rm -rf "$cache" node_modules
   [ "$rc" -eq 0 ] && rm -f "out/$n.log"
   echo "R ci $start $end $rc $n" >>records
+  if [ -n "${CI_EVERY_MS:-}" ]; then
+    while [ ! -e stop ] && [ $(( $(date +%s%3N) - start )) -lt "$CI_EVERY_MS" ]; do sleep 0.2; done
+  fi
 done
 echo finished >finished
 `
@@ -344,6 +348,9 @@ type npmLoadOpts struct {
 	// allDocuments makes k6 ask for the document of every package the lockfile locks instead of the local packages and
 	// twenty corpus roots, so a replaced packages replica renders hundreds of documents again (the drain per role, Q-HA-94).
 	allDocuments bool
+	// ciEvery, when set, starts each loop's npm ci at most that often instead of as soon as the last one ended, so the loops'
+	// rate does not follow the speed of the server (the drain per role, Q-HA-512).
+	ciEvery time.Duration
 }
 
 // haFullLoad is the npm part of R-HA-059's load; the pod-crash scenario of R-HA-052 runs without k6.
@@ -373,6 +380,9 @@ func startNPMLoad(t *testing.T, h *npmHAFixture, name string, o npmLoadOpts) *np
 		c := newNPMClient(t, h.fx, haRow, i%pods)
 		c.token = h.tokens[2*i]
 		c.extraEnv = []string{"QUADER_TOKEN_ALT=" + h.tokens[2*i+1]}
+		if o.ciEvery > 0 {
+			c.extraEnv = append(c.extraEnv, "CI_EVERY_MS="+strconv.FormatInt(o.ciEvery.Milliseconds(), 10))
+		}
 		c.tag = fmt.Sprintf("ha-%s-%s-ci%d", h.fx.run, name, i)
 		dir := c.dir("loop")
 		c.sh("/work", `rm -rf "/work/`+c.tag+`" && mkdir -p "`+dir+`"`)
@@ -415,7 +425,7 @@ func startNPMLoad(t *testing.T, h *npmHAFixture, name string, o npmLoadOpts) *np
 		}
 		l.k6 = startK6Script(t, "npm-"+name, "npm.js", time.Hour, k6Opts{rate: haK6Rate, prefix: "N ", token: strings.Join(h.k6Tokens(), "\n"), files: map[string][]byte{"npm-fixture.json": input}})
 	}
-	t.Logf("npm load %s: %d npm ci loops, publish %v, k6 %v, every locked package's document %v", name, o.ciLoops, o.publish, o.k6, o.allDocuments)
+	t.Logf("npm load %s: %d npm ci loops (a command at most every %s, 0s: as soon as the last ended), publish %v, k6 %v, every locked package's document %v", name, o.ciLoops, o.ciEvery, o.publish, o.k6, o.allDocuments)
 	return l
 }
 

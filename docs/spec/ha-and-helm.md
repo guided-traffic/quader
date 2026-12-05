@@ -1881,7 +1881,7 @@ its own:
 
 | Load | Rate |
 |---|---|
-| `npm ci --cache "$(mktemp -d)"` of a fixture with at least 400 locked dependencies through `npm-all` (remote and local members, cache warm) | 8 parallel loops |
+| `npm ci --cache "$(mktemp -d)"` of a fixture with at least 400 locked dependencies through `npm-all` (remote and local members, cache warm) | 8 parallel loops, each starting a command at most every 11 s ([Q-HA-512](#q-ha-512--the-npm-ci-loops-of-the-drain-per-role-start-a-command-at-most-every-11-s)) |
 | `npm publish` of a new version to `npm-local` | one every 10 s |
 | k6 `constant-arrival-rate` against the edge: the npm package document of every package the fixture locks, in the form `npm install` asks for, and npm tarballs of 1–5 MB, five to three | 120 requests/s |
 | k6 against the edge: `GET /api/v1/system/ping` and `GET /api/v1/system/replicas` | 100 requests/s |
@@ -13778,6 +13778,41 @@ query or a migration after 00169); `TestR_HA_013_ASearchFindsALetterOutsideASCII
 `TestR_VULN_020_ThePackageFilterFollowsTheNameRuleOfTheFormat` and `TestR_VULN_028_ThePackagePrefixReadsItsIndex`
 ([package_filter_test.go](../../test/integration/vulnapi/package_filter_test.go),
 [prefix_plan_test.go](../../test/integration/vulnapi/prefix_plan_test.go), integration, `vulnapi`).
+
+### Q-HA-512 · The npm ci loops of the drain per role start a command at most every 11 s
+
+Status: **Decided by the development agent** (finding of the nightly 47479778912, 2026-12-05); it stands until the owner objects.
+
+Context: `e2e (drain-roles)` missed the documents' condition of "A drain per role" on a night without a neighbour (no other job of
+Test and Release beside the leg): the p99 of k6's documents from the first eviction until 2 minutes after the last replacement was
+581 ms against the bound of 392 ms (twice the larger of the warm-up's 190 ms and the post-drain window's 196 ms); while `packages` was
+drained it was 938 ms, in the phases of the other roles 174 to 291 ms. The slow documents were those of the three replacement
+`packages` replicas in their first 20 to 30 s (p99 950, 972 and 552 ms per replica), whose rendition caches are cold; the server's log
+puts about 1.2 s into one such document with a single object-store read of 23 ms, the rest waiting for the CPU. Every `packages` replica
+ran on one core (`GOMAXPROCS` 1, from the dev profile's request of 250m) at 0.92 to 0.93 of it in the warm-up already, so a replacement's
+renders had no core left. The read of the nightlies since 2026-11-24 shows why the margin went: under the same k6 rate the eight `npm
+ci` loops ran 530 and 486 commands (11.0 and 12.0 s each, nightlies of 2026-11-24 and 2026-11-26) and 827 and 835 since 2026-11-28 (6.9 s
+each); a `packages` replica served about 30,000 tarballs to npm in its life before and 47,500 since, and its CPU in the warm-up rose from
+0.76 to 0.93 cores. The commands became faster when the parallel-transfer limit of a technical token went from 50 to 1,000
+([usage-and-limits.md](usage-and-limits.md) Q-LIM-294, 2026-11-26, first in the nightly of 2026-11-27): before it, one npm tarball in ten
+waited about a second (p90 1,045 ms of tarballs of 5 KiB, against 145 ms since). The loops run as fast as the server lets them, so a
+change of the server changed the load the latency condition compares, and the load since passes R-HA-059 rule 1: the peak of 2.8
+cores that the three replicas carry is more than two replicas of one core carry.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Each loop starts its next `npm ci` at most every 11 s (chosen) | The loops' rate is the one they had while the limit held them, whatever the server's speed; a command that takes longer starts the next at once | The load is the same every night, as k6's arrival rate already is; the condition was calibrated at this rate (ratio 1.15 to 1.36 in ten nightlies, Q-HA-497); less CPU on the shared runner than now | The loops no longer show how fast `npm ci` can go; rule 1's margin at this rate (0.76 of a core per replica) was measured, not computed |
+| (b) `packages` with two cores in the set (a CPU request of 2) | Capacity for the load as it is | Rule 1 holds for the measured peak | The loops speed up with the server until the next thing saturates, which costs the shared runner more CPU and leaves the load undefined; the chart's default runs one core |
+| (c) Raise the factor of the condition | — | Nothing to build | Hides a regression of the cold path on a quiet night |
+| (d) As it is | — | — | The condition reads a saturation the load produced, not the cold caches |
+
+**Choice:** (a). The drain per role measures what the cold caches of the replacements add (Q-HA-94); that needs a load whose rate does
+not follow the server, and a margin per replica that leaves the renders a core. 11 s is the measured rate of the two nightlies before
+the limit changed; the other npm loads (`TestNPMHA`, the drains under the full load, the pooler legs) keep their closed loops, since they
+replace one `packages` replica at a time, not each of them, and passed in the same nightly. **Applied in the spec:** R-HA-059 ("A drain
+per role", the load table). Code: `npmLoadOpts.ciEvery` and the loop script ([npm_load_test.go](../../test/e2e/npm_load_test.go)),
+`drainRolesCIEvery` ([e14_drain_roles_test.go](../../test/e2e/e14_drain_roles_test.go)). Not run on a cluster before it landed: the next
+nightly's `drain-roles` leg shows the commands (about 530) and the replicas' CPU in its evidence.
 
 ### H-37 · A database restore revives revoked credentials and removed grants
 
