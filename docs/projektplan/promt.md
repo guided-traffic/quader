@@ -1920,6 +1920,14 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   tag keeps its image and layers forever. **The owner's answer: "#82 Speicher aufräumen".** Next: a planner works #82 out against
   main (D11 keeps a remote's cache out of it); the owner's own figure, the safety window for digest pulls, and any other choice the
   plan finds are presented one at a time before the build.
+- **The owner, right after, widening #82:** "Speicher aufräumen beziehe ich auf alle Formate. Es muss möglichkeiten geben, Artefakte
+  über bestimmte Regeln zu löschen: - längere Zeit nicht mehr herunter geladen - nicht die aktuelle major Version - älterer
+  Patch-Level einer älteren Minor-Version so was in der Art, du findest bestimmt sinnvolle Regeln. Das ganze muss als Permanente Regel
+  oder einmalige Regel auszuspielen sein. Es muss möglich sein, direkt zu löschen oder als "geplante löschung" zu markieren und dann
+  auf Kopfdruck oder Zeitpunkt die geplante Löschung durchzuführen." — read by the development agent: #82 becomes cleanup rules over
+  the versions of every format (a small rule set defined through each format's version order), permanent or one-time, deleting
+  directly or marking a scheduled deletion executed by a button or at a time, with the sweep of unreferenced files and untagged
+  manifests beneath it. Whether such rules may also clean a remote's cache is a question for him (D11 speaks of upstream deletions).
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
   `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,
