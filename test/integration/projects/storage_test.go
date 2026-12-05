@@ -173,17 +173,18 @@ func (f *fixture) overviewArtifacts(r *stack.Replica) (count, bytes, stored int6
 	return int64(c), int64(b), int64(st)
 }
 
-// listedSizes reads logicalBytes of every repository of the list at the path as the person, by <project>/<key>.
-func (f *fixture) listedSizes(person stack.Person, path string, hdr ...string) map[string]int64 {
-	f.t.Helper()
+// listedSizes reads logicalBytes of every repository of the list at the path as the person, by <project>/<key>; a failure ends t,
+// the subtest that asks.
+func (f *fixture) listedSizes(t *testing.T, person stack.Person, path string, hdr ...string) map[string]int64 {
+	t.Helper()
 	r := f.cl.Do(person.Name, "GET", path, nil, hdr...)
-	wantStatus(f.t, r, 200, "")
+	wantStatus(t, r, 200, "")
 	out := map[string]int64{}
-	for _, it := range r.JSON(f.t)["items"].([]any) {
+	for _, it := range r.JSON(t)["items"].([]any) {
 		m := it.(map[string]any)
 		v, ok := m["logicalBytes"].(float64)
 		if !ok {
-			f.t.Fatalf("%s/%s carries no logicalBytes: %s", m["project"], m["key"], r.Body)
+			t.Fatalf("%s/%s carries no logicalBytes: %s", m["project"], m["key"], r.Body)
 		}
 		out[fmt.Sprint(m["project"], "/", m["key"])] = int64(v)
 	}
@@ -219,18 +220,18 @@ func TestR_REPO_012_TheListAndTheOverviewShowTheGrossSize(t *testing.T) {
 	f.fold()
 
 	t.Run("R-REPO-012 each repository carries its gross size: the blob both hold counts in each", func(t *testing.T) {
-		got := f.listedSizes(f.admin, "/api/v1/repositories")
+		got := f.listedSizes(t, f.admin, "/api/v1/repositories")
 		if got["web/libs"] != 1250 || got["web/tools"] != 1000 || got["data/files"] != 1250 {
 			t.Errorf("the list of every project shows %v", got)
 		}
-		if in := f.listedSizes(f.admin, base+"/web/repositories"); in["web/libs"] != 1250 || in["web/tools"] != 1000 {
+		if in := f.listedSizes(t, f.admin, base+"/web/repositories"); in["web/libs"] != 1250 || in["web/tools"] != 1000 {
 			t.Errorf("the project's list shows %v", in)
 		}
 	})
 	t.Run("R-REPO-012 a reader of the project reads the sizes of the repositories it sees", func(t *testing.T) {
 		added := f.member("web", "user:bob", "reader")
 		wantStatus(t, added, 201, "")
-		got := f.listedSizes(f.bob, base+"/web/repositories", authz.HeaderMinEpoch, fmt.Sprint(added.Epoch()))
+		got := f.listedSizes(t, f.bob, base+"/web/repositories", authz.HeaderMinEpoch, fmt.Sprint(added.Epoch()))
 		if got["web/libs"] != 1250 || got["web/tools"] != 1000 {
 			t.Errorf("bob reads %v", got)
 		}
@@ -247,7 +248,7 @@ func TestR_REPO_012_TheListAndTheOverviewShowTheGrossSize(t *testing.T) {
 	t.Run("R-REPO-012 R-OPS-004 a deletion lowers the figures, and the other holders of the content keep theirs", func(t *testing.T) {
 		f.e.Exec(`DELETE FROM items WHERE repo_id = $1 AND path = 'setup.bin'`, f.repoID("data", "files"))
 		f.fold()
-		got := f.listedSizes(f.admin, "/api/v1/repositories")
+		got := f.listedSizes(t, f.admin, "/api/v1/repositories")
 		if got["data/files"] != 250 || got["web/libs"] != 1250 || got["web/tools"] != 1000 {
 			t.Errorf("after the deletion the list shows %v", got)
 		}
@@ -260,24 +261,24 @@ func TestR_REPO_012_TheListAndTheOverviewShowTheGrossSize(t *testing.T) {
 }
 
 // projectFigures reads the repository count and the gross size of the project as the person, from the list and from the read;
-// the test fails unless both answer the same.
-func (f *fixture) projectFigures(person stack.Person, project string, hdr ...string) (repos, bytes int64) {
-	f.t.Helper()
+// t, the subtest that asks, fails unless both answer the same.
+func (f *fixture) projectFigures(t *testing.T, person stack.Person, project string, hdr ...string) (repos, bytes int64) {
+	t.Helper()
 	read := f.cl.Do(person.Name, "GET", base+"/"+project, nil, hdr...)
-	wantStatus(f.t, read, 200, "")
-	doc := read.JSON(f.t)
+	wantStatus(t, read, 200, "")
+	doc := read.JSON(t)
 	list := f.cl.Do(person.Name, "GET", base, nil, hdr...)
-	wantStatus(f.t, list, 200, "")
-	for _, it := range list.Items(f.t) {
+	wantStatus(t, list, 200, "")
+	for _, it := range list.Items(t) {
 		if it["key"] == project && (it["repositories"] != doc["repositories"] || it["logicalBytes"] != doc["logicalBytes"]) {
-			f.t.Fatalf("the list counts %v repositories of %v bytes, the read %v of %v", it["repositories"], it["logicalBytes"],
+			t.Fatalf("the list counts %v repositories of %v bytes, the read %v of %v", it["repositories"], it["logicalBytes"],
 				doc["repositories"], doc["logicalBytes"])
 		}
 	}
 	r, okR := doc["repositories"].(float64)
 	b, okB := doc["logicalBytes"].(float64)
 	if !okR || !okB {
-		f.t.Fatalf("%s carries no figures: %s", project, read.Body)
+		t.Fatalf("%s carries no figures: %s", project, read.Body)
 	}
 	return int64(r), int64(b)
 }
@@ -298,6 +299,13 @@ func TestR_STOR_049_AProjectsFiguresCountWhatTheCallerReads(t *testing.T) {
 	added := f.member("pub", "user:alice", "reader")
 	wantStatus(t, added, 201, "")
 	minEpoch := []string{authz.HeaderMinEpoch, fmt.Sprint(added.Epoch())}
+	// An anonymous request cannot name an epoch (R-AUTHZ-032), so it decides on the index its replica holds, and a replica that
+	// did not create a repository holds it only once the change log or its next build brought it. Every replica is brought to
+	// the member's epoch first, by an authenticated read that names it: the build that read waits for is one snapshot taken after
+	// the repositories were created (R-AUTHZ-028), so the anonymous case reads them on whichever replica answers.
+	for _, r := range f.cl.Replicas {
+		wantStatus(t, r.Do(f.admin.Name, "GET", base+"/pub", nil, minEpoch...), 200, "")
+	}
 
 	for _, c := range []struct {
 		name         string
@@ -315,12 +323,12 @@ func TestR_STOR_049_AProjectsFiguresCountWhatTheCallerReads(t *testing.T) {
 			if c.person.Name == "" {
 				hdr = nil // the minimum epoch applies to an authenticated caller only
 			}
-			repos, bytes := f.projectFigures(c.person, "pub", hdr...)
+			repos, bytes := f.projectFigures(t, c.person, "pub", hdr...)
 			if repos != c.repos || bytes != c.bytes {
 				t.Errorf("counts %d repositories of %d bytes, want %d of %d", repos, bytes, c.repos, c.bytes)
 			}
 			var listed int64
-			for _, b := range f.listedSizes(c.person, base+"/pub/repositories", hdr...) {
+			for _, b := range f.listedSizes(t, c.person, base+"/pub/repositories", hdr...) {
 				listed += b
 			}
 			if listed != bytes {
