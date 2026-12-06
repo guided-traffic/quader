@@ -2819,7 +2819,7 @@ page shows **Used by** right after **Dependencies**, in npm, NuGet, Debian and A
 dependent, its name a link to its version that uses the version on the page (else its newest that depends), the version, then each
 relation as the format names it (the kind, the name it asks for where it is a name the package provides, the range muted), and a mark only
 where the range does not hold the version: **other version**, a neutral badge, or **range not read**, muted, each with its sentence on
-hover and focus ("^2.0.0 does not include 1.4.0."; "latest is no version range npm reads: whether it takes 1.4.0 is not known.";
+hover and focus ("^2.0.0 does not include 1.4.0."; "latest is no version range for npm, so whether it takes 1.4.0 is not known.";
 [Q-UI-1709](#q-ui-1709--used-by-marks-only-a-range-that-does-not-hold-the-version-or-cannot-be-read)). The heading's help sign says that a line names the newest version that uses this one and that a mark
 stands only where a range asks for another version or cannot be read. Past 50: "and N more." and **Packages of this project that use it**,
 the project's package list filtered by `dependsOn`, where the filter is a chip **Depends on**. None: "No package the installation holds

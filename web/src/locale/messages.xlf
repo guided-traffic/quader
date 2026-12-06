@@ -69503,7 +69503,7 @@
         <note category="location">src/app/views/packages/used-by.ts:63</note>
       </notes>
       <segment>
-        <source><ph id="0" equiv="range" disp="range"/> is no version range <ph id="1" equiv="client" disp="client"/> reads: whether it takes <ph id="2" equiv="version" disp="version"/> is not known.</source>
+        <source><ph id="0" equiv="range" disp="range"/> is no version range for <ph id="1" equiv="client" disp="client"/>, so whether it takes <ph id="2" equiv="version" disp="version"/> is not known.</source>
       </segment>
     </unit>
     <unit id="pkg.used-by.other">

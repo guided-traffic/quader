@@ -250,7 +250,6 @@ export class FakeProjectsApi extends ProjectsApi {
     this.find(key);
     if (!/^(user|group):/.test(principal)) throw problem(422, 'principal_not_allowed');
     const list = this.memberLists[key] ?? [];
-    const current = list.find((m) => m.principal === principal);
     const next = memberOf(key, principal, role);
     this.memberLists[key] = [...list.filter((m) => m.principal !== principal), next].sort((a, b) =>
       a.principal.localeCompare(b.principal),

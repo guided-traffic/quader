@@ -60,7 +60,7 @@ export function relationsOf(p: PackageDependent, name: string, version: string):
       return {
         parts,
         mark: 'unread' as const,
-        tip: $localize`:@@pkg.used-by.unread-tip:${range}:range: is no version range ${client}:client: reads: whether it takes ${version}:version: is not known.`,
+        tip: $localize`:@@pkg.used-by.unread-tip:${range}:range: is no version range for ${client}:client:, so whether it takes ${version}:version: is not known.`,
       };
     }
     return { parts, mark: null, tip: '' };

@@ -312,7 +312,7 @@ describe('The page of a version (R-UI-111)', () => {
     expect(line('deb', 'mail-transport-agent', '>= 3', 'no').tip).toBe('This version does not provide mail-transport-agent at a version that meets >= 3.');
     expect(line('deb', 'smtp-server', '', 'no').tip).toBe('This version does not provide smtp-server.');
     const unread = line('ansible', 'lib', '>= 1.0', 'unknown');
-    expect([unread.mark, unread.tip]).toEqual(['unread', '>= 1.0 is no version range ansible-galaxy reads: whether it takes 1.4.0 is not known.']);
+    expect([unread.mark, unread.tip]).toEqual(['unread', '>= 1.0 is no version range for ansible-galaxy, so whether it takes 1.4.0 is not known.']);
   });
 
   it('R-API-086 Used by claims no more than the reader may know when nothing depends on the package', async () => {

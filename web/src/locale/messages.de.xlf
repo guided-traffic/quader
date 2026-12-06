@@ -78050,8 +78050,8 @@
         <note category="location">src/app/views/packages/used-by.ts:63</note>
       </notes>
       <segment>
-        <source><ph id="0" equiv="range" disp="range"/> is no version range <ph id="1" equiv="client" disp="client"/> reads: whether it takes <ph id="2" equiv="version" disp="version"/> is not known.</source>
-        <target><ph id="0" equiv="range" disp="range"/> ist kein Versionsbereich, den <ph id="1" equiv="client" disp="client"/> liest: Ob er <ph id="2" equiv="version" disp="version"/> nimmt, ist nicht bekannt.</target>
+        <source><ph id="0" equiv="range" disp="range"/> is no version range for <ph id="1" equiv="client" disp="client"/>, so whether it takes <ph id="2" equiv="version" disp="version"/> is not known.</source>
+        <target><ph id="0" equiv="range" disp="range"/> ist kein Versionsbereich für <ph id="1" equiv="client" disp="client"/>, daher ist nicht bekannt, ob er <ph id="2" equiv="version" disp="version"/> nimmt.</target>
       </segment>
     </unit>
     <unit id="pkg.used-by.other">
