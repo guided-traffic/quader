@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { QuaderDialog } from '../../shared/ui/dialog';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -56,7 +56,7 @@ export function groupOriginLabel(origin: Group['origin']): string {
       [controls]="panel.panelId"
     />
     <quader-filter-panel #panel [(open)]="panelOpen" [activeCount]="chips().length" (apply)="apply()" (clearAll)="clear()" (dismissed)="restage()">
-      <quader-select-field i18n-label="@@groups.origin" label="Origin" name="origin" [options]="originOptions" [(value)]="origin" />
+      <quader-select-field i18n-label="@@groups.origin" label="Origin" name="origin" [options]="originOptions" [(value)]="originField" />
     </quader-filter-panel>
 
     <quader-data-table
@@ -93,7 +93,7 @@ export function groupOriginLabel(origin: Group['origin']): string {
   `,
   styleUrl: '../../shared/access/access.scss',
 })
-export class GroupList {
+export class GroupList implements OnInit {
   private readonly api = inject(IdentityApi);
   private readonly dialog = inject(QuaderDialog);
   private readonly router = inject(Router);
@@ -101,7 +101,7 @@ export class GroupList {
 
   protected readonly list = new PagedResource<Group>();
   protected readonly q = signal('');
-  protected readonly origin = signal('');
+  protected readonly originField = signal('');
   protected readonly panelOpen = signal(false);
   /** The filters the list shows now; the drawer's field stages the next one. */
   protected readonly applied = signal<GroupFilters>({});
@@ -133,14 +133,22 @@ export class GroupList {
     { value: 'scim', label: groupOriginLabel('scim') },
   ];
 
-  constructor() {
+  /**
+   * The origin the address names (`?origin=scim`): the list opens filtered by it, as the counts of the SCIM section link to it
+   * (Q-UI-1803). An origin the drawer does not offer is ignored.
+   */
+  readonly origin = input<string | undefined>();
+
+  ngOnInit(): void {
+    const origin = this.origin();
+    if (origin && this.originOptions.some((o) => o.value === origin)) this.originField.set(origin);
     void this.apply();
   }
 
   protected async apply(): Promise<void> {
     const filters: GroupFilters = {
       q: this.q().trim() || undefined,
-      origin: (this.origin() || undefined) as GroupFilters['origin'],
+      origin: (this.originField() || undefined) as GroupFilters['origin'],
     };
     this.applied.set(filters);
     const sort = this.sort();
@@ -160,17 +168,17 @@ export class GroupList {
 
   /** The drawer's field back to the filter the list shows: it closed without **Apply**. */
   protected restage(): void {
-    this.origin.set(this.applied().origin ?? '');
+    this.originField.set(this.applied().origin ?? '');
   }
 
   protected removeChip(chip: ListChip): void {
-    if (chip.key === 'origin') this.origin.set('');
+    if (chip.key === 'origin') this.originField.set('');
     void this.apply();
   }
 
   /** **Clear all** of the drawer: its filter goes; the search text is the field's and stays. */
   protected clear(): void {
-    this.origin.set('');
+    this.originField.set('');
     void this.apply();
   }
 

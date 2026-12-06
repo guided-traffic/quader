@@ -36,6 +36,11 @@ import { UserCiAccounts } from './user-ci-accounts';
  * memberships from the identity provider or SCIM are read-only with a badge; manual ones are
  * editable. The self-lockout guard of R-UI-005 is shown before the API refuses it: nobody can
  * disable or delete themselves here.
+ *
+ * A user SCIM provisions (origin `scim`, R-AUTH-039, Q-UI-1802) says so at the top: its display name and email are read-only with no
+ * **Save changes**, since the server answers `409 managed_by_scim`; the external flag and manual memberships stay Quader's. **Disable**
+ * and **Delete** stay; **Enable** is offered only after an administrator's own disable, which SCIM never lifts (Q-AUTH-663), and
+ * otherwise a line says that the identity provider enables the user again.
  */
 @Component({
   selector: 'quader-user-detail',
@@ -138,7 +143,12 @@ export class UserDetail {
   });
   /** The break-glass account cannot be edited or deleted through the API. */
   protected readonly editable = computed(() => this.user()?.origin !== 'system');
-  protected readonly canEdit = computed(() => this.canWrite() && this.editable());
+  /** The identity provider provisions the user through SCIM: its name, display name and email are the provider's (Q-UI-1802). */
+  protected readonly scimManaged = computed(() => this.user()?.origin === 'scim');
+  /** Display name and email: neither the local administrator's nor a SCIM user's. */
+  protected readonly canEdit = computed(() => this.canWrite() && this.editable() && !this.scimManaged());
+  /** **Enable**: a SCIM user only after an administrator's disable; one SCIM or the dormancy disabled is the provider's to enable. */
+  protected readonly canEnable = computed(() => !this.scimManaged() || this.user()?.disabledReason === 'admin');
   /** Display name or email differ from the stored user: Save changes waits for it (Q-UI-223). */
   protected readonly dirty = computed(() => {
     const u = this.user();
@@ -150,8 +160,9 @@ export class UserDetail {
     const u = this.user();
     return u !== null && u.external !== this.external();
   });
-  /** The break-glass account is never external (R-AUTH-044); every other user's flag is edited with `identities:write`. */
-  protected readonly canEditExternal = this.canEdit;
+  /** The break-glass account is never external (R-AUTH-044); every other user's flag is edited with `identities:write`, a SCIM user's
+   *  too, since SCIM never writes it. */
+  protected readonly canEditExternal = computed(() => this.canWrite() && this.editable());
   protected readonly neverExternal = $localize`:@@user.external-system:The local administrator is never external.`;
   /** The groups that mark the user external (R-AUTH-044), named under the box: they make the user external whatever it says. */
   protected readonly markedGroups = computed(() => {

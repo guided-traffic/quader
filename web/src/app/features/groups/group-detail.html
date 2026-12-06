@@ -13,8 +13,7 @@
       <!-- Where the group comes from is a standing fact, no call to act: muted with its lock, never the warning colour (Q-UI-1661). It
            stays visible, since it says why nothing here changes it (Q-UI-1628). -->
       <p class="muted" data-testid="group-scim-note">
-        <span class="material-icons" aria-hidden="true">lock</span>
-        <ng-container i18n="@@group.scim-note">This group is managed by SCIM: its name, description and members cannot be changed here.</ng-container>
+        <span class="material-icons inline" aria-hidden="true">lock</span>&ngsp;<ng-container i18n="@@group.scim-note">This group is managed by SCIM: its name, description and members cannot be changed here.</ng-container>
       </p>
     }
     @if (g.syncDetached) {

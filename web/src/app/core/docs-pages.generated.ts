@@ -210,6 +210,8 @@ export interface DocPages {
     | 'users-groups-and-service-accounts'
     | 'where-the-settings-live';
   'administer/scim-provisioning':
+    | 'a-scim-users-page'
+    | 'connect-the-identity-provider'
     | 'keep-the-token-safe'
     | 'switch-it-on'
     | 'what-the-identity-provider-decides';

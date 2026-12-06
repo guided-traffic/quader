@@ -1,0 +1,104 @@
+<quader-disclosure
+  i18n-heading="@@scim.heading"
+  heading="SCIM provisioning"
+  [note]="note()"
+  [help]="help"
+  i18n-hint="@@scim.hint"
+  hint="The address and the token the identity provider provisions users with."
+  [(expanded)]="open"
+>
+  @let s = scim();
+  @if (!s.enabled) {
+    <p data-testid="scim-off">
+      <ng-container i18n="@@scim.off-text"><code translate="no">config.auth.scim.enabled</code> of the Helm configuration is false.</ng-container>&ngsp;<a
+        [href]="docHref('administer/scim-provisioning', 'switch-it-on')"
+        target="_blank"
+        rel="noopener"
+        i18n="@@scim.off-link"
+        >Switch on SCIM provisioning</a
+      >
+    </p>
+  } @else {
+    @if (error(); as e) {
+      <quader-error-notice [error]="e" />
+    }
+    @if (secret(); as t) {
+      <quader-token-secret [value]="t.value" [description]="secretNote" (closed)="secret.set(null)" />
+    }
+
+    <quader-setting [label]="endpointName" [help]="endpointHelp">
+      <!-- The address breaks where it must; its Copy stays beside its first line (R-UI-175). -->
+      <span class="endpoint-line"
+        ><code class="endpoint" translate="no" data-testid="scim-endpoint">{{ s.endpoint }}</code
+        ><quader-copy-button class="on-line" [value]="s.endpoint" [label]="copyEndpoint" [quiet]="true"
+      /></span>
+    </quader-setting>
+
+    <quader-setting [label]="tokenName" [help]="tokenHelp">
+      @if (s.token; as t) {
+        @if (t.declared) {
+          <span data-testid="scim-token-declared" i18n="@@scim.token-declared">Token of the Helm configuration</span
+          ><span class="badge helm"><span class="material-icons" aria-hidden="true">lock</span><ng-container i18n="@@scim.helm">Helm configuration</ng-container></span>
+        }
+        <div class="secondary">
+          <span class="dot-separated"
+            ><code translate="no">{{ t.hint }}</code
+            >@if (t.secretName; as name) {<span i18n="@@scim.token-secret">Secret <code translate="no">{{ name }}</code></span
+              >}<span i18n="@@scim.token-created">Created <quader-time-ago [at]="t.createdAt" absolute="title" /></span
+            >@if (t.expiresAt; as at) {<span i18n="@@scim.token-expires">Expires <quader-time-ago [at]="at" absolute="title" /></span
+              >} @else {<span i18n="@@scim.token-never">Never expires</span>}</span
+          >
+        </div>
+      } @else {
+        <span data-testid="scim-token-none" i18n="@@scim.token-none">None yet: the identity provider cannot call.</span>
+      }
+      @if (canWrite()) {
+        <div class="token-act">
+          @if (s.token) {
+            <button
+              class="btn btn-tertiary"
+              type="button"
+              data-testid="scim-issue"
+              [disabled]="busy()"
+              [quaderBusy]="busy()"
+              [quaderUnavailable]="s.token.declared ? declaredReason : ''"
+              (click)="issue()"
+              i18n="@@scim.issue-new"
+            >Issue new token</button>
+          } @else {
+            <button class="btn btn-confirm" type="button" data-testid="scim-issue" [disabled]="busy()" [quaderBusy]="busy()" (click)="issue()" i18n="@@scim.issue">Issue token</button>
+          }
+        </div>
+      }
+    </quader-setting>
+
+    <quader-setting [label]="providerName" [help]="providerHelp">
+      @if (provider(); as p) {
+        <span translate="no">{{ p.displayName }}</span>&ngsp;<span class="with-stop">(<code translate="no">{{ p.id }}</code>)</span>
+      } @else {
+        <code translate="no">{{ s.loginProvider }}</code>
+      }
+      <span class="badge helm"><span class="material-icons" aria-hidden="true">lock</span><ng-container i18n="@@scim.helm">Helm configuration</ng-container></span>
+    </quader-setting>
+
+    <quader-setting [label]="linkName" [help]="linkHelp">
+      {{ linkLabel(s.linkBy) }}
+      <span class="badge helm"><span class="material-icons" aria-hidden="true">lock</span><ng-container i18n="@@scim.helm">Helm configuration</ng-container></span>
+    </quader-setting>
+
+    <quader-setting [label]="lastName" [help]="lastHelp">
+      @if (s.lastRequestAt; as at) {
+        <quader-time-ago [at]="at" />
+      } @else {
+        <span data-testid="scim-never" i18n="@@scim.never">Never</span>
+      }
+    </quader-setting>
+
+    <quader-setting [label]="countsName" [help]="countsHelp">
+      <span class="dot-separated" data-testid="scim-counts"
+        ><a routerLink="/admin/users" [queryParams]="{ origin: 'scim' }" i18n="@@scim.users">{s.users, plural, =1 {1&nbsp;user} other {{{ s.users | number }}&nbsp;users}}</a
+        ><a routerLink="/admin/groups" [queryParams]="{ origin: 'scim' }" i18n="@@scim.groups">{s.groups, plural, =1 {1&nbsp;group} other {{{ s.groups | number }}&nbsp;groups}}</a></span
+      >
+    </quader-setting>
+  }
+</quader-disclosure>

@@ -143,6 +143,16 @@ describe('access services over HTTP', () => {
     expect((await prefs).etag).toBe('"2"');
   });
 
+  it('R-AUTH-039 issues the SCIM connector token with a POST of no body and returns the answer with its value', async () => {
+    const { http } = setup();
+    const issued = TestBed.inject(HttpAuthSettingsApi).issueScimToken();
+    const r = http.expectOne('/api/v1/settings/auth/scim/token');
+    expect(r.request.method).toBe('POST');
+    expect(r.request.body).toBeNull();
+    r.flush({ id: 'b1', value: 'qdr_sat_x', hint: 'qdr_sat_…x', expiresAt: null }, { status: 201, statusText: 'Created' });
+    expect((await issued).value).toBe('qdr_sat_x');
+  });
+
   it('R-AUTH-017 ends the other sessions with keepCurrent and one session by id', async () => {
     const { http } = setup();
     const api = TestBed.inject(HttpSessionsApi);

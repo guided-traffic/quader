@@ -6,8 +6,10 @@ import {
   AuthSettings as AuthSettingsModel,
   AuthSettingsApi,
   AuthSettingsPatch,
+  AuthSettingsStatus,
   LoadedAuthSettings,
 } from '../../api/auth-settings-api';
+import { LIVE_IDLE_MS, live } from '../../core/live-refresh';
 import { ApiError } from '../../api/problem';
 import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
@@ -25,6 +27,7 @@ import { Loading } from '../../shared/ui/loading';
 import { Help } from '../../shared/ui/help';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { TimePipe } from '../../shared/time-pipe';
+import { ScimSection } from './scim-section';
 
 /** The states of the break-glass password in which every local sign-in on the answering replica is refused (R-AUTH-040). */
 const refusesBreakGlass: ReadonlySet<string> = new Set(['not_configured', 'unusable', 'superseded']);
@@ -40,15 +43,18 @@ interface Form {
 
 /**
  * Authentication settings (R-UI-031, R-AUTH-040): the runtime values (token lifetimes per type and the expiry notice, a section
- * open from the start) bounded by the ceilings of the installation's configuration, which are shown next to them, and the
- * read-only status of providers, break-glass (with its declared security keys and their relying party ID, R-AUTH-048), sessions and
- * client switches in a section. The save sends a merge patch of the
- * changed members with `If-Match`; a 412 opens the conflict dialog; recent authentication applies (the draft survives the
- * sign-in).
+ * open from the start) bounded by the ceilings of the installation's configuration, which are shown next to them, SCIM provisioning
+ * in a section of its own (`<quader-scim-section>`, R-AUTH-039), and the read-only status of providers, break-glass (with its declared
+ * security keys and their relying party ID, R-AUTH-048), sessions and client switches in a section. The save sends a merge patch of the
+ * changed members with `If-Match`; a 412 opens the conflict dialog; recent authentication applies (the draft survives the sign-in).
+ *
+ * The status is live (R-UI-213, Q-UI-1800): it is read again every `LIVE_IDLE_MS` while the page is seen, and at once after a SCIM token
+ * was issued, and only the status follows the read: the fields, the stored values and the `ETag` a save sends stay those the person
+ * loaded, so a read never undoes a change being typed nor hides another administrator's save from the conflict dialog.
  */
 @Component({
   selector: 'quader-auth-settings',
-  imports: [Loading, Busy, PageHeader, ErrorNotice, Needs, Disclosure, TextField, Help, DataTable, RouterLink, TimePipe],
+  imports: [Loading, Busy, PageHeader, ErrorNotice, Needs, Disclosure, TextField, Help, DataTable, RouterLink, TimePipe, ScimSection],
   templateUrl: './auth-settings.html',
   styleUrl: '../../shared/access/access.scss',
   styles: `
@@ -104,6 +110,10 @@ export class AuthSettings {
 
   protected readonly canWrite = computed(() => this.session.has('settings:write'));
   protected readonly settings = computed<AuthSettingsModel | null>(() => this.loaded()?.settings ?? null);
+  /** The read-only status as read last: the load's, then each live read's (R-UI-213). */
+  protected readonly status = signal<AuthSettingsStatus | null>(null);
+  /** Reads the status again while the page is seen; `now()` after a SCIM token was issued. */
+  protected readonly liveStatus = live({ reload: () => this.refreshStatus(), every: () => (this.loaded() ? LIVE_IDLE_MS : null) });
   /** The token lifetimes are the page's settings, so their section is open from the start. */
   protected readonly tokensOpen = signal(true);
   /**
@@ -150,8 +160,18 @@ export class AuthSettings {
   /** Takes the stored document and its ETag; the fields follow it. */
   private adopt(loaded: LoadedAuthSettings): void {
     this.loaded.set(loaded);
-    if (refusesBreakGlass.has(loaded.settings.status.breakGlass.passwordStatus)) this.statusOpen.set(true);
+    this.takeStatus(loaded.settings.status);
     this.apply(this.formOf(loaded.settings));
+  }
+
+  /** A live read: the status alone follows it (see the class). A failure is thrown, so that the next read waits longer. */
+  private async refreshStatus(): Promise<void> {
+    this.takeStatus((await this.api.load()).settings.status);
+  }
+
+  private takeStatus(status: AuthSettingsStatus): void {
+    this.status.set(status);
+    if (refusesBreakGlass.has(status.breakGlass.passwordStatus)) this.statusOpen.set(true);
   }
 
   private apply(f: Form): void {

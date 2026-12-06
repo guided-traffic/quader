@@ -1,5 +1,5 @@
 import { Provider } from '@angular/core';
-import { AuthSettingsApi, AuthSettingsPatch, LoadedAuthSettings } from '../auth-settings-api';
+import { AuthSettingsApi, AuthSettingsPatch, AuthSettingsScim, LoadedAuthSettings, ScimTokenIssued } from '../auth-settings-api';
 import {
   LoadedPolicy,
   PermissionPolicy,
@@ -931,12 +931,62 @@ export function sampleAuthSettings(): LoadedAuthSettings {
   };
 }
 
+/** SCIM provisioning switched on in the sample (R-AUTH-039): the connector's token issued on the page, or declared in the Helm values. */
+export function sampleScim(token: 'issued' | 'declared' | 'none' = 'issued', over: Partial<AuthSettingsScim> = {}): AuthSettingsScim {
+  const tokens = {
+    issued: { declared: false, secretName: null, hint: 'qdr_sat_…Xy3', createdAt: '2026-12-01T09:00:00Z', expiresAt: '2027-12-01T09:00:00Z' },
+    declared: { declared: true, secretName: 'quader-scim-token', hint: 'qdr_sat_…Ab7', createdAt: '2026-12-01T09:00:00Z', expiresAt: null },
+    none: null,
+  };
+  return {
+    enabled: true,
+    endpoint: 'https://quader.example.com/api/v1/scim/v2',
+    loginProvider: 'corp',
+    linkBy: 'username',
+    token: tokens[token],
+    lastRequestAt: token === 'none' ? null : '2026-12-06T09:40:00Z',
+    users: 412,
+    groups: 37,
+    ...over,
+  };
+}
+
+/** The sample settings with another SCIM status. */
+export function authSettingsWithScim(scim: AuthSettingsScim): LoadedAuthSettings {
+  const s = sampleAuthSettings();
+  return { ...s, settings: { ...s.settings, status: { ...s.settings.status, scim } } };
+}
+
 export class FakeAuthSettingsApi extends AuthSettingsApi {
   stored = sampleAuthSettings();
   readonly patches: { patch: AuthSettingsPatch; etag: string }[] = [];
   failure: ApiError | null = null;
+  /** The loads, the page's first and its live reads (R-UI-213). */
+  loads = 0;
+  /** The issues of the SCIM token; `issueFailure` answers the next one. */
+  issues = 0;
+  issueFailure: ApiError | null = null;
+
+  override async issueScimToken(): Promise<ScimTokenIssued> {
+    this.issues++;
+    if (this.issueFailure) {
+      const e = this.issueFailure;
+      this.issueFailure = null;
+      throw e;
+    }
+    const scim = this.stored.settings.status.scim;
+    if (!scim.enabled) throw problem(409, 'conflict');
+    if (scim.token?.declared) throw problem(409, 'managed_by_config');
+    const value = `qdr_sat_${'n'.repeat(44)}${this.issues}`;
+    const issued: ScimTokenIssued = { id: `00000000-0000-7000-8000-00000000050${this.issues}`, value, hint: `qdr_sat_…${value.slice(-3)}`, expiresAt: '2027-12-06T09:00:00Z' };
+    const token = { declared: false, secretName: null, hint: issued.hint, createdAt: '2026-12-06T10:00:00Z', expiresAt: issued.expiresAt };
+    const settings = this.stored.settings;
+    this.stored = { ...this.stored, settings: { ...settings, status: { ...settings.status, scim: { ...scim, token } } } };
+    return issued;
+  }
 
   override async load(): Promise<LoadedAuthSettings> {
+    this.loads++;
     return this.stored;
   }
 

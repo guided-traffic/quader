@@ -121,6 +121,7 @@ import { usedByMany, usedByNone, usedByTwo } from './used-by';
 import { bareRole, blockedRole, pipRole } from './roles';
 import { accountOfferWalk, registryAccountWalk } from './upstream-accounts';
 import { helmGroup, helmIssuer, helmRoleBinding, helmServiceAccount, helmUser } from './helm-fixed';
+import { scimSettings, scimUser } from './scim';
 import {
   ansibleFind,
   deepImagePath,
@@ -4940,6 +4941,8 @@ export const screens: readonly Screen[] = [
   { id: 'ci-providers', path: '/ui/admin/ci?tab=providers', kinds: admins, walk: providerConnections, de: true },
   // A user a binding of the Helm configuration names: Delete unavailable, the reason tapped (Q-AUTHZ-235, R-UI-270).
   { id: 'admin-user-helm', path: '/ui/admin/users/sam', kinds: ['admin'], walk: helmUser, de: true, states: overlays('delete') },
+  // A user SCIM provisions (R-UI-024, R-AUTH-039): the note and the read-only fields; disabled by SCIM, Advanced without Enable.
+  { id: 'admin-user-scim', path: '/ui/admin/users/sam', kinds: ['admin'], walk: scimUser, de: true },
   { id: 'admin-groups', path: '/ui/admin/groups', kinds: admins, walk: filtersOpen() },
   { id: 'admin-group', path: `/ui/admin/groups/${group}`, kinds: admins, walk: principalSearch('Add a member', 'ad') },
   // A group that marks its members external (R-AUTH-044): the switch on; its member's page names it under the box.
@@ -5060,6 +5063,9 @@ export const screens: readonly Screen[] = [
   { id: 'admin-settings-auth', path: '/ui/admin/settings/auth', kinds: admins, de: true },
   // The local administrator's keys and the banner of its session (R-AUTH-048): none declared, two, and the page at another host.
   { id: 'admin-settings-auth-keys', path: '/ui/admin/settings/auth', kinds: admins, walk: authSettingsKeysWalk, de: true },
+  // SCIM provisioning (R-UI-031, R-AUTH-039): Off as the profile is, then on without a token, the token issued and shown once, an issued
+  // token with the question of Issue new token, and the token of the Helm configuration with its reason (renders/scim.ts).
+  { id: 'admin-settings-auth-scim', path: '/ui/admin/settings/auth', kinds: ['admin'], walk: scimSettings, de: true, states: overlays('replace', 'declared-reason') },
   { id: 'admin-settings-general', path: '/ui/admin/settings/general', kinds: admins, walk: restrictedLevels },
   // The malware scanning's page (R-MAL-023): every state of the administrator's, and the auditor's read-only page with the link to the finds.
   { id: 'admin-settings-malware', path: '/ui/admin/settings/malware', kinds: admins, walk: malwareSettings, de: true },

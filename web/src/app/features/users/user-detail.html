@@ -12,6 +12,12 @@
 
 @if (user(); as u) {
   <div class="settings">
+  @if (scimManaged()) {
+    <!-- A standing fact, muted with its lock as a SCIM group's (Q-UI-1661): why the fields below do not change here (Q-UI-1802). -->
+    <p class="muted" data-testid="user-scim-note">
+      <span class="material-icons inline" aria-hidden="true">lock</span>&ngsp;<ng-container i18n="@@user.scim-note">This user is managed by SCIM: the identity provider sets its name, display name and email. You can still disable and delete it here.</ng-container>
+    </p>
+  }
   <form (submit)="saveAttributes($event)" novalidate>
     @if (editError(); as e) {
       <quader-error-notice [error]="e" />
@@ -26,7 +32,7 @@
         }
       </div>
     </div>
-    @if (editable()) {
+    @if (editable() && !scimManaged()) {
       <p class="muted" i18n="@@user.attributes-note">
         Name and email come from the identity provider and are replaced at the user's next sign-in.
       </p>
@@ -280,8 +286,10 @@
         <p>
           @if (u.status === 'active') {
             <button class="btn btn-tertiary" type="button" [disabled]="isSelf() || busy()" [quaderBusy]="busy()" [attr.aria-describedby]="isSelf() ? 'self-guard' : null" (click)="disable()" i18n="@@user.disable">Disable</button>
-          } @else {
+          } @else if (canEnable()) {
             <button class="btn btn-tertiary" type="button" [disabled]="busy()" [quaderBusy]="busy()" (click)="enable()" i18n="@@user.enable">Enable</button>
+          } @else {
+            <span class="muted" data-testid="user-scim-enable" i18n="@@user.scim-enable">The identity provider enables this user again.</span>
           }
         </p>
       }

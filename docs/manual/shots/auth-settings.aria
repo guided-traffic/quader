@@ -21,6 +21,10 @@
 - spinbutton "Notify this many days before a token expires": "7"
 - paragraph: "Ceiling from the Helm configuration: <time>"
 - button "Save changes (token lifetimes)" [disabled]
+- heading "SCIM provisioning Off About SCIM provisioning" [level=2]:
+  - button "SCIM provisioning Off"
+  - button "About SCIM provisioning"
+- paragraph: The address and the token the identity provider provisions users with.
 - heading "Status" [level=2]:
   - button "Status"
 - paragraph: "Read only: these values come from the Helm configuration."

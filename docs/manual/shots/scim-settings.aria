@@ -1,0 +1,32 @@
+- heading "SCIM provisioning On About SCIM provisioning" [level=2]:
+  - button "SCIM provisioning On" [expanded]
+  - button "About SCIM provisioning"
+- paragraph: The address and the token the identity provider provisions users with.
+- text: Base URL
+- button "About Base URL"
+- code: https://quader.example.com/api/v1/scim/v2
+- button "Copy the base URL"
+- text: Token
+- button "About Token"
+- code: · qdr_sat_…Xy3
+- text: · Created
+- time: <time>
+- text: · Expires
+- time: <time>
+- button "Issue new token"
+- text: Login provider
+- button "About Login provider"
+- text: UI development users (
+- code: ui-dev
+- text: ) Helm configuration Link rule
+- button "About Link rule"
+- text: The username Helm configuration Last request
+- button "About Last request"
+- text: <time> ·
+- time: <time>
+- text: Provisioned
+- button "About Provisioned"
+- link "· 1,284 users":
+  - /url: /ui/admin/users?origin=scim
+- link "· 46 groups":
+  - /url: /ui/admin/groups?origin=scim

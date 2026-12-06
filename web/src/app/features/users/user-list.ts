@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { QuaderDialog } from '../../shared/ui/dialog';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -63,7 +63,7 @@ import { Tooltip } from '../../shared/ui/tooltip';
     }
   `,
 })
-export class UserList {
+export class UserList implements OnInit {
   private readonly api = inject(IdentityApi);
   private readonly dialog = inject(QuaderDialog);
   private readonly router = inject(Router);
@@ -74,7 +74,7 @@ export class UserList {
   protected readonly list = new PagedResource<User>();
   protected readonly q = signal('');
   protected readonly status = signal('');
-  protected readonly origin = signal('');
+  protected readonly originField = signal('');
   /** The group to filter by, chosen from the shared field (R-UI-150); the API takes its name. */
   protected readonly group = signal('');
   protected readonly groupKinds = ['group'] as const;
@@ -145,7 +145,15 @@ export class UserList {
   protected readonly originLabel = originLabel;
   protected readonly externalReason = externalReason;
 
-  constructor() {
+  /**
+   * The origin the address names (`?origin=scim`): the list opens filtered by it, as the counts of the SCIM section link to it
+   * (Q-UI-1803). An origin the drawer does not offer is ignored.
+   */
+  readonly origin = input<string | undefined>();
+
+  ngOnInit(): void {
+    const origin = this.origin();
+    if (origin && this.originOptions.some((o) => o.value === origin)) this.originField.set(origin);
     void this.apply();
   }
 
@@ -153,7 +161,7 @@ export class UserList {
     const filters: UserFilters = {
       q: this.q().trim() || undefined,
       status: (this.status() || undefined) as UserFilters['status'],
-      origin: (this.origin() || undefined) as UserFilters['origin'],
+      origin: (this.originField() || undefined) as UserFilters['origin'],
       group: this.group().trim() || undefined,
       admin: this.admin() === '' ? undefined : this.admin() === 'true',
       external: this.external() === '' ? undefined : this.external() === 'true',
@@ -180,14 +188,14 @@ export class UserList {
   protected restage(): void {
     const f = this.applied();
     this.status.set(f.status ?? '');
-    this.origin.set(f.origin ?? '');
+    this.originField.set(f.origin ?? '');
     this.group.set(f.group ?? '');
     this.admin.set(f.admin === undefined ? '' : String(f.admin));
     this.external.set(f.external === undefined ? '' : String(f.external));
   }
 
   protected removeChip(chip: ListChip): void {
-    const field = { status: this.status, origin: this.origin, group: this.group, admin: this.admin, external: this.external }[chip.key];
+    const field = { status: this.status, origin: this.originField, group: this.group, admin: this.admin, external: this.external }[chip.key];
     this.restage();
     field?.set('');
     void this.apply();
@@ -196,7 +204,7 @@ export class UserList {
   /** **Clear all** of the drawer: its filters go; the search text is the field's and stays. */
   protected clear(): void {
     this.status.set('');
-    this.origin.set('');
+    this.originField.set('');
     this.group.set('');
     this.admin.set('');
     this.external.set('');
