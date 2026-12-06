@@ -113,9 +113,11 @@ export class AnsibleImportTasks {
   protected readonly columns: readonly TableColumn[] = [
     { id: 'collection', label: $localize`:@@ansible.imports.col.collection:Collection` },
     // The short columns keep their width and the messages take the rest: a row's messages unfold in a fold that asks its column
-    // for no room, and the column was 90 px wide at 1,024 px, a word a line, its digest 10 px into the next cell (2026-11-25).
+    // for no room, and the column was 90 px wide at 1,024 px, a word a line, its digest 10 px into the next cell (2026-11-25). The state
+    // keeps 8 rem, its badge's ("Abgeschlossen" with its icon): at 9 rem the messages had 186 px in the settings' section at 1,440 px,
+    // and a message's "meta/runtime.yml" broke inside itself under the fold's two indents (2026-12-06).
     { id: 'version', label: $localize`:@@ansible.imports.col.version:Version`, width: '6rem' },
-    { id: 'state', label: $localize`:@@ansible.imports.col.state:State`, width: '9rem' },
+    { id: 'state', label: $localize`:@@ansible.imports.col.state:State`, width: '8rem' },
     { id: 'created', label: $localize`:@@ansible.imports.col.created:Published`, width: '12rem' },
     {
       id: 'messages',
