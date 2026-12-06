@@ -2956,7 +2956,9 @@ export interface paths {
          * @description The policies of the project (Q-AUTHZ-209), ordered by name, with cursor pagination (R-API-010). The names are
          *     unique within the project. Filters `principal` and `expandGroups` act as on `GET /api/v1/permission-policies`;
          *     `repository` is a bare key of the project. An Owner of the project, or a holder of `policies:read`, may call
-         *     it; a project the caller cannot see answers `404`.
+         *     it; a project the caller cannot see answers `404`. A delegated manager of one of the project's policies (R-AUTHZ-025:
+         *     an entry of its user or of one of its groups lists `manage`, through a session or a token with `admin: true`) is
+         *     answered the policies it manages, and only those.
          */
         get: operations["listProjectPermissionPolicies"];
         put?: never;
@@ -3052,7 +3054,7 @@ export interface paths {
         /**
          * Read a permission policy of a project
          * @description Answers the policy of the project with its warnings and its `ETag` (the version, R-API-012). A global policy, or
-         *     one of another project, answers `404` here.
+         *     one of another project, answers `404` here. A delegated manager of the policy (R-AUTHZ-025) reads it as well.
          */
         get: operations["getProjectPermissionPolicy"];
         /**
@@ -3061,6 +3063,12 @@ export interface paths {
          *     `428`, a version that is not current `412` with `currentEtag`, and `If-Match: *` is the deliberate blind
          *     write. The answer carries the new `ETag` and `Quader-Authz-Epoch`. The audit event `authz.policy.updated` is
          *     journaled (R-AUTHZ-031).
+         *     A delegated manager of the policy (R-AUTHZ-025: neither `policies:write` nor an Owner of the project, and an entry
+         *     of its user or of one of its groups lists `manage`) changes its entries and nothing else, decided under the policy's
+         *     lock: a changed description, resource type or resource answers `403 delegate_policy_fixed`; an entry it adds,
+         *     changes or removes that names itself or one of its groups `403 delegate_own_entry`; an action it grants or takes
+         *     away that it does not hold in the policy, or `manage`, `403 delegate_action_not_held`. Its event carries
+         *     `"as": "delegated-manager"`.
          *     A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
          *     mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
          *     caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
@@ -3079,7 +3087,8 @@ export interface paths {
         /**
          * Change members of a permission policy of a project
          * @description A JSON merge patch (RFC 7396, R-API-013) applied to the current policy; the result is validated and written
-         *     exactly like a replacement. `name` is immutable.
+         *     exactly like a replacement. `name` is immutable. A delegated manager of the policy (R-AUTHZ-025) patches its
+         *     entries under the rules of the replacement.
          *     A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
          *     mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
          *     caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
@@ -3104,7 +3113,9 @@ export interface paths {
          *     editor shows the list. The name need not be unused. A policy that names a project in the body (`project`) is
          *     validated as a policy of that project (bare keys, the name within the project); the caller holds `policies:read` or is
          *     an Owner of the project, and a project the caller cannot see answers `404`. Without `project` the policy is validated
-         *     as an instance-wide policy (qualified selectors; `policies:read`).
+         *     as an instance-wide policy (qualified selectors; `policies:read`). A delegated manager of the named policy of the
+         *     project (R-AUTHZ-025) validates its draft too: the description, the resource type and the resources are taken as
+         *     they are stored, as its write keeps them.
          */
         post: operations["validatePermissionPolicy"];
         delete?: never;
@@ -3557,7 +3568,8 @@ export interface paths {
          *     project's own, which its Owner reads anyway, and for a holder of `identities:read` the instance-wide ones too. An item
          *     holds what a member's row shows: the kind, the reference, the name, and for a user the display name, the ID that seeds
          *     its generated avatar and the path of its uploaded avatar; no e-mail address, status, origin, sign-in time or membership.
-         *     Needs the capability, or the role Owner of the project.
+         *     Needs the capability, or the role Owner of the project, or a delegated manager of one of the project's policies
+         *     (R-AUTHZ-025), who names people in the entries it manages.
          */
         get: operations["lookupProjectPrincipals"];
         put?: never;
@@ -15782,9 +15794,17 @@ export interface components {
             principals: string[];
             /** @description The projects the caller is a member of through this credential, with the role in force, ordered by key (R-AUTHZ-026, Q-AUTHZ-181, Q-AUTHZ-207). A member through a group is listed with the highest role of the user and its groups. The UI shows the project screens from it. */
             projects: components["schemas"]["Membership"][];
+            /** @description The project policies the caller manages as a delegated manager (R-AUTHZ-025): an entry of its user or of one of its groups lists `manage`. Empty for a credential that cannot manage one (anything but a session or a token with `admin: true`). The UI offers a project's policies from it to a manager who is no Owner. */
+            delegatedPolicies: components["schemas"]["PolicyRef"][];
             scope: components["schemas"]["ScopeSummary"] | null;
             /** Format: int64 */
             epoch: number;
+        };
+        PolicyRef: {
+            /** @description The key of the policy's project. */
+            project: string;
+            /** @description The name of the policy within its project. */
+            name: string;
         };
         PermissionCheckItem: {
             repository: string;
@@ -32197,6 +32217,12 @@ export interface operations {
                      *         {
                      *           "key": "web",
                      *           "role": "developer"
+                     *         }
+                     *       ],
+                     *       "delegatedPolicies": [
+                     *         {
+                     *           "project": "web",
+                     *           "name": "team-web-publish"
                      *         }
                      *       ],
                      *       "scope": null,

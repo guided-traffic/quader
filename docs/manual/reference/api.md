@@ -457,15 +457,15 @@ Permission policies, system roles and role bindings, and the permission checks o
 |---|---|---|
 | List permission policies | `GET` `/api/v1/permission-policies` | `policies:read` |
 | Create a permission policy | `POST` `/api/v1/permission-policies` | `policies:write`; a recent sign-in |
-| List the permission policies of a project | `GET` `/api/v1/projects/{projectKey}/policies` | `policies:read`, or Owner of the project |
+| List the permission policies of a project | `GET` `/api/v1/projects/{projectKey}/policies` | `policies:read`, or Owner of the project, or a manager of one of its policies |
 | Create a permission policy of a project | `POST` `/api/v1/projects/{projectKey}/policies` | `policies:write`, or Owner of the project; a recent sign-in |
 | Read a permission policy | `GET` `/api/v1/permission-policies/{name}` | `policies:read` |
 | Replace a permission policy | `PUT` `/api/v1/permission-policies/{name}` | `policies:write`; a recent sign-in |
 | Change members of a permission policy | `PATCH` `/api/v1/permission-policies/{name}` | `policies:write`; a recent sign-in |
 | Delete a permission policy | `DELETE` `/api/v1/permission-policies/{name}` | `policies:write`; a recent sign-in |
-| Read a permission policy of a project | `GET` `/api/v1/projects/{projectKey}/policies/{name}` | `policies:read`, or Owner of the project |
-| Replace a permission policy of a project | `PUT` `/api/v1/projects/{projectKey}/policies/{name}` | `policies:write`, or Owner of the project; a recent sign-in |
-| Change members of a permission policy of a project | `PATCH` `/api/v1/projects/{projectKey}/policies/{name}` | `policies:write`, or Owner of the project; a recent sign-in |
+| Read a permission policy of a project | `GET` `/api/v1/projects/{projectKey}/policies/{name}` | `policies:read`, or Owner of the project, or a manager of the policy |
+| Replace a permission policy of a project | `PUT` `/api/v1/projects/{projectKey}/policies/{name}` | `policies:write`, or Owner of the project, or a manager of the policy; a recent sign-in |
+| Change members of a permission policy of a project | `PATCH` `/api/v1/projects/{projectKey}/policies/{name}` | `policies:write`, or Owner of the project, or a manager of the policy; a recent sign-in |
 | Delete a permission policy of a project | `DELETE` `/api/v1/projects/{projectKey}/policies/{name}` | `policies:write`, or Owner of the project; a recent sign-in |
 | Validate a permission policy without storing it | `POST` `/api/v1/authz/validate-policy` | Signed in |
 | List the system roles | `GET` `/api/v1/roles` | Signed in |
@@ -497,7 +497,7 @@ Projects, the container of repositories and the unit of delegated administration
 | Add a member to a project, or change its role | `PUT` `/api/v1/projects/{projectKey}/members/{principalRef}` | `projects:write`, or Owner of the project; a recent sign-in |
 | Remove a member from a project | `DELETE` `/api/v1/projects/{projectKey}/members/{principalRef}` | `projects:write`, or Owner of the project; a recent sign-in |
 | List the Bastions that allow a project | `GET` `/api/v1/projects/{projectKey}/bastions` | `repositories:read-config`, or Owner of the project |
-| Look up users, groups and service accounts to name in a project | `GET` `/api/v1/projects/{projectKey}/principals` | `identities:read`, or Owner of the project |
+| Look up users, groups and service accounts to name in a project | `GET` `/api/v1/projects/{projectKey}/principals` | `identities:read`, or Owner of the project, or a manager of one of its policies |
 | Read a project's storage quota | `GET` `/api/v1/projects/{projectKey}/storage-quota` | Anyone |
 | Set a project's storage quota | `PUT` `/api/v1/projects/{projectKey}/storage-quota` | `limits:write` |
 | Remove a project's storage quota | `DELETE` `/api/v1/projects/{projectKey}/storage-quota` | `limits:write` |

@@ -12571,7 +12571,10 @@ type AuthSettingsTokens struct {
 type AuthzMe struct {
 	// Capabilities The system capabilities the credential exercises (R-AUTHZ-010), for example `settings:read`.
 	Capabilities []string `json:"capabilities"`
-	Epoch        int64    `json:"epoch"`
+
+	// DelegatedPolicies The project policies the caller manages as a delegated manager (R-AUTHZ-025): an entry of its user or of one of its groups lists `manage`. Empty for a credential that cannot manage one (anything but a session or a token with `admin: true`). The UI offers a project's policies from it to a manager who is no Owner.
+	DelegatedPolicies []PolicyRef `json:"delegatedPolicies"`
+	Epoch             int64       `json:"epoch"`
 
 	// Internal The caller is an internal subject (R-AUTHZ-030): every authenticated caller - a user through a session or a
 	// personal access token, a service account's technical token, a CI token - except a user flagged external and that
@@ -20702,6 +20705,15 @@ type PolicyProblem struct {
 	// Repository On a problem `invalid_pattern` that refuses a path pattern because the packages of a repository the policy covers have no
 	// path (R-AUTHZ-005, Q-AUTHZ-343): that repository, `<projectKey>/<repoKey>`. Absent on every other problem.
 	Repository *string `json:"repository,omitempty"`
+}
+
+// PolicyRef defines model for PolicyRef.
+type PolicyRef struct {
+	// Name The name of the policy within its project.
+	Name string `json:"name"`
+
+	// Project The key of the policy's project.
+	Project string `json:"project"`
 }
 
 // PolicyResources The resource set of a policy (R-AUTHZ-004, R-AUTHZ-005).
