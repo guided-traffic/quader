@@ -2533,6 +2533,7 @@
               "type": "string",
               "enum": [
                 "sentinel",
+                "endpoint",
                 "standalone"
               ]
             },

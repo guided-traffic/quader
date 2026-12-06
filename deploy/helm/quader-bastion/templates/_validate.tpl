@@ -80,8 +80,8 @@ generated schema of the role bastion (docs/developer/helm-chart.md, Bastion char
 {{- end -}}
 
 {{- /* Valkey (R-BAS-034). */ -}}
-{{- if not (has $valkey (list "none" "sentinel" "standalone")) -}}
-{{- fail (printf "quader-bastion: config.valkey.mode %q is not supported; use none, sentinel or standalone (development only)" $valkey) -}}
+{{- if not (has $valkey (list "none" "sentinel" "endpoint" "standalone")) -}}
+{{- fail (printf "quader-bastion: config.valkey.mode %q is not supported; use none, sentinel, endpoint (a primary endpoint that follows a failover) or standalone (development only)" $valkey) -}}
 {{- end -}}
 {{- if eq $valkey "sentinel" -}}
 {{- $addrs := dig "valkey" "sentinel" "addresses" (list) $cfg -}}
@@ -94,12 +94,12 @@ generated schema of the role bastion (docs/developer/helm-chart.md, Bastion char
 {{- if and $v.highAvailability.enforce (lt (len $addrs) 3) -}}
 {{- fail "quader-bastion: highAvailability.enforce needs at least 3 entries in config.valkey.sentinel.addresses" -}}
 {{- end -}}
-{{- else if eq $valkey "standalone" -}}
-{{- if $v.highAvailability.enforce -}}
-{{- fail "quader-bastion: highAvailability.enforce refuses config.valkey.mode: standalone; use config.valkey.mode: sentinel" -}}
+{{- else if or (eq $valkey "endpoint") (eq $valkey "standalone") -}}
+{{- if and $v.highAvailability.enforce (eq $valkey "standalone") -}}
+{{- fail "quader-bastion: highAvailability.enforce refuses config.valkey.mode: standalone; use config.valkey.mode: sentinel, or endpoint for a managed Valkey whose primary endpoint follows a failover" -}}
 {{- end -}}
 {{- if not (dig "valkey" "address" "" $cfg) -}}
-{{- fail "quader-bastion: config.valkey.address is required with config.valkey.mode: standalone" -}}
+{{- fail (printf "quader-bastion: config.valkey.address is required with config.valkey.mode: %s" $valkey) -}}
 {{- end -}}
 {{- end -}}
 {{- if and (or (eq $backend "bucket") (ne $valkey "none")) (not $v.secrets.signingKey.existingSecret) -}}

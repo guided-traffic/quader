@@ -27,6 +27,8 @@ func markServer(t *testing.T, mark func() string) *fakeServer {
 			return "+OK\r\n"
 		case "PING":
 			return "+PONG\r\n"
+		case "ROLE":
+			return roleMasterReply
 		}
 		return "-ERR unknown command\r\n"
 	})

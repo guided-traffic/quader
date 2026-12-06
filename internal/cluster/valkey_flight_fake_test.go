@@ -132,6 +132,8 @@ func (s *memServer) handle(c *memConn, args []string) string {
 	switch strings.ToUpper(args[0]) {
 	case "HELLO":
 		return helloReplyFor("valkey", "9.1.3")
+	case "ROLE":
+		return roleMasterReply
 	case "PING":
 		return "+PONG\r\n"
 	case "CLIENT":

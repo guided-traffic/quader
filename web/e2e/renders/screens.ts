@@ -139,6 +139,7 @@ import {
   signatureNote,
   signatureRootFailure,
   valkeyDegraded,
+  valkeyModes,
 } from './server-texts';
 import { downloadsButtonWalk, downloadsExpected, downloadsPanelWalk } from './upstream-downloads';
 import { failureExpected, failureNotices, failureStates } from './failures';
@@ -4928,6 +4929,8 @@ export const screens: readonly Screen[] = [
   { id: 'failure-ci-issuers', path: '/ui/admin/ci?tab=issuers', kinds: admins, walk: issuerListFailure, de: true },
   { id: 'failure-system-jobs', path: '/ui/admin/system/jobs', kinds: admins, walk: jobsFailures, de: true },
   { id: 'failure-system-valkey', path: '/ui/admin/system', kinds: admins, walk: valkeyDegraded, de: true },
+  // The Valkey card in endpoint and in Sentinel mode (R-HA-056): the Sentinel rows only in Sentinel mode.
+  { id: 'admin-system-valkey-modes', path: '/ui/admin/system', kinds: admins, walk: valkeyModes, de: true },
   // The owner's case of 2026-11-30 (R-UI-004, session-end.ts): the session ends while System status is open, on an installation
   // without public content; the dialog over an empty page, then the calm line after "Not now".
   { id: 'session-ended-system', path: '/ui/admin/system', kinds: admins, walk: sessionEndWalk, expected: sessionEndExpected, only: narrowAndWide, de: true },

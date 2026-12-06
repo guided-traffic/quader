@@ -846,6 +846,14 @@ func TestR_BAS_043_PodDisruptionBudgetAndSpreading(t *testing.T) {
 	t.Run("Valkey in standalone mode is development only", func(t *testing.T) {
 		bstFails(t, bstRequired(), []string{"config.valkey.mode=standalone", "config.valkey.address=v:6379", "secrets.signingKey.existingSecret=k"}, "highAvailability.enforce", "standalone")
 	})
+	t.Run("Valkey behind a primary endpoint passes highAvailability.enforce and needs its address (R-HA-056)", func(t *testing.T) {
+		endpoint := []string{"config.valkey.mode=endpoint", "secrets.signingKey.existingSecret=k", "secrets.valkey.existingSecret=v"}
+		bstFails(t, bstRequired(), endpoint, "config.valkey.address", "endpoint")
+		_, docs := bstRender(t, bstRequired(), append(endpoint, "config.valkey.address=v.example.com:6379")...)
+		if got := at(bstConfig(t, docs), "valkey", "mode"); got != "endpoint" {
+			t.Errorf("valkey.mode = %v", got)
+		}
+	})
 	t.Run("probes use the ops port, over HTTPS while the listeners run TLS", func(t *testing.T) {
 		_, docs := bstRender(t, bstRequired())
 		c := at(bstWorkload(t, docs), "spec", "template", "spec", "containers", "0")

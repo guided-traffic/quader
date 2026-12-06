@@ -34,6 +34,20 @@ func TestValkeyRules(t *testing.T) {
 			t.Fatalf("got %v", err)
 		}
 	})
+	t.Run("R-HA-056 endpoint and standalone mode require address", func(t *testing.T) {
+		for _, mode := range []string{"endpoint", "standalone"} {
+			err := load("valkey:\n  mode: " + mode + "\n")
+			if err == nil || !strings.Contains(err.Error(), "valkey.address is required in "+mode+" mode") {
+				t.Fatalf("%s without address: %v", mode, err)
+			}
+			if err := load("valkey:\n  mode: " + mode + "\n  address: valkey.example.com:6379\n"); err != nil {
+				t.Fatalf("%s with address: %v", mode, err)
+			}
+		}
+		if err := load("valkey:\n  mode: cluster\n  address: valkey.example.com:6379\n"); err == nil || !strings.Contains(err.Error(), "valkey.mode") {
+			t.Fatalf("mode cluster: %v", err)
+		}
+	})
 	t.Run("R-HA-056 reconnect backoff is ordered", func(t *testing.T) {
 		err := load("valkey:\n  reconnect:\n    initial_backoff: 10s\n    max_backoff: 1s\n")
 		if err == nil || !strings.Contains(err.Error(), "valkey.reconnect.initial_backoff") {

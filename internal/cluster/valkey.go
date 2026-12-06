@@ -53,6 +53,8 @@ type Valkey struct {
 	markInstallation, refuseMarked bool
 	// wires are the data client's connections while refuseMarked, which a refusal cuts (valkey_mark.go).
 	wires wires
+	// dialTo is valkeyOptions.dialTo.
+	dialTo func(string) string
 
 	// answered is closed at the first answer of Valkey, accepted or refused (Answered, valkey_answer.go).
 	answered   chan struct{}
@@ -65,8 +67,15 @@ type Valkey struct {
 
 	ps *pubsub
 
-	mu          sync.RWMutex
-	client      valkey.Client
+	mu     sync.RWMutex
+	client valkey.Client
+	// peers records the remote address of the client's data connections in a single-address mode (valkey_endpoint.go);
+	// nil in Sentinel mode.
+	peers *peerTrack
+	// rebinding is true while a single-address client looks for the primary behind its address after a READONLY
+	// (valkey_endpoint.go); rebindErr is the reason of the last attempt of it that failed.
+	rebinding   bool
+	rebindErr   string
 	primary     string
 	version     string
 	unsupported string     // reason; empty when the server is supported or not yet known
@@ -93,8 +102,10 @@ type PrimaryChange struct {
 type ValkeyStatus struct {
 	// Available is true when calls reach Valkey.
 	Available bool
-	// Primary is the address of the primary the client is bound to; empty
-	// before the first connection.
+	// Primary is the address of the primary the client is bound to: the one
+	// Sentinel named, or in a single-address mode the peer address of the
+	// client's first data connection (the configured name as that dial
+	// resolved it). Empty before the first connection.
 	Primary string
 	// Version is the server version from HELLO; empty before the first
 	// connection.
@@ -106,7 +117,7 @@ type ValkeyStatus struct {
 	// ReasonCode is DegradedReason in the fixed vocabulary of [ReasonCodes];
 	// ReasonNone when Available is true. /readyz?verbose=1 shows this.
 	ReasonCode ReasonCode
-	// Mode is "sentinel" or "standalone".
+	// Mode is "sentinel", "endpoint" or "standalone".
 	Mode string
 	// SentinelsConfigured and SentinelsReachable count the configured Sentinels
 	// and those that answered the last probe of all of them.
@@ -134,6 +145,9 @@ type valkeyOptions struct {
 	markInstallation bool
 	refuseMarked     bool
 	tlsMetrics       *tlsfiles.Metrics
+	// dialTo rewrites the address a single-address client dials; nil dials it as configured. Only tests set it, to play
+	// a name whose DNS moves (valkey_endpoint_test.go).
+	dialTo func(string) string
 }
 
 // WithKeyspaceID sets the keyspace from system_state.keyspace_id
@@ -199,7 +213,7 @@ func NewValkey(ctx context.Context, cfg config.Valkey, instance, role string, lo
 		cfg: cfg, instance: instance, role: role, log: log.With("component", "valkey"), m: m,
 		creds: creds, dataTLS: dataTLS, sentinelTLS: sentinelTLS, tls: vt,
 		sentinelResolver: &net.Resolver{}, scriptCheck: o.scriptCheck, answered: make(chan struct{}),
-		markInstallation: o.markInstallation, refuseMarked: o.refuseMarked,
+		markInstallation: o.markInstallation, refuseMarked: o.refuseMarked, dialTo: o.dialTo,
 	}
 	v.warnWeakTrust()
 	v.br = newBreaker(cfg.CircuitBreaker.FailureThreshold, cfg.CircuitBreaker.OpenDuration, nil, func(open bool) {
@@ -255,9 +269,9 @@ func checkValkeyConfig(cfg config.Valkey, instance string) error {
 		if cfg.Sentinel.RefreshInterval <= 0 {
 			return errors.New("valkey: valkey.sentinel.refresh_interval must be positive")
 		}
-	case "standalone":
+	case "endpoint", "standalone":
 		if cfg.Address == "" {
-			return errors.New("valkey: standalone mode needs valkey.address")
+			return fmt.Errorf("valkey: %s mode needs valkey.address", cfg.Mode)
 		}
 	default:
 		return fmt.Errorf("valkey: mode %q is not supported", cfg.Mode)
@@ -305,10 +319,13 @@ func (v *Valkey) Status() ValkeyStatus {
 	v.mu.RLock()
 	st := ValkeyStatus{
 		Available: avail, Primary: v.primary, Version: v.version, DegradedReason: reason, ReasonCode: code,
-		Mode: v.cfg.Mode, SentinelsConfigured: len(v.cfg.Sentinel.Addresses), SentinelsReachable: v.sentinels,
+		Mode: v.cfg.Mode, SentinelsReachable: v.sentinels,
 		ProbeLatency: v.probeTook,
 	}
 	v.mu.RUnlock()
+	if v.cfg.Mode == "sentinel" {
+		st.SentinelsConfigured = len(v.cfg.Sentinel.Addresses) // not read in the other modes
+	}
 	st.CircuitOpen = v.br.isOpen()
 	st.Subscribed = v.ps.isSubscribed()
 	return st
@@ -398,6 +415,8 @@ func (v *Valkey) compute() (bool, ReasonCode, string) {
 		return false, ReasonUnsupported, v.unsupported
 	case v.br.isOpen():
 		return false, ReasonCircuitOpen, "circuit open"
+	case v.rebindErr != "":
+		return false, ReasonConnecting, "reconnecting to " + v.cfg.Address + ": " + v.rebindErr
 	case v.probeFailed != "":
 		return false, ReasonProbeFailed, "probe failed: " + v.probeFailed
 	}
@@ -494,7 +513,7 @@ func jitter(d time.Duration) time.Duration {
 
 // attempt makes one try at a client. It reports whether the client is installed.
 func (v *Valkey) attempt() bool {
-	c, err := valkey.NewClient(v.clientOption())
+	c, peers, err := v.newClient()
 	if v.ctx.Err() != nil {
 		if c != nil {
 			c.Close()
@@ -505,8 +524,9 @@ func (v *Valkey) attempt() bool {
 		v.connectFailed(err)
 		return false
 	}
-	// A HELLO that fails is a connection that is not usable yet.
-	if err := v.checkVersion(c); err != nil {
+	// A HELLO that fails is a connection that is not usable yet; in a single-address mode, so is a node that is not the
+	// primary (valkey_endpoint.go).
+	if err := v.checkNode(c); err != nil {
 		c.Close()
 		v.connectFailed(err)
 		return false
@@ -537,10 +557,10 @@ func (v *Valkey) attempt() bool {
 		c.Close()
 		return false
 	}
-	v.client = c
+	v.client, v.peers = c, peers
 	v.connectErr, v.connectCode = "", ReasonNone
 	v.startupErr = nil
-	v.primary = primaryAddr(c)
+	v.primary = v.boundAddrLocked(c)
 	v.mu.Unlock()
 	st := v.Status()
 	v.log.Info("valkey connected", "primary", st.Primary, "version", st.Version)
@@ -629,16 +649,29 @@ func (v *Valkey) monitor() {
 
 // checkPrimary notices a change of the primary the client is bound to.
 func (v *Valkey) checkPrimary(c valkey.Client) {
-	addr := primaryAddr(c)
+	if v.singleAddress() {
+		v.checkPeers(c) // valkey_endpoint.go
+		return
+	}
 	v.mu.Lock()
+	addr := v.boundAddrLocked(c)
 	old := v.primary
-	if addr == "" || addr == old {
+	if v.client != c || addr == "" || addr == old {
 		v.mu.Unlock()
 		return
 	}
 	v.primary = addr
-	hooks := append([]func(PrimaryChange){}, v.hooks...)
 	v.mu.Unlock()
+	v.primaryMoved(c, old, addr)
+}
+
+// primaryMoved announces a change of the primary the client follows, from old to addr: the counter, the log line, a
+// Bastion's look at the installation mark, the version, the Pub/Sub connection and the hooks (R-ARCH-031). The caller
+// has recorded addr as the primary.
+func (v *Valkey) primaryMoved(c valkey.Client, old, addr string) {
+	v.mu.RLock()
+	hooks := append([]func(PrimaryChange){}, v.hooks...)
+	v.mu.RUnlock()
 
 	v.m.primaryChanges.Inc()
 	v.log.Info("valkey primary changed", "old", old, "new", addr)
@@ -729,6 +762,12 @@ var probeFamily = registerKeyFamily("probe", 1, 30*time.Second)
 // checkVersion reads the server and version from HELLO and records the
 // decision. A transport error is returned; an unsupported server is a state.
 func (v *Valkey) checkVersion(c valkey.Client) error {
+	_, err := v.hello(c)
+	return err
+}
+
+// hello is checkVersion that also returns the fields of the reply it read (helloReply).
+func (v *Valkey) hello(c valkey.Client) (map[string]string, error) {
 	ctx, cancel := context.WithTimeout(v.ctx, v.cfg.CommandTimeout)
 	defer cancel()
 	start := time.Now()
@@ -736,11 +775,11 @@ func (v *Valkey) checkVersion(c valkey.Client) error {
 	v.m.duration.WithLabelValues("hello").Observe(time.Since(start).Seconds())
 	if err != nil {
 		v.m.errors.WithLabelValues(string(kindLabel(classify(err)))).Inc()
-		return fmt.Errorf("HELLO: %w", err)
+		return nil, fmt.Errorf("HELLO: %w", err)
 	}
 	server, version, err := helloFields(reply)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	reason := checkServer(server, version)
 	v.mu.Lock()
@@ -750,7 +789,7 @@ func (v *Valkey) checkVersion(c valkey.Client) error {
 	if reason != "" && reason != was {
 		v.log.Warn(reason, "version", version)
 	}
-	return nil
+	return reply, nil
 }
 
 // callerEnded is the caller's own context error, or nil. A command that ends at the caller's deadline can fail a moment

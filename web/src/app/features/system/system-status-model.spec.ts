@@ -257,6 +257,10 @@ describe('system status model', () => {
     expect(split.primariesDisagree).toBe(true);
     expect(split.sentinelsUnreachable).toBe(true);
 
+    // A primary endpoint asks no Sentinel: no warning about them, whatever a replica's view counts (R-HA-056).
+    const endpoint = sampleInfo({ valkey: { ...sampleInfo().valkey, mode: 'endpoint', primaryName: '', sentinels: 0 } });
+    expect(valkeySummary(endpoint, [web('a', 'n1', { valkey: view('p1', 0) })]).sentinelsUnreachable).toBe(false);
+
     const info = sampleInfo({ valkey: { ...sampleInfo().valkey, degradedReplicas: 2 } });
     expect(valkeySummary(info, [web('a', 'n1')]).degradedReplicas).toBe(2);
   });

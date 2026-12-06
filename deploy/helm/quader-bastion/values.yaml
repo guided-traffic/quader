@@ -136,13 +136,13 @@ config:
   # (bastion.md R-BAS-136). Recommended: a Valkey of the guided-traffic valkey-operator (TLS on 16379 and Sentinel 36379); the examples
   # name its objects for a Valkey quader-bastion-valkey in the namespace quader-bastion.
   valkey:
-    mode: none                          # none | sentinel | standalone (development only)
+    mode: none                          # none | sentinel | endpoint (a primary endpoint that follows a failover) | standalone (development only)
     sentinel:
       addresses: []                     # required with mode sentinel; example: [quader-bastion-valkey-sentinel-0.quader-bastion-valkey-sentinel-headless.quader-bastion.svc.cluster.local:36379, quader-bastion-valkey-sentinel-1.quader-bastion-valkey-sentinel-headless.quader-bastion.svc.cluster.local:36379, quader-bastion-valkey-sentinel-2.quader-bastion-valkey-sentinel-headless.quader-bastion.svc.cluster.local:36379]
       primary_name: ""                  # required with mode sentinel; example: quader-bastion-valkey
       tls: true
       refresh_interval: 5s
-    address: ""                         # standalone mode only
+    address: ""                         # endpoint and standalone mode only; example: quader-bastion-valkey.abc123.ng.0001.euc1.cache.amazonaws.com:6379
     key_prefix: ""                      # empty = the host of config.server.base_url
     tls:
       mode: verify-full                 # verify-full | verify-ca | disable

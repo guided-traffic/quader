@@ -412,10 +412,12 @@
       <dl>
         <dt i18n="@@system.valkey.mode">Mode</dt>
         <dd translate="no">{{ i.valkey.mode }}</dd>
-        <dt i18n="@@system.valkey.primary-name">Primary name</dt>
-        <dd translate="no">{{ i.valkey.primaryName }}</dd>
-        <dt i18n="@@system.valkey.sentinels-configured">Configured Sentinels</dt>
-        <dd translate="no">{{ i.valkey.sentinels }}</dd>
+        @if (i.valkey.mode === 'sentinel') {
+          <dt i18n="@@system.valkey.primary-name">Primary name</dt>
+          <dd translate="no">{{ i.valkey.primaryName }}</dd>
+          <dt i18n="@@system.valkey.sentinels-configured">Configured Sentinels</dt>
+          <dd translate="no">{{ i.valkey.sentinels }}</dd>
+        }
         <dt i18n="@@system.valkey.tls">TLS verification</dt>
         <dd translate="no">{{ i.valkey.tls }}</dd>
         @if (v.lastPrimaryChangeAt; as t) {

@@ -64,6 +64,12 @@ func classify(err error) ErrorKind {
 	if errors.Is(err, errNoPrimary) {
 		return KindNoPrimary
 	}
+	if errors.Is(err, errNotPrimary) {
+		return KindReadonly
+	}
+	if errors.Is(err, errClusterMode) {
+		return KindOther
+	}
 	if errors.Is(err, context.Canceled) {
 		return kindCanceled
 	}

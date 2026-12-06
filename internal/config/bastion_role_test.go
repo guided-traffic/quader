@@ -306,6 +306,8 @@ func TestR_BAS_034_ABastionsValkeyNeedsAPasswordFile(t *testing.T) {
 	}
 	mustLoadBastion(t, bastionMinimal+valkey+"  password_file: /p\n")
 	mustLoadBastion(t, bastionMinimal+"valkey:\n  mode: none\n")
+	// A primary endpoint is a mode of the Bastion's Valkey too (R-HA-056, Q-HA-540).
+	mustLoadBastion(t, bastionMinimal+"bastion:\n  signing_key_file: /k\nvalkey:\n  mode: endpoint\n  address: v.example.com:6379\n  password_file: /p\n")
 }
 
 // TestR_BAS_138_AHandshakeIntervalAboveAMinuteIsRefused: a replica handshakes at least once a minute, so the main installation

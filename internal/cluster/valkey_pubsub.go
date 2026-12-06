@@ -180,12 +180,18 @@ func (p *pubsub) session(c valkey.Client) error {
 	ded, release := c.Dedicate()
 	defer release()
 
-	onAddr := primaryAddr(c)
+	onAddr := v.boundAddr(c)
 	disconnected := ded.SetPubSubHooks(valkey.PubSubHooks{OnMessage: p.dispatch})
 
 	ctx, cancel := context.WithTimeout(v.ctx, v.cfg.CommandTimeout)
 	err := ded.Do(ctx, ded.B().ClientSetname().ConnectionName("quader:"+v.instance+":pubsub").Build()).Error()
+	if err == nil {
+		err = v.subscriberOnPrimary(ctx, ded) // valkey_endpoint.go
+	}
 	cancel()
+	if errors.Is(err, errNotPrimary) {
+		ded.Close() // not back to the pool: the next session dials the address again
+	}
 	if err != nil {
 		return err
 	}
@@ -250,7 +256,11 @@ func (p *pubsub) session(c valkey.Client) error {
 		}
 		// A demoted primary can keep the connection open; the client's own
 		// refresh has then moved on and this subscription listens on the wrong node.
-		if cur := primaryAddr(c); cur != onAddr {
+		// In a single-address mode a rebind replaces the client (valkey_endpoint.go).
+		if v.current() != c {
+			return errors.New("the client was replaced after a primary change")
+		}
+		if cur := v.boundAddr(c); cur != onAddr {
 			return errors.New("primary changed from " + onAddr + " to " + cur)
 		}
 	}

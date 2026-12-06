@@ -291,10 +291,14 @@ export function valkeySummary(info: SystemInfo, replicas: readonly Replica[]): V
     liveReplicas: info.replicas.live,
     reasons: [...reasons],
     primariesDisagree: primaries.size > 1,
-    sentinelsUnreachable: views.some(
-      (v) =>
-        v.sentinelsConfigured > 0 && v.sentinelsReachable < sentinelMajority(v.sentinelsConfigured),
-    ),
+    // Only Sentinel mode asks Sentinels; a primary endpoint and one instance have none (R-HA-056).
+    sentinelsUnreachable:
+      info.valkey.mode === 'sentinel' &&
+      views.some(
+        (v) =>
+          v.sentinelsConfigured > 0 &&
+          v.sentinelsReachable < sentinelMajority(v.sentinelsConfigured),
+      ),
     lastPrimaryChangeAt: changes.at(-1) ?? null,
     serverVersions: [...versions],
   };

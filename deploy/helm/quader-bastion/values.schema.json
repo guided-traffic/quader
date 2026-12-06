@@ -1316,7 +1316,7 @@
           "properties": {
             "address": {
               "default": "",
-              "description": "Standalone mode only.",
+              "description": "host:port; endpoint and standalone mode only.",
               "type": "string",
               "x-quader-env": "QUADER_VALKEY_ADDRESS"
             },
@@ -1387,10 +1387,11 @@
             },
             "mode": {
               "default": "none",
-              "description": "none: no Valkey (the default); sentinel; standalone is for development only.",
+              "description": "none: no Valkey (the default); sentinel; endpoint: a primary endpoint that follows a failover; standalone is for development only.",
               "enum": [
                 "none",
                 "sentinel",
+                "endpoint",
                 "standalone"
               ],
               "type": "string",

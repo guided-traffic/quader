@@ -416,12 +416,12 @@ config:
     ssl_mode: verify-full
     session_host: ""                    # empty = host (the migration Job connects there)
   valkey:                               # ha-and-helm.md
-    mode: sentinel                      # sentinel | standalone (development only)
+    mode: sentinel                      # sentinel | endpoint (a managed Valkey's primary endpoint that follows a failover) | standalone (development only)
     sentinel:
       addresses: []                     # required; example: [quader-valkey-sentinel-0.quader-valkey-sentinel.quader.svc:26379, quader-valkey-sentinel-1.quader-valkey-sentinel.quader.svc:26379, quader-valkey-sentinel-2.quader-valkey-sentinel.quader.svc:26379]
       primary_name: ""                  # required; example: quader
       tls: true
-    address: ""                         # standalone mode only; example: quader-valkey.quader.svc:6379
+    address: ""                         # endpoint and standalone mode only; example: quader-valkey.abc123.ng.0001.euc1.cache.amazonaws.com:6379 (endpoint), quader-valkey.quader.svc:6379 (standalone)
     tls:
       mode: verify-full                 # verify-full | verify-ca | disable
     allow_insecure: false

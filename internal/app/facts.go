@@ -29,6 +29,10 @@ func (f configFacts) Facts(ctx context.Context) (v1.Facts, error) {
 		Mode: gen.ValkeyFactsMode(c.Valkey.Mode), PrimaryName: c.Valkey.Sentinel.PrimaryName,
 		Sentinels: len(c.Valkey.Sentinel.Addresses), Tls: c.Valkey.TLS.Mode, KeyPrefix: c.Valkey.KeyPrefix,
 	}
+	if c.Valkey.Mode != "sentinel" {
+		// valkey.sentinel.* is not read outside Sentinel mode (R-HA-056).
+		vf.PrimaryName, vf.Sentinels = "", 0
+	}
 	out := v1.Facts{
 		Valkey:      vf,
 		ObjectStore: f.objectStoreFacts(),

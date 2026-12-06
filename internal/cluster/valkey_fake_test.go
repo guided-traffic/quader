@@ -127,6 +127,10 @@ func helloReplyFor(server, version string) string {
 		bulk("role") + bulk("master")
 }
 
+// roleMasterReply is the ROLE reply of a primary without replicas, which a single-address client's Pub/Sub connection asks
+// for before it subscribes (valkey_endpoint.go).
+const roleMasterReply = "*3\r\n$6\r\nmaster\r\n:0\r\n*0\r\n"
+
 func bulk(s string) string { return fmt.Sprintf("$%d\r\n%s\r\n", len(s), s) }
 
 // standaloneServer answers like a Valkey of the given version.
@@ -141,6 +145,8 @@ func standaloneServer(t *testing.T, server, version string) *fakeServer {
 			return "+OK\r\n"
 		case "CLIENT":
 			return "+OK\r\n"
+		case "ROLE":
+			return roleMasterReply
 		}
 		return "-ERR unknown command\r\n"
 	})

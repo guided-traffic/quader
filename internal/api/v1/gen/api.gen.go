@@ -8394,16 +8394,19 @@ func (e UserSuggestionOrigin) Valid() bool {
 
 // Defines values for ValkeyFactsMode.
 const (
-	Sentinel   ValkeyFactsMode = "sentinel"
-	Standalone ValkeyFactsMode = "standalone"
+	ValkeyFactsModeEndpoint   ValkeyFactsMode = "endpoint"
+	ValkeyFactsModeSentinel   ValkeyFactsMode = "sentinel"
+	ValkeyFactsModeStandalone ValkeyFactsMode = "standalone"
 )
 
 // Valid indicates whether the value is a known member of the ValkeyFactsMode enum.
 func (e ValkeyFactsMode) Valid() bool {
 	switch e {
-	case Sentinel:
+	case ValkeyFactsModeEndpoint:
 		return true
-	case Standalone:
+	case ValkeyFactsModeSentinel:
+		return true
+	case ValkeyFactsModeStandalone:
 		return true
 	default:
 		return false
@@ -22914,7 +22917,7 @@ type SystemInfo struct {
 		MemoryLimitBytes int64  `json:"memoryLimitBytes"`
 	} `json:"runtime"`
 
-	// Valkey Installation facts only; each replica's view is in the replica registry. No Sentinel address appears.
+	// Valkey Installation facts only; each replica's view is in the replica registry. No Sentinel address and no endpoint address appears.
 	Valkey  ValkeyFacts `json:"valkey"`
 	Version struct {
 		GoVersion string `json:"goVersion"`
@@ -24709,25 +24712,29 @@ type UserSuggestions struct {
 	More bool `json:"more"`
 }
 
-// ValkeyFacts Installation facts only; each replica's view is in the replica registry. No Sentinel address appears.
+// ValkeyFacts Installation facts only; each replica's view is in the replica registry. No Sentinel address and no endpoint address appears.
 type ValkeyFacts struct {
 	// DegradedReplicas Live replicas whose Valkey check is degraded; `null` until the replica registry exists.
 	DegradedReplicas *int   `json:"degradedReplicas"`
 	KeyPrefix        string `json:"keyPrefix"`
 
 	// Keyspace The keyspace segment of every key; `null` until this replica has read it.
-	Keyspace    *string         `json:"keyspace"`
-	Mode        ValkeyFactsMode `json:"mode"`
-	PrimaryName string          `json:"primaryName"`
+	Keyspace *string `json:"keyspace"`
 
-	// Sentinels The number of configured Sentinels.
+	// Mode How replicas find the primary. Through Sentinel, through a primary endpoint that follows a failover, or one instance (development only).
+	Mode ValkeyFactsMode `json:"mode"`
+
+	// PrimaryName The name in the Sentinels' monitor line; empty outside Sentinel mode.
+	PrimaryName string `json:"primaryName"`
+
+	// Sentinels The number of configured Sentinels; 0 outside Sentinel mode.
 	Sentinels int `json:"sentinels"`
 
 	// Tls The TLS verification mode.
 	Tls string `json:"tls"`
 }
 
-// ValkeyFactsMode defines model for ValkeyFacts.Mode.
+// ValkeyFactsMode How replicas find the primary. Through Sentinel, through a primary endpoint that follows a failover, or one instance (development only).
 type ValkeyFactsMode string
 
 // ValkeyView The replica's view of Valkey. No credential, user name or key appears.

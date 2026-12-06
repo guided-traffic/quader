@@ -11048,12 +11048,16 @@ export interface components {
             inUse: number;
             idle: number;
         };
-        /** @description Installation facts only; each replica's view is in the replica registry. No Sentinel address appears. */
+        /** @description Installation facts only; each replica's view is in the replica registry. No Sentinel address and no endpoint address appears. */
         ValkeyFacts: {
-            /** @enum {string} */
-            mode: "sentinel" | "standalone";
+            /**
+             * @description How replicas find the primary. Through Sentinel, through a primary endpoint that follows a failover, or one instance (development only).
+             * @enum {string}
+             */
+            mode: "sentinel" | "endpoint" | "standalone";
+            /** @description The name in the Sentinels' monitor line; empty outside Sentinel mode. */
             primaryName: string;
-            /** @description The number of configured Sentinels. */
+            /** @description The number of configured Sentinels; 0 outside Sentinel mode. */
             sentinels: number;
             /** @description The TLS verification mode. */
             tls: string;

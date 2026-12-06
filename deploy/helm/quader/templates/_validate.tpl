@@ -165,15 +165,16 @@ fullnameOverride that fit. A name that carries a value of the installation (a po
 {{- if and $v.highAvailability.enforce (lt (len $addrs) 3) -}}
 {{- fail "quader: highAvailability.enforce needs at least 3 entries in config.valkey.sentinel.addresses" -}}
 {{- end -}}
-{{- else if eq $mode "standalone" -}}
-{{- if $v.highAvailability.enforce -}}
-{{- fail "quader: highAvailability.enforce refuses config.valkey.mode: standalone; use config.valkey.mode: sentinel" -}}
+{{- else if or (eq $mode "endpoint") (eq $mode "standalone") -}}
+{{- /* A primary endpoint is a production topology beside Sentinel (INV-12, owner 2026-12-06); one instance is not. */ -}}
+{{- if and $v.highAvailability.enforce (eq $mode "standalone") -}}
+{{- fail "quader: highAvailability.enforce refuses config.valkey.mode: standalone; use config.valkey.mode: sentinel, or endpoint for a managed Valkey whose primary endpoint follows a failover" -}}
 {{- end -}}
 {{- if not (dig "valkey" "address" "" $cfg) -}}
-{{- fail "quader: config.valkey.address is required with config.valkey.mode: standalone" -}}
+{{- fail (printf "quader: config.valkey.address is required with config.valkey.mode: %s" $mode) -}}
 {{- end -}}
 {{- else -}}
-{{- fail (printf "quader: config.valkey.mode %q is not supported; use sentinel (or standalone for development)" $mode) -}}
+{{- fail (printf "quader: config.valkey.mode %q is not supported; use sentinel, endpoint (a primary endpoint that follows a failover) or standalone (development only)" $mode) -}}
 {{- end -}}
 {{- if and (eq (dig "valkey" "tls" "mode" "verify-full" $cfg) "disable") (not (dig "valkey" "allow_insecure" false $cfg)) -}}
 {{- fail "quader: config.valkey.tls.mode: disable needs config.valkey.allow_insecure: true" -}}

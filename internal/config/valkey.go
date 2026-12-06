@@ -8,9 +8,9 @@ import (
 // Valkey configures the Valkey client (R-HA-056, R-ARCH-031). The credentials
 // are file-only so a rotated Secret applies without a restart.
 type Valkey struct {
-	Mode                 string          `yaml:"mode" default:"sentinel" validate:"oneof=sentinel|standalone" doc:"standalone is for development only."`
+	Mode                 string          `yaml:"mode" default:"sentinel" validate:"oneof=sentinel|endpoint|standalone" doc:"sentinel finds the primary through Sentinel; endpoint connects to address, a primary endpoint that follows a failover (a managed Valkey with cluster mode disabled); standalone is for development only."`
 	Sentinel             ValkeySentinel  `yaml:"sentinel"`
-	Address              string          `yaml:"address" default:"" doc:"Standalone mode only."`
+	Address              string          `yaml:"address" default:"" doc:"host:port; endpoint and standalone mode only."`
 	KeyPrefix            string          `yaml:"key_prefix" default:"quader:" validate:"required"`
 	UsernameFile         string          `yaml:"username_file" default:"" doc:"Empty means the default user."`
 	PasswordFile         string          `yaml:"password_file" default:"" secret:"file"`
@@ -95,9 +95,9 @@ func (v *Valkey) ValidateFor(cmd Command, r *Report) {
 		if v.Sentinel.PrimaryName == "" {
 			r.Add("sentinel.primary_name", "is required in sentinel mode")
 		}
-	case "standalone":
+	case "endpoint", "standalone":
 		if v.Address == "" {
-			r.Add("address", "is required in standalone mode")
+			r.Add("address", "is required in %s mode", v.Mode)
 		}
 	}
 }

@@ -362,11 +362,11 @@ Chart-managed keys (secret file paths, storage.spool.dir) must not be set here. 
 | `config.database.name` | `quader` |
 | `config.database.ssl_mode` | `verify-full` |
 | `config.database.session_host` | `""`; empty = host (the migration Job connects there) |
-| `config.valkey.mode` | `sentinel`; sentinel \| standalone (development only) |
+| `config.valkey.mode` | `sentinel`; sentinel \| endpoint (a managed Valkey's primary endpoint that follows a failover) \| standalone (development only) |
 | `config.valkey.sentinel.addresses` | `[]`; required; example: \[quader-valkey-sentinel-0.quader-valkey-sentinel.quader.svc:26379, quader-valkey-sentinel-1.quader-valkey-sentinel.quader.svc:26379, quader-valkey-sentinel-2.quader-valkey-sentinel.quader.svc:26379\] |
 | `config.valkey.sentinel.primary_name` | `""`; required; example: quader |
 | `config.valkey.sentinel.tls` | `true` |
-| `config.valkey.address` | `""`; standalone mode only; example: quader-valkey.quader.svc:6379 |
+| `config.valkey.address` | `""`; endpoint and standalone mode only; example: quader-valkey.abc123.ng.0001.euc1.cache.amazonaws.com:6379 (endpoint), quader-valkey.quader.svc:6379 (standalone) |
 | `config.valkey.tls.mode` | `verify-full`; verify-full \| verify-ca \| disable |
 | `config.valkey.allow_insecure` | `false` |
 | `config.storage.connections` | `[{id: default, bucket: "", prefix: quader, region: "", endpoint: "", force_path_style: false, credentials_source: default, role_arn: "", encrypted: false, capacity: ""}]`; The object-store connections: one to eight elements, every blob on every connection that is not draining; the list order is the write order and the read order. A list given in the values replaces this one whole, so an element of it carries only what it sets; the binary has the defaults below. One connection is one element with a bucket. A Secret of a connection (static keys, a provisioner's bucket, region and endpoint, a CA) is an entry of secrets.storageConnections with the element's id; the chart then sets the element's \*\_file keys. Every further key of an element (prefix rules, checksums, server-side encryption, scrub, drain) and the shared client settings (storage.object\_store, storage.replication, storage.reconcile, storage.scrub) are storage.md's. |
@@ -1209,12 +1209,12 @@ Both are Jobs of the binary's command `quader backup`, not roles. They serve not
 | `config.bastion.gui.max_bytes` | `4GiB`; a share of cache.max\_bytes, reserved whether or not the web interface is on (compressed documents) |
 | `config.bastion.gui.stale_after` | `1h`; the pages say they are old after this, and QuaderBastionCatalogueStale fires; they are served on |
 | `config.valkey` | Optional. The Bastion's own Valkey, never the main installation's: a Valkey that carries the main installation's mark is refused. Recommended: a Valkey of the guided-traffic valkey-operator (TLS on 16379 and Sentinel 36379); the examples name its objects for a Valkey quader-bastion-valkey in the namespace quader-bastion. |
-| `config.valkey.mode` | `none`; none \| sentinel \| standalone (development only) |
+| `config.valkey.mode` | `none`; none \| sentinel \| endpoint (a primary endpoint that follows a failover) \| standalone (development only) |
 | `config.valkey.sentinel.addresses` | `[]`; required with mode sentinel; example: \[quader-bastion-valkey-sentinel-0.quader-bastion-valkey-sentinel-headless.quader-bastion.svc.cluster.local:36379, quader-bastion-valkey-sentinel-1.quader-bastion-valkey-sentinel-headless.quader-bastion.svc.cluster.local:36379, quader-bastion-valkey-sentinel-2.quader-bastion-valkey-sentinel-headless.quader-bastion.svc.cluster.local:36379\] |
 | `config.valkey.sentinel.primary_name` | `""`; required with mode sentinel; example: quader-bastion-valkey |
 | `config.valkey.sentinel.tls` | `true` |
 | `config.valkey.sentinel.refresh_interval` | `5s` |
-| `config.valkey.address` | `""`; standalone mode only |
+| `config.valkey.address` | `""`; endpoint and standalone mode only; example: quader-bastion-valkey.abc123.ng.0001.euc1.cache.amazonaws.com:6379 |
 | `config.valkey.key_prefix` | `""`; empty = the host of config.server.base\_url |
 | `config.valkey.tls.mode` | `verify-full`; verify-full \| verify-ca \| disable |
 | `config.valkey.tls.server_name` | `""`; host name of each address |

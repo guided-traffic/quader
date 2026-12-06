@@ -532,3 +532,19 @@ export async function* valkeyDegraded(page: Page): AsyncGenerator<string> {
   await page.unroute('**/api/v1/system/replicas');
   await page.unroute('**/api/v1/system/info');
 }
+
+/**
+ * **System status** in the two production modes of Valkey (R-HA-056): behind a primary endpoint the card names the mode and no
+ * Sentinel, in Sentinel mode it names the primary name and the configured Sentinels. The profile runs one instance (standalone).
+ */
+export async function* valkeyModes(page: Page): AsyncGenerator<string> {
+  const info = '**/api/v1/system/info';
+  const valkey = (b: Record<string, unknown>) => b['valkey'] as Record<string, unknown>;
+  await reloadWith(page, info, (b) => ({ ...b, valkey: { ...valkey(b), mode: 'endpoint', primaryName: '', sentinels: 0 } }));
+  await expect(page.locator('main').getByText('endpoint', { exact: true })).toBeVisible();
+  yield 'valkey-endpoint';
+  await reloadWith(page, info, (b) => ({ ...b, valkey: { ...valkey(b), mode: 'sentinel', primaryName: 'quader', sentinels: 3 } }));
+  await expect(page.locator('main').getByText('quader', { exact: true })).toBeVisible();
+  yield 'valkey-sentinel';
+  await page.unroute(info);
+}

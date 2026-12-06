@@ -176,7 +176,7 @@ func classifyStartup(primaryName string, probes []sentinelProbe, connectErr erro
 	case reachable == 0 && firstConfig != nil:
 		return true, firstConfig
 	}
-	if connectErr != nil && isConfigError(classify(connectErr)) {
+	if connectErr != nil && (isConfigError(classify(connectErr)) || errors.Is(connectErr, errClusterMode)) {
 		return true, connectErr
 	}
 	return false, connectErr
@@ -210,14 +210,15 @@ func shorten(err error) string {
 	return strings.TrimSpace(s)
 }
 
-// helloReply reads the HELLO reply into a map of the string fields.
+// helloReply reads the HELLO reply into a map of its string fields server, version, mode (standalone, sentinel or
+// cluster) and role (master or replica).
 func helloReply(ctx context.Context, c valkey.Client) (map[string]string, error) {
 	m, err := c.Do(ctx, c.B().Arbitrary("HELLO", "3").Build()).ToMap()
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[string]string, 2)
-	for _, k := range []string{"server", "version"} {
+	out := make(map[string]string, 4)
+	for _, k := range []string{"server", "version", "mode", "role"} {
 		if msg, ok := m[k]; ok {
 			s, err := msg.ToString()
 			if err != nil {

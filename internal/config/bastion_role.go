@@ -187,9 +187,9 @@ type BastionToken struct {
 // BastionValkey is the optional Valkey of the Bastion (R-BAS-034): the keys of the chart quader (R-HA-056) with
 // the mode none as the default. The credentials are chart-managed files.
 type BastionValkey struct {
-	Mode                 string           `yaml:"mode" default:"none" validate:"oneof=none|sentinel|standalone" doc:"none: no Valkey (the default); sentinel; standalone is for development only."`
+	Mode                 string           `yaml:"mode" default:"none" validate:"oneof=none|sentinel|endpoint|standalone" doc:"none: no Valkey (the default); sentinel; endpoint: a primary endpoint that follows a failover; standalone is for development only."`
 	Sentinel             BastionSentinel  `yaml:"sentinel"`
-	Address              string           `yaml:"address" default:"" doc:"Standalone mode only."`
+	Address              string           `yaml:"address" default:"" doc:"host:port; endpoint and standalone mode only."`
 	KeyPrefix            string           `yaml:"key_prefix" default:"" doc:"Part of every key, quader-bastion:<key_prefix>:…; empty means the host of server.base_url (R-BAS-034)."`
 	UsernameFile         string           `yaml:"username_file" default:"" chart:"managed" doc:"Empty means the default user; rendered by the chart from secrets.valkey."`
 	PasswordFile         string           `yaml:"password_file" default:"" secret:"file" chart:"managed"`

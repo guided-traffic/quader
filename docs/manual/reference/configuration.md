@@ -1016,7 +1016,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 
 | Key and variable | Type and default | Description |
 |---|---|---|
-| `valkey.address` `QUADER_VALKEY_ADDRESS` | string; default `""` | Standalone mode only. |
+| `valkey.address` `QUADER_VALKEY_ADDRESS` | string; default `""` | host:port; endpoint and standalone mode only. |
 | `valkey.allow_insecure` `QUADER_VALKEY_ALLOW_INSECURE` | boolean; default `false` | Required for tls.mode disable. |
 | `valkey.circuit_breaker.failure_threshold` `QUADER_VALKEY_CIRCUIT_BREAKER_FAILURE_THRESHOLD` | integer, at least 1; default `5` | Consecutive failed calls that open the circuit. |
 | `valkey.circuit_breaker.open_duration` `QUADER_VALKEY_CIRCUIT_BREAKER_OPEN_DURATION` | duration, at least 100ms; default `5s` |  |
@@ -1025,7 +1025,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `valkey.health_check_interval` `QUADER_VALKEY_HEALTH_CHECK_INTERVAL` | duration, at least 100ms; default `5s` |  |
 | `valkey.key_prefix` `QUADER_VALKEY_KEY_PREFIX` | string, required; default `quader:` |  |
 | `valkey.max_conn_lifetime` `QUADER_VALKEY_MAX_CONN_LIFETIME` | duration, at least 1s; default `30m` |  |
-| `valkey.mode` `QUADER_VALKEY_MODE` | one of `sentinel`, `standalone`; default `sentinel` | standalone is for development only. |
+| `valkey.mode` `QUADER_VALKEY_MODE` | one of `sentinel`, `endpoint`, `standalone`; default `sentinel` | sentinel finds the primary through Sentinel; endpoint connects to address, a primary endpoint that follows a failover (a managed Valkey with cluster mode disabled); standalone is for development only. |
 | `valkey.password_file` `QUADER_VALKEY_PASSWORD_FILE` | path of a secret file; default `""` |  |
 | `valkey.reconnect.initial_backoff` `QUADER_VALKEY_RECONNECT_INITIAL_BACKOFF` | duration, at least 1ms; default `100ms` |  |
 | `valkey.reconnect.max_backoff` `QUADER_VALKEY_RECONNECT_MAX_BACKOFF` | duration, at least 1ms; default `5s` |  |
@@ -1266,7 +1266,7 @@ A Bastion reads a tree of its own; the chart `quader-bastion` renders it from it
 
 | Key and variable | Type and default | Description |
 |---|---|---|
-| `valkey.address` `QUADER_VALKEY_ADDRESS` | string; default `""` | Standalone mode only. |
+| `valkey.address` `QUADER_VALKEY_ADDRESS` | string; default `""` | host:port; endpoint and standalone mode only. |
 | `valkey.allow_insecure` `QUADER_VALKEY_ALLOW_INSECURE` | boolean; default `false` | Required for tls.mode disable. |
 | `valkey.circuit_breaker.failure_threshold` `QUADER_VALKEY_CIRCUIT_BREAKER_FAILURE_THRESHOLD` | integer, at least 1; default `5` | Consecutive failed calls that open the circuit. |
 | `valkey.circuit_breaker.open_duration` `QUADER_VALKEY_CIRCUIT_BREAKER_OPEN_DURATION` | duration, at least 100ms; default `5s` |  |
@@ -1275,7 +1275,7 @@ A Bastion reads a tree of its own; the chart `quader-bastion` renders it from it
 | `valkey.health_check_interval` `QUADER_VALKEY_HEALTH_CHECK_INTERVAL` | duration, at least 100ms; default `5s` |  |
 | `valkey.key_prefix` `QUADER_VALKEY_KEY_PREFIX` | string; default `""` | Part of every key, quader-bastion:\<key\_prefix\>:…; empty means the host of server.base\_url. |
 | `valkey.max_conn_lifetime` `QUADER_VALKEY_MAX_CONN_LIFETIME` | duration, at least 1s; default `30m` |  |
-| `valkey.mode` `QUADER_VALKEY_MODE` | one of `none`, `sentinel`, `standalone`; default `none` | none: no Valkey (the default); sentinel; standalone is for development only. |
+| `valkey.mode` `QUADER_VALKEY_MODE` | one of `none`, `sentinel`, `endpoint`, `standalone`; default `none` | none: no Valkey (the default); sentinel; endpoint: a primary endpoint that follows a failover; standalone is for development only. |
 | `valkey.password_file` `QUADER_VALKEY_PASSWORD_FILE` | path of a secret file; default `""` |  |
 | `valkey.reconnect.initial_backoff` `QUADER_VALKEY_RECONNECT_INITIAL_BACKOFF` | duration, at least 1ms; default `100ms` |  |
 | `valkey.reconnect.max_backoff` `QUADER_VALKEY_RECONNECT_MAX_BACKOFF` | duration, at least 1ms; default `5s` |  |

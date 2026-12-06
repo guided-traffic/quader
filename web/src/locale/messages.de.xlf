@@ -58332,7 +58332,7 @@
     </unit>
     <unit id="system.valkey.primary-name">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:415,416</note>
+        <note category="location">src/app/features/system/system-status.html:416,417</note>
       </notes>
       <segment>
         <source>Primary name</source>
@@ -58341,7 +58341,7 @@
     </unit>
     <unit id="system.valkey.sentinels-configured">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:417,418</note>
+        <note category="location">src/app/features/system/system-status.html:418,419</note>
       </notes>
       <segment>
         <source>Configured Sentinels</source>
@@ -58350,7 +58350,7 @@
     </unit>
     <unit id="system.valkey.tls">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:419,420</note>
+        <note category="location">src/app/features/system/system-status.html:421,422</note>
       </notes>
       <segment>
         <source>TLS verification</source>
@@ -58359,7 +58359,7 @@
     </unit>
     <unit id="system.valkey.last-change">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:422,424</note>
+        <note category="location">src/app/features/system/system-status.html:424,426</note>
       </notes>
       <segment>
         <source>Last primary change</source>
@@ -58368,7 +58368,7 @@
     </unit>
     <unit id="system.valkey.server-version">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:428,429</note>
+        <note category="location">src/app/features/system/system-status.html:430,431</note>
       </notes>
       <segment>
         <source>Server version</source>
@@ -58377,7 +58377,7 @@
     </unit>
     <unit id="system.keys.heading">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:437,438</note>
+        <note category="location">src/app/features/system/system-status.html:439,440</note>
       </notes>
       <segment>
         <source>Stored-secret keys</source>
@@ -58386,7 +58386,7 @@
     </unit>
     <unit id="system.keys.active">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:442,443</note>
+        <note category="location">src/app/features/system/system-status.html:444,445</note>
         <note category="location">src/app/features/system/system-status.ts:102</note>
       </notes>
       <segment>
@@ -58396,7 +58396,7 @@
     </unit>
     <unit id="system.keys.answered-by">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:445,447</note>
+        <note category="location">src/app/features/system/system-status.html:447,449</note>
       </notes>
       <segment>
         <source>(answered by <ph id="0" equiv="INTERPOLATION" disp="{{ e.answeredBy }}"/>)</source>
@@ -58405,7 +58405,7 @@
     </unit>
     <unit id="system.keys.compatible">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:451,453</note>
+        <note category="location">src/app/features/system/system-status.html:453,455</note>
       </notes>
       <segment>
         <source>Key rings are compatible.</source>
@@ -58414,7 +58414,7 @@
     </unit>
     <unit id="system.keys.incompatible">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:455,459</note>
+        <note category="location">src/app/features/system/system-status.html:457,461</note>
       </notes>
       <segment>
         <source>Key rings are not compatible: a value sealed by one replica cannot be opened by another.</source>
@@ -58423,7 +58423,7 @@
     </unit>
     <unit id="system.keys.canary.ok">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:470,471</note>
+        <note category="location">src/app/features/system/system-status.html:472,473</note>
       </notes>
       <segment>
         <source>OK</source>
@@ -58432,7 +58432,7 @@
     </unit>
     <unit id="system.keys.canary.failed">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:476,478</note>
+        <note category="location">src/app/features/system/system-status.html:478,480</note>
       </notes>
       <segment>
         <source>Failed</source>
@@ -58441,7 +58441,7 @@
     </unit>
     <unit id="system.keys.canary.absent">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:482,484</note>
+        <note category="location">src/app/features/system/system-status.html:484,486</note>
       </notes>
       <segment>
         <source>Absent</source>
@@ -58450,7 +58450,7 @@
     </unit>
     <unit id="system.keys.status.active">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:492,494</note>
+        <note category="location">src/app/features/system/system-status.html:494,496</note>
       </notes>
       <segment>
         <source>Active</source>
@@ -58459,7 +58459,7 @@
     </unit>
     <unit id="system.keys.status.pending">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:498,500</note>
+        <note category="location">src/app/features/system/system-status.html:500,502</note>
       </notes>
       <segment>
         <source>Re-encryption pending</source>
@@ -58468,7 +58468,7 @@
     </unit>
     <unit id="system.keys.status.unused">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:503,505</note>
+        <note category="location">src/app/features/system/system-status.html:505,507</note>
       </notes>
       <segment>
         <source>No values left under this key: its key file can be removed.</source>
@@ -58477,7 +58477,7 @@
     </unit>
     <unit id="system.keys.replicas.heading">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:512,513</note>
+        <note category="location">src/app/features/system/system-status.html:514,515</note>
       </notes>
       <segment>
         <source>Key IDs per replica</source>
@@ -58486,7 +58486,7 @@
     </unit>
     <unit id="system.keys.replicas.missing">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:524</note>
+        <note category="location">src/app/features/system/system-status.html:526</note>
       </notes>
       <segment>
         <source>Lacks</source>
@@ -58495,7 +58495,7 @@
     </unit>
     <unit id="system.keys.replicas.complete">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:531,533</note>
+        <note category="location">src/app/features/system/system-status.html:533,535</note>
       </notes>
       <segment>
         <source>Complete</source>
@@ -58504,7 +58504,7 @@
     </unit>
     <unit id="system.keys.step.incompatible">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:544,548</note>
+        <note category="location">src/app/features/system/system-status.html:546,550</note>
       </notes>
       <segment>
         <source>Next step: give every replica the key files it lacks. Re-encryption stays disabled until all rings hold the same key IDs.</source>
@@ -58513,7 +58513,7 @@
     </unit>
     <unit id="system.keys.step.reencrypt">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:553,557</note>
+        <note category="location">src/app/features/system/system-status.html:555,559</note>
       </notes>
       <segment>
         <source>Next step: re-encrypt the values that are still sealed under an old key ID.</source>
@@ -58522,7 +58522,7 @@
     </unit>
     <unit id="system.keys.step.remove">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:561,564</note>
+        <note category="location">src/app/features/system/system-status.html:563,566</note>
       </notes>
       <segment>
         <source>Next step: no values are left under an old key ID, so its key file can be removed from every replica.</source>
@@ -58531,7 +58531,7 @@
     </unit>
     <unit id="system.keys.last">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:570,571</note>
+        <note category="location">src/app/features/system/system-status.html:572,573</note>
       </notes>
       <segment>
         <source>Last re-encryption</source>
@@ -58540,7 +58540,7 @@
     </unit>
     <unit id="system.keys.reencrypt">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:591,593</note>
+        <note category="location">src/app/features/system/system-status.html:593,595</note>
       </notes>
       <segment>
         <source> Re-encrypt now </source>
@@ -58549,7 +58549,7 @@
     </unit>
     <unit id="system.keys.reencrypt-reason">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:595,599</note>
+        <note category="location">src/app/features/system/system-status.html:597,601</note>
       </notes>
       <segment>
         <source> Disabled while the key rings are not compatible. </source>
@@ -58558,7 +58558,7 @@
     </unit>
     <unit id="system.keys.loading">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:600,604</note>
+        <note category="location">src/app/features/system/system-status.html:602,606</note>
       </notes>
       <segment>
         <source>Loading the key rings.</source>
@@ -58567,7 +58567,7 @@
     </unit>
     <unit id="system.jobs.heading">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:607,608</note>
+        <note category="location">src/app/features/system/system-status.html:609,610</note>
       </notes>
       <segment>
         <source>Recent jobs</source>
@@ -58576,7 +58576,7 @@
     </unit>
     <unit id="jobs.empty-recent">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:612,614</note>
+        <note category="location">src/app/features/system/system-status.html:614,616</note>
       </notes>
       <segment>
         <source>No job has run yet.</source>
@@ -58585,7 +58585,7 @@
     </unit>
     <unit id="system.jobs.loading">
       <notes>
-        <note category="location">src/app/features/system/system-status.html:621,624</note>
+        <note category="location">src/app/features/system/system-status.html:623,626</note>
       </notes>
       <segment>
         <source>Loading the recent jobs.</source>

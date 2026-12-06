@@ -584,6 +584,7 @@ func TestChart(t *testing.T) {
 			{"sentinel primary name empty", []string{"config.valkey.sentinel.primary_name="}, []string{"config.valkey.sentinel.primary_name"}},
 			{"fewer than three sentinels", []string{"config.valkey.sentinel.addresses={a:26379,b:26379}"}, []string{"config.valkey.sentinel.addresses"}},
 			{"standalone valkey with enforce", []string{"config.valkey.mode=standalone", "config.valkey.address=v:6379"}, []string{"config.valkey.mode"}},
+			{"endpoint valkey without address", []string{"config.valkey.mode=endpoint"}, []string{"config.valkey.address", "endpoint"}},
 			{"valkey secret empty", []string{"secrets.valkey.existingSecret="}, []string{"secrets.valkey.existingSecret"}},
 			{"valkey tls disabled without allow_insecure", []string{"config.valkey.tls.mode=disable"}, []string{"config.valkey.tls.mode", "config.valkey.allow_insecure"}},
 			{"pdb with both budgets", []string{"packages.podDisruptionBudget.minAvailable=2"}, []string{"packages.podDisruptionBudget.minAvailable", "packages.podDisruptionBudget.maxUnavailable"}},
@@ -1329,6 +1330,18 @@ func TestChart(t *testing.T) {
 		}
 		if find(docs, "ConfigMap", "quader-migrate") != nil || find(docs, "ServiceAccount", "quader-migrate") != nil {
 			t.Error("hook resources rendered with migrations disabled")
+		}
+	})
+
+	t.Run("R-HA-056 a primary endpoint passes highAvailability.enforce", func(t *testing.T) {
+		// A managed Valkey whose primary endpoint follows a failover is a production topology beside Sentinel (INV-12).
+		_, docs := render(t, required(), "config.valkey.mode=endpoint", "config.valkey.address=quader-valkey.example.com:6379")
+		var cfg doc
+		if err := yaml.Unmarshal([]byte(str(find(docs, "ConfigMap", "quader-config"), "data", "quader.yaml")), &cfg); err != nil {
+			t.Fatal(err)
+		}
+		if str(cfg, "valkey", "mode") != "endpoint" || str(cfg, "valkey", "address") != "quader-valkey.example.com:6379" {
+			t.Errorf("valkey config = %v", cfg["valkey"])
 		}
 	})
 

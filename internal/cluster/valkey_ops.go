@@ -43,8 +43,11 @@ func (v *Valkey) exec(ctx context.Context, command string, fn func(ctx context.C
 		v.m.errors.WithLabelValues(string(kind)).Inc()
 	}
 	v.br.done(breakerOutcome(kind))
-	if kind == kindNone {
+	switch kind {
+	case kindNone:
 		v.clearProbeFailure()
+	case KindReadonly:
+		v.leaveDemoted(c) // a single-address client looks for the primary again (valkey_endpoint.go)
 	}
 	return err
 }
