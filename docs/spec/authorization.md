@@ -3,6 +3,7 @@
 Status: built, except the decision explanation of R-AUTHZ-024 (`POST /authz/explain`; its effective read is built, Q-AUTHZ-361),
 R-AUTHZ-025 (delegated policy management) and R-AUTHZ-027 (build resources), all P1.
 Status: built, except R-AUTHZ-025 (delegated policy management) and R-AUTHZ-027 (build resources), both P1.
+Status: built, except R-AUTHZ-024 (effective permissions and the decision explanation) and R-AUTHZ-027 (build resources), both P1.
 
 This page specifies how Quader decides whether a request may go ahead once the caller is known.
 It covers the principals, the resources a grant can name, the package-name and path patterns that
@@ -931,7 +932,7 @@ Priority: **MVP** · Covers: IAM-022
 | `deploy` | Create content that does not exist yet (a new file, a new package version), and change metadata that steers resolution: npm dist-tags and deprecation, NuGet relist | Fetch uncached content when `cacheFillAction` is `deploy` (R-AUTHZ-008) | No effect (writes are checked on the target, R-AUTHZ-009) |
 | `overwrite` | Replace an existing file with different bytes; needed together with `deploy` | No effect | No effect |
 | `delete` | Delete files, versions and whole packages (npm unpublish, NuGet delete) | Evict cached content | No effect |
-| `manage` | Repository-scoped administration of content: package ownership (R-AUTHZ-019), metadata recalculation, restore from the trash can (P1), effective permissions of items (R-AUTHZ-024), delegated policy editing (R-AUTHZ-025) | Same, plus invalidating cached metadata, the delivery rules, the decision of requests for an allow, the discard of what was examined, and downloads ahead of a client beyond one delivered version ([remote-curation.md](remote-curation.md) R-CUR-005) | Invalidate the merged-metadata cache of the virtual repository |
+| `manage` | Repository-scoped administration of content: package ownership (R-AUTHZ-019), metadata recalculation, restore from the trash can (P1), effective permissions of items (R-AUTHZ-024); in an entry of a project's policy also the management of that policy's entries (R-AUTHZ-025) | Same, plus invalidating cached metadata, the delivery rules, the decision of requests for an allow, the discard of what was examined, and downloads ahead of a client beyond one delivered version ([remote-curation.md](remote-curation.md) R-CUR-005) | Invalidate the merged-metadata cache of the virtual repository |
 
 Dist-tags, deprecation and relisting need `deploy`, not `annotate`: moving `latest`, deprecating a
 version or relisting one changes what `npm install` or NuGet's version selection picks, which is a
@@ -2344,16 +2345,16 @@ Representation:
 
 | Method and path | Purpose | Status | Required |
 |---|---|---|---|
-| `GET /api/v1/permission-policies` | List every policy, global and of every project; each item carries `project`. Filters: `principal=<ref>` (with `expandGroups=true`, the default, also policies granting to the principal's groups), `repository=<projectKey>/<repoKey>` (policies whose selectors cover it), `project=<key>`; cursor paging per [api-and-ui.md](api-and-ui.md) | 200; 422 unknown filter value | `policies:read`; P1: delegated managers the policies they manage |
+| `GET /api/v1/permission-policies` | List every policy, global and of every project; each item carries `project`. Filters: `principal=<ref>` (with `expandGroups=true`, the default, also policies granting to the principal's groups), `repository=<projectKey>/<repoKey>` (policies whose selectors cover it), `project=<key>`; cursor paging per [api-and-ui.md](api-and-ui.md) | 200; 422 unknown filter value | `policies:read` |
 | `POST /api/v1/permission-policies` | Create a policy of no project | 201 with `Location`; 400; 409 name exists among the global policies; 422 | `policies:write` |
 | `GET /api/v1/permission-policies/{name}` | Read the policy of no project of that name | 200 with `ETag`; 404 | as for list |
-| `PUT /api/v1/permission-policies/{name}` | Replace (the name is immutable) | 200; 400; 404; 412; 422; 428 | as for create; P1: delegated managers per R-AUTHZ-025 |
+| `PUT /api/v1/permission-policies/{name}` | Replace (the name is immutable) | 200; 400; 404; 412; 422; 428 | as for create; an instance-wide policy has no delegated manager (R-AUTHZ-025) |
 | `PATCH /api/v1/permission-policies/{name}` | Change members by JSON merge patch (R-API-013); an array such as `entries` is replaced as a whole (Q-AUTHZ-26) | as for `PUT` | as for `PUT` |
 | `DELETE /api/v1/permission-policies/{name}` | Delete (`If-Match` optional) | 204; 404; 412 | as for create |
-| `GET /api/v1/projects/{projectKey}/policies` | List the project's policies. Filters: `principal=<ref>`, `repository=<repoKey>`; cursor paging | 200; 404 | `policies:read` or an Owner of the project (R-AUTHZ-026) |
+| `GET /api/v1/projects/{projectKey}/policies` | List the project's policies. Filters: `principal=<ref>`, `repository=<repoKey>`; cursor paging | 200; 404 | `policies:read` or an Owner of the project (R-AUTHZ-026); a delegated manager of one of its policies is answered the policies it manages (R-AUTHZ-025) |
 | `POST /api/v1/projects/{projectKey}/policies` | Create a policy of the project | 201 with `Location`; 400; 404; 409 name exists in the project; 422 | `policies:write` or an Owner of the project |
-| `GET`, `PUT`, `PATCH`, `DELETE /api/v1/projects/{projectKey}/policies/{name}` | Read, replace, merge patch and delete a policy of the project, as for a global policy | as for a global policy | as for the project's list (read) and create (writes); P1: delegated managers per R-AUTHZ-025 |
-| `POST /api/v1/authz/validate-policy` | Validate without storing; returns errors, warnings and the repositories the selectors currently cover; a policy of a project names it in `project` | 200 | `policies:read`; an Owner of the named project for a policy of it |
+| `GET`, `PUT`, `PATCH`, `DELETE /api/v1/projects/{projectKey}/policies/{name}` | Read, replace, merge patch and delete a policy of the project, as for a global policy | as for a global policy | as for the project's list (read) and create (writes); a delegated manager of the policy reads, replaces and patches it, never deletes it (R-AUTHZ-025) |
+| `POST /api/v1/authz/validate-policy` | Validate without storing; returns errors, warnings and the repositories the selectors currently cover; a policy of a project names it in `project` | 200 | `policies:read`; an Owner of the named project for a policy of it; a delegated manager of the named policy, whose draft is validated with the description, the resource type and the resources as they are stored (R-AUTHZ-025) |
 
 Acceptance criteria:
 
@@ -2585,45 +2586,55 @@ read the repository 404.
 ### R-AUTHZ-025 · Delegated policy management
 Priority: **P1** · Covers: IAM-029
 
-- A principal that holds `manage` in a policy's entries is a delegated manager of that policy. It
-  may read the policy and change its entries through `PUT /api/v1/permission-policies/{name}`, or
-  `PUT /api/v1/projects/{projectKey}/policies/{name}` for a policy of a project, provided `name`, `description`,
-  `resourceType`, `project` and `resources` stay unchanged (otherwise 403).
-- What a delegated manager may grant depends on `authz.delegation.mode`:
+A project's Owner names a manager of one of the project's policies by giving it `manage` in an entry of that policy; the manager
+then changes who is in the policy without asking the Owner for each person. One fixed rule decides what a manager may do
+([Q-AUTHZ-420](#q-authz-420--delegated-policy-management-is-one-fixed-rule-for-a-projects-policies)); there is no setting.
 
-| Mode | May grant |
-|---|---|
-| `own-actions` | only actions it holds in this policy itself, never `manage` |
-| `any-but-manage` | any action except `manage` |
-| `any` | any action including `manage` |
+- **Who is a manager.** A caller whose principal set (its user and its groups, R-AUTHZ-002) is named in an entry of a project's
+  policy that lists `manage`, through a UI session or a token with `admin: true`, as every administration of a project
+  (Q-AUTHZ-215). A holder of `policies:write` and an Owner of the project are never treated as managers: the rule applies only
+  to a caller that holds neither. A service account, a CI identity and anonymous manage no policy.
+- **What it reads.** The policy (`GET /api/v1/projects/{projectKey}/policies/{name}`), the project's list, which answers it the
+  policies it manages and only those (`GET /api/v1/projects/{projectKey}/policies`), the validation of its draft
+  (`POST /api/v1/authz/validate-policy`, with the members it cannot change taken as stored), and the project's principal lookup it
+  names people from (`GET /api/v1/projects/{projectKey}/principals`, R-API-077). `GET /api/v1/authz/me` lists the policies it
+  manages in `delegatedPolicies`. The declaration of these operations names it (`delegatedManager`, R-API-008); a caller the
+  declaration does not admit gets the answer of a caller without the capability (403, or 404 for one that is no member of the
+  project, R-AUTHZ-016).
+- **What it changes.** The entries of the policy, through `PUT` and `PATCH` with `If-Match` and recent authentication as every
+  policy write. A changed `description`, `resourceType` or `resources` answers 403 `delegate_policy_fixed`; `name` and `project`
+  are fixed for everyone (Q-AUTHZ-186). It never creates or deletes a policy (403, or 404 for one that is no member).
+- **The rule on the entries.** Compared with the stored entries, an entry it adds, changes or removes:
+  - names no principal of its own set (403 `delegate_own_entry`; the problem names the group it is a member of): a manager
+    neither widens its own rights, also not through one of its groups, nor locks itself out;
+  - grants or takes away only actions it holds in this policy itself, never `manage` (403 `delegate_action_not_held`, naming the
+    action): the actions added to an entry and the actions removed from it, an entry removed as a whole with all of its actions.
+    An action of an entry it leaves as it is stays, whoever gave it; so a manager may add `deploy` to an entry that holds
+    `delete` it does not hold, but may not take that `delete` away, nor remove another manager;
+  - never names `anonymous` or `authenticated` (422 `principal_not_allowed`, Q-AUTHZ-279), and follows the principal rules of
+    the project as an Owner does (Q-AUTHZ-175, Q-AUTHZ-197: another project's service account answers as an unknown principal).
+- **Under the lock.** The rule is decided in the transaction of the write, under the policy's lock, against the version it
+  replaces: whether the caller's set still holds `manage` there, the fixed members, and the difference of the entries by
+  principal. A manager whose `manage` was removed in between is refused (403). `409 mappings_widened` (R-CI-013) applies as to
+  every write.
+- **Audit.** The event `authz.policy.updated` carries `"as": "delegated-manager"` in its details; the journal entry is the one of
+  every write (R-AUTHZ-031).
+- **Instance-wide policies** have no manager: they stay with the holders of `policies:write`, whatever their entries say.
+- **Credentials it controls.** The spec's own set also holds every service account the manager owns or may create tokens for
+  (R-AUTH-020, P1) and every CI mapping of a CI delegation whose delegate is in its set (R-CI-023, P1). Neither feature is built,
+  and a project's service accounts get their tokens from the project's Owner, who is no manager, so the set is the user and its
+  groups today; each clause gets its check when its feature is built.
 
-- A delegated manager MUST NOT change an entry whose principal is in its own principal set (403).
-  It can neither widen its own rights, also not indirectly through one of its groups, nor lock
-  itself out.
-- A delegated manager MUST NOT add `anonymous` or `authenticated`: nobody can (422 `principal_not_allowed`, Q-AUTHZ-279).
-  Opening content to every internal subject or to everyone is a visibility level (R-AUTHZ-033), and the catalog's finer control
-  over anonymous grants by non-administrators (IAM-034) stays P2.
-- For the previous two rules, its own principal set also contains every service account it owns
-  or may create tokens for (R-AUTH-020, P1) and every CI mapping in a CI delegation whose delegate
-  is in its principal set (R-CI-023). Adding or changing an entry for such a principal answers 403.
-  A delegated manager therefore cannot route rights to itself through a credential it controls,
-  which under `any-but-manage` or `any` would exceed what it holds.
-- CI mappings can be added as principals, without `manage` (R-AUTHZ-014).
-
-Configuration:
-
-```yaml
-authz:
-  delegation:
-    mode: own-actions   # default (proposed); own-actions | any-but-manage | any
-```
-
-Acceptance criteria: `lead-web` (holding `deploy`, `manage` and `read` in `team-web-publish`) adds
-`user:dave` with `["deploy", "read"]` (200). It is refused (403) when adding `["delete"]` or
-`["manage"]`, and when changing the `group:team-web` entry, because it is a member. Under
-`any-but-manage`, `lead-web`, owner of service account `sa-web-release`, is refused (403) when
-adding `sa:sa-web-release` with `["delete"]`; the same holds for a policy of project `web` and its account
-`sa:web/release`.
+Acceptance criteria: `lead-web` (holding `deploy`, `manage` and `read` in `team-web-publish` of project `web`, member of the group
+`web-pub` that holds `annotate`, `deploy` and `read` there, and no member of the project) adds `user:dave` with `["deploy",
+"read"]` (200, and the event carries `"as": "delegated-manager"`). It is refused (403) when adding `["delete"]`
+(`delegate_action_not_held`) or `["manage"]` (`delegate_action_not_held`), when changing the `group:web-pub` entry
+(`delegate_own_entry`) and when changing the repositories (`delegate_policy_fixed`); adding `anonymous` is 422
+`principal_not_allowed`. Its list of the project's policies holds `team-web-publish` only, `/authz/me` names it, and a delete, a
+create and another policy of the project answer 404. A global policy that names it with `manage` answers its `PUT` with 403. The
+Owner of `web` changes the repositories of the same policy (200). Tests: `TestR_AUTHZ_025_DelegatedManagerChangesEntries` and its
+neighbours in [delegate_test.go](../../internal/authz/delegate_test.go), `TestR_AUTHZ_025_ADelegateWritesThroughTheAPI` in
+[test/integration/authz/delegate_test.go](../../test/integration/authz/delegate_test.go).
 
 ### R-AUTHZ-026 · Projects for delegated administration
 Priority: **MVP** · Covers: IAM-051, IAM-052, IAM-057
@@ -3544,7 +3555,7 @@ restore from a scheduled backup an MVP path. For this page:
   update, next to the repository page's own event. `narrows(current, after)` answers true only
   when, for every setting the entry names, the value of `after` comes no later in the order than
   the current value. Suspension sets every setting the entry names to its most restrictive value.
-- **Not journaled.** The `authz.*` settings of this page (R-AUTHZ-017, R-AUTHZ-025, R-AUTHZ-028,
+- **Not journaled.** The `authz.*` settings of this page (R-AUTHZ-017, R-AUTHZ-028,
   R-AUTHZ-029) are configuration-file keys ([api-and-ui.md](api-and-ui.md) R-API-037), so a
   restore does not change them; a setting that later moves into PostgreSQL joins the table above
   with its order. `ownershipDomain` (P1, R-AUTHZ-020) has no order, because whether a domain
@@ -8186,6 +8197,51 @@ not explain a person: that would name its groups (H-392 is not widened).
 **Applied:** R-AUTHZ-024, [api-and-ui.md](api-and-ui.md) R-API-034, the security page
 [permissions.md](../security/permissions.md#why-a-subject-can-or-cannot-act). Test: `TestR_AUTHZ_024_ExplainGate` (unit) and the
 subtests R-AUTHZ-024 of `TestR_CI_015_APackageIsBoundToTheProjectThatFirstPublishesIt` (integration, ci).
+### Q-AUTHZ-420 · Delegated policy management is one fixed rule for a project's policies
+
+Status: **Decided by the development agent on 2026-12-06**, in the planning round of that day under the owner's rules.
+
+Context: R-AUTHZ-025 had a manager of any policy, project or instance-wide, and a setting `authz.delegation.mode` with three
+modes (only the actions it holds, every action but `manage`, every action), which no code had. A project's Maintainer holds
+`manage` on every repository of the project but writes no policy; a project's Owner writes them all. Several teams in one large
+project then ask the Owner for every person added to their policy.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) As specified | Project and instance-wide policies, the setting with three modes | The whole form of the catalogue | A setting nobody asked for (the owner's rule: no knob unasked, 2026-11-29); a manager of an instance-wide policy needs a way into the admin area |
+| (b) Project policies, one fixed rule (chosen) | A manager the project's Owner named adds and removes entries of that policy with at most the actions it holds there, never `manage`, never its own entry; no setting; instance-wide policies stay with administrators | A team inside a large project manages its own policy; only the Owner names managers; reuses the project's Policies screen and the editor | A team that wants a manager to grant more than it holds asks the Owner |
+| (c) Not built | Projects are the delegation (R-AUTHZ-026) | Nothing to build | A team inside a project asks its Owner for each change |
+
+**Choice:** (b), as the planning round wrote it in [promt.md](../projektplan/promt.md): "delegated policy management (R-AUTHZ-025)
+as project policies with one fixed rule (a manager the project's Owner named may add and remove entries of that policy with at most
+the actions it holds there, never `manage`, never its own entry; no mode setting; instance-wide policies stay with administrators)".
+Decided with it:
+
+- The rule measures the actions an entry gains and loses, not the actions it ends with: an action an Owner gave that the manager
+  does not hold stays when the manager changes another action of the entry, and blocks the entry's removal. A manager therefore
+  never removes another manager.
+- A full writer is never a manager: the rule narrows only a caller that is neither a holder of `policies:write` nor an Owner of
+  the project.
+- The manager sees every entry, its own and those it cannot change read-only with the reason (R-UI-270), not only the entries it
+  may change, as the catalogue's "see only the entries the API lets them change" had it: a hidden entry would make the difference
+  it saves and the answer it gets incomprehensible ([Q-UI-1820](api-and-ui.md#q-ui-1820--a-delegated-manager-sees-every-entry-and-changes-those-within-its-rule)).
+- A manager finds people through the project's principal lookup, as the Owner does; this widens who can read names by prefix
+  ([H-2790](../security/delegated-administration.md#h-2790--a-delegated-manager-reads-the-installations-names-by-prefix)).
+- No migration: the policies a caller manages are one query over `authz_project_policy_entry` by its principal set, which the index
+  on `principal_id` serves.
+
+**Rationale:** the delegation stays inside the details (policies); the plain path stays members and visibility; it serves the case
+projects do not, several teams in one large project; and a mode setting would be a choice nobody asked for. The development agent
+revisits it when the owner asks a manager to grant more than it holds.
+
+**Applied:** R-AUTHZ-025 (rewritten), R-AUTHZ-021 (the API table), the action table (`manage`), the restore table (no setting);
+[api-and-ui.md](api-and-ui.md) R-API-008 (`delegatedManager`), the policies table, R-UI-027, Q-UI-1820. Code:
+[delegate.go](../../internal/authz/delegate.go), `AsDelegate` in [validate.go](../../internal/authz/validate.go), the update of
+[store.go](../../internal/authz/store.go), the query `AuthzDelegatedPolicies`, `delegateAdmits` in
+[authorize.go](../../internal/api/v1/authorize.go), [project_policies_api.go](../../internal/api/v1/project_policies_api.go),
+`GetAuthzMe` and `ValidatePermissionPolicy` in [authz_api.go](../../internal/api/v1/authz_api.go); the screens
+[policy-editor.ts](../../web/src/app/features/permissions/policy-editor.ts),
+[project-policies.ts](../../web/src/app/features/projects/project-policies.ts), [navigation.ts](../../web/src/app/core/navigation.ts).
 
 ## What this does not cover
 

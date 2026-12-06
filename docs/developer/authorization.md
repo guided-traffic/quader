@@ -12,6 +12,9 @@ projects ([below](#projects)), phase 5 the CI inline grants and the CI project o
 ([ci.go](../../internal/authz/ci.go), [ownership_ci.go](../../internal/authz/ownership_ci.go)); #113 the effective read of R-AUTHZ-024
 ([below](#the-effective-read)), and its decision explanation ([below](#the-decision-explanation)). Not built yet: delegated managers of
 single policies (R-AUTHZ-025), P1.
+([ci.go](../../internal/authz/ci.go), [ownership_ci.go](../../internal/authz/ownership_ci.go)), and the delegated managers of a
+project's policies (R-AUTHZ-025, [below](#delegated-managers)). Not built yet: the effective-permissions and explain operations of
+R-AUTHZ-024, which are P1 (Q-AUTHZ-27).
 
 The specification is [authorization.md](../spec/authorization.md); this page says where each rule lives in the code. The
 security view is [permissions.md](../security/permissions.md).
@@ -299,6 +302,7 @@ Every operation in `api/openapi.yaml` carries `x-quader-permission`. `parseRequi
 | `authenticated: true` [`publicSwitch: …`] | any authenticated caller |
 | `permission: <capability>` | `Access.Require(ctx, capability)`; the name must be a capability of R-AUTHZ-010 |
 | `permission: <capability>`, `project: path.projectKey`, `projectRole: owner \| reader` | the capability, or a member of the project the path names whose role is at least the declared one (`ProjectAccess.Owns` for `owner`, through a session or an `admin: true` token; `Memberships` for `reader`); a non-member gets `404`, a lower role `403` (`hideProject`). Without `project` (`GET /projects`) a member of any project, and the handler narrows to its projects ([projects.md](projects.md), Q-AUTHZ-207); `owner` without `project` an Owner of any project through a credential that may administer (the download limits' profiles, explanation, blocks and subjects), and the handler decides on the project the request names (Q-API-355) |
+| the same with `delegatedManager: path.name \| any` | besides, a delegated manager of the project's policy the source names, or of any policy of the project (`Server.delegateAdmits`, asked after `projectRoleAdmits`: no audit event, `authz.Service.Manages` on the database). The handler tells a manager from a full writer (`policyDelegate`) and passes `authz.AsDelegate` ([below](#delegated-managers)) |
 | `role: <role>` | `Access.Require(ctx, "role:<role>")`: the subject holds the role and its credential exercises roles |
 | `action: deploy`, `repository: query.repository` [, `package: …`] [, `path: query.path`] | `ActionAccess.RequireAction` with a coordinate built from the request; sources are `query.<name>` and `path.<name>` |
 
@@ -341,6 +345,25 @@ How to test it: the unit tests are [project_roles_test.go](../../internal/authz/
 [project_oracle_test.go](../../internal/authz/project_oracle_test.go) (a snapshot per case, every repository in a project: the
 fixture's `ensureProject`); the integration tests are [projects_test.go](../../test/integration/authz/projects_test.go) on two engine
 replicas with the project service and over HTTP on three replicas.
+
+### Delegated managers
+
+R-AUTHZ-025 with its one rule (Q-AUTHZ-420). The security view is
+[delegated-administration.md](../security/delegated-administration.md#delegated-managers-of-a-projects-policy).
+
+| What | Where |
+|---|---|
+| Who manages what | `AuthzDelegatedPolicies` ([authz.sql](../../internal/meta/postgres/queries/authz.sql)): the project policies whose entries in `authz_project_policy_entry` give one of the principal set's IDs (user and groups, `principalSet`) `manage`; `Service.DelegatedPolicies` and `Service.Manages` ([delegate.go](../../internal/authz/delegate.go)) answer it for a credential that may administer (`MayDelegate`, a session or an `admin: true` token). `GET /authz/me` lists it as `delegatedPolicies` |
+| The way in | The declarations of the project's policy list (`any`), read, replace and patch (`path.name`) and of the principal lookup (`any`) name `delegatedManager` ([authorize.go](../../internal/api/v1/authorize.go)). `policyDelegate` ([project_policies_api.go](../../internal/api/v1/project_policies_api.go)) is true for a caller without the capability and without the role Owner: the list keeps the managed policies (`managedOnly`), a write gets `AsDelegate`; validate-policy admits a manager of the named policy before `mayValidate`, so its drafts audit no refusal, and takes the stored fixed members (`delegateDraft`) |
+| The rule | `Service.Update` with `AsDelegate`: under `AuthzLockPolicy`, `delegateWrite` reads the stored entries by principal ID (`storedEntries`), `delegateOf` requires `manage` in the union of the set's entries (a project policy only), `fixedUnchanged` refuses a changed description, resource type or resource (`delegate_policy_fixed`; patterns compared as sets) and the write takes the stored ones; after `resolve`, `delegateRule.checkEntries` compares the entries by principal ID: an entry whose actions change at all (added, removed, changed) may not be the set's (`delegate_own_entry`) and its changed actions (`was ^ will`) must be held and not `manage` (`delegate_action_not_held`). `AsDelegate` also sets the Owner's privacy of the validation (`owner`) |
+| Audit | `delegatedEvent` adds `"as": "delegated-manager"` to the details of `authz.policy.updated` |
+| Screens | `SessionStore.managesPolicy` and `principals`; `projectEntries` offers **Permission policies**; `ProjectPolicies` says "You manage the entries"; `PolicyEditor.delegate`, `actionReason`, `removeReason`, `entryPresets`, `entryExclude`, `principalLocked` |
+
+How to test it: the rule is unit-tested without a database in [delegate_test.go](../../internal/authz/delegate_test.go); the way in, the
+list, `/authz/me`, the codes and the audit detail over HTTP on three replicas in
+[test/integration/authz/delegate_test.go](../../test/integration/authz/delegate_test.go); the screens in
+[policy-editor.spec.ts](../../web/src/app/features/permissions/policy-editor.spec.ts) and the renders `policy-delegate-list`,
+`policy-delegate` and `policy-manager`.
 
 ## The populate check and `MemberUsable`
 

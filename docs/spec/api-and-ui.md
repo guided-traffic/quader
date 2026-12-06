@@ -413,6 +413,11 @@ Priority: **MVP** · Covers: ADMAPI-001, ADMAPI-041, IAM-032
   subjects of the download limits, R-API-082) declares `projectRole: owner` without `project`: the shared step admits the
   holder of the capability or an Owner of any project, and the handler decides on the project the request names
   ([Q-API-355](#q-api-355--projectrole-owner-without-a-project-admits-an-owner-of-any-project)).
+  A declaration with `projectRole: owner` and `project` may add `delegatedManager`: `path.name` admits besides a delegated
+  manager of the project's policy the value expression names, `any` a delegated manager of any policy of the project
+  ([authorization.md](authorization.md) R-AUTHZ-025): a caller without the capability and the role whose principal set holds
+  `manage` in an entry of that policy, through a session or a token with `admin: true`. The handler tells such a caller from a
+  full writer and narrows what it does. The project's policies (list, read, replace, patch) and its principal lookup declare it.
 - Administrative read operations are reachable by a token carrying the matching system scope item
   instead of the administrator role (`identities:read`, `policies:read`, `settings:read`,
   `audit:read`, `repositories:read-config`, `tokens:read`; R-AUTH-025), so read-only automation
@@ -2524,7 +2529,7 @@ Priority: **MVP** · Covers: quader-only
 The owner's W-12 (2026-11-18): a person is chosen from a search that shows the people it found, each with the avatar, the name and
 the username (R-UI-150). Inside a project the search is the lookup of
 [Q-AUTHZ-182](authorization.md#q-authz-182--how-a-project-administrator-finds-the-users-and-groups-it-names),
-`GET /api/v1/projects/{projectKey}/principals?q=&kind=&limit=`, which its Owner and a holder of `identities:read` call; it keeps its
+`GET /api/v1/projects/{projectKey}/principals?q=&kind=&limit=`, which its Owner, a delegated manager of one of its policies ([authorization.md](authorization.md) R-AUTHZ-025) and a holder of `identities:read` call; it keeps its
 callers, its minimum of 2 characters, its limit of 20 and the rate limit of its class
 ([Q-API-336](#q-api-336--the-project-lookup-answers-the-rows-display-name-and-avatar-finds-the-projects-service-accounts-and-matches-words)):
 
@@ -3377,14 +3382,14 @@ Owned by [authorization.md](authorization.md):
 
 | Method | Path | Purpose | Permission |
 |---|---|---|---|
-| GET | `/api/v1/permission-policies` | Instance-wide list of every policy, each with `project` (`null` for a policy of no project); filters `principal` (with `expandGroups`), `repository` (the qualified name `<projectKey>/<repoKey>`), `project` | `policies:read`; delegated managers see their policies |
+| GET | `/api/v1/permission-policies` | Instance-wide list of every policy, each with `project` (`null` for a policy of no project); filters `principal` (with `expandGroups`), `repository` (the qualified name `<projectKey>/<repoKey>`), `project` | `policies:read` |
 | POST | `/api/v1/permission-policies` | Create a policy of no project; its selectors take the instance form `<projectGlob>/<keyGlob>[:<format>]` or a class ([authorization.md](authorization.md) R-AUTHZ-004) | `policies:write`; recent authentication |
 | GET | `/api/v1/permission-policies/{name}` | Read a policy of no project, with `ETag` | as list |
-| PUT, PATCH | `/api/v1/permission-policies/{name}` | Replace or merge patch; `If-Match` required (428) | as create; delegated managers per R-AUTHZ-025 (P1) |
+| PUT, PATCH | `/api/v1/permission-policies/{name}` | Replace or merge patch; `If-Match` required (428) | as create; an instance-wide policy has no delegated manager (R-AUTHZ-025) |
 | DELETE | `/api/v1/permission-policies/{name}` | Delete | as create |
-| GET, POST | `/api/v1/projects/{projectKey}/policies` | List and create the project's policies; a name is unique within the project; selectors are bare keys, key globs and classes of the project | `policies:read` (list) or `policies:write`, or Owner of the project; recent authentication for the create |
-| GET, PUT, PATCH, DELETE | `/api/v1/projects/{projectKey}/policies/{name}` | Read with `ETag`, replace, merge patch, delete | as the project list; delegated managers per R-AUTHZ-025 (P1) |
-| POST | `/api/v1/authz/validate-policy` | Validate without storing; errors, warnings, covered repositories; a policy of a project names it in the body | `policies:read`, or Owner of the named project |
+| GET, POST | `/api/v1/projects/{projectKey}/policies` | List and create the project's policies; a name is unique within the project; selectors are bare keys, key globs and classes of the project | `policies:read` (list) or `policies:write`, or Owner of the project; recent authentication for the create; a delegated manager of one of its policies is listed the policies it manages (R-AUTHZ-025) |
+| GET, PUT, PATCH, DELETE | `/api/v1/projects/{projectKey}/policies/{name}` | Read with `ETag`, replace, merge patch, delete | as the project list; a delegated manager of the policy reads, replaces and patches its entries, never deletes it (R-AUTHZ-025) |
+| POST | `/api/v1/authz/validate-policy` | Validate without storing; errors, warnings, covered repositories; a policy of a project names it in the body | `policies:read`, or Owner of the named project, or a delegated manager of the named policy |
 | GET | `/api/v1/roles` | The fixed system roles and their capabilities | authenticated |
 | GET | `/api/v1/role-bindings` | List bindings; filters `role`, `principal` | `roles:read` |
 | PUT, DELETE | `/api/v1/role-bindings/{role}/{principalRef}` | Bind (idempotent) or unbind; the last administrator's binding too ([Q-AUTHZ-360](authorization.md#q-authz-360--an-installation-may-run-without-an-administrator-and-a-project-without-an-owner)) | `roles:write`; recent authentication |
@@ -5825,7 +5830,17 @@ Priority: **MVP** · Covers: UI-039, UI-040
   the settings of a repository need the capability `repositories:write-config`.
 - Save shows a diff against the loaded revision (principals, resources and actions added or removed),
   then sends PUT with `If-Match`; recent authentication is handled as in R-UI-042.
-- Delegated managers (P1) see only the entries the API lets them change.
+- A delegated manager of a project's policy (R-AUTHZ-025) reaches it from the project's side bar (**Permission policies**, offered from
+  `delegatedPolicies` of `GET /authz/me`); the list holds the policies it manages, each with "You manage the entries" under its name.
+  The editor says above the form "You manage who is in this policy. Its repositories and description are changed by the project's
+  Owners."; the description, the repositories and the patterns are read-only, Delete is not offered, **Add principal** and
+  **Review and save** are. Every entry stays visible: an entry of its own user or group, the box of `manage`, and the box of an
+  action it does not hold in the policy cannot change, each with its reason as the control's tooltip (R-UI-270), and so does
+  **Remove entry** of an entry that holds such an action; a stored entry keeps its principal; the person field offers neither the
+  manager nor its groups, and the presets are those whose actions it holds
+  ([Q-UI-1820](#q-ui-1820--a-delegated-manager-sees-every-entry-and-changes-those-within-its-rule)).
+- In a project's policy the help of `manage` adds that it also manages who is in the policy: whom an Owner gives `manage` there adds
+  and removes people with the actions it holds, never `manage`.
 
 Acceptance criteria:
 
@@ -36961,6 +36976,24 @@ it stands until the owner objects. R-UI-028, R-AUTHZ-024.
 | Loading | `<quader-loading>` with "Asking why." until the first answer; an asked question's refusal (403, 404, 422) shows the error notice with everything it carried |
 | **Why?** | A quiet inline fold that asks when opened, never before; on a package's line only for a reader who may deploy in the repository (a plain reader publishes nothing and sees no line) |
 | **Check access** | A dialog on the owner's own token list: repository, action, package; the answer in the short form inside the dialog's one scroll |
+### Q-UI-1820 · A delegated manager sees every entry and changes those within its rule
+
+Status: **Decided by the development agent on 2026-12-06** with R-AUTHZ-025
+([Q-AUTHZ-420](authorization.md#q-authz-420--delegated-policy-management-is-one-fixed-rule-for-a-projects-policies)); it stands until
+the owner objects. R-UI-027, R-UI-270.
+
+The catalogue had a delegated manager "see only the entries the API lets them change".
+
+| Option | What | For | Against |
+|---|---|---|---|
+| (a) Every entry shown; what the rule refuses read-only with its reason (chosen) | Its own entries, the box of `manage`, the boxes of actions it does not hold and the removal of an entry with such an action are offered as unavailable controls with their tooltip | The difference **Review and save** shows and the answer of the server are those of the policy it sees; the reason is where the manager tries | More controls on the page that do nothing |
+| (b) Only the entries it may change | The others hidden | A shorter page | A hidden entry makes the saved difference and a refusal incomprehensible; the manager does not see who else holds the policy |
+| (c) Every entry, without reasons | Disabled boxes | Simple | A box that is greyed out without a word, which R-UI-270 rules out |
+
+Applied: [policy-editor.ts](../../web/src/app/features/permissions/policy-editor.ts) and its template (`delegate`, `actionReason`,
+`removeReason`, `entryPresets`, `entryExclude`), [project-policies.ts](../../web/src/app/features/projects/project-policies.ts),
+`projectEntries` of [navigation.ts](../../web/src/app/core/navigation.ts), `managesPolicy` of
+[session-store.ts](../../web/src/app/core/session-store.ts); the renders `policy-delegate-list`, `policy-delegate` and `policy-manager`.
 
 ## What this does not cover
 

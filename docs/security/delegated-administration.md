@@ -1,7 +1,8 @@
 # Projects: members, roles and delegated administration
 
 Status: the project model of [R-AUTHZ-026](../spec/authorization.md#r-authz-026--projects-for-delegated-administration)
-(Q-AUTHZ-206 to Q-AUTHZ-209, Q-AUTHZ-214 to Q-AUTHZ-216, Q-AUTHZ-360) as the authorization engine and the project service build it: members with
+(Q-AUTHZ-206 to Q-AUTHZ-209, Q-AUTHZ-214 to Q-AUTHZ-216, Q-AUTHZ-360) and the delegated managers of a project's policies of
+[R-AUTHZ-025](../spec/authorization.md#r-authz-025--delegated-policy-management) (Q-AUTHZ-420) as the authorization engine and the project service build it: members with
 one of four roles, the role in the decision path, project policies named within their project, the member writes and the move of a
 repository between projects ([R-REPO-060](../spec/repositories-and-proxy.md#r-repo-060--move-a-repository-to-another-project)). The
 code is [internal/authz](../../internal/authz) (`project.go`, `project_role.go`, `decide.go`, `index.go`) and
@@ -21,6 +22,7 @@ project's objects inside it. It does not repeat the model of permissions ([permi
 | Maintainer | Every action on every repository of the project (`manage` included) | The administration of the project |
 | Developer | `read`, `annotate`, `deploy` on every repository of the project | `overwrite`, `delete`, `manage`; the administration |
 | Reader | `read` on every repository of the project, reading the project and its members | Every write |
+| Delegated manager of a project's policy (an entry of its user or group lists `manage`) | Who is in that policy: adding, changing and removing entries with the actions it holds there; reading the policy, the project's principal lookup | `manage`; its own entry and its groups'; actions it does not hold there; the policy's description and resources; creating or deleting a policy; every instance-wide policy |
 | Project service account, CI mapping | What the project's policies grant it | Every role: it is never a member |
 | Repository service account | The actions stored with it, on its own repository ([permissions.md](permissions.md#account-grants)) | Every role, every policy, every other repository |
 | `auditor`, `security-admin`, `repository-admin` (`projects:read`) | Reading every project and its members | Changing one |
@@ -225,6 +227,48 @@ public registries that the product declares in the project `upstream`.
 - **A reference protects nothing.** A team's member list never keeps a well-known repository on: switching it off records one
   `repository.disabled` naming the virtual repositories that list it, and they skip it from the next request.
 
+## Delegated managers of a project's policy
+
+An Owner names a manager of one of the project's policies by giving it `manage` in an entry of that policy
+([R-AUTHZ-025](../spec/authorization.md#r-authz-025--delegated-policy-management),
+[Q-AUTHZ-420](../spec/authorization.md#q-authz-420--delegated-policy-management-is-one-fixed-rule-for-a-projects-policies)). The
+manager changes who is in the policy and nothing else of it. The rule is one, with no setting, and is decided in
+[delegate.go](../../internal/authz/delegate.go) in the transaction of the write, under the policy's lock, against the version it
+replaces ([store.go](../../internal/authz/store.go) `Update` with `AsDelegate`):
+
+```
+ Owner ── gives manage in an entry ──▶ manager (user, or every member of a group)
+                                          │  changes the entries of that policy only
+                                          ▼
+              entry added / changed / removed ── names the manager or one of its groups? ── 403 delegate_own_entry
+                          │                    ── grants or takes away manage, or an action ── 403 delegate_action_not_held
+                          │                       it does not hold in this policy?
+                          │                    ── anonymous / authenticated? ─────────────── 422 principal_not_allowed
+              description, resource type, resources changed? ───────────────────────────── 403 delegate_policy_fixed
+```
+
+- **Who.** A caller that holds neither `policies:write` (or `policies:read` for a read) nor the role Owner of the project, whose user
+  or one of whose groups is named in an entry that lists `manage`, through a session or a token with `admin: true`. A token with a
+  narrower scope, a service account and a CI identity manage nothing. The operations admit it through the declaration
+  `delegatedManager` ([authorize.go](../../internal/api/v1/authorize.go) `delegateAdmits`), which asks the database, not the index:
+  a manager whose `manage` is gone is refused at the lock even when the declaration admitted it a moment earlier.
+- **What it cannot gain.** It never touches its own entry or its groups', so it widens nothing of its own, also not by adding itself
+  under another reference of its set. It grants only actions it holds in this policy and never `manage`, so it names no other
+  manager and hands nobody more than it has there; it cannot remove another manager or take away an action an Owner gave that it
+  does not hold. The policy's selectors and patterns stay as the Owner wrote them, so a manager cannot move the policy onto other
+  repositories or names.
+- **What a stolen manager's credential gains.** A session or an `admin: true` token of a manager adds and removes people in that one
+  policy with the actions the manager holds there: the same reach a stolen session of a member with those actions has on the
+  covered repositories, spread to other people. Every such write leaves `authz.policy.updated` with `"as": "delegated-manager"` and
+  the journal entry of every policy write.
+- **A group as the manager.** An entry of a group that lists `manage` makes every member of the group a manager; whoever controls the
+  group's members (the identity provider for a federated group, [H-394](../spec/authorization.md#h-394--whoever-controls-a-project-administrator-group-administers-the-project))
+  controls who manages the policy. An Owner who wants one person to manage names the user.
+- **Instance-wide policies** have no manager, whatever their entries say: they stay with `policies:write`.
+- **Credentials it controls.** Service-account owners (R-AUTH-020) and CI delegations (R-CI-023) are not built, so the manager's own set
+  is its user and its groups; a project's service accounts get their tokens from the Owner. Dormant: each clause of R-AUTHZ-025 gets its
+  check when its feature is built.
+
 ## What this does not cover
 
 The gaps of these mechanisms recorded on the spec pages are linked here; the ones only this page describes follow.
@@ -238,6 +282,20 @@ The gaps of these mechanisms recorded on the spec pages are linked here; the one
   the identity provider's group holds the group's role, Owner included.
 - [H-398](../spec/authorization.md#h-398--a-failed-project-delete-can-leave-the-project-without-some-of-its-policies): a project
   delete that fails after the policy deletions leaves the project with fewer policies.
+- [H-2790](#h-2790--a-delegated-manager-reads-the-installations-names-by-prefix): a delegated manager reads names by prefix as an
+  Owner does.
+
+### H-2790 · A delegated manager reads the installation's names by prefix
+
+Stage: the project's principal lookup (`GET /api/v1/projects/{projectKey}/principals`, R-API-077), which the manager uses to name
+people in the policy it manages (R-AUTHZ-025). Subject: the usernames and display names of every active user and the names of every
+active group of the installation, the reach of [H-392](../spec/authorization.md#h-392--a-project-administrator-can-enumerate-user-and-group-names).
+
+- **Live, since 2026-12-06.** Besides every Owner, every delegated manager of a policy of a project, a member of the project or not,
+  lists those names by prefix, 20 per call under the general rate limit, with the bounds of H-392 (no e-mail address, status, origin or
+  sign-in time; no disabled user, local administrator or auto-join group). What makes it real: an Owner who gives `manage` in a policy's
+  entry to a group of many people, each of whom then reads the directory. A deployment where that is unacceptable names users, not
+  large groups, as managers.
 
 ### H-403 · What a project administrator still reaches of an upstream an administrator configured
 

@@ -11206,6 +11206,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 <details>
 <summary>Q-AUTHZ: 164 questions</summary>
+163 questions on [spec/authorization.md](spec/authorization.md).
+
+<details>
+<summary>Q-AUTHZ: 163 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11376,6 +11380,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-360](spec/authorization.md#q-authz-360--the-shape-of-the-effective-read) | The shape of the effective read | Decided by the development agent for #113 (2026-12-06), within the owner's #32-D1 "Option A" | — | — |
 | [Q-AUTHZ-400](spec/authorization.md#q-authz-400--the-shape-of-the-decision-explanation) | The shape of the decision explanation | Decided by the development agent for the permission explainer (2026-12-06, the plan of the explainer and delegated policy management, X1) | — | — |
 | [Q-AUTHZ-401](spec/authorization.md#q-authz-401--who-may-ask-an-explanation-about-whom) | Who may ask an explanation about whom | Decided by the development agent for the permission explainer (2026-12-06, X1) | — | — |
+| [Q-AUTHZ-420](spec/authorization.md#q-authz-420--delegated-policy-management-is-one-fixed-rule-for-a-projects-policies) | Delegated policy management is one fixed rule for a project's policies | Decided by the development agent on 2026-12-06 | (b), as the planning round wrote it in [promt.md](projektplan/promt.md): "delegated policy management (R-AUTHZ-025) as project policies with one fixed rule (a manager the project's Owner named may add and remove entries of that policy with at most the actions it holds there, never `manage`, never its own entry; no mode setting; instance-wide policies stay with administrators)". | — |
 
 </details>
 
@@ -14338,6 +14343,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 <details>
 <summary>Q-UI: 912 questions</summary>
+911 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+
+<details>
+<summary>Q-UI: 911 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15277,6 +15286,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1803](spec/api-and-ui.md#q-ui-1803--the-lists-of-users-and-groups-open-filtered-by-the-origin-the-address-names) | The lists of users and groups open filtered by the origin the address names | Decided by the development agent | (a) `?origin=<origin>` opens the list with that filter set, its chip shown; an origin the drawer does not offer is ignored | — |
 | [Q-UI-1810](spec/api-and-ui.md#q-ui-1810--explain-access-is-a-page-of-the-admin-area-whose-address-is-the-question) | Explain access is a page of the admin area whose address is the question | Decided by the development agent for the permission explainer's screens (2026-12-06, X2 of the plan of the explainer and delegated policy management), within the owner's rules "simple by default, details on demand" and "wherever a person is chosen, the person search" | (a) A page of the admin area, its address the question, linked filled in from the pages that name a principal or a token | — |
 | [Q-UI-1811](spec/api-and-ui.md#q-ui-1811--an-explanation-is-said-in-the-readers-words-and-the-trace-is-a-detail) | An explanation is said in the reader's words, and the trace is a detail | Decided by the development agent for the permission explainer's screens (2026-12-06, X2), within the owner's rules "simple by default, details on demand", "every load shows the spinner", "errors show all available info" and "no view needs a reload" | (a) The steps as sentences built from their codes, in the reader's language; the short form shows the deciding step and folds the trace | — |
+| [Q-UI-1820](spec/api-and-ui.md#q-ui-1820--a-delegated-manager-sees-every-entry-and-changes-those-within-its-rule) | A delegated manager sees every entry and changes those within its rule | Decided by the development agent on 2026-12-06 with R-AUTHZ-025 ([Q-AUTHZ-420](spec/authorization.md#q-authz-420--delegated-policy-management-is-one-fixed-rule-for-a-projects-policies)) | (a) Every entry shown; what the rule refuses read-only with its reason | — |
 
 </details>
 

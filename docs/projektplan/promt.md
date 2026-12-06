@@ -2988,6 +2988,29 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   `repository-files.spec.ts`; the job web gains about 2 s. Renders (the job ui-layout's legs, over all parts): 9 English cases of screen and kind and 5
   German ones, measured 1.7 minutes for the 8 cases of the tab Files on two workers, so about 2 minutes more over the parts; the seed
   gains 7 generic files of bytes (`e2e/renders/search-files.ts`); the manual one shot of 250 px (its shots were 6,067 KiB of their 6 MiB). A format adds nothing: no case and no seed per format.
+- **Package D · Delegated policy management (R-AUTHZ-025), built 2026-12-06 by a builder, as the development agent decided it in the
+  planning round of the day** (one fixed rule, no mode setting; recorded as
+  [Q-AUTHZ-420](../spec/authorization.md#q-authz-420--delegated-policy-management-is-one-fixed-rule-for-a-projects-policies) and
+  [Q-UI-1820](../spec/api-and-ui.md#q-ui-1820--a-delegated-manager-sees-every-entry-and-changes-those-within-its-rule)). A caller whose
+  user or group holds `manage` in an entry of a project's policy, and who is neither a holder of `policies:write` nor an Owner, reads
+  the policy, is listed it alone among the project's policies, validates its draft, finds people through the project's lookup and
+  replaces or patches the entries: under the policy lock its own entries and its groups' (403 `delegate_own_entry`), `manage` and
+  actions it does not hold there (403 `delegate_action_not_held`, measured on the actions an entry gains or loses), and the
+  description, resource type and resources (403 `delegate_policy_fixed`) are refused; instance-wide policies have no manager; the
+  event carries `"as": "delegated-manager"`. The declaration form `delegatedManager` (R-API-008) admits it; `/authz/me` lists
+  `delegatedPolicies`. Screens: **Permission policies** in the project's side bar, "You manage the entries" in the list, the editor
+  with the note above the form and every entry shown, the controls the rule refuses unavailable with their reason; `manage`'s help in
+  a project policy says it manages who is in the policy. No migration (one query over `authz_project_policy_entry` by principal,
+  served by its index). New gap [H-2790](../security/delegated-administration.md#h-2790--a-delegated-manager-reads-the-installations-names-by-prefix)
+  (a manager reads names by prefix as an Owner does). Not built, dormant: the "credentials it controls" clauses (service-account
+  owners R-AUTH-020, CI delegations R-CI-023) get their checks with their features; policies are not declared in the Helm values, so
+  there is no declared policy a manager could meet. Tests: unit `TestR_AUTHZ_025_*` in `internal/authz` (the rule on the entries, the
+  fixed members, who is a manager; no database, under 10 ms) and `TestR_API_008_ParseRequirementForms` (two forms, five refusals,
+  ms); integration `TestR_AUTHZ_025_ADelegateWritesThroughTheAPI` in `test/integration/authz` (three replicas, two policies of a few
+  entries, about 4 s on the loaded host); web unit four cases in `policy-editor.spec.ts` and one in `policy-model.spec.ts` (about
+  1 s); renders `policy-delegate-list`, `policy-delegate` (opened, a person added with fewer actions, `manage` refused, its own
+  name not offered) and `policy-manager` (the Owner ticks `manage`), English and German. CI: Go unit +< 0.1 s, integration shard of
+  `authz` about +4 s, web unit about +1 s, renders three screens; 0 per format.
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
   `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,
