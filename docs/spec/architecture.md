@@ -738,6 +738,7 @@ quader/
 │   ├── auth/{principal,oidc,session,token,ciexchange}/   # principal: the principal table; the others as named
 │   ├── auth/scope/              # the token scope value type (leaf layer)
 │   ├── auth/jws/                # compact JWS and JWK sets, shared by the login and the CI exchange (leaf layer, Q-CI-19)
+│   ├── scim/                    # SCIM 2.0 provisioning: the protocol's documents, filter and PATCH grammars, the routes over the principal manager (edge layer, R-AUTH-039)
 │   ├── authz/
 │   ├── repository/              # model, snapshot, CleanPath, classification, routing of virtual repositories (members, claims, pins)
 │   ├── wellknown/               # the built-in project upstream: its names, the states of its repositories, the declarations from the catalog (leaf layer, R-REPO-066)

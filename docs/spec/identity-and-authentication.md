@@ -2,6 +2,8 @@
 
 Status: built, except R-AUTH-039 (SCIM 2.0 provisioning) and R-AUTH-047 (connected accounts at CI providers), both P1. The
 command-line login (R-AUTH-034, R-AUTH-035, R-AUTH-036) is built on the server; its approval pages are R-UI-004's.
+Status: built, except R-AUTH-034 (npm web login), R-AUTH-035 (npm legacy login and logout), R-AUTH-036 (the browser login handoff for
+other command-line tools) and R-AUTH-047 (connected accounts at CI providers), all P1.
 
 This page specifies how Quader establishes who is calling. It covers the browser login of humans
 through OpenID Connect, the server-side UI session, the local administrator, and the
@@ -2668,7 +2670,7 @@ used for monitoring and audit tokens:
 | Item | Operations it unlocks |
 |---|---|
 | `identities:read` | List and read users, groups, service accounts; SCIM reads |
-| `identities:write` | SCIM create, update, delete of users and groups (R-AUTH-039) |
+| `identities:write` | Create, update, disable and delete users, groups and service accounts; SCIM is the connector's own (R-AUTH-039) and needs no scope item |
 | `tokens:read` | List and read all tokens (R-AUTH-028) |
 | `tokens:revoke` | Revoke any token (R-AUTH-029) |
 | `policies:read` | Read permission policies ([authorization.md](authorization.md)) |
@@ -3848,69 +3850,123 @@ Priority: **P1** · Covers: AUTHN-028, AUTHN-029, AUTHN-030, ADMAPI-035
 
 Quader implements the SCIM 2.0 service-provider subset that IdPs need for user and group
 lifecycle ([RFC 7643](https://www.rfc-editor.org/rfc/rfc7643),
-[RFC 7644](https://www.rfc-editor.org/rfc/rfc7644)). The base path is `/api/v1/scim/v2`.
+[RFC 7644](https://www.rfc-editor.org/rfc/rfc7644)). The base path is `/api/v1/scim/v2`; with `auth.scim.enabled: false` (the
+default) every SCIM route answers `404`.
 
 **Supported:**
 
 | Resource | Operations | Notes |
 |---|---|---|
-| `/ServiceProviderConfig`, `/ResourceTypes`, `/Schemas` | GET | Bulk, sort, ETag and change-password are advertised as unsupported |
-| `/Users` | GET (filter `userName eq`, `externalId eq`; `startIndex`, `count`), POST | `id` is the principal UUID |
-| `/Users/{id}` | GET, PUT, PATCH (`active`, `emails`, `name`, `displayName`, `userName`), DELETE | Renames are allowed when the new name is free, because policies reference IDs |
-| `/Groups` | GET (filter `displayName eq`, `externalId eq`), POST | `displayName` must satisfy the group-name rule, otherwise 400 |
-| `/Groups/{id}` | GET, PUT, PATCH (members add, remove, replace), DELETE | Memberships get source `scim` |
+| `/ServiceProviderConfig`, `/ResourceTypes`, `/Schemas` | GET | PATCH and filters (at most 1,000 results) supported; bulk, sort, ETag and change-password advertised as unsupported |
+| `/Users` | GET (filter `userName eq`, `externalId eq`, `id eq`; `startIndex`, `count` up to 1,000), POST | `id` is the principal UUID; creation order, so a rename does not move a page |
+| `/Users/{id}` | GET, PUT, PATCH, DELETE | PATCH applies to the record and is written as PUT writes it; renames are allowed when the new name is free, because policies reference IDs |
+| `/Groups` | GET (filter `displayName eq`, `externalId eq`, `id eq`; `excludedAttributes=members`), POST | `displayName` must satisfy the group-name rule, otherwise 400 |
+| `/Groups/{id}` | GET, PUT, PATCH (members add, remove, replace, `members[value eq "<id>"]`; `displayName`, `externalId`), DELETE | Memberships get source `scim` |
 
-Media type `application/scim+json`. Errors use the SCIM error schema.
+Media type `application/scim+json` (`application/json` is accepted alike). Errors use the SCIM error schema (`status`, `scimType`,
+`detail`), the refusals of the chain below the base path (`401`, `429`) included; the request ID is in its header as on every answer.
+PATCH accepts, beside the RFC's form, the quirks Microsoft's and Okta's published guides describe: the operation's name in any case,
+`"False"` as a string, an operation without a path whose value is an object of attributes, `emails[type eq "work"].value`. An
+attribute Quader does not keep is ignored. A name or `externalId` another resource holds is `409 uniqueness`; a value Quader refuses
+is `400 invalidValue`; a filter outside `<attribute> eq "<value>"` is `400 invalidFilter`. The routes are listed in the OpenAPI
+document with free-form SCIM bodies, so that the route table and the authorization step know them; the protocol is SCIM's.
 
 **Mapping:**
 
 | SCIM attribute | Quader attribute |
 |---|---|
-| `userName` | Username, after the R-AUTH-007 normalization |
+| `userName` | Username, after the R-AUTH-007 normalization with the login provider's `username_prefix`; a `userName` filter value is mapped alike |
 | `externalId` | `scim_external_id` |
-| Primary `emails` value | Email |
-| `displayName`, or `name.formatted` | Display name |
+| Primary `emails` value (else the one of type `work`, else the first) | Email |
+| `displayName`, or `name.formatted`, or `name.givenName` and `name.familyName` | Display name |
 | `active` | Status |
+
+SCIM never writes the `external` flag (R-AUTH-044); an administrator keeps it.
+
+**Who SCIM sees and writes** (the owner's decision of 2026-12-06, [Q-AUTHZ-380](authorization.md#q-authz-380--the-identity-provider-reaches-every-user-but-the-local-administrator-through-scim)):
+
+- every user except the local administrator and the users of origin `system`; those two are a `404` on every SCIM route. There
+  is no rule that keeps a last administrator ([Q-AUTHZ-360](authorization.md#q-authz-360--an-installation-may-run-without-an-administrator-and-a-project-without-an-owner)): SCIM disables, deletes and renames role holders as
+  any other user;
+- a user of origin `jit` or `admin` is adopted at the IdP's first write of it: origin `scim`, `externalId` stored, `user.updated`
+  with the fields `origin` and `externalId` ([Q-AUTH-662](#q-auth-662--scim-adopts-an-existing-user-at-its-first-write-never-a-group));
+- only the groups of origin `scim`. A `displayName` another group holds answers POST `409 uniqueness`, and the filter does not
+  return that group: a group of another origin carries an administrator's bindings and memberships and is never handed to the IdP;
+- the IdP fills its groups fully, also a group an administrator bound to a role: the binding is the administrator's consent, as
+  a mapped group of OIDC group sync is (R-AUTH-008). A leaked connector token can therefore make an account a role holder
+  ([H-2730](../security/scim-provisioning.md#h-2730--a-leaked-scim-token-can-make-an-account-a-role-holder)).
 
 **Lifecycle effects (AUTHN-030):**
 
-- `active: false` or DELETE disables or deletes the user as in R-AUTH-016, with
-  `revokeTokens: true`.
+- create: a user of origin `scim` with a pending link (R-AUTH-007) for `auth.scim.login_provider`; auto-join applies (R-AUTH-019);
+  `active: false` creates it disabled;
+- `active: false` disables the user with reason `scim` as in R-AUTH-016, with `revokeTokens: true`: its sessions end and its tokens
+  are refused on every replica within the revocation bound; a user already disabled stays as it is;
+- `active: true` enables a user that SCIM or the dormancy disabled; an administrator's disable stays (`409`, the reason in
+  `detail`);
+- DELETE deletes the user as in R-AUTH-016;
+- a changed `userName` renames the user when the name is free (`409 uniqueness` otherwise); a user a declared role binding names keeps
+  its name (`409`), as at a login with `sync_username` (Q-AUTHZ-235);
 - SCIM-provisioned users are exempt from dormancy, because the IdP now owns their lifecycle.
 
-**Linking to OIDC logins.** SCIM users are created with a pending link (R-AUTH-007) for
-`scim.loginProvider`. The first login completes the link through one of two settings:
+**What an administrator may still do with a SCIM user** ([Q-AUTH-663](#q-auth-663--an-administrator-disables-and-deletes-a-scim-user-and-never-edits-or-enables-it)):
+disable and delete it (taking access away is never blocked). Its name, e-mail address, display name, identity links and an enable
+answer `409 managed_by_scim`. A SCIM group refuses name, description and member changes with `409 managed_by_scim` (R-AUTH-018).
 
-- `linkBy: externalIdClaim`: the configured claim (for example Entra ID's `oid`) must equal the
-  SCIM `externalId`;
-- `linkBy: username`: the mapped username must equal `userName`.
+**Linking to OIDC logins.** SCIM users are created with a pending link for `auth.scim.login_provider`. The first login completes
+the link through one of two settings:
 
-**Connector token.** The IdP authenticates with a SAT of a dedicated service account:
+- `link_by: external_id_claim`: the configured claim (for example Entra ID's `oid`) must equal the SCIM `externalId`; the
+  username claims no pending link of a SCIM user then;
+- `link_by: username` (the default): the mapped username must equal `userName` (H-2516 applies:
+  [Q-AUTH-664](#q-auth-664--the-link-rule-defaults-to-the-username)).
 
-- the account is bound to the administrator role or the narrower identity role of
-  [authorization.md](authorization.md);
-- the token's scope is `{"system": ["identities:read", "identities:write"]}`;
-- under the derivation rule (R-AUTH-027), that token cannot mint other tokens with broader
-  scope. Rotation follows R-AUTH-030.
+**The connector** ([Q-AUTH-660](#q-auth-660--the-scim-connector-is-a-marked-service-account-without-any-role)). The IdP
+authenticates with a token of the SCIM connector, the service account `scim` that `quader migrate` creates and marks
+(`service_account.scim_connector`) while `auth.scim.enabled`. It holds no role and joins no group (the schema refuses both,
+`AI012`); the SCIM routes accept a token of this account alone, as a bearer token: a session cookie and every other credential
+answer `401`, another principal's token `403`. Its authority over users and groups is this requirement's rules, enforced in the
+SCIM handler with a caller of source `scim`, never a grant: on every other route the connector's token is a token of an account
+with nothing.
+
+**The connector's token** ([Q-AUTH-661](#q-auth-661--the-connectors-token-is-declared-in-the-values-or-issued-on-the-settings-page)),
+a service-account token (`qdr_sat_`) of the technical token `scim`:
+
+- declared: `auth.scim.token_file` (rendered by the chart from `scim.token.existingSecret`) holds the value; `quader migrate` stores
+  its hash without an expiry, `created_via configuration`, as the connector's one live token (an issued one is revoked with reason
+  `rotated`); a new value replaces it, a removed declaration revokes it, and a value that was revoked or expired is refused, so the
+  run stops. Revoking or rotating it through the API, and issuing another, answer `409 managed_by_config`;
+- not declared: `POST /api/v1/settings/auth/scim/token` (`settings:write`, recent sign-in) issues one with the lifetime of the
+  service-account maximum; a second issue revokes the first with reason `rotated`;
+- `quader admin scim token generate` prints a value in the issued format without a configuration or a database.
 
 Configuration:
 
 ```yaml
 auth:
   scim:
-    enabled: false               # default (proposed)
-    login_provider: corp         # example
-    link_by: externalIdClaim     # example: external_id_claim | username
-    external_id_claim: oid       # example
+    enabled: false               # default
+    login_provider: corp         # example: an ID of auth.oidc.providers, required while enabled (start-up error otherwise)
+    link_by: username            # default; username | external_id_claim
+    external_id_claim: oid       # example: required with link_by external_id_claim
+    token_file: ""               # rendered by the chart from scim.token.existingSecret
+    secret_name: ""              # rendered by the chart
 ```
+
+**Settings status.** `GET /api/v1/settings/auth` carries `status.scim`: `enabled`, `endpoint`, `loginProvider`, `linkBy`, the live
+token as `{declared, secretName, hint, createdAt, expiresAt}` or `null`, `lastRequestAt` (the token's last use, R-AUTH-031; no write
+of its own), and the counts of the users and groups of origin `scim`.
+
+**Audit and metric.** The existing `user.*` and `group.*` events with `details.source: scim` and the connector as actor (R-AUTH-041);
+`quader_scim_requests_total{resource,operation,status}` (`resource` User, Group or discovery).
 
 Acceptance criteria:
 
-- An Entra ID or Okta SCIM test run (the IdP's validator, or a recorded conversation replayed in
-  CI) creates `bob`, adds him to `team-web` and sets `active: false`. Afterwards `bob`'s PAT
-  gets 401, and the audit trail shows `user.disabled` with source `scim`.
-- `GET /api/v1/scim/v2/Users?filter=userName%20eq%20%22bob%22` returns a ListResponse with
-  `totalResults: 1`.
+- An Entra ID or Okta SCIM test run (a recorded conversation replayed in CI) creates `bob`, adds him to `team-web` and sets
+  `active: false`. Afterwards `bob`'s PAT gets 401 on every replica within the revocation bound, and the audit trail shows
+  `user.disabled` with source `scim`.
+- `GET /api/v1/scim/v2/Users?filter=userName%20eq%20%22bob%22` returns a ListResponse with `totalResults: 1`.
+- The local administrator is a `404` on every SCIM route; an administrator bound to `admin` is disabled through SCIM.
 
 ## Connected accounts at CI providers
 
@@ -7416,6 +7472,107 @@ record says when it cut the offer (`ttlCapped`). The approver may choose at leas
 decided lifetime is capped again by the maximum then in force, so a maximum lowered between approval and poll holds.
 
 **Applied in the spec:** R-AUTH-034, R-AUTH-036.
+### Q-AUTH-660 · The SCIM connector is a marked service account without any role
+
+Status: **Decided by the development agent** (W-ID plan P2, 2026-12-06, and the build); it stands until the owner objects.
+
+R-AUTH-039 bound the connector account to "the administrator role or the narrower identity role" with the scope
+`identities:read`/`identities:write`. There is no identity role (R-AUTHZ-010), and a token of `identities:*` never holds `roles:write`,
+so under Q-AUTHZ-69 it could not deactivate an administrator.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A service account `scim` that `quader migrate` creates and marks; no role, no membership; the SCIM routes accept its token alone and apply R-AUTH-039's rules in the handler (chosen) | The token's power is exactly SCIM's; on every other route it is an account with nothing | A leaked token reaches no repository, policy, CI mapping or other token | The SCIM handler, not the decision point, enforces who may be changed |
+| (b) A service account bound to `security-admin` | The decision point decides | No handler rule | The token would reach policies, CI and tokens; it still could not change an administrator |
+| (c) A new system role `identity` | A role of its own | A grant like any other | A role whose holders the IdP could then fill; one more capability set to review |
+
+**Choice:** (a). The schema refuses a role binding or a group membership of the marked account (`AI012`), and the API answers
+`409 managed_by_config` before it gets there. An unmarked instance account named `scim` is marked by `quader migrate` only while it
+holds no role and no membership; otherwise the run stops naming it.
+
+**Applied in the spec:** R-AUTH-039. Code: [00218_scim_connector.sql](../../internal/meta/postgres/migrations/), the connector in
+[scim.go](../../internal/auth/principal/scim.go), the handler's admission in [service.go](../../internal/scim/service.go).
+
+### Q-AUTH-661 · The connector's token is declared in the values or issued on the settings page
+
+Status: **Decided by the development agent** (W-ID plan P1, 2026-12-06, and the build); it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Declarable in the values (`scim.token.existingSecret`, read by `quader migrate` alone, read-only on the API and the screen) and, when not declared, issued on the settings page; `quader admin scim token generate` (chosen) | The Bastion's declared token (R-BAS-127) for SCIM | "Values file rules them all"; a fresh database gets the same token back; an installation without GitOps issues it in one click | Two paths to document |
+| (b) Issued on the screen only | One path | Simple | A restore or a fresh database loses it; it cannot live in a Secret the IdP's setup also reads |
+| (c) Declared only | One path | Simple | An installation without a Secret workflow has no way |
+
+**Choice:** (a). Declared, the value is the connector's one live token, stored without an expiry; a new value replaces it at the
+next rollout, a removed declaration revokes it, and a value Quader revoked (perhaps as leaked) or that expired is never stored again:
+the run stops. Revoking, rotating or issuing beside it answers `409 managed_by_config`. Issued, it has the lifetime of the
+service-account maximum, and a second issue revokes the first with reason `rotated`.
+
+**Applied in the spec:** R-AUTH-039; [tokens-and-credentials.md](../security/tokens-and-credentials.md). Code:
+[scim.go](../../internal/auth/token/scim.go), [migrate_scim.go](../../internal/app/migrate_scim.go),
+[admin_scim.go](../../cmd/quader/admin_scim.go), [_scim.tpl](../../deploy/helm/quader/templates/_scim.tpl).
+
+### Q-AUTH-662 · SCIM adopts an existing user at its first write, never a group
+
+Status: **Decided by the development agent** (W-ID plan P3, 2026-12-06, and the build); it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) SCIM sees every user but the local administrator and the system users, and adopts a `jit` or `admin` user at its first write; it sees only groups of origin `scim` (chosen) | An installation whose people signed in by JIT switches to SCIM without a failure per user | The IdP finds the user by its filter and takes it over | An administrator's own user becomes the IdP's |
+| (b) SCIM sees only users it created | No adoption | Nothing changes hands | Every existing user's create fails `409 uniqueness`; offboarding never reaches them |
+| (c) SCIM adopts groups too | Groups change hands as users do | Symmetric | A group carries an administrator's bindings and project memberships; handing it to the IdP silently moves control |
+
+**Choice:** (a). The adoption writes origin `scim` and the `externalId` and records `user.updated` with the fields `origin` and
+`externalId`. A group of another origin answers a POST of its name `409 uniqueness` and is not returned by a filter.
+
+**Applied in the spec:** R-AUTH-039.
+
+### Q-AUTH-663 · An administrator disables and deletes a SCIM user, and never edits or enables it
+
+Status: **Decided by the development agent** (W-ID plan P4, 2026-12-06, and the build); it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Disable and delete stay; name, e-mail, display name, identity links and enable answer `409 managed_by_scim`; SCIM's `active: true` lifts only a disable of SCIM or the dormancy (chosen) | Taking access away is never blocked; giving it back is the IdP's | The emergency path stays; the IdP owns the identity | An administrator who disabled a user by mistake enables it at the IdP |
+| (b) An administrator changes everything | No refusal | Flexible | The next SCIM write overwrites the change silently; an enable gives back what the IdP took |
+| (c) An administrator changes nothing of a SCIM user | Pure ownership | Simple | An emergency disable waits on the IdP |
+
+**Choice:** (a), Q-AUTHZ-69's own rationale: ending sessions and revoking tokens only take access away. The external flag
+(R-AUTH-044) stays an administrator's: SCIM never writes it.
+
+**Applied in the spec:** R-AUTH-039, R-AUTH-016.
+
+### Q-AUTH-664 · The link rule defaults to the username
+
+Status: **Decided by the development agent** (W-ID plan P5, 2026-12-06, and the build); it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `link_by: username` by default, `external_id_claim` for providers whose tokens carry the directory ID (chosen) | The first login claims the pending link whose username equals the mapped one | Works behind Dex, whose ID tokens carry no `oid` | A pending link is claimed by its username alone (H-2516) |
+| (b) `external_id_claim` by default | The claim must equal the `externalId` | Immune to a chosen username | Fails behind a broker that forwards no directory ID |
+
+**Choice:** (a). With `external_id_claim` the username claims no pending link of a SCIM user, so the link of a SCIM user cannot be
+taken by a login whose user chose its name ([H-2516](../security/login-and-sessions.md#h-2516--a-pending-account-is-claimed-by-its-username-alone)).
+
+**Applied in the spec:** R-AUTH-039. Code: [provisioner.go](../../internal/auth/principal/provisioner.go),
+[claims.go](../../internal/auth/oidc/claims.go).
+
+### Q-AUTH-665 · The SCIM routes are listed in the OpenAPI document with SCIM's own bodies and errors
+
+Status: **Decided by the development agent** (the build, 2026-12-06); it stands until the owner objects.
+
+The plan called SCIM "a protocol, not in the generated API". Every route below `/api/v1/` must be in the document: the route
+table refuses a route that is not, and the authorization step decides by the document's declaration (R-API-002, R-API-008).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The fifteen SCIM operations in the document with free-form `application/scim+json` bodies, the SCIM error response and `authenticated: true`; the handler admits the connector alone (chosen) | The OAuth token exchange's pattern (R-CI-007) | The route table, the authorization step and the reference know them | The generated clients carry operations no screen calls |
+| (b) An exemption of `/api/v1/scim/` from the document's check | A protocol outside the API | The document stays the API's | A route nobody checks; a second rule for the route table |
+
+**Choice:** (a). The If-Match rule (R-API-012) exempts SCIM's PUT and PATCH: SCIM advertises ETag as unsupported. The chain's refusals
+below `/api/v1/scim/v2/` are answered in SCIM's error shape.
+
+**Applied in the spec:** R-AUTH-039; [api-and-ui.md](api-and-ui.md) R-API-007 (the issue of the token needs a recent sign-in).
 
 ## What this does not cover
 
@@ -7431,6 +7588,10 @@ must still recognise a login they did not start.
 
 ### H-16 · IdP-side deactivation without SCIM
 
+Live on installations without SCIM (`auth.scim.enabled: false`, the default) and, with SCIM, for the users the IdP does not
+provision (the local administrator, and a user the IdP's provisioning scope leaves out). Where SCIM manages a user, an IdP
+deactivation reaches Quader as `active: false` and ends its sessions and tokens within the revocation bound (R-AUTH-039); how soon
+the IdP sends it is the IdP's provisioning cycle, not measured here.
 Without SCIM (R-AUTH-039), disabling or removing a person at the IdP does not reach Quader:
 
 - open sessions live until their idle or absolute timeout (at most 12 h by default);

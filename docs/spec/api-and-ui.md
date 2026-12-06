@@ -364,6 +364,8 @@ operations that require it when called with a session; the OpenAPI document mark
 |---|---|
 | Tokens | Creating and rotating personal and service-account tokens (R-API-032); issuing a Bastion token ([bastion.md](bastion.md) R-BAS-004, `createBastionToken`) |
 | Command-line login | Approving or denying an `npm login` or a device-code login (`approveCliLogin`, `denyCliLogin`; R-AUTH-034, R-AUTH-036) |
+| Tokens | Creating and rotating personal and service-account tokens (R-API-032); issuing a Bastion token ([bastion.md](bastion.md) R-BAS-004, `createBastionToken`); issuing the SCIM connector's token ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-039, `issueScimToken`) |
+| Command-line login | Approving or denying an `npm login` or a device-code login (P1; R-AUTH-034, R-AUTH-036) |
 | Permissions | Creating, replacing and deleting permission policies; binding and unbinding system roles (R-API-033) |
 | Identities | Adding and removing members of a group or groups of a user (`patchGroupMembers`, `patchUserGroups`); changing a user (pending links, `external`) or a group (rename, return to synchronization, `membersExternal`); enabling a user or a service account of any tier; changing the actions of a repository's service account ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-016, R-AUTH-018, R-AUTH-020, R-AUTH-044, R-AUTH-046) |
 | Projects | Creating, replacing and deleting a project, adding a member, changing a member's role and removing a member ([authorization.md](authorization.md) R-AUTHZ-026); moving a repository to another project ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-060) |

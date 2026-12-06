@@ -58,6 +58,7 @@ sections:
       - { id: projects, kind: task }
       - { id: permissions, kind: task }
       - { id: sign-in-and-identity, kind: task }
+      - { id: scim-provisioning, kind: concept }
       - { id: tokens, kind: task }
       - { id: ci-systems, kind: task }
       - { id: ci-provider-connections, kind: task }

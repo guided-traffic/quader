@@ -11070,6 +11070,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 <details>
 <summary>Q-AUTH: 123 questions</summary>
+121 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+
+<details>
+<summary>Q-AUTH: 121 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11196,15 +11200,21 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-645](spec/identity-and-authentication.md#q-auth-645--a-refused-legacy-password-counts-as-a-refused-credential) | A refused legacy password counts as a refused credential | Decided by the development agent | — | — |
 | [Q-AUTH-646](spec/identity-and-authentication.md#q-auth-646--an-unknown-or-collected-device-code-answers-invalid_grant) | An unknown or collected device code answers invalid_grant | Decided by the development agent | — | — |
 | [Q-AUTH-647](spec/identity-and-authentication.md#q-auth-647--the-tokens-lifetime-is-capped-by-the-personal-token-maximum-at-the-offer-and-at-the-mint) | The token's lifetime is capped by the personal token maximum at the offer and at the mint | Decided by the development agent | — | — |
+| [Q-AUTH-660](spec/identity-and-authentication.md#q-auth-660--the-scim-connector-is-a-marked-service-account-without-any-role) | The SCIM connector is a marked service account without any role | Decided by the development agent | (a) A service account `scim` that `quader migrate` creates and marks; no role, no membership; the SCIM routes accept its token alone and apply R-AUTH-039's rules in the handler | — |
+| [Q-AUTH-661](spec/identity-and-authentication.md#q-auth-661--the-connectors-token-is-declared-in-the-values-or-issued-on-the-settings-page) | The connector's token is declared in the values or issued on the settings page | Decided by the development agent | (a) Declarable in the values (`scim.token.existingSecret`, read by `quader migrate` alone, read-only on the API and the screen) and, when not declared, issued on the settings page; `quader admin scim token generate` | — |
+| [Q-AUTH-662](spec/identity-and-authentication.md#q-auth-662--scim-adopts-an-existing-user-at-its-first-write-never-a-group) | SCIM adopts an existing user at its first write, never a group | Decided by the development agent | (a) SCIM sees every user but the local administrator and the system users, and adopts a `jit` or `admin` user at its first write; it sees only groups of origin `scim` | — |
+| [Q-AUTH-663](spec/identity-and-authentication.md#q-auth-663--an-administrator-disables-and-deletes-a-scim-user-and-never-edits-or-enables-it) | An administrator disables and deletes a SCIM user, and never edits or enables it | Decided by the development agent | (a), Q-AUTHZ-69's own rationale: ending sessions and revoking tokens only take access away. | — |
+| [Q-AUTH-664](spec/identity-and-authentication.md#q-auth-664--the-link-rule-defaults-to-the-username) | The link rule defaults to the username | Decided by the development agent | (a) `link_by: username` by default, `external_id_claim` for providers whose tokens carry the directory ID | — |
+| [Q-AUTH-665](spec/identity-and-authentication.md#q-auth-665--the-scim-routes-are-listed-in-the-openapi-document-with-scims-own-bodies-and-errors) | The SCIM routes are listed in the OpenAPI document with SCIM's own bodies and errors | Decided by the development agent | (a) The fifteen SCIM operations in the document with free-form `application/scim+json` bodies, the SCIM error response and `authenticated: true`; the handler admits the connector alone | — |
 
 </details>
 
 ### Q-AUTHZ
 
-162 questions on [spec/authorization.md](spec/authorization.md).
+163 questions on [spec/authorization.md](spec/authorization.md).
 
 <details>
-<summary>Q-AUTHZ: 162 questions</summary>
+<summary>Q-AUTHZ: 163 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11371,6 +11381,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-344](spec/authorization.md#q-authz-344--a-name-reservation-is-a-manual-claim-with-owners) | A name reservation is a manual claim with owners | Decided by the owner on 2026-12-06 | (a) A claim with owners | [ADR-056](#adr-056--package-ownership-is-decided-by-the-first-publish) |
 | [Q-AUTHZ-360](spec/authorization.md#q-authz-360--an-installation-may-run-without-an-administrator-and-a-project-without-an-owner) | An installation may run without an administrator, and a project without an Owner | Decided by the owner on 2026-12-06 | (b) No guard | — |
 | [Q-AUTHZ-360](spec/authorization.md#q-authz-360--the-shape-of-the-effective-read) | The shape of the effective read | Decided by the development agent for #113 (2026-12-06), within the owner's #32-D1 "Option A" | — | — |
+| [Q-AUTHZ-380](spec/authorization.md#q-authz-380--the-identity-provider-reaches-every-user-but-the-local-administrator-through-scim) | The identity provider reaches every user but the local administrator through SCIM | Decided by the owner on 2026-12-06 | (a), with exactly one exception: the local administrator, which SCIM never sees (`404` on every route) and never changes. | — |
 
 </details>
 

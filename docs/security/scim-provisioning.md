@@ -1,0 +1,100 @@
+# SCIM provisioning
+
+Status: built (W-ID-C). The settings screen is a separate package.
+
+This page describes what the identity provider can do to Quader's users and groups through SCIM 2.0
+([identity-and-authentication.md](../spec/identity-and-authentication.md) R-AUTH-039), the credential it does it with and where that
+credential lives, and what an administrator keeps. The protocol code is [internal/scim](../../internal/scim/service.go); the writes are
+[principal/scim.go](../../internal/auth/principal/scim.go); the connector's token is [token/scim.go](../../internal/auth/token/scim.go)
+and [migrate_scim.go](../../internal/app/migrate_scim.go).
+
+```
+  identity provider (Entra ID, Okta)            Quader replica (api)
+  ┌──────────────────────────┐  HTTPS          ┌──────────────────────────────────────────────────┐
+  │ provisioning job         │ ──────────────▶ │ /api/v1/scim/v2/…                               │
+  │ bearer: connector token  │                 │  stage: token → principal "scim" (service acct.) │
+  └──────────────────────────┘                 │  SCIM handler: admits the connector alone        │
+                                               │  principal.Manager, caller source "scim"         │
+                                               └──────────────────────────────────────────────────┘
+  migration Job (quader migrate)
+  reads auth.scim.token_file once, stores the hash, creates and marks the connector
+```
+
+## The identity provider as a writer of identities
+
+The identity provider is trusted to say who exists, who is active and who belongs to its groups. Under the owner's decision of
+2026-12-06 ([Q-AUTHZ-380](../spec/authorization.md#q-authz-380--the-identity-provider-reaches-every-user-but-the-local-administrator-through-scim))
+it reaches:
+
+| What | Through SCIM | Not through SCIM |
+|---|---|---|
+| Users of origin `scim`, `jit`, `admin` | create, rename, e-mail address, display name, `externalId`, disable, enable (its own or the dormancy's disable), delete; a `jit` or `admin` user is adopted at the first write | the `external` flag (R-AUTH-044); an enable of a user an administrator disabled |
+| Role holders | the same as every user: an administrator is disabled or deleted as anyone else; there is no last-administrator rule | — |
+| The local administrator and system users | nothing: a `404` on every route | — |
+| Groups of origin `scim` | create, rename, `externalId`, members (source `scim`), delete; also a group an administrator bound to a role | the binding itself, which stays an administrator's act |
+| Groups of other origins | nothing: never listed, never adopted, a name collision is `409 uniqueness` | — |
+
+A disable through SCIM ends the user's sessions and revokes its tokens in the transaction, and every replica refuses them within the
+revocation bound (`auth.revocation_bound`, 2 s by default). A delete, a rename and a membership change reach the grant index the same
+way as an administrator's ([permissions.md](permissions.md)).
+
+An administrator keeps disable and delete of a SCIM user: taking access away is never blocked. Its name, e-mail address, display
+name, identity links and an enable answer `409 managed_by_scim`, so the next SCIM write does not silently overwrite a local change and
+an enable never gives back what the identity provider took.
+
+## The connector and its token
+
+The identity provider authenticates with a service-account token (`qdr_sat_`) of the SCIM connector: the service account `scim` that
+`quader migrate` creates and marks (`service_account.scim_connector`) while `auth.scim.enabled`. The account holds no role and joins no
+group; the schema refuses both (SQLSTATE `AI012`). The SCIM routes admit a token of this account alone, as a bearer token; a session
+cookie and every other credential answer `401`, another principal's token `403`. On every other route the token is a token of an account
+with nothing: it reads at most public content. So a leaked connector token reaches no repository, policy, CI mapping or other token —
+but it reaches every identity SCIM may change ([H-2730](#h-2730--a-leaked-scim-token-can-make-an-account-a-role-holder)).
+
+Where the token lives:
+
+- **Declared** (`scim.token.existingSecret` of the chart, rendered into `auth.scim.token_file`): an existing Secret of the release
+  namespace, projected into the migration Job alone, read once by `quader migrate`, which stores the SHA-256 of the value as the
+  connector's one live token, without an expiry. No replica mounts it. A new value in the Secret replaces it at the next rollout, a
+  removed declaration revokes it, and a value Quader revoked or that expired is never stored again (the run stops). The API refuses to
+  revoke, rotate or issue beside it (`409 managed_by_config`).
+- **Issued** on the settings page (`POST /api/v1/settings/auth/scim/token`, `settings:write`, a recent sign-in): shown once, with the
+  lifetime of the service-account maximum; a second issue revokes the first.
+- The same value sits in the identity provider's provisioning configuration; that copy is outside Quader.
+
+The token is stored, checked, cached and revoked as every token ([tokens-and-credentials.md](tokens-and-credentials.md)); a revocation by
+value revokes a leaked declared token as well, and the next rollout then needs a new value.
+
+## Linking a SCIM user to its sign-in
+
+SCIM creates a user with a pending link of `auth.scim.login_provider`. With `link_by: username` (the default) the first sign-in whose
+mapped username equals the user's name claims it ([H-2516](login-and-sessions.md#h-2516--a-pending-account-is-claimed-by-its-username-alone)
+applies to SCIM users too). With `link_by: external_id_claim` the configured claim (Entra ID's `oid`) must equal the `externalId`, and
+a username claims no pending link of a SCIM user.
+
+## What this does not cover
+
+- [H-16](../spec/identity-and-authentication.md#h-16--idp-side-deactivation-without-scim): without SCIM, or for a user SCIM does not
+  provision, a deactivation at the identity provider does not reach Quader.
+
+### H-2730 · A leaked SCIM token can make an account a role holder
+
+Stage: the SCIM routes ([service.go](../../internal/scim/service.go)) and the group writes of
+[principal/scim.go](../../internal/auth/principal/scim.go). Subject: every group of origin `scim` an administrator bound to a role, and
+every user. Dormant on an installation without SCIM (`auth.scim.enabled: false`, the default) or without a role bound to a SCIM group;
+live once an administrator binds a role to a SCIM group. Who can use it: whoever holds the connector's token (read from the Secret, from
+the identity provider's configuration, or from a log that recorded the header) or administers the identity provider. They add any user to
+the role-bound group, and that user holds the role; with `link_by: username` at an issuer whose users choose their names (Dex with a
+GitHub connector) they can also create a user with a pending link that an account of their choosing claims at its first sign-in. Under
+the owner's decision this is the trust given to the identity provider, as a mapped group of OIDC group sync is (R-AUTH-008). What
+limits it: the token reaches nothing but identities; every write is an audit event with `source: scim` and the connector as actor;
+`quader_scim_requests_total` counts the requests; revoking the token by value ends it within the revocation bound.
+
+### H-2731 · The SCIM endpoint must be reachable from the identity provider
+
+Stage: the endpoint that serves the family `api` ([endpoints-and-exposure.md](endpoints-and-exposure.md)). Subject: installations whose
+identity provider is a cloud service (Entra ID, Okta). Live as soon as such a provider provisions. Its provisioning service calls
+`<base_url>/api/v1/scim/v2` from the provider's network, so the endpoint that serves it must be reachable from the internet; on the
+default endpoint that exposes the whole family `api`, not only the SCIM routes. An endpoint of its own whose surface holds the family
+`api` and that accepts service-account tokens narrows what is reachable to the management API, not to SCIM alone. Not verified: whether
+Entra ID's on-premises provisioning agent reaches an internal SCIM URL instead, which would avoid it.

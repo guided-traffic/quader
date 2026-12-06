@@ -4688,9 +4688,12 @@ both only take access away. The admin command runs with full rights.
 
 **Rationale:** taking over the holder of any role reaches a capability the actor lacks (`repository-admin` holds
 `repositories:write-config`, which `security-admin` does not). The development agent would revisit the scope when owners of
-service accounts (P1) or SCIM-managed groups arrive.
+service accounts (P1) arrive. The SCIM connector is outside the check by the owner's decision
+([Q-AUTHZ-380](#q-authz-380--the-identity-provider-reaches-every-user-but-the-local-administrator-through-scim)): it reaches every
+user and every group of origin `scim`, role holders included.
 
-**Applied in the spec:** R-AUTHZ-011 (the escalation guards).
+**Applied in the spec:** R-AUTHZ-011 (the escalation guards); [identity-and-authentication.md](identity-and-authentication.md)
+R-AUTH-039 (the SCIM caller has no `RoleHolders` check).
 
 ### Q-AUTHZ-70 · What `last_admin` counts and which changes it guards
 
@@ -8053,6 +8056,30 @@ named the effective read's list and gate but not how ownership, a reservation an
 `TestR_AUTHZ_024_ThePublishVerdict`, `TestR_AUTHZ_024_HowAGrantPatternCoversANamespace`,
 `TestR_AUTHZ_024_TheEffectiveReadTakesOneCoordinate` (unit) and
 `TestR_AUTHZ_024_EffectiveReadGate` (integration, authz).
+### Q-AUTHZ-380 · The identity provider reaches every user but the local administrator through SCIM
+
+Status: **Decided by the owner on 2026-12-06** (SCIM D2).
+
+Context: under Q-AUTHZ-69 only who may bind roles may change a principal that holds one. SCIM's connector holds no role
+([identity-and-authentication.md](identity-and-authentication.md) Q-AUTH-660), so the question was how far the identity provider
+reaches. The owner's words: "Option A, einzig der lokal Admin kann nicht gesteuert werden. Ein Konzept wie der "letzten Admin" gibt es
+bei uns nicht. Darum kümmern wir uns nicht."
+
+| Option | What the identity provider can do | For | Against |
+|---|---|---|---|
+| (a) Everything for what it owns (chosen): create, rename, disable and delete any user, and fill its groups fully, also one an administrator bound to a role | Its groups decide who holds a role once an administrator binds one to them in Quader | The trust already given to OIDC group sync; offboarding reaches administrators | A leaked SCIM token, or an IdP administrator, can make an account a role holder (H-2730) |
+| (b) Take away from anyone, give to no role holder | Disables and removals always work; an addition to a role-bound group answers 403 | The IdP never makes an administrator | An IdP assignment to an administrators' group silently does nothing in Quader |
+| (c) Never touch role holders | Q-AUTHZ-69 as it is | No change | Deactivating an administrator at the IdP does not reach Quader |
+
+**Choice:** (a), with exactly one exception: the local administrator, which SCIM never sees (`404` on every route) and never
+changes. There is no rule that keeps a last administrator ([Q-AUTHZ-360](#q-authz-360--an-installation-may-run-without-an-administrator-and-a-project-without-an-owner)).
+The SCIM caller passes no `roles:write` check; the binding of a role to a SCIM group stays an administrator's act in Quader.
+
+**Rationale:** the owner's decision. The development agent records no revisit condition.
+
+**Applied:** R-AUTHZ-011 (Q-AUTHZ-69's note); [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-039. Code:
+[scim.go](../../internal/auth/principal/scim.go) (`Caller.SCIM`), [service.go](../../internal/scim/service.go). Test:
+`TestR_AUTH_039_SCIMProvisioning`, the subtest under D2.
 
 ## What this does not cover
 

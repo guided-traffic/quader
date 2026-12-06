@@ -57,6 +57,7 @@ name, labels or selector.
 | NetworkPolicy | one per Deployment, named as it, a rule per port its pods open; none for egress | R-HA-042, Q-HA-76 |
 | Login secrets | `secrets.oidc[]` and `secrets.breakGlass` in `api` pods only (main, pools, endpoint pools) | R-HA-030, Q-HA-79 |
 | Upstream accounts | `secrets.upstreamAccounts.<key>`: one projected volume `upstream-accounts`, a source per entry with `optional: true`, in every pod of `api`, `packages` and `worker` at `/var/run/secrets/quader/upstream-accounts/<key>/{username,password}`; `config.repositories.upstream_accounts` rendered from it ([_upstream_accounts.tpl](../../deploy/helm/quader/templates/_upstream_accounts.tpl)) | R-HA-073, Q-HA-493 |
+| SCIM connector token | `scim.token.existingSecret`: one projected volume `scim-token`, its source `optional: true`, in the migration Job alone at `/var/run/secrets/quader/scim-token/token`; `config.auth.scim.token_file` and `secret_name` rendered from it ([_scim.tpl](../../deploy/helm/quader/templates/_scim.tpl)) | R-AUTH-039, Q-AUTH-661 |
 | Declared Bastions | `bastions.declared[]`: one projected volume `bastion-tokens`, a source per entry with `optional: true`, in the migration Job alone at `/var/run/secrets/quader/bastion-tokens/<name>/token`; `config.bastions.declared` rendered from it with the path and the Secret's name ([_bastions.tpl](../../deploy/helm/quader/templates/_bastions.tpl)) | R-BAS-127, Q-BAS-469 |
 | Environment | `QUADER_POOL_NAME` on every pool, `QUADER_JOBS_QUEUES` (a JSON list) on a worker pool, `QUADER_JOBS_EXCLUDE_QUEUES` on the main worker beside pools; the two preflight counts on the migration Job | R-HA-030, R-HA-016, Q-HA-82 |
 
@@ -120,6 +121,7 @@ deploy/helm/quader/
     ├── _signing.tpl        the signing identity's source, its Secret, its three files in the configuration, its checks (R-HA-071)
     ├── _upstream_accounts.tpl  the accounts of the upstream registries: the projected volume, its mount, the configuration's paths, the checks (R-HA-073)
     ├── _bastions.tpl       the Bastion registrations of bastions.declared: the configuration's entries, the token Secrets mounted into the migration Job, the checks (R-BAS-127)
+    ├── _scim.tpl           the SCIM connector's declared token: the configuration's path, the Secret mounted into the migration Job, the check (R-AUTH-039)
     ├── signing-certificate.yaml   the cert-manager Certificate <fullname>-signing of the signing identity, on request
     ├── malware-scanner-clamav.yaml  the malware scanner with clamd beside it: Deployment, budget, autoscaler, Service, policy, ConfigMap
     ├── malware-updater-freshclam.yaml  the updater with freshclam beside it: Deployment, Service, policy, ConfigMap
@@ -1187,6 +1189,23 @@ keeps the token's hash. The value must be a Bastion token (`qdr_bst_`, 57 charac
 `quader admin bastion token generate` or **Issue token**. A missing Secret or another value stops the Job with the entry's name. Security:
 whoever can write the Secret decides the Bastion's credential at the next rollout, and the declared token does not expire
 ([H-2366](../security/bastion.md#h-2366--a-declared-bastion-token-does-not-expire)).
+
+The SCIM connector's token declared in the values ([R-AUTH-039](../spec/identity-and-authentication.md#r-auth-039--scim-20-provisioning),
+Q-AUTH-661): with `scim.token.existingSecret` the chart renders `config.auth.scim.token_file` and `secret_name`, and the migration Job stores
+the hash of the value as the connector's one token. SCIM itself is switched by `config.auth.scim.enabled` with `login_provider`, `link_by`
+and `external_id_claim`; setting `token_file` or `secret_name` there by hand fails the render.
+
+```yaml
+scim:
+  token:
+    existingSecret: ""                  # default: none, the settings page issues the token; example: quader-scim-token
+    key: token                          # default
+```
+
+Only the migration Job mounts the Secret, read-only and optional, at `/var/run/secrets/quader/scim-token/token`. The value must be a
+service-account token (`qdr_sat_`, 57 characters with its checksum): make it with `quader admin scim token generate`. A missing Secret, another
+value, or a value Quader revoked stops the Job naming `auth.scim.token_file`. Security: whoever can write the Secret decides the identity
+provider's credential at the next rollout ([H-2730](../security/scim-provisioning.md#h-2730--a-leaked-scim-token-can-make-an-account-a-role-holder)).
 
 Quader's signing identity ([R-HA-071](../spec/ha-and-helm.md#r-ha-071--the-signing-identitys-secret-in-the-worker-pods-only), [signatures.md
 R-SIG-046](../spec/signatures.md#r-sig-046--the-identity-from-the-helm-values)): at most one source, mounted into the worker pods only, its

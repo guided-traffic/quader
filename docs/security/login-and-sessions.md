@@ -238,7 +238,7 @@ declared, a security key ([breakglass.go](../../internal/auth/oidc/breakglass.go
 
 The gaps of the spec pages whose mechanism this page describes:
 
-- [H-16](../spec/identity-and-authentication.md#h-16--idp-side-deactivation-without-scim): a deactivation at the identity provider does not reach Quader without SCIM; open sessions run until their timeout.
+- [H-16](../spec/identity-and-authentication.md#h-16--idp-side-deactivation-without-scim): a deactivation at the identity provider does not reach Quader without SCIM, or for a user SCIM does not provision; open sessions run until their timeout.
 - [H-17](../spec/identity-and-authentication.md#h-17--without-a-declared-security-key-the-local-administrator-signs-in-with-the-password-alone): without a declared security key the local administrator signs in with the password alone. Since R-AUTH-048 the gap is narrowed to installations that declare no key.
 - [H-18](../spec/identity-and-authentication.md#h-18--authentication-strength-at-the-idp-is-not-checked): the authentication strength at the IdP is not checked.
 
@@ -321,7 +321,9 @@ claim (`preferred_username` by default), whatever its subject and e-mail address
 Not live in a default installation (no provider is configured); live where an administrator pre-provisions users at a provider whose users
 choose or change their usernames, or at a public issuer with `jit: false`, which the start-up check admits without `login_requires_groups`
 ([login.go](../../internal/config/login.go) refuses only `jit: true` without it). Low where only the provider's administrators assign
-usernames. A repair has to decide what a pending link is bound to besides the name (the subject when the administrator knows it, a verified
+usernames. The same holds for a user SCIM created with `auth.scim.link_by: username` (the default); with `external_id_claim` a
+SCIM user's link is claimed by the configured claim alone ([scim-provisioning.md](scim-provisioning.md#linking-a-scim-user-to-its-sign-in)).
+A repair has to decide what a pending link is bound to besides the name (the subject when the administrator knows it, a verified
 address the administrator entered), and whether a public issuer may run with pending links as its only gate.
 
 ### H-2521 · A sign-in through an older replica during the rollout that removes a provider keeps its synchronized groups

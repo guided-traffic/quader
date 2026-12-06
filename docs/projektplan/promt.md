@@ -2734,6 +2734,32 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   browser's message in a code face broke after every word (plain text now); "For localhost" said too little ("Registers keys for");
   German: "der Schlüssel meldet an" read wrong ("genügt zur Anmeldung", "gilt"). The other bare screens (sign-in, signed out, the legal
   pages alone) rendered again after the container change.
+- **W-ID-C built (SCIM 2.0 provisioning, R-AUTH-039, server; the owner's SCIM D2 (a) of 2026-12-06 without a last-administrator rule),
+  in a builder's worktree, landing pending.** identity-and-authentication.md R-AUTH-039 rewritten: the routes below `/api/v1/scim/v2/`
+  (discovery, `Users`, `Groups`; filter `<attribute> eq "<value>"`, `startIndex`, `count` up to 1,000, `excludedAttributes=members`;
+  PATCH with the quirks Microsoft's and Okta's guides describe), `application/scim+json` and SCIM's error response, the chain's 401 and
+  429 below the prefix included; the connector, a service account `scim` that `quader migrate` creates and marks while
+  `auth.scim.enabled` (migration `00218_scim_connector`: `service_account.scim_connector`, one at most, and the triggers that keep it out
+  of groups and role bindings, SQLSTATE `AI012`); its token declared in `scim.token.existingSecret` (chart `_scim.tpl`, the migration Job
+  alone mounts it; stored without an expiry as the one live token, a removed declaration revokes it, a revoked value stops the run;
+  revoke, rotate and issue beside it `409 managed_by_config`) or issued by `POST /api/v1/settings/auth/scim/token` (lifetime of the
+  service-account maximum, a second issue replaces the first); `quader admin scim token generate`; `status.scim` of the settings;
+  `quader_scim_requests_total`. Under the owner's D2 (Q-AUTHZ-380) the SCIM caller has no `roles:write` check: it disables, deletes and
+  renames role holders and fills a role-bound SCIM group; the local administrator is a `404` on every SCIM route, and nothing keeps a
+  last administrator. The planner's P1 to P5 built as written (Q-AUTH-660 to Q-AUTH-664); an administrator's change of a SCIM user's
+  name, e-mail, display name, links or an enable answers `409 managed_by_scim`, disable and delete stay; `link_by: external_id_claim`
+  claims a SCIM user's pending link by the claim and never by the username. **Decided by the development agent during the build
+  (Q-AUTH-665):** the SCIM operations are in the OpenAPI document with free-form bodies (every route below `/api/v1/` must be, the
+  route table refuses another), against the plan's "not in the generated API"; W-ID-D's generated types carry them. The OpenAPI change
+  is its own commit, for W-ID-D. New gaps in [scim-provisioning.md](../security/scim-provisioning.md): H-2730 (a leaked SCIM token can
+  make an account a role holder of a role-bound SCIM group) and H-2731 (the endpoint must be reachable from a cloud identity provider,
+  which exposes the family `api` of its endpoint); H-16 narrowed, H-2516 extended to SCIM users linked by name. Manual: a concept page
+  **SCIM provisioning** under Administer (the sign-in page is at its word limit). Tests: unit `TestR_AUTH_039_*` in `internal/scim`
+  (filter grammar, user and group PATCH with the providers' quirks, the error shape, the metric labels; under 1 s, bytes) and
+  `cmd/quader` (the generated value, ms); integration `TestR_AUTH_039_SCIMProvisioning` in `test/integration/identity` (two replicas,
+  four runs of `quader migrate`'s SCIM step, two waits of the revocation bound; 9 s on a quiet host, 20 s on the loaded one, a few rows).
+  CI: unit about +1 s, the identity shard about +10 to 20 s; 0 per format. Not verified: the requests of a live Entra ID or Okta (the
+  integration test replays the published conversations' shape), and whether Entra's on-premises agent reaches an internal URL (H-2731).
 - **The owner on the last administrator and the last Owner, 2026-12-06: "LastAdminGuard ist ein Konzept das ich ablehne. Es soll
   ausgebaut werden. Es ist möglich und teilweise auch Sinnvoll eine Instanz ohne Admin zu betreiben und den lokalen Admin nur auf
   verlangen über die Helm Values zu konfigurieren. Da wir hochverfügbarkeit unterstützen, kann der lokale Admin jederzeit ein oder

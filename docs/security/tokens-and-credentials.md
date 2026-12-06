@@ -389,12 +389,24 @@ differs from the tokens above:
 | validation on the interface | the replica's `auth_tokens` cache while the change log is fresh, then, unless the sending address is in throttled mode (asked after the cache, R-AUTH-038), `BastionTokenBySecret`; a rejected token counts against the address that sent it; a revoked or expired token logs `token.rejected` once an hour with the request's source; the last use records the Bastion's own address; a deleted registration and a revocation are in force within `auth.revocation_bound`; a disabled registration's token stays valid, its Bastion stopped by its configuration (R-BAS-133) | `AuthenticateBastion`; [H-436](../spec/bastion.md#h-436--deleting-a-registration-deletes-its-token-rows-so-a-later-use-of-a-deleted-token-is-unknown-and-not-logged), [H-437](../spec/bastion.md#h-437--a-bastion-tokens-last-use-is-one-value-per-token-at-the-granularity-of-the-last-used-buffer) |
 | events | `token.created` and `token.revoked` with `resource_type` `bastion` (the token as the resource, the registration and the token ID in the data), no value and no hash; `token.revoked` is journaled (R-HA-054) | [events_identity.go](../../internal/audit/events_identity.go) |
 
+## The SCIM connector's token
+
+The identity provider's SCIM requests carry a service-account token (`qdr_sat_`) of the SCIM connector, the service account `scim` that
+holds no role and joins no group ([R-AUTH-039](../spec/identity-and-authentication.md#r-auth-039--scim-20-provisioning)); the whole page
+is [scim-provisioning.md](scim-provisioning.md). What differs from the tokens above:
+
+| Property | Rule | Where |
+|---|---|---|
+| presentation | admitted on `/api/v1/scim/v2/` alone as a bearer token of the connector; every other credential there answers `401`, another principal's token `403`; on every other route it is the token of an account with nothing | [service.go](../../internal/scim/service.go) |
+| declaration | `quader migrate` stores the hash of the value `auth.scim.token_file` holds (`scim.token.existingSecret`): no expiry, `created_via: configuration`, the connector's one live token (issued ones are revoked with reason `rotated`); a new value replaces it, a removed declaration revokes it, a value that was revoked or expired stops the run; revoke, rotate and issue beside it answer `409 managed_by_config`; a revocation by value revokes it | [token/scim.go](../../internal/auth/token/scim.go), [migrate_scim.go](../../internal/app/migrate_scim.go) |
+| issuance | the settings page's `POST /api/v1/settings/auth/scim/token` (`settings:write`, recent sign-in) with the lifetime of the service-account maximum; a second issue revokes the first; `quader admin scim token generate` prints a value for the Secret without a database | [scim_api.go](../../internal/api/v1/scim_api.go), [admin_scim.go](../../cmd/quader/admin_scim.go) |
+
 ## What this does not cover
 
 The gaps of the spec pages whose mechanism this page describes:
 
 - [H-19](../spec/identity-and-authentication.md#h-19--tokens-are-bearer-credentials): tokens are bearer credentials.
-- [H-16](../spec/identity-and-authentication.md#h-16--idp-side-deactivation-without-scim): a deactivation at the identity provider does not reach Quader's tokens and sessions without SCIM.
+- [H-16](../spec/identity-and-authentication.md#h-16--idp-side-deactivation-without-scim): a deactivation at the identity provider does not reach Quader's tokens and sessions without SCIM, or for a user SCIM does not provision.
 - [H-44](../spec/api-and-ui.md#h-44--credentials-displayed-in-the-browser-are-outside-quaders-control): credentials displayed in the browser are outside Quader's control.
 - [H-319](../spec/api-and-ui.md#h-319--a-configuration-file-that-holds-a-token-can-be-committed): a configuration file that holds a token can be committed.
 - [H-320](../spec/api-and-ui.md#h-320--a-guide-can-state-what-quader-no-longer-does): a guide can state what Quader no longer does.
