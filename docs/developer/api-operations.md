@@ -321,6 +321,9 @@ operation in this one table.
 | `GET /api/v1/projects` | `listProjects` | public; the handler narrows the list: a holder of `projects:read` sees every project, any other caller its own projects and those its level admits (`internal` for an internal subject, `public` for everyone, R-AUTHZ-033) |
 | `POST /api/v1/projects` | `createProject` | `projects:write`; `owners` names the first Owners (users and groups) · recent sign-in |
 | `GET /api/v1/projects/{projectKey}` | `getProject` | public; readable with `projects:read`, by a member of the project and by any caller the project's level admits (R-AUTHZ-035 rule 8), `404` for anyone else |
+| `GET /api/v1/projects/{projectKey}/storage-quota` | `getProjectStorageQuota` | public; a member of the project or `projects:read` (`403` for another caller who sees the project); the project's storage quota and gross size (storage.md R-STOR-029) |
+| `PUT /api/v1/projects/{projectKey}/storage-quota` | `setProjectStorageQuota` | `limits:write`; set a project's storage quota, the first without `If-Match` |
+| `DELETE /api/v1/projects/{projectKey}/storage-quota` | `deleteProjectStorageQuota` | `limits:write`; remove a project's storage quota |
 | `PUT /api/v1/projects/{projectKey}` | `replaceProject` | `projects:write` or Owner of the project · recent sign-in |
 | `DELETE /api/v1/projects/{projectKey}` | `deleteProject` | `projects:write` · recent sign-in |
 | `GET /api/v1/projects/{projectKey}/members` | `listProjectMembers` | `projects:read` or a member of the project |
@@ -383,6 +386,7 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `GET /api/v1/projects/{projectKey}/repositories` | `listProjectRepositories` | public; the repositories of the project the caller may see |
 | `POST /api/v1/projects/{projectKey}/repositories` | `createProjectRepository` | `repositories:write-config` or Owner of the project |
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}` | `getRepository` | public; the full document for `repositories:read-config` or an Owner of the project, otherwise the consumer view |
+| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/storage-quota` | `getRepositoryStorageQuota` | public; whoever reads the repository: its storage quota, gross size and scheduled bytes, the project's figures for a member or `projects:read` (R-STOR-029) |
 | `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}` | `replaceRepository` | `repositories:write-config` or Owner of the project |
 | `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}` | `deleteRepository` | `repositories:write-config` or Owner of the project · recent sign-in |
 | `PATCH /api/v1/projects/{projectKey}/repositories/{repoKey}` | `updateRepository` | `repositories:write-config` or Owner of the project |

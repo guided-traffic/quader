@@ -345,7 +345,9 @@ Actions ([authorization.md](../authorization.md) R-AUTHZ-007 gains the Ansible t
 The client prints `detail` first, then `title` (verified in `GalaxyError`), so `detail` always carries the reason.
 
 Status codes: 401 and 403 and 404 by R-AUTHZ-016; 405 with `Allow` for a wrong method (a publish to a remote repository, with the
-reason in `detail`); 409 for `version_exists` and `version_tombstoned`; 413 for a body over the limit (`payload_too_large`); 422 for
+reason in `detail`); 409 for `version_exists` and `version_tombstoned`; 413 for a body over the limit (`payload_too_large`); 507 `quota_exceeded` for a
+publish to a repository or project at its storage quota, in the Galaxy error body with the sentence that names the limit
+([storage.md](../storage.md) R-STOR-029; ansible-galaxy retries no `507` and prints it); 422 for
 a name, a version or an archive the format refuses; **503** for an upstream failure of a remote (`upstream_unavailable` and the other
 codes of an upstream, with the upstream's status in `detail` when it is safe to show). The 502 and 504 this page names elsewhere are the
 kinds of those errors; a Galaxy route answers every one of them `503` with its code and detail, never `502` or `504`: ansible-galaxy

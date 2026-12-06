@@ -69,6 +69,7 @@ The backup lane is built (phase 7, [backup.md](backup.md)): its contracts and th
 | [coverage.md](coverage.md) | The requirement coverage generator, its rules and its evidence record |
 | [database.md](database.md) | PostgreSQL connections, pools, migrations, sqlc and the job and change tables |
 | [blob-store.md](blob-store.md) | The S3 blob layer on one to eight object-store connections: keys, spool, commit, copies, download, garbage collection, the orphan sweep, the reconciliation, the scrub, the storage summary and the connections' list |
+| [quota.md](quota.md) | The storage quotas of repositories and projects: where an upload is admitted, the one statement, the project quota's API, quota-watch, what never asks, the tests and what a new format adds |
 | [cleanup.md](cleanup.md) | The cleanup rules: the engine, its tables, the selection and its protections, runs, the gate, marks and their execution, the formats' part, the API, the tests and how to add a condition |
 | [backup.md](backup.md) | The backup lane: the on-target format, the run record and its lease, the ports, the restore fix-ups, the revocation journal, the command tree and how to add to them |
 | [coordination.md](coordination.md) | Change log, signals, leases, the job queue and the replica registry |

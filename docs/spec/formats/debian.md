@@ -271,6 +271,7 @@ APT shows the status line of a failed request and does not read bodies; other to
 | 403, 405 | `forbidden`, `no_deploy_target` | an upload through a virtual repository without a deploy target: the decision point refuses `deploy` on it with 403 before the format runs, and a target that is gone by then answers 405 (R-DEB-028, Q-DEB-67) |
 | 409 | `deb_version_exists`, `deb_filename_conflict`, `deb_withheld`, `generated_item`, `deb_no_next_key`, `deb_key_in_use`, `deb_key_state`, `reindex_running` | R-DEB-006, R-DEB-013, R-DEB-014, R-DEB-015, R-DEB-017, R-DEB-032 |
 | 413 | `payload_too_large` | a bound of R-DEB-034 (the code of the bounded readers, `untrusted.TooLarge`, Q-DEB-44) |
+| 507 | `quota_exceeded` | an upload to a repository or project at its storage quota, refused before the body ([storage.md](../storage.md) R-STOR-029) |
 | 422 | `deb_invalid_archive`, `deb_invalid_control`, `deb_unsupported_compression`, `deb_key_unsupported`, `deb_upstream_keys_required`, `deb_member_unverified`, `deb_mirror_suites_required` | R-DEB-007, R-DEB-015, R-DEB-020, R-DEB-024 |
 | 501 | `deb_not_implemented` | a route whose work package is not built yet (the skeleton of WP0) |
 | 502 | `deb_upstream_signature_invalid`, `deb_release_invalid`, `deb_index_mismatch`, `upstream_integrity_mismatch`, `upstream_digest_missing` | R-DEB-019 to R-DEB-022 |

@@ -1295,7 +1295,7 @@ lists as system scope items (R-AUTH-025) use the same names; the others extend t
 | `endpoints:read`, `endpoints:write`: endpoints and their exposure rules ([endpoints.md](endpoints.md) R-EP-016), and Bastion registrations with their tokens ([bastion.md](bastion.md) R-BAS-004) | yes, yes | yes, yes | yes, — | yes, — | — |
 | `vulnerabilities:triage`, from M4b: change the status of vulnerability findings, which sets, lifts or restores download blocks (a block on a confirmed finding, the dismissal of a malicious one); effective only together with `read` on the finding's repository or `content:metadata-read` ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-013, Q-VULN-8, Q-VULN-20). Together with `content:metadata-read` only, also grant and withdraw the release of a blob the malware scanning refuses, which holds in every repository ([malware-scanning.md](malware-scanning.md) R-MAL-021, Q-MAL-21) | yes | yes | yes | — | — |
 | `content:metadata-read`: read the metadata of every repository (package lists, versions, documents, search, package pages, vulnerability findings), never an artifact (owner, [Q-AUTHZ-172](#q-authz-172--the-auditor-reads-every-repositorys-metadata-and-triages-but-downloads-nothing)) | yes | — | yes | — | — |
-| `limits:read`, `limits:write`: download limits, their profiles, rules, ceilings, project maxima, the mode and blocks ([usage-and-limits.md](usage-and-limits.md) R-LIM-016, R-AUTHZ-040) | yes, yes | yes, — | yes, — | — | — |
+| `limits:read`, `limits:write`: download limits, their profiles, rules, ceilings, project maxima, the mode and blocks ([usage-and-limits.md](usage-and-limits.md) R-LIM-016, R-AUTHZ-040); `limits:write` also a project's storage quota ([storage.md](storage.md) R-STOR-029) | yes, yes | yes, — | yes, — | — | — |
 | `usage:read`: the usage of every caller, with addresses ([usage-and-limits.md](usage-and-limits.md) R-LIM-029, R-AUTHZ-040) | yes | yes | yes | — | — |
 
 - Roles are bound to users, groups and service accounts (R-AUTHZ-022). A role bound to a group
@@ -3532,7 +3532,7 @@ The owner's decisions 8 and 14 of 2026-11-19 (W-26) name the instance administra
 | Capability | What it admits | Held by |
 |---|---|---|
 | `limits:read` | Read profiles, every rule, ceilings, the mode, the mode preview, project maxima, blocks, the explanation of any subject, a Bastion registration's limits and its replicas' state with the presets (`GET /api/v1/bastions/{name}` without its other members, `GET /api/v1/bastions/presets`; [bastion.md](bastion.md) R-BAS-093) | `admin`, `security-admin`, `auditor` |
-| `limits:write` | Write profiles, the instance's rules, uncapped rules anywhere, every ceiling, the mode, the block time, project maxima; lift any block | `admin` |
+| `limits:write` | Write profiles, the instance's rules, uncapped rules anywhere, every ceiling, the mode, the block time, project maxima; lift any block; set a project's storage quota ([storage.md](storage.md) R-STOR-029, the owner's #68: the administrator gives a project its room, its Owner divides it with repository quotas) | `admin` |
 | `usage:read` | The usage of every subject in every scope, the detail, the export | `admin`, `security-admin`, `auditor` |
 
 - An Owner of a project holds none of them; its rights over its project's limits and usage come from its role through the

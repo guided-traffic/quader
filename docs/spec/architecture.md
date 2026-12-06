@@ -745,6 +745,7 @@ quader/
 │   ├── statusbadge/             # the status badges' pictures, a pure function of a state, and the class of a check by dates (leaf layer, R-API-087)
 │   ├── items/                   # the item store: spool, the one commit, stat, open, listing rows, subtree delete, statistics; no authz (Q-ARCH-207)
 │   ├── files/                   # the generic layer: decides on the request's index, resolves and admits, over items (R-STOR-007 to R-STOR-018, Q-ARCH-206)
+│   ├── quota/                   # the storage quotas of repositories and projects: the admission of an upload, a project's quota, the task quota-watch (storage.md R-STOR-029)
 │   ├── filelinks/               # the links to one stored file: the table, the lookup of the link route, the revocation's replay (R-STOR-112, R-STOR-113)
 │   ├── formats/                 # contract (Format, Host), registry
 │   │   ├── all/                 # imports and registers every format

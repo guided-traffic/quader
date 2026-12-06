@@ -70,7 +70,8 @@ README. Ask an Owner of the project for what you miss.
 
 Open a repository from the project's **Repositories**, from **Your work › Repositories**, or through the search. Their column **Size**
 is what the repository holds, gross: every file in full, also where Quader stores the same content once for several repositories; it
-follows an upload or a deletion within seconds.
+follows an upload or a deletion at once. Where the repository has a storage quota the column shows a meter, and its page shows a line once
+it or its project holds 80 % of its quota ([Storage quotas](../administer/storage-quotas.md)).
 
 | Part | What it does |
 |---|---|

@@ -250,14 +250,18 @@ makes it real: probing for the names of private repositories with timing measure
 The answer bytes are the same (R-AUTHZ-016); the time is not. This is the decision of Q-AUTHZ-152: the specification promises the
 bytes and records the time here; padding the first answer was weighed and not chosen.
 
-### H-156 · A repository has no quota, so a holder of deploy is bounded only by the size limits
+### H-156 · A repository without a storage quota bounds a holder of deploy only by the size limits
 
-Component: admission of a deploy (R-STOR-004, R-STOR-029). Subject: the storage a principal with `deploy` can consume. Live with
-milestone M1. The quota of R-STOR-029 and the `507` it answers are not built; an upload is bounded by `storage.upload.max_size` (and
-`config.storage.maxUploadSize` of the repository), by the spool budget of the replica and by nothing else. Distinct content is stored
-once per digest, so repeating one file costs nothing, but a stream of different files fills the bucket. What makes it real: a service
-account with `deploy` on a repository whose token leaks; grant `deploy` only to the accounts that publish and watch the storage usage of the
-repository.
+Component: admission of a deploy (R-STOR-004, R-STOR-029). Subject: the storage a principal with `deploy` can consume. Narrowed on
+2026-12-06 (#68): a repository's quota (`storage.quota`, set by the project's Owner) and its project's (set by an instance administrator)
+refuse an upload with `507` before its body is read, in every format. What stays live: a quota is opt-in and none is set by default, so a
+repository and a project without one are bounded by `storage.upload.max_size` (and `config.storage.maxUploadSize` of the repository), by
+the spool budget of the replica and by nothing else; a body of unknown length (chunked, an upload session) is refused only once the quota
+is reached, so the bodies in flight at that moment overshoot it; the staged bytes of open upload sessions count toward no quota until a
+finalize commits them; and a remote's cache fills are never refused (the owner's choice, storage.md Q-STOR-575), so a client who may read
+through a project's remote can grow the project above its quota by asking for many distinct upstream packages. What makes it real: a
+service account with `deploy` on a repository without a quota whose token leaks; set a quota on the repositories that CI writes to and on
+their projects. The installation-wide bound of a stated capacity is not built (W68-B).
 
 ### H-209 · A holder of `deploy` without `read` learns whether a file exists
 

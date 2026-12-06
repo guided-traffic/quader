@@ -714,9 +714,11 @@ Priority: **MVP** · Covers: REPO-007, REPO-057, REPO-058, API-060, API-061
   `visibility`, `disabled`, `lastActivityAt`, project, `logicalBytes` (the gross size of its files,
   [storage.md](storage.md) R-STOR-049), and for remote repositories the availability (`online`,
   `offline`, `assumed-offline`). Holders of `repositories:read-config` also get the upstream URL.
-- `logicalBytes` is the repository's folded counter `repository_usage.logical_bytes` (R-STOR-003), read by primary key for the
-  repositories of the page in one statement: never a sum over items. Every caller who lists a repository reads it, as every member
-  reads the figure of its project (R-STOR-049).
+- `logicalBytes` is the repository's folded counter `repository_usage.logical_bytes` (R-STOR-003) plus the deltas the fold has not
+  taken yet, the number its storage quota is measured against ([storage.md](storage.md) R-STOR-029, Q-STOR-576), read by primary key and
+  one index probe for the repositories of the page in one statement: never a sum over items. Every caller who lists a repository reads
+  it, as every member reads the figure of its project (R-STOR-049). `quotaBytes` is the repository's own storage quota
+  (`storage.quota` of its document), absent while it has none.
 - `view=full` returns complete documents (the catalog's "all configurations").
 - Class and format values are spelled as in configuration documents (lower case).
 - The list is sorted by project key, then key, in byte order: both key columns are `COLLATE "C"`, whatever the collation

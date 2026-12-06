@@ -2128,6 +2128,43 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   in process, no package bytes, 2.5 s) and `TestR_NUGET_010_AnIDClaimedUnderAReservationIsVerified` (area `nuget`, three SQL rows on the
   search seed, 5 s with the seed). Per CI leg: unit +0.1 s, the shard of `authz` +2.5 s, the shard of `nuget` +5 s, web +0, e2e 0; with 25
   formats the same. The screens are A3 and A4.
+- **#68's one question, O1 (what a quota does to a remote's cache fill), put to him 2026-12-06 with (a) a fill is never refused and
+  counts, recommended, (b) refused like an upload, (c) served and not kept, (d) remotes not counted. The owner's answer: "#68-O1: Wie du
+  empfohlen hast"** — (a): uploads, publishes, pushes, imports and the background additions stop at a quota; a cache miss is fetched and
+  kept; repository quotas on local repositories only; a project can pass its quota through its own remotes and the screen says so
+  ([Q-STOR-575](../spec/storage.md#q-stor-575--a-remotes-cache-fill-is-never-refused-by-a-quota-and-counts)).
+- **W68-A built (2026-12-06): repository and project storage quotas** (#68, [R-STOR-029](../spec/storage.md#r-stor-029--quotas-and-capacity-thresholds),
+  [R-STOR-049](../spec/storage.md#r-stor-049--the-storage-of-a-project), plan `.dev/w68-plan.md`). A local repository's `storage.quota` (the
+  project's Owner) and a project's quota (`limits:write`, `GET/PUT/DELETE /api/v1/projects/{projectKey}/storage-quota`, migration
+  `00209_storage_quotas`, audit `storage.quota.changed`) refuse a client upload with `507 quota_exceeded` (`quota`, `scope`, `limitBytes`,
+  `usedBytes`, the sentence, no `Retry-After`; OCI `413 SIZE_INVALID` with it) before its body is read, in one statement that reads the
+  gross figure with the unfolded deltas (`internal/quota`): `/files/`, every format's `Ingest()` Spool and Link, the upload sessions'
+  start, appends and finalize; one admission per request. Never asked: deletes, downloads, cleanup, moves, remote fills (O1), the
+  product's own writes. `Project.quotaBytes`, the list's `quotaBytes`, `GET …/repositories/{repoKey}/storage-quota` (with the bytes the
+  repository's scheduled deletions would free and, for members, the project's figures with `cachedBytes`); the repository list's and the
+  project's Size read the same gross number (folded plus unfolded). The task `quota-watch` (every minute) writes `storage.quota.reached`
+  and `storage.quota.cleared` once per transition (`storage_limit_state`). The refusal uses the code `quota_exceeded`
+  that W68-C registered (`errs.CodeQuotaExceeded`), and its rejection counter `blob.Metrics.UploadRejected`; migration number 00209
+  because W68-C holds 00207 and the backup verification 00208. Screens: project settings (Size against the quota with the
+  meter, the quota field for administrators), the project and repository lists (meter where a quota is set), a local repository's
+  settings (Storage quota, advanced), the repository page's line from 80 %, the upload dialogs' refusal, the three audit names;
+  rendered in English and German, light and dark, 1,440, 1,024 and 390 px with a seed of quotas at 27 %, 85 %, 88 % and over its quota
+  through a remote (`web/e2e/renders/quotas.ts`); fixed after the look: a meter cell 2 px low, the reached sentence drawn as a pill
+  past the edge at 390 px, the size figure wrapping, the upload dialog's button and file-name column in German at 390 px.
+  **Decided by the development agent** (one line each, recorded in the spec): a quota is at least 1 MiB for repositories and projects
+  alike (Q-STOR-578); the quota reads show members the project's whole figure, a non-member none (Q-STOR-577); the repository list's and
+  the project's Size include the unfolded deltas, so Size and the quota are one number (Q-STOR-576); the bytes a repository's scheduled
+  deletions free are read by the quota package's own statement, not by the cleanup engine; quota-watch is a maintenance task, not a
+  loop; a scope whose quota was removed leaves `storage_limit_state` without an event. H-156 narrowed (opt-in quotas, bodies in flight,
+  staged session bytes, remote fills). Not in W68-A: the capacity guard and the background bounds `quota`/`capacity` (W68-B).
+  **Tests:** unit `internal/quota` (admission arithmetic, the problem, the classes; milliseconds, no data), `repository`
+  `TestR_STOR_029_TheRepositorysQuota` (milliseconds), `formats/all` `TestR_STOR_029_EveryFormatAnswersAQuotaRefusalInItsOwnShape` (one row
+  per format, milliseconds); integration area `quota` (new, shard b): `/files/` and npm refused with nothing stored, the project quota's
+  API, quota-watch's transitions, about 14 s of which 7 s are two task runs, a few bytes (a quota is filled with a row of
+  `storage_usage_deltas`); e2e `TestOCIQuota_R_STOR_029_WhatDockerShowsAtAFullRepository` (one docker push of one tiny image, about 10 s,
+  OCI leg only; **not run locally**, it shows what docker prints). CI: unit under 1 s, integration shard b about 14 s, the OCI leg about
+  10 s, no other leg; 25 formats add one table row each. **Measurement** (`TestMeasureTheProjectSum`, skipped without
+  `QUADER_TEST_MEASURE_QUOTA`): the admission with a project quota, median 0.06 ms at 1 repository, 0.18 ms at 50, 1.4 ms at 500.
 - **The owner on W-82's preview (#82, the screens of the cleanup rules, the untagged images' retention, the remote cache cleanup),
   2026-12-06: "#82 freigeben"** — lands: W82-D (migration `00206`, `oci.untagged_manifest_retention` 90 days, a remote's cache cleanup,
   never by default) and W82-C (a repository's tab Cleanup with the previewing editor, a rule's page, the badge "Löschung geplant" with

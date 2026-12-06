@@ -13967,10 +13967,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-269 questions on [spec/storage.md](spec/storage.md).
+273 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 269 questions</summary>
+<summary>Q-STOR: 273 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14243,6 +14243,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-560](spec/storage.md#q-stor-560--a-callers-share-of-the-spool-is-per-replica-and-never-below-one-upload-of-the-largest-size) | A caller's share of the spool is per replica and never below one upload of the largest size | Decided by the development agent under the planner's decision P14 of W-68 (a share of each replica's spool, 50 %, as configuration with a generous default; the owner's "Dann bitte #68", 2026-12-06) | (a) The share is `max_principal_percent` of the budget, never less than `storage.upload.max_size` | — |
 | [Q-STOR-561](spec/storage.md#q-stor-561--the-staged-bytes-of-a-principal-are-read-before-each-body-not-held-under-a-lock) | The staged bytes of a principal are read before each body, not held under a lock | Decided by the development agent under the planner's decision P14 of W-68 (staged bytes across the cluster, 256 GiB, in PostgreSQL) | (a) One statement sums the principal's live sessions before a start and before each request with bytes; a finalize is never refused | — |
 | [Q-STOR-562](spec/storage.md#q-stor-562--a-full-store-answers-507-and-the-write-does-not-fall-over) | A full store answers 507, and the write does not fall over | Decided by the development agent under the planner's decisions P15 of W-68 ("a full store is an answer, not an outage") and § 2.5 ("no fall-over") | (a) `507 quota_exceeded` with the connection and the store's code; not counted by the breaker; no fall-over | — |
+| [Q-STOR-575](spec/storage.md#q-stor-575--a-remotes-cache-fill-is-never-refused-by-a-quota-and-counts) | A remote's cache fill is never refused by a quota, and counts | Decided by the owner on 2026-12-06 | (a) A fill is never refused, it counts | — |
+| [Q-STOR-576](spec/storage.md#q-stor-576--a-quota-reads-the-gross-figure-with-the-unfolded-deltas-in-one-statement-per-upload) | A quota reads the gross figure with the unfolded deltas, in one statement per upload | Decided by the development agent | (a) Folded counters plus the repository's unfolded deltas, the project's summed at read, one statement | — |
+| [Q-STOR-577](spec/storage.md#q-stor-577--the-projects-quota-read-shows-its-whole-figure-to-members) | The project's quota read shows its whole figure to members | Decided by the development agent | (a) The quota reads show the whole figure, to the project's members and `projects:read` only | — |
+| [Q-STOR-578](spec/storage.md#q-stor-578--a-quota-is-at-least-1-mib-local-repositories-take-one-a-project-quota-is-the-administrators) | A quota is at least 1 MiB, local repositories take one, a project quota is the administrator's | Decided by the development agent under the owner's rules (W-26 decision 14 "only the instance administrator raises above the instance", "simple by default, details on demand", "no invented options") | — | — |
 
 </details>
 

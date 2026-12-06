@@ -1,8 +1,9 @@
 # Storage
 
 Status: built, except R-STOR-009 (properties at deploy time), R-STOR-010 (the client checksum policy and digest sidecars), R-STOR-019
-(copy and move), R-STOR-020 and R-STOR-021 (item properties and property sets), R-STOR-022 and R-STOR-023 (the trash can), R-STOR-029
-(quotas and capacity thresholds, and with them the member `quota` of the storage summary, Q-STOR-370), R-STOR-043 to R-STOR-045
+(copy and move), R-STOR-020 and R-STOR-021 (item properties and property sets), R-STOR-022 and R-STOR-023 (the trash can), R-STOR-029's
+capacity thresholds (and with them the member `quota` of the storage summary, Q-STOR-370; its repository and project quotas are built),
+R-STOR-043 to R-STOR-045
 (build cleanup, repository caps, the unused remote-cache expiry) and R-STOR-034's `proxy_credentials_file`, which a replica refuses at
 start; the format hook `VersionGroup` is not in the contract (below). The cleanup rules (R-STOR-037 to R-STOR-042) are built.
 
@@ -443,11 +444,12 @@ never counts.
   upsert joins `repositories`, so the deltas of a repository deleted meanwhile are dropped instead
   of failing every later iteration on the foreign key (physical deltas carry no repository and
   are unaffected). An iteration that fails is repeated at the next interval.
-- **Reads.** Readers use the folded rows. Quota admission (R-STOR-029) reads one row by primary
-  key per enabled limit, and the storage summary (R-STOR-028) reads them as they are; both lag by
-  at most one fold interval plus one iteration. Neither adds the unfolded deltas: their number
-  grows with the cluster's write rate, so summing them in every admission would make each
-  upload's cost grow with the upload rate of all replicas. A reader that needs exact values
+- **Reads.** The storage summary (R-STOR-028) reads the folded rows as they are and lags by at most
+  one fold interval plus one iteration. A repository's gross size, the figure the column Size, the
+  mirror's byte bound and a storage quota read (R-STOR-029, R-STOR-049), is its folded row plus its
+  unfolded deltas, through the index `storage_usage_deltas_repo` (00203): one primary-key read and
+  one index probe per repository, whose cost is that repository's deltas since the last fold, not
+  the cluster's (Q-STOR-576). A reader that needs exact values
   (tests, the acceptance criterion below, the byte bound of a mirror, which reads once per artifact it
   fetches: [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-052) adds the unfolded deltas in the same statement as the
   folded rows, so one snapshot covers both and a concurrent fold can neither hide a delta nor
@@ -497,7 +499,8 @@ request ─▶ authorize (deploy, overwrite) ─▶ admission ─▶ spool + has
      ([RFC 9110 §15.5.14](https://www.rfc-editor.org/rfc/rfc9110#section-15.5.14)); the
      effective maximum is the smaller of `storage.upload.max_size` and the repository's
      `config.storage.maxUploadSize`;
-   - an upload that would exceed a quota with `507` (R-STOR-029);
+   - an upload to a repository or a project at its storage quota, or whose declared length would
+     cross it, with `507 quota_exceeded` (R-STOR-029);
    - an upload for which the spool budget cannot be reserved, or whose spool volume has less than
      `storage.spool.min_free_bytes` free, with `503` and `Retry-After`;
    - an upload whose caller's bodies in flight on this replica would hold more than its share of the budget, with `503` and
@@ -2487,7 +2490,7 @@ Priority: **P1** · Covers: ART-036, RET-038
   (R-STOR-044). Remote-cache deletes, generated items and repository deletion bypass it.
 - Trashed items are invisible to every protocol endpoint, `/files`, listings and package
   metadata; they remain blob references, count toward physical storage, and do not count
-  toward the repository quota (R-STOR-029).
+  toward the storage quotas (R-STOR-029).
 - Expiry is computed from the current setting: an item expires when
   `trashed_at < now() - retention`. Shortening the retention takes effect on the next purge.
   Disabling the trash can stops new entries; existing entries expire normally.
@@ -3204,67 +3207,91 @@ Acceptance criteria:
 ### R-STOR-029 · Quotas and capacity thresholds
 Priority: **P1** · Covers: STOR-040, OPS-066
 
-An object store does not report free space through the S3 API, so capacity is configured, not
-measured.
+Status: the repository and the project quotas are built (the owner's #68 of 2026-12-06, package W68-A); the installation's capacity
+guard below is not built yet (package W68-B).
 
 The download limits of [usage-and-limits.md](usage-and-limits.md) do not count storage: a repository's and a project's storage quota
-stay with this requirement and R-STOR-049 (Later there).
+are this requirement's.
 
-- System settings (runtime, `PUT /api/v1/settings/storage` with `If-Match`; one revisioned
-  document with the trash settings, R-STOR-022):
+**The quotas.**
 
-  ```json
-  { "quota": { "enabled": false, "capacityBytes": null, "warnPercent": 80, "limitPercent": 95 } }
-  ```
+- **A repository's quota** is the member `quota` of its document's `storage` (bytes, at least 1 MiB; absent is none), beside
+  `maxUploadSize` (R-STOR-014). It is taken on a local repository and answered `422 not_applicable` on a remote one (a cache fill is
+  never refused, [Q-STOR-575](#q-stor-575--a-remotes-cache-fill-is-never-refused-by-a-quota-and-counts)) and on a virtual one (its
+  only bytes are the indexes it generates). Who writes the repository's configuration sets it: the project's Owner or
+  `repositories:write-config`. It is a detail of the repository's settings, never a step of its creation.
+- **A project's quota** is set by an instance administrator (`limits:write`, [authorization.md](authorization.md) R-AUTHZ-040):
+  `GET`, `PUT` and `DELETE /api/v1/projects/{projectKey}/storage-quota` (the first without `If-Match`, a replace with the `ETag`),
+  at least 1 MiB, audited as `storage.quota.changed`. The `Project` representation carries it as `quotaBytes`.
+- **No default.** No repository and no project has a quota until somebody sets one; an empty field is none
+  ([Q-STOR-578](#q-stor-578--a-quota-is-at-least-1-mib-local-repositories-take-one-a-project-quota-is-the-administrators)).
+- **The figure** is the gross size of R-STOR-049, the column Size: every untrashed file in full, read as the folded counters plus the
+  deltas the fold has not taken yet (Q-STOR-576). A project's is the sum over its repositories, a repository being deleted and its
+  remote repositories' caches included, read at the admission; no counter of its own is kept per project (Q-STOR-158).
 
-  Defaults (proposed) as shown. Used capacity is physical bytes (all `live` blobs, including
-  trash and content awaiting collection).
-- Per repository: `config.storage.quota` (bytes of untrashed logical content; default none).
-- Above `warnPercent`: warning log, metric `quader_storage_quota_used_ratio`, an event for
-  webhooks ([operations-and-observability.md](operations-and-observability.md)) and a banner in
-  the UI. At or above `limitPercent`, or when a repository quota would be exceeded: every upload
-  is rejected with `507 Insufficient Storage` and problem code `quota_exceeded` (type
-  `/api/v1/problems/quota_exceeded`, [api-and-ui.md](api-and-ui.md) R-API-009; Q-STOR-7); deploy
-  by checksum and copy into a repository also count against its repository quota.
-- Status codes (Q-STOR-7): `507` for the system capacity limit and for repository quotas; `413`
-  only for the per-request size limit (R-STOR-004). The rejection happens at admission, before
-  the body is read, whenever the request declares its length.
-- A `507` carries no `Retry-After` (nothing predicts when space is freed). The problem details
-  name the limit: `quota` (`"system"` or the repository's qualified name `<projectKey>/<repoKey>`), `limitBytes` and `usedBytes`. On npm
-  endpoints the body follows R-NPM-005 of [formats/npm.md](formats/npm.md) with
-  `code: "quota_exceeded"` and a text that names the repository or the system limit; NuGet clients
-  show the status line `507 (Insufficient Storage)`.
-- Clients retry a `5xx`: npm twice by default, after 10 s and 60 s, so `npm publish` reports a
-  quota failure after about 70 s; NuGet with exponential backoff over a few seconds. Every retry is
-  rejected again at admission. This delay is the accepted cost of naming the cause in the status
-  code (Q-STOR-7).
-- Enforcement reads the folded counters of R-STOR-003, so it lags by at most one fold interval
-  plus one fold iteration (`storage.usage.fold_interval`, 5 s by default); uploads committed in
-  that time and uploads in flight may exceed a quota. The counters live in PostgreSQL only, never
-  in Valkey or in a replica's memory, so every replica decides alike, whichever one a request
-  reaches, and a Valkey failover cannot reset a quota (Q-STOR-12). One admission costs one
-  primary-key read per limit that is enabled, whatever the number of replicas and the upload
-  rate.
-- Deletes, moves within a repository, property changes and downloads are never blocked by a
-  quota.
-- A project has no quota of its own: it is charged the logical size of its files and shows it ([R-STOR-049](#r-stor-049--the-storage-of-a-project),
-  Q-STOR-155), and a quota on that figure is not specified yet (Q-STOR-158).
-- The background passes of a mirrored remote ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-052) read the
-  same counters: a repository quota bounds a mirror like `remote.mirror.maxBytes`, and a pass adds no artifact while the
-  system's used capacity is at or above `warnPercent`, so that a mirror never brings the installation to the limit at which
-  uploads are refused. Client fills of a mirrored remote follow the rules above.
-- The spool volume is the only replica-local disk on the upload path; its thresholds are checked
-  when an upload is admitted (R-STOR-004).
+**Admission.** Every client upload asks before its body is read, in one statement (`QuotaAdmission`, internal/quota): the repository's
+figure, the project's quota and, when it has one, the project's figure. It is refused with `507 Insufficient Storage` and problem code
+`quota_exceeded` (type `/api/v1/problems/quota_exceeded`, [api-and-ui.md](api-and-ui.md) R-API-009; Q-STOR-7) when the repository or
+the project holds at least its quota, or when the declared `Content-Length` would take it above. A body without a declared length (a
+chunked one, an upload session's start) is refused only at the quota: the bodies in flight may overshoot it. The repository's quota is
+asked before the project's.
+
+- **What asks.** The deploy of `/files/`, every format's upload through the format host (npm publish, NuGet push and symbol push,
+  Ansible publish, Debian upload, an OCI manifest and a monolithic blob), a deploy by checksum and an OCI cross-repository mount (a link
+  adds gross bytes as an upload does), the OCI upload sessions at their start (refused only at the quota), at each append and at a
+  finalize that carries a last part, and an import, which uploads through the target's own protocol. The parts of one body (an npm
+  publish's attachments, a NuGet package and its manifest) are one upload and one admission; an npm publish is admitted with the
+  length of its publish document, about 4/3 of its tarball, so it is refused slightly early at the quota's edge.
+- **What never asks.** Deletes, downloads, property changes, cleanup, a repository's move to another project, a remote's cache fill
+  (Q-STOR-575), and the product's own writes: the system repositories (`upstream/clamav`, `upstream/scanner-trivy`), the indexes a
+  virtual or Debian repository generates, attestations Quader signs, scan reports. Their writes do not pass the hosts that admit.
+- **The answer.** A `507` carries no `Retry-After` (nothing predicts when space is freed). The problem names the limit: `quota` (the
+  repository's qualified name `<projectKey>/<repoKey>` or the project's key), `scope` (`repository` or `project`), `limitBytes`,
+  `usedBytes`, and a sentence that names the limit, the figures and who can raise it. On npm endpoints the body follows R-NPM-005 of
+  [formats/npm.md](formats/npm.md) with `code: "quota_exceeded"` and that sentence; NuGet clients show the status line
+  `507 (Insufficient Storage)`; OCI answers `413 SIZE_INVALID` with the sentence as `message` (R-OCI-008); Ansible Galaxy, Debian and
+  generic files answer the `507` in their own error shape. The refusal counts in `quader_storage_upload_rejections_total{reason="quota"}`.
+- **Clients retry a `5xx`:** npm twice by default, after 10 s and 60 s, so `npm publish` reports a quota failure after about 70 s; NuGet
+  with exponential backoff over a few seconds. Every retry is refused again at admission. This delay is the accepted cost of naming the
+  cause in the status code (Q-STOR-7).
+- **Nothing is deleted at a limit,** and no quota starts a cleanup. A quota below what is held is accepted; uploads are refused until the
+  figure is below it. The repository's page says so when the repository or its project holds 80 % of its quota or more, and links to
+  its tab Cleanup with the bytes its scheduled deletions would free (`GET …/repositories/{repoKey}/storage-quota`, `scheduledBytes`).
+- **A project above its quota through its remotes.** A remote's cache fill is never refused and counts (Q-STOR-575), so a project can
+  hold more than its quota; `cachedBytes` of the project's quota read says how much of its figure its remotes' caches hold, and the
+  project's settings say that cached content took it there.
+- **The counters live in PostgreSQL only,** never in Valkey or in a replica's memory, so every replica decides alike, and a Valkey
+  failover cannot reset a quota (Q-STOR-12). An admission costs one statement whatever the number of replicas and the upload rate; its
+  project part one primary-key read and one index probe per repository of the project (measured: 0.06 ms with one repository, 0.18 ms
+  with 50, 1.4 ms with 500, [docs/developer/quota.md](../developer/quota.md)).
+
+**Transitions.** The task `quota-watch` (queue `maintenance`, every minute, [operations-and-observability.md](operations-and-observability.md)
+R-OPS-019) reads every repository and project with a quota and records each transition once: `storage.quota.reached` (outcome
+`warning`) when it holds its quota, `storage.quota.cleared` when it is below again; the row of `storage_limit_state` it inserts or
+deletes in the event's transaction decides which run records it. A scope whose quota was removed, or that is gone, leaves the table
+without an event: the removal is its own event (`storage.quota.changed`, `repository.updated`).
+
+**The capacity guard (not built, W68-B).** An object store does not report free space through the S3 API, so capacity is stated, not
+measured: the smallest `capacity` among the target connections (R-STOR-050, R-STOR-106) is the base, with a warn level and a refusal
+level in percent (80 and 95 until changed, declared in the configuration or set in Settings › Storage; a declared value is read-only).
+Above the warn level: a warning log, the gauge `quader_storage_quota_used_ratio`, audit transitions and a notice to the instance's
+administrators; at the refusal level every client upload and every remote fill is refused with `507 quota_exceeded`, `quota: "system"`.
+The background passes of a mirrored remote ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-052), its syncs and its bulk
+downloads stop at a repository or project quota (bound `quota`) and at the warn level (bound `capacity`) and end `bound_reached`; they
+never answer `507`. Until W68-B lands, a mirror's own `maxBytes` is its only byte bound.
+
+- The spool volume is the only replica-local disk on the upload path; its thresholds are checked when an upload is admitted (R-STOR-004).
 
 Acceptance criteria:
 
-- With `capacityBytes` set to the current physical size and `limitPercent: 95`,
-  `npm publish` fails with a `507` error whose printed text names the system limit; deleting
-  content and running collection lets it succeed again.
-- With a repository quota exceeded, `dotnet nuget push` fails with
-  `507 (Insufficient Storage)` and stores nothing.
-- A repository quota of 100 MiB rejects the upload that would cross it, once one fold interval
-  has passed since the uploads that filled it, and accepts uploads to other repositories.
+- A local repository with a quota of 1 MiB that holds 1 MiB, the last of it in deltas the fold has not taken, refuses the next deploy
+  of `/files/` with `507 quota_exceeded`, `quota` `<project>/<repo>`, `scope` `repository` and no `Retry-After`, and stores nothing;
+  another repository of the project accepts it.
+- With a project quota of 4 MiB that its repositories reach together, a deploy to any of them is refused with `scope` `project`, and an
+  `npm publish` to its npm repository answers `507` with `code: "quota_exceeded"` and stores no package; a delete is answered as before.
+- `PUT /api/v1/projects/{projectKey}/storage-quota` answers 403 without `limits:write`, 201 for a first quota, 412 for a stale `If-Match`.
+- `quota-watch` records `storage.quota.reached` once per scope however often it runs, and `storage.quota.cleared` once the scope has room.
+- Every format answers the host's refusal in its own shape: `507` with the sentence, OCI `413 SIZE_INVALID` with it.
 
 ### R-STOR-049 · The storage of a project
 Priority: **MVP** · Covers: quader-only
@@ -3273,10 +3300,10 @@ A project is charged the logical size of the files it holds (Q-STOR-155). The ph
 figure of the installation.
 
 - **The figure.** `logicalBytes` is the sum, over the repositories of the project, of their `repository_usage.logical_bytes`
-  (R-STOR-003): the sizes of the untrashed files, each in full, whether the same content is also referenced by another
-  repository of the project or by a repository of another project (INV-4). It is read from the folded counters, one row per
-  repository by primary key; no item is scanned, and no counter of its own is kept per project. It lags a write by at most one
-  fold interval plus one iteration, as the repository counters do. A repository that is being deleted counts until its row is
+  (R-STOR-003) and the deltas the fold has not taken yet: the sizes of the untrashed files, each in full, whether the same content
+  is also referenced by another repository of the project or by a repository of another project (INV-4). It is read with one
+  primary-key read and one index probe per repository; no item is scanned, and no counter of its own is kept per project
+  (Q-STOR-158, Q-STOR-576). It is the number a quota is measured against (R-STOR-029). A repository that is being deleted counts until its row is
   gone (R-REPO-013).
 - **Where it is served.** The `Project` representation of [api-and-ui.md](api-and-ui.md) carries it as the integer
   `logicalBytes` in the list (`GET /api/v1/projects`), the read and the answers of create, replace and the level's change. A
@@ -3297,8 +3324,9 @@ figure of the installation.
   files it generates (merged indexes), never its members'.
 - **Moves.** The counters belong to the repository by ID, so a repository that moves to another project (R-REPO-060) takes its
   share along: the next read of the two projects shows the figure moved, with no recount.
-- **Charged is reported.** Charging means this figure; no upload is refused for a project (Q-STOR-158). The system capacity
-  limit and the repository quota of R-STOR-029 are the only limits.
+- **Charged is bounded where a quota is set.** An instance administrator can give the project a storage quota on this figure
+  (R-STOR-029); an upload that would take the project above it is refused with `507 quota_exceeded`. Without one, charged is
+  reported only.
 - **The physical figure.** The admin dashboard shows what the object store keeps (`storage.bytes` of
   `GET /api/v1/system/overview`, [operations-and-observability.md](operations-and-observability.md) R-OPS-004), a figure of the
   installation. The projects' figures add up to more than it when content is shared (Q-STOR-154).
@@ -7072,7 +7100,7 @@ storage:
     max_values_per_item: 1000            # default (proposed)
     max_recursive_items: 100000          # default (proposed)
   usage:
-    fold_interval: 5s                    # default (proposed); also the lag of quota decisions (R-STOR-029)
+    fold_interval: 5s                    # default (proposed); a quota reads the unfolded deltas too (Q-STOR-576)
   gc:
     grace_period: 24h                    # default (proposed)
     delete_settle: 30s                   # default (proposed); at least 1 s
@@ -8598,8 +8626,10 @@ as Q-STOR-155 says. The trash can (R-STOR-022) is not built; a delete removes th
 The figure counts the untrashed rows, as the repository counters do; today that is every file, because the trash can does not exist.
 
 **Revisit when:** the trash can is built (R-STOR-022): then `repository_usage` gets the bytes of trashed rows, the project's figure adds them as
-Q-STOR-155 says, and R-STOR-029's repository quota keeps reading the untrashed ones. A project quota is wanted: then (b), so that an admission
-reads one row, together with the quota's setting and error shape.
+Q-STOR-155 says, and R-STOR-029's repository quota keeps reading the untrashed ones. **The project quota came (the owner's #68, 2026-12-06), and
+(a) stays:** its admission sums the project's repositories at read in the one statement of the upload's admission instead of a counter of its own
+(option (b)), because the sum costs one primary-key read and one index probe per repository (1.4 ms at 500 repositories, measured), needs no
+bookkeeping at a move, and always equals the repositories' figures (Q-STOR-576).
 
 **Applied in the spec:** R-STOR-049; R-STOR-029 states that a project has no quota; Q-STOR-155 is built.
 
@@ -12281,6 +12311,68 @@ Status: **Decided by the development agent** under the planner's decisions P15 o
 | (c) As today: a transient failure that opens the circuit (MinIO) or a configuration error (Ceph) | No change | A full store darkens the reads of its connection and is answered as an outage with a retry hint, into which the clients retry |
 
 **Choice:** (a).
+
+### Q-STOR-575 · A remote's cache fill is never refused by a quota, and counts
+
+Status: **Decided by the owner on 2026-12-06** ("#68-O1: Wie du empfohlen hast", the recommended option (a) of the plan of W-68). Built:
+[R-STOR-029](#r-stor-029--quotas-and-capacity-thresholds), [fill.go](../../internal/quota/fill.go).
+
+Context: R-STOR-004 counted a remote's cache fill as a write through the same admission, and R-STOR-049 counts a remote's cache in its
+project's Size; R-STOR-029 as it was written would have answered `npm install` or `docker pull` with `507` on a cache miss once the project
+was full. The owner's D11 (2026-12-02) keeps what a remote cached and lets no internal process fail; W-82's O2 gave a remote's cache its own
+bound (cleanup rules, `remote.cache.unusedRetentionHours`).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A fill is never refused, it counts (chosen) | Uploads, publishes, pushes, imports and the background additions stop at a quota; a cache miss is fetched and kept as before; quotas on local repositories only | No build breaks on a cache miss; the bound sits where a team grows the store on purpose; nothing changes in the fill path | A project can hold more than its quota through its own remotes |
+| (b) A fill is refused like an upload | A cache miss answers `507` once the project or the remote is full | A hard bound | Every build that reads a new package through the project's remotes fails until someone frees space, a Bastion's forwarded miss too |
+| (c) A fill over the quota is served and not kept | The package is streamed through, nothing stored | A hard bound, no failed build | Every later request goes upstream again (pull limits, no stale serving); a serve-without-commit path in every format's remote engine |
+| (d) Remote repositories are not counted | Only local repositories' bytes count | No overshoot | The quota reads another number than the gross Size the owner chose to show |
+
+**Applied in the spec:** R-STOR-029 (what asks and what never asks, a project above its quota through its remotes, `cachedBytes`), the
+member `storage.quota` taken on a local repository only.
+
+### Q-STOR-576 · A quota reads the gross figure with the unfolded deltas, in one statement per upload
+
+Status: **Decided by the development agent** (the plan of W-68, P2 and P3); it stands until the owner objects. Built:
+[R-STOR-029](#r-stor-029--quotas-and-capacity-thresholds), [quota.sql](../../internal/meta/postgres/queries/quota.sql).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Folded counters plus the repository's unfolded deltas, the project's summed at read, one statement (chosen) | Size, the mirror's byte bound (Q-REPO-159) and a quota are one number; no lag of a fold interval, so a test and a user see a refusal at once; the index of 00203 makes a repository's deltas one probe; no state of its own per project | The project part costs a read per repository of the project (1.4 ms at 500) |
+| (b) The folded counters alone, as R-STOR-029 first said | One primary-key read per limit | Uploads within one fold interval pass a full quota; the quota disagrees with Size |
+| (c) A counter per project | One row per admission | A move transfers bytes between rows, a restore recounts a second table, and the figure can disagree with the repositories' |
+
+**Applied in the spec:** R-STOR-003's reads, R-STOR-029, R-STOR-049 (the figure and its read path), Q-STOR-158's revisit; the repository
+list's and the project's `logicalBytes` read the same number.
+
+### Q-STOR-577 · The project's quota read shows its whole figure to members
+
+Status: **Decided by the development agent**; it stands until the owner objects. Built: `getProjectStorageQuota`,
+`getRepositoryStorageQuota` (api/openapi.yaml).
+
+Context: Q-STOR-545 lets a project's `logicalBytes` count only the repositories the caller reads, so that a figure discloses no repository a
+caller may not read. A quota is measured against every repository of the project; a figure of the caller's view would show room where an
+upload is refused.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The quota reads show the whole figure, to the project's members and `projects:read` only (chosen) | The meter says what the refusal says; a non-member reads no figure of the project | A member learns the bytes (not the names) of repositories it may not read; the `507` tells an uploader the same |
+| (b) The caller's view, as `logicalBytes` | Nothing more disclosed | The meter lies at the edge: room shown, upload refused |
+
+**Applied in the spec:** R-STOR-029; the lists keep the caller's `logicalBytes` (Q-STOR-545) beside `quotaBytes`.
+
+### Q-STOR-578 · A quota is at least 1 MiB, local repositories take one, a project quota is the administrator's
+
+Status: **Decided by the development agent** under the owner's rules (W-26 decision 14 "only the instance administrator raises above the
+instance", "simple by default, details on demand", "no invented options"); it stands until the owner objects. Built:
+[R-STOR-029](#r-stor-029--quotas-and-capacity-thresholds).
+
+- A quota below 1 MiB is no limit anybody means; both a repository's and a project's are refused below it (`invalid_value`).
+- A project's quota is `limits:write`'s, as a project's maximum of the download limits (R-LIM-016): the administrator gives a project its room,
+  the Owner divides it with repository quotas, which only ever narrow it (both bounds apply).
+- No default quota and no "quota of new projects": an empty field is none.
+- The repository's quota stays in the advanced part of its settings, never a step of creation.
 
 ## What this does not cover
 

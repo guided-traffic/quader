@@ -69,6 +69,7 @@ sections:
       - { id: download-limits, kind: task }
       - { id: download-links, kind: task }
       - { id: cleanup-rules, kind: task }
+      - { id: storage-quotas, kind: concept }
       - { id: dashboard, kind: task }
 
   - id: bastion

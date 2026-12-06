@@ -464,7 +464,7 @@ The format's `WriteError` (R-ARCH-008) maps every core error onto the distributi
 | Chunk out of order, claim held by another request | 416 | `BLOB_UPLOAD_INVALID` with `Range` |
 | Manifest invalid, refused media type | 400 | `MANIFEST_INVALID` |
 | Manifest references what the repository lacks | 400 | `MANIFEST_BLOB_UNKNOWN` |
-| Too large (manifest, blob, quota, a full object store: `quota_exceeded`, [storage.md](../storage.md) R-STOR-036) | 413 | `SIZE_INVALID` with the refusal's detail as `message` |
+| Too large (manifest, blob, a storage quota of [storage.md](../storage.md) R-STOR-029, a full object store of R-STOR-036: `quota_exceeded`) | 413 | `SIZE_INVALID` with the refusal's detail as `message` |
 | No credential, invalid credential, insufficient scope | 401 | `UNAUTHORIZED` with the challenge of R-OCI-004 |
 | Denied by the decision point | 403 | `DENIED` |
 | A refusal of the registry itself: the push of a manifest the journal replay withheld (R-OCI-013, R-OCI-033), a deletion that would leave a dangling reference (R-OCI-018) | 409 | `DENIED` |

@@ -156,8 +156,9 @@ stays: the sum is read before the body, so a principal stages beyond the bound w
 `storage.upload.max_size`; the bound is per key, and a CI identity gets a new key per token (several per job), so a person with several
 principals or tokens has a bound per key; the number of sessions is bounded per principal and repository, so principals times
 repositories times 100 sessions can be open, each holding a place for `session_ttl` (4 h) and, once continued, its staged bytes for up to
-`session_max_age`; and what is stored is bounded by the quota of R-STOR-029, not by this bound
-([H-156](file-transfer.md#h-156--a-repository-has-no-quota-so-a-holder-of-deploy-is-bounded-only-by-the-size-limits)). The collection run
+`session_max_age`; and what is stored is bounded by the storage quota of R-STOR-029, which asks at a session's start, its appends and
+its finalize and only where a quota is set, not by this bound
+([H-156](file-transfer.md#h-156--a-repository-without-a-storage-quota-bounds-a-holder-of-deploy-only-by-the-size-limits)). The collection run
 removes expired sessions for a time budget of two minutes per step and run, 200 rows at a time; where the sessions that expire exceed what
 the runs remove between them, the table and the bucket grow until the rate falls. Live for every installation with an OCI repository, and
 real where the holders of `deploy` are not all trusted. Mitigation outside Quader: a bucket quota (a full store answers 507 and does not

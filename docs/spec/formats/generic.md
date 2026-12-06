@@ -163,7 +163,8 @@ curl -fsS -H "Authorization: Bearer $QUADER_TOKEN" -T installer-2.4.1.msi \
   `409` "a format rule refuses the path" and the `not_a_package` refusal of R-REPO-001 never come
   from this format. What can refuse a deploy is limited to the include and exclude patterns of the
   repository (403 `not_admitted`, R-GENERIC-007), the path rules (R-GENERIC-002), permissions, the
-  digest and length checks, size and quota limits, and a repository that is disabled (404
+  digest and length checks, size limits, the storage quotas of the repository and its project (507 `quota_exceeded`,
+  [storage.md](../storage.md) R-STOR-029), and a repository that is disabled (404
   `repository_disabled`) or being deleted (404 `repository_not_found`).
 - Permissions are those of R-AUTHZ-006: `deploy` on the path creates a file that does not exist;
   an identical re-upload needs `deploy` only and answers `200`; replacing a file with different

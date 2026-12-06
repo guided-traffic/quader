@@ -300,7 +300,7 @@ Priority: **MVP** · Covers: PKG-NPM-060
 | 501 | `npm_audit_unavailable`, `npm_not_implemented` | R-NPM-038, unimplemented `POST` endpoints |
 | 502 | `npm_invalid_upstream_document` | R-NPM-024 |
 | 503 | `vulnerability_data_unavailable` (generic, from M4b) | An audit in mode `local` before Quader's npm advisory data is complete ([vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-017) |
-| 507 | `quota_exceeded` (generic, [storage.md](../storage.md) R-STOR-029, P1) | A publish or raw deploy would exceed the system capacity limit or the target repository's quota (storage.md Q-STOR-7). The `error` text names the limit: the repository (`<projectKey>/<repoKey>`) or the system limit. npm retries the publish `PUT` on a `5xx` twice by default (after 10 s and 60 s), so `npm publish` reports it after about 70 s |
+| 507 | `quota_exceeded` (generic, [storage.md](../storage.md) R-STOR-029) | A publish or raw deploy would exceed the target repository's or its project's storage quota (storage.md Q-STOR-7; the system capacity limit when W68-B lands). The `error` text names the limit: the repository (`<projectKey>/<repoKey>`) or the project, the bytes held and the quota. A publish is admitted with the length of its publish document, so it is refused slightly early at the quota's edge. npm retries the publish `PUT` on a `5xx` twice by default (after 10 s and 60 s), so `npm publish` reports it after about 70 s |
 
 - `npm-notice` (a response header npm prints on any response,
   [npm-registry-fetch](https://github.com/npm/npm-registry-fetch/blob/main/lib/check-response.js);
@@ -449,7 +449,7 @@ Processing:
    the body is capped at the base64 form of it plus the metadata budget of the scanner (768 KiB)
    and the base64 form of the largest provenance bundle (256 KiB, 342 KiB encoded), 1,110 KiB in
    all (Q-NPM-53); beyond: 413. From P1, admission also refuses a
-   publish over the system capacity limit or the target repository's quota with 507
+   publish over the target repository's or its project's storage quota with 507
    `quota_exceeded` ([storage.md](../storage.md) R-STOR-029, R-NPM-005).
 3. Validate (400 unless noted):
    - `name` equals the decoded path name and satisfies R-NPM-002;

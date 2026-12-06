@@ -681,7 +681,7 @@ API ([package publish](https://learn.microsoft.com/en-us/nuget/api/package-publi
 
 | Request | Body | Responses | Permission |
 |---|---|---|---|
-| `PUT <feed>/package` | `multipart/form-data`; the first part is the raw `.nupkg`; further parts, part names and part headers are ignored | 201 pushed, or the identical package was already stored (empty body); 400 invalid package; 401; 403 (including `deny.ownership` and `shadows_remote_package`); 409 `nuget_version_exists`, `nuget_version_deleted` or `nuget_version_reserved` (URL form compared); 413 too large; 503 `shadow_check_unavailable`; 507 Insufficient Storage `quota_exceeded` when a repository quota or the system capacity limit is reached ([storage.md](../storage.md) R-STOR-029, P1) | `deploy` on the ID, ownership (R-AUTHZ-007, R-AUTHZ-018) |
+| `PUT <feed>/package` | `multipart/form-data`; the first part is the raw `.nupkg`; further parts, part names and part headers are ignored | 201 pushed, or the identical package was already stored (empty body); 400 invalid package; 401; 403 (including `deny.ownership` and `shadows_remote_package`); 409 `nuget_version_exists`, `nuget_version_deleted` or `nuget_version_reserved` (URL form compared); 413 too large; 503 `shadow_check_unavailable`; 507 Insufficient Storage `quota_exceeded` when the repository's or its project's storage quota is reached or would be crossed ([storage.md](../storage.md) R-STOR-029) | `deploy` on the ID, ownership (R-AUTHZ-007, R-AUTHZ-018) |
 
 - The request runs the ingestion pipeline of R-NUGET-005. A body that is not
   `multipart/form-data` MAY be accepted as the raw `.nupkg`, for scripted uploads with `curl`.
@@ -1801,7 +1801,7 @@ an API-key endpoint (R-NUGET-012):
 
 | Request | Responses | Permission |
 |---|---|---|
-| `PUT <feed>/symbolpackage`, body as package push, carrying a `.snupkg` | 201 stored; 400 invalid symbol package; 401; 403; 404 no package with that ID and version in the repository; 409 a different symbol package for that version exists; 413; 507 Insufficient Storage `quota_exceeded` when a repository quota or the system capacity limit is reached ([storage.md](../storage.md) R-STOR-029, P1) | `deploy` on the ID, ownership |
+| `PUT <feed>/symbolpackage`, body as package push, carrying a `.snupkg` | 201 stored; 400 invalid symbol package; 401; 403; 404 no package with that ID and version in the repository; 409 a different symbol package for that version exists; 413; 507 Insufficient Storage `quota_exceeded` when the repository's or its project's storage quota is reached or would be crossed ([storage.md](../storage.md) R-STOR-029) | `deploy` on the ID, ownership |
 
 - Validation, beyond the archive and `.nuspec` rules of R-NUGET-005: the package types MUST include
   `SymbolsPackage`; the matching `.nupkg` (same URL form) MUST exist in the target repository;

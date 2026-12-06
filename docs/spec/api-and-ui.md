@@ -5333,7 +5333,8 @@ Priority: **MVP** · Covers: UI-030, REPO-007
     client): **Repository** (the format's icon, the key and the description, R-UI-102), **Visibility** (the level's icon and word, with
     the column's help), **Class** (icon and name), **Size** (the owner, 2026-12-03: "Ebenfalls bei Repos fehlt die Artefakt-Size": the
     gross size of the repository's files, `logicalBytes` of R-REPO-012, in binary units, right-aligned and as wide as its values, the
-    exact bytes as its title, with the column's help), and at the row's end **Set up client**, the quiet form of a row's action ([Q-UI-487](#q-ui-487--set-up-client-is-a-default-button-on-a-page-and-a-quiet-row-action-in-a-table-row)),
+    exact bytes as its title, with the column's help; where the repository has a storage quota a small meter stands before the figure,
+    in the warning tone from 80 % and the danger tone at 100 %, and the title reads "9.0 MiB of 10.0 MiB, 90 %", storage.md R-STOR-029), and at the row's end **Set up client**, the quiet form of a row's action ([Q-UI-487](#q-ui-487--set-up-client-is-a-default-button-on-a-page-and-a-quiet-row-action-in-a-table-row)),
     which opens the repository's page Set up client (R-UI-120), beside the row's menu. The client address is no column: it stands on the repository's page and in the client setup ([Q-UI-426](#q-ui-426--a-projects-repository-list-has-no-client-address-its-row-offers-set-up-client)).
     The repository takes every pixel the others leave.
   - The list of every project (`/repositories`, the entry **Repositories** under **Your work**, [Q-UI-1040](#q-ui-1040--projects-and-repositories-leave-the-admin-area-the-main-area-holds-what-they-held),
@@ -6760,7 +6761,10 @@ the model gives the screens:
   settings, by administrators and the project's Owners (Q-UI-215). Delete is offered there to administrators only, and only for
   projects without repositories, service accounts and CI mappings.
 - The project's settings show its **Size**, the gross size it is charged (`logicalBytes`, in binary units, with the exact byte count as
-  its tooltip), for every member and every holder of `projects:read`, and its **Contents**: the counts the answer carries ("3 members,
+  its tooltip; with a storage quota "4.0 GiB of 5.0 GiB" with the storage meter, read from `GET …/storage-quota`, which counts every
+  repository, and at 100 % a line that uploads are refused and, where its remotes' caches took it there, how much of it they hold;
+  [storage.md](storage.md) R-STOR-029, Q-STOR-575, Q-STOR-577), for every member and every holder of `projects:read`; an instance
+  administrator sets the **Storage quota** there (empty is none), and every other reader sees it as one line when it is set, and its **Contents**: the counts the answer carries ("3 members,
   1 repository"), none for a figure the caller may not list (R-AUTHZ-026). The physical size of the object store is a figure of the admin
   dashboard only.
 - Members screen (`/projects/{project}/members`, Q-UI-214, R-UI-142): the users and groups of the project with their roles, in the

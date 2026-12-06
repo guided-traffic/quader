@@ -39,7 +39,7 @@ The technical tokens on three levels, which decision 12 asks for, are identity: 
 | The remote request path, the collapsing protocol, stale serving | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-025, R-REPO-026, R-REPO-029 |
 | The mirror's own bounds and its throttling of the upstream | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-052 to R-REPO-055 |
 | Download statistics per item (not per caller) | [storage.md](storage.md) R-STOR-015 |
-| Storage quotas (later, not this page) | [storage.md](storage.md) R-STOR-029 |
+| Storage quotas of a repository and a project (built on that page, not here) | [storage.md](storage.md) R-STOR-029 |
 | Service accounts, technical tokens, their grants | [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-020, R-AUTH-045, R-AUTH-046; [authorization.md](authorization.md) R-AUTHZ-026, R-AUTHZ-039 |
 | Capabilities `limits:read`, `limits:write`, `usage:read` | [authorization.md](authorization.md) R-AUTHZ-040 |
 | Metric labels, the request log, the audit catalog | [operations-and-observability.md](operations-and-observability.md) R-OPS-007, R-OPS-010, R-OPS-016 |
@@ -2353,7 +2353,7 @@ whose `Valid-Until` has passed is refused by APT itself; the client cannot use w
 Not part of this step, named by the owner on 2026-11-19 or by this page:
 
 - **Uploads** as figures (bytes and requests of writes); until then `package_write` of R-API-016 bounds writes on protocol paths.
-- **The storage quota** of a repository and of a project ([storage.md](storage.md) R-STOR-029, R-STOR-049).
+- **The storage quota** of a repository and of a project ([storage.md](storage.md) R-STOR-029, R-STOR-049). *Taken up by the owner on 2026-12-06 (#68) and built there; it is no figure of a profile here.*
 - **The Bastion's own limits**: what a Bastion serves from its cache is not counted on the main installation; the Bastion keeps its
   blocking stages ([bastion.md](bastion.md)). *Taken up by the owner on 2026-11-26 (decisions 24 to 28) and specified in [A Bastion as a place](#a-bastion-as-a-place),
   not built.*

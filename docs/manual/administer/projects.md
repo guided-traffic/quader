@@ -12,7 +12,8 @@ Give a team a project of its own: its members and their roles, its repositories,
 | **Display name**, **Description** | 1 to 128 characters; at most 1,024 |
 | Repositories | Every repository belongs to exactly one project; its key is unique within the project only |
 | **Visibility** | **Private**, **Internal** or **Public**, set by an administrator ([Visibility levels](permissions.md#visibility-levels)) |
-| **Size** | The gross size of its repositories' files, each counted in full even where the store keeps the content once; shown, never enforced. An administrator sees every repository's; anyone else only the repositories they can read |
+| **Size** | The gross size of its repositories' files, each counted in full even where the store keeps the content once. An administrator sees every repository's; anyone else only the repositories they can read |
+| **Storage quota** | Optional, set by an administrator ([Storage quotas](storage-quotas.md)) |
 | **Contents** | The number of members (for members), service accounts and policies (for Owners); each count only for whoever may open its list |
 
 The project is part of every address of a repository:
@@ -135,5 +136,4 @@ The management API is in the reference ([projects](../reference/api.md#projects)
 ## Limits
 
 - The four roles are fixed; there are no custom roles and no repository sharing.
-- A project's storage has no quota.
 - The lookup behind **Add member** finds names by their start, so an Owner can list names by prefix; it shows no e-mail address.

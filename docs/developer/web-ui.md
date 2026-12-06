@@ -2553,6 +2553,25 @@ the place `CLEANUP_KEEP_ACT` of `views/acts.ts`, which the package pages and a r
 [e2e/renders/cleanup.ts](../../web/e2e/renders/cleanup.ts). A setting whose empty value follows the installation (a local OCI repository's
 retention of untagged images) is drawn by [inherited-setting.ts](../../web/src/app/features/repositories/inherited-setting.ts) (Q-UI-1705).
 
+## The storage quotas
+
+The storage quotas of [quota.md](quota.md) (storage.md R-STOR-029) on the screens:
+
+| File | Responsibility |
+|---|---|
+| [shared/quota/](../../web/src/app/shared/quota/) | The figures in words and tones (warning from 80 %, danger at 100 %), the size field with its unit, the list cell with its meter |
+| [project-storage-quota.ts](../../web/src/app/features/projects/project-storage-quota.ts) | Project settings: Size against the quota, the reached line with the cached bytes of the project's remotes, the closed section **Storage quota** for `limits:write` |
+| [repository-storage-quota.ts](../../web/src/app/features/repositories/repository-storage-quota.ts) | A local repository's settings: the closed section **Storage quota** (writes `storage.quota`) |
+| [repository-quota-notice.ts](../../web/src/app/features/repositories/content/repository-quota-notice.ts) | The repository page's line from 80 % of the repository's or (for members) the project's quota, with the bytes its scheduled deletions free and the link to **Cleanup** |
+
+The API is [storage-quota-api.ts](../../web/src/app/api/storage-quota-api.ts), its fake `api/testing/fakes-storage-quota.ts`; the
+refusal's sentence of an upload dialog is `quota_exceeded` in [problem-messages.ts](../../web/src/app/core/http/problem-messages.ts).
+The render seed [e2e/renders/quotas.ts](../../web/e2e/renders/quotas.ts) clears every quota before the seed's uploads and sets them last
+against the sizes of `sizes.ts`: web-frontend 85 %, platform 27 %, customer-portal-release-delivery over its quota through its remote
+`npm-cache` (23.8 GiB cached), npm-internal its own quota at 89 %; its screens are `project-settings-quota`,
+`project-settings-quota-reached`, `repository-settings-quota`, `repository-quota-notice` (with its states near, scheduled and
+reached), `repository-quota-notice-project` and `files-upload-quota`.
+
 ## The storage page
 
 **Admin area › Settings › Storage** (R-UI-262 to R-UI-265, [ADR-316](../decisions.md#adr-316--one-page-for-the-stored-content-the-tab-storage-of-system-status-goes))

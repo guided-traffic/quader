@@ -461,8 +461,8 @@ The statement-level triggers of migration 00003 append to `storage_usage_deltas`
   [repositories-and-proxy.md](../spec/repositories-and-proxy.md#q-repo-159--the-byte-bound-reads-the-folded-counter-and-the-unfolded-deltas-in-one-statement-and-a-bound-holds-until-a-pass-completes)).
   It costs each logical delta row about 2 µs; the fold's delete leaves its entries to vacuum.
 - Readers that must be exact add the unfolded deltas to the folded rows in one statement (`pgEnv.exact` in
-  [usagefold_test.go](../../test/integration/blob/usagefold_test.go) is the pattern); quota admission and the storage summary read
-  the folded rows and lag by one interval plus one iteration. `storage_usage_recount()` of R-STOR-047 (migration 00046) is run by the
+  [usagefold_test.go](../../test/integration/blob/usagefold_test.go) is the pattern); the column Size, the mirror's byte bound and a
+  quota's admission ([quota.md](quota.md)) do so, the storage summary reads the folded rows and lags by one interval plus one iteration. `storage_usage_recount()` of R-STOR-047 (migration 00046) is run by the
   restore's fix-up ([storage_usage.go](../../internal/backup/fixup/storage_usage.go)).
 
 ### The figure of a project (R-STOR-049, Q-STOR-158)
