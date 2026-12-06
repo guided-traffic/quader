@@ -1,6 +1,6 @@
 # Authorization
 
-Status: built, except the decision explanation of R-AUTHZ-024 (`POST /authz/explain`; its effective read is built, Q-AUTHZ-360),
+Status: built, except the decision explanation of R-AUTHZ-024 (`POST /authz/explain`; its effective read is built, Q-AUTHZ-361),
 R-AUTHZ-025 (delegated policy management) and R-AUTHZ-027 (build resources), all P1.
 
 This page specifies how Quader decides whether a request may go ahead once the caller is known.
@@ -2451,7 +2451,7 @@ Acceptance criteria: for Alice the example returns `[true, false, true]`; for Ca
 ### R-AUTHZ-024 · Effective permissions and decision explanation
 Priority: **P1** · Covers: IAM-030, ART-031
 
-The effective read is built (#113, Q-AUTHZ-360); the explanation is not (Q-AUTHZ-27).
+The effective read is built (#113, Q-AUTHZ-361); the explanation is not (Q-AUTHZ-27).
 
 - `GET /api/v1/authz/effective?repository={projectKey}/{repoKey}&package={name}` (or `&path={path}`, or
   `&namespace={namespace}`, or none of the three for the repository itself) lists every
@@ -2460,7 +2460,7 @@ The effective read is built (#113, Q-AUTHZ-360); the explanation is not (Q-AUTHZ
   (`role:<projectKey>:<role>`, R-AUTHZ-026). CI mappings whose inline grant templates could render to the coordinate are listed with
   `"conditional": true` and the template, because their tokens' grants depend on claims. Required:
   `policies:read`, or `manage` on the coordinate (the answer is then limited to that coordinate).
-- **The answer** (Q-AUTHZ-360) is read from the replica's grant index (`epoch`) and, in one read-only transaction, from the
+- **The answer** (Q-AUTHZ-361) is read from the replica's grant index (`epoch`) and, in one read-only transaction, from the
   ownership rows, the repository's reserved claims and the principals' rows:
 
 ```json
@@ -4643,7 +4643,7 @@ The beta plan lists "Permission policy editor with 'why can X do Y' explainer" u
 
 **Rationale:** building to a P1 requirement with a partial trace would be rewritten when ownership and CI templates arrive. The development agent would revisit this at the walkthrough.
 
-**Applied in the spec:** none. The effective read of R-AUTHZ-024 was built for #113 on 2026-12-06 (Q-AUTHZ-360); the explainer
+**Applied in the spec:** none. The effective read of R-AUTHZ-024 was built for #113 on 2026-12-06 (Q-AUTHZ-361); the explainer
 stays not built.
 
 ### Q-AUTHZ-28 · The shapes the requirements leave open
@@ -8030,7 +8030,7 @@ and `ProjectOwnerCount` removed, `checkLastOwner` removed from [members.go](../.
 `TestR_AUTH_021_DormancyDisablesTheLastAdministrator`, `TestR_AUTHZ_026_AProjectMayHaveNoOwner`, and the subtests on the last
 admin binding of `TestR_AUTHZ_022_RolesAndBindingsOverHTTP` and `TestR_AUTHZ_022_RoleBindings`.
 
-### Q-AUTHZ-360 · The shape of the effective read
+### Q-AUTHZ-361 · The shape of the effective read
 
 Status: **Decided by the development agent** for #113 (2026-12-06), within the owner's #32-D1 "Option A"; it stands until the owner
 objects.
@@ -8056,6 +8056,7 @@ named the effective read's list and gate but not how ownership, a reservation an
 `TestR_AUTHZ_024_ThePublishVerdict`, `TestR_AUTHZ_024_HowAGrantPatternCoversANamespace`,
 `TestR_AUTHZ_024_TheEffectiveReadTakesOneCoordinate` (unit) and
 `TestR_AUTHZ_024_EffectiveReadGate` (integration, authz).
+
 ### Q-AUTHZ-380 · The identity provider reaches every user but the local administrator through SCIM
 
 Status: **Decided by the owner on 2026-12-06** (SCIM D2).
@@ -8155,7 +8156,7 @@ may publish. Live for every name a CI pipeline published under `bind_project`; t
 
 ### H-2651 · The effective read names a group, not its members
 
-A principal that holds actions through a group is listed as the group (R-AUTHZ-024, Q-AUTHZ-360), as the policies name it; who is in
+A principal that holds actions through a group is listed as the group (R-AUTHZ-024, Q-AUTHZ-361), as the policies name it; who is in
 the group at the moment, and which CI mappings carry its grants, the group's page and the CI view say. An owning group's members
 that hold `deploy` themselves are listed with `publish: owner`. Live for every group with actions on a repository; a reader who
 wants the people opens the group.

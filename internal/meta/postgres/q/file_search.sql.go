@@ -33,7 +33,7 @@ type ItemNameFoldsPendingRow struct {
 	Path string
 }
 
-// The files whose folded name is not written yet (stored before migration 00207, or by a replica of an older release), at most
+// The files whose folded name is not written yet (stored before migration 00214, or by a replica of an older release), at most
 // max_rows in id order through items_name_fold_pending: the migration Job's fill (TextFolds, Q-HA-511) folds them in Go.
 func (q *Queries) ItemNameFoldsPending(ctx context.Context, maxRows int32) ([]ItemNameFoldsPendingRow, error) {
 	rows, err := q.db.Query(ctx, itemNameFoldsPending, maxRows)
@@ -372,7 +372,7 @@ type SearchFilesByNameRow struct {
 // in part (repos), narrowed by the filters, matched by name on one rung of the ladder of textfold.Match, a page at a time by keyset.
 // Every statement runs after SearchCustomPlans in its transaction, so a text and a filter that are not asked are planned away (the
 // CASE on tier and the empty filters fold to constants) and the planner chooses, for the text it gets, between a walk of
-// items_name_fold that stops at the page and the trigram index items_name_trgm (00207).
+// items_name_fold that stops at the page and the trigram index items_name_trgm (00214).
 //
 // The filters, the same in every statement:
 //

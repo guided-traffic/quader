@@ -1470,7 +1470,7 @@ type PackageViewListRow struct {
 // 2000 when one holds q, 1000 when one holds a word like q as a whole word (q_similar, textfold.WholeWords of the words
 // SearchSimilarWords found for a text of textfold.MinSimilar characters or more, ” for none), plus the highest rank of its matched versions; q and name_prefix are
 // folded by the caller and compared with the folded names (name_fold, display_fold, Q-HA-511). A text first takes the packages whose
-// name or display name holds it (q_like, textfold.Contains) or is like it, through packages_name_trgm (00207), and the packages of
+// name or display name holds it (q_like, textfold.Contains) or is like it, through packages_name_trgm (00214), and the packages of
 // the versions the format matched (q_ids), so vis reads the versions of the matching packages only (H-1683); relevance sorts the
 // highest first, and -relevance the lowest. deprecated keeps the packages whose latest visible version is among deprecated_ids, the
 // versions the formats call deprecated (R-API-085); signed those whose latest visible version carries a verified signature. Both read

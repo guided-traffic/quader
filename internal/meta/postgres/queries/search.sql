@@ -49,7 +49,7 @@ SELECT p.id, p.repo_id, (p.name COLLATE "C")::text AS name, p.display_name, r.fo
 -- name: SearchPackagesByTrigram :many
 -- Statement C of R-API-064, only when A and B leave room: the packages whose folded name or display name holds the text (contains,
 -- textfold.Contains; a text of 3 characters or more) or holds a similar word as a whole word (similar_re, textfold.WholeWords of the
--- words SearchSimilarWords found; a text of 4 or more), through packages_name_trgm (00207), without the packages of A and B (skip). The
+-- words SearchSimilarWords found; a text of 4 or more), through packages_name_trgm (00214), without the packages of A and B (skip). The
 -- parts come before the similar names, the most similar first (score), then by name. Its check of a served version is A's.
 SELECT p.id, p.repo_id, (p.name COLLATE "C")::text AS name, p.display_name, r.format,
        GREATEST(strict_word_similarity(sqlc.arg(name_text)::text, COALESCE(p.name_fold, '')),
@@ -68,7 +68,7 @@ SELECT p.id, p.repo_id, (p.name COLLATE "C")::text AS name, p.display_name, r.fo
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: SearchSimilarWords :many
--- The words of the names of files and packages (search_words, 00207) like the text: pg_trgm's similarity of at least the transaction's
+-- The words of the names of files and packages (search_words, 00214) like the text: pg_trgm's similarity of at least the transaction's
 -- pg_trgm.similarity_threshold (textfold.SimilarityThreshold) through search_words_trgm, the most similar first, at most max_rows
 -- (textfold.SimilarWords). The similar rung of every search reads the names that hold these words (Q-API-500). A word that holds the
 -- text is left out: its names are on the rung of a part already.

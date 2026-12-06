@@ -1,9 +1,7 @@
 # Identity and authentication
 
-Status: built, except R-AUTH-039 (SCIM 2.0 provisioning) and R-AUTH-047 (connected accounts at CI providers), both P1. The
+Status: built, except R-AUTH-047 (connected accounts at CI providers), P1. The
 command-line login (R-AUTH-034, R-AUTH-035, R-AUTH-036) is built on the server; its approval pages are R-UI-004's.
-Status: built, except R-AUTH-034 (npm web login), R-AUTH-035 (npm legacy login and logout), R-AUTH-036 (the browser login handoff for
-other command-line tools) and R-AUTH-047 (connected accounts at CI providers), all P1.
 
 This page specifies how Quader establishes who is calling. It covers the browser login of humans
 through OpenID Connect, the server-side UI session, the local administrator, and the
@@ -7472,6 +7470,7 @@ record says when it cut the offer (`ttlCapped`). The approver may choose at leas
 decided lifetime is capped again by the maximum then in force, so a maximum lowered between approval and poll holds.
 
 **Applied in the spec:** R-AUTH-034, R-AUTH-036.
+
 ### Q-AUTH-660 · The SCIM connector is a marked service account without any role
 
 Status: **Decided by the development agent** (W-ID plan P2, 2026-12-06, and the build); it stands until the owner objects.
@@ -7490,7 +7489,7 @@ so under Q-AUTHZ-69 it could not deactivate an administrator.
 `409 managed_by_config` before it gets there. An unmarked instance account named `scim` is marked by `quader migrate` only while it
 holds no role and no membership; otherwise the run stops naming it.
 
-**Applied in the spec:** R-AUTH-039. Code: [00218_scim_connector.sql](../../internal/meta/postgres/migrations/), the connector in
+**Applied in the spec:** R-AUTH-039. Code: [00215_scim_connector.sql](../../internal/meta/postgres/migrations/), the connector in
 [scim.go](../../internal/auth/principal/scim.go), the handler's admission in [service.go](../../internal/scim/service.go).
 
 ### Q-AUTH-661 · The connector's token is declared in the values or issued on the settings page

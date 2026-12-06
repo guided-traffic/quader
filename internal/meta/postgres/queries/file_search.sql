@@ -2,7 +2,7 @@
 -- in part (repos), narrowed by the filters, matched by name on one rung of the ladder of textfold.Match, a page at a time by keyset.
 -- Every statement runs after SearchCustomPlans in its transaction, so a text and a filter that are not asked are planned away (the
 -- CASE on tier and the empty filters fold to constants) and the planner chooses, for the text it gets, between a walk of
--- items_name_fold that stops at the page and the trigram index items_name_trgm (00207).
+-- items_name_fold that stops at the page and the trigram index items_name_trgm (00214).
 --
 -- The filters, the same in every statement:
 --   cs_kind, cs_hex   a checksum: sha256 through items_blob, sha1, md5 and sha512 through the blobs' indexes; '' for none
@@ -197,7 +197,7 @@ SELECT pv.id, pv.display_version, (p.name COLLATE "C")::text AS name, p.display_
  WHERE pv.id = ANY(sqlc.arg(ids)::bigint[]);
 
 -- name: ItemNameFoldsPending :many
--- The files whose folded name is not written yet (stored before migration 00207, or by a replica of an older release), at most
+-- The files whose folded name is not written yet (stored before migration 00214, or by a replica of an older release), at most
 -- max_rows in id order through items_name_fold_pending: the migration Job's fill (TextFolds, Q-HA-511) folds them in Go.
 SELECT id, (path COLLATE "C")::text AS path FROM items WHERE kind = 'file' AND name_fold IS NULL ORDER BY id LIMIT sqlc.arg(max_rows)::int;
 

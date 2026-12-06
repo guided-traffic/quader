@@ -421,7 +421,7 @@ segments, so `@acme%2F..%2Fx` is one name and never a path (`TestR_AUTHZ_019_Own
 
 ## Who holds actions on a coordinate
 
-`GET /api/v1/authz/effective` (R-AUTHZ-024, Q-AUTHZ-360) names the principals that hold actions on a coordinate or a namespace, with
+`GET /api/v1/authz/effective` (R-AUTHZ-024, Q-AUTHZ-361) names the principals that hold actions on a coordinate or a namespace, with
 their sources and whether each may publish. It reveals who has access, so it answers a holder of `policies:read`, who reads every
 policy anyway, or a holder of `manage` on the coordinate, who administers it; anyone else gets the refusal of a read of the
 coordinate first, so a repository the caller may not see answers as a missing one, and then 403 naming `manage`

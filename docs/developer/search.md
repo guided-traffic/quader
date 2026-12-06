@@ -39,7 +39,7 @@ GET /api/v1/search/items?name=setup
 | [files/search.go](../../internal/files/search.go) | The read rule of a row of a repository read in part (the Files listing's, never `MayReadPath`) |
 | [items/search.go](../../internal/items/search.go) | The steps of an order, the keyset per step, the scan bound, the cursor (sealed for a hidden row), `FillFolds` |
 | [file_search.sql](../../internal/meta/postgres/queries/file_search.sql) | `SearchFilesByName` (tiers 0 to 3 and 9), `SearchFilesSimilar`, `SearchFilesByModified`, the position of a sealed cursor, the fill |
-| [00207_file_search.sql](../../internal/meta/postgres/migrations/00207_file_search.sql) | `pg_trgm`, `items.name_fold` and the indexes ([database.md](database.md#the-file-search-and-the-trigram-indexes-00207)) |
+| [00214_file_search.sql](../../internal/meta/postgres/migrations/00214_file_search.sql) | `pg_trgm`, `items.name_fold` and the indexes ([database.md](database.md#the-file-search-and-the-trigram-indexes-00214)) |
 
 - **Steps.** `relevance` with a name reads tier 1 (equal and prefix: the exact name sorts first in byte order), tier 2 (word start),
   tier 3 (part, from 3 characters), then the similar rung (a text of one word from 4), each ordered by `(name_fold, id)` and each run
@@ -88,7 +88,7 @@ The top bar's field and the results page are the web UI's ([R-UI-095 to R-UI-099
   word (`q_similar`, `view.SimilarRe`: one statement for the words before the list), and of the versions the format matched (`q_ids`), as
   `p.id = ANY(ARRAY(…))` over a `UNION` whose parts each read `packages_name_trgm`, so the aggregation reads the matching packages only;
   the relevance is 5000 to 1000 by the rung, plus the format's rank. `Service.read` sets the similarity threshold with the JIT switch.
-- **The vocabulary** (`search_words`, 00207): the words of every file's and package's folded names, added by triggers on `items` and
+- **The vocabulary** (`search_words`, 00214): the words of every file's and package's folded names, added by triggers on `items` and
   `packages` (`search_words_of`), 9,894 words for the 1,020,000 names below. It is what keeps the similar rung's cost independent of
   how many names hold a word.
 
@@ -136,7 +136,7 @@ built in 26 s, a file row's write 48 % dearer; the vocabulary 0.1 to 30 ms for t
 (2.1 s and 3.8 s while one statement looked the names up per word through a lateral join, planned without its word). The vocabulary
 was built.
 
-Writing a file row: 10,000 rows by one `INSERT` took 0.84 s with the indexes and the vocabulary's trigger of 00207 and 0.37 s without
+Writing a file row: 10,000 rows by one `INSERT` took 0.84 s with the indexes and the vocabulary's trigger of 00214 and 0.37 s without
 them (84 and 37 µs a row); the trigger alone added about 12 % in the comparison of the alternatives. The sizes at 1,000,000 files:
 `items` 208 MB, `items_live_path` 92 MB, `items_name_trgm` 62 MB, `items_name_fold` 53 MB, `items_modified` 31 MB, `blobs_sha512` 12 MB
 (100,000 blobs), `search_words` with its index 2.8 MB.

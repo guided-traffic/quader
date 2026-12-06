@@ -505,7 +505,7 @@ the files seam share. `ownershipHook` is the last entry of the hook list in `wir
 
 ## The effective read
 
-R-AUTHZ-024's `GET /authz/effective` (#113, Q-AUTHZ-360) answers who holds actions on a coordinate, or on the names of a namespace,
+R-AUTHZ-024's `GET /authz/effective` (#113, Q-AUTHZ-361) answers who holds actions on a coordinate, or on the names of a namespace,
 and who of them may publish there. It is the inverse of a decision and reads the same index; nothing of it is a second
 evaluator.
 

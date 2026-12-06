@@ -597,7 +597,7 @@ Two expand migrations of unit F0 ([ansible.md](ansible.md)), registered in [tabl
 ## The search indexes and the shortcut default (00076)
 
 [00076_search](../../internal/meta/postgres/migrations/00076_search.sql) is the expand step of T-22's suggestions (R-API-064, Q-API-274,
-Q-API-280), without the extension `pg_trgm` (00017), which 00207 adds ([below](#the-file-search-and-the-trigram-indexes-00207)):
+Q-API-280), without the extension `pg_trgm` (00017), which 00214 adds ([below](#the-file-search-and-the-trigram-indexes-00214)):
 
 | Object | What it holds |
 |---|---|
@@ -609,9 +609,9 @@ The package statements run after `SET LOCAL plan_cache_mode = force_custom_plan`
 plan walked every package for a rare word. `TestR_API_064_ThePackageStatementsUseTheirIndexes` in the integration area
 [search](../../test/integration/search) explains both statements as the server runs them.
 
-## The file search and the trigram indexes (00207)
+## The file search and the trigram indexes (00214)
 
-[00207_file_search](../../internal/meta/postgres/migrations/00207_file_search.sql) is the expand step of the file search (R-API-028) and
+[00214_file_search](../../internal/meta/postgres/migrations/00214_file_search.sql) is the expand step of the file search (R-API-028) and
 of the trigram matching of the package searches (R-API-062, Q-API-274 as the owner revised it on 2026-12-06):
 
 | Object | What it holds |
@@ -832,7 +832,7 @@ holds an owner, export class `data`, cascading with its claim, its principal and
 `package_owner.reason` admits `reserved` (the CHECK of 00015, `package_owner_reason_check`, replaced). Queries in
 [claims.sql](../../internal/meta/postgres/queries/claims.sql) and [ownership.sql](../../internal/meta/postgres/queries/ownership.sql).
 Expand phase only.
-**00212_vuln_dismissal_until** ([vulnerability-scanning.md](../spec/vulnerability-scanning.md) R-VULN-031, Q-VULN-320): `vuln_finding`
+**00213_vuln_dismissal_until** ([vulnerability-scanning.md](../spec/vulnerability-scanning.md) R-VULN-031, Q-VULN-320): `vuln_finding`
 gains `dismissed_until` (the end of a dismissal, NULL for none) and `status_before_dismissal` (one of the open statuses, the one an
 ended dismissal returns to), both data in backups as the table is, and the partial index `vuln_finding_dismissed_until` on
 `(dismissed_until, id) WHERE status = 'dismissed' AND dismissed_until IS NOT NULL` that the task `vuln-dismissal-expiry` reads
@@ -1528,7 +1528,7 @@ Guards that the database enforces whatever the API checked. Together with the ea
 | `AI006` | `virtual_same_project_guard` on `virtual_members`, `virtual_deploy_targets`, `virtual_pin_members` | a member, pin member or deployment target of another project than the virtual repository's (Q-AUTHZ-206); a move that would leave one is refused by the service (409 `repository_in_use`); the function locks both repositories `FOR SHARE` before it reads their projects (00045, Q-REPO-234); since 00086 a member or pin member of the built-in project `upstream` passes (R-REPO-071), a deployment target of it does not ([virtual_members_test.go](../../test/integration/upstream/virtual_members_test.go)) |
 | `AI010` | the guards of [00086_upstream.sql](../../internal/meta/postgres/migrations/00086_upstream.sql) | a delete of the built-in project `upstream` or a change of its display name, description or level; a member, policy, service account or CI mapping of it; a repository of it without its row in `upstream_repository` (at commit), a change of such a repository's project, key, class or format, a move into it ([wellknown.md](wellknown.md)); tested in the integration area [upstream](../../test/integration/upstream/) |
 | `AI011` | `repository_bastion_allowed_guard` of [00159_bastion_distribution.sql](../../internal/meta/postgres/migrations/00159_bastion_distribution.sql) | a Bastion chosen for a repository whose project the Bastion does not allow ([bastion.md](../spec/bastion.md) R-BAS-134); tested in the integration area [bastionreg](../../test/integration/bastionreg/) |
-| `AI012` | `group_member_not_scim_connector` on `group_membership`, `role_binding_not_scim_connector` on `authz_role_binding`, of the migration `00218_scim_connector.sql` | the SCIM connector (`service_account.scim_connector`) as a group member or the principal of a role binding ([identity-and-authentication.md](../spec/identity-and-authentication.md) R-AUTH-039, Q-AUTH-660); tested in the integration area [identity](../../test/integration/identity/scim_test.go) |
+| `AI012` | `group_member_not_scim_connector` on `group_membership`, `role_binding_not_scim_connector` on `authz_role_binding`, of the migration `00215_scim_connector.sql` | the SCIM connector (`service_account.scim_connector`) as a group member or the principal of a role binding ([identity-and-authentication.md](../spec/identity-and-authentication.md) R-AUTH-039, Q-AUTH-660); tested in the integration area [identity](../../test/integration/identity/scim_test.go) |
 
 Tested in [projects_test.go](../../test/integration/postgres/projects_test.go).
 

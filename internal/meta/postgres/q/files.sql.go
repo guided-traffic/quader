@@ -688,7 +688,7 @@ type InsertFileItemParams struct {
 // A concurrent upload to the same path wins the unique index; no row comes back
 // and the caller locks the winner and treats its own upload as an overwrite.
 // name_fold is the folded last segment of the path (textfold.Fold, Q-HA-511), the
-// name the file search reads (R-API-028, migration 00207).
+// name the file search reads (R-API-028, migration 00214).
 func (q *Queries) InsertFileItem(ctx context.Context, arg InsertFileItemParams) ([]int64, error) {
 	rows, err := q.db.Query(ctx, insertFileItem,
 		arg.RepoID,

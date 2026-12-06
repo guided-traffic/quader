@@ -8,7 +8,7 @@ import { Schema } from './types';
 export type PackageOwners = Schema<'PackageOwners'>;
 /** One owner of a name: its identity, its name when recorded, how it came, when and by whom. */
 export type PackageOwner = Schema<'PackageOwner'>;
-/** The effective read of R-AUTHZ-024 (Q-AUTHZ-360): who holds actions on a coordinate or a namespace, and who of them may publish. */
+/** The effective read of R-AUTHZ-024 (Q-AUTHZ-361): who holds actions on a coordinate or a namespace, and who of them may publish. */
 export type EffectivePermissions = Schema<'EffectivePermissions'>;
 /** One principal of the effective read with its actions, their sources and its verdict. */
 export type EffectivePrincipal = Schema<'EffectivePrincipal'>;

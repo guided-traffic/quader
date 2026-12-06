@@ -77,7 +77,7 @@ func TestMeasureTheFileSearch(t *testing.T) {
 	st.Exec(`ANALYZE items, blobs`)
 	t.Logf("MEASURE seeded 1,000,000 files in %s", took.Round(time.Second))
 
-	// The cost of writing a file row: 10,000 rows with the indexes and the words' trigger of 00207 and without them.
+	// The cost of writing a file row: 10,000 rows with the indexes and the words' trigger of 00214 and without them.
 	with := seedFiles(1_000_001, 1_010_000)
 	st.Exec(`DROP INDEX items_name_fold, items_name_trgm, items_modified, items_name_fold_pending`)
 	st.Exec(`ALTER TABLE items DISABLE TRIGGER items_search_words`)
@@ -88,7 +88,7 @@ func TestMeasureTheFileSearch(t *testing.T) {
 	st.Exec(`CREATE INDEX items_modified ON items (modified_at, id) WHERE kind = 'file' AND trashed_at IS NULL`)
 	st.Exec(`CREATE INDEX items_name_fold_pending ON items (id) WHERE kind = 'file' AND name_fold IS NULL`)
 	st.Exec(`ANALYZE items`)
-	t.Logf("MEASURE 10,000 file rows by one INSERT: %s with the indexes and the trigger of 00207, %s without (%.1f and %.1f µs a row)", with.Round(time.Millisecond),
+	t.Logf("MEASURE 10,000 file rows by one INSERT: %s with the indexes and the trigger of 00214, %s without (%.1f and %.1f µs a row)", with.Round(time.Millisecond),
 		without.Round(time.Millisecond), float64(with.Microseconds())/10_000, float64(without.Microseconds())/10_000)
 	var sizes []string
 	st.Query(`SELECT c.relname || ' ' || pg_size_pretty(pg_relation_size(c.oid)) FROM pg_class c
@@ -259,7 +259,7 @@ func TestMeasureTheFileSearch(t *testing.T) {
 	plan("checksum", testenv.QueryText(t, "file_search.sql", "SearchFilesByName", cs))
 
 	// The package list's statement for a text, with the trigram prefilter, and with a prefilter that keeps every package: what the
-	// statement read before 00207 (every visible version of the scope, then the text's test per package).
+	// statement read before 00214 (every visible version of the scope, then the text's test per package).
 	npm := st.Text(`SELECT id::text FROM repositories WHERE key = 'npm-local'`)
 	list := func(text, like string) map[string]string {
 		return map[string]string{

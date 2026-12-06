@@ -2,9 +2,7 @@
 
 Status: built, except R-API-017 (response compression, the 30 s bound of a synchronous handler), R-API-023 (batch operations and
 quick setup; their keys are reserved), R-API-024 (the reindex of npm and NuGet), R-API-026 (deploy by checksum, item properties),
-R-API-027 (copy, move, trash can), R-API-028 (`property`; the search itself is built), R-API-029 (the README cache table), R-API-034 (effective permissions
-and explanation), R-API-036 (format helper operations), R-API-041 (webhooks), R-API-042 (build information), R-API-043 (retention
-R-API-027 (copy, move, trash can), R-API-028 (artifact search), R-API-029 (the README cache table), R-API-034 (the explanation;
+R-API-027 (copy, move, trash can), R-API-028 (`property`; the search itself is built), R-API-029 (the README cache table), R-API-034 (the explanation;
 the effective read is built), R-API-036 (format helper operations), R-API-041 (webhooks), R-API-042 (build information), R-API-043 (retention
 policies), R-API-044 (configuration as code), R-API-045 (diagnostics), R-API-046 (SCIM), R-API-048 (the owners on the package page;
 the operations are built), R-UI-002 (the session expiry warning), R-UI-008 (images embedded in a README), R-UI-011 (the control that
@@ -362,10 +360,8 @@ operations that require it when called with a session; the OpenAPI document mark
 
 | Operation family | Operations |
 |---|---|
-| Tokens | Creating and rotating personal and service-account tokens (R-API-032); issuing a Bastion token ([bastion.md](bastion.md) R-BAS-004, `createBastionToken`) |
-| Command-line login | Approving or denying an `npm login` or a device-code login (`approveCliLogin`, `denyCliLogin`; R-AUTH-034, R-AUTH-036) |
 | Tokens | Creating and rotating personal and service-account tokens (R-API-032); issuing a Bastion token ([bastion.md](bastion.md) R-BAS-004, `createBastionToken`); issuing the SCIM connector's token ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-039, `issueScimToken`) |
-| Command-line login | Approving or denying an `npm login` or a device-code login (P1; R-AUTH-034, R-AUTH-036) |
+| Command-line login | Approving or denying an `npm login` or a device-code login (`approveCliLogin`, `denyCliLogin`; R-AUTH-034, R-AUTH-036) |
 | Permissions | Creating, replacing and deleting permission policies; binding and unbinding system roles (R-API-033) |
 | Identities | Adding and removing members of a group or groups of a user (`patchGroupMembers`, `patchUserGroups`); changing a user (pending links, `external`) or a group (rename, return to synchronization, `membersExternal`); enabling a user or a service account of any tier; changing the actions of a repository's service account ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-016, R-AUTH-018, R-AUTH-020, R-AUTH-044, R-AUTH-046) |
 | Projects | Creating, replacing and deleting a project, adding a member, changing a member's role and removing a member ([authorization.md](authorization.md) R-AUTHZ-026); moving a repository to another project ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-060) |
@@ -1645,7 +1641,7 @@ stored copy, in the repository that holds it. A remote repository's files are fo
 - **Bounds.** A page reads the rungs one statement each, in order, until it is full; a page reads at most 10,000 rows while it skips
   files the caller may not list, so such a page may hold fewer rows than `limit` and still carry a `nextCursor`. A cursor after a
   row the caller may not read carries the row's id sealed (HMAC), never its name (as a folder's listing, R-STOR-017). Data model and
-  indexes: migration `00207_file_search.sql` ([storage.md](storage.md#r-stor-003--postgresql-schema-for-repositories-items-packages-blobs-references-and-properties)).
+  indexes: migration `00214_file_search.sql` ([storage.md](storage.md#r-stor-003--postgresql-schema-for-repositories-items-packages-blobs-references-and-properties)).
 
 Acceptance criteria (integration area `search`, `TestR_API_028_TheFileSearch`):
 
@@ -3252,7 +3248,7 @@ ALTER TABLE packages ADD COLUMN name_fold text COLLATE "C", ADD COLUMN display_f
 ALTER TABLE packages ADD COLUMN name_words tsvector GENERATED ALWAYS AS (to_tsvector('simple'::regconfig, COALESCE(search_words, ''))) STORED;
 CREATE INDEX packages_name_words ON packages USING gin (name_words);
 CREATE INDEX packages_name_fold ON packages (name_fold);
--- 00207_file_search.sql: the extension pg_trgm in Quader's schema, and
+-- 00214_file_search.sql: the extension pg_trgm in Quader's schema, and
 CREATE INDEX packages_name_trgm ON packages USING gin (name_fold gin_trgm_ops, display_fold gin_trgm_ops);
 ```
 
@@ -3410,7 +3406,7 @@ Owned by [authorization.md](authorization.md) (R-AUTHZ-024):
 
 | Method | Path | Purpose | Permission |
 |---|---|---|---|
-| GET | `/api/v1/authz/effective?repository=&package=`, `&path=` or `&namespace=` (`repository` is the qualified name `<projectKey>/<repoKey>`) | Every principal holding actions on a coordinate or on the names of a namespace, members of the repository's project by their role included, with the granting policies and, in a local repository, whether each may publish (`publish`, R-AUTHZ-018 with the name's reservation); CI mappings whose templates could render to it marked `conditional`. Built (Q-AUTHZ-360) | `policies:read`, or `manage` on the coordinate |
+| GET | `/api/v1/authz/effective?repository=&package=`, `&path=` or `&namespace=` (`repository` is the qualified name `<projectKey>/<repoKey>`) | Every principal holding actions on a coordinate or on the names of a namespace, members of the repository's project by their role included, with the granting policies and, in a local repository, whether each may publish (`publish`, R-AUTHZ-018 with the name's reservation); CI mappings whose templates could render to it marked `conditional`. Built (Q-AUTHZ-361) | `policies:read`, or `manage` on the coordinate |
 | POST | `/api/v1/authz/explain` | Decision trace for a principal or token on a coordinate | `policies:read` (plus `tokens:read` for a token) |
 
 The UI explainer (R-UI-028) and the effective permissions in the Details of a file's page (R-UI-010, P1) render these answers.
@@ -22207,7 +22203,7 @@ the development agent's choice (a) of the first build, which created no extensio
 | (b) The extension `pg_trgm` and trigram GIN indexes beside (a) (chosen) | `packages_name_trgm`, `items_name_trgm` | Any part of 3 characters or more, a similar word (a typo), a glob's literal; trusted since PostgreSQL 13, so the database's owner installs it | A requirement on the operator's database; under the C character type a letter outside ASCII separates trigrams (H-2612) |
 | (c) An index of trigrams Quader builds itself | An expression index, no extension | Same finding as (b) | Larger, unknown speed, our code instead of a maintained one |
 
-**Choice:** (b). The migration `00207_file_search.sql` creates `pg_trgm` in Quader's schema, the only schema on the connections'
+**Choice:** (b). The migration `00214_file_search.sql` creates `pg_trgm` in Quader's schema, the only schema on the connections'
 `search_path`; one already installed in another schema stops the migration with the command that moves it. The B-tree and the word
 vector stay: they serve equal, prefix and word start in the order of the name, which a trigram index does not keep. README's database
 requirements name the extension; it ships with PostgreSQL's contrib, in the official image and in CloudNativePG's (the `minimal` image of
@@ -22223,7 +22219,7 @@ the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) One ladder for every search the change touches, best first: the folded name equals the text; starts with it; a word of it starts with it (the text follows a character that is no ASCII letter or digit and nothing outside ASCII); holds it (3 characters or more); holds as a whole word one of the 8 words of all names most like the text (a text of one word, 4 characters or more, pg_trgm's `similarity` of at least 0.4, `textfold.SimilarityThreshold`, `textfold.SimilarWords`, `textfold.HasSimilar`) (chosen) | `textfold.Match`; the vocabulary `search_words` (00207) of the words of every file's and package's name, kept by triggers; the file search ranks by the ladder, the package suggestions (statement C) and the package list's `relevance` (5000 to 1000) too | A typo, a letter missing, added or changed still finds; the ranks tell an exact hit from a guess; one rule to learn; the similar rung checks thousands of words, not millions of names | Words of three letters get no similar match; under C a punctuation mark outside ASCII counts as a letter at a word's start |
+| (a) One ladder for every search the change touches, best first: the folded name equals the text; starts with it; a word of it starts with it (the text follows a character that is no ASCII letter or digit and nothing outside ASCII); holds it (3 characters or more); holds as a whole word one of the 8 words of all names most like the text (a text of one word, 4 characters or more, pg_trgm's `similarity` of at least 0.4, `textfold.SimilarityThreshold`, `textfold.SimilarWords`, `textfold.HasSimilar`) (chosen) | `textfold.Match`; the vocabulary `search_words` (00214) of the words of every file's and package's name, kept by triggers; the file search ranks by the ladder, the package suggestions (statement C) and the package list's `relevance` (5000 to 1000) too | A typo, a letter missing, added or changed still finds; the ranks tell an exact hit from a guess; one rule to learn; the similar rung checks thousands of words, not millions of names | Words of three letters get no similar match; under C a punctuation mark outside ASCII counts as a letter at a word's start |
 | (b) The text against every name: `strict_word_similarity` through the trigram index (the first build) | `text <<% name_fold` | No table to keep | The index hands the check every name that shares the threshold's share of the text's trigrams: `pluginn` beside `plugin` in a fifth of 1,000,000 files took 0.9 s at 0.5, `pluign` 0.95 s at 0.4 |
 | (c) A GiST trigram index read nearest first (`<<<->`) | Stops after the page | No table to keep | Measured 0.5 to 2.3 s for the same texts at 1,000,000 files, a 139 MB index built in 26 s, a file row's write 48 % dearer |
 | (d) Substring only | `LIKE '%text%'` | Simple | No typo is found |
@@ -36688,6 +36684,7 @@ objects. R-API-048, R-UI-007, R-UI-220.
 | Who may publish | A fold **Who may publish the next version** (a package) or **Who may publish a new name** (each repository of the page of a name), offered where the effective read admits the caller (`policies:read`, or `manage` on the package or the repository), read when opened and every 30 s while open. Rows: every principal with `deploy` (a verdict other than `none`), those who may publish first; **Principal**, **Through** (a role in a project, a policy as a link, the repository's service account, a system role, a CI mapping's grant with "only for the jobs whose claims match"), for a namespace **Names**, and **May publish** in words (As an owner, Manages the repository, Administrator, Yes, Only if added as an owner, Only if named in the reservation, Only through someone who manages the repository). Ten rows, then **Show all N** grows the page (R-UI-215). One line under it: a token can hold less than its owner; a group's members publish through the group (H-2651) |
 | A plain reader | Sees the owners and nothing to change or open: the read of the owners needs `read` (R-AUTHZ-019) |
 | The Bastion | No owners: the block is the main installation's act at `PACKAGE_OWNERS_ACT` (R-UI-223) |
+
 ### Q-UI-1740 · The verification of the target is a card beside the status and a list under the runs
 
 Status: **Decided by the development agent** under the owner's rules "green only for a positive status" (2026-11-02), "errors show all
@@ -36726,6 +36723,7 @@ the owner objects. R-UI-165, R-BAK-019.
 One mark at most, the worst: **n findings** (red), else **Not verified** (warning) for a verification that never ran, is overdue or
 failed, else **Target behind** (warning). A failed verification is "Not verified" here and red on the tab: the dashboard says that the
 target's state is unknown, the tab says why. Beside **No backup yet** no mark: without a backup the verification has nothing to add.
+
 ### Q-UI-1750 · The registration page registers a key for the host it is opened at, and the settings say where that is wrong
 
 Status: **Decided by the development agent** (W25-B, 2026-12-06); it stands until the owner objects. R-AUTH-048, R-UI-004, R-UI-031.
@@ -36841,6 +36839,7 @@ caller may read that holds only the ninth is not found as similar, and which wor
 reach. No row and no word the caller may not read is answered; the text is ranked among readable names only. The vocabulary keeps the
 words of deleted names (a word no live name holds leads to no row). Live; real for a text with many similar words across an
 installation. What would end it: a vocabulary per repository, at the cost of a word row per repository and word.
+
 ### H-2700 · An owner outside the project's members shows the avatar its reference seeds
 
 Stage: a package's **Owners** (Q-UI-1770) and a reservation's owners on the page of a name. The owners' read carries the identity and the

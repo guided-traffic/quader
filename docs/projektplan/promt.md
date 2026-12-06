@@ -2166,7 +2166,7 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   10 s, no other leg; 25 formats add one table row each. **Measurement** (`TestMeasureTheProjectSum`, skipped without
   `QUADER_TEST_MEASURE_QUOTA`): the admission with a project quota, median 0.06 ms at 1 repository, 0.18 ms at 50, 1.4 ms at 500.
 - **#113 A2 built (who may publish under a name: the effective read of R-AUTHZ-024, backend; on A1), in a builder's worktree,
-  landing pending.** `GET /api/v1/authz/effective?repository=&package=|path=|namespace=` ([Q-AUTHZ-360](../spec/authorization.md#q-authz-360--the-shape-of-the-effective-read))
+  landing pending.** `GET /api/v1/authz/effective?repository=&package=|path=|namespace=` ([Q-AUTHZ-361](../spec/authorization.md#q-authz-361--the-shape-of-the-effective-read))
   names every principal that holds actions on a coordinate, or on the names of a namespace as the page of a name names it, with its
   actions and sources (a policy, a project role, the repository's service account, a system role with `content:bypass`, a CI mapping's
   inline grant, `conditional` with its template where it renders from a job's claims), and per principal in a local repository its
@@ -2174,7 +2174,7 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   the reservation that decides it; for a namespace `covers` says whether a principal reaches every name. Gate: `policies:read`, or
   `manage` on the coordinate, after a read of it (a hidden repository answers 404). Read from the index (`Engine.HoldersOn`, a new
   `holders.go`) plus one read-only transaction (`Ownership.Effective`); no migration. Decided by the development agent
-  (Q-AUTHZ-360): disabled principals, the local administrator and `content:metadata-read` are not listed, a group is listed as the
+  (Q-AUTHZ-361): disabled principals, the local administrator and `content:metadata-read` are not listed, a group is listed as the
   group, no paging, no audit event for an answer. Open: a CI project identity that owns a name is not matched to a mapping
   (H-2650); a group's members are not expanded (H-2651); H-2151 stays open for the screens (closed by A4). The explainer stays not built
   (Q-AUTHZ-27). Tests: unit `TestR_AUTHZ_024_TheHoldersOfACoordinate`, `TestR_AUTHZ_024_ThePublishVerdict` (`internal/authz`, an index
@@ -2739,7 +2739,7 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   (discovery, `Users`, `Groups`; filter `<attribute> eq "<value>"`, `startIndex`, `count` up to 1,000, `excludedAttributes=members`;
   PATCH with the quirks Microsoft's and Okta's guides describe), `application/scim+json` and SCIM's error response, the chain's 401 and
   429 below the prefix included; the connector, a service account `scim` that `quader migrate` creates and marks while
-  `auth.scim.enabled` (migration `00218_scim_connector`: `service_account.scim_connector`, one at most, and the triggers that keep it out
+  `auth.scim.enabled` (migration `00215_scim_connector`: `service_account.scim_connector`, one at most, and the triggers that keep it out
   of groups and role bindings, SQLSTATE `AI012`); its token declared in `scim.token.existingSecret` (chart `_scim.tpl`, the migration Job
   alone mounts it; stored without an expiry as the one live token, a removed declaration revokes it, a revoked value stops the run;
   revoke, rotate and issue beside it `409 managed_by_config`) or issued by `POST /api/v1/settings/auth/scim/token` (lifetime of the
@@ -2780,14 +2780,15 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   the role bindings and the members screen. Every payload is a few rows; the run time of each leg falls (the 20 rounds of concurrent
   unbinds and the three race trials are gone).
 - **W-DM, time-limited dismissals (R-VULN-031), 2026-12-06: built in a builder's worktree, landing pending.** The plan
-  `.dev/wdismiss-plan.md`. **The owner's two answers (2026-12-06, as the lead relayed them):** D2, what a finding returns to when its
-  dismissal ends: "it returns to the status it had before it was dismissed" (option b,
+  `.dev/wdismiss-plan.md`. **Decided by the development agent in the planning round of 2026-12-06** under the owner's rules (recorded
+  above with "Valkey D1 presented, 2026-12-06"): D2, what a finding returns to when its dismissal ends: the status it had before it
+  was dismissed (option b,
   [Q-VULN-320](../spec/vulnerability-scanning.md#q-vuln-320--a-finding-whose-dismissal-ends-returns-to-the-status-it-had-before-it-was-dismissed));
   D1, whether a dismissal ends by itself: "Risk accepted" ends after 90 days by default, every other reason stays dismissed permanently
   unless the triager sets an end (option c,
   [Q-VULN-321](../spec/vulnerability-scanning.md#q-vuln-321--a-dismissal-for-an-accepted-risk-ends-after-90-days-every-other-reason-is-permanent)).
   What landed: `dismissedUntil` on the finding, the merge patch, the bulk body and the CSV (422 `in_past`, `too_far`, `not_allowed`);
-  migration `00212_vuln_dismissal_until` (numbered at landing: `dismissed_until`, `status_before_dismissal`, a partial index); the task
+  migration `00213_vuln_dismissal_until` (numbered at landing: `dismissed_until`, `status_before_dismissal`, a partial index); the task
   `vuln-dismissal-expiry` (`13 * * * *`, queue `maintenance`) returns ended dismissals in the reopen's shape (`dismissal_expired`, `block:
   set` and the journal entry when it blocks again); a re-detection after the end returns the same way; the dialog's *Dismissed for*
   (Permanently, 30 days, 90 days, 1 year, Until a date) whose value follows the reason until touched; *Dismissed until* in the status
@@ -2807,12 +2808,12 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   bytes; it starts a worker replica beside the web replica and moves the end into the past by SQL instead of waiting). Every leg: the
   shard that runs `vulnblock` gains about 10 s, the web unit job about 1 s, the UI states about 4 s; nothing per format, no e2e, no
   kind leg.
-- **The owner on D1 of W-VK (a managed Valkey behind a primary endpoint, FULL.md M11, Q-HA-14), 2026-12-06: "a) Ja, neben
-  Sentinel."** — a managed Valkey whose primary endpoint follows a failover is a production topology beside Sentinel; Sentinel stays
-  the reference topology of the local profile and CI, and `highAvailability.enforce` accepts `valkey.mode: endpoint` in both charts
-  (ha-and-helm.md [Q-HA-540](../spec/ha-and-helm.md#q-ha-540--a-managed-valkey-behind-a-primary-endpoint-is-a-production-topology-beside-sentinel);
-  INV-12, ADR-092 and ADR-099 updated in place).
 - **W-VK built (Valkey endpoint mode, plan `.dev/wvalkey-plan.md` § 4), in a builder's worktree, landing pending; before W99-S.**
+  On the owner's answer (a) to D1 (FULL.md M11, Q-HA-14), recorded above with "Valkey D1 presented, 2026-12-06": a managed Valkey whose
+  primary endpoint follows a failover is a production topology beside Sentinel; Sentinel stays the reference topology of the local
+  profile and CI, and `highAvailability.enforce` accepts `valkey.mode: endpoint` in both charts (ha-and-helm.md
+  [Q-HA-540](../spec/ha-and-helm.md#q-ha-540--a-managed-valkey-behind-a-primary-endpoint-is-a-production-topology-beside-sentinel);
+  INV-12, ADR-092 and ADR-099 updated in place).
   `valkey.mode: endpoint` beside `sentinel` and `standalone`, for the main installation and the Bastion; `valkey.address` is the
   primary endpoint, no new key. One code path for both single-address modes in `internal/cluster/valkey_endpoint.go` (the name
   starts with `valkey_`, so W99-S's glob carries it): every attempt reads `HELLO`'s `mode` and `role` (a node in cluster mode is a
@@ -2848,7 +2849,7 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   the same ladder. A hit is decided as the Files listing decides an entry (`Listing: true`), never as an artifact read by path, which
   would list an unlisted repository's files to a reader of its level. The OpenAPI contract is the first code commit, for WS-B.
 - **WS-A built (the file search's API and schema), in a builder's worktree, landing pending; WS-B builds the screens on its OpenAPI
-  commit.** Migration `00207_file_search` (renumbered by whoever lands later): `pg_trgm` created in Quader's schema by a `DO` block that
+  commit.** Migration `00214_file_search` (renumbered by whoever lands later): `pg_trgm` created in Quader's schema by a `DO` block that
   refuses a server without it and one where it lives in another schema, each with the fixing command (checked in `postgres:18.6` as a
   non-superuser owner; CloudNativePG's `18.7-minimal-trixie` image ships it with `trusted = true`); `items.name_fold` with its fill
   (`items.FillFolds`, entry "file names" of `TextFolds`), `items_name_fold`, `items_name_trgm`, `items_modified`, `blobs_sha512`,
@@ -2873,7 +2874,7 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
 - **WS-A: H-2616 closed at the coordinator's word (2026-12-06), before the landing.** A typo of a common word's start took 0.9 s at
   1,000,000 files (`pluginn`, `plugn`). Both written fixes measured on the same rows: a GiST index read nearest first took 0.5 to 2.3 s
   (139 MB, a write 48 % dearer); a vocabulary of the names' words took 0.1 to 30 ms per typo once each similar word is a branch planned
-  for its word. Built: `search_words` in `00207_file_search` (kept by triggers on `items` and `packages`, registered as data), the
+  for its word. Built: `search_words` in `00214_file_search` (kept by triggers on `items` and `packages`, registered as data), the
   similar rung reads the 8 words most like a one-word text (`SearchSimilarWords`, a word that holds the text left out) and then the
   names that hold them as whole words, for files (`SearchFilesSimilar`, one slot per word), the package suggestions and the package
   list. The threshold is now 0.4 (`plugn` finds `plugin`); a text of several words gets no similar rung (`team-a` would find every

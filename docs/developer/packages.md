@@ -52,7 +52,7 @@ the client setup page of the admin UI ([web-ui.md](web-ui.md#package-screens-and
 4. `Service.List` asks the adapters for the versions that match `q` (`FindRanked` of `view.Ranker`, which the host's bridge answers with the format's
    `formats.ViewRanker` where it has one and rank 0 otherwise, R-ANS-057) and `keyword` (`Find`) and for the withheld versions (`Withheld`), then runs
    `PackageViewList`: the CTE `vis` holds the versions that are live, not withheld, in the scope and inside the filters (a text `q` first
-   takes the packages whose name or display name holds it or has a word like it, through `packages_name_trgm` (00207), and those of the
+   takes the packages whose name or display name holds it or has a word like it, through `packages_name_trgm` (00214), and those of the
    versions the format matched, so `vis` reads the matching packages' versions only, [search.md](search.md#the-package-searches); the filter `namespace` is
    the name prefix the format's `catalog.NamespaceRule` makes, R-UI-220), one cheap row each; `qr` zips the matched ids with their ranks; `grouped`
    counts and dates them per format and name and computes `relevance` (5000 to 1000 by the name's rung of the ladder, equal, prefix, word

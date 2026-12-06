@@ -521,8 +521,8 @@ spec/README.md, which should add it in its next change; [Q-UI-2](spec/api-and-ui
 **Context.** On 2026-10-28 the owner stated that high availability of Quader on HA PostgreSQL, HA
 Valkey including Sentinel, and S3 is a core requirement that cannot be deselected. It makes
 [ADR-005](#adr-005--high-availability) concrete and adds Valkey to the services that [ADR-003](#adr-003--postgresql-as-the-database) and [ADR-004](#adr-004--s3-as-binary-storage) fixed.
-On 2026-12-06 the owner widened the Valkey part ([Q-HA-540](spec/ha-and-helm.md#q-ha-540--a-managed-valkey-behind-a-primary-endpoint-is-a-production-topology-beside-sentinel),
-"a) Ja, neben Sentinel."): a managed Valkey whose primary endpoint follows a failover is a production topology beside Sentinel.
+On 2026-12-06 the owner widened the Valkey part ([Q-HA-540](spec/ha-and-helm.md#q-ha-540--a-managed-valkey-behind-a-primary-endpoint-is-a-production-topology-beside-sentinel)):
+a managed Valkey whose primary endpoint follows a failover is a production topology beside Sentinel.
 
 **Decision.** Quader runs highly available on HA PostgreSQL, HA Valkey with Sentinel (or a managed
 Valkey behind a primary endpoint that follows a failover) and S3-compatible object storage. The requirement cannot be deselected: no supported production
@@ -10542,14 +10542,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-191 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+195 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 191 questions</summary>
-194 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
-
-<details>
-<summary>Q-API: 194 questions</summary>
+<summary>Q-API: 195 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -10744,7 +10740,6 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-488](spec/api-and-ui.md#q-api-488--a-snippet-names-the-distributing-bastions-host-else-this-installations) | A snippet names the distributing Bastion's host, else this installation's | Decided by the development agent on 2026-12-01 (the status badges' package 2) | (a) The host of a Bastion that distributes the repository, the first chosen with a select **Host** where several do; else this installation's base URL; a Bastion's pages name the Bastion | — |
 | [Q-API-489](spec/api-and-ui.md#q-api-489--a-narrowed-read-is-compiled-into-the-statement-patterns-as-regular-expressions-the-formats-names-as-rewrite-rules) | A narrowed read is compiled into the statement: patterns as regular expressions, the formats' names as rewrite rules | Decided by the development agent on 2026-12-03 (decision #15 of the open-decisions plan, under the owner's rule "enterprise defaults, generous") | (a) Compile the decision into data the statement applies | [ADR-328](#adr-328--a-format-states-its-documents-paths-and-its-names-other-spellings-as-rewrite-rules-and-a-read-scope-compiles-its-rows) |
 | [Q-API-490](spec/api-and-ui.md#q-api-490--a-dependencys-range-is-read-as-the-formats-client-reads-it-and-what-it-cannot-read-is-unknown) | A dependency's range is read as the format's client reads it, and what it cannot read is unknown | Decided by the development agent on 2026-12-06 (#111, the planner's choices of W111) | (a) Each format reads its ranges as its client does when it resolves, through an optional interface of the format contract (`formats.DependencyRanges`, ADR-333), and answers `unknown` for a text its grammar does not read | [ADR-333](#adr-333--the-format-contract-gains-how-a-formats-client-reads-a-dependencys-range) |
-| [Q-API-500](spec/api-and-ui.md#q-api-500--every-search-of-names-matches-on-one-ladder-equal-prefix-word-start-part-similar) | Every search of names matches on one ladder: equal, prefix, word start, part, similar | Decided by the development agent on 2026-12-06, from the owner's "die best mögliche Suche" (Q-API-274) | (a) One ladder for every search the change touches, best first: the folded name equals the text; starts with it; a word of it starts with it (the text follows a character that is no ASCII letter or digit and nothing outside ASCII); holds it (3 characters or more); has a word like it (4 characters or more, pg_trgm's `strict_word_similarity` of at least 0.5, `textfold.SimilarityThreshold`) | — |
 | [Q-API-500](spec/api-and-ui.md#q-api-500--every-search-of-names-matches-on-one-ladder-equal-prefix-word-start-part-similar) | Every search of names matches on one ladder: equal, prefix, word start, part, similar | Decided by the development agent on 2026-12-06, from the owner's "die best mögliche Suche" (Q-API-274) | (a) One ladder for every search the change touches, best first: the folded name equals the text; starts with it; a word of it starts with it (the text follows a character that is no ASCII letter or digit and nothing outside ASCII); holds it (3 characters or more); holds as a whole word one of the 8 words of all names most like the text (a text of one word, 4 characters or more, pg_trgm's `similarity` of at least 0.4, `textfold.SimilarityThreshold`, `textfold.SimilarWords`, `textfold.HasSimilar`) | — |
 | [Q-API-501](spec/api-and-ui.md#q-api-501--a-file-is-suggested-by-its-name-beside-packages-only-when-its-format-has-no-package-names) | A file is suggested by its name beside packages only when its format has no package names | Decided by the development agent on 2026-12-06 (plan of the file search, §2.4) | (a) The kind `file` alone suggests every file; asked together with `package`, files of a format with package names (`catalog.PackageNames`) are suggested by checksum only, a generic file also by its name | — |
 | [Q-API-502](spec/api-and-ui.md#q-api-502--a-file-is-found-when-the-caller-may-list-it-never-because-it-may-fetch-it-by-its-path) | A file is found when the caller may list it, never because it may fetch it by its path | Decided by the development agent on 2026-12-06 | (a) The Files listing's decision: `ReadScopeOn` per repository, `ReadAll` whole, `ReadRows` per row with `PathsAllowed` on `KindMetadata, Listing: true` and the format's `Classify` | — |
@@ -11066,14 +11061,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTH
 
-123 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+129 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 123 questions</summary>
-121 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
-
-<details>
-<summary>Q-AUTH: 121 questions</summary>
+<summary>Q-AUTH: 129 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11211,10 +11202,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTHZ
 
-163 questions on [spec/authorization.md](spec/authorization.md).
+164 questions on [spec/authorization.md](spec/authorization.md).
 
 <details>
-<summary>Q-AUTHZ: 163 questions</summary>
+<summary>Q-AUTHZ: 164 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11380,7 +11371,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-343](spec/authorization.md#q-authz-343--a-path-pattern-that-restricts-is-refused-on-a-repository-whose-packages-have-no-path) | A path pattern that restricts is refused on a repository whose packages have no path | Decided by the owner on 2026-12-01 | (c), for every format whose packages have no path. | [ADR-174](#adr-174--the-format-contract-names-the-file-of-a-version-decides-many-paths-at-once-and-gives-formats-the-versions-a-caller-may-read) |
 | [Q-AUTHZ-344](spec/authorization.md#q-authz-344--a-name-reservation-is-a-manual-claim-with-owners) | A name reservation is a manual claim with owners | Decided by the owner on 2026-12-06 | (a) A claim with owners | [ADR-056](#adr-056--package-ownership-is-decided-by-the-first-publish) |
 | [Q-AUTHZ-360](spec/authorization.md#q-authz-360--an-installation-may-run-without-an-administrator-and-a-project-without-an-owner) | An installation may run without an administrator, and a project without an Owner | Decided by the owner on 2026-12-06 | (b) No guard | — |
-| [Q-AUTHZ-360](spec/authorization.md#q-authz-360--the-shape-of-the-effective-read) | The shape of the effective read | Decided by the development agent for #113 (2026-12-06), within the owner's #32-D1 "Option A" | — | — |
+| [Q-AUTHZ-361](spec/authorization.md#q-authz-361--the-shape-of-the-effective-read) | The shape of the effective read | Decided by the development agent for #113 (2026-12-06), within the owner's #32-D1 "Option A" | — | — |
 | [Q-AUTHZ-380](spec/authorization.md#q-authz-380--the-identity-provider-reaches-every-user-but-the-local-administrator-through-scim) | The identity provider reaches every user but the local administrator through SCIM | Decided by the owner on 2026-12-06 | (a), with exactly one exception: the local administrator, which SCIM never sees (`404` on every route) and never changes. | — |
 
 </details>
@@ -14328,23 +14319,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-913 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+925 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 910 questions</summary>
-912 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
-
-<details>
-<summary>Q-UI: 912 questions</summary>
-909 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
-
-<details>
-<summary>Q-UI: 910 questions</summary>
-<summary>Q-UI: 913 questions</summary>
-914 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
-
-<details>
-<summary>Q-UI: 914 questions</summary>
+<summary>Q-UI: 925 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15258,14 +15236,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1708](spec/api-and-ui.md#q-ui-1708--a-list-shows-vulnerabilities-and-malware-scan-apart-where-it-has-the-room-and-joined-where-it-has-not-each-line-naming-its-subject) | A list shows Vulnerabilities and Malware scan apart where it has the room and joined where it has not, each line naming its subject | Decided by the owner on 2026-12-06 | — | — |
 | [Q-UI-1709](spec/api-and-ui.md#q-ui-1709--used-by-marks-only-a-range-that-does-not-hold-the-version-or-cannot-be-read) | Used by marks only a range that does not hold the version or cannot be read | Decided by the development agent on 2026-12-06 | (a) A mark only for the exceptions: **other version**, a neutral badge, where the range does not hold; **range not read**, muted, where it cannot be told; nothing where it holds; the sentence with both values on hover and focus | — |
 | [Q-UI-1710](spec/api-and-ui.md#q-ui-1710--a-runtime-a-version-declares-is-a-fact-of-its-card-and-its-details-and-its-end-of-life-a-part-of-every-lists-statement) | A runtime a version declares is a fact of its card and its details, and its end of life a part of every list's statement | Decided by the development agent under the owner's rules "a pattern decided at one format holds for every format" and "column help never row-specific" | (a) The card's line of facts names every runtime with its verdict, the details list them with the source; a list says "runtime end of life" as it says "OS end of life", also beside N/A | — |
-| [Q-UI-1760](spec/api-and-ui.md#q-ui-1760--the-tab-files-searches-the-top-bars-text-by-content-or-by-name-and-keeps-every-other-filter-in-the-drawer) | The tab Files searches the top bar's text by content or by name, and keeps every other filter in the drawer | Decided by the development agent on 2026-12-06 (plan of the file search, §2.5, under "simple by default, details on demand") | (a) The top bar's text is the search: a checksum's form searches by content, any other text by name; path, project, repository, format and the dates in the drawer | — |
-| [Q-UI-1761](spec/api-and-ui.md#q-ui-1761--a-hit-shows-what-matched-and-a-similar-name-says-so) | A hit shows what matched, and a similar name says so | Decided by the development agent on 2026-12-06, from the owner's "die best mögliche Suche" (Q-API-274) | (a), in the field's entries and in the tab's rows alike. | — |
-| [Q-UI-1762](spec/api-and-ui.md#q-ui-1762--a-folders-filter-leads-to-the-file-search-of-that-folder) | A folder's filter leads to the file search of that folder | Decided by the development agent on 2026-12-06 (plan of the file search, §2.12; Q-UI-513 revisited) | (a) The note "The filter searches the N entries loaded so far" gains **Search every file in this folder**: the tab Files with the filter's text, `repository` and `pathGlob=<folder>/**` | — |
-| [Q-UI-1763](spec/api-and-ui.md#q-ui-1763--the-results-page-reads-its-shown-tab-again-every-30-s) | The results page reads its shown tab again every 30 s | Decided by the development agent on 2026-12-06 under the owner's rule "no view needs a reload" (2026-11-24) | — | — |
-| [Q-UI-1764](spec/api-and-ui.md#q-ui-1764--a-file-hit-is-a-table-row-at-1024-px-its-size-under-its-name-and-one-act-for-every-format) | A file hit is a table row at 1,024 px: its size under its name, and one act for every format | Decided by the development agent on 2026-12-06, from the renders of the tab Files | (a) The size on the name's second line with the folder; the act the terminal sign of a list's row for every file | — |
 | [Q-UI-1730](spec/api-and-ui.md#q-ui-1730--a-repositorys-names-are-a-closed-section-of-its-settings-one-row-per-claim) | A repository's names are a closed section of its settings, one row per claim | Decided by the development agent for #32 A3 (2026-12-06), within the owner's #32-D1 "Option A" (a reservation is a manual claim with owners, [Q-AUTHZ-344](spec/authorization.md#q-authz-344--a-name-reservation-is-a-manual-claim-with-owners)) and his rule "simple by default, details on demand" | — | — |
 | [Q-UI-1731](spec/api-and-ui.md#q-ui-1731--the-person-field-searches-the-members-a-maintainer-reads-and-names-a-projects-ci-mapping) | The person field searches the members a Maintainer reads, and names a project's CI mapping | Decided by the development agent for #32 A3 (2026-12-06) under R-UI-150's "the field never widens" (Q-UI-581) | (a) A Maintainer searches the project's members, which every member reads | — |
-| [Q-UI-1770](spec/api-and-ui.md#q-ui-1770--a-packages-owners-are-a-block-of-its-details-who-may-publish-a-fold-read-when-opened) | A package's owners are a block of its Details, who may publish a fold read when opened | Decided by the development agent for #113 A4 (2026-12-06), within the owner's #32-D1 "Option A" and his rules "simple by default, details on demand", "wherever a person is chosen, the person search", "one scrollbar per page" | (a) The owners a block of the package's closed **Details**, with their changes; who may publish a fold under them, read when opened | — |
 | [Q-UI-1740](spec/api-and-ui.md#q-ui-1740--the-verification-of-the-target-is-a-card-beside-the-status-and-a-list-under-the-runs) | The verification of the target is a card beside the status and a list under the runs | Decided by the development agent under the owner's rules "green only for a positive status" (2026-11-02), "errors show all available info" (2026-11-25), "one scrollbar per page" (2026-11-25) and "settings help behind an info sign" (2026-11-27) | (a) A card **Verification** beside Status and a list **Verifications** under Runs | — |
 | [Q-UI-1741](spec/api-and-ui.md#q-ui-1741--an-opened-verification-lists-its-findings-by-kind-object-and-backup) | An opened verification lists its findings by kind, object and backup | Decided by the development agent | — | — |
 | [Q-UI-1742](spec/api-and-ui.md#q-ui-1742--the-dashboard-names-the-worst-of-the-verification-beside-the-last-backup) | The dashboard names the worst of the verification beside the last backup | Decided by the development agent under the owner's rule "every place that shows the same thing" (2026-11-19) | — | — |
@@ -15273,19 +15245,21 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1751](spec/api-and-ui.md#q-ui-1751--several-keys-are-one-snippet-each-further-key-the-pages-next-step) | Several keys are one snippet, each further key the page's next step | Decided by the development agent under the owner's #25-D1 (2026-12-06: "sorge aber dafür, dass mehrere Security-Keys/Passkeys registriert werden können.") | (a) One page registers key after key; the snippet holds every key of the visit as one list, the next name `key-<n>` proposed, **Register another key** in place of the first button, one line that suggests a spare; each key a fresh user handle, the visit's keys excluded | — |
 | [Q-UI-1752](spec/api-and-ui.md#q-ui-1752--a-failed-security-key-step-is-a-notice-of-the-browsers-error-a-refusal-after-a-key-names-the-key-too) | A failed security-key step is a notice of the browser's error, a refusal after a key names the key too | Decided by the development agent | (a) A notice of its own (`<quader-key-failure>`): a sentence per error name, then **Browser error** (`NotAllowedError`), **Browser's message** as the browser wrote it, the time and **Copy report**; after an assertion `invalid_credentials` says "The user name, the password or the security key was not accepted." | — |
 | [Q-UI-1753](spec/api-and-ui.md#q-ui-1753--the-banner-of-a-local-administrator-session-names-its-key-or-warns-of-the-password-alone) | The banner of a local administrator session names its key, or warns of the password alone | Decided by the development agent | (a) The first notice of `<quader-banner>` on every screen of the session, from `whoami`: "Local administrator session. Signed in with the security key `safe-a`." in the notice's colour, or "Warning: local administrator session. Signed in with the password alone." with **Register a security key** | — |
+| [Q-UI-1760](spec/api-and-ui.md#q-ui-1760--the-tab-files-searches-the-top-bars-text-by-content-or-by-name-and-keeps-every-other-filter-in-the-drawer) | The tab Files searches the top bar's text by content or by name, and keeps every other filter in the drawer | Decided by the development agent on 2026-12-06 (plan of the file search, §2.5, under "simple by default, details on demand") | (a) The top bar's text is the search: a checksum's form searches by content, any other text by name; path, project, repository, format and the dates in the drawer | — |
+| [Q-UI-1761](spec/api-and-ui.md#q-ui-1761--a-hit-shows-what-matched-and-a-similar-name-says-so) | A hit shows what matched, and a similar name says so | Decided by the development agent on 2026-12-06, from the owner's "die best mögliche Suche" (Q-API-274) | (a), in the field's entries and in the tab's rows alike. | — |
+| [Q-UI-1762](spec/api-and-ui.md#q-ui-1762--a-folders-filter-leads-to-the-file-search-of-that-folder) | A folder's filter leads to the file search of that folder | Decided by the development agent on 2026-12-06 (plan of the file search, §2.12; Q-UI-513 revisited) | (a) The note "The filter searches the N entries loaded so far" gains **Search every file in this folder**: the tab Files with the filter's text, `repository` and `pathGlob=<folder>/**` | — |
+| [Q-UI-1763](spec/api-and-ui.md#q-ui-1763--the-results-page-reads-its-shown-tab-again-every-30-s) | The results page reads its shown tab again every 30 s | Decided by the development agent on 2026-12-06 under the owner's rule "no view needs a reload" (2026-11-24) | — | — |
+| [Q-UI-1764](spec/api-and-ui.md#q-ui-1764--a-file-hit-is-a-table-row-at-1024-px-its-size-under-its-name-and-one-act-for-every-format) | A file hit is a table row at 1,024 px: its size under its name, and one act for every format | Decided by the development agent on 2026-12-06, from the renders of the tab Files | (a) The size on the name's second line with the folder; the act the terminal sign of a list's row for every file | — |
+| [Q-UI-1770](spec/api-and-ui.md#q-ui-1770--a-packages-owners-are-a-block-of-its-details-who-may-publish-a-fold-read-when-opened) | A package's owners are a block of its Details, who may publish a fold read when opened | Decided by the development agent for #113 A4 (2026-12-06), within the owner's #32-D1 "Option A" and his rules "simple by default, details on demand", "wherever a person is chosen, the person search", "one scrollbar per page" | (a) The owners a block of the package's closed **Details**, with their changes; who may publish a fold under them, read when opened | — |
 
 </details>
 
 ### Q-VULN
 
-217 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+220 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 217 questions</summary>
-218 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
-
-<details>
-<summary>Q-VULN: 218 questions</summary>
+<summary>Q-VULN: 220 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15506,8 +15480,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-303](spec/vulnerability-scanning.md#q-vuln-303--an-image-that-holds-java-archives-says-that-they-were-not-analysed) | An image that holds Java archives says that they were not analysed | Decided by the development agent under the owner's rule that a client gets no wrong answer | (a) The check of the layers notes a regular file whose name ends in one of the four, the scanner states it with the analysis, the worker keeps it with the analysis and the scan row, the version report and its tab say it | — |
 | [Q-VULN-304](spec/vulnerability-scanning.md#q-vuln-304--a-package-is-capped-when-it-cannot-run-on-any-supported-release-of-its-runtime) | A package is capped when it cannot run on any supported release of its runtime | Decided by the development agent | (a), decided by the development agent. | — |
 | [Q-VULN-305](spec/vulnerability-scanning.md#q-vuln-305--the-end-of-life-data-is-endoflifedates-one-file-read-as-the-other-sources) | The end-of-life data is endoflife.date's one file, read as the other sources | Decided by the development agent | — | — |
-| [Q-VULN-320](spec/vulnerability-scanning.md#q-vuln-320--a-finding-whose-dismissal-ends-returns-to-the-status-it-had-before-it-was-dismissed) | A finding whose dismissal ends returns to the status it had before it was dismissed | Decided by the owner on 2026-12-06 | (b) The status before the dismissal | — |
-| [Q-VULN-321](spec/vulnerability-scanning.md#q-vuln-321--a-dismissal-for-an-accepted-risk-ends-after-90-days-every-other-reason-is-permanent) | A dismissal for an accepted risk ends after 90 days, every other reason is permanent | Decided by the owner on 2026-12-06 | (c) By reason: *90 days* for *Risk accepted*, *Permanently* for the four others | — |
+| [Q-VULN-320](spec/vulnerability-scanning.md#q-vuln-320--a-finding-whose-dismissal-ends-returns-to-the-status-it-had-before-it-was-dismissed) | A finding whose dismissal ends returns to the status it had before it was dismissed | Decided by the development agent in the planning round of 2026-12-06, under the owner's rules (W-DM, D2; recorded in [promt.md](projektplan/promt.md) with the entry "Valkey D1 presented, 2026-12-06") | (b) The status before the dismissal | — |
+| [Q-VULN-321](spec/vulnerability-scanning.md#q-vuln-321--a-dismissal-for-an-accepted-risk-ends-after-90-days-every-other-reason-is-permanent) | A dismissal for an accepted risk ends after 90 days, every other reason is permanent | Decided by the development agent in the planning round of 2026-12-06, under the owner's rules (W-DM, D1; recorded in [promt.md](projektplan/promt.md) with the entry "Valkey D1 presented, 2026-12-06") | (c) By reason: *90 days* for *Risk accepted*, *Permanently* for the four others | — |
 | [Q-VULN-322](spec/vulnerability-scanning.md#q-vuln-322--a-dismissal-ends-by-an-hourly-task-in-the-shape-of-a-reopen-and-tells-nobody-in-advance) | A dismissal ends by an hourly task in the shape of a reopen, and tells nobody in advance | Decided by the development agent | (a) The task of the specification, hourly, each return the evaluation's reopen in shape | — |
 
 </details>

@@ -11,7 +11,7 @@ import { PrincipalLine } from '../../shared/ui/principal-line';
 import { PUBLISHERS_SHOWN, choiceOfPrincipal, coversText, publisherRows, publishes, sourceText, verdictText } from './owners-model';
 
 /**
- * Who may publish in one local repository (R-AUTHZ-024, Q-AUTHZ-360; R-API-048, R-UI-220): the next version of a package, or a new name
+ * Who may publish in one local repository (R-AUTHZ-024, Q-AUTHZ-361; R-API-048, R-UI-220): the next version of a package, or a new name
  * of a namespace. A table of every principal that holds `deploy` there, those who may publish first, with where the right comes from
  * and what package ownership and the reservation make of it; for a namespace also whether the right reaches every name. Ten rows, then
  * **Show all** grows the page (R-UI-215). Read when it is shown, and again while it is seen (R-UI-213); a failure shows everything the
