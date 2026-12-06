@@ -2143,6 +2143,13 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   (`BastionServedUnknown`, as W82-E's cleanup condition): nothing removed there, the run's result names it under `held` with the reason and
   logs it; the per-registration decision is the leaf package `internal/bastion/servedknown`. Tests: one unit case each in `formatdata/oci`,
   `remotecache` and `servedknown` (microseconds).
+- **The owner on the preview of the column Security, 2026-12-06: "Spalten-Vorschau freigeben"** — lands: each line names its subject
+  (Option A) and a list shows Vulnerabilities and Malware scan in two columns where its own room holds them, the joint column Security
+  where it does not, stacked rows below that (Option a); the German npm list with Downloads and the NuGet table with the widest row stay
+  tables at 1,024 px with 3 px to spare (shown in the preview). Status badges keep their words (decided by the development agent).
+- **The owner on #68-O1 (a remote's cache fill against a quota), 2026-12-06: "#68-O1: Wie du empfohlen hast"** — option (a): a fill
+  is never refused by a quota but counts; uploads, publishes, pushes, imports, mirror passes, syncs and bulk downloads stop at it;
+  repository quotas exist on local repositories only; a project may go over its quota through its own remotes, and the screen says so.
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
   `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,
