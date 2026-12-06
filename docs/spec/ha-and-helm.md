@@ -1384,6 +1384,7 @@ Quader MUST behave as in this table. Each row is exercised by the failure-inject
 | S3 throttling (`503 SlowDown`) | SDK retryer | Retries with backoff (R-STOR-033) | Higher latency | The content-addressed key layout spreads load across prefixes (R-HA-050) |
 | S3 credentials fail (expired web identity, revoked key) | `InvalidAccessKeyId`, `SignatureDoesNotMatch`, `ExpiredToken` and the other answers that name the credential, or a refresh error; a plain `AccessDenied` for one operation is an answer about the request and does not count ([Q-HA-254](#q-ha-254--a-store-answer-that-rejects-the-credential-counts-against-the-object-store-circuit)) | Counted as object-store failure: the circuit opens after `failure_threshold` of them; one `WARN` line when it opens, with the credential source and the store's code, never the secret | As the outage rows | Fix the credential; static key files are re-read (R-STOR-031) |
 | Valkey primary lost or switched over (Sentinel failover) | Command errors, timeouts, `READONLY`, closed connections; Sentinel's `switch-master` event as an early hint | Each Valkey use falls back for that call (R-HA-057); the client re-resolves the primary through Sentinel and checks its `ROLE` (R-HA-056); after `valkey.circuit_breaker.failure_threshold` failures the circuit skips Valkey for `open_duration`; replicas stay ready (Q-HA-13); a replica that starts during the failover holds its first readiness until the new primary answers, at most `valkey.startup_answer_timeout` (Q-HA-293) | None; latency rises; a concurrent cache miss may be fetched upstream once per replica instead of once | Automatic, within Sentinel's `down-after-milliseconds` plus the failover and one reconnect backoff; when the election of the remaining Sentinels is split (two Sentinels left after a drain or a node loss), Sentinel starts the next automatic failover only after twice `failover-timeout` (2 minutes at the default), and Quader runs degraded until then or until the primary returns (R-HA-057) |
+| Valkey primary moved by the provider (endpoint mode) | `READONLY` from the demoted node (the health probe's write meets it within `valkey.health_check_interval`), closed connections, a reconnect that lands on another address | Each Valkey use falls back for that call (R-HA-057); the client connects to the endpoint again, checks `HELLO`'s role and waits with backoff while the name still names a replica (R-HA-056 "Endpoint mode"); replicas stay ready | None; latency rises | Automatic, once the provider's DNS name or Service names the promoted node and the cluster's DNS cache has let it through: Quader has no bound of its own ([H-2640](#h-2640--in-endpoint-mode-the-failover-window-is-the-providers)). A reconnect to an unchanged address is not counted in `quader_valkey_primary_changes_total`; its new subscription runs the change-log poll |
 | Sentinel quorum lost (fewer than a majority of Sentinels reachable) | Sentinel queries fail or time out; `quader_valkey_sentinels_reachable`, the number of configured Sentinels that answered the last probe of all of them (R-HA-056 step 4, R-HA-057) | Existing connections to the primary keep working; a reconnect needs one reachable Sentinel; no failover can happen meanwhile | None while the primary is healthy; if the primary fails too, as the next row | Restore the Sentinels; alert `QuaderValkeySentinelsDegraded` |
 | Valkey unavailable for every replica, for any duration | Circuit open on every replica, `valkey` check, alert `QuaderValkeyUnavailable` | Degraded mode (R-HA-057): fetch collapse and negative caching per replica, rate limits approximated per replica, changes applied at the next change-log poll (R-HA-004); replicas stay ready; a replica started during the outage becomes ready degraded once `valkey.startup_answer_timeout` (30 s) has passed without an answer (Q-HA-13, Q-HA-293) | None; upstream load rises, changes take up to `cluster.epoch_poll_interval` | Automatic; nothing to repair in Valkey |
 | Valkey unreachable from one replica only | Its circuit opens; peers' do not; alert `QuaderValkeyUnavailableSingleReplica` | That replica runs in degraded mode; it stays ready | None | Automatic when its path heals; otherwise the responder deletes the pod |
@@ -2675,7 +2676,8 @@ next handshake without a restart; a failed read keeps the material that works an
 Valkey holds Quader's shared ephemeral state (INV-3); [architecture.md](architecture.md) R-ARCH-030
 decides what goes there, and R-ARCH-031 specifies the client. This requirement owns the `valkey`
 configuration keys, the supported topologies, the server settings and what the chart wires.
-Valkey with Sentinel is an owner constraint (INV-12).
+Valkey with Sentinel is an owner constraint (INV-12); since 2026-12-06 a managed Valkey whose primary endpoint follows a
+failover is a production topology beside it (the owner's [Q-HA-540](#q-ha-540--a-managed-valkey-behind-a-primary-endpoint-is-a-production-topology-beside-sentinel)).
 
 Three settings weaken the connection and are refused unless named: `valkey.sentinel.tls: false`
 (plaintext Sentinel connections) and `valkey.tls.mode: disable` each require `valkey.allow_insecure: true`,
@@ -2687,10 +2689,18 @@ and `valkey.key_prefix` must end in `:` (Q-HA-30).
 |---|---|
 | A Valkey primary with at least one replica and at least three Sentinels, each on a different node; run by an operator, a Helm chart or the platform team, in the cluster or on virtual machines | Supported; the reference topology, which the local profile runs (R-HA-051) |
 | A managed Valkey service that exposes Sentinel | Supported, with the same configuration |
-| A managed service that offers a primary endpoint whose DNS name follows failover, without Sentinel (for example Amazon ElastiCache with Multi-AZ, [auto failover](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/AutoFailover.html)) | `valkey.mode: endpoint`, P1 (Deferred) |
-| Valkey Cluster (sharded) | Not supported (Deferred) |
+| A managed Valkey with cluster mode disabled that offers a primary endpoint whose DNS name follows a failover, without Sentinel, or a Service of a platform team that selects the primary pod | `valkey.mode: endpoint`; Supported, and `highAvailability.enforce` accepts it ([Q-HA-540](#q-ha-540--a-managed-valkey-behind-a-primary-endpoint-is-a-production-topology-beside-sentinel)). The replicas and the failover are the provider's: Quader cannot see whether the endpoint has a replica, so an endpoint without one passes `enforce` as well |
+| Valkey Cluster (sharded), and every service that speaks only the cluster protocol | Not supported (Deferred); endpoint mode refuses a node in cluster mode as a configuration error (Q-HA-541) |
 | One Valkey instance | `valkey.mode: standalone`, development only; the chart refuses it with `highAvailability.enforce` (R-HA-029) |
 
+- **Which managed services fit endpoint mode** (from their documentation, 2026-12-06; none was run against): Amazon
+  ElastiCache for Valkey with cluster mode disabled and Multi-AZ, Valkey 9.0 since 2026-05 (its primary endpoint's DNS name moves
+  to the promoted replica, [auto failover](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/AutoFailover.html)); Google
+  Memorystore for Valkey with cluster mode disabled, whose Valkey 9 offer was not checked
+  ([HA and replicas](https://docs.cloud.google.com/memorystore/docs/valkey/ha-and-replicas)). They do not fit: ElastiCache with
+  cluster mode enabled, ElastiCache Serverless and MemoryDB (cluster protocol), and Azure's caches, which run Redis, not Valkey
+  (Quader refuses a server that is not Valkey, R-ARCH-031). A managed ACL must allow every command of R-ARCH-031's rule; a refused
+  one stops the first readiness with `NOPERM` and the command (Q-HA-331).
 - **The chart bundles no Valkey and no Sentinel** (R-HA-028), as it bundles no PostgreSQL and no
   object store: production needs them highly available, and their upgrades, failover drills and
   memory sizing belong to whoever runs them. Ways to run them, as of 2026-10-28: the official
@@ -2743,6 +2753,34 @@ credentials for Sentinels:
 6. While no Sentinel answers, connections to a primary that still answers `ROLE` as primary stay in
    use; new connections wait for a Sentinel.
 
+**Endpoint mode** (`valkey.mode: endpoint`, [Q-HA-541](#q-ha-541--how-the-endpoint-mode-follows-a-failover)). The client
+connects to `valkey.address`, the `host:port` of a primary endpoint, and nothing names the primary to it; `valkey.sentinel.*` is
+not read. TLS (`valkey.tls.*`, with `server_name` for a certificate of another name), the credentials (an AUTH token is a password
+of the default user, an ACL user a username and a password), the timeouts, the breaker and `max_conn_lifetime` apply as in
+Sentinel mode. Standalone mode is the same code with one instance, for development.
+
+1. Every connection attempt reads `HELLO`'s `mode` and `role`. A node in cluster mode is a configuration error that stops the
+   first readiness ("the endpoint is a Valkey Cluster; Quader supports a primary endpoint with cluster mode disabled", Q-HA-13).
+   A node that is not the primary is a failed attempt with the backoff of `valkey.reconnect.*`, reported as `connecting` with
+   "the endpoint names a replica": the provider's DNS may still name the old node.
+2. A `READONLY` reply to any call, the health probe's write of every `valkey.health_check_interval` included, starts one rebind:
+   a new client to the same address, whose dial resolves the name again, checked as in step 1 and swapped in for the old client,
+   which is closed with its Pub/Sub connection. `READONLY` stays neutral for the breaker, so `open_duration` does not hold the
+   rebind back.
+3. A rebind after `READONLY` is a primary change whatever the address (behind a Service the address stays): the change-log poll,
+   the flight waiters' re-check and a Bastion's look at the installation mark run, and `quader_valkey_primary_changes_total`
+   counts it. A reconnect after a broken connection that lands on another address than before starts a rebind as well, and counts
+   when the new address differs. A reconnect to the same address is not counted; the Pub/Sub connection broke too and its new
+   subscription runs the change-log poll (R-ARCH-018).
+4. The Pub/Sub connection checks `ROLE` before it subscribes and is closed when the node is not the primary: a provider closes a
+   demoted node's connections, and a redial before the name moved would subscribe on the replica and stay there.
+5. The status's primary is the peer address of the client's first connection; no address appears in the installation facts.
+   No trust warning is logged: the name is the operator's and `verify-full` checks it (H-64 is Sentinel-specific).
+
+How long a failover takes in endpoint mode is the provider's: the time until its DNS name or Service names the promoted node,
+plus the cluster's DNS cache, plus at most `valkey.health_check_interval` until a quiet replica meets `READONLY` and
+`valkey.reconnect.max_backoff` between rebind attempts ([H-2640](#h-2640--in-endpoint-mode-the-failover-window-is-the-providers)).
+
 **Connection rules.**
 
 - Every Valkey call carries `valkey.command_timeout`. No Valkey call runs inside a PostgreSQL
@@ -2781,7 +2819,7 @@ Configuration:
 
 ```yaml
 valkey:
-  mode: sentinel                     # default (proposed): sentinel | standalone (development only); endpoint is P1
+  mode: sentinel                     # default: sentinel | endpoint (a primary endpoint that follows a failover) | standalone (development only)
   sentinel:
     addresses: []                    # required in sentinel mode; example: [quader-valkey-sentinel-0.quader-valkey-sentinel.quader.svc:26379, quader-valkey-sentinel-1.quader-valkey-sentinel.quader.svc:26379, quader-valkey-sentinel-2.quader-valkey-sentinel.quader.svc:26379]
     primary_name: ""                 # required in sentinel mode; example: quader (the name in "sentinel monitor")
@@ -2789,7 +2827,7 @@ valkey:
     password_file: ""                # default (proposed): empty = Sentinels without password; set by the chart
     tls: true                        # default (proposed): use valkey.tls for Sentinel connections too
     refresh_interval: 5s             # default (proposed): periodic reconciliation with the Sentinels (R-ARCH-031)
-  address: ""                        # standalone mode only; example: localhost:6379
+  address: ""                        # endpoint and standalone mode only; example: quader-valkey.abc123.ng.0001.euc1.cache.amazonaws.com:6379
   key_prefix: "quader:"               # default (proposed)
   username_file: ""                  # default (proposed): empty = the "default" user; set by the chart
   password_file: ""                  # set by the chart from secrets.valkey
@@ -4290,7 +4328,8 @@ The chart MUST refuse to render, naming the offending value, before anything is 
 | `terminationGracePeriodSeconds` of a role < `config.health.shutdown_drain_delay` + 15 s | both |
 | `api`, `packages`, a path pool or an endpoint pool without `resources.limits.memory`, or with one that admits fewer than 64 requests: ⌊0.8 × `config.runtime.memory_limit_ratio` × the limit ÷ the request bytes of R-ARCH-005⌋, from `config.storage.download.buffer_size`, `hold_back` and `config.storage.object_store.http.receive_window` (R-HA-036, Q-HA-70), or whose kernel share holds fewer than 64 send buffers: ⌊0.8 × (1 − the ratio) × the limit ÷ twice `config.server.send_buffer` (4 MiB with `0`)⌋ (Q-ARCH-500), or whose 0.2 × the ratio × the limit, what the slots leave, is less than the replica's own 64 MiB (Q-ARCH-1074), or whose heap gate's low-water mark, 0.7 × the ratio × the limit, the cache budgets plus the replica's own 64 MiB reach (Q-HA-508) | the limit, the Deployment or the slot count and the values it comes from; for the replica's own share the bytes left, its own and the least limit; for the low-water mark the mark, the budgets and the least limit |
 | `config.valkey.mode: sentinel` with `config.valkey.sentinel.addresses` or `config.valkey.sentinel.primary_name` empty | the value |
-| `highAvailability.enforce` and `config.valkey.mode` other than `sentinel`, or fewer than 3 Sentinel addresses | `config.valkey.mode` or `config.valkey.sentinel.addresses` |
+| `highAvailability.enforce` and `config.valkey.mode: standalone`, or `sentinel` with fewer than 3 Sentinel addresses; `endpoint` passes ([Q-HA-540](#q-ha-540--a-managed-valkey-behind-a-primary-endpoint-is-a-production-topology-beside-sentinel)) | `config.valkey.mode` or `config.valkey.sentinel.addresses` |
+| `config.valkey.mode: endpoint` or `standalone` with `config.valkey.address` empty; a mode other than `sentinel`, `endpoint` or `standalone` | `config.valkey.address` or `config.valkey.mode` |
 | `secrets.valkey.existingSecret` empty | the value |
 | `config.valkey.tls.mode: disable` without `config.valkey.allow_insecure: true` | both |
 | `config.database.pooler.mode: transaction` with `config.database.session_host` empty or equal to `config.database.host` | `config.database.session_host` |
@@ -6901,7 +6940,6 @@ Acceptance criteria: the suite exists, runs as described, and is green before an
 | HA-073 | Later | Message-broker TLS for a scanning component |
 | quader-only | P2 | Read-only queries routed to PostgreSQL standbys |
 | quader-only | P2 | Worker autoscaling on queue depth (`quader_jobs_oldest_queued_age_seconds` through an external metrics adapter) |
-| quader-only | P1 | Valkey endpoint mode for managed services that offer a failover-following primary endpoint but no Sentinel (Q-HA-14) |
 | quader-only | P2 | Valkey Cluster (sharded) as a supported topology (Q-HA-14) |
 | quader-only | Later | Active-active operation across sites |
 
@@ -7475,7 +7513,54 @@ Valkey memory than one node offers, which calls for (c).
 
 **Applied in the spec:** R-HA-056: the topology table and the configuration's `mode`. R-HA-029:
 Sentinel mode with at least three addresses under `highAvailability.enforce`. Deferred: the endpoint
-mode (P1) and Valkey Cluster (P2).
+mode (P1) and Valkey Cluster (P2). **Applied on 2026-12-06:** the endpoint mode is built
+([Q-HA-541](#q-ha-541--how-the-endpoint-mode-follows-a-failover)) and is a production topology beside Sentinel by the owner's
+[Q-HA-540](#q-ha-540--a-managed-valkey-behind-a-primary-endpoint-is-a-production-topology-beside-sentinel); Valkey Cluster stays
+deferred.
+
+### Q-HA-540 · A managed Valkey behind a primary endpoint is a production topology beside Sentinel
+
+Status: **Decided by the owner on 2026-12-06** — option (a), "a) Ja, neben Sentinel."
+
+Context: INV-12 and [ADR-092](../decisions.md#adr-092--high-availability-on-ha-postgresql-ha-valkey-with-sentinel-and-s3) read "HA
+Valkey with Sentinel … Quader finds the primary through Sentinel". The endpoint mode of Q-HA-14 lets an installation run without
+Sentinel, so whether `highAvailability.enforce` accepts it changes that constraint.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Yes, beside Sentinel | INV-12 and ADR-092 read "HA Valkey with Sentinel, or a managed Valkey whose primary endpoint follows a failover"; `highAvailability.enforce` accepts `mode: endpoint` as it accepts a managed PostgreSQL it cannot inspect; Sentinel stays the reference topology the local profile and CI run | An installation on a managed Valkey keeps every other check of `enforce` (two replicas per role, the budgets, the spread); the replicas and the failover are the provider's, as a managed PostgreSQL's are | Quader cannot see whether the provider runs a replica: an endpoint without one passes `enforce` (the manual says so) |
+| (b) Built, but `enforce` refuses it like standalone | INV-12 unchanged in letter | No change of the constraint | An installation on a managed Valkey must switch `enforce` off and loses the replica, budget and spread checks with it |
+| (c) Not built | The topology row closed as not wanted | Nothing to test | A managed Valkey without Sentinel access stays out for good |
+
+**Choice:** (a). **Applied in the spec:** INV-12 ([README.md](README.md#design-invariants)), ADR-092 and ADR-099, R-HA-056 (the
+topology table, "Endpoint mode"), R-HA-029 (the rows of `config.valkey.mode`), [bastion.md](bastion.md) R-BAS-034 (the Bastion's
+Valkey has the mode too). Code: `_validate.tpl` of both charts.
+
+### Q-HA-541 · How the endpoint mode follows a failover
+
+Status: **Decided by the development agent on 2026-12-06** — selected from the options below; it stands until the owner objects.
+
+Context: in endpoint mode no Sentinel names the primary. valkey-go's single client dials `valkey.address` again for every broken
+connection (so a new connection already resolves the name again), but a demoted node can keep its connections open and answers a
+write with `READONLY`, which the client treats as neutral and reconnects nothing on (R-ARCH-031). What Quader keeps in Valkey loses
+nothing at a failover (R-ARCH-030), so the mode needs what Sentinel mode needs: get off the demoted node, subscribe again on the
+new primary, run the primary-change hooks.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Rebind on `READONLY`: a new client to the same address, checked by `HELLO`'s `mode` and `role`, swapped in; the Pub/Sub connection checks `ROLE` (chosen) | One code path for endpoint and standalone mode; the health probe's write finds a quiet demoted node within `health_check_interval` | Works behind a DNS name and behind a Service IP alike; no new key; the TLS name stays the configured one | A reconnect to an unchanged address is not counted as a primary change (correctness holds through the new subscription's change-log poll) |
+| (b) valkey-go's `EnableRedirect` (`CLIENT CAPA redirect`, a replica answers `-REDIRECT ip:port`) | The library follows the redirect | No code of Quader's | The redirect names the node's IP, which defeats `verify-full` against the endpoint's name and pins the client to one node instead of following the name |
+| (c) A periodic `ROLE` poll on the data connection | A timer finds a demoted node | Bounded detection | A second timer beside the health probe, whose write already finds it |
+
+**Choice:** (a). Details decided with it: the role is read from the `HELLO` reply the version check already reads (Valkey 9.1.3
+answers `mode` and `role` there, checked 2026-12-06), so a connection attempt costs no extra round trip; a node in cluster mode is
+a configuration error, a replica a failed attempt; `ERR role change occurred` (a provider's text from its documentation, not
+observed) is not classified, since the connection closes anyway; no new reason code, a rebind that meets a replica reports
+`connecting`; no trust warning, H-64 is Sentinel-specific; the installation facts gain the mode `endpoint` and show the primary
+name and the Sentinels in Sentinel mode only. **Applied in the spec:** R-HA-056 "Endpoint mode", the failure modes table,
+[architecture.md](architecture.md) R-ARCH-031. Code: [valkey_endpoint.go](../../internal/cluster/valkey_endpoint.go). Tests:
+`TestR_HA_056_EndpointMode*` (unit, fake nodes), `TestEndpointFailover` (integration, a TCP forwarder as the endpoint in front of
+the stack's Sentinel failover).
 
 ### Q-HA-15 · Valkey with Sentinel in the local profile and CI
 
@@ -14021,3 +14106,22 @@ quiet" drains variants A, B, C and E with a Prometheus scraping, and variant D r
 ([Q-HA-509](#q-ha-509--drain-variant-d-stays-out-of-the-set-alerts-which-runs-without-the-poolers)). An alert that fires only while a
 pooler instance leaves would page during planned maintenance and no test would show it. Removed when the scenario drains variant D
 with the poolers installed.
+
+### H-2640 · In endpoint mode the failover window is the provider's
+
+Component: endpoint mode of R-HA-056 ([Q-HA-541](#q-ha-541--how-the-endpoint-mode-follows-a-failover),
+[valkey_endpoint.go](../../internal/cluster/valkey_endpoint.go)). Subject: how long every replica runs degraded after a failover of a
+managed Valkey. Live on every installation with `valkey.mode: endpoint`. What makes it real: Quader follows the name, so it reaches
+the promoted node only once the provider's DNS name (its TTL) or the platform's Service names it and the cluster's DNS cache (CoreDNS
+caches for 30 s by default) has let it through; until then a reconnect meets the demoted node, answers `connecting` with "the endpoint
+names a replica" and tries again within `valkey.reconnect.max_backoff`. Quader has no bound of its own for that time, and neither the
+provider's TTL nor the cluster's cache was measured. Every use runs its fallback meanwhile (R-HA-057), so nothing fails.
+
+### H-2641 · No test runs against a managed Valkey
+
+Component: endpoint mode of R-HA-056. Subject: what a managed service does at a failover, and which commands its ACL allows. Live on
+every installation with `valkey.mode: endpoint`. What makes it real: the tests play the provider (fake nodes in the unit tests, a TCP
+forwarder in front of the integration stack's Sentinel failover in `TestEndpointFailover`); the providers' behaviour is taken from
+their documentation of 2026-12-06. Whether a provider's ACL allows every command of [architecture.md](architecture.md) R-ARCH-031's
+rule (`DELIFEQ`, `CLIENT SETINFO` among them) is not known: a refused one stops the first readiness with `NOPERM` and the command
+(Q-HA-331), so it shows at the first start.

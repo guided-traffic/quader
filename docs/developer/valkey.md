@@ -25,6 +25,7 @@ Nothing outside `internal/cluster` reads or writes a Valkey key (Q-ARCH-16: noth
 | [`valkey_pubsub.go`](../../internal/cluster/valkey_pubsub.go) | `subscribe`, the one Pub/Sub connection and its resubscription |
 | [`valkey_reason.go`](../../internal/cluster/valkey_reason.go) | `ReasonCode`, the fixed vocabulary of `ValkeyStatus.ReasonCode` |
 | [`valkey_integration.go`](../../internal/cluster/valkey_integration.go) | Compiled only with the `integration` build tag: `cluster.Raw(v)` and `RegisterTestKeyFamily`/`RegisterTestChannelFamily` for `test/integration/valkey`; no build of the binary has it |
+| [`valkey_endpoint.go`](../../internal/cluster/valkey_endpoint.go) | Endpoint and standalone mode: `HELLO`'s `mode` and `role` at every attempt, the rebind after `READONLY` or a redial to another address, the peer record behind `Status().Primary`, the Pub/Sub connection's `ROLE` check, see [Endpoint mode](#endpoint-mode) |
 | [`valkey_sentinel.go`](../../internal/cluster/valkey_sentinel.go) | Sentinel probe (`quader_valkey_sentinels_reachable`) and startup classification (Q-HA-13) |
 | [`valkey_breaker.go`](../../internal/cluster/valkey_breaker.go) | Circuit breaker |
 | [`valkey_errors.go`](../../internal/cluster/valkey_errors.go) | Error kinds (`quader_valkey_errors_total{kind}`) and what counts for the breaker |
@@ -38,6 +39,16 @@ Per replica: up to four pipelined connections to the primary (`quader:<instance>
 valkey-go resolves the primary through the Sentinels, checks `ROLE`, follows `+switch-master` and reconciles every `valkey.sentinel.refresh_interval` (`TopologyRefreshInterval`). The poll is the bound; the event only speeds it up. Verified: with `SUBSCRIBE` denied to the Sentinel user the client reaches the new primary 1.3 s after the Sentinels announce it (interval 2 s); with events 0.1 s.
 
 The Sentinel probe is separate: every refresh interval, every configured Sentinel is asked concurrently (each within `sentinel_query_timeout`) over a short-lived connection. The client keeps a single Sentinel connection.
+
+### Endpoint mode
+
+`valkey.mode: endpoint` ([R-HA-056 "Endpoint mode"](../spec/ha-and-helm.md#r-ha-056--valkey-with-sentinel-connection-and-supported-topologies), [Q-HA-541](../spec/ha-and-helm.md#q-ha-541--how-the-endpoint-mode-follows-a-failover)) and `standalone` share one code path in [`valkey_endpoint.go`](../../internal/cluster/valkey_endpoint.go): valkey-go's single client (`ForceSingleClient`) on `valkey.address`, no Sentinel connection.
+
+- **Attempt.** `checkNode` reads the `HELLO` reply the version check already sends: `mode: cluster` is `errClusterMode`, a configuration error (`classifyStartup`); a `role` other than `master` is `errNotPrimary`, classified `readonly` and reported as `connecting` ("the endpoint names a replica"), retried with `reconnect.*`.
+- **Rebind.** `exec` hands every `READONLY` to `leaveDemoted`, which starts one `rebindLoop` (single-flight under `v.mu`, `rebinding`): `newClient` dials the address again, `checkNode` checks it, the swap replaces `v.client` and `v.peers` and closes the old client. A rebind after `READONLY` always calls `primaryMoved` (counter, log, mark check of a Bastion, `ps.poke`, hooks); one the monitor started because a redial landed elsewhere (`checkPeers`) calls it when the address changed.
+- **Primary address.** `peerTrack` wraps the dial and records the first and the last peer of a client; `Status().Primary` is the first. Behind a Service the address never changes, which is why `READONLY` and not the address is the signal.
+- **Pub/Sub.** `subscriberOnPrimary` sends `ROLE` on the dedicated connection before it subscribes and closes the connection (not back to the pool) when the node is a replica; the session also ends when `v.current()` is no longer its client.
+- **Tests.** `valkey_endpoint_test.go` plays the provider with `endpointNode` (a fake node whose role flips) and `movingName` (the test-only `dialTo` option maps `endpoint.test:6379` to the node it names now): the failover, a rebind that meets a replica, a redial to another address, a node in cluster mode. `TestEndpointFailover` in [test/integration/valkey](../../test/integration/valkey/endpoint_test.go) puts a TCP forwarder in front of the stack and re-points it after a Sentinel failover, once the client has met the demoted node.
 
 ## Start-up
 

@@ -4743,8 +4743,16 @@ inside the process.
   [measured 2026-12-01, `TestR_ARCH_031_SentinelProbeIsSizedToItsReply`]. A demoted primary can
   keep its connections open, and valkey-go's documentation states that a client which missed
   `+switch-master` then stays bound to it; the reconciliation bounds that case.
+- **Endpoint mode.** With `valkey.mode: endpoint` (and `standalone`, the same code for development) the client connects to
+  `valkey.address` and asks no Sentinel (R-HA-056 "Endpoint mode", [ha-and-helm.md](ha-and-helm.md) Q-HA-541). Every connection
+  attempt reads `HELLO`'s `mode` and `role`: a node in cluster mode is a configuration error, a replica a failed attempt with
+  backoff. A `READONLY` reply to any call, the health probe's write included, starts one rebind: a new client to the same address,
+  whose dial resolves the name again, checked the same way and swapped in for the old one, which is closed with its Pub/Sub
+  connection; the hooks of the next bullet run. A reconnect of valkey-go that lands on another address starts a rebind as well.
+  The Pub/Sub connection checks `ROLE` before it subscribes. The connection count is the same as in Sentinel mode without the
+  Sentinel's: at most four pipelined connections and one Pub/Sub connection.
 - **Subscriptions follow the primary.** After every primary change, whether learned from
-  `+switch-master`, from a failed call or from the reconciliation, the Pub/Sub connection is
+  `+switch-master`, from a failed call, from the reconciliation or, in endpoint mode, from a rebind, the Pub/Sub connection is
   re-established on the new primary and re-subscribes every channel the replica listens on. The
   replica then runs one change-log poll (R-ARCH-018), and every flight-lock waiter re-checks its key
   (R-ARCH-033). A subscriber left on a demoted primary would otherwise hear nothing until its

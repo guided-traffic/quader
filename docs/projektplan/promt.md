@@ -2613,6 +2613,38 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   bytes; it starts a worker replica beside the web replica and moves the end into the past by SQL instead of waiting). Every leg: the
   shard that runs `vulnblock` gains about 10 s, the web unit job about 1 s, the UI states about 4 s; nothing per format, no e2e, no
   kind leg.
+- **The owner on D1 of W-VK (a managed Valkey behind a primary endpoint, FULL.md M11, Q-HA-14), 2026-12-06: "a) Ja, neben
+  Sentinel."** — a managed Valkey whose primary endpoint follows a failover is a production topology beside Sentinel; Sentinel stays
+  the reference topology of the local profile and CI, and `highAvailability.enforce` accepts `valkey.mode: endpoint` in both charts
+  (ha-and-helm.md [Q-HA-540](../spec/ha-and-helm.md#q-ha-540--a-managed-valkey-behind-a-primary-endpoint-is-a-production-topology-beside-sentinel);
+  INV-12, ADR-092 and ADR-099 updated in place).
+- **W-VK built (Valkey endpoint mode, plan `.dev/wvalkey-plan.md` § 4), in a builder's worktree, landing pending; before W99-S.**
+  `valkey.mode: endpoint` beside `sentinel` and `standalone`, for the main installation and the Bastion; `valkey.address` is the
+  primary endpoint, no new key. One code path for both single-address modes in `internal/cluster/valkey_endpoint.go` (the name
+  starts with `valkey_`, so W99-S's glob carries it): every attempt reads `HELLO`'s `mode` and `role` (a node in cluster mode is a
+  configuration error, a replica a failed attempt reported `connecting`, "the endpoint names a replica"); a `READONLY` reply starts one
+  rebind (a new client to the same name, checked, swapped in, the old one closed with its Pub/Sub connection), counted as a primary
+  change with the hooks; a redial that lands on another address starts one too; the Pub/Sub connection checks `ROLE` before it
+  subscribes and closes a connection that landed on a replica. Status, API and system screen: `ValkeyFacts.mode` gains `endpoint`,
+  the primary name and the configured Sentinels are shown, and the Sentinel warning raised, in Sentinel mode only; `SentinelsConfigured`
+  is 0 outside it. Decided by the development agent ([Q-HA-541](../spec/ha-and-helm.md#q-ha-541--how-the-endpoint-mode-follows-a-failover)):
+  the plan's `ROLE` check of a connection attempt reads the role from the `HELLO` reply the version check already sends (Valkey 9.1.3
+  answers `mode` and `role` there, checked on the pinned image), so an attempt costs no extra round trip; the cluster-mode refusal reads
+  `HELLO`'s `mode` instead of waiting for a `MOVED`; the Pub/Sub `ROLE` check is an addition the plan did not name, found by the
+  integration test: Sentinel (and, by its documentation, Memorystore) closes the demoted node's connections, and the Pub/Sub
+  connection's redial landed on the replica before the name moved and stayed subscribed there. New gaps H-2640 (the failover window is
+  the provider's DNS and the cluster's DNS cache) and H-2641 (no test runs against a managed Valkey). Tests:
+  `TestR_HA_056_EndpointModeFollowsTheNodeBehindTheAddress`, `…WaitsWhileTheAddressNamesAReplica`, `…CountsAReconnectToAnotherAddress`,
+  `…RefusesAValkeyCluster`, `TestNodeRole` (unit `internal/cluster`, fake nodes behind a test-only dial rewrite, about 0.6 s together,
+  bytes); two config cases (unit, ms); three chart cases (`go test -tags chart`, about 0.5 s); one web unit expectation (ms);
+  `TestEndpointFailover` (integration `valkey`, a TCP forwarder as the endpoint in front of the stack's Sentinel failover, re-pointed
+  once the client met the demoted node; 28 s with the restore of the layout, first write on the new primary 77 ms after the re-point,
+  bytes); the render screen `admin-system-valkey-modes` (the Valkey card in endpoint and in Sentinel mode, a fixture of the facts).
+  Every CI leg: the unit job about 1 s, the shard that runs `valkey` about 28 s, the chart job about 0.5 s, `ui-layout` one screen
+  of 12 pictures (two states, two schemes, three widths; 32 s measured on the loaded host) and the same in the German pass; no e2e,
+  no kind leg, nothing per format. Gates: build, generate-check, lint, cyclo, coverage check and links, `make test`, chart-lint and
+  chart-test, web-test, web-i18n-check, the integration areas `valkey` (183 s), `conventions`, `postgres` and `bastionshared`, the
+  renders of `admin-system`, `admin-system-valkey-modes` and `failure-system-valkey`, the white-label scan.
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
   `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,

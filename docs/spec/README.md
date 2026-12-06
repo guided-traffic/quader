@@ -289,7 +289,8 @@ makes harmless. URLs in upstream metadata are rewritten to point at Quader.
 **INV-12 · High availability and horizontal scale.** Owner constraint; it cannot be deselected.
 The production topology is HA PostgreSQL (e.g. CloudNativePG, Patroni, a managed service), HA
 Valkey with Sentinel (one primary, at least one replica, at least three Sentinels; Quader finds the
-primary through Sentinel and follows failovers) and S3-compatible object storage. Single-instance
+primary through Sentinel and follows failovers), or a managed Valkey whose primary endpoint follows a failover (the owner,
+2026-12-06, [ha-and-helm.md](ha-and-helm.md) Q-HA-540), and S3-compatible object storage. Single-instance
 PostgreSQL or Valkey serve development only; the local development profile itself runs PostgreSQL
 with a standby and Valkey with a replica and three Sentinels ([ha-and-helm.md](ha-and-helm.md)
 R-HA-051). Capacity planning assumes the load exceeds one replica: load is shared by adding

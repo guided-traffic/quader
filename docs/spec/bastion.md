@@ -2186,7 +2186,9 @@ it, the replicas share:
   the self-validation of R-BAS-020 holds whatever Valkey returns. Losing Valkey costs performance, never correctness: every
   answer is asked again per replica, blocks and counters work per replica at the divided values, and collapsing is per replica.
 - Connection, Sentinel discovery, TLS and degradation follow R-ARCH-031 with the Bastion's own `valkey` section;
-  `valkey.mode: none`, the default, means no Valkey. Valkey being unavailable never makes a replica unready;
+  `valkey.mode: none`, the default, means no Valkey; `sentinel`, `endpoint` (a managed Valkey behind a primary endpoint that follows
+  a failover, [ha-and-helm.md](ha-and-helm.md) R-HA-056 "Endpoint mode", since 2026-12-06) and `standalone` (development only) are
+  the main installation's modes, and a rebind in endpoint mode reads the mark like a Sentinel switch does (R-BAS-136). Valkey being unavailable never makes a replica unready;
   `quader_valkey_available` is 0 and `QuaderBastionValkeyUnavailable` fires (R-BAS-041). The shared metrics are
   `quader_valkey_available` and `quader_ratelimit_fallback{limiter}` (1 for a limiter that answers from its share).
   *Amended on 2026-11-28 (R-BAS-136, [Q-BAS-537](#q-bas-537--no-quader-configuration-names-a-valkey-database-any-more)):* the
@@ -3162,13 +3164,13 @@ config:
   # (bastion.md R-BAS-136). Recommended: a Valkey of the guided-traffic valkey-operator (TLS on 16379 and Sentinel 36379); the examples
   # name its objects for a Valkey quader-bastion-valkey in the namespace quader-bastion.
   valkey:
-    mode: none                          # none | sentinel | standalone (development only)
+    mode: none                          # none | sentinel | endpoint (a primary endpoint that follows a failover) | standalone (development only)
     sentinel:
       addresses: []                     # required with mode sentinel; example: [quader-bastion-valkey-sentinel-0.quader-bastion-valkey-sentinel-headless.quader-bastion.svc.cluster.local:36379, quader-bastion-valkey-sentinel-1.quader-bastion-valkey-sentinel-headless.quader-bastion.svc.cluster.local:36379, quader-bastion-valkey-sentinel-2.quader-bastion-valkey-sentinel-headless.quader-bastion.svc.cluster.local:36379]
       primary_name: ""                  # required with mode sentinel; example: quader-bastion-valkey
       tls: true
       refresh_interval: 5s
-    address: ""                         # standalone mode only
+    address: ""                         # endpoint and standalone mode only; example: quader-bastion-valkey.abc123.ng.0001.euc1.cache.amazonaws.com:6379
     key_prefix: ""                      # empty = the host of config.server.base_url
     tls:
       mode: verify-full                 # verify-full | verify-ca | disable

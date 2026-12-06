@@ -59,6 +59,8 @@ This page lists what a user meets; the open gaps with their causes end each page
 | A drain delay for every ingress: the default was measured against HAProxy Ingress (removal at most 1.8 s) | Raise `health.shutdown_drain_delay` if drains cut connections |
 | An egress NetworkPolicy, in both charts | Your own |
 | Sharing a database or a Valkey user between installations: locks delay each other, keys are readable | One of each per installation |
+| Valkey Cluster and services that speak only its protocol (a managed Valkey with cluster mode enabled, serverless offers); Redis, also as a managed cache | Valkey with Sentinel, or a managed Valkey with cluster mode disabled behind its primary endpoint |
+| A bound of its own for a failover behind a primary endpoint: Quader follows the name once the provider's DNS and the cluster's DNS cache name the new primary | Sentinel, whose failover Quader follows within `valkey.sentinel.refresh_interval` |
 | Stopping every task in read-only mode: audit retention, the advisory sync, session cleanup and, with cache filling, mirror passes continue | The deletion pause of `quader admin maintenance pause-deletions` stops deletion only |
 
 ## Audit trail

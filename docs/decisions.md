@@ -521,15 +521,19 @@ spec/README.md, which should add it in its next change; [Q-UI-2](spec/api-and-ui
 **Context.** On 2026-10-28 the owner stated that high availability of Quader on HA PostgreSQL, HA
 Valkey including Sentinel, and S3 is a core requirement that cannot be deselected. It makes
 [ADR-005](#adr-005--high-availability) concrete and adds Valkey to the services that [ADR-003](#adr-003--postgresql-as-the-database) and [ADR-004](#adr-004--s3-as-binary-storage) fixed.
+On 2026-12-06 the owner widened the Valkey part ([Q-HA-540](spec/ha-and-helm.md#q-ha-540--a-managed-valkey-behind-a-primary-endpoint-is-a-production-topology-beside-sentinel),
+"a) Ja, neben Sentinel."): a managed Valkey whose primary endpoint follows a failover is a production topology beside Sentinel.
 
-**Decision.** Quader runs highly available on HA PostgreSQL, HA Valkey with Sentinel and
-S3-compatible object storage. The requirement cannot be deselected: no supported production
+**Decision.** Quader runs highly available on HA PostgreSQL, HA Valkey with Sentinel (or a managed
+Valkey behind a primary endpoint that follows a failover) and S3-compatible object storage. The requirement cannot be deselected: no supported production
 configuration leaves out one of the three or runs PostgreSQL or Valkey as a single instance.
 
 **Consequences.**
 - **Topology.** INV-12 names it: HA PostgreSQL (for example CloudNativePG, Patroni or a managed
   service), Valkey with one primary, at least one replica and at least three Sentinels, and S3.
-  Quader finds the Valkey primary through Sentinel and follows failovers. Single instances serve
+  Quader finds the Valkey primary through Sentinel and follows failovers; behind a managed primary endpoint it follows the
+  endpoint (`valkey.mode: endpoint`, [R-HA-056](spec/ha-and-helm.md#r-ha-056--valkey-with-sentinel-connection-and-supported-topologies)),
+  and the replicas and the failover are the provider's. Sentinel stays the reference topology the local profile and CI run. Single instances serve
   development only, and the local profile itself runs PostgreSQL with a standby and Valkey with a
   replica and three Sentinels ([ADR-023](#adr-023--high-availability-and-horizontal-scale-on-ha-postgresql-ha-valkey-and-s3-inv-12), [R-HA-051](spec/ha-and-helm.md#r-ha-051--local-development-profile)).
 - **What Valkey may hold.** INV-3 limits Valkey to shared ephemeral state whose loss costs
@@ -4587,8 +4591,9 @@ replica-to-replica network rule ([R-HA-001](spec/ha-and-helm.md#r-ha-001--active
   replica's first readiness; outages never affect readiness, except that a starting replica waits
   for Valkey's first answer for at most `valkey.startup_answer_timeout` (the owner's decision
   [Q-HA-293](spec/ha-and-helm.md#q-ha-293--a-replica-waits-for-valkeys-first-answer-before-its-first-readiness-for-a-bounded-time), 2026-11-20).
-- **Valkey topologies** ([Q-HA-14](spec/ha-and-helm.md#q-ha-14--valkey-topologies-quader-supports), option (b)). Sentinel is the only production topology at MVP,
-  a primary-endpoint mode is P1, and Valkey Cluster is deferred ([ADR-099](#adr-099--valkey-client-valkey-go-against-valkey-90-and-later-sentinel-in-production)).
+- **Valkey topologies** ([Q-HA-14](spec/ha-and-helm.md#q-ha-14--valkey-topologies-quader-supports), option (b)). Sentinel and, since 2026-12-06, a
+  managed primary endpoint ([Q-HA-540](spec/ha-and-helm.md#q-ha-540--a-managed-valkey-behind-a-primary-endpoint-is-a-production-topology-beside-sentinel)) are the production topologies,
+  and Valkey Cluster is deferred ([ADR-099](#adr-099--valkey-client-valkey-go-against-valkey-90-and-later-sentinel-in-production)).
 
 The readiness rule for object storage revises INV-12, which tied readiness to
 object-storage reachability. storage.md, operations-and-observability.md and ha-and-helm.md decided
@@ -5320,17 +5325,18 @@ needs a script, and the topologies decide what the local profile and CI must exe
   are read on every connection attempt, so a rotated Secret takes effect without a restart. With
   `SET … IFEQ` and `DELIFEQ`, both present from 9.0, Quader needs no script for its locks; since 2026-11-20 it runs one script, the
   take of a request's rate windows ([Q-LIM-57](spec/usage-and-limits.md#q-lim-57--the-request-windows-are-decided-and-counted-in-one-step-by-a-script-in-the-round-trip-of-stage-7)), so its ACL user holds `EVALSHA` and `EVAL`.
-- **Topologies** ([Q-HA-14](spec/ha-and-helm.md#q-ha-14--valkey-topologies-quader-supports), option (b)). Sentinel is the only production topology at MVP;
-  a standalone instance exists for development; a primary-endpoint mode for managed services is
-  P1; Valkey Cluster is deferred.
+- **Topologies** ([Q-HA-14](spec/ha-and-helm.md#q-ha-14--valkey-topologies-quader-supports), option (b)). Sentinel was the only production topology at MVP;
+  a standalone instance exists for development; the primary-endpoint mode for managed services is built since 2026-12-06 and
+  is a production topology beside Sentinel by the owner's [Q-HA-540](spec/ha-and-helm.md#q-ha-540--a-managed-valkey-behind-a-primary-endpoint-is-a-production-topology-beside-sentinel)
+  ([Q-HA-541](spec/ha-and-helm.md#q-ha-541--how-the-endpoint-mode-follows-a-failover)); Valkey Cluster is deferred.
 - **Local profile and CI** ([Q-HA-15](spec/ha-and-helm.md#q-ha-15--valkey-with-sentinel-in-the-local-profile-and-ci), option (d)). `deploy/dev/valkey.yaml` runs Valkey and three
   Sentinels from the official image, pinned by digest, on `emptyDir` only, with TLS, an ACL user
   and Sentinel timings set for failure injection. CI runs Valkey 9.0 and 9.1, the local profile
   9.1.
 
 **Consequences.** A failover needs no restart of Quader. A stolen Quader credential cannot run
-scripts inside Valkey. An installation on Valkey 8.x has to upgrade, and a managed service without
-Sentinel waits for the P1 endpoint mode. Quader maintains the development manifests and their
+scripts inside Valkey. An installation on Valkey 8.x has to upgrade; a managed service without
+Sentinel uses the endpoint mode (since 2026-12-06). Quader maintains the development manifests and their
 Sentinel bootstrap, which keeps every failure scenario of [R-HA-057](spec/ha-and-helm.md#r-ha-057--valkey-failover-outage-and-degraded-mode) a known operation.
 
 **Alternatives considered.** From [Q-ARCH-13](spec/architecture.md#q-arch-13--valkey-client-library-and-supported-valkey-versions): valkey-go with an 8.1 floor, which needs a release
@@ -12379,10 +12385,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HA
 
-275 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
+277 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
 
 <details>
-<summary>Q-HA: 275 questions</summary>
+<summary>Q-HA: 277 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12661,6 +12667,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-510](spec/ha-and-helm.md#q-ha-510--quader-starts-only-on-a-database-that-orders-and-classifies-text-like-c) | Quader starts only on a database that orders and classifies text like C | Decided by the owner on 2026-12-01 | (a) `LC_COLLATE` and `LC_CTYPE` `C` or `POSIX` for every provider; the provider `libc`, or `builtin` with `C` | — |
 | [Q-HA-511](spec/ha-and-helm.md#q-ha-511--case-is-folded-by-quader-nfc-and-simple-case-folding-stored-folded) | Case is folded by Quader: NFC and simple case folding, stored folded | Decided by the development agent on 2026-12-01 | (d) NFC, then simple case folding: every code point to the lower-case member of its class of `unicode.SimpleFold` | — |
 | [Q-HA-512](spec/ha-and-helm.md#q-ha-512--the-npm-ci-loops-of-the-drain-per-role-start-a-command-at-most-every-11-s) | The npm ci loops of the drain per role start a command at most every 11 s | Decided by the development agent | (a) Each loop starts its next `npm ci` at most every 11 s | — |
+| [Q-HA-540](spec/ha-and-helm.md#q-ha-540--a-managed-valkey-behind-a-primary-endpoint-is-a-production-topology-beside-sentinel) | A managed Valkey behind a primary endpoint is a production topology beside Sentinel | Decided by the owner on 2026-12-06 | (a) Yes, beside Sentinel | [ADR-023](#adr-023--high-availability-and-horizontal-scale-on-ha-postgresql-ha-valkey-and-s3-inv-12), [ADR-092](#adr-092--high-availability-on-ha-postgresql-ha-valkey-with-sentinel-and-s3), [ADR-099](#adr-099--valkey-client-valkey-go-against-valkey-90-and-later-sentinel-in-production) |
+| [Q-HA-541](spec/ha-and-helm.md#q-ha-541--how-the-endpoint-mode-follows-a-failover) | How the endpoint mode follows a failover | Decided by the development agent on 2026-12-06 | (a) Rebind on `READONLY`: a new client to the same address, checked by `HELLO`'s `mode` and `role`, swapped in; the Pub/Sub connection checks `ROLE` | [ADR-099](#adr-099--valkey-client-valkey-go-against-valkey-90-and-later-sentinel-in-production) |
 
 </details>
 

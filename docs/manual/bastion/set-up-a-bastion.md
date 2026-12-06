@@ -141,7 +141,7 @@ For clients that depend on it, share the cache and the counters:
 |---|---|
 | `config.bastion.cache.backend: bucket` | One cache in a bucket for every replica, kept across restarts; needs `secrets.signingKey` and `secrets.cacheBucket` |
 | `cacheVolume.type: persistent`, `routeByPath: true` | A volume per pod, HAProxy Ingress routing a path to one replica; not with the bucket |
-| `config.valkey.mode: sentinel` | Limits, blocks and answers shared through a Valkey of its own (below) |
+| `config.valkey.mode: sentinel`/`endpoint` | Limits, blocks and answers shared through a Valkey of its own (below) |
 | `secrets.cacheKey` | Every cached object encrypted; a new key empties the cache |
 | `config.bastion.cache.max_bytes`, `max_object_bytes`, `spool_max_bytes` | The cache's size; a larger file passes through uncached, so raise them for large image layers |
 

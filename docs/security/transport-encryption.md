@@ -202,7 +202,8 @@ passes verification with the system roots when its certificate chains to a publi
 
 What makes the first half real: any pod that reaches a Sentinel port, which the Valkey operator's policy must restrict. The
 second half needs a certificate that a public CA issued for the cluster-internal name of a data node, which is not normally
-possible. Both are warned at start, not refused.
+possible. Both are warned at start, not refused. It does not apply in endpoint mode (`valkey.mode: endpoint`): no Sentinel names the
+primary, the address is the operator's and `verify-full` checks the certificate against it (or `valkey.tls.server_name`).
 
 ### H-65 · A rotated-out certificate keeps serving open connections
 
