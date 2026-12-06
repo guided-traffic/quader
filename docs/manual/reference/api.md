@@ -956,15 +956,16 @@ Signatures on artifacts: the signatures, attestations and origin of a version an
 
 ## `search`
 
-The suggestions of the UI's search field: the best matches of a text per kind, among what the caller may read. The results page of the field reads the lists of repositories, packages and projects with `q`.
+The suggestions of the UI's search field: the best matches of a text per kind, among what the caller may read. The results page of the field reads the lists of repositories, packages and projects with `q`, and the file search.
 
 <details>
-<summary>2 operations</summary>
+<summary>3 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
-| Suggest repositories, packages, projects, users, groups, service accounts and tokens for a text | `GET` `/api/v1/search/suggestions` | Anyone |
+| Suggest repositories, packages, projects, files, users, groups, service accounts and tokens for a text | `GET` `/api/v1/search/suggestions` | Anyone |
 | Find modules, plugins and roles across collections | `GET` `/api/v1/search/documentation` | Anyone |
+| Find files by name, checksum or path across repositories | `GET` `/api/v1/search/items` | Anyone |
 
 </details>
 

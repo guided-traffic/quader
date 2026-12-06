@@ -15,7 +15,8 @@ import (
 
 // The package suggestions of the search field (R-API-061, R-API-062, R-API-064). They are read without the aggregation of the
 // list and without enumerating candidate versions: statement A takes the names that start with the text, statement B, while A
-// leaves room, the names whose words begin with the words of the text; each reads at most SuggestCandidates rows. A candidate in a
+// leaves room, the names whose words begin with the words of the text, statement C, while A and B leave room, the names that hold
+// the text or have a word like it (pg_trgm, the ladder of textfold.Match); each reads at most SuggestCandidates rows. A candidate in a
 // repository the caller reads whole is readable; one in a repository it reads in part is decided on the package's document and
 // the repository's include and exclude patterns (Q-API-275).
 
@@ -32,6 +33,11 @@ type SuggestQuery struct {
 	HasHigh   bool
 	// TSQuery is the to_tsquery text of the words of Text; "" when the text has no word, and then statement B does not run.
 	TSQuery string
+	// Contains is the LIKE pattern of a name that holds Text (textfold.Contains), "" for a text shorter than textfold.MinPart; Fuzzy
+	// asks for the names with a word like Text (a text of textfold.MinSimilar characters or more). Statement C runs when either is
+	// asked.
+	Contains string
+	Fuzzy    bool
 	// Limit is the number of packages the answer shows.
 	Limit int
 }
@@ -45,8 +51,11 @@ type Suggestion struct {
 	Name string
 	Key  string
 	Repo qname.Repo
-	// Rank is 0 for a name equal to the text, 1 for a name that starts with it, 2 for a match by words.
+	// Rank is 0 for a name equal to the text, 1 for a name that starts with it, 2 for a match by words, 3 for a name that holds it, 4
+	// for a name with a word like it (R-API-062).
 	Rank int
+	// score is the similarity of a suggestion of rank 4, the most similar first.
+	score float32
 	// Deprecated says that the latest version of the package in Repo is deprecated (R-API-085), as a row of the list marks it. It is
 	// read for a repository the caller reads whole; one it reads in part decides on the package alone and marks nothing.
 	Deprecated bool
@@ -56,31 +65,16 @@ type Suggestion struct {
 type candidate struct {
 	id, repo                  int64
 	name, displayName, format string
+	// byLadder marks a row of statement C, ranked by the ladder of its name and display name; score is its similarity.
+	byLadder bool
+	score    float32
 }
 
 // Suggest answers the package suggestions of a caller: at most q.Limit packages, best first, and whether a readable match was
 // left out. rs is the caller's read scope on the request's index over the physical repositories of topo.
 func (s *Service) Suggest(ctx context.Context, rs authz.ReadScope, topo Topology, sq SuggestQuery) ([]Suggestion, bool, error) {
-	have := map[string]bool{}
-	for _, f := range s.adapters.Formats() {
-		have[f] = true
-	}
-	var repos []int64
-	whole := map[int64]bool{}
-	for _, id := range topo.Physical() {
-		r, _ := topo.Repository(id)
-		if !have[r.Format] {
-			continue
-		}
-		switch shape := rs.Shape(r.Name); {
-		case shape == authz.ReadAll && !topo.Restricts(id):
-			whole[id] = true
-			repos = append(repos, id)
-		case shape != authz.ReadNone:
-			repos = append(repos, id)
-		}
-	}
-	if len(repos) == 0 || (!sq.HasHigh && sq.TSQuery == "") {
+	repos, whole := s.suggestRepos(rs, topo)
+	if len(repos) == 0 || (!sq.HasHigh && sq.TSQuery == "" && sq.Contains == "" && !sq.Fuzzy) {
 		return nil, false, nil
 	}
 	withheld, err := s.suggestWithheld(ctx, topo, repos)
@@ -104,46 +98,21 @@ func (s *Service) Suggest(ctx context.Context, rs authz.ReadScope, topo Topology
 			if seen && !topo.Less(c.repo, topo.ID(cur.Repo)) {
 				continue
 			}
+			rank := suggestionRank(sq.Text, c.name)
+			if c.byLadder {
+				rank = ladderRank(sq.Text, c.name, c.displayName)
+			}
+			if seen && cur.Rank < rank {
+				continue // the row of another repository ranks better through its own statement
+			}
 			found[k] = Suggestion{
 				ID: ID(c.format, c.name), Format: c.format, Name: c.displayName, Key: c.name, Repo: topo.Name(c.repo),
-				Rank: suggestionRank(sq.Text, c.name),
+				Rank: rank, score: c.score,
 			}
 		}
 	}
 	err = s.read(ctx, func(qs *q.Queries) error {
-		if err := qs.SearchCustomPlans(ctx); err != nil {
-			return err
-		}
-		var skip []int64
-		if sq.HasHigh {
-			rows, err := qs.SearchPackagesByPrefix(ctx, q.SearchPackagesByPrefixParams{
-				Repos: ids(repos), Low: sq.Low, High: sq.High, Withheld: ids(withheld), MaxRows: SuggestCandidates,
-			})
-			if err != nil {
-				return err
-			}
-			cands := make([]candidate, 0, len(rows))
-			for _, r := range rows {
-				cands = append(cands, candidate{id: r.ID, repo: r.RepoID, name: r.Name, displayName: r.DisplayName, format: r.Format})
-				skip = append(skip, r.ID)
-			}
-			keep(cands)
-		}
-		if sq.TSQuery == "" || len(found) > sq.Limit {
-			return nil
-		}
-		rows, err := qs.SearchPackagesByWords(ctx, q.SearchPackagesByWordsParams{
-			Repos: ids(repos), Query: sq.TSQuery, Skip: ids(skip), Withheld: ids(withheld), MaxRows: SuggestCandidates,
-		})
-		if err != nil {
-			return err
-		}
-		cands := make([]candidate, 0, len(rows))
-		for _, r := range rows {
-			cands = append(cands, candidate{id: r.ID, repo: r.RepoID, name: r.Name, displayName: r.DisplayName, format: r.Format})
-		}
-		keep(cands)
-		return nil
+		return suggestStatements(ctx, qs, sq, ids(repos), ids(withheld), keep, func() int { return len(found) })
 	})
 	if err != nil {
 		return nil, false, err
@@ -153,7 +122,7 @@ func (s *Service) Suggest(ctx context.Context, rs authz.ReadScope, topo Topology
 		out = append(out, sg)
 	}
 	slices.SortFunc(out, func(a, b Suggestion) int {
-		return cmp.Or(cmp.Compare(a.Rank, b.Rank), strings.Compare(a.Key, b.Key), strings.Compare(a.Format, b.Format))
+		return cmp.Or(cmp.Compare(a.Rank, b.Rank), cmp.Compare(b.score, a.score), strings.Compare(a.Key, b.Key), strings.Compare(a.Format, b.Format))
 	})
 	more := len(out) > sq.Limit
 	out = out[:min(sq.Limit, len(out))]
@@ -161,6 +130,90 @@ func (s *Service) Suggest(ctx context.Context, rs authz.ReadScope, topo Topology
 		return nil, false, err
 	}
 	return out, more, nil
+}
+
+// suggestRepos are the physical repositories of the formats the service serves that the caller reads, and of them those it reads
+// whole (ReadAll without include or exclude patterns).
+func (s *Service) suggestRepos(rs authz.ReadScope, topo Topology) ([]int64, map[int64]bool) {
+	have := map[string]bool{}
+	for _, f := range s.adapters.Formats() {
+		have[f] = true
+	}
+	var repos []int64
+	whole := map[int64]bool{}
+	for _, id := range topo.Physical() {
+		r, _ := topo.Repository(id)
+		if !have[r.Format] {
+			continue
+		}
+		switch shape := rs.Shape(r.Name); {
+		case shape == authz.ReadAll && !topo.Restricts(id):
+			whole[id] = true
+			repos = append(repos, id)
+		case shape != authz.ReadNone:
+			repos = append(repos, id)
+		}
+	}
+	return repos, whole
+}
+
+// suggestStatements runs statements A, B and C of R-API-064 in their transaction, B and C only while the readable packages found so far
+// (found) leave room, and hands each statement's rows to keep. A row of A or B is not read again by a later statement (skip).
+func suggestStatements(ctx context.Context, qs *q.Queries, sq SuggestQuery, repos, withheld []int64, keep func([]candidate),
+	found func() int,
+) error {
+	if err := qs.SearchCustomPlans(ctx); err != nil {
+		return err
+	}
+	var skip []int64
+	plain := func(id, repo int64, name, display, format string) candidate {
+		skip = append(skip, id)
+		return candidate{id: id, repo: repo, name: name, displayName: display, format: format}
+	}
+	if sq.HasHigh {
+		rows, err := qs.SearchPackagesByPrefix(ctx, q.SearchPackagesByPrefixParams{
+			Repos: repos, Low: sq.Low, High: sq.High, Withheld: withheld, MaxRows: SuggestCandidates,
+		})
+		if err != nil {
+			return err
+		}
+		cands := make([]candidate, 0, len(rows))
+		for _, r := range rows {
+			cands = append(cands, plain(r.ID, r.RepoID, r.Name, r.DisplayName, r.Format))
+		}
+		keep(cands)
+	}
+	if sq.TSQuery != "" && found() <= sq.Limit {
+		rows, err := qs.SearchPackagesByWords(ctx, q.SearchPackagesByWordsParams{
+			Repos: repos, Query: sq.TSQuery, Skip: ids(skip), Withheld: withheld, MaxRows: SuggestCandidates,
+		})
+		if err != nil {
+			return err
+		}
+		cands := make([]candidate, 0, len(rows))
+		for _, r := range rows {
+			cands = append(cands, plain(r.ID, r.RepoID, r.Name, r.DisplayName, r.Format))
+		}
+		keep(cands)
+	}
+	if (sq.Contains == "" && !sq.Fuzzy) || found() > sq.Limit {
+		return nil
+	}
+	rows, err := qs.SearchPackagesByTrigram(ctx, q.SearchPackagesByTrigramParams{
+		Repos: repos, NameText: sq.Text, Contains: sq.Contains, Fuzzy: sq.Fuzzy, Skip: ids(skip), Withheld: withheld,
+		MaxRows: SuggestCandidates,
+	})
+	if err != nil {
+		return err
+	}
+	cands := make([]candidate, 0, len(rows))
+	for _, r := range rows {
+		cands = append(cands, candidate{
+			id: r.ID, repo: r.RepoID, name: r.Name, displayName: r.DisplayName, format: r.Format, byLadder: true, score: r.Score,
+		})
+	}
+	keep(cands)
+	return nil
 }
 
 // markDeprecated marks the suggestions whose package's latest version in the repository they are placed in is deprecated (R-API-085):
@@ -238,6 +291,16 @@ func suggestionRank(text, name string) int {
 		return 1
 	}
 	return 2
+}
+
+// ladderRank is the rank of a row of statement C by the ladder of textfold.Match, the better of its name and its display name: 0 equal,
+// 1 prefix, 2 a word starts with the text, 3 holds it, 4 a word like it (the statement found it similar).
+func ladderRank(text, name, displayName string) int {
+	m := min(textfold.MatchOf(textfold.Fold(name), text), textfold.MatchOf(textfold.Fold(displayName), text))
+	if m >= textfold.MatchSimilar {
+		return int(textfold.MatchSimilar)
+	}
+	return int(m)
 }
 
 // suggestWithheld are the stored versions the formats of the repositories do not serve, as the list reads them.

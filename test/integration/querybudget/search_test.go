@@ -12,7 +12,7 @@ import (
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
-// TestR_API_064_ASuggestionCostsAFixedNumberOfStatements: a request of the search field with the five kinds runs the same
+// TestR_API_064_ASuggestionCostsAFixedNumberOfStatements: a request of the search field with six kinds (files among them) runs the same
 // statements, each as often, with 10 and with 10,000 packages that match its text (R-API-064): the repositories are matched
 // over the grant index, the package statements read a bounded number of rows, and no statement runs per match. The statements
 // of a request are the ones its context ran (RequestTransactions); a statement that a cache of the replica saves in some rounds
@@ -35,7 +35,7 @@ func TestR_API_064_ASuggestionCostsAFixedNumberOfStatements(t *testing.T) {
 	rt := testenv.NewRequestTransactions()
 	st.FoldText() // the rows went in by SQL: `quader migrate` folds their names (Q-HA-511)
 	r := st.Start(t, testenv.ReplicaOptions{Name: "web-search", Database: []postgres.Option{rt.Option()}})
-	const path = "/api/v1/search/suggestions?q=budget&kind=repository,package,project,user,group&limit=5"
+	const path = "/api/v1/search/suggestions?q=budget&kind=repository,package,project,file,user,group&limit=5"
 
 	measure := func(t *testing.T) (map[string]int, int) {
 		t.Helper()

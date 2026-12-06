@@ -1056,6 +1056,7 @@ type Item struct {
 	TrashedAt        pgtype.Timestamptz
 	TrashedBy        pgtype.UUID
 	TrashOperation   pgtype.UUID
+	NameFold         pgtype.Text
 }
 
 type ItemDownloadStat struct {

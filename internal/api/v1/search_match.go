@@ -4,8 +4,6 @@ import (
 	"cmp"
 	"slices"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/textfold"
@@ -17,32 +15,6 @@ import (
 
 // suggestTerms are the parts of the text between white space.
 func suggestTerms(text string) []string { return strings.Fields(text) }
-
-// prefixBounds are the bounds of the names that start with the text in byte order: low is the text, high the least string
-// above every string that starts with it, the text with its last character raised by one (a character above which none
-// exists is dropped first). ok is false when no such string exists, for a text of U+10FFFF characters only.
-func prefixBounds(text string) (low, high string, ok bool) {
-	rest := text
-	for rest != "" {
-		r, size := utf8.DecodeLastRuneInString(rest)
-		rest = rest[:len(rest)-size]
-		if next, ok := nextRune(r); ok {
-			return text, rest + string(next), true
-		}
-	}
-	return text, "", false
-}
-
-// nextRune is the code point after r that UTF-8 encodes, skipping the surrogates.
-func nextRune(r rune) (rune, bool) {
-	switch {
-	case r >= unicode.MaxRune:
-		return 0, false
-	case r+1 == 0xD800:
-		return 0xE000, true
-	}
-	return r + 1, true
-}
 
 // containsAll reports whether every term is part of one of the fields, each lower-cased.
 func containsAll(terms []string, fields ...string) bool {

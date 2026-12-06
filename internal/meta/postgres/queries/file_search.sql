@@ -1,0 +1,177 @@
+-- The search of files (api-and-ui.md R-API-028; internal/items/search.go): the live files of the repositories the caller reads whole or
+-- in part (repos), narrowed by the filters, matched by name on one rung of the ladder of textfold.Match, a page at a time by keyset.
+-- Every statement runs after SearchCustomPlans in its transaction, so a text and a filter that are not asked are planned away (the
+-- CASE on tier and the empty filters fold to constants) and the planner chooses, for the text it gets, between a walk of
+-- items_name_fold that stops at the page and the trigram index items_name_trgm (00207).
+--
+-- The filters, the same in every statement:
+--   cs_kind, cs_hex   a checksum: sha256 through items_blob, sha1, md5 and sha512 through the blobs' indexes; '' for none
+--   path_low/high     the literal start of a glob, as bounds in byte order (path_high '' for no upper bound); '' for none
+--   path_re           the glob as an anchored regular expression over the path, '' for none
+--   glob_like         a LIKE pattern of the folded name from the literal of the glob's last segment, '' for none
+--   created_*, modified_*, dl_*, not_dl   the date filters as RFC 3339 text, '' for none; has_dl asks for a download at all
+-- The name, by tier (textfold.Match): 0 no name; 1 the name starts with the text (low, high: textfold.PrefixBounds of name_text), equal first; 2 a
+-- word of the name starts with it (word: textfold.WordStart), not a prefix; 3 the name holds it (contains: textfold.Contains), not at
+-- a word's start; 9 any of them or a similar name (the order of the name or of the time with a text). fuzzy asks for pg_trgm's
+-- strict word similarity (the operator <<%, threshold textfold.SimilarityThreshold, 0.5) where the text is long enough (textfold.MinSimilar).
+
+-- name: SearchFilesByName :many
+SELECT i.id, i.repo_id, (i.path COLLATE "C")::text AS path, COALESCE(i.name_fold, '')::text AS name_fold, COALESCE(i.size, 0)::bigint AS size,
+       COALESCE(i.media_type, '')::text AS media_type, i.created_at, i.modified_at, i.blob_sha256, COALESCE(i.version_id, 0)::bigint AS version_id,
+       i.generated
+  FROM items i
+ WHERE i.kind = 'file' AND i.trashed_at IS NULL AND i.repo_id = ANY(sqlc.arg(repos)::bigint[])
+   AND (sqlc.arg(cs_kind)::text = ''
+        OR (sqlc.arg(cs_kind)::text = 'sha256' AND i.blob_sha256 = decode(sqlc.arg(cs_hex)::text, 'hex'))
+        OR (sqlc.arg(cs_kind)::text <> 'sha256' AND i.blob_sha256 = ANY(ARRAY(
+              SELECT b.sha256 FROM blobs b
+               WHERE CASE sqlc.arg(cs_kind)::text WHEN 'sha1' THEN b.sha1 WHEN 'md5' THEN b.md5 ELSE b.sha512 END
+                     = decode(sqlc.arg(cs_hex)::text, 'hex')))))
+   AND (sqlc.arg(path_low)::text = '' OR (i.path >= sqlc.arg(path_low)::text AND (sqlc.arg(path_high)::text = '' OR i.path < sqlc.arg(path_high)::text)))
+   AND (sqlc.arg(path_re)::text = '' OR i.path ~ sqlc.arg(path_re)::text)
+   AND (sqlc.arg(glob_like)::text = '' OR i.name_fold LIKE sqlc.arg(glob_like)::text)
+   AND (sqlc.arg(created_from)::text = '' OR i.created_at >= NULLIF(sqlc.arg(created_from)::text, '')::timestamptz)
+   AND (sqlc.arg(created_to)::text = '' OR i.created_at < NULLIF(sqlc.arg(created_to)::text, '')::timestamptz)
+   AND (sqlc.arg(modified_from)::text = '' OR i.modified_at >= NULLIF(sqlc.arg(modified_from)::text, '')::timestamptz)
+   AND (sqlc.arg(modified_to)::text = '' OR i.modified_at < NULLIF(sqlc.arg(modified_to)::text, '')::timestamptz)
+   AND (NOT sqlc.arg(has_dl)::boolean OR EXISTS (
+         SELECT 1 FROM item_download_stats s
+          WHERE s.item_id = i.id AND s.last_download_at IS NOT NULL
+            AND (sqlc.arg(dl_from)::text = '' OR s.last_download_at >= NULLIF(sqlc.arg(dl_from)::text, '')::timestamptz)
+            AND (sqlc.arg(dl_to)::text = '' OR s.last_download_at < NULLIF(sqlc.arg(dl_to)::text, '')::timestamptz)))
+   AND (sqlc.arg(not_dl)::text = '' OR NOT EXISTS (
+         SELECT 1 FROM item_download_stats s
+          WHERE s.item_id = i.id AND s.last_download_at >= NULLIF(sqlc.arg(not_dl)::text, '')::timestamptz))
+   AND CASE sqlc.arg(tier)::int
+         WHEN 1 THEN i.name_fold >= sqlc.arg(low)::text AND (NOT sqlc.arg(has_high)::boolean OR i.name_fold < sqlc.arg(high)::text)
+         WHEN 2 THEN NOT (i.name_fold >= sqlc.arg(low)::text AND (NOT sqlc.arg(has_high)::boolean OR i.name_fold < sqlc.arg(high)::text))
+                 AND (sqlc.arg(contains)::text = '' OR i.name_fold LIKE sqlc.arg(contains)::text) AND i.name_fold ~ sqlc.arg(word)::text
+         WHEN 3 THEN NOT (i.name_fold >= sqlc.arg(low)::text AND (NOT sqlc.arg(has_high)::boolean OR i.name_fold < sqlc.arg(high)::text))
+                 AND i.name_fold LIKE sqlc.arg(contains)::text AND i.name_fold !~ sqlc.arg(word)::text
+         WHEN 9 THEN (i.name_fold >= sqlc.arg(low)::text AND (NOT sqlc.arg(has_high)::boolean OR i.name_fold < sqlc.arg(high)::text))
+                 OR i.name_fold ~ sqlc.arg(word)::text
+                 OR (sqlc.arg(contains)::text <> '' AND i.name_fold LIKE sqlc.arg(contains)::text)
+                 OR (sqlc.arg(fuzzy)::boolean AND sqlc.arg(name_text)::text <<% i.name_fold)
+         ELSE true END
+   AND (NOT sqlc.arg(has_after)::boolean OR (i.name_fold, i.id) > (sqlc.arg(after_name)::text, sqlc.arg(after_id)::bigint))
+ ORDER BY i.name_fold, i.id
+ LIMIT sqlc.arg(max_rows)::int;
+
+-- name: SearchFilesSimilar :many
+-- The last rung: the names with a word like the text and on no rung above, the most similar first (score, the strict word similarity),
+-- then by name. The filters are SearchFilesByName's.
+SELECT i.id, i.repo_id, (i.path COLLATE "C")::text AS path, COALESCE(i.name_fold, '')::text AS name_fold, COALESCE(i.size, 0)::bigint AS size,
+       COALESCE(i.media_type, '')::text AS media_type, i.created_at, i.modified_at, i.blob_sha256, COALESCE(i.version_id, 0)::bigint AS version_id,
+       i.generated, strict_word_similarity(sqlc.arg(name_text)::text, i.name_fold)::real AS score
+  FROM items i
+ WHERE i.kind = 'file' AND i.trashed_at IS NULL AND i.repo_id = ANY(sqlc.arg(repos)::bigint[])
+   AND (sqlc.arg(cs_kind)::text = ''
+        OR (sqlc.arg(cs_kind)::text = 'sha256' AND i.blob_sha256 = decode(sqlc.arg(cs_hex)::text, 'hex'))
+        OR (sqlc.arg(cs_kind)::text <> 'sha256' AND i.blob_sha256 = ANY(ARRAY(
+              SELECT b.sha256 FROM blobs b
+               WHERE CASE sqlc.arg(cs_kind)::text WHEN 'sha1' THEN b.sha1 WHEN 'md5' THEN b.md5 ELSE b.sha512 END
+                     = decode(sqlc.arg(cs_hex)::text, 'hex')))))
+   AND (sqlc.arg(path_low)::text = '' OR (i.path >= sqlc.arg(path_low)::text AND (sqlc.arg(path_high)::text = '' OR i.path < sqlc.arg(path_high)::text)))
+   AND (sqlc.arg(path_re)::text = '' OR i.path ~ sqlc.arg(path_re)::text)
+   AND (sqlc.arg(glob_like)::text = '' OR i.name_fold LIKE sqlc.arg(glob_like)::text)
+   AND (sqlc.arg(created_from)::text = '' OR i.created_at >= NULLIF(sqlc.arg(created_from)::text, '')::timestamptz)
+   AND (sqlc.arg(created_to)::text = '' OR i.created_at < NULLIF(sqlc.arg(created_to)::text, '')::timestamptz)
+   AND (sqlc.arg(modified_from)::text = '' OR i.modified_at >= NULLIF(sqlc.arg(modified_from)::text, '')::timestamptz)
+   AND (sqlc.arg(modified_to)::text = '' OR i.modified_at < NULLIF(sqlc.arg(modified_to)::text, '')::timestamptz)
+   AND (NOT sqlc.arg(has_dl)::boolean OR EXISTS (
+         SELECT 1 FROM item_download_stats s
+          WHERE s.item_id = i.id AND s.last_download_at IS NOT NULL
+            AND (sqlc.arg(dl_from)::text = '' OR s.last_download_at >= NULLIF(sqlc.arg(dl_from)::text, '')::timestamptz)
+            AND (sqlc.arg(dl_to)::text = '' OR s.last_download_at < NULLIF(sqlc.arg(dl_to)::text, '')::timestamptz)))
+   AND (sqlc.arg(not_dl)::text = '' OR NOT EXISTS (
+         SELECT 1 FROM item_download_stats s
+          WHERE s.item_id = i.id AND s.last_download_at >= NULLIF(sqlc.arg(not_dl)::text, '')::timestamptz))
+   AND sqlc.arg(name_text)::text <<% i.name_fold
+   AND NOT (i.name_fold >= sqlc.arg(low)::text AND (NOT sqlc.arg(has_high)::boolean OR i.name_fold < sqlc.arg(high)::text))
+   AND i.name_fold !~ sqlc.arg(word)::text
+   AND (sqlc.arg(contains)::text = '' OR i.name_fold NOT LIKE sqlc.arg(contains)::text)
+   AND (NOT sqlc.arg(has_after)::boolean
+        OR (-strict_word_similarity(sqlc.arg(name_text)::text, i.name_fold), i.name_fold, i.id)
+           > (-sqlc.arg(after_score)::real, sqlc.arg(after_name)::text, sqlc.arg(after_id)::bigint))
+ ORDER BY score DESC, i.name_fold, i.id
+ LIMIT sqlc.arg(max_rows)::int;
+
+-- name: SearchFilesByModified :many
+-- The order of the last change, oldest or newest first (descending), each by items_modified; the name, when asked, matches on any rung
+-- (tier 9 or 0). The filters are SearchFilesByName's.
+SELECT i.id, i.repo_id, (i.path COLLATE "C")::text AS path, COALESCE(i.name_fold, '')::text AS name_fold, COALESCE(i.size, 0)::bigint AS size,
+       COALESCE(i.media_type, '')::text AS media_type, i.created_at, i.modified_at, i.blob_sha256, COALESCE(i.version_id, 0)::bigint AS version_id,
+       i.generated
+  FROM items i
+ WHERE i.kind = 'file' AND i.trashed_at IS NULL AND i.repo_id = ANY(sqlc.arg(repos)::bigint[])
+   AND (sqlc.arg(cs_kind)::text = ''
+        OR (sqlc.arg(cs_kind)::text = 'sha256' AND i.blob_sha256 = decode(sqlc.arg(cs_hex)::text, 'hex'))
+        OR (sqlc.arg(cs_kind)::text <> 'sha256' AND i.blob_sha256 = ANY(ARRAY(
+              SELECT b.sha256 FROM blobs b
+               WHERE CASE sqlc.arg(cs_kind)::text WHEN 'sha1' THEN b.sha1 WHEN 'md5' THEN b.md5 ELSE b.sha512 END
+                     = decode(sqlc.arg(cs_hex)::text, 'hex')))))
+   AND (sqlc.arg(path_low)::text = '' OR (i.path >= sqlc.arg(path_low)::text AND (sqlc.arg(path_high)::text = '' OR i.path < sqlc.arg(path_high)::text)))
+   AND (sqlc.arg(path_re)::text = '' OR i.path ~ sqlc.arg(path_re)::text)
+   AND (sqlc.arg(glob_like)::text = '' OR i.name_fold LIKE sqlc.arg(glob_like)::text)
+   AND (sqlc.arg(created_from)::text = '' OR i.created_at >= NULLIF(sqlc.arg(created_from)::text, '')::timestamptz)
+   AND (sqlc.arg(created_to)::text = '' OR i.created_at < NULLIF(sqlc.arg(created_to)::text, '')::timestamptz)
+   AND (sqlc.arg(modified_from)::text = '' OR i.modified_at >= NULLIF(sqlc.arg(modified_from)::text, '')::timestamptz)
+   AND (sqlc.arg(modified_to)::text = '' OR i.modified_at < NULLIF(sqlc.arg(modified_to)::text, '')::timestamptz)
+   AND (NOT sqlc.arg(has_dl)::boolean OR EXISTS (
+         SELECT 1 FROM item_download_stats s
+          WHERE s.item_id = i.id AND s.last_download_at IS NOT NULL
+            AND (sqlc.arg(dl_from)::text = '' OR s.last_download_at >= NULLIF(sqlc.arg(dl_from)::text, '')::timestamptz)
+            AND (sqlc.arg(dl_to)::text = '' OR s.last_download_at < NULLIF(sqlc.arg(dl_to)::text, '')::timestamptz)))
+   AND (sqlc.arg(not_dl)::text = '' OR NOT EXISTS (
+         SELECT 1 FROM item_download_stats s
+          WHERE s.item_id = i.id AND s.last_download_at >= NULLIF(sqlc.arg(not_dl)::text, '')::timestamptz))
+   AND CASE sqlc.arg(tier)::int
+         WHEN 9 THEN (i.name_fold >= sqlc.arg(low)::text AND (NOT sqlc.arg(has_high)::boolean OR i.name_fold < sqlc.arg(high)::text))
+                 OR i.name_fold ~ sqlc.arg(word)::text
+                 OR (sqlc.arg(contains)::text <> '' AND i.name_fold LIKE sqlc.arg(contains)::text)
+                 OR (sqlc.arg(fuzzy)::boolean AND sqlc.arg(name_text)::text <<% i.name_fold)
+         ELSE true END
+   AND (NOT sqlc.arg(has_after)::boolean
+        OR CASE WHEN sqlc.arg(descending)::boolean
+                THEN (i.modified_at, i.id) < (NULLIF(sqlc.arg(after_time)::text, '')::timestamptz, sqlc.arg(after_id)::bigint)
+                ELSE (i.modified_at, i.id) > (NULLIF(sqlc.arg(after_time)::text, '')::timestamptz, sqlc.arg(after_id)::bigint) END)
+ ORDER BY (CASE WHEN NOT sqlc.arg(descending)::boolean THEN i.modified_at END) ASC,
+          (CASE WHEN NOT sqlc.arg(descending)::boolean THEN i.id END) ASC,
+          (CASE WHEN sqlc.arg(descending)::boolean THEN i.modified_at END) DESC,
+          (CASE WHEN sqlc.arg(descending)::boolean THEN i.id END) DESC
+ LIMIT sqlc.arg(max_rows)::int;
+
+-- name: SearchFilePosition :many
+-- The keys of a row a cursor names by its sealed id (the last row a page scanned, which the caller may not read): its folded name, its
+-- last change and its similarity to the text.
+SELECT COALESCE(i.name_fold, '')::text AS name_fold, i.modified_at,
+       strict_word_similarity(sqlc.arg(name_text)::text, COALESCE(i.name_fold, ''))::real AS score
+  FROM items i
+ WHERE i.id = sqlc.arg(id)::bigint AND i.kind = 'file';
+
+-- name: SearchFileVersions :many
+-- The package and version of the page's files that belong to one (items.version_id), for the member package of a hit.
+SELECT pv.id, pv.display_version, (p.name COLLATE "C")::text AS name, p.display_name, r.format
+  FROM package_versions pv
+  JOIN packages p ON p.id = pv.package_id
+  JOIN repositories r ON r.id = p.repo_id
+ WHERE pv.id = ANY(sqlc.arg(ids)::bigint[]);
+
+-- name: ItemNameFoldsPending :many
+-- The files whose folded name is not written yet (stored before migration 00207, or by a replica of an older release), at most
+-- max_rows in id order through items_name_fold_pending: the migration Job's fill (TextFolds, Q-HA-511) folds them in Go.
+SELECT id, (path COLLATE "C")::text AS path FROM items WHERE kind = 'file' AND name_fold IS NULL ORDER BY id LIMIT sqlc.arg(max_rows)::int;
+
+-- name: SetItemNameFolds :exec
+-- The folded names of files by id, the arrays side by side.
+UPDATE items i
+   SET name_fold = f.name_fold
+  FROM (SELECT unnest(sqlc.arg(ids)::bigint[]) AS id, unnest(sqlc.arg(name_folds)::text[]) AS name_fold) f
+ WHERE i.id = f.id;
+
+-- name: FileSearchSettings :exec
+-- The settings of a search's transaction: every statement planned for its values (a generic plan cannot know whether the text makes
+-- the name's B-tree or its trigrams the cheaper read, Q-API-283), no JIT compilation, which costs more than a page reads (Q-API-428),
+-- and the similarity of a similar name (threshold, textfold.SimilarityThreshold), which the operator <<% reads.
+SELECT set_config('plan_cache_mode', 'force_custom_plan', true), set_config('jit', 'off', true),
+       set_config('pg_trgm.strict_word_similarity_threshold', sqlc.arg(threshold)::text, true);

@@ -111,7 +111,7 @@ func TestR_API_062_PackageTextsAreWordsAndBounds(t *testing.T) {
 		{"\U0010FFFF\U0010FFFF", "", false},
 	} {
 		t.Run("R-API-064 the prefix bounds of "+c.text, func(t *testing.T) {
-			low, high, ok := prefixBounds(c.text)
+			low, high, ok := textfold.PrefixBounds(c.text)
 			if low != c.text || high != c.high || ok != c.ok || (ok && !utf8.ValidString(high)) {
 				t.Fatalf("[%q, %q) %v, want [%q, %q) %v", low, high, ok, c.text, c.high, c.ok)
 			}
@@ -119,7 +119,7 @@ func TestR_API_062_PackageTextsAreWordsAndBounds(t *testing.T) {
 	}
 	t.Run("R-API-064 in byte order a name lies in the bounds exactly when it starts with the text", func(t *testing.T) {
 		names := []string{"@acme/ui", "@acme/ui-kit", "@acme/uj", "@acme/u", "@acme/ui\U0010FFFF", "@acme/uh", "@acme/uié", "@acme/uiz"}
-		low, high, _ := prefixBounds("@acme/ui")
+		low, high, _ := textfold.PrefixBounds("@acme/ui")
 		for _, n := range names {
 			if in, starts := n >= low && n < high, strings.HasPrefix(n, "@acme/ui"); in != starts {
 				t.Errorf("%q: in the bounds %v, starts with the text %v", n, in, starts)

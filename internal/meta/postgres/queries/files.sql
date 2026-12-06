@@ -224,10 +224,12 @@ SELECT id, path
 -- name: InsertFileItem :many
 -- A concurrent upload to the same path wins the unique index; no row comes back
 -- and the caller locks the winner and treats its own upload as an overwrite.
-INSERT INTO items (repo_id, path, parent_path, kind, blob_sha256, size, media_type,
+-- name_fold is the folded last segment of the path (textfold.Fold, Q-HA-511), the
+-- name the file search reads (R-API-028, migration 00207).
+INSERT INTO items (repo_id, path, parent_path, name_fold, kind, blob_sha256, size, media_type,
                    declared_sha256, declared_sha512, declared_sha1, declared_md5, upstream_url,
                    generated, created_by, modified_by, modified_at)
-VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(path)::text, sqlc.arg(parent)::text, 'file',
+VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(path)::text, sqlc.arg(parent)::text, sqlc.arg(name_fold)::text, 'file',
         sqlc.arg(blob_sha256)::bytea, sqlc.arg(size)::bigint, NULLIF(sqlc.arg(media_type)::text, ''),
         sqlc.narg(declared_sha256)::bytea, sqlc.narg(declared_sha512)::bytea, sqlc.narg(declared_sha1)::bytea, sqlc.narg(declared_md5)::bytea,
         NULLIF(sqlc.arg(upstream_url)::text, ''), sqlc.arg(generated)::boolean,

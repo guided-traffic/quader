@@ -206,7 +206,7 @@ func TestR_API_062_SuggestionsAreRankedByTheirNames(t *testing.T) {
 // kinds asked, the rate-limit class, and an answer no cache stores.
 func TestR_API_060_TheSuggestionsOperation(t *testing.T) {
 	f := newFixture(t)
-	for _, q := range []string{"q=n", "q=" + strings.Repeat("a", 101), "q=npm&kind=file", "q=npm&limit=11"} {
+	for _, q := range []string{"q=n", "q=" + strings.Repeat("a", 101), "q=npm&kind=folder", "q=npm&limit=11"} {
 		t.Run("R-API-060 "+q[:min(len(q), 20)]+" answers 400", func(t *testing.T) {
 			if a := f.get(f.tokFrank, q); a.Status != 400 || a.Code(t) != "malformed_request" {
 				t.Fatalf("%d %s", a.Status, a.Body)

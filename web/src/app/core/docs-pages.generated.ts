@@ -23,6 +23,7 @@ export interface DocPages {
     | 'your-settings';
   'get-started/search':
     | 'for-administrators'
+    | 'how-a-name-is-matched'
     | 'open-the-field'
     | 'the-results-page'
     | 'what-the-field-lists';

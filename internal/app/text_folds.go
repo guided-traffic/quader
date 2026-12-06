@@ -6,6 +6,7 @@ import (
 
 	ansibledata "github.com/guided-traffic/quader/internal/formatdata/ansible"
 	nugetdata "github.com/guided-traffic/quader/internal/formatdata/nuget"
+	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/packages"
@@ -30,6 +31,7 @@ func textFolds() []textFold {
 		{"Ansible role search vectors", ansibledata.FillRoleSearch},
 		{"NuGet search fields", nugetdata.FillSearchFields},
 		{"package names of vulnerability findings", vulnstore.FillFolds},
+		{"file names", items.FillFolds},
 	}
 }
 

@@ -75,7 +75,7 @@ func TestR_API_029_ThePackageListInTheOrderOfTheNameReadsItsPageAlone(t *testing
 				return testenv.QueryText(t, "package_view.sql", "PackageViewList", map[string]string{
 					"any_file": "'{deb}'", "document": "'{oci}'", "withheld": "'" + c.withheld + "'::bigint[]", "formats": "'{npm,nuget}'",
 					"has_repos": "false", "repos": "'{}'", "name_prefix": "''", "exact_name": "''", "exact_format": "''",
-					"whole": "'" + c.whole + "'::bigint[]", "rows": "'" + c.rows + "'::text[]", "readable": "'{}'", "q": "''", "q_ids": "'{}'", "q_ranks": "'{}'",
+					"whole": "'" + c.whole + "'::bigint[]", "rows": "'" + c.rows + "'::text[]", "readable": "'{}'", "q": "''", "q_like": "''", "q_word": "''", "q_fuzzy": "false", "q_ids": "'{}'", "q_ranks": "'{}'",
 					"signed": "false", "after_relevance": "0", "after_grade": "0", "keyword": "''", "keyword_ids": "'{}'", "has_from": "false", "created_from": "''",
 					"has_to": "false", "created_to": "''", "deprecated": "false", "deprecated_ids": "'{}'", "depends": "false", "depends_ids": "'{}'",
 					"has_after": fmt.Sprint(p.after), "sort": "'name'", "descending": fmt.Sprint(p.desc), "after_time": "''",

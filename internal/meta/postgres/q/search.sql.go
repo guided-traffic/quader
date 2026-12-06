@@ -21,7 +21,8 @@ SET LOCAL plan_cache_mode = force_custom_plan
 // request's grant index and need no statement (Q-API-273).
 // The package statements of a request run after this one, in its transaction: each is planned for the text it gets. A prepared
 // statement may otherwise take a generic plan after its fifth run, and a generic plan cannot know whether the text makes the
-// word index or the name order the cheaper read; it chose a walk over every package for a rare word (R-API-064).
+// word index or the name order the cheaper read; it chose a walk over every package for a rare word (R-API-064). The transaction's
+// similarity of a similar name is set by view.Service.read (textfold.SimilarityThreshold).
 func (q *Queries) SearchCustomPlans(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, searchCustomPlans)
 	return err
@@ -131,6 +132,82 @@ func (q *Queries) SearchPackagesByPrefix(ctx context.Context, arg SearchPackages
 			&i.Name,
 			&i.DisplayName,
 			&i.Format,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchPackagesByTrigram = `-- name: SearchPackagesByTrigram :many
+SELECT p.id, p.repo_id, (p.name COLLATE "C")::text AS name, p.display_name, r.format,
+       GREATEST(strict_word_similarity($1::text, COALESCE(p.name_fold, '')),
+                strict_word_similarity($1::text, COALESCE(p.display_fold, '')))::real AS score
+  FROM packages p
+  JOIN repositories r ON r.id = p.repo_id
+ WHERE p.repo_id = ANY($2::bigint[])
+   AND (($3::text <> '' AND (p.name_fold LIKE $3::text OR p.display_fold LIKE $3::text))
+        OR ($4::boolean AND ($1::text <<% p.name_fold OR $1::text <<% p.display_fold)))
+   AND NOT (p.id = ANY($5::bigint[]))
+   AND EXISTS (SELECT 1 FROM package_version_listing pv
+                WHERE pv.package_id = p.id AND pv.trashed_at IS NULL AND NOT (pv.id = ANY($6::bigint[])) OFFSET 0)
+ ORDER BY (CASE WHEN $3::text <> '' AND (p.name_fold LIKE $3::text OR p.display_fold LIKE $3::text)
+                THEN 0 ELSE 1 END),
+          score DESC, p.name_fold, r.format, p.repo_id
+ LIMIT $7::int
+`
+
+type SearchPackagesByTrigramParams struct {
+	NameText string
+	Repos    []int64
+	Contains string
+	Fuzzy    bool
+	Skip     []int64
+	Withheld []int64
+	MaxRows  int32
+}
+
+type SearchPackagesByTrigramRow struct {
+	ID          int64
+	RepoID      int64
+	Name        string
+	DisplayName string
+	Format      string
+	Score       float32
+}
+
+// Statement C of R-API-064, only when A and B leave room: the packages whose folded name or display name holds the text (contains,
+// textfold.Contains; a text of 3 characters or more) or has a word like it (fuzzy, pg_trgm's strict word similarity of at least 0.5
+// through the operator <<%; a text of 4 or more), through packages_name_trgm (00207), without the packages of A and B (skip). The
+// parts come before the similar names, the most similar first (score), then by name. Its check of a served version is A's.
+func (q *Queries) SearchPackagesByTrigram(ctx context.Context, arg SearchPackagesByTrigramParams) ([]SearchPackagesByTrigramRow, error) {
+	rows, err := q.db.Query(ctx, searchPackagesByTrigram,
+		arg.NameText,
+		arg.Repos,
+		arg.Contains,
+		arg.Fuzzy,
+		arg.Skip,
+		arg.Withheld,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SearchPackagesByTrigramRow{}
+	for rows.Next() {
+		var i SearchPackagesByTrigramRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.RepoID,
+			&i.Name,
+			&i.DisplayName,
+			&i.Format,
+			&i.Score,
 		); err != nil {
 			return nil, err
 		}

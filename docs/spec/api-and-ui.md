@@ -2,11 +2,11 @@
 
 Status: built, except R-API-017 (response compression, the 30 s bound of a synchronous handler), R-API-023 (batch operations and
 quick setup; their keys are reserved), R-API-024 (the reindex of npm and NuGet), R-API-026 (deploy by checksum, item properties),
-R-API-027 (copy, move, trash can), R-API-028 (artifact search), R-API-029 (the README cache table), R-API-034 (effective permissions
+R-API-027 (copy, move, trash can), R-API-028 (`property`; the search itself is built), R-API-029 (the README cache table), R-API-034 (effective permissions
 and explanation), R-API-036 (format helper operations), R-API-041 (webhooks), R-API-042 (build information), R-API-043 (retention
 policies), R-API-044 (configuration as code), R-API-045 (diagnostics), R-API-046 (SCIM), R-API-048 (the owners on the package page;
 the operations are built), R-UI-002 (the session expiry warning), R-UI-008 (images embedded in a README), R-UI-011 (the control that
-invalidates a cache), R-UI-013 (copy and move dialog), R-UI-014 (trash can), R-UI-015 (file search), R-UI-023 (quick setup),
+invalidates a cache), R-UI-013 (copy and move dialog), R-UI-014 (trash can), R-UI-015 (the file search's screens; its API is built), R-UI-023 (quick setup),
 R-UI-028 (explainer), R-UI-032 (the page `/admin/settings/sign-in`), R-UI-034 (trash can and offline mode in the storage settings),
 R-UI-039 (webhooks), R-UI-040 (builds) and R-UI-279 to R-UI-281 (the CI view, connected accounts, picking a pipeline); the decision blocks record the state at the time of their decision.
 
@@ -1607,33 +1607,51 @@ Acceptance criteria:
 ### R-API-028 · Artifact search
 Priority: **P1** · Covers: API-092, API-095, API-096, API-098, API-099, API-100, API-101
 
-No other page specifies the search operations; this page does. `GET /api/v1/search/items` returns
-item descriptions as defined in [storage.md](storage.md), with cursor pagination.
+No other page specifies the search operations; this page does. `GET /api/v1/search/items` finds files of every format across the
+repositories the caller may read, a page at a time by cursor (R-API-010): every file the repositories' Files pages list, one row per
+stored copy, in the repository that holds it. A remote repository's files are found while they are cached. Built in
+[search_items_api.go](../../internal/api/v1/search_items_api.go), [files/search.go](../../internal/files/search.go) and
+[items/search.go](../../internal/items/search.go); nothing differs by format.
 
 | Parameter | Meaning |
 |---|---|
-| `name` | Case-insensitive substring of the file name |
-| `pathGlob` | Glob over the path: `*` within a segment, `**` across segments, `?` one character |
-| `checksum` | Lowercase hex; the length selects MD5 (32), SHA-1 (40), SHA-256 (64) or SHA-512 (128) |
-| `property` | `key=value`, or `key` alone for any value; repeat for AND |
-| `repository`, `class`, `format` | Restrict the scope; `repository` takes the qualified name `<projectKey>/<repoKey>`; a virtual repository expands to its members |
+| `name` | A text of the file name, 2 to 100 characters after trimming, folded (Q-HA-511), matched on the ladder of [Q-API-500](#q-api-500--every-search-of-names-matches-on-one-ladder-equal-prefix-word-start-part-similar) |
+| `pathGlob` | Glob over the path, case-sensitive: `*` within a segment, `**` across segments, `?` one character; at most 1024 bytes |
+| `checksum` | Hexadecimal of 32 (MD5), 40 (SHA-1), 64 (SHA-256) or 128 (SHA-512) characters in either case, `sha256:<hex>`, or an npm integrity `sha512-<base64>` or `sha1-<base64>` |
+| `repository`, `class`, `format` | Restrict the scope; `repository` takes the qualified name `<projectKey>/<repoKey>`, repeated; a virtual repository stands for its members, each file decided as a read through it and shown under the member that holds it; `class` is `local` or `remote` |
 | `project` | Restrict the scope to the repositories of one project |
-| `createdFrom`, `createdTo`, `modifiedFrom`, `modifiedTo`, `lastDownloadedFrom`, `lastDownloadedTo` | Date ranges (R-API-011) |
+| `createdFrom`, `createdTo`, `modifiedFrom`, `modifiedTo`, `lastDownloadedFrom`, `lastDownloadedTo` | Date ranges (R-API-011), `[from, to)`; a file never downloaded has no last download |
 | `notDownloadedSince` | Never downloaded, or last downloaded before this time |
-| `sort` | `name`, `createdAt`, `modifiedAt` and their descending forms |
+| `sort` | `relevance` (default: the ladder, then the name; without `name` the order of the name), `name` (the folded name in byte order), `modifiedAt`, `-modifiedAt` |
 
-At least one of `name`, `pathGlob`, `checksum`, `property` or a date filter is required (400
-`filter_required`). Results are filtered by `read`. The indexes the search needs (trigram index on
-names, B-tree indexes on digests, property index) are defined in [storage.md](storage.md); the SQL
-predicate form of the permission filter comes from [authorization.md](authorization.md).
+- **Selective filter.** One of `name`, `checksum` or a selective `pathGlob` is required: a glob whose literal start holds a whole
+  segment, with `repository`, or whose last segment holds 3 literal characters or more (`**/*.msi`). Otherwise the answer is
+  `400 malformed_request` with the field error `filter_required` (pointer `name`). Dates, `repository`, `project`, `format` and `class`
+  only narrow: a date range alone is no index walk every write should pay for
+  ([Q-API-503](#q-api-503--the-file-search-needs-a-name-a-checksum-or-a-selective-glob-and-sorts-by-the-ladder-the-name-or-the-last-change)).
+- **Read rule.** A row is decided as the Files listing decides an entry: a repository the caller reads whole (read shape `ReadAll`)
+  gives every file, one it reads in part gives the files it may list on the coordinate its format gives the path, `Listing: true`
+  ([Q-API-502](#q-api-502--a-file-is-found-when-the-caller-may-list-it-never-because-it-may-fetch-it-by-its-path)). A level that only
+  admits a fetch by path, on an unlisted repository (R-GENERIC-018), gives nothing; an endpoint's exposure narrows the rows as it
+  narrows the listing (R-EP-014); a Bastion forwards no `/api/v1/` and has no file search (Q-API-503). The include and exclude patterns
+  of a repository are not applied, as the Files pages of the management API do not apply them. No total is answered.
+- **Rows.** `FileHit`: `project`, `repository` (the key within it), `format`, `path`, `name`, `size`, `mediaType`, `createdAt`,
+  `modifiedAt`, `sha256`, `match` (the rung, with `name`), `package` (`{id, name, key, version}` of the version the file belongs to,
+  `null` otherwise), `contentUrl`, `downloadUrl` and `malware` (as a folder's entry, R-MAL-039).
+- **Bounds.** A page reads the rungs one statement each, in order, until it is full; a page reads at most 10,000 rows while it skips
+  files the caller may not list, so such a page may hold fewer rows than `limit` and still carry a `nextCursor`. A cursor after a
+  row the caller may not read carries the row's id sealed (HMAC), never its name (as a folder's listing, R-STOR-017). Data model and
+  indexes: migration `00207_file_search.sql` ([storage.md](storage.md#r-stor-003--postgresql-schema-for-repositories-items-packages-blobs-references-and-properties)).
 
-Acceptance criteria:
+Acceptance criteria (integration area `search`, `TestR_API_028_TheFileSearch`):
 
-- `GET /api/v1/search/items?checksum=<sha256 of app.tgz>` returns every readable copy of the file.
-- `GET /api/v1/search/items?pathGlob=app/**/app.tgz&repository=web/generic-local` returns
-  `app/1.0/app.tgz`.
-- A file in a repository the caller cannot read never appears, and the result count does not
-  change when such a file is added.
+- `GET /api/v1/search/items?checksum=<sha256 of app.tgz>` returns every readable copy of the file; the same for `sha256:<HEX>`, the
+  `sha512-` integrity and the MD5.
+- `GET /api/v1/search/items?pathGlob=app/**/app.tgz&repository=web/generic-local` returns `app/1.0/app.tgz`.
+- `name=setup` lists `setup`, `setup-guide.pdf`, `readme-setup.txt`, `QuaderSetup.msi`, `settup.exe` in this order, each with its
+  rung (`exact`, `prefix`, `word`, `part`, `similar`), and the same across pages of two.
+- A file in a repository the caller cannot read never appears, and the answer does not change when such a file is added; a reader of
+  an unlisted repository's level finds none of its files.
 
 ### R-API-029 · Packages, versions and README
 Priority: **MVP** · Covers: ART-048, ART-049, API-094, API-109, API-110
@@ -1663,9 +1681,11 @@ remain as their owners define them.)
   word of its namespace and name or owner and name, its tags or its description); `namespace` (with exactly one `format` whose names have
   namespaces, `GET /api/v1/formats` `namespaces`, and without `namePrefix`) lists the packages of a namespace, scope or path prefix of
   their key, so a role (key `role/<id>`) is in none; `signed=true` the packages whose latest visible version carries a verified
-  signature. `sort=relevance` puts the best match of `q` first: 3000 a name or display name equal to it, 2000 one that starts with it,
-  1000 one that holds it, plus the format's rank of a matched version (0 to 999, `formats.ViewRanker`, ADR-287); without `q` it is the
-  name's order. `sort=grade` puts the best grade of R-VULN-038 first and `-grade` the worst, over the whole list, by the grade the job
+  signature. `q` also finds a name or display name with a word like it (a text of 4 characters or more, the ladder of
+  [Q-API-500](#q-api-500--every-search-of-names-matches-on-one-ladder-equal-prefix-word-start-part-similar)). `sort=relevance` puts the
+  best match of `q` first: 5000 a name or display name equal to it, 4000 one that starts with it, 3000 one with a word that starts with
+  it, 2000 one that holds it, 1000 one with a word like it, plus the format's rank of a matched version (0 to 999, `formats.ViewRanker`,
+  ADR-287); without `q` it is the name's order. `sort=grade` puts the best grade of R-VULN-038 first and `-grade` the worst, over the whole list, by the grade the job
   `vuln-grade` stored for the latest version the caller sees; a package without one comes last in both directions (Q-UI-373). An entry's `signature` is the verified badge of its latest version (`verified_internal`, `verified_public`), absent
   otherwise, one statement per page on an installation that verifies signatures. `GET /api/v1/packages/namespace?format=&name=&project=`
   answers what decides a publish into a namespace to a reader of a repository's configuration (R-UI-220).
@@ -3088,7 +3108,7 @@ The owner's task T-22 (2026-11-12): one search field with live suggestions for e
 | Parameter | Meaning |
 |---|---|
 | `q` | Required. The text, trimmed: 2 to 100 characters, else `400 malformed_request` with the pointer `q` |
-| `kind` | `repository`, `package`, `project`, `documentation` ([formats/ansible.md](formats/ansible.md) R-ANS-058: the modules, plugins and roles of the newest version of every collection the caller may read, whose wiki it may read), `user`, `group`, `service_account` (R-API-078); repeated or comma-separated; default `repository,package,project`. An unknown kind answers `400 malformed_request` |
+| `kind` | `repository`, `package`, `project`, `documentation` ([formats/ansible.md](formats/ansible.md) R-ANS-058: the modules, plugins and roles of the newest version of every collection the caller may read, whose wiki it may read), `file` (R-API-028, [Q-API-501](#q-api-501--a-file-is-suggested-by-its-name-beside-packages-only-when-its-format-has-no-package-names)), `user`, `group`, `service_account` (R-API-078); repeated or comma-separated; default `repository,package,project`. An unknown kind answers `400 malformed_request` |
 | `limit` | Suggestions per kind, 1 to 10, default 5 |
 
 ```json
@@ -3099,7 +3119,7 @@ The owner's task T-22 (2026-11-12): one search field with live suggestions for e
 }
 ```
 
-- One member per kind asked (`repositories`, `packages`, `projects`, `users`, `groups`, `serviceAccounts`), absent for a kind not
+- One member per kind asked (`repositories`, `packages`, `projects`, `files`, `users`, `groups`, `serviceAccounts`), absent for a kind not
   asked; `items` in the order of R-API-062, `more` by R-API-061. A user is `{"id", "username", "displayName", "disabled",
   "avatarUrl"}`, a group `{"name", "description"}`, a service account `{"name", "description", "project"}` (R-API-078); a package's `name` is its display name, `key` the normalized name its address uses (an Ansible role's `role/<id>`, [Q-UI-1261](#q-ui-1261--a-packages-address-is-its-key-its-title-its-name-and-the-search-finds-the-name)) and `id` the identifier of `GET /api/v1/packages/{packageId}`
   ([Q-API-271](#q-api-271--the-answer-holds-one-typed-member-per-kind-and-no-cursor)).
@@ -3117,7 +3137,7 @@ The owner's task T-22 (2026-11-12): one search field with live suggestions for e
 
 Acceptance criteria:
 
-- `GET /api/v1/search/suggestions?q=n` and a `q` of 101 characters answer `400 malformed_request`; `kind=file` `400`; `limit=11`
+- `GET /api/v1/search/suggestions?q=n` and a `q` of 101 characters answer `400 malformed_request`; `kind=folder` `400`; `limit=11`
   `400`.
 - `GET /api/v1/search/suggestions?q=npm&kind=repository` answers only the member `repositories`.
 - The answer carries `RateLimit-Policy: "read";q=200;w=4` with the defaults.
@@ -3134,6 +3154,7 @@ decision point and the same index of the request:
 | repository | the caller may read it, by a grant, a role or its artifacts level (R-AUTHZ-035), or, holding `repositories:read-config`, the endpoint of the request exposes it; a repository being deleted is never in the index | `acc.Readable`, `acc.Exposed` for `repositories:read-config`, as `GET /api/v1/repositories` |
 | package | in a physical repository the caller reads whole (read shape `ReadAll`), one version is live and served; in one it reads in part (`ReadRows`), the caller may read the package's document and the repository's include and exclude patterns admit the name ([Q-API-275](#q-api-275--a-package-in-a-repository-read-in-part-is-decided-on-its-document)) | the read scope of `GET /api/v1/packages` (`authz.ReadScope`) |
 | project | the caller is a member, holds `projects:read`, or the project's level admits it (R-AUTHZ-035 rule 8) | the rule of `GET /api/v1/projects` |
+| file | the caller may list it as the Files listing decides an entry (R-API-028, Q-API-502) | the rule of `GET /api/v1/search/items` |
 | user, group, service account | the caller holds `identities:read` | the capability, checked before any lookup |
 
 - **Hidden existence holds.** `hideExistence` (R-AUTHZ-017) changes only the status of a refused read. A repository with
@@ -3175,7 +3196,8 @@ matches in either case; its **terms** are its parts between white space.
 |---|---|---|---|
 | repository | every term is part of `<project>/<key>` | 0 the key or `<project>/<key>` equals `q`; 1 the key starts with `q`; 2 `<project>/<key>` starts with `q`; 3 any other | `<project>/<key>`, byte order |
 | project | every term is part of the key or of the display name | 0 the key equals `q`; 1 the key starts with `q`; 2 the display name or one of its words starts with `q`; 3 any other | key |
-| package | the folded name starts with `q`, or every **word** of `q` begins a word of the name; a word is a run of letters, marks and digits of the folded text (`textfold.Words`, [Q-API-274](#q-api-274--package-names-a-whole-name-prefix-on-a-c-collation-b-tree-and-word-prefixes-on-a-gin-tsvector-without-pg_trgm)) | 0 the name equals `q`; 1 the name starts with `q`; 2 by words | the name, byte order; then the format |
+| package | the folded name starts with `q`; every **word** of `q` begins a word of the name (a word is a run of letters, marks and digits of the folded text, `textfold.Words`); the name or display name holds `q` (3 characters or more); or a word of it is like `q` (4 characters or more, pg_trgm's strict word similarity of at least 0.5) ([Q-API-274](#q-api-274--names-are-matched-on-trigrams-pg_trgm-beside-the-name-prefix-and-the-word-prefixes), [Q-API-500](#q-api-500--every-search-of-names-matches-on-one-ladder-equal-prefix-word-start-part-similar)) | 0 the name equals `q`; 1 the name starts with `q`; 2 by words; 3 holds `q`; 4 a word like `q`, the most similar first | the name, byte order; then the format |
+| file | the ladder of R-API-028: equal, prefix, a word that starts with `q`, a part (3 characters or more), a word like `q` (4 or more); a checksum-shaped `q` the files with that content | the rung | the folded name, byte order (a similar one by its similarity first) |
 | user | every term is part of the username or of the display name | 0 the username equals `q`; 1 the username starts with `q`; 2 the display name or one of its words starts with `q`; 3 any other | username |
 | group | every term is part of the name | 0 equal; 1 starts with `q`; 3 any other | name |
 | service account | every term is part of the stored name; active accounts only (R-API-078) | 0 equal; 1 starts with `q`; 3 any other | name |
@@ -3192,7 +3214,9 @@ matches in either case; its **terms** are its parts between white space.
 Acceptance criteria:
 
 - `q=npm` orders the repositories `web/npm`, then `mobile/npm-local` and `web/npm-local`, then `web/my-npm`.
-- `q=@acme/ui` suggests `@acme/ui-kit` (rank 1) before `@acme/kit-ui` (rank 2, by words); `q=kit` suggests both; `q=it` neither.
+- `q=@acme/ui` suggests `@acme/ui-kit` (rank 1) before `@acme/kit-ui` (rank 2, by words); `q=kit` suggests both; `q=it` neither
+  (two characters: no part).
+- `q=buton` and `q=utto` suggest `@web/button` (rank 4 and 3, statement C; integration area `search`).
 - `GET /api/v1/repositories?q=web/npm` lists `web/npm-local`.
 
 ### R-API-063 · The repository list answers named repositories
@@ -3213,7 +3237,7 @@ Acceptance criteria:
 ### R-API-064 · The indexes and the bounds of the suggestions
 Priority: **MVP** · Covers: quader-only
 
-Data model ([Q-API-274](#q-api-274--package-names-a-whole-name-prefix-on-a-c-collation-b-tree-and-word-prefixes-on-a-gin-tsvector-without-pg_trgm)),
+Data model ([Q-API-274](#q-api-274--names-are-matched-on-trigrams-pg_trgm-beside-the-name-prefix-and-the-word-prefixes)),
 in migration `00172_case_fold.sql`: the writer of a package stores its name and display name folded and the words of both
 ([ha-and-helm.md](ha-and-helm.md) Q-HA-511, `packages.Folds`), so a letter outside ASCII matches in either case; the words of a display
 name that is more than the name's casing (an Ansible role's `<owner>.<name>`,
@@ -3224,6 +3248,8 @@ ALTER TABLE packages ADD COLUMN name_fold text COLLATE "C", ADD COLUMN display_f
 ALTER TABLE packages ADD COLUMN name_words tsvector GENERATED ALWAYS AS (to_tsvector('simple'::regconfig, COALESCE(search_words, ''))) STORED;
 CREATE INDEX packages_name_words ON packages USING gin (name_words);
 CREATE INDEX packages_name_fold ON packages (name_fold);
+-- 00207_file_search.sql: the extension pg_trgm in Quader's schema, and
+CREATE INDEX packages_name_trgm ON packages USING gin (name_fold gin_trgm_ops, display_fold gin_trgm_ops);
 ```
 
 How each kind is read ([Q-API-273](#q-api-273--repositories-are-matched-over-the-requests-grant-index-and-projects-over-their-rows-without-an-index)):
@@ -3232,7 +3258,8 @@ How each kind is read ([Q-API-273](#q-api-273--repositories-are-matched-over-the
 |---|---|---|---|
 | repository | the repositories of the request's grant index, in memory; no statement | — | every active repository, 10,000 in the reference environment ([architecture.md](architecture.md) R-ARCH-027 P-15) |
 | project | one statement over `project`, as the project list | none | every project |
-| package | statement A: names that start with `q` in the repositories the caller reads whole or in part, as the range `low <= p.name_fold < high`, where `low` is the folded `q` and `high` the least string above every string that starts with `q`, ordered by the same expression, at most 200 rows; statement B, only when A found fewer than `limit + 1` readable packages: names or display names whose words begin with the words of `q` (`p.name_words @@ to_tsquery('simple', 'w1:* & w2:*')`), without A's rows, at most 200 rows. Every row needs a live, served version: `EXISTS` over `package_version_listing` (`package_versions_live`), without the withheld versions of the formats, read as `GET /api/v1/packages` reads them, a check per candidate row (`OFFSET 0` keeps the planner from turning it into a join over every version; measured on 2026-11-28, [packages.md](../developer/packages.md#the-package-list-and-the-suggestions-with-50000-packages-h-1683-measured)). Both run in one transaction after `SET LOCAL plan_cache_mode = force_custom_plan` | A: `packages_name_fold`; B: `packages_name_words` | 400 candidate rows, one served-version check each |
+| package | statement A: names that start with `q` in the repositories the caller reads whole or in part, as the range `low <= p.name_fold < high`, where `low` is the folded `q` and `high` the least string above every string that starts with `q`, ordered by the same expression, at most 200 rows; statement B, only when A found fewer than `limit + 1` readable packages: names or display names whose words begin with the words of `q` (`p.name_words @@ to_tsquery('simple', 'w1:* & w2:*')`), without A's rows, at most 200 rows. Every row needs a live, served version: `EXISTS` over `package_version_listing` (`package_versions_live`), without the withheld versions of the formats, read as `GET /api/v1/packages` reads them, a check per candidate row (`OFFSET 0` keeps the planner from turning it into a join over every version; measured on 2026-11-28, [packages.md](../developer/packages.md#the-package-list-and-the-suggestions-with-50000-packages-h-1683-measured)). Statement C, only when A and B found fewer than `limit + 1` readable packages and `q` holds 3 characters or more: names or display names that hold `q` (`LIKE`, a part) or, with 4 characters or more, have a word like it (`q <<% name_fold`, pg_trgm's strict word similarity), without A's and B's rows, the parts first, then the most similar, at most 200 rows. All run in one transaction after `SET LOCAL plan_cache_mode = force_custom_plan` | A: `packages_name_fold`; B: `packages_name_words`; C: `packages_name_trgm` | 600 candidate rows, one served-version check each |
+| file | the file search of R-API-028 with `limit` rows: one statement per rung, in order, until `limit + 1` readable files are found; a checksum one statement; beside `package` only repositories of formats without package names by name (Q-API-501) | `items_name_fold`, `items_name_trgm`, `items_blob`, `blobs_sha1`, `blobs_md5`, `blobs_sha512` | 10,000 rows read while files the caller may not list are skipped |
 | user, group, service account | one statement each over `principal` with `app_user` (and `user_avatars` for the avatar), `user_group` or `service_account`, `kind` fixed: a name (no capital letter by its rule) by `strpos` of the folded terms, a user's display name by `textfold.Pattern` of each term (Q-HA-511), ranked in the statement and cut at `limit + 1` | none (`principal` is unique on `kind, name`) | every user, group or service account |
 
 - The words of a tsquery are the folded words of `q` (letters, marks and digits, `textfold.Words`), so no operator of the tsquery
@@ -3245,9 +3272,12 @@ How each kind is read ([Q-API-273](#q-api-273--repositories-are-matched-over-the
   package for a rare word).
 - A request costs at most a fixed number of statements, independent of the number of matches and of the rows read: the project
   statement, the user and group statements for the kinds asked, and for packages the withheld query of each format that has one,
-  the plan setting, statement A and, when A leaves room, statement B.
-- Quader does not create `pg_trgm` (migration 00017), so an infix inside a word of a name (`it` in `ui-kit`) is not suggested; the
-  results page's `GET /api/v1/packages?q=` finds it.
+  the plan setting, statement A and, when A leaves room, statement B and statement C, and for files the settings of the search and at
+  most four statements of its rungs (`TestR_API_028_AFileSearchCostsABoundedNumberOfStatements`: never more with 10,000 matches than
+  with 10).
+- A part of a name is suggested from 3 characters (`kit` in `ui-kit`, statement C through `packages_name_trgm`); two characters
+  inside a word (`it`) are not, and the results page's `GET /api/v1/packages?q=` finds them. The `LIKE` pattern escapes `%`, `_` and
+  the escape character, and the similarity operator takes the text as a value, so no character of `q` is an operator there either.
 
 Acceptance criteria:
 
@@ -5014,8 +5044,8 @@ Acceptance criteria:
 ### R-UI-015 · Search
 Priority: **P1** · Covers: UI-019, UI-020, SRCH-048, SRCH-058
 
-- The header search is R-UI-095 to R-UI-099. What stays here is the file search: when R-API-028 is built, **Files** becomes a
-  kind of the field's filter, and Enter under it opens the file search form below.
+- The header search is R-UI-095 to R-UI-099. What stays here is the file search: R-API-028 and the suggestions' kind `file` are built
+  (the API), and **Files** becomes a kind of the field's filter, Enter under it opening the file search form below.
 - File search form: name, path glob, checksum, property, repositories, date ranges, "not downloaded
   since"; each field maps to one parameter of R-API-028 and to the URL.
 - Results table: path, repository, size, modified; actions "show in its folder" (the folder's page of R-UI-010), download,
@@ -22019,21 +22049,92 @@ The development agent revisits it if an installation holds far more than the 10,
 
 **Applied in the spec:** R-API-060, R-API-064.
 
-### Q-API-274 · Package names: a whole-name prefix on a C-collation B-tree and word prefixes on a GIN tsvector, without pg_trgm
+### Q-API-274 · Names are matched on trigrams (pg_trgm) beside the name prefix and the word prefixes
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the owner** on 2026-12-06 (D-S1 of the file search): "pg_trgm für die Suche: auf jeden Fall! Suchen in anderer
+Software nervt mich oft weil sie so schlecht sind. Ich möchte, dass wir die best mögliche Suche direkt an anfrang an bauen." It revises
+the development agent's choice (a) of the first build, which created no extension.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `packages_name_lower` on `lower(name) COLLATE "C"` and `packages_name_words` on a generated `tsvector` (chosen) | Built-in indexes | No extension; `ui` finds `@acme/ui-kit`, `logging` finds `Microsoft.Extensions.Logging`; the B-tree also orders and stops at the limit | An infix inside a word is not suggested |
-| (b) A trigram GIN index (`pg_trgm`) | Any infix | Finds everything | The extension may be refused on a managed PostgreSQL (migration 00017) |
-| (c) The name prefix only | One B-tree | Smallest | Misses every scoped npm name and every dotted NuGet ID by its last part |
+| (a) `packages_name_fold` (a B-tree of the folded name) and `packages_name_words` (a GIN `tsvector` of its words), no extension (the first build) | Built-in indexes | No extension; `ui` finds `@acme/ui-kit`, `logging` finds `Microsoft.Extensions.Logging`; the B-tree also orders and stops at the limit | A part inside a word (`setup` in `QuaderSetup.msi`) and a typo are not found without reading every row |
+| (b) The extension `pg_trgm` and trigram GIN indexes beside (a) (chosen) | `packages_name_trgm`, `items_name_trgm` | Any part of 3 characters or more, a similar word (a typo), a glob's literal; trusted since PostgreSQL 13, so the database's owner installs it | A requirement on the operator's database; under the C character type a letter outside ASCII separates trigrams (H-2612) |
+| (c) An index of trigrams Quader builds itself | An expression index, no extension | Same finding as (b) | Larger, unknown speed, our code instead of a maintained one |
 
-**Choice:** (a). **Rationale:** it follows NuGet's search (Q-NUGET-12) and Quader's rule against the extension. The development agent
-revisits (b) if Quader ever requires `pg_trgm` for another reason. Since migration 00172 the B-tree is `packages_name_fold` on the
-folded name and the vector holds the folded words of the name and the display name ([ha-and-helm.md](ha-and-helm.md) Q-HA-511).
+**Choice:** (b). The migration `00207_file_search.sql` creates `pg_trgm` in Quader's schema, the only schema on the connections'
+`search_path`; one already installed in another schema stops the migration with the command that moves it. The B-tree and the word
+vector stay: they serve equal, prefix and word start in the order of the name, which a trigram index does not keep. README's database
+requirements name the extension; it ships with PostgreSQL's contrib, in the official image and in CloudNativePG's (the `minimal` image of
+18.7 holds it, `trusted = true`).
 
-**Applied in the spec:** R-API-062, R-API-064.
+**Applied in the spec:** R-API-028, R-API-062, R-API-064, [Q-API-500](#q-api-500--every-search-of-names-matches-on-one-ladder-equal-prefix-word-start-part-similar).
+
+### Q-API-500 · Every search of names matches on one ladder: equal, prefix, word start, part, similar
+
+Status: **Decided by the development agent** on 2026-12-06, from the owner's "die best mögliche Suche" (Q-API-274); it stands until the
+owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) One ladder for every search the change touches, best first: the folded name equals the text; starts with it; a word of it starts with it (the text follows a character that is no ASCII letter or digit and nothing outside ASCII); holds it (3 characters or more); has a word like it (4 characters or more, pg_trgm's `strict_word_similarity` of at least 0.5, `textfold.SimilarityThreshold`) (chosen) | `textfold.Match`; the file search ranks by it, the package suggestions (statement C) and the package list's `relevance` (5000 to 1000) too | A typo, a letter missing or one too many still finds; the ranks tell an exact hit from a guess; one rule to learn | Words of three letters get no similar match; under C a punctuation mark outside ASCII counts as a letter at a word's start |
+| (b) Similarity for every text, the plain `similarity()` | pg_trgm's whole-string similarity | Finds short texts too | A short text is similar to everything; a part of a long name scores low |
+| (c) Substring only | `LIKE '%text%'` | Simple | No typo is found |
+
+**Choice:** (a). **Rationale:** the strict word similarity compares the text with the words of a name, so `quadrsetup` finds
+`QuaderSetup-1.4.msi` (0.64) and `buton` `@web/button` (0.63), while `libs` does not match every `lib…` (0.33). The threshold is
+pg_trgm's default of 0.5, which every transaction of a search sets (`pg_trgm.strict_word_similarity_threshold`). 0.4 was measured
+too: it finds a letter left out or changed in a word of six letters (`plugn`, `plugen` against `plugin`: 0.44, 0.40), but the trigram
+index hands the check every name that shares that share of the text's trigrams, and more texts then make it read every name that starts
+like a common word (`pluign` took 0.95 s at 1,000,000 files at 0.4, 0.06 s at 0.5;
+[search.md](../developer/search.md#measured-at-1000000-files), H-2616). So a typo of a short word may not be found, and two swapped
+letters are not (`pluign`: 0.27, H-2614). Below 4 characters a typo is another word, and two characters
+inside words match too much to rank (`re`), so a part starts at 3. The rung is each row's `match` in the file search, which the UI can
+show ("similar names").
+
+**Applied in the spec:** R-API-028, R-API-029, R-API-062, R-API-064.
+
+### Q-API-501 · A file is suggested by its name beside packages only when its format has no package names
+
+Status: **Decided by the development agent** on 2026-12-06 (plan of the file search, §2.4); it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The kind `file` alone suggests every file; asked together with `package`, files of a format with package names (`catalog.PackageNames`) are suggested by checksum only, a generic file also by its name (chosen) | One rule in the API, no parameter | The field finds every format's content once: a package format's file as its package (the owner's "logical units", 2026-11-26), a generic file, which has no package row, by its name; a checksum finds every copy | The rule depends on the kinds asked |
+| (b) A parameter that says which files | `fileScope=…` | Explicit | An invented knob the owner did not ask for |
+| (c) Every file always | No rule | Simple | An npm tarball appears twice, as a package and as a file |
+
+**Choice:** (a).
+
+**Applied in the spec:** R-API-060, R-API-062, R-API-064.
+
+### Q-API-502 · A file is found when the caller may list it, never because it may fetch it by its path
+
+Status: **Decided by the development agent** on 2026-12-06; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The Files listing's decision: `ReadScopeOn` per repository, `ReadAll` whole, `ReadRows` per row with `PathsAllowed` on `KindMetadata, Listing: true` and the format's `Classify` (chosen) | `files.Service.Search`, the rule of `visibleRows` | The search shows what the Files pages show; an unlisted repository's level reader, who may fetch a file by its exact path (R-GENERIC-018), finds nothing | A row of a repository read in part costs a decision |
+| (b) The read of the artifact at the path (`ReadScope.MayReadPath`) | `KindArtifact` | The protocol's decision | `unlistedReads` admits every artifact read on an unlisted repository: the search would list its files to a reader of its level |
+
+**Choice:** (a). The virtual repository named in `repository` is the addressed repository of its members' decisions (R-AUTHZ-009); its
+own read decides whether it stands for them at all.
+
+**Applied in the spec:** R-API-028, R-API-061; [security/search.md](../security/search.md#the-file-search).
+
+### Q-API-503 · The file search needs a name, a checksum or a selective glob, and sorts by the ladder, the name or the last change
+
+Status: **Decided by the development agent** on 2026-12-06 (plan of the file search, §2.7, §2.8); it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `name`, `checksum` or a glob with a literal (a whole first segment with `repository`, or 3 characters in its last segment) required; dates and the scope only narrow; `sort` `relevance` (default), `name`, `modifiedAt`, `-modifiedAt` (chosen) | Each search walks an index | A date range alone would need an index on every date every write pays for; `createdAt` is a filter, not an order; the screens show the name and the last change | A list of everything changed last week needs a name or a path |
+| (b) A date filter alone allowed, every sort of R-API-028's first text | More indexes | More orders | Two more indexes on `items` for orders nobody asked for |
+
+**Choice:** (a). The order `relevance` without a name is the order of the name. A descending `name` or `relevance` answers 400. The
+Bastion has no file search: its GUI's scope is the owner's "public images and their vulnerabilities" and the documentation per
+repository, and a visitor browses a public generic repository's folders there already (bastion principles, 2026-11-26).
+
+**Applied in the spec:** R-API-028.
 
 ### Q-API-275 · A package in a repository read in part is decided on its document
 
@@ -36310,6 +36411,48 @@ life** (endoflife.date), the button **Refresh the end-of-life data now** (`vuln-
 mode `repository` the commands, whose download names its file (`curl -fsSL -o products-full.json …`): the address names none.
 
 ## What this does not cover
+
+### H-2610 · An image's layer found by its checksum is its blob row, not the images that use it
+
+Stage: the file search by checksum (R-API-028). An OCI layer is stored once per repository as `<image>/_blobs/sha256:<hex>`; a search
+by its digest finds that row, and no join from a layer to the manifests that list it names the images. Live; what makes it real is a
+reader who wants to know which images carry a layer with a known vulnerability, who has the vulnerability view for that.
+
+### H-2611 · The description of a file names no package; only the search does
+
+Stage: `GET /api/v1/repositories/{repoKey}/items` keeps `package: null` (R-UI-010 links a file to its version "when the API reports
+one"); the file search fills `package` from `items.version_id` with the same join. Live; a small later change of the description.
+
+### H-2612 · A name of letters outside ASCII is matched as a part through a wider read
+
+Stage: the trigram index under the database's C character type (Q-HA-510): pg_trgm counts only ASCII letters and digits as word
+characters, so `ölmann` is indexed as the trigrams of `lmann`, and a name wholly outside ASCII has none. The answer stays right (every
+candidate is checked against the folded name), but such a part is found by a read the index does not narrow, and a similar name outside
+ASCII is not found. Live for such names; measured at 1,000,000 rows of ASCII names only ([search.md](../developer/search.md)).
+
+### H-2613 · The other searches are not on the ladder yet
+
+Stage: the repositories, projects, users, groups, service accounts and tokens of the suggestions (R-API-062: every term a part, no
+similar name) and the documentation searched across collections (R-ANS-058: full text). The owner's bar of 2026-12-06 ("die best
+mögliche Suche") holds for every search; the file search and the package searches meet it (Q-API-500), these do not find a typo. Live.
+
+### H-2614 · Two letters swapped in a short word are not found as a similar name
+
+Stage: the similar rung of every search on the ladder (Q-API-500). Trigrams count the pieces of three letters two texts share; a
+swap of two neighbouring letters breaks three of them, so `pluign` scores 0.27 against `plugin`, and a letter left out of a word of six
+letters 0.44 (`plugn`), both below the threshold of 0.5 (measured at 1,000,000 files: nothing found). A letter left out, added or
+changed in a word of eight letters or more is found. Live; a lower threshold finds more at a cost measured at 0.4 (Q-API-500), and an
+edit distance (the extension `fuzzystrmatch`) over the trigram candidates would find a swap, at a cost not measured.
+
+### H-2616 · A near variant of a very common word makes the similar rung read every name that starts like it
+
+Stage: the similar rung of the file search and of the package searches (Q-API-500). The trigram index hands the check every name that
+shares at least half of the text's trigrams; for a text that starts like a word of many names (`pluginn`, `plugn` beside `plugin` in a
+fifth of 1,000,000 files) those are all checked, 0.9 s for the page, measured on 2026-12-06
+([search.md](../developer/search.md#measured-at-1000000-files)). Every other text measured answered within 100 ms. Live, bounded by the
+rate classes; real for a registry where one word starts a large share of all file names. What would end it: a vocabulary of the words of
+the names, matched for similar words first (a small table), then the files that hold those words through the part's index; or a GiST
+index read nearest first (`<<<->`), which stops at the page.
 
 ### H-2221 · A Helm chart's dependencies are not matched to the charts Quader holds
 

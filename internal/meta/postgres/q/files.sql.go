@@ -654,15 +654,15 @@ func (q *Queries) InsertExplicitFolder(ctx context.Context, arg InsertExplicitFo
 }
 
 const insertFileItem = `-- name: InsertFileItem :many
-INSERT INTO items (repo_id, path, parent_path, kind, blob_sha256, size, media_type,
+INSERT INTO items (repo_id, path, parent_path, name_fold, kind, blob_sha256, size, media_type,
                    declared_sha256, declared_sha512, declared_sha1, declared_md5, upstream_url,
                    generated, created_by, modified_by, modified_at)
-VALUES ($1::bigint, $2::text, $3::text, 'file',
-        $4::bytea, $5::bigint, NULLIF($6::text, ''),
-        $7::bytea, $8::bytea, $9::bytea, $10::bytea,
-        NULLIF($11::text, ''), $12::boolean,
-        NULLIF($13::text, '')::uuid, NULLIF($13::text, '')::uuid,
-        COALESCE(NULLIF($14::text, '')::timestamptz, now()))
+VALUES ($1::bigint, $2::text, $3::text, $4::text, 'file',
+        $5::bytea, $6::bigint, NULLIF($7::text, ''),
+        $8::bytea, $9::bytea, $10::bytea, $11::bytea,
+        NULLIF($12::text, ''), $13::boolean,
+        NULLIF($14::text, '')::uuid, NULLIF($14::text, '')::uuid,
+        COALESCE(NULLIF($15::text, '')::timestamptz, now()))
 ON CONFLICT (repo_id, path) WHERE trashed_at IS NULL DO NOTHING
 RETURNING id
 `
@@ -671,6 +671,7 @@ type InsertFileItemParams struct {
 	RepoID         int64
 	Path           string
 	Parent         string
+	NameFold       string
 	BlobSha256     []byte
 	Size           int64
 	MediaType      string
@@ -686,11 +687,14 @@ type InsertFileItemParams struct {
 
 // A concurrent upload to the same path wins the unique index; no row comes back
 // and the caller locks the winner and treats its own upload as an overwrite.
+// name_fold is the folded last segment of the path (textfold.Fold, Q-HA-511), the
+// name the file search reads (R-API-028, migration 00207).
 func (q *Queries) InsertFileItem(ctx context.Context, arg InsertFileItemParams) ([]int64, error) {
 	rows, err := q.db.Query(ctx, insertFileItem,
 		arg.RepoID,
 		arg.Path,
 		arg.Parent,
+		arg.NameFold,
 		arg.BlobSha256,
 		arg.Size,
 		arg.MediaType,

@@ -3547,6 +3547,10 @@ managed PostgreSQL may run the application's migrations with a role that is not 
   or if a measured search plan shows the token prefix match too slow. The trigram index would then
   be added in a later expand step that creates the extension and the index, behind a documented
   privilege requirement.
+- Since migration 00207 Quader requires and creates `pg_trgm` (the owner's decision of 2026-12-06,
+  [Q-API-274](../api-and-ui.md#q-api-274--names-are-matched-on-trigrams-pg_trgm-beside-the-name-prefix-and-the-word-prefixes)). The
+  protocol's search keeps (b), the words the clients send; the UI's package list and suggestions find the middle of an ID through
+  `packages_name_trgm`.
 
 **Applied in the spec:** R-NUGET-005: the sketch drops `nuget_version_id_trgm`. R-NUGET-010: the
 implementation hint names `search_doc` and `nuget_version_latest` as the candidate sources.

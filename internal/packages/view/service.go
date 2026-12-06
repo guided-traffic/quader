@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -77,12 +78,18 @@ func (s *Service) read(ctx context.Context, fn func(*q.Queries) error) error {
 		if !ok {
 			return errors.New("view: the transaction is not one of internal/meta/postgres")
 		}
-		if _, err := ptx.Exec(ctx, "SELECT set_config('jit', 'off', true)"); err != nil {
+		if _, err := ptx.Exec(ctx, readSettings); err != nil {
 			return err
 		}
 		return fn(q.New(ptx))
 	})
 }
+
+// readSettings are the settings of every transaction of the service: no JIT compilation (Q-API-428), and the similarity of a similar
+// name that the operator <<% of the package list's text and of the suggestions' statement C reads (textfold.SimilarityThreshold,
+// Q-API-500).
+const readSettings = "SELECT set_config('jit', 'off', true), set_config('pg_trgm.strict_word_similarity_threshold', '" +
+	textfold.SimilarityThreshold + "', true)"
 
 func tooBroad(what string) error {
 	return errs.E(errs.Invalid, errs.CodeInvalid, what+" covers more versions than one request decides; narrow it by format, repository or name.")
@@ -506,7 +513,9 @@ func (s *Service) List(ctx context.Context, sc Scope, f Filter, o Order, after *
 		Sort: o.Sort, Descending: o.Desc, MaxRows: rows32(limit + 1), Walk: walk, WalkRepos: ids(walkRepos),
 		Withheld: ids(withheld), Formats: keys(formats), HasRepos: f.HasRepositories, Repos: ids(repos),
 		NamePrefix: textfold.Fold(f.NamePrefix), Whole: ids(sc.whole), Rows: keys(sc.rows), Readable: sc.readableArg(),
-		Q: textfold.Fold(f.Q), QIds: ids(qIDs), QRanks: ranks(qRanks), Keyword: f.Keyword, KeywordIds: ids(kwIDs), Signed: f.Signed,
+		Q: textfold.Fold(f.Q), QLike: textfold.Contains(textfold.Fold(f.Q)), QWord: textfold.WordStart(textfold.Fold(f.Q)),
+		QFuzzy: utf8.RuneCountInString(textfold.Fold(f.Q)) >= textfold.MinSimilar, QIds: ids(qIDs), QRanks: ranks(qRanks),
+		Keyword: f.Keyword, KeywordIds: ids(kwIDs), Signed: f.Signed,
 		Deprecated: f.Deprecated, DeprecatedIds: ids(depIDs), Depends: f.DependsOn != "", DependsIds: ids(dependIDs), Names: keys(f.Names),
 		HasFrom: f.CreatedFrom != nil, CreatedFrom: stamp(f.CreatedFrom),
 		HasTo: f.CreatedTo != nil, CreatedTo: stamp(f.CreatedTo),

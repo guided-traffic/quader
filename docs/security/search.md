@@ -1,8 +1,8 @@
 # The search field: what it shows across projects
 
-The search field of the UI (R-UI-095 to R-UI-099 in [api-and-ui.md](../spec/api-and-ui.md)) and its operation
-`GET /api/v1/search/suggestions` (R-API-060 to R-API-064, [search_api.go](../../internal/api/v1/search_api.go)) read across every
-project. This page says what a suggestion may show, what a request can make the database do, how the admin-area rule works, and
+The search field of the UI (R-UI-095 to R-UI-099 in [api-and-ui.md](../spec/api-and-ui.md)), its operation
+`GET /api/v1/search/suggestions` (R-API-060 to R-API-064, [search_api.go](../../internal/api/v1/search_api.go)) and the file search
+`GET /api/v1/search/items` (R-API-028, [search_items_api.go](../../internal/api/v1/search_items_api.go)) read across every project. This page says what a suggestion may show, what a request can make the database do, how the admin-area rule works, and
 what the browser keeps.
 
 ## What a suggestion shows
@@ -37,7 +37,7 @@ what the browser keeps.
 - `hideExistence: false` changes the status of a refused read, never a listing: a repository the caller cannot read is not
   suggested, whatever its setting.
 - An unlisted repository (R-GENERIC-018) is suggested by its name to whoever reads it by its level, as a repository it may read; its
-  files never are, and a search inside it is refused for such a reader.
+  files never are, by the suggestions or by the file search ([below](#the-file-search)).
 - A repository's or a package's project is named by its key, which is part of the qualified name the caller reads; the display
   name appears only in a project entry the project rule admits (Q-API-277).
 - The parameters are checked first (400), then the anonymous gate (401 while nothing is `public`), then `identities:read` for
@@ -49,16 +49,46 @@ what the browser keeps.
   Q-API-281); `q` holds 2 to 100 characters.
 - At most a fixed number of statements per request, whatever the number of matches: the projects, the users, the groups and the
   service accounts one statement each, and for packages the withheld query of each format the caller reads, a plan setting, statement A and, while A
-  leaves room, statement B ([search.sql](../../internal/meta/postgres/queries/search.sql);
+  leaves room, statement B and statement C; for files the settings and at most one statement per rung of the ladder
+  ([search.sql](../../internal/meta/postgres/queries/search.sql), [file_search.sql](../../internal/meta/postgres/queries/file_search.sql);
   `TestR_API_064_ASuggestionCostsAFixedNumberOfStatements` counts them with 10 and with 10,000 matches). Each package statement
   reads at most 200 rows, and each row one served-version check. The repositories are matched over the grant index in memory.
 - No character of the text is an operator: the name prefix is two bound values (`low <= name_fold < high`), not a pattern, and the
   tsquery is built of the folded words of the text only: letters, marks and digits ([textfold.go](../../internal/textfold/textfold.go)
   `PrefixQuery`). A filter over a column that is not stored folded gets `textfold.Pattern`: every code point an escape in a bracket of
   its case variants, so the regular expression holds no operator, no repetition and no alternation, and its work grows with the
-  length of the text and of the column only (Q-HA-511).
+  length of the text and of the column only (Q-HA-511). The trigram statements take a `LIKE` pattern whose `%`, `_` and escape
+  character are escaped (`textfold.Contains`), a word's start as a fixed bracket of separators followed by the text's code points as
+  escapes (`textfold.WordStart`), and the text of the similarity operator `<<%` as a value; a glob of the file search becomes an
+  anchored expression whose only operators are the glob's own (`[^/]*`, `[^/]`, `(.*/)?`), every literal an escape, at most 1,024 bytes
+  (`compileGlob` in [search_items_api.go](../../internal/api/v1/search_items_api.go)).
 - The package statements are planned for their text (`SET LOCAL plan_cache_mode = force_custom_plan` in their transaction): a
   generic plan of a prepared statement walked every package for a rare word.
+
+## The file search
+
+`GET /api/v1/search/items` (R-API-028) and the suggestions' kind `file` read the files of every repository the caller may read, every
+format. Subject: the names, paths, sizes, digests and times of files, which the Files pages already show to who may list them.
+
+- **Decided as the listing, not as a fetch.** The repositories are decided on the request's index by the read scope of a listing
+  (`ReadScopeOn`): a repository read whole contributes every file; one read in part (a path-scoped grant, a narrowing token scope, an
+  endpoint's exposure rule) contributes the files the caller may list, each decided by `PathsAllowed` on `KindMetadata` with
+  `Listing: true` and the coordinate its format gives the path, exactly as a folder's entry ([files/search.go](../../internal/files/search.go),
+  `visibleRows` in [children.go](../../internal/files/children.go)). It is never decided as a read of the artifact at the path
+  (`MayReadPath`): `unlistedReads` admits every artifact read on an unlisted repository to a reader of its level, who may fetch a file
+  whose path he knows but must not learn the others; the search would have listed them (Q-API-502,
+  `TestR_API_028_TheFileSearch`).
+- **A virtual repository** named in `repository` stands for its members only when the caller may read the virtual repository itself,
+  and each member's files are decided as reads through it (the addressed repository of R-AUTHZ-009).
+- **Nothing depends on an unreadable file.** No total is answered; a file the caller may not list is skipped before the page is cut,
+  and adding one leaves the answer byte for byte the same (tested). `more` of the suggestions is true only when a listable file was
+  left out.
+- **The cursor names no hidden row.** A page that ends at its bound of 10,000 rows read, on a row the caller may not list, carries
+  that row's id sealed by the key ring's cursor key (HMAC, as a folder's listing, R-STOR-017), never its name; a forged or foreign
+  seal answers `400 invalid_cursor`. A cursor after a listed row holds that row's folded name, which the caller has seen.
+- **Bounded work.** A page reads at most 10,000 rows while it skips files the caller may not list, one statement per rung until the
+  page is full, in the `read` or `anonymous` rate class. The repositories of the request are a list of ids in the statement, so a
+  repository the caller does not read is not read at all.
 
 ## Who depends on a package
 
@@ -97,6 +127,14 @@ confirmed that the caller still sees it (`GET /api/v1/repositories?name=…`, R-
 one the caller may not see alike.
 
 ## What this does not cover
+
+### H-2615 · The time of a file search grows with files the caller may not list in a repository it reads in part
+
+Stage: the file search (R-API-028), for a caller who reads a repository in part. The statements read the matching rows of that
+repository in order and the decision drops those it may not list, at most 10,000 per page; so the time of a page, and whether it ends
+short with a cursor, depends on how many hidden files sort before the next listable one. The answer's rows do not. Live wherever such
+a grant exists; the same kind of gap as H-985. What makes it real: a caller who times many searches against a repository he reads in
+part, which tells him roughly how many files there match a name he may not list.
 
 ### H-985 · The time of a suggestion, and which names fit its bound, depend on names the caller cannot read
 

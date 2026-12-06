@@ -25,6 +25,12 @@ Arrow keys move, Enter opens, Escape closes the list, a second Escape empties th
 says when suggestions return. The filter button at the end of the field narrows the search to **Repositories**, **Packages**,
 **Projects** or **Documentation**; × on the chip returns to **All**.
 
+## How a name is matched
+
+Packages are found in this order, the closest first: the name equals your text, starts with it, has a word that starts with it, holds
+it (from three characters), or has a word like it (from four characters: a letter missing, one too many or another in a longer word,
+as in `quadrsetup` for `QuaderSetup`). Case does not matter, also for letters such as `Ö`. A typo in a short word may not be found.
+
 ## The results page
 
 Enter without a chosen entry opens **Search** in the area you work in: the tabs **Repositories**, **Packages**, **Projects** and

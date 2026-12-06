@@ -2653,6 +2653,29 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   suggestions (statement C) and the Packages tab's text (a trigram prefilter instead of every visible version of the scope, H-1683) on
   the same ladder. A hit is decided as the Files listing decides an entry (`Listing: true`), never as an artifact read by path, which
   would list an unlisted repository's files to a reader of its level. The OpenAPI contract is the first code commit, for WS-B.
+- **WS-A built (the file search's API and schema), in a builder's worktree, landing pending; WS-B builds the screens on its OpenAPI
+  commit.** Migration `00207_file_search` (renumbered by whoever lands later): `pg_trgm` created in Quader's schema by a `DO` block that
+  refuses a server without it and one where it lives in another schema, each with the fixing command (checked in `postgres:18.6` as a
+  non-superuser owner; CloudNativePG's `18.7-minimal-trixie` image ships it with `trusted = true`); `items.name_fold` with its fill
+  (`items.FillFolds`, entry "file names" of `TextFolds`), `items_name_fold`, `items_name_trgm`, `items_modified`, `blobs_sha512`,
+  `packages_name_trgm`. `GET /api/v1/search/items` (R-API-028 rewritten), the suggestions' kind `file`, statement C of the package
+  suggestions and the package list's trigram prefilter, all on one ladder (`textfold.Match`: equal, prefix, word start, part from 3
+  characters, similar from 4 at pg_trgm's strict word similarity of 0.5). Q-API-274 revised to the owner's decision; decided by the
+  development agent: Q-API-500 (the ladder and its threshold), Q-API-501 (a package format's file is suggested by name only without
+  packages beside it), Q-API-502 (a hit is decided as a listing, `Listing: true`), Q-API-503 (filter_required, the sorts, no Bastion
+  search). Found and fixed on the way: a negated bracket of separators kept pg_trgm from reading a word's start (370 ms for a rare
+  two-letter text at 1,000,000 files), now named ranges of ASCII (12 ms). New gaps: H-2610 (a layer's checksum finds its blob row, not
+  the images), H-2611 (`GET …/items` still names no package), H-2612 (names outside ASCII under C), H-2613 (the other searches are not
+  on the ladder), H-2614 (two swapped letters), H-2616 (a near variant of a word that starts a fifth of the names reads them all, 0.9 s),
+  and H-2615 in security/search.md (a page's time grows with hidden files of a repository read in part). Measured once at 1,000,000
+  files and 100,000 packages (docs/developer/search.md): every text 12 to 91 ms but H-2616's; the package list's statement for a text
+  29 ms with the prefilter against 1,354 ms reading every version; a file row's write 111 against 53 µs without the new indexes. Tests:
+  `textfold` 3 (ladder, escapes, bounds), `items` 2 (steps, cursor), `api/v1` 3 (checksums, globs, filter_required) — unit, milliseconds,
+  no data; `TestR_API_028_TheFileSearch` (integration `search`, one stack, about 25 s, 15 files and 20,000 tiny rows sharing a blob for
+  the scan bound) holds the ladder, the read rule with an unlisted and a private repository and a reader in part, every checksum form,
+  the glob, the virtual repository, the cursor across pages and after hidden rows, the unchanged answer, the suggestions and the package
+  searches' part and typo; `TestR_API_028_AFileSearchCostsABoundedNumberOfStatements` (integration `querybudget`, about 13 s, 10,000
+  tiny rows) and the kind `file` in `TestR_API_064_…` (no extra time). CI: shard b gains about 38 s; a format adds nothing.
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
   `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,

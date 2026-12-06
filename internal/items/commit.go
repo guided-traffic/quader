@@ -466,7 +466,7 @@ type fileParams struct {
 func insertFile(ctx context.Context, qs *q.Queries, p fileParams) (id int64, ok bool, err error) {
 	d := p.spec.Declared
 	ids, err := qs.InsertFileItem(ctx, q.InsertFileItemParams{
-		RepoID: p.rid, Path: p.path, Parent: p.parent, BlobSha256: p.spec.Spooled.SHA256[:], Size: p.spec.Spooled.Size,
+		RepoID: p.rid, Path: p.path, Parent: p.parent, NameFold: NameFold(p.path), BlobSha256: p.spec.Spooled.SHA256[:], Size: p.spec.Spooled.Size,
 		MediaType: p.spec.MediaType, DeclaredSha256: d.SHA256, DeclaredSha512: d.SHA512, DeclaredSha1: d.SHA1, DeclaredMd5: d.MD5,
 		UpstreamUrl: p.spec.UpstreamURL, Generated: p.spec.generated, Actor: p.actor, ModifiedAt: p.modified,
 	})

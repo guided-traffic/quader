@@ -57,6 +57,8 @@ type Items interface {
 	DownloadStats(ctx context.Context, itemID int64) (items.DownloadStats, error)
 	Delete(ctx context.Context, spec items.DeleteSpec) (items.DeleteResult, error)
 	Served(ctx context.Context, e items.ServedEvent)
+	Search(ctx context.Context, sq items.SearchQuery, visible items.HitVisibility) (items.SearchPage, error)
+	HitVersions(ctx context.Context, ids []int64) (map[int64]items.HitVersion, error)
 }
 
 var _ Items = (*items.Store)(nil)

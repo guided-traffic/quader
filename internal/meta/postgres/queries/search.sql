@@ -5,7 +5,8 @@
 -- name: SearchCustomPlans :exec
 -- The package statements of a request run after this one, in its transaction: each is planned for the text it gets. A prepared
 -- statement may otherwise take a generic plan after its fifth run, and a generic plan cannot know whether the text makes the
--- word index or the name order the cheaper read; it chose a walk over every package for a rare word (R-API-064).
+-- word index or the name order the cheaper read; it chose a walk over every package for a rare word (R-API-064). The transaction's
+-- similarity of a similar name is set by view.Service.read (textfold.SimilarityThreshold).
 SET LOCAL plan_cache_mode = force_custom_plan;
 
 -- name: SearchPackagesByPrefix :many
@@ -43,6 +44,27 @@ SELECT p.id, p.repo_id, (p.name COLLATE "C")::text AS name, p.display_name, r.fo
    AND EXISTS (SELECT 1 FROM package_version_listing pv
                 WHERE pv.package_id = p.id AND pv.trashed_at IS NULL AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[])) OFFSET 0)
  ORDER BY p.name_fold, r.format, p.repo_id
+ LIMIT sqlc.arg(max_rows)::int;
+
+-- name: SearchPackagesByTrigram :many
+-- Statement C of R-API-064, only when A and B leave room: the packages whose folded name or display name holds the text (contains,
+-- textfold.Contains; a text of 3 characters or more) or has a word like it (fuzzy, pg_trgm's strict word similarity of at least 0.5
+-- through the operator <<%; a text of 4 or more), through packages_name_trgm (00207), without the packages of A and B (skip). The
+-- parts come before the similar names, the most similar first (score), then by name. Its check of a served version is A's.
+SELECT p.id, p.repo_id, (p.name COLLATE "C")::text AS name, p.display_name, r.format,
+       GREATEST(strict_word_similarity(sqlc.arg(name_text)::text, COALESCE(p.name_fold, '')),
+                strict_word_similarity(sqlc.arg(name_text)::text, COALESCE(p.display_fold, '')))::real AS score
+  FROM packages p
+  JOIN repositories r ON r.id = p.repo_id
+ WHERE p.repo_id = ANY(sqlc.arg(repos)::bigint[])
+   AND ((sqlc.arg(contains)::text <> '' AND (p.name_fold LIKE sqlc.arg(contains)::text OR p.display_fold LIKE sqlc.arg(contains)::text))
+        OR (sqlc.arg(fuzzy)::boolean AND (sqlc.arg(name_text)::text <<% p.name_fold OR sqlc.arg(name_text)::text <<% p.display_fold)))
+   AND NOT (p.id = ANY(sqlc.arg(skip)::bigint[]))
+   AND EXISTS (SELECT 1 FROM package_version_listing pv
+                WHERE pv.package_id = p.id AND pv.trashed_at IS NULL AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[])) OFFSET 0)
+ ORDER BY (CASE WHEN sqlc.arg(contains)::text <> '' AND (p.name_fold LIKE sqlc.arg(contains)::text OR p.display_fold LIKE sqlc.arg(contains)::text)
+                THEN 0 ELSE 1 END),
+          score DESC, p.name_fold, r.format, p.repo_id
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: SearchProjects :many

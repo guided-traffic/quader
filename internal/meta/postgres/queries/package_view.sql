@@ -33,9 +33,13 @@
 -- the package's latest visible version, the latest by the rule of latest_vid; a package without one sorts last in both directions. q_ids and keyword_ids are the versions whose description or keywords the
 -- format matched (a package matches when one of its visible versions is among them). The text matches the name and the display
 -- name (an Ansible role's <owner>.<name> for its package role/<id>, R-ANS-056); q_ranks holds the rank the format gave each of q_ids
--- (0 to 999, a format that does not rank gives 0). The relevance of a package (R-ANS-057, Q-ANS-121) is 3000 when its name or display
--- name is q, 2000 when one starts with q, 1000 when one holds q, plus the highest rank of its matched versions; q and name_prefix are
--- folded by the caller and compared with the folded names (name_fold, display_fold, Q-HA-511); relevance sorts the
+-- (0 to 999, a format that does not rank gives 0). The relevance of a package (R-ANS-057, Q-ANS-121, the ladder of R-API-062) is 5000
+-- when its name or display name is q, 4000 when one starts with q, 3000 when a word of one starts with q (q_word, textfold.WordStart),
+-- 2000 when one holds q, 1000 when a word of one is like q (pg_trgm's strict word similarity, the operator <<%, while q_fuzzy: a text
+-- of textfold.MinSimilar characters or more), plus the highest rank of its matched versions; q and name_prefix are
+-- folded by the caller and compared with the folded names (name_fold, display_fold, Q-HA-511). A text first takes the packages whose
+-- name or display name holds it (q_like, textfold.Contains) or is like it, through packages_name_trgm (00207), and the packages of
+-- the versions the format matched (q_ids), so vis reads the versions of the matching packages only (H-1683); relevance sorts the
 -- highest first, and -relevance the lowest. deprecated keeps the packages whose latest visible version is among deprecated_ids, the
 -- versions the formats call deprecated (R-API-085); signed those whose latest visible version carries a verified signature. Both read
 -- one latest (latest_vid) by the rule of latestOf: a release before a pre-release before a version the format does not rank, the
@@ -118,6 +122,12 @@ WITH walk AS (
      AND (cardinality(sqlc.arg(formats)::text[]) = 0 OR r.format = ANY(sqlc.arg(formats)::text[]))
      AND (NOT sqlc.arg(has_repos)::boolean OR p.repo_id = ANY(sqlc.arg(repos)::bigint[]))
      AND (sqlc.arg(name_prefix)::text = '' OR starts_with(p.name_fold, sqlc.arg(name_prefix)::text))
+     AND (sqlc.arg(q)::text = '' OR p.id = ANY(ARRAY(
+           SELECT m.id FROM packages m
+            WHERE m.name_fold LIKE sqlc.arg(q_like)::text OR m.display_fold LIKE sqlc.arg(q_like)::text
+               OR (sqlc.arg(q_fuzzy)::boolean AND (sqlc.arg(q)::text <<% m.name_fold OR sqlc.arg(q)::text <<% m.display_fold))
+           UNION
+           SELECT l.package_id FROM package_version_listing l WHERE l.id = ANY(sqlc.arg(q_ids)::bigint[]))))
      AND (sqlc.arg(exact_name)::text = '' OR (r.format = sqlc.arg(exact_format)::text AND (p.name COLLATE "C") = sqlc.arg(exact_name)::text))
      AND (cardinality(sqlc.arg(names)::text[]) = 0 OR (p.name COLLATE "C") = ANY(sqlc.arg(names)::text[]))
      AND (NOT sqlc.arg(walk)::boolean OR (p.name COLLATE "C") = ANY(ARRAY(SELECT w.name FROM walk w)))
@@ -134,13 +144,17 @@ WITH walk AS (
          min(v.created_at)::timestamptz AS created_at, max(v.created_at)::timestamptz AS updated_at,
          count(DISTINCT v.version)::bigint AS version_count,
          (CASE WHEN sqlc.arg(q)::text = '' THEN 0
-               ELSE GREATEST((CASE WHEN min(v.name_fold) = sqlc.arg(q)::text THEN 3000
-                                   WHEN starts_with(min(v.name_fold), sqlc.arg(q)::text) THEN 2000
-                                   WHEN strpos(min(v.name_fold), sqlc.arg(q)::text) > 0 THEN 1000
+               ELSE GREATEST((CASE WHEN min(v.name_fold) = sqlc.arg(q)::text THEN 5000
+                                   WHEN starts_with(min(v.name_fold), sqlc.arg(q)::text) THEN 4000
+                                   WHEN min(v.name_fold) ~ sqlc.arg(q_word)::text THEN 3000
+                                   WHEN strpos(min(v.name_fold), sqlc.arg(q)::text) > 0 THEN 2000
+                                   WHEN sqlc.arg(q_fuzzy)::boolean AND sqlc.arg(q)::text <<% min(v.name_fold) THEN 1000
                                    ELSE 0 END),
-                             (CASE WHEN min(v.display_fold) = sqlc.arg(q)::text THEN 3000
-                                   WHEN starts_with(min(v.display_fold), sqlc.arg(q)::text) THEN 2000
-                                   WHEN strpos(min(v.display_fold), sqlc.arg(q)::text) > 0 THEN 1000
+                             (CASE WHEN min(v.display_fold) = sqlc.arg(q)::text THEN 5000
+                                   WHEN starts_with(min(v.display_fold), sqlc.arg(q)::text) THEN 4000
+                                   WHEN min(v.display_fold) ~ sqlc.arg(q_word)::text THEN 3000
+                                   WHEN strpos(min(v.display_fold), sqlc.arg(q)::text) > 0 THEN 2000
+                                   WHEN sqlc.arg(q_fuzzy)::boolean AND sqlc.arg(q)::text <<% min(v.display_fold) THEN 1000
                                    ELSE 0 END)) + COALESCE(max(qr.rank), 0) END)::bigint AS relevance,
          (array_agg(v.vid ORDER BY CASE WHEN v.sort_key >= '\x01'::bytea AND NOT v.prerelease THEN 0
                                         WHEN v.sort_key >= '\x01'::bytea THEN 1 ELSE 2 END,
@@ -160,7 +174,8 @@ WITH walk AS (
     LEFT JOIN qr ON qr.id = v.vid
    GROUP BY v.format, v.name
   HAVING (sqlc.arg(q)::text = '' OR strpos(min(v.name_fold), sqlc.arg(q)::text) > 0
-          OR strpos(min(v.display_fold), sqlc.arg(q)::text) > 0 OR bool_or(qr.id IS NOT NULL))
+          OR strpos(min(v.display_fold), sqlc.arg(q)::text) > 0 OR bool_or(qr.id IS NOT NULL)
+          OR (sqlc.arg(q_fuzzy)::boolean AND (sqlc.arg(q)::text <<% min(v.name_fold) OR sqlc.arg(q)::text <<% min(v.display_fold))))
      AND (sqlc.arg(keyword)::text = '' OR bool_or(v.vid = ANY(sqlc.arg(keyword_ids)::bigint[])))
      AND (NOT sqlc.arg(depends)::boolean OR bool_or(v.vid = ANY(sqlc.arg(depends_ids)::bigint[])))
      AND (NOT sqlc.arg(has_from)::boolean OR min(v.created_at) >= NULLIF(sqlc.arg(created_from)::text, '')::timestamptz)

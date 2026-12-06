@@ -239,6 +239,7 @@ CREATE TABLE blobs (
 );
 CREATE INDEX blobs_sha1     ON blobs (sha1);   -- sidecars, checksum search
 CREATE INDEX blobs_md5      ON blobs (md5);
+CREATE INDEX blobs_sha512   ON blobs (sha512); -- checksum search by an npm sha512- integrity (00207)
 CREATE INDEX blobs_deleting ON blobs (state_changed_at) WHERE state = 'deleting';
 CREATE INDEX blobs_damaged  ON blobs (content_status) WHERE content_status <> 'ok';
 -- where a blob's objects lie and what is known about each: blob_copies, storage_connections and blob_copy_queue (R-STOR-052);
@@ -304,6 +305,13 @@ CREATE INDEX items_children ON items (repo_id, parent_path, path) WHERE trashed_
 CREATE INDEX items_blob     ON items (blob_sha256);
 CREATE INDEX items_version  ON items (version_id);
 CREATE INDEX items_trash    ON items (trashed_at, repo_id, path) WHERE trashed_at IS NOT NULL;
+-- The file search (api-and-ui.md R-API-028, migration 00207, pg_trgm in Quader's schema): name_fold is the folded last segment of a
+-- file's path (textfold.Fold, Q-HA-511), written by the writer and filled by `quader migrate` for older rows; NULL for a folder.
+ALTER TABLE items ADD COLUMN name_fold text COLLATE "C";
+CREATE INDEX items_name_fold ON items (name_fold, id) WHERE kind = 'file' AND trashed_at IS NULL;          -- equal, prefix, the name's order
+CREATE INDEX items_name_trgm ON items USING gin (name_fold gin_trgm_ops) WHERE kind = 'file' AND trashed_at IS NULL; -- part, word start, similar
+CREATE INDEX items_modified  ON items (modified_at, id) WHERE kind = 'file' AND trashed_at IS NULL;        -- the order of the last change
+CREATE INDEX items_name_fold_pending ON items (id) WHERE kind = 'file' AND name_fold IS NULL;               -- the fill's rows
 
 ALTER TABLE package_versions
     ADD FOREIGN KEY (lead_item_id) REFERENCES items (id) ON DELETE SET NULL;

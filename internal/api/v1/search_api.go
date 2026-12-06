@@ -32,6 +32,8 @@ import (
 //     repositories:read-config or to an Owner of its project, as GET /api/v1/repositories decides;
 //   - a package through the read scope of GET /api/v1/packages (view.Service.Suggest);
 //   - a project by the rule of GET /api/v1/projects (projectSight.listed);
+//   - a file by the rule of GET /api/v1/search/items (R-API-028, search_items_api.go): a checksum of every format, a name of every
+//     format, or of the formats without package names while packages are asked alongside (Q-API-501);
 //   - an entry of a collection's documentation by the rule of GET /api/v1/search/documentation (R-ANS-058): the newest version of every
 //     collection the caller may read whose wiki it may read;
 //   - a user, a group or a service account for a holder of identities:read, through the principal manager; these are also what
@@ -45,6 +47,7 @@ const (
 	kindPackage    = "package"
 	kindProject    = "project"
 	kindDocs       = "documentation"
+	kindFile       = "file"
 	kindUser       = "user"
 	kindGroup      = "group"
 	kindAccount    = "service_account"
@@ -61,7 +64,7 @@ const (
 
 // suggestKinds lists every kind, in the order of the answer's members.
 func suggestKinds() []string {
-	return []string{kindRepository, kindPackage, kindProject, kindDocs, kindUser, kindGroup, kindAccount, kindToken}
+	return []string{kindRepository, kindPackage, kindProject, kindDocs, kindFile, kindUser, kindGroup, kindAccount, kindToken}
 }
 
 // defaultSuggestKinds are the kinds of a request without `kind`.
@@ -205,6 +208,9 @@ func (s *Server) suggest(r *http.Request, sr suggestRequest) (gen.SearchSuggesti
 	if err == nil && sr.wants(kindDocs) {
 		out.Documentation, err = s.suggestDocumentation(r.WithContext(ctx), sr)
 	}
+	if err == nil && sr.wants(kindFile) {
+		out.Files, err = s.suggestFiles(ctx, sr)
+	}
 	if err == nil && sr.wantsIdentities() {
 		err = s.suggestIdentities(ctx, sr, &out)
 	}
@@ -228,6 +234,9 @@ func emptySuggestions(sr suggestRequest) gen.SearchSuggestions {
 	}
 	if sr.wants(kindDocs) {
 		out.Documentation = &gen.DocumentationSuggestions{Items: []gen.DocumentationHit{}}
+	}
+	if sr.wants(kindFile) {
+		out.Files = &gen.FileSuggestions{Items: []gen.FileSuggestion{}}
 	}
 	if sr.wants(kindUser) {
 		out.Users = &gen.UserSuggestions{Items: []gen.UserSuggestion{}}
@@ -346,10 +355,16 @@ func (s *Server) suggestPackages(ctx context.Context, acc *edge.Access, sr sugge
 	if err != nil {
 		return nil, err
 	}
-	low, high, ok := prefixBounds(sr.text)
-	got, more, err := ps.View.Suggest(ctx, rs, topo, view.SuggestQuery{
+	low, high, ok := textfold.PrefixBounds(sr.text)
+	n := utf8.RuneCountInString(sr.text)
+	sq := view.SuggestQuery{
 		Text: sr.text, Low: low, High: high, HasHigh: ok, TSQuery: textfold.PrefixQuery(sr.text), Limit: sr.limit,
-	})
+		Fuzzy: n >= textfold.MinSimilar,
+	}
+	if n >= textfold.MinPart {
+		sq.Contains = textfold.Contains(sr.text)
+	}
+	got, more, err := ps.View.Suggest(ctx, rs, topo, sq)
 	if err != nil {
 		return nil, err
 	}

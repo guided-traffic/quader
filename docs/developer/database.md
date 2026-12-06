@@ -597,7 +597,7 @@ Two expand migrations of unit F0 ([ansible.md](ansible.md)), registered in [tabl
 ## The search indexes and the shortcut default (00076)
 
 [00076_search](../../internal/meta/postgres/migrations/00076_search.sql) is the expand step of T-22's suggestions (R-API-064, Q-API-274,
-Q-API-280), without the extension `pg_trgm` (00017):
+Q-API-280), without the extension `pg_trgm` (00017), which 00207 adds ([below](#the-file-search-and-the-trigram-indexes-00207)):
 
 | Object | What it holds |
 |---|---|
@@ -608,6 +608,24 @@ Q-API-280), without the extension `pg_trgm` (00017):
 The package statements run after `SET LOCAL plan_cache_mode = force_custom_plan` (`SearchCustomPlans`): a prepared statement's generic
 plan walked every package for a rare word. `TestR_API_064_ThePackageStatementsUseTheirIndexes` in the integration area
 [search](../../test/integration/search) explains both statements as the server runs them.
+
+## The file search and the trigram indexes (00207)
+
+[00207_file_search](../../internal/meta/postgres/migrations/00207_file_search.sql) is the expand step of the file search (R-API-028) and
+of the trigram matching of the package searches (R-API-062, Q-API-274 as the owner revised it on 2026-12-06):
+
+| Object | What it holds |
+|---|---|
+| the extension `pg_trgm` | Created in Quader's schema (a `DO` block: refused with a hint when the server lacks it or it lives in another schema) |
+| `items.name_fold` | The folded last segment of a file's path (`items.NameFold`, Q-HA-511), written by `InsertFileItem`; a folder has none. The fill of `quader migrate` writes it for older rows (`items.FillFolds`, entry "file names" of [text_folds.go](../../internal/app/text_folds.go)) through `items_name_fold_pending`, so a run with nothing to fill reads no table |
+| `items_name_fold` | B-tree `(name_fold, id)` of the live files: equal, prefix, the order of the name, a walk that stops at a page |
+| `items_name_trgm` | GIN `gin_trgm_ops` of the live files' `name_fold`: a part, a word's start (`LIKE` narrows, `~` checks), a similar word (`<<%`), a glob's last segment |
+| `items_modified` | B-tree `(modified_at, id)` of the live files: the order of the last change |
+| `blobs_sha512` | A file found by an npm `sha512-` integrity, as `blobs_sha1` and `blobs_md5` find SHA-1 and MD5 |
+| `packages_name_trgm` | GIN of `name_fold` and `display_fold`: statement C of the suggestions and the package list's prefilter of `q` |
+
+The statements are [file_search.sql](../../internal/meta/postgres/queries/file_search.sql); [search.md](search.md) has the request path
+and the measurement at 1,000,000 files.
 
 ## The restricted visibility levels (00077)
 

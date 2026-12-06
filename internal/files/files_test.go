@@ -175,6 +175,14 @@ func (s *store) Delete(ctx context.Context, spec items.DeleteSpec) (items.Delete
 
 func (s *store) Served(context.Context, items.ServedEvent) {}
 
+func (s *store) Search(context.Context, items.SearchQuery, items.HitVisibility) (items.SearchPage, error) {
+	return items.SearchPage{}, nil
+}
+
+func (s *store) HitVersions(context.Context, []int64) (map[int64]items.HitVersion, error) {
+	return nil, nil
+}
+
 type repos map[string]repository.Repository
 
 func (r repos) ByName(_ context.Context, name qname.Repo) (repository.Repository, error) {

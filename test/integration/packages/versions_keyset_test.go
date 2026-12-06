@@ -76,7 +76,7 @@ func TestR_API_010_APageOfVersionsReadsNoVersionPastItsLimit(t *testing.T) {
 	list := testenv.QueryText(t, "package_view.sql", "PackageViewList", map[string]string{
 		"any_file": "'{deb}'", "document": "'{oci}'", "withheld": "'{}'", "formats": "'{npm}'", "has_repos": "true", "repos": "'{" + repo + "}'",
 		"name_prefix": "''", "exact_name": "''", "exact_format": "''", "whole": "'{" + repo + "}'", "rows": "'{}'", "readable": "'{}'", "q": "''",
-		"q_ids": "'{}'", "q_ranks": "'{}'", "signed": "false", "after_relevance": "0", "after_grade": "0", "keyword": "''", "keyword_ids": "'{}'", "has_from": "false",
+		"q_like": "''", "q_word": "''", "q_fuzzy": "false", "q_ids": "'{}'", "q_ranks": "'{}'", "signed": "false", "after_relevance": "0", "after_grade": "0", "keyword": "''", "keyword_ids": "'{}'", "has_from": "false",
 		"created_from": "''", "has_to": "false", "created_to": "''", "deprecated": "false", "deprecated_ids": "'{}'", "depends": "false", "depends_ids": "'{}'", "has_after": "false",
 		"sort": "'name'", "descending": "false", "after_time": "''", "after_name": "''",
 		"after_format": "''", "max_rows": "51", "walk": "false", "walk_repos": "'{}'", "names": "'{}'::text[]",

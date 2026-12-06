@@ -64,12 +64,13 @@ func TestM3Migrations(t *testing.T) {
 		}
 	})
 
-	t.Run("R-NUGET-010 the migration creates no extension and no trigram index", func(t *testing.T) {
-		if n := scalar[int](t, admin, "SELECT count(*) FROM pg_extension WHERE extname = 'pg_trgm'"); n != 0 {
-			t.Errorf("pg_trgm is installed (%d rows)", n)
+	t.Run("R-NUGET-010 NuGet's tables carry no trigram index, and pg_trgm lives in Quader's schema (Q-API-274)", func(t *testing.T) {
+		if n := scalar[int](t, admin, `SELECT count(*) FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace
+		                               WHERE e.extname = 'pg_trgm' AND n.nspname = $1`, schemaName); n != 1 {
+			t.Errorf("pg_trgm in the schema %s: %d rows", schemaName, n)
 		}
-		if n := scalar[int](t, admin, "SELECT count(*) FROM pg_indexes WHERE schemaname = $1 AND indexdef ILIKE '%trgm%'", schemaName); n != 0 {
-			t.Errorf("%d trigram indexes", n)
+		if n := scalar[int](t, admin, "SELECT count(*) FROM pg_indexes WHERE schemaname = $1 AND tablename LIKE 'nuget%' AND indexdef ILIKE '%trgm%'", schemaName); n != 0 {
+			t.Errorf("%d trigram indexes on NuGet's tables", n)
 		}
 	})
 

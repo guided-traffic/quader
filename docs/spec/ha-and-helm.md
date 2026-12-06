@@ -2053,6 +2053,10 @@ CREATE SCHEMA quader AUTHORIZATION quader_owner;
 GRANT USAGE ON SCHEMA quader TO quader_app;
 ```
 
+The server must offer the extension `pg_trgm` (PostgreSQL's contrib, trusted since PostgreSQL 13): migration 00207 creates it in the
+schema as `quader_owner`, which as the database's owner may install a trusted extension; an installation where it already lives in
+another schema is refused with `ALTER EXTENSION pg_trgm SET SCHEMA quader` as the hint (api-and-ui.md Q-API-274).
+
 The first migration (run as `quader_owner`) sets the default privileges, so every later table is
 reachable for the runtime role without further grants
 ([ALTER DEFAULT PRIVILEGES](https://www.postgresql.org/docs/current/sql-alterdefaultprivileges.html)):
@@ -13884,7 +13888,7 @@ umlaut the composed one. Cost: `strasse` does not find `Straße`, and `istanbul`
 
 | Kind of place | How it folds |
 |---|---|
-| Indexed, ranked or full-text text: package names and display names, the package names of vulnerability findings (`package_fold`), the words of the search vectors (Ansible collections and roles, NuGet `search_doc` and `search_fields`, the documentation's `search_text`) | Stored folded by its writer; the question folded; the vectors are built of `textfold.Words` (letters, marks and digits, one space apart), so the parser, which reads every code point above ASCII as a letter under C, never splits a folded word, and the dictionary's lower case changes nothing. `simple` has no stemming and no stop words |
+| Indexed, ranked or full-text text: package names and display names, the names of files (`items.name_fold`, 00207), the package names of vulnerability findings (`package_fold`), the words of the search vectors (Ansible collections and roles, NuGet `search_doc` and `search_fields`, the documentation's `search_text`) | Stored folded by its writer; the question folded; the vectors are built of `textfold.Words` (letters, marks and digits, one space apart), so the parser, which reads every code point above ASCII as a letter under C, never splits a folded word, and the dictionary's lower case changes nothing. `simple` has no stemming and no stop words |
 | A filter over a page of a column that is not stored folded (the lists of the admin area, descriptions, paths, signers, an advisory's identifier, aliases and summary) | `textfold.Pattern` and `~`; a column stored decomposed (`o` + `◌̈`) is not found by `ö` |
 | A name whose rule allows no capital letter (usernames, groups, service accounts, project and repository keys) | Compared as stored with the folded question |
 | A search the browser answers itself (a Bastion's documentation search inside a version, R-BAS-125) | `textFold` of [text-fold.ts](../../web/src/app/shared/text-fold.ts): NFC, then per code point the lower case of its upper case where each is one code point, with the two code points that rule misses (`ı`, `ﬆ`) named; the cases of [fold.cases.json](../../internal/textfold/fold.cases.json) hold it and `Fold` to the same answers. A character newer than the Unicode version of the browser or of Go folds on one side only (measured over every code point on 2026-12-01: Node 26.13 with Unicode 18 against Go 1.27.4 with Unicode 17, 20 code points of Unicode 18) |
