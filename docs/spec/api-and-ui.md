@@ -4362,6 +4362,7 @@ selected tab live in query parameters; a version of a package is an object with 
 | `/admin/settings/vulnerabilities` | The group Settings: Vulnerability scanning, beside Malware scanning and built as it: what blocks the image scanning, its counts and reasons, the last failure, the image scanners and the vulnerability database with **Import now** ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-053) | R-VULN-053 |
 | `/admin/settings/signatures` | The group Settings: Signatures, the trust anchors of the installation and of the projects, the blocked signers and the public Sigstore root ([signatures.md](signatures.md) R-SIG-036) | R-SIG-036 |
 | `/login` (`?auto_sign_in=false`), `/logged-out` | Sign-in, signed out | R-UI-004 |
+| `/login/security-key` | Registration of the local administrator's security key, public | R-UI-004, R-AUTH-048 |
 | `/legal/imprint`, `/legal/privacy` | The imprint and the privacy notice: no session needed; in the shell for a caller who runs the application, alone otherwise; Page not found while no language has a text | R-UI-225 |
 | `/cli-login/{publicId}` | Command-line login approval of `npm login` (P1, specified, not built; R-AUTH-034) | R-UI-004 |
 | `/device` (`?code=`) | Device-code login approval for other command-line tools (P1, specified, not built; R-AUTH-036) | R-UI-004 |
@@ -4426,6 +4427,18 @@ The flow and its security properties are owned by
   posts to the local login endpoint of the owning page. The screen stands alone, without the shell,
   in one column: the form first, then the providers below "or sign in with" (Q-UI-125).
   A login notice is P2 ([operations-and-observability.md](operations-and-observability.md)).
+- **The local administrator's security key** ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-048). With
+  `localLoginSecurityKey` the form says under the password that the browser then asks for the key; **Sign in** draws a challenge
+  (`POST /auth/local/challenge`), runs the browser's step, which the form shows as "Waiting for your security key" with the spinner,
+  and sends the assertion with the password. A failed step is a notice of the browser's error, its name and message beside the
+  sentence; a refusal after a key says that the user name, the password or the key was not accepted
+  ([Q-UI-1752](#q-ui-1752--a-failed-security-key-step-is-a-notice-of-the-browsers-error-a-refusal-after-a-key-names-the-key-too)).
+  The form links **Register a security key**: the public page `/login/security-key`, without the shell, which registers keys for the
+  host it is opened at and writes their entries for the Helm configuration, one after the other
+  ([Q-UI-1750](#q-ui-1750--the-registration-page-registers-a-key-for-the-host-it-is-opened-at-and-the-settings-say-where-that-is-wrong),
+  [Q-UI-1751](#q-ui-1751--several-keys-are-one-snippet-each-further-key-the-pages-next-step)). Every screen of a local administrator
+  session shows its banner first: the key it was opened with, or a warning that the password alone opened it
+  ([Q-UI-1753](#q-ui-1753--the-banner-of-a-local-administrator-session-names-its-key-or-warns-of-the-password-alone)).
 - A 401 during use that says the caller is signed out (`session_expired`, or `unauthenticated` once that answer cleared the cookie)
   opens a dialog "Your session has ended" with "Sign in again"; editors with unsaved changes first offer "Copy draft as JSON". "Sign
   in again" opens `/login?returnTo=<route>` without `ended=1`, since the dialog has said it. The dialog has told the person, so the
@@ -5926,7 +5939,11 @@ YAML-pinned and ceiling-bounded values show their source. Hiding unauthorized re
 authentication applies. The page is one column ([Q-UI-222](#q-ui-222--which-settings-pages-are-one-column-now-and-what-a-sections-save-button-is-called)):
 the token lifetimes are a section open from the start, the read-only status a section below it, which opens by itself while the
 local administrator cannot sign in on the replica that answered (`passwordStatus` `not_configured`, `unusable` or `superseded`), as the
-maintenance section does while the mode is on. Who is external is no setting of this
+maintenance section does while the mode is on. Under **Local administrator** the status lists the declared security keys (name,
+algorithm, credential ID) read-only, as declared in `config.auth.break_glass.security_keys` of the Helm configuration, with **Register
+another security key**; without a key it warns that the password alone signs in, with **Register a security key**; it names the relying
+party ID with its help, and warns when the page is open at a host where no key signs in (R-AUTH-048, Q-UI-1750, Q-UI-1751). **Locked
+until** stands in the one formatter of times (R-UI-250). Who is external is no setting of this
 page: a user's own flag and a group's switch (R-AUTH-044, R-UI-056). Who may read without signing in is the visibility of the general settings
 (R-UI-053).
 
@@ -36707,6 +36724,65 @@ the owner objects. R-UI-165, R-BAK-019.
 One mark at most, the worst: **n findings** (red), else **Not verified** (warning) for a verification that never ran, is overdue or
 failed, else **Target behind** (warning). A failed verification is "Not verified" here and red on the tab: the dashboard says that the
 target's state is unknown, the tab says why. Beside **No backup yet** no mark: without a backup the verification has nothing to add.
+### Q-UI-1750 · The registration page registers a key for the host it is opened at, and the settings say where that is wrong
+
+Status: **Decided by the development agent** (W25-B, 2026-12-06); it stands until the owner objects. R-AUTH-048, R-UI-004, R-UI-031.
+
+The relying party ID of the local administrator's keys is the host of `config.server.base_url` (Q-AUTH-619). The registration page
+needs no sign-in, and no public answer names that host: `POST /auth/local/challenge` answers only while a key is declared and the
+account is usable, and draws a flow start.
+
+| Option | What | For | Against |
+|---|---|---|---|
+| (a) The page registers for its own host, names it with its help, and Settings › Authentication warns when it is open at a host that is not the relying party ID or below it (chosen) | `rp.id` is `location.hostname`; the settings compare it with `status.breakGlass.rpId` | No new public answer; the first key can be registered with the account disabled; the person who opens the settings at the wrong host is told | A key registered at an additional base URL on another domain is found only at its first sign-in (H-2680) |
+| (b) `rpId` in `GET /api/v1/auth/login-options` | Public, beside `localLogin` | The page could refuse the wrong host | Names the internal host of the base URL to every visitor of an additional address, which the login options never did |
+| (c) Ask the challenge route first | Its `rpId` | Exact where a key is declared | Not for the first key, nor with the account disabled; a flow start per visit |
+
+Applied: [security-key-register.ts](../../web/src/app/features/login/security-key-register.ts), the settings'
+[auth-settings.html](../../web/src/app/features/settings/auth-settings.html) (`answersHere`).
+
+### Q-UI-1751 · Several keys are one snippet, each further key the page's next step
+
+Status: **Decided by the development agent** under the owner's #25-D1 (2026-12-06: "sorge aber dafür, dass mehrere
+Security-Keys/Passkeys registriert werden können."); it stands until the owner objects. R-AUTH-048.
+
+| Option | What | For | Against |
+|---|---|---|---|
+| (a) One page registers key after key; the snippet holds every key of the visit as one list, the next name `key-<n>` proposed, **Register another key** in place of the first button, one line that suggests a spare; each key a fresh user handle, the visit's keys excluded (chosen) | `excludeCredentials` of the visit's credential IDs | Two keys are two clicks; one paste; two passkeys of one password manager do not replace each other; the same key is not registered twice | A key declared before the visit is not excluded: the page cannot read the values |
+| (b) One key per visit | A snippet of one entry | Simpler | The second key is a second visit and a second paste, the path the owner asked to make easy |
+
+Applied: [security-key-register.ts](../../web/src/app/features/login/security-key-register.ts),
+[security-key.ts](../../web/src/app/core/security-key.ts). Settings › Authentication lists every declared key and links **Register
+another security key**; without a key it says that the password alone signs in, as a warning, with **Register a security key**.
+
+### Q-UI-1752 · A failed security-key step is a notice of the browser's error, a refusal after a key names the key too
+
+Status: **Decided by the development agent** (W25-B, 2026-12-06) under the owner's rule that an error shows everything it carried
+(R-UI-216); it stands until the owner objects. R-AUTH-048, R-UI-216.
+
+The browser's step answers with a `DOMException` and no HTTP answer: the error notice of R-UI-216 would say "No answer" and fold the
+browser's words under **Technical details**. The server answers a refused key and a wrong password alike, `401 invalid_credentials`
+(Q-AUTH-617), whose sentence names the user name and the password only.
+
+| Option | What | For | Against |
+|---|---|---|---|
+| (a) A notice of its own (`<quader-key-failure>`): a sentence per error name, then **Browser error** (`NotAllowedError`), **Browser's message** as the browser wrote it, the time and **Copy report**; after an assertion `invalid_credentials` says "The user name, the password or the security key was not accepted." (chosen) | The look of the error notice; `text` of `<quader-error-notice>` | The browser's facts stand open, as an answer's do; no fact that is not true ("No answer"); the refusal tells no oracle and leaves out no factor | A second notice component beside the error notice |
+| (b) The error notice with the fault folded | As a failure of the page's code | One component | "Something went wrong in this page" for a cancel; the name hidden |
+
+Applied: [key-failure.ts](../../web/src/app/features/login/key-failure.ts), [login.ts](../../web/src/app/features/login/login.ts).
+
+### Q-UI-1753 · The banner of a local administrator session names its key, or warns of the password alone
+
+Status: **Decided by the development agent** (W25-B, 2026-12-06); it stands until the owner objects. R-AUTH-014, R-AUTH-048, R-UI-002.
+
+R-AUTH-014 asks for a permanent banner during a local administrator session; it was not built (W25 plan, 1.4 #2).
+
+| Option | What | For | Against |
+|---|---|---|---|
+| (a) The first notice of `<quader-banner>` on every screen of the session, from `whoami`: "Local administrator session. Signed in with the security key `safe-a`." in the notice's colour, or "Warning: local administrator session. Signed in with the password alone." with **Register a security key** (chosen) | `credential.securityKey` | Seen on every screen, the shell's and the sign-in's; the single-factor state is where it is seen, with its way out | One more line above the content during an emergency |
+| (b) A mark in the top bar | Beside the avatar | Small | Not the banner R-AUTH-014 specifies; no room for the key's name at 390 px |
+
+Applied: [banner.ts](../../web/src/app/shared/banner.ts).
 
 ## What this does not cover
 

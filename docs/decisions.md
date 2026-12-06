@@ -14284,6 +14284,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 <details>
 <summary>Q-UI: 910 questions</summary>
 <summary>Q-UI: 913 questions</summary>
+914 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+
+<details>
+<summary>Q-UI: 914 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15208,6 +15212,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1740](spec/api-and-ui.md#q-ui-1740--the-verification-of-the-target-is-a-card-beside-the-status-and-a-list-under-the-runs) | The verification of the target is a card beside the status and a list under the runs | Decided by the development agent under the owner's rules "green only for a positive status" (2026-11-02), "errors show all available info" (2026-11-25), "one scrollbar per page" (2026-11-25) and "settings help behind an info sign" (2026-11-27) | (a) A card **Verification** beside Status and a list **Verifications** under Runs | — |
 | [Q-UI-1741](spec/api-and-ui.md#q-ui-1741--an-opened-verification-lists-its-findings-by-kind-object-and-backup) | An opened verification lists its findings by kind, object and backup | Decided by the development agent | — | — |
 | [Q-UI-1742](spec/api-and-ui.md#q-ui-1742--the-dashboard-names-the-worst-of-the-verification-beside-the-last-backup) | The dashboard names the worst of the verification beside the last backup | Decided by the development agent under the owner's rule "every place that shows the same thing" (2026-11-19) | — | — |
+| [Q-UI-1750](spec/api-and-ui.md#q-ui-1750--the-registration-page-registers-a-key-for-the-host-it-is-opened-at-and-the-settings-say-where-that-is-wrong) | The registration page registers a key for the host it is opened at, and the settings say where that is wrong | Decided by the development agent | (a) The page registers for its own host, names it with its help, and Settings › Authentication warns when it is open at a host that is not the relying party ID or below it | — |
+| [Q-UI-1751](spec/api-and-ui.md#q-ui-1751--several-keys-are-one-snippet-each-further-key-the-pages-next-step) | Several keys are one snippet, each further key the page's next step | Decided by the development agent under the owner's #25-D1 (2026-12-06: "sorge aber dafür, dass mehrere Security-Keys/Passkeys registriert werden können.") | (a) One page registers key after key; the snippet holds every key of the visit as one list, the next name `key-<n>` proposed, **Register another key** in place of the first button, one line that suggests a spare; each key a fresh user handle, the visit's keys excluded | — |
+| [Q-UI-1752](spec/api-and-ui.md#q-ui-1752--a-failed-security-key-step-is-a-notice-of-the-browsers-error-a-refusal-after-a-key-names-the-key-too) | A failed security-key step is a notice of the browser's error, a refusal after a key names the key too | Decided by the development agent | (a) A notice of its own (`<quader-key-failure>`): a sentence per error name, then **Browser error** (`NotAllowedError`), **Browser's message** as the browser wrote it, the time and **Copy report**; after an assertion `invalid_credentials` says "The user name, the password or the security key was not accepted." | — |
+| [Q-UI-1753](spec/api-and-ui.md#q-ui-1753--the-banner-of-a-local-administrator-session-names-its-key-or-warns-of-the-password-alone) | The banner of a local administrator session names its key, or warns of the password alone | Decided by the development agent | (a) The first notice of `<quader-banner>` on every screen of the session, from `whoami`: "Local administrator session. Signed in with the security key `safe-a`." in the notice's colour, or "Warning: local administrator session. Signed in with the password alone." with **Register a security key** | — |
 
 </details>
 

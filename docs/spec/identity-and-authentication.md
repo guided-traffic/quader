@@ -1473,9 +1473,14 @@ auth:
   ([Q-AUTH-619](#q-auth-619--the-relying-party-id-is-the-host-of-the-base-url-the-registration-page-is-public-and-a-removed-key-ends-its-sessions)).
   A declared key needs `server.base_url`, or the replica does not start. A key signs in at that host and the hosts below it only
   (H-2587 of [login-and-sessions.md](../security/login-and-sessions.md#h-2587--a-security-key-signs-in-only-at-the-hosts-under-the-relying-party-id)).
-- **Registration.** The public page `/ui/login/security-key` (no sign-in) runs `navigator.credentials.create()` for the RP ID with
-  `attestation: "none"` and turns the credential's ID and `getPublicKey()` into the entry above, to paste into the values; it writes
-  nothing to the server. A further key is a further entry. A new key is in force after the rollout of the changed values.
+- **Registration.** The public page `/ui/login/security-key` (no sign-in) runs `navigator.credentials.create()` with
+  `attestation: "none"` for the host it is opened at, which it names: open it at the RP ID's host
+  ([api-and-ui.md](api-and-ui.md) Q-UI-1750). It turns the credential's ID and `getPublicKey()` into the entry above, to paste into the
+  values, and writes nothing to the server. A further key is a further entry: the page registers one key after another into one
+  snippet, proposes the next name and keeps the keys of the visit out of the next registration
+  ([api-and-ui.md](api-and-ui.md) Q-UI-1751). A new key is in force after the rollout of the changed values. `getPublicKey()` is in
+  every browser the UI supports (Chromium 85, Firefox 119, Safari 16; R-UI-001 supports the last two major versions), so no
+  attestation object is parsed; a browser that answers it with null for a key's type is told so and registers nothing.
 
 **Sign-in.**
 
@@ -1511,7 +1516,8 @@ withdraws them (Q-AUTHZ-262). Taking a lost key out of the values therefore ends
 rollout. A password rotation (R-AUTH-014) ends every local administrator session, whatever its key.
 
 **What is seen.** `GET /api/v1/settings/auth` shows `status.breakGlass.rpId` and `securityKeys` (`name`, `credentialId`,
-`algorithm`), read-only, and `quader admin break-glass status` the same (R-AUTH-015). `GET /api/v1/auth/whoami` names the session's
+`algorithm`), read-only, and `quader admin break-glass status` the same (R-AUTH-015); Settings › Authentication lists them, or warns
+that the password alone signs in ([api-and-ui.md](api-and-ui.md) R-UI-031). `GET /api/v1/auth/whoami` names the session's
 key in `credential.securityKey`. `auth.breakglass.login` names the key of a sign-in (`securityKey`) and, for a refusal, the factor
 (`factor`: `password` or `security_key`) with the check that refused a key (`check`) (R-AUTH-041). Every sign-in fires
 `QuaderLocalAdministratorSignedIn` ([ha-and-helm.md](ha-and-helm.md) R-HA-045).

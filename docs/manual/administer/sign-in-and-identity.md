@@ -159,8 +159,7 @@ The local administrator (`admin` by default) signs in without OIDC, for setup an
 2. Sign in at `https://quader.example.com/ui/login?auto_sign_in=false`.
 3. Remove the Secret once a provider administrator signs in.
 
-Quader may run with no administrator or project Owner. Sign in here to bind `admin` under **System roles** or the Owner under
-**Members**, then remove the Secret.
+Without an administrator or project Owner, sign in here and bind `admin` (**System roles**) or the Owner (**Members**).
 
 - Five failed attempts in 15 minutes from any address lock it for 15 minutes; **Unlock** (user page) or
   `quader admin break-glass unlock` ends that.
@@ -171,7 +170,8 @@ Quader may run with no administrator or project Owner. Sign in here to bind `adm
 
 ### A security key
 
-Register a key at `https://quader.example.com/ui/login/security-key`; paste its entry into the values:
+Register a key and a spare (**Register another key**) at `https://quader.example.com/ui/login/security-key`, the host of
+`server.base_url`, then paste the entries into the values:
 
 ```yaml
 config:

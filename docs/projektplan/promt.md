@@ -2640,6 +2640,40 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   `repository-images` was taken again (its image reads "No vulnerability database", as the seed leaves it). `admin-lists` never ended:
   the issued tokens' **Revoke matching tokens** kept its spinner while its question stood, an animation that never ends, which the walk
   waits for; the button is busy now while the count is read and while the tokens are revoked, not while the reader answers.
+- **W25-B built (#25, the screens of the local administrator's second factor, on W25-A), in a builder's worktree, landing pending.**
+  The sign-in's local form with a key declared (`localLoginSecurityKey`): a note that the browser then asks for the key, **Sign in**
+  draws a challenge, the browser's step shows "Waiting for your security key" with the spinner, the assertion goes with the password;
+  a failed step is a notice of the browser's error (`<quader-key-failure>`: a sentence per `DOMException` name, **Browser error**,
+  **Browser's message**, the time, **Copy report**), and a refusal after a key says "The user name, the password or the security key
+  was not accepted." (`text` of `<quader-error-notice>`). The public page `/login/security-key` (route table of R-UI-003): name
+  `key-1`, **Register a security key**, then **Register another key** with `key-<n>` proposed and a line that suggests a spare; every key
+  of the visit one entry of one `values.yaml` snippet with Copy and Download, a fresh user handle per key and the visit's keys excluded
+  (the owner's #25-D1: several keys the obvious path). Settings › Authentication › Local administrator: the declared keys as a table
+  (name, algorithm, credential ID) read-only from `config.auth.break_glass.security_keys` of the Helm configuration with **Register
+  another security key**; without a key the warning "The password alone signs in" with **Register a security key**; the relying party
+  ID with its help, and a warning where the page is open at a host where no key signs in; **Locked until** in the one formatter. The
+  banner of a local administrator session (R-AUTH-014's "Visibility", specified and never built) first on every screen: the key's name,
+  or a warning that the password alone signed in, with **Register a security key**. Problem texts of `security_key_required` and
+  `security_key_not_declared`. The bare screens are a `content` container now, so a notice's facts stand under their terms at 390 px
+  (the sign-in's error notice pushed its time past its edge before). **Browser support checked first:** `getPublicKey()`,
+  `getPublicKeyAlgorithm()` of `AuthenticatorAttestationResponse` are in Chromium 85, Firefox 119 and Safari 16 (MDN's
+  browser-compat-data), so in every browser of R-UI-001's last two major versions: no CBOR on either side; a browser that answers null
+  for a key's type is told so. Decided by the development agent: Q-UI-1750 (the page registers for its own host; no public answer names
+  the RP ID, H-2680), Q-UI-1751 (several keys, one snippet), Q-UI-1752 (the key's failure notice, the refusal's sentence), Q-UI-1753
+  (the banner). Tests: web unit `R-AUTH-048` in `login.spec.ts` (6), `security-key-register.spec.ts` (4), `security-key.spec.ts` (5,
+  `navigator.credentials` faked), `banner.spec.ts` (3), `auth-settings.spec.ts` (1); about 3 s together, bytes. Renders
+  (`security-keys.ts`, the browser's `navigator.credentials` and the answers that name keys answered by the walk; a P-256 and an RSA key
+  made in the page): `login-security-key` (4 states), `security-key-register` (5), `admin-settings-auth-keys` (3, the banner in both
+  states), each at three widths, both schemes, English and German: about 1.6 min on the loaded machine for the English pass. CI: web
+  unit about +3 s, one part of `ui-layout` about +1.6 min; 0 per format. Not shown in a picture: the browser's own dialog for the key
+  and a sign-in the server accepts with a key (no authenticator in the renders). **Looked at by the development agent** (rule 11),
+  English and German, both schemes, 390, 1,024 and 1,440 px. Found and fixed: the layout check found the key's name wrapped in a column of fixed width beside a
+  column with room (the columns now take their natural widths); the waiting line said the same as the note above it (the note leaves
+  while the browser waits) and stood a line apart (its margin); the error notice's facts stood beside their terms on the bare screens at
+  390 px, the time past the notice's edge, also on the sign-in's existing error notice (the bare screens are a `content` container); the
+  browser's message in a code face broke after every word (plain text now); "For localhost" said too little ("Registers keys for");
+  German: "der Schlüssel meldet an" read wrong ("genügt zur Anmeldung", "gilt"). The other bare screens (sign-in, signed out, the legal
+  pages alone) rendered again after the container change.
 - **The owner on the last administrator and the last Owner, 2026-12-06: "LastAdminGuard ist ein Konzept das ich ablehne. Es soll
   ausgebaut werden. Es ist möglich und teilweise auch Sinnvoll eine Instanz ohne Admin zu betreiben und den lokalen Admin nur auf
   verlangen über die Helm Values zu konfigurieren. Da wir hochverfügbarkeit unterstützen, kann der lokale Admin jederzeit ein oder

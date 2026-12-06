@@ -183,6 +183,9 @@ declared, a security key ([breakglass.go](../../internal/auth/oidc/breakglass.go
   without a base URL. A key signs in at that host and the hosts below it only
   ([H-2587](#h-2587--a-security-key-signs-in-only-at-the-hosts-under-the-relying-party-id)). The registration page
   `/ui/login/security-key` needs no sign-in: it writes the entry for the values, and a key counts only once an operator declares it there.
+  It registers for the host it is opened at, since no public answer names the RP ID
+  ([H-2680](#h-2680--a-key-registered-at-another-host-than-the-relying-party-id-is-found-only-at-its-first-sign-in)); the private key
+  never leaves the authenticator, and the page sends nothing to the server.
 - **A key taken out** (`keyUndeclared` in [store.go](../../internal/auth/session/store.go)): a replica refuses a local administrator session
   opened with a key it does not declare, and one opened with the password alone while it declares any, but does not end it, so that during
   a rolling update a replica of the older configuration does not end what the newer one opened. A replica ends such sessions at its start
@@ -366,3 +369,19 @@ password. Every sign-in fires `QuaderLocalAdministratorSignedIn`, and `auth.brea
 sign-in nobody expected shows; take such a key out of `auth.break_glass.security_keys` and register a new one. A repair has to store the
 counter per key in PostgreSQL, on every replica's sign-in, and decide what a counter that does not grow does (refuse or alert) without
 refusing a passkey whose counter stays 0.
+
+### H-2680 · A key registered at another host than the relying party ID is found only at its first sign-in
+
+Stage: the public registration page `/ui/login/security-key` ([security-key-register.ts](../../web/src/app/features/login/security-key-register.ts)),
+which registers a key for the host it is opened at (Q-UI-1750 of [api-and-ui.md](../spec/api-and-ui.md)), and the entry it writes into
+`auth.break_glass.security_keys`. Subject: the local administrator who opens the page at an address whose host is neither the host of
+`server.base_url` nor below it (an additional base URL on another domain, H-2587). Live wherever such an address reaches the UI; dormant
+with one base URL.
+
+The page has no public answer that names the relying party ID, so it cannot refuse the wrong host; it names the host it registers for,
+and its help says to open it at the address of `server.base_url`. A key registered elsewhere is declared, rolled out and then refused at
+the sign-in with the browser's `NotAllowedError` ("no declared key answered"), and the password alone no longer signs in while it is the
+only key. What makes it real: a first key registered at the wrong address, with no second key and no IdP administrator, in an emergency.
+Settings › Authentication warns a signed-in administrator who opens it at such a host; the recovery is a new key registered at the right
+host, or the commands of R-AUTH-015. A repair would name the relying party ID in a public answer, which tells every visitor of an
+additional address the internal host.
