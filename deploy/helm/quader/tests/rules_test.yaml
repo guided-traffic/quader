@@ -721,6 +721,37 @@ tests:
       - {eval_time: 12m, alertname: QuaderAuditEventsDropped, exp_alerts: []}
       - {eval_time: 190m, alertname: QuaderAuditEventsDropped, exp_alerts: []}
 
+  # --- QuaderLocalAdministratorSignedIn ---------------------------------------------------------------------
+  # Every api replica holds the series of a local administrator's sign-in from the first scrape at 0 (R-AUTH-048); one sign-in on any
+  # replica fires the alert at once, and it clears an hour after the last. Refused attempts (outcome failure) do not fire it.
+  - name: QuaderLocalAdministratorSignedIn fires when the local administrator signed in within the last hour, and clears after it
+    interval: 1m
+    input_series:
+      - {series: 'quader_auth_attempts_total{namespace="default",method="breakglass",outcome="success",reason="",pod="a1"}', values: '0x210'}
+      - {series: 'quader_auth_attempts_total{namespace="default",method="breakglass",outcome="success",reason="",pod="a2"}', values: '0x10 1x200'}
+    alert_rule_test:
+      - {eval_time: 9m, alertname: QuaderLocalAdministratorSignedIn, exp_alerts: []}
+      - eval_time: 12m
+        alertname: QuaderLocalAdministratorSignedIn
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: The local administrator signed in within the last hour.
+              description: The local administrator, the one account outside OIDC, meant for recovery, opened a session (R-AUTH-014, R-AUTH-048). Expected while you run a recovery; otherwise treat it as an incident. The audit log's auth.breakglass.login events (outcome warning) name the source address, the session and, with security keys declared, the key that signed in (details.securityKey). End the sessions with quader admin break-glass end-sessions, rotate the password Secret, take a declared key that may be lost out of auth.break_glass.security_keys, and keep the account disabled once an OIDC administrator exists.
+      - {eval_time: 75m, alertname: QuaderLocalAdministratorSignedIn, exp_alerts: []}
+
+  - name: QuaderLocalAdministratorSignedIn stays quiet for refused attempts, after a counter reset and for another namespace
+    interval: 1m
+    input_series:
+      - {series: 'quader_auth_attempts_total{namespace="default",method="breakglass",outcome="success",reason="",pod="a1"}', values: '0x200'}
+      - {series: 'quader_auth_attempts_total{namespace="default",method="breakglass",outcome="failure",reason="invalid_credentials",pod="a1"}', values: '0x10 5x190'}
+      # a sign-in counted before, then the container restarted under the same pod name: the counter falls to 0, which is no sign-in
+      - {series: 'quader_auth_attempts_total{namespace="default",method="breakglass",outcome="success",reason="",pod="a2"}', values: '1x60 0x140'}
+      - {series: 'quader_auth_attempts_total{namespace="other",method="breakglass",outcome="success",reason="",pod="a1"}', values: '0x10 1x190'}
+    alert_rule_test:
+      - {eval_time: 12m, alertname: QuaderLocalAdministratorSignedIn, exp_alerts: []}
+      - {eval_time: 190m, alertname: QuaderLocalAdministratorSignedIn, exp_alerts: []}
+
   # === R-HA-045: the alerts of the table ======================================================================
   # The Deployments of release quader are quader-api, quader-packages, quader-worker and the pools quader-<role>-<pool>. The
   # series carry the labels of a scrape through the Prometheus operator (namespace, pod).

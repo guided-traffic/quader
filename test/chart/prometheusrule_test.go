@@ -5,6 +5,8 @@ package chart_test
 import (
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -67,6 +69,7 @@ func alertSeverities() []alertSeverity {
 		{"QuaderRevocationJournalBacklog", "warning"},
 		{"QuaderRevocationJournalQuarantined", "critical"},
 		{"QuaderAuditEventsDropped", "critical"},
+		{"QuaderLocalAdministratorSignedIn", "warning"},
 		{"QuaderValkeyUnavailable", "critical"},
 		{"QuaderValkeyUnavailableSingleReplica", "warning"},
 		{"QuaderValkeySentinelsDegraded", "warning"},
@@ -162,7 +165,7 @@ func TestR_HA_045_PrometheusRule(t *testing.T) {
 			"QuaderTLSCertificateExpiring": "1h", "QuaderTLSCertificateExpired": "",
 			"QuaderBlobMissing": "", "QuaderGCStale": "1h", "QuaderValkeyUnavailable": "2m", "QuaderValkeyUnavailableSingleReplica": "5m",
 			"QuaderValkeySentinelsDegraded": "5m", "QuaderValkeyFailoverFlapping": "", "QuaderValkeyPrimaryDisagreement": "5m", "QuaderBastionCallersPooled": "15m",
-			"QuaderBackupCheckFailed": "1h", "QuaderRevocationJournalBacklog": "15m", "QuaderRevocationJournalQuarantined": "", "QuaderAuditEventsDropped": "", "QuaderBackupStale": "", "QuaderBackupFailed": "", "QuaderBackupRunningLong": "",
+			"QuaderBackupCheckFailed": "1h", "QuaderRevocationJournalBacklog": "15m", "QuaderRevocationJournalQuarantined": "", "QuaderAuditEventsDropped": "", "QuaderLocalAdministratorSignedIn": "", "QuaderBackupStale": "", "QuaderBackupFailed": "", "QuaderBackupRunningLong": "",
 			"QuaderBackupGlobalHoldLong": "30m", "QuaderBackupSourceDamage": "", "QuaderBackupVerifyFindings": "", "QuaderBackupVerifyStale": "",
 			"QuaderBackupTargetBehind": "",
 			// R-SIG-039's table and R-SIG-075's.
@@ -212,10 +215,11 @@ func TestR_HA_045_PrometheusRule(t *testing.T) {
 			exprs[str(r, "alert")] = str(r, "expr")
 		}
 		for name, want := range map[string]string{
-			"QuaderBackupCheckFailed":        `min(quader_backup_check_ok{ namespace="default" }) == 0`,
-			"QuaderRevocationJournalBacklog": `max by (connection) (quader_revocation_journal_pending{ namespace="default" }) > 0`,
-			"QuaderAuditEventsDropped":       `sum by (reason) (increase(quader_audit_events_dropped_total{ namespace="default" }[1h])) > 0`,
-			"QuaderObjectStoreUnreachable":   `min(quader_storage_s3_circuit_open{ namespace="default" }) == 1`,
+			"QuaderBackupCheckFailed":          `min(quader_backup_check_ok{ namespace="default" }) == 0`,
+			"QuaderRevocationJournalBacklog":   `max by (connection) (quader_revocation_journal_pending{ namespace="default" }) > 0`,
+			"QuaderAuditEventsDropped":         `sum by (reason) (increase(quader_audit_events_dropped_total{ namespace="default" }[1h])) > 0`,
+			"QuaderLocalAdministratorSignedIn": `sum(increase(quader_auth_attempts_total{ namespace="default",method="breakglass",outcome="success" }[1h])) > 0`,
+			"QuaderObjectStoreUnreachable":     `min(quader_storage_s3_circuit_open{ namespace="default" }) == 1`,
 			"QuaderObjectStoreConnectionUnreachable": `min by (connection) (quader_storage_s3_circuit_open{ namespace="default" }) == 1 unless on () ` +
 				`(min(quader_storage_s3_circuit_open{ namespace="default" }) == 1)`,
 			"QuaderObjectStoreUnreachableSingleReplica": `max by (connection) (quader_storage_s3_circuit_open{ namespace="default" }) == 1 and ` +
@@ -262,6 +266,44 @@ func TestR_HA_045_PrometheusRule(t *testing.T) {
 		}
 	})
 
+	t.Run("every label an expression selects on is a label the binary registers on that family", func(t *testing.T) {
+		// A selector on a label the family does not have matches no series in production, while a rule test fed with that label
+		// passes (QuaderLocalAdministratorSignedIn once selected auth_method on quader_auth_attempts_total, whose label is method).
+		// The families' label lists are read from the Go sources: the []string{…} that follows the family's name in its
+		// registration. A family registered without such a list near its name is skipped; namespace and pod come from the scrape.
+		var src strings.Builder
+		_ = filepath.WalkDir(filepath.Join(repoRoot, "internal"), func(path string, d os.DirEntry, err error) error {
+			if err == nil && !d.IsDir() && strings.HasSuffix(path, ".go") && !strings.HasSuffix(path, "_test.go") {
+				if b, rerr := os.ReadFile(path); rerr == nil {
+					src.Write(b)
+				}
+			}
+			return nil
+		})
+		code := src.String()
+		checked := 0
+		for _, r := range renderedRules(t) {
+			for family, labels := range selectorLabels(str(r, "expr")) {
+				if strings.HasPrefix(family, "kube_") {
+					continue
+				}
+				registered, ok := registeredLabels(code, family)
+				if !ok {
+					continue
+				}
+				checked++
+				for _, l := range labels {
+					if l != "namespace" && l != "pod" && !slices.Contains(registered, l) {
+						t.Errorf("%s selects %s on %s, whose labels are %v", str(r, "alert"), l, family, registered)
+					}
+				}
+			}
+		}
+		if checked == 0 {
+			t.Fatal("no selector was checked: the reading of the registrations found no label list")
+		}
+	})
+
 	t.Run("disabledAlerts accepts the names of the table", func(t *testing.T) {
 		got := renderedRules(t, "metrics.prometheusRule.disabledAlerts={QuaderJobsStuck,QuaderGCStale,QuaderReplicasNotReady}")
 		for _, r := range got {
@@ -294,6 +336,52 @@ func TestR_HA_045_PrometheusRule(t *testing.T) {
 }
 
 // metricNames returns the identifiers of an expression that look like a metric: they start with quader_ or kube_.
+// selectorPattern is a metric with its selector: the family and the text between the braces.
+var selectorPattern = regexp.MustCompile(`\b(quader_[a-z0-9_]+|kube_[a-z0-9_]+)\{([^}]*)\}`)
+
+// matcherPattern is one label matcher of a selector: its label name.
+var matcherPattern = regexp.MustCompile(`([a-zA-Z_][a-zA-Z0-9_]*)\s*(=~|!~|!=|=)`)
+
+// selectorLabels are the label names each family's selectors of expr match on.
+func selectorLabels(expr string) map[string][]string {
+	out := map[string][]string{}
+	for _, m := range selectorPattern.FindAllStringSubmatch(expr, -1) {
+		family := strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(m[1], "_bucket"), "_count"), "_sum")
+		for _, l := range matcherPattern.FindAllStringSubmatch(m[2], -1) {
+			out[family] = append(out[family], l[1])
+		}
+	}
+	return out
+}
+
+// registeredLabels reads the label list of a family's registration in code: the []string{…} that follows the quoted name before
+// the next registration's name. ok is false when there is none there (a family without labels, or one built otherwise).
+func registeredLabels(code, family string) ([]string, bool) {
+	i := strings.Index(code, `Name: "`+family+`"`)
+	if i < 0 {
+		return nil, false
+	}
+	rest := code[i+len(family) : min(len(code), i+len(family)+800)]
+	j := strings.Index(rest, "[]string{")
+	if j < 0 {
+		return nil, false
+	}
+	if k := strings.Index(rest, "Name:"); k >= 0 && k < j {
+		return nil, false
+	}
+	end := strings.Index(rest[j:], "}")
+	if end < 0 {
+		return nil, false
+	}
+	var labels []string
+	for _, f := range strings.Split(rest[j+len("[]string{"):j+end], ",") {
+		if f = strings.Trim(strings.TrimSpace(f), `"`); f != "" {
+			labels = append(labels, f)
+		}
+	}
+	return labels, true
+}
+
 func metricNames(expr string) []string {
 	var out []string
 	for _, f := range strings.FieldsFunc(expr, func(r rune) bool {
