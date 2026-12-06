@@ -77,6 +77,23 @@ func circuitRetryAfter(openFor time.Duration) time.Duration {
 	return max(retryAfter, (openFor+time.Second-1)/time.Second*time.Second)
 }
 
+// storeFull maps a write the object store refused as full or over its quota (KindFull) to the 507 of R-STOR-036: quota_exceeded
+// with the scope object-store, the connection and the store's code, and no Retry-After, since only freeing space helps. err is a
+// StoreError of KindFull.
+func storeFull(err error) error {
+	var se *StoreError
+	_ = errors.As(err, &se)
+	conn, code := se.Connection, se.Code
+	if code == "" {
+		code = "HTTP " + strconv.Itoa(se.Status)
+	}
+	detail := "The object store of connection " + strconv.Quote(conn) + " refuses the write because it is full or over its quota (" + code +
+		"); nothing was stored. An administrator of the installation has to free space in the store or raise its quota."
+	return errs.E(errs.InsufficientStorage, errs.CodeQuotaExceeded, detail,
+		errs.WithExtension("scope", "object-store"), errs.WithExtension("connection", conn), errs.WithExtension("storeCode", code),
+		errs.WithCause(err))
+}
+
 // storeUnavailable maps an object-store failure to the 503 of R-STOR-036. While the circuit is open its Retry-After is
 // the circuit's open duration (R-HA-010).
 func storeUnavailable(err error) error {

@@ -273,6 +273,9 @@ func (s *Service) Start(ctx context.Context, target int64, sc Scope) (Session, e
 	if len(sc.Binding) > maxBinding {
 		return Session{}, errs.E(errs.Invalid, errs.CodeInvalid, "The binding of an upload is at most "+strconv.Itoa(maxBinding)+" bytes.")
 	}
+	if err := s.admitStaged(ctx, principal); err != nil {
+		return Session{}, err
+	}
 	hs, err := newHashes().marshal()
 	if err != nil {
 		return Session{}, errs.E(errs.Internal, errs.CodeInternal, "", errs.WithCause(err))
@@ -298,6 +301,31 @@ func (s *Service) Start(ctx context.Context, target int64, sc Scope) (Session, e
 			errs.WithRetryAfter(30*time.Second))
 	}
 	return sessionOf(r), nil
+}
+
+// stagingRetry is the Retry-After of a refusal at the staged-bytes bound: the time other uploads of the caller take to end, the
+// same as at the cap on open sessions.
+const stagingRetry = 30 * time.Second
+
+// admitStaged refuses a start or a chunk while the principal's live sessions stage storage.uploads.max_staged_bytes or more across
+// every repository and replica (R-STOR-011, H-590). The sum is read before the body, so the bytes a chunk adds beyond the bound are
+// at most the bodies in flight; a finalize is never refused here, since it is what frees the staged bytes.
+func (s *Service) admitStaged(ctx context.Context, principal string) error {
+	limit := int64(s.cfg.MaxStagedBytes)
+	if limit <= 0 {
+		return nil
+	}
+	staged, err := s.rows.staged(ctx, principal)
+	if err != nil {
+		return err
+	}
+	if staged < limit {
+		return nil
+	}
+	s.metrics.UploadRejected("staged_bytes")
+	return errs.E(errs.RateLimited, errs.CodeUploadStagingLimit,
+		fmt.Sprintf("The caller's open uploads stage %d bytes across every repository, the most one caller may stage is %d bytes (storage.uploads.max_staged_bytes); finish or cancel an upload, or retry later.", staged, limit),
+		errs.WithRetryAfter(stagingRetry), errs.WithExtension("stagedBytes", staged), errs.WithExtension("limitBytes", limit))
 }
 
 func sessionOf(r row) Session {

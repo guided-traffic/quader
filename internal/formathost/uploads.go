@@ -97,15 +97,8 @@ func uploadTarget(rq *formats.Request) (repository.Repository, error) {
 
 // scope is what the session must match for this request.
 func scopeOf(rq *formats.Request, binding string) uploads.Scope {
-	principal := rq.Subject.ID
-	if rq.Subject.CI != nil {
-		// A CI identity mapping is one principal for every job it matches; each exchange issues a token of its own, so the session and the cap
-		// are keyed on the token (Q-STOR-176): two jobs under one mapping neither share a cap nor see each other's sessions.
-		if _, err := uuid.Parse(rq.Subject.TokenID); err == nil {
-			principal = rq.Subject.TokenID
-		}
-	}
-	return uploads.Scope{Addressed: rq.RepoRef().ID, Binding: binding, Principal: principal}
+	// A CI job's sessions and caps are keyed on its token, every other caller's on its principal (Subject.UploaderKey, Q-STOR-176).
+	return uploads.Scope{Addressed: rq.RepoRef().ID, Binding: binding, Principal: rq.Subject.UploaderKey()}
 }
 
 // decide is the decision of `deploy` on the target for the binding as the package, on the request's index. The coordinate is the

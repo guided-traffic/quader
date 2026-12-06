@@ -33,6 +33,17 @@ func transientCode(code string) bool {
 	return false
 }
 
+// fullCode reports the store's refusals of a write because it is full or over a quota (storage.md R-STOR-036): MinIO's
+// XMinioStorageFull (HTTP 507) and XMinioAdminBucketQuotaExceeded (its bucket quota), Ceph RGW's QuotaExceeded (HTTP 403, a
+// bucket or user quota). Any other answer with HTTP 507 is one too.
+func fullCode(code string, status int) bool {
+	switch code {
+	case "XMinioStorageFull", "XMinioAdminBucketQuotaExceeded", "QuotaExceeded":
+		return true
+	}
+	return status == http.StatusInsufficientStorage
+}
+
 // codeKind classifies a code that came without an HTTP status of its own: a key DeleteObjects did not delete. An empty code is
 // transient, since nothing says the store would answer it again.
 func codeKind(code string) blob.ErrorKind {
@@ -70,6 +81,9 @@ func mapError(ctx context.Context, op, key string, err error) error {
 	switch {
 	case se.Code == "NoSuchKey" || se.Code == "NotFound" && op != "HeadBucket" || se.Status == http.StatusNotFound && se.Code != "NoSuchBucket" && se.Code != "NoSuchUpload":
 		return blob.ErrNotFound
+	case fullCode(se.Code, se.Status):
+		// before the 403 and the 5xx below: a full store is an answer about the write, not a permission and not an outage
+		se.Kind = blob.KindFull
 	case configCode(se.Code) || se.Status == http.StatusForbidden || se.Status == http.StatusUnauthorized:
 		se.Kind = blob.KindConfig
 	case se.Status >= 500 || se.Status == http.StatusTooManyRequests || transientCode(se.Code):

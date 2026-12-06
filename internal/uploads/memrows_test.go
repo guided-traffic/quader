@@ -76,6 +76,18 @@ func (m *memRows) insert(_ context.Context, r row, maxOpen int) (bool, error) {
 	return true, nil
 }
 
+func (m *memRows) staged(_ context.Context, principal string) (int64, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var n int64
+	for _, o := range m.sessions {
+		if o.Principal == principal && (o.State == StateOpen || o.State == StateCompleting || o.State == StateAssembled) {
+			n += o.Received
+		}
+	}
+	return n, nil
+}
+
 func (m *memRows) get(_ context.Context, id uuid.UUID, maxAge time.Duration) (row, bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

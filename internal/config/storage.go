@@ -332,6 +332,8 @@ type StorageSpool struct {
 	MinFreeBytes    ByteSize `yaml:"min_free_bytes" default:"2GiB" validate:"min=0"`
 	MemoryThreshold ByteSize `yaml:"memory_threshold" default:"1MiB" validate:"min=0"`
 	WarnPercent     int      `yaml:"warn_percent" default:"80" validate:"min=1,max=100"`
+	// MaxPrincipalPercent is the share of max_bytes the bodies of one caller may hold on a replica (storage.md H-14, R-STOR-004).
+	MaxPrincipalPercent int `yaml:"max_principal_percent" default:"50" validate:"min=1,max=100" doc:"Share of max_bytes the uploads of one caller (a principal, a CI job's token, all anonymous callers together) may hold at once on a replica, never less than one upload of upload.max_size; above it an upload answers 503 with Retry-After (R-STOR-004, H-14)."`
 }
 
 // StorageUpload bounds one upload and its commit (R-STOR-005).
@@ -356,6 +358,7 @@ type StorageUploads struct {
 	SessionTTL      time.Duration `yaml:"session_ttl" default:"4h" validate:"min=1m"`
 	SessionMaxAge   time.Duration `yaml:"session_max_age" default:"20h" validate:"min=1m"`
 	MaxOpenSessions int           `yaml:"max_open_sessions" default:"100" validate:"min=1" doc:"Most open upload sessions one principal holds on one repository; a start above it answers 429 (R-STOR-011, Q-STOR-176)."`
+	MaxStagedBytes  ByteSize      `yaml:"max_staged_bytes" default:"256GiB" validate:"min=1MiB" doc:"Most bytes the open upload sessions of one caller stage across every repository and replica; at or above it a start or a chunk answers 429 upload_staging_limit. At least upload.max_size (R-STOR-011, H-590)."`
 }
 
 // StorageDeployByChecksum configures checksum-based deploys.
@@ -437,6 +440,10 @@ func (s *Storage) Validate(r *Report) {
 	}
 	if window := s.Uploads.WriterLease - s.Uploads.WriterLease/4; window > 0 && int64(s.Uploads.PartSize)*1000 > minPartThroughput*window.Milliseconds() {
 		r.Add("uploads.writer_lease", "a part of uploads.part_size (%s) must be sent within three quarters of the lease at %s/s or more: raise the lease or lower the part size (R-STOR-011)", s.Uploads.PartSize, ByteSize(minPartThroughput))
+	}
+	if s.Uploads.MaxStagedBytes < s.Upload.MaxSize {
+		// a session that stages one upload of the largest size refuses its own next chunk at the bound
+		r.Add("uploads.max_staged_bytes", "must be at least upload.max_size (%s): one caller must be able to stage the largest upload (R-STOR-011)", s.Upload.MaxSize)
 	}
 	if s.Uploads.PartSize > 0 && s.Upload.MaxSize > s.Uploads.PartSize*maxUploadParts {
 		r.Add("upload.max_size", "must not exceed %d parts of uploads.part_size (%s), the most an S3 multipart upload has (R-STOR-011)", maxUploadParts, s.Uploads.PartSize)

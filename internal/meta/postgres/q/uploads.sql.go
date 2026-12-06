@@ -883,3 +883,19 @@ func (q *Queries) UploadSetAssembled(ctx context.Context, id string) (int64, err
 	}
 	return result.RowsAffected(), nil
 }
+
+const uploadStagedBytes = `-- name: UploadStagedBytes :one
+SELECT COALESCE(sum(received), 0)::bigint AS staged FROM upload_sessions
+ WHERE COALESCE(principal_id, '00000000-0000-0000-0000-000000000000'::uuid) = COALESCE(NULLIF($1::text, '')::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
+   AND state IN ('open', 'completing', 'assembled')
+`
+
+// The bytes the live sessions of one principal stage across every repository (R-STOR-011, H-590): the sum of their received counts,
+// read before a start and before a chunk against storage.uploads.max_staged_bytes. A principal that is none counts as the all-zero
+// uuid, as for the cap on open sessions; the index upload_sessions_staged_per_principal serves the sum.
+func (q *Queries) UploadStagedBytes(ctx context.Context, principalID string) (int64, error) {
+	row := q.db.QueryRow(ctx, uploadStagedBytes, principalID)
+	var staged int64
+	err := row.Scan(&staged)
+	return staged, err
+}

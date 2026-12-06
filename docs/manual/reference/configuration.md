@@ -847,7 +847,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `storage`
 
 <details>
-<summary>94 keys</summary>
+<summary>96 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
@@ -931,6 +931,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `storage.sidecars.pending_ttl` `QUADER_STORAGE_SIDECARS_PENDING_TTL` | duration, at least 1m; default `1h` |  |
 | `storage.spool.dir` `QUADER_STORAGE_SPOOL_DIR` | string, required; default `/var/lib/quader/spool` |  |
 | `storage.spool.max_bytes` `QUADER_STORAGE_SPOOL_MAX_BYTES` | size, at least 1MiB; default `50GiB` | Budget shared by all concurrent uploads of a replica; the chart derives it. |
+| `storage.spool.max_principal_percent` `QUADER_STORAGE_SPOOL_MAX_PRINCIPAL_PERCENT` | integer, 1 to 100; default `50` | Share of max\_bytes the uploads of one caller (a principal, a CI job's token, all anonymous callers together) may hold at once on a replica, never less than one upload of upload.max\_size; above it an upload answers 503 with Retry-After. |
 | `storage.spool.memory_threshold` `QUADER_STORAGE_SPOOL_MEMORY_THRESHOLD` | size, at least 0; default `1MiB` |  |
 | `storage.spool.min_free_bytes` `QUADER_STORAGE_SPOOL_MIN_FREE_BYTES` | size, at least 0; default `2GiB` |  |
 | `storage.spool.warn_percent` `QUADER_STORAGE_SPOOL_WARN_PERCENT` | integer, 1 to 100; default `80` |  |
@@ -940,6 +941,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `storage.upload.commit_deadline` `QUADER_STORAGE_UPLOAD_COMMIT_DEADLINE` | duration, at least 1s; default `1h` |  |
 | `storage.upload.max_size` `QUADER_STORAGE_UPLOAD_MAX_SIZE` | size, at least 1MiB; default `10GiB` | Largest upload; must fit spool.max\_bytes on the roles web and all (a worker accepts no uploads). |
 | `storage.uploads.max_open_sessions` `QUADER_STORAGE_UPLOADS_MAX_OPEN_SESSIONS` | integer, at least 1; default `100` | Most open upload sessions one principal holds on one repository; a start above it answers 429. |
+| `storage.uploads.max_staged_bytes` `QUADER_STORAGE_UPLOADS_MAX_STAGED_BYTES` | size, at least 1MiB; default `256GiB` | Most bytes the open upload sessions of one caller stage across every repository and replica; at or above it a start or a chunk answers 429 upload\_staging\_limit. At least upload.max\_size. |
 | `storage.uploads.part_size` `QUADER_STORAGE_UPLOADS_PART_SIZE` | size, 5MiB to 5GiB; default `16MiB` |  |
 | `storage.uploads.session_max_age` `QUADER_STORAGE_UPLOADS_SESSION_MAX_AGE` | duration, at least 1m; default `20h` |  |
 | `storage.uploads.session_ttl` `QUADER_STORAGE_UPLOADS_SESSION_TTL` | duration, at least 1m; default `4h` |  |

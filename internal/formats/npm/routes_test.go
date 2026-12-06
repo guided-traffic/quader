@@ -229,7 +229,7 @@ func TestR_NPM_005_EveryStatusOfTheErrorTable(t *testing.T) {
 		{errs.E(errs.NotImplemented, errs.CodeNPMNotImplemented, "no"), 501, "npm_not_implemented"},
 		{errs.E(errs.NotImplemented, errs.CodeNPMAuditUnavailable, "no"), 501, "npm_audit_unavailable"},
 		{errs.E(errs.UpstreamFailed, errs.CodeNPMInvalidUpstreamDocument, "bad doc"), 502, "npm_invalid_upstream_document"},
-		{errs.E(errs.InsufficientStorage, errs.CodeInsufficientStorage, "quota"), 507, "insufficient_storage"},
+		{errs.E(errs.InsufficientStorage, errs.CodeQuotaExceeded, "quota"), 507, "quota_exceeded"},
 		{errs.E(errs.Forbidden, errs.CodePackageOwnedByOtherOwner, "owned"), 403, "package_owned_by_other_owner"},
 		{errs.E(errs.Unavailable, errs.CodeUnavailable, "later", errs.WithRetryAfter(7e9)), 503, "unavailable"},
 		{errs.E(errs.RateLimited, errs.CodeRateLimited, "slow", errs.WithRetryAfter(2e9)), 429, "rate_limited"},

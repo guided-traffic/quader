@@ -56,6 +56,9 @@ func (s *Service) Append(ctx context.Context, id uuid.UUID, sc Scope, offset int
 	if offset >= 0 && offset != r.Received {
 		return r.Received, outOfOrder("The chunk does not start at the received count.")
 	}
+	if err := s.admitStaged(ctx, r.Principal); err != nil {
+		return r.Received, err
+	}
 	r, writer, err := s.claim(ctx, id, sc, offset)
 	if err != nil {
 		return r.Received, err
@@ -236,7 +239,7 @@ func (s *Service) stream(ctx context.Context, p pin, r row, writer string, body 
 	changed := false
 	for {
 		room := r.PartSize - tailSize
-		seg, err := s.spool.IngestSegment(ctx, nil, body, room, tee)
+		seg, err := s.spool.IngestSegment(ctx, nil, body, room, blob.UploaderOf(r.Principal), tee)
 		if err != nil {
 			return streamed{}, err
 		}
@@ -377,7 +380,7 @@ func (s *Service) joinTails(ctx context.Context, p pin, r row, tails []tailSeg, 
 	if extra != nil {
 		body = extra.Reader()
 	}
-	out, err := s.spool.IngestSegment(ctx, src, body, r.PartSize, nil)
+	out, err := s.spool.IngestSegment(ctx, src, body, r.PartSize, blob.UploaderOf(r.Principal), nil)
 	if err != nil {
 		if errors.Is(err, errTailCorrupt) || errors.Is(err, errTailGone) {
 			if renew != nil {

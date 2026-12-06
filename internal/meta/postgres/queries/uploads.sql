@@ -233,3 +233,11 @@ SELECT id::text AS id, s3_upload_id, state, connection_id FROM upload_sessions W
 -- a continuation whose claim ran out and was taken (or released) meanwhile.
 UPDATE upload_sessions SET writer_until = now() + make_interval(secs => sqlc.arg(lease_seconds)::float8), last_activity_at = now()
  WHERE id = sqlc.arg(id)::text::uuid AND state = 'completing' AND writer = sqlc.arg(writer)::text::uuid;
+
+-- name: UploadStagedBytes :one
+-- The bytes the live sessions of one principal stage across every repository (R-STOR-011, H-590): the sum of their received counts,
+-- read before a start and before a chunk against storage.uploads.max_staged_bytes. A principal that is none counts as the all-zero
+-- uuid, as for the cap on open sessions; the index upload_sessions_staged_per_principal serves the sum.
+SELECT COALESCE(sum(received), 0)::bigint AS staged FROM upload_sessions
+ WHERE COALESCE(principal_id, '00000000-0000-0000-0000-000000000000'::uuid) = COALESCE(NULLIF(sqlc.arg(principal_id)::text, '')::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
+   AND state IN ('open', 'completing', 'assembled');

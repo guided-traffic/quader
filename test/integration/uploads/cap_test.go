@@ -90,7 +90,8 @@ func TestR_STOR_011_ConcurrentStartsNeverExceedTheCapOfOpenSessions(t *testing.T
 	}
 }
 
-// The count of a start and the listing of the cleaning are served by their indexes at the size where it matters.
+// The count of a start, the staged bytes of a principal (H-590) and the listing of the cleaning are served by their indexes at the
+// size where it matters.
 func TestR_STOR_011_TheCapCountAndTheCleaningListingUseTheirIndexes(t *testing.T) {
 	w := newWorld(t)
 	// a session stays on its connection (storage.md R-STOR-054), whose row it refers to
@@ -125,11 +126,62 @@ func TestR_STOR_011_TheCapCountAndTheCleaningListingUseTheirIndexes(t *testing.T
 		if !strings.Contains(p, "upload_sessions_open_per_principal") {
 			t.Errorf("the count for %s does not use its index:\n%s", name, p)
 		}
+		p = plan(`SELECT COALESCE(sum(received), 0) FROM quader.upload_sessions WHERE COALESCE(principal_id, ` + zero + `) = COALESCE(` + principal + `, ` + zero + `)
+			AND state IN ('open', 'completing', 'assembled')`)
+		if !strings.Contains(p, "upload_sessions_staged_per_principal") {
+			t.Errorf("the staged bytes of %s do not use their index (H-590):\n%s", name, p)
+		}
 	}
 	for _, state := range []string{"aborted", "done"} {
 		p := plan(`SELECT id FROM quader.upload_sessions WHERE state = '` + state + `' AND NOT cleaned AND received > 0 ORDER BY last_activity_at LIMIT 200`)
 		if !strings.Contains(p, "upload_sessions_cleanup") || strings.Contains(p, "Sort") {
 			t.Errorf("the listing of the %s sessions does not read its index in order:\n%s", state, p)
 		}
+	}
+}
+
+// H-590: the bytes one principal stages are summed over its sessions on every repository and every replica, by the database; at the
+// bound a start and a chunk answer 429 upload_staging_limit on any replica, while another principal goes on.
+func TestR_STOR_011_TheStagedBytesOfAPrincipalAreBoundedAcrossRepositoriesAndReplicas(t *testing.T) {
+	w := newWorld(t)
+	bound := func(c *config.Storage) { c.Uploads.MaxStagedBytes = 2048 }
+	a, b := newReplica(t, w.e, w.p, bound), newReplica(t, w.e, w.p, bound)
+	ctx := context.Background()
+	other := w.sc
+	other.Addressed = w.p.other
+	one, err := a.svc.Start(ctx, w.p.repo, w.sc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.append(w.sc, one.ID, -1, random(1024)); err != nil {
+		t.Fatal(err)
+	}
+	two, err := b.svc.Start(ctx, w.p.other, other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.append(other, two.ID, -1, random(1024)); err != nil {
+		t.Fatal(err)
+	}
+	staged := func(err error) bool {
+		e, ok := errs.As(err)
+		return ok && e.Kind == errs.RateLimited && e.Code == errs.CodeUploadStagingLimit
+	}
+	if _, err := b.svc.Start(ctx, w.p.repo, w.sc); !staged(err) {
+		t.Fatalf("a start at the bound: %v", err)
+	}
+	if _, err := a.append(w.sc, one.ID, -1, random(16)); !staged(err) {
+		t.Fatalf("a chunk at the bound: %v", err)
+	}
+	stranger := w.sc
+	stranger.Principal = uuid.NewString()
+	if _, err := a.svc.Start(ctx, w.p.repo, stranger); err != nil {
+		t.Fatalf("another principal: %v", err)
+	}
+	if err := b.svc.Abort(ctx, two.ID, other); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.append(w.sc, one.ID, -1, random(16)); err != nil {
+		t.Fatalf("a chunk once a session ended: %v", err)
 	}
 }

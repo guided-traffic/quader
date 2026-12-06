@@ -5333,6 +5333,14 @@
               "x-quader-minimum": "1MiB",
               "x-quader-type": "bytes"
             },
+            "max_principal_percent": {
+              "default": 50,
+              "description": "Share of max_bytes the uploads of one caller (a principal, a CI job's token, all anonymous callers together) may hold at once on a replica, never less than one upload of upload.max_size; above it an upload answers 503 with Retry-After (R-STOR-004, H-14).",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "x-quader-env": "QUADER_STORAGE_SPOOL_MAX_PRINCIPAL_PERCENT"
+            },
             "memory_threshold": {
               "default": "1MiB",
               "type": [
@@ -5428,6 +5436,17 @@
               "minimum": 1,
               "type": "integer",
               "x-quader-env": "QUADER_STORAGE_UPLOADS_MAX_OPEN_SESSIONS"
+            },
+            "max_staged_bytes": {
+              "default": "256GiB",
+              "description": "Most bytes the open upload sessions of one caller stage across every repository and replica; at or above it a start or a chunk answers 429 upload_staging_limit. At least upload.max_size (R-STOR-011, H-590).",
+              "type": [
+                "string",
+                "integer"
+              ],
+              "x-quader-env": "QUADER_STORAGE_UPLOADS_MAX_STAGED_BYTES",
+              "x-quader-minimum": "1MiB",
+              "x-quader-type": "bytes"
             },
             "part_size": {
               "default": "16MiB",

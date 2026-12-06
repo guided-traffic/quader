@@ -48,13 +48,20 @@ type IngestOptions struct {
 	// Expect are the digests the committer announced; a body that differs is
 	// refused (409) and nothing is stored.
 	Expect Expected
+	// Uploader is the caller whose upload the body is, counted against its share of the spool (blob.IngestOptions.Uploader, H-14);
+	// empty for a body that is no caller's upload.
+	Uploader string
 }
+
+// UploaderOf is the uploader of a caller whose key is key (authz.Subject.UploaderKey), all anonymous callers sharing one
+// (blob.UploaderOf): the generic layer reaches the spool only through this package (Q-ARCH-206).
+func UploaderOf(key string) string { return blob.UploaderOf(key) }
 
 // Spool reads a body into the replica-local spool and hashes it in one pass
 // (R-STOR-004, R-STOR-005). Nothing reaches the object store before
 // [Store.Commit]. The caller closes the returned body whatever happens next.
 func (s *Store) Spool(ctx context.Context, body io.Reader, o IngestOptions) (*Spooled, error) {
-	return s.blobs.Ingest(ctx, body, blob.IngestOptions{ContentLength: o.ContentLength, MaxSize: o.MaxSize, Expect: o.Expect})
+	return s.blobs.Ingest(ctx, body, blob.IngestOptions{ContentLength: o.ContentLength, MaxSize: o.MaxSize, Expect: o.Expect, Uploader: o.Uploader})
 }
 
 // CommitSpec is one file to commit: the spooled body, the path it takes in a

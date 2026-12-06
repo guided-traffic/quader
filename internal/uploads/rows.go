@@ -103,6 +103,9 @@ var errLostClaim = errors.New("the claim on the upload session is lost")
 // claim and the age of a session are judged by the database's clock.
 type rows interface {
 	insert(ctx context.Context, r row, maxOpen int) (started bool, err error)
+	// staged is the sum of the received counts of the principal's live sessions across every repository (H-590); an empty principal
+	// is the anonymous callers'.
+	staged(ctx context.Context, principal string) (int64, error)
 	// get reads a session; maxAge is the age past which TooOld is set.
 	get(ctx context.Context, id uuid.UUID, maxAge time.Duration) (row, bool, error)
 	// claim takes the claim of R-STOR-011 step 2 and returns the row as it stands; false when the session does not take the
@@ -187,6 +190,14 @@ func (p pgRows) insert(ctx context.Context, r row, maxOpen int) (started bool, e
 		return err
 	})
 	return started, err
+}
+
+func (p pgRows) staged(ctx context.Context, principal string) (n int64, err error) {
+	err = p.do(ctx, func(qs *q.Queries) error {
+		n, err = qs.UploadStagedBytes(ctx, principal)
+		return err
+	})
+	return n, err
 }
 
 func fromRow(g q.UploadGetSessionRow) (row, error) {

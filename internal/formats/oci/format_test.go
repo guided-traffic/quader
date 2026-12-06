@@ -209,7 +209,7 @@ func TestR_OCI_008_WriteErrorMapsEveryRowOfTheTable(t *testing.T) {
 		{"manifest invalid", errs.E(errs.Invalid, errs.CodeOCIManifestInvalid, "x"), 400, "MANIFEST_INVALID", nil},
 		{"manifest references an unknown blob", errs.E(errs.Invalid, errs.CodeOCIManifestBlobUnknown, "x"), 400, "MANIFEST_BLOB_UNKNOWN", nil},
 		{"too large", errs.E(errs.TooLarge, errs.CodeOCISizeInvalid, "x"), 413, "SIZE_INVALID", nil},
-		{"quota", errs.E(errs.InsufficientStorage, errs.CodeInsufficientStorage, "x"), 413, "SIZE_INVALID", nil},
+		{"quota", errs.E(errs.InsufficientStorage, errs.CodeQuotaExceeded, "x"), 413, "SIZE_INVALID", nil},
 		{
 			"unauthenticated", errs.E(errs.Unauthenticated, errs.CodeUnauthenticated, "x", errs.WithChallenge(`Bearer realm="https://quader.example.com/v2/_token"`)), 401, "UNAUTHORIZED",
 			map[string]string{"WWW-Authenticate": `Bearer realm="https://quader.example.com/v2/_token"`},

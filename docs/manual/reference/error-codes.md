@@ -416,7 +416,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 429 Too Many Requests
 
 <details>
-<summary>9 codes</summary>
+<summary>10 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -429,6 +429,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `download_queue_full` | **Download queue full.** The repository's download queue holds as many waiting downloads as it may (proxy.downloads.max\_waiting\_per\_repository). Wait until rows finish, or cancel some. |
 | `rate_limited` | **Too many requests.** Retry after the period in the Retry-After header. |
 | `too_many_requests` | **Too many open requests.** You hold the most open requests you may in this repository (proxy.delivery.open\_requests\_per\_person). Withdraw one, or wait for a decision. |
+| `upload_staging_limit` | **Upload staging limit.** The caller's open upload sessions stage the most bytes one caller may stage across every repository (storage.uploads.max\_staged\_bytes); finish or cancel an upload, or retry after the Retry-After period. |
 
 </details>
 
@@ -556,7 +557,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 
 | Code | Title and meaning |
 |---|---|
-| `insufficient_storage` | **Insufficient storage.** A quota or capacity limit prevents the write. |
+| `quota_exceeded` | **Quota exceeded.** A storage limit prevents the write and nothing was stored: a quota, the installation's capacity limit, or an object store that is full. The problem's members name the limit (scope; for a full store the connection and the store's code). Retrying does not help until an administrator frees space or raises the limit. |
 
 </details>
 

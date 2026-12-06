@@ -10,22 +10,22 @@ import "github.com/guided-traffic/quader/internal/bastion/iface"
 // Generic codes, one per kind. A component that has no more specific code uses
 // the one of its kind.
 const (
-	CodeInternal            = "internal"
-	CodeInvalid             = "malformed_request"
-	CodeValidation          = "validation_failed"
-	CodeUnauthenticated     = "unauthenticated"
-	CodeForbidden           = "forbidden"
-	CodeNotFound            = "not_found"
-	CodeMethodNotAllowed    = "method_not_allowed"
-	CodeConflict            = "conflict"
-	CodePreconditionFailed  = "precondition_failed"
-	CodeTooLarge            = "payload_too_large"
-	CodeUnsupported         = "unsupported_media_type"
-	CodeRateLimited         = "rate_limited"
-	CodeInsufficientStorage = "insufficient_storage"
-	CodeUnavailable         = "unavailable"
-	CodeUpstreamFailed      = "upstream_failed"
-	CodeUpstreamTimeout     = "upstream_timeout"
+	CodeInternal           = "internal"
+	CodeInvalid            = "malformed_request"
+	CodeValidation         = "validation_failed"
+	CodeUnauthenticated    = "unauthenticated"
+	CodeForbidden          = "forbidden"
+	CodeNotFound           = "not_found"
+	CodeMethodNotAllowed   = "method_not_allowed"
+	CodeConflict           = "conflict"
+	CodePreconditionFailed = "precondition_failed"
+	CodeTooLarge           = "payload_too_large"
+	CodeUnsupported        = "unsupported_media_type"
+	CodeRateLimited        = "rate_limited"
+	CodeQuotaExceeded      = "quota_exceeded"
+	CodeUnavailable        = "unavailable"
+	CodeUpstreamFailed     = "upstream_failed"
+	CodeUpstreamTimeout    = "upstream_timeout"
 )
 
 // Specific codes named by the specification.
@@ -41,6 +41,9 @@ const (
 	CodeMisdirectedRequest  = "misdirected_request"
 	// CodeNotImplemented answers a domain operation whose implementation is not written yet.
 	CodeNotImplemented = "not_implemented"
+	// CodeUploadStagingLimit refuses a start or a chunk of an upload session while the caller's open sessions stage
+	// storage.uploads.max_staged_bytes across every repository and replica (storage.md R-STOR-011, H-590).
+	CodeUploadStagingLimit = "upload_staging_limit"
 )
 
 // Codes of the M1 areas. Each area adds its constants only inside its own
@@ -922,7 +925,7 @@ var registry = []CodeInfo{
 	{CodeTooLarge, TooLarge, "Payload too large", "The request body exceeds the permitted size."},
 	{CodeUnsupported, Unsupported, "Unsupported media type", "The request body has a content type the endpoint does not accept."},
 	{CodeRateLimited, RateLimited, "Too many requests", "Retry after the period in the Retry-After header."},
-	{CodeInsufficientStorage, InsufficientStorage, "Insufficient storage", "A quota or capacity limit prevents the write."},
+	{CodeQuotaExceeded, InsufficientStorage, "Quota exceeded", "A storage limit prevents the write and nothing was stored: a quota, the installation's capacity limit, or an object store that is full. The problem's members name the limit (scope; for a full store the connection and the store's code). Retrying does not help until an administrator frees space or raises the limit."},
 	{CodeUnavailable, Unavailable, "Service unavailable", "A dependency is temporarily unavailable; retry after the Retry-After period."},
 	{CodeUpstreamFailed, UpstreamFailed, "Upstream failed", "The upstream registry answered with an error or could not be reached."},
 	{CodeUpstreamTimeout, UpstreamTimeout, "Upstream timeout", "The upstream registry did not answer in time."},
@@ -931,6 +934,7 @@ var registry = []CodeInfo{
 	{CodeEgressDenied, UpstreamFailed, "Egress denied", "The address policy of the outbound client refuses the upstream address."},
 	{CodeKeyRingIncompatible, Conflict, "Key ring incompatible", "A live replica lacks a key that is active elsewhere or referenced by a sealed value."},
 	{CodeObjectStoreUnavail, Unavailable, "Object store unavailable", "The S3-compatible object store cannot be reached."},
+	{CodeUploadStagingLimit, RateLimited, "Upload staging limit", "The caller's open upload sessions stage the most bytes one caller may stage across every repository (storage.uploads.max_staged_bytes); finish or cancel an upload, or retry after the Retry-After period."},
 	{CodeShuttingDown, Unavailable, "Shutting down", "The replica is draining; retry on another replica."},
 	{CodeServerBusy, Unavailable, "Server busy", "The replica is at server.max_in_flight or another concurrency bound; retry after the Retry-After period, the request can succeed on another replica."},
 	{CodeDatabaseTimeout, Unavailable, "Database timeout", "A statement exceeded its time limit (statement_timeout or lock_timeout); retry after the Retry-After period."},

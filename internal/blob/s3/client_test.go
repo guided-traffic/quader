@@ -268,6 +268,24 @@ func TestErrorMapping(t *testing.T) {
 			}
 		}
 	})
+	t.Run("R-STOR-036 a store that is full or over its quota is KindFull, neither transient nor a configuration error, and not retried", func(t *testing.T) {
+		for _, c := range []struct {
+			status int
+			code   string
+		}{{507, "XMinioStorageFull"}, {400, "XMinioAdminBucketQuotaExceeded"}, {403, "QuotaExceeded"}, {507, "InsufficientStorage"}} {
+			e := newEnv(t, nil)
+			calls := 0
+			e.fake.fail = func(w http.ResponseWriter, r *http.Request) bool {
+				calls++
+				s3Error(w, r, c.status, c.code)
+				return true
+			}
+			err := put(e.client, "k", []byte("x"), blob.Checksum{})
+			if !blob.IsFull(err) || blob.IsTransient(err) || blob.IsConfig(err) || calls != 1 {
+				t.Errorf("%d %s: full %v, %d calls: %v", c.status, c.code, blob.IsFull(err), calls, err)
+			}
+		}
+	})
 	t.Run("R-HA-007 R-STOR-031 the store's refusals of the credential are told from AccessDenied: a revoked key, a wrong secret and an expired token are credential rejections", func(t *testing.T) {
 		for _, c := range []struct {
 			status    int

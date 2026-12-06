@@ -139,7 +139,7 @@ func TestR_STOR_011_IngestSegment(t *testing.T) {
 		t.Run(name+": the prefix comes first and only the body goes through the tee", func(t *testing.T) {
 			sp := newSpool(t, threshold)
 			var teed []byte
-			seg, err := sp.IngestSegment(ctx, bytes.NewReader(data[:300]), bytes.NewReader(data[300:]), 800, func(p []byte) error {
+			seg, err := sp.IngestSegment(ctx, bytes.NewReader(data[:300]), bytes.NewReader(data[300:]), 800, "", func(p []byte) error {
 				teed = append(teed, p...)
 				return nil
 			})
@@ -166,7 +166,7 @@ func TestR_STOR_011_IngestSegment(t *testing.T) {
 		})
 		t.Run(name+": a body shorter than the segment ends it", func(t *testing.T) {
 			sp := newSpool(t, threshold)
-			seg, err := sp.IngestSegment(ctx, nil, bytes.NewReader(data[:123]), 800, nil)
+			seg, err := sp.IngestSegment(ctx, nil, bytes.NewReader(data[:123]), 800, "", nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -179,7 +179,7 @@ func TestR_STOR_011_IngestSegment(t *testing.T) {
 			sp := newSpool(t, threshold)
 			stop := errors.New("stop")
 			n := 0
-			_, err := sp.IngestSegment(ctx, nil, bytes.NewReader(data), 800, func(p []byte) error {
+			_, err := sp.IngestSegment(ctx, nil, bytes.NewReader(data), 800, "", func(p []byte) error {
 				if n += len(p); n > 400 {
 					return stop
 				}
@@ -197,7 +197,7 @@ func TestR_STOR_011_IngestSegment(t *testing.T) {
 		sp := newSpool(t, 100)
 		boom := errors.New("connection reset")
 		body := io.MultiReader(bytes.NewReader(data[:500]), errReader{boom})
-		if _, err := sp.IngestSegment(ctx, nil, body, 800, nil); !errors.Is(err, boom) {
+		if _, err := sp.IngestSegment(ctx, nil, body, 800, "", nil); !errors.Is(err, boom) {
 			t.Fatalf("err = %v", err)
 		}
 		if sp.Reserved() != 0 || len(dirEntries(t, sp.Dir())) != 0 {
@@ -208,7 +208,7 @@ func TestR_STOR_011_IngestSegment(t *testing.T) {
 		sp := newSpool(t, 100)
 		cctx, cancel := context.WithCancel(ctx)
 		cancel()
-		if _, err := sp.IngestSegment(cctx, nil, bytes.NewReader(data), 800, nil); !errors.Is(err, context.Canceled) {
+		if _, err := sp.IngestSegment(cctx, nil, bytes.NewReader(data), 800, "", nil); !errors.Is(err, context.Canceled) {
 			t.Fatalf("err = %v", err)
 		}
 	})

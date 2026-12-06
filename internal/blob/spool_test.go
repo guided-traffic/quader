@@ -454,3 +454,59 @@ func TestR_VULN_036_AHoldFollowsTheFreeSpaceOfTheVolumeAndAdoptionChecksNothing(
 		t.Fatal("a negative hold")
 	}
 }
+
+// H-14: the bodies of one uploader hold at most its share of the budget (storage.spool.max_principal_percent), never less than one
+// upload of the largest size; another uploader and a body that is no caller's (a remote fill) are not bounded by it, and the share
+// is free again once a body ends.
+func TestR_STOR_004_TheBodiesOfOneUploaderHoldAtMostItsShareOfTheSpool(t *testing.T) {
+	body := data(2 << 10) // kilobytes: every body goes to a spool file (no memory threshold)
+	ingest := func(sp *Spool, uploader string) (*Spooled, error) {
+		return sp.Ingest(context.Background(), bytes.NewReader(body), IngestOptions{ContentLength: int64(len(body)), Uploader: uploader})
+	}
+	sp := newSpool(t, func(c *config.StorageSpool) { c.MaxBytes = 10 << 10; c.MaxPrincipalPercent = 50; c.MemoryThreshold = 0 })
+	if sp.Share() != 5<<10 {
+		t.Fatalf("share %d, want 50 %% of 10 KiB", sp.Share())
+	}
+	first, err := ingest(sp, "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := ingest(sp, "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = ingest(sp, "alice")
+	var e *errs.Error
+	if !errors.Is(err, ErrSpoolFull) || !errors.As(err, &e) || e.Kind != errs.Unavailable || e.RetryAfter <= 0 || !strings.Contains(e.Detail, "share") {
+		t.Fatalf("a third body of the same uploader: %v", err)
+	}
+	other, err := ingest(sp, "bob")
+	if err != nil {
+		t.Fatalf("another uploader: %v", err)
+	}
+	fill, err := ingest(sp, "")
+	if err != nil {
+		t.Fatalf("a body of no uploader: %v", err)
+	}
+	first.Close()
+	again, err := ingest(sp, "alice")
+	if err != nil {
+		t.Fatalf("after a body ended: %v", err)
+	}
+	for _, s := range []*Spooled{second, other, fill, again} {
+		s.Close()
+	}
+	if sp.Reserved() != 0 || len(sp.byUploader) != 0 {
+		t.Fatalf("reserved %d, uploaders %v", sp.Reserved(), sp.byUploader)
+	}
+
+	floored := newSpool(t, func(c *config.StorageSpool) { c.MaxBytes = 10 << 10; c.MaxPrincipalPercent = 10; c.MemoryThreshold = 0 }, WithUploadFloor(3<<10))
+	if floored.Share() != 3<<10 {
+		t.Fatalf("share %d, want the floor of one upload of 3 KiB", floored.Share())
+	}
+	one, err := ingest(floored, "alice")
+	if err != nil {
+		t.Fatalf("one upload of the permitted size below the floor: %v", err)
+	}
+	one.Close()
+}

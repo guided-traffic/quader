@@ -29,6 +29,10 @@ const (
 	KindConfig
 	// KindOther: any other 4xx. Neither counted nor retried.
 	KindOther
+	// KindFull: the store refuses a write because it is full or its quota is reached (storage.md R-STOR-036): MinIO's 507
+	// XMinioStorageFull and its bucket quota, Ceph RGW's 403 QuotaExceeded, any 507. An answer, not an outage: neither counted
+	// by the breaker nor taken over by the next connection; the upload answers 507.
+	KindFull
 )
 
 // StoreError is an error of the object store with its classification.
@@ -38,7 +42,9 @@ type StoreError struct {
 	Code   string // the store's error code, for example "AccessDenied"
 	Status int    // the HTTP status, 0 when the request got no answer
 	Kind   ErrorKind
-	Err    error
+	// Connection is the id of the connection whose Guard saw the error; empty below the Guard.
+	Connection string
+	Err        error
 }
 
 func (e *StoreError) Error() string {
@@ -72,6 +78,12 @@ func IsTransient(err error) bool {
 func IsConfig(err error) bool {
 	var se *StoreError
 	return errors.As(err, &se) && se.Kind == KindConfig
+}
+
+// IsFull reports whether err is the store's refusal of a write because it is full or over its quota (KindFull).
+func IsFull(err error) bool {
+	var se *StoreError
+	return errors.As(err, &se) && se.Kind == KindFull
 }
 
 // credentialCode reports whether a store error code names the credential as the cause: a key the store does not know, a

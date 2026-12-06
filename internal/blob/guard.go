@@ -37,6 +37,8 @@ type Guard struct {
 	openUntil time.Time
 	open      bool
 	probing   bool
+	// fullWarned is when the last WARN line about a full store was written (full).
+	fullWarned time.Time
 }
 
 // GuardOption configures a Guard.
@@ -190,6 +192,31 @@ func requestOutcome(err error) string {
 	return "error"
 }
 
+// full records a write the store refused as full (storage.md R-STOR-036): the error names the connection for the 507 a request
+// answers with, the refusal is counted (quader_storage_upload_rejections_total{reason="store_full"}), and one WARN line per minute
+// and connection says it, with the store's code and status.
+func (g *Guard) full(op string, err error) {
+	var se *StoreError
+	if errors.As(err, &se) && se.Connection == "" {
+		se.Connection = g.conn
+	}
+	g.metrics.reject("store_full")
+	if g.log == nil {
+		return
+	}
+	g.mu.Lock()
+	now := g.now()
+	warn := g.fullWarned.IsZero() || now.Sub(g.fullWarned) >= time.Minute
+	if warn {
+		g.fullWarned = now
+	}
+	g.mu.Unlock()
+	if warn {
+		g.log.Warn("the object store refuses writes because it is full or over its quota; uploads to the connection answer 507 until space is freed",
+			"connection", g.conn, "code", se.Code, "status", se.Status, "op", op)
+	}
+}
+
 // call runs f under the breaker and records metrics for op.
 func (g *Guard) call(op string, f func() error) error {
 	probe, err := g.admit()
@@ -205,6 +232,9 @@ func (g *Guard) call(op string, f func() error) error {
 			cause = err
 		}
 		g.onChange(g.conn, open, cause)
+	}
+	if err != nil && IsFull(err) {
+		g.full(op, err)
 	}
 	if err != nil && countsAgainstCircuit(err) {
 		// the call that opened the circuit, or the probe that kept it open, is answered with the circuit's Retry-After too

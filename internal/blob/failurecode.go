@@ -28,6 +28,7 @@ const (
 	CodeRefused            = "refused"             // the endpoint refused the connection
 	CodeNetwork            = "network"             // another failure of the connection
 	CodeCircuitOpen        = "circuit_open"        // the connection's circuit is open on this replica (R-STOR-033)
+	CodeStoreFull          = "store_full"          // the store refused a write because it is full or over its quota (R-STOR-036)
 	CodeNotFound           = "not_found"           // the store answered "no such object"
 	CodeOther              = "other"               // anything else
 )
@@ -59,6 +60,8 @@ func FailureCode(err error) string {
 // request got no answer.
 func storeErrorCode(se *StoreError) string {
 	switch {
+	case se.Kind == KindFull:
+		return CodeStoreFull
 	case credentialCode(se.Code):
 		return CodeCredentialRejected
 	case se.Code == "AccessDenied" || se.Code == "AllAccessDisabled" || se.Status == 403:

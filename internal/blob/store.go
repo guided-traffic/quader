@@ -85,7 +85,7 @@ func New(cfg config.Storage, conns *Connections, db DB, opts ...Option) (*Store,
 	for _, c := range conns.List() {
 		c.bind(s.keys, s.metrics) // the reader and the naming function of an encrypted connection need the keys (R-STOR-082, R-STOR-086)
 	}
-	spoolOpts := append([]SpoolOption{WithSpoolLogger(s.log), WithSpoolMetrics(s.metrics)}, s.spoolOpts...)
+	spoolOpts := append([]SpoolOption{WithSpoolLogger(s.log), WithSpoolMetrics(s.metrics), WithUploadFloor(int64(cfg.Upload.MaxSize))}, s.spoolOpts...)
 	sp, err := NewSpool(cfg.Spool, spoolOpts...)
 	if err != nil {
 		return nil, fmt.Errorf("blob store: %w", err)
