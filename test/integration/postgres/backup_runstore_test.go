@@ -44,7 +44,7 @@ func TestBackupRunStore(t *testing.T) {
 	store, admin := openBackupStore(t)
 	ctx := ctxT(t, 60*time.Second)
 
-	t.Run("R-BAK-010 one create or delete run is active; a verification is no run (Q-BAK-85)", func(t *testing.T) {
+	t.Run("R-BAK-010 one create or delete run is active; a verification is no run", func(t *testing.T) {
 		a, err := store.Begin(ctx, newRun(runA, backup.OpCreate, time.Minute))
 		if err != nil || a.State != backup.StateStarting || a.Hold != backup.HoldNone {
 			t.Fatalf("Begin A = %+v, %v", a, err)
