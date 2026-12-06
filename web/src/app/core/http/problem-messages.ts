@@ -1,4 +1,5 @@
 import { ApiError } from '../../api/problem';
+import { formatSize } from '../../features/packages/format-size';
 // >>> M1 ui-b
 import { describeAccessProblem } from './problem-messages-access';
 // <<< M1 ui-b
@@ -71,6 +72,8 @@ export function describeProblem(error: ApiError): ProblemText {
       return known($localize`:@@problem.authz_epoch_unknown:Your last change may not have been saved.`);
     case 'payload_too_large':
       return known($localize`:@@problem.payload_too_large:The request is too large.`);
+    case 'quota_exceeded':
+      return known(quotaExceeded(error));
     case 'validation_failed':
       return known($localize`:@@problem.validation_failed:Some entries are not valid.`);
     case 'malformed_request':
@@ -207,6 +210,33 @@ function downloadsProblem(error: ApiError): ProblemText | null {
 function ansibleProblem(error: ApiError): ProblemText | null {
   const text = describeAnsibleProblem(error.code);
   return text === null ? null : { text, known: true };
+}
+
+/**
+ * The sentence of a storage quota that refused an upload (storage.md R-STOR-029), with what the answer names: the repository or the
+ * project, its quota and what it holds (the members `quota`, `scope`, `limitBytes`, `usedBytes`), and who can change it. Without the
+ * figures the sentence says only that a quota is reached; the members stand under **Technical details** either way (R-UI-216).
+ */
+function quotaExceeded(error: ApiError): string {
+  const p = error.problem;
+  const name = typeof p?.['quota'] === 'string' ? p['quota'] : '';
+  const limitBytes = typeof p?.['limitBytes'] === 'number' ? p['limitBytes'] : null;
+  const usedBytes = typeof p?.['usedBytes'] === 'number' ? p['usedBytes'] : null;
+  if (!name || limitBytes === null || usedBytes === null) {
+    return $localize`:@@problem.quota_exceeded:A storage quota is reached, so the upload was refused. Delete content, or ask whoever sets the quota to raise it.`;
+  }
+  const limit = formatSize(limitBytes);
+  const used = formatSize(usedBytes);
+  // Below the quota the upload itself would have crossed it.
+  const crossing = usedBytes < limitBytes;
+  if (p?.['scope'] === 'project') {
+    return crossing
+      ? $localize`:@@problem.quota_exceeded_project_crossing:The upload would take the project ${name}:name: above its storage quota: it holds ${used}:used: of ${limit}:limit:. Delete content, or ask an administrator to raise the quota.`
+      : $localize`:@@problem.quota_exceeded_project:The storage quota of the project ${name}:name: is reached: it holds ${used}:used: of ${limit}:limit:, so the upload was refused. Delete content, or ask an administrator to raise the quota.`;
+  }
+  return crossing
+    ? $localize`:@@problem.quota_exceeded_repository_crossing:The upload would take the repository ${name}:name: above its storage quota: it holds ${used}:used: of ${limit}:limit:. Delete content, or ask whoever configures the repository to raise the quota.`
+    : $localize`:@@problem.quota_exceeded_repository:The storage quota of the repository ${name}:name: is reached: it holds ${used}:used: of ${limit}:limit:, so the upload was refused. Delete content, or ask whoever configures the repository to raise the quota.`;
 }
 
 /** The sentence of a rate limit, with its wait where the answer named one; one second is singular (Q-UI-1198). */

@@ -54,6 +54,11 @@
     </p>
   }
 
+  @if (r.class === 'local' && !systemRepo()) {
+    <!-- A local repository at or near its storage quota or its project's (R-STOR-029): one line, the way to Cleanup for its holder. -->
+    <quader-repository-quota-notice [project]="project()" [repository]="key()" />
+  }
+
   @if (tabStrip()) {
     <!-- The page's views are tabs, each with its address: the content, Upstream and Downloads of a remote repository (R-CUR-018,
          Q-CUR-1), and Details, always the last (Q-UI-1067). -->

@@ -48,6 +48,7 @@ var ifMatchExempt = map[string]string{
 var ifMatchOnReplace = map[string]string{
 	"setLimitProjectMaximum": "a project's first maximum is set by PUT (R-LIM-033)",
 	"putCiEveryJob":          "an issuer's every-job mapping is created by PUT (R-CI-039)",
+	"setProjectStorageQuota": "a project's first storage quota is set by PUT (R-STOR-029)",
 }
 
 // TestR_API_012_OneMechanismForAMissingIfMatch holds the declaration side of

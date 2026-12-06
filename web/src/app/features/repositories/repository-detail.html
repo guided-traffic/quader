@@ -509,6 +509,20 @@
         }
         <!-- <<< download-links -->
 
+        <!-- A local repository's own storage quota (R-STOR-029): a closed section after Download links, never part of the creation
+             form; the project's quota is the administrator's, on the project's settings. -->
+        @if (storageQuotaShown()) {
+          <quader-repository-storage-quota
+            [project]="project()"
+            [repository]="key()"
+            [stored]="repo.storage?.quota"
+            [canChange]="canChange()"
+            [saving]="storageQuotaSaving()"
+            [failure]="storageQuotaFailure()"
+            (save)="saveStorageQuota($event)"
+          />
+        }
+
         <!-- >>> W-26 limits -->
         @if (limitsShown()) {
           <quader-repository-limits [project]="project()" [repository]="key()" [remote]="repo.class === 'remote'" />

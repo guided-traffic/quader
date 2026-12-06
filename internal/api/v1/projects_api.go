@@ -58,6 +58,10 @@ func toProject(p project.Project, role authz.ProjectRole, rd projectReads) gen.P
 		Version:   p.Version,
 		CreatedAt: utc(p.CreatedAt), CreatedBy: p.CreatedBy, UpdatedAt: utc(p.UpdatedAt), UpdatedBy: p.UpdatedBy,
 	}
+	if p.QuotaBytes > 0 {
+		q := p.QuotaBytes
+		out.QuotaBytes = &q
+	}
 	if rd.members(p.Key) {
 		members := len(p.Members)
 		out.Members = &members

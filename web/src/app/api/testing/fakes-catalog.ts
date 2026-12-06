@@ -525,6 +525,8 @@ export class FakeRepositoriesApi extends RepositoriesApi {
   ];
   /** The gross size of each repository by qualified name (`logicalBytes` of the list); 0 for one not named. */
   sizes = new Map<string, number>([['web/generic-local', 734_003_200]]);
+  /** The storage quota of a repository by qualified name (`quotaBytes` of the list); absent for one not named. */
+  quotas = new Map<string, number>();
   /** The version of each repository by qualified name; the ETag is `"<n>"`. */
   versions = new Map<string, number>();
   createKeys: string[] = [];
@@ -581,6 +583,7 @@ export class FakeRepositoriesApi extends RepositoriesApi {
         lastActivityAt: r.lastActivityAt ?? null,
         project: r.project ?? '',
         logicalBytes: this.sizes.get(refOf(r)) ?? 0,
+        ...(this.quotas.has(refOf(r)) ? { quotaBytes: this.quotas.get(refOf(r)) } : {}),
       }));
   }
 

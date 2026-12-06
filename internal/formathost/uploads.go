@@ -181,6 +181,10 @@ func (u sessions) Start(ctx context.Context, rq *formats.Request, target formats
 	if _, err := u.decide(ctx, rq, want, binding); err != nil {
 		return formats.UploadSession{}, err
 	}
+	// A session has no length yet: it is refused only at the quota (R-STOR-029).
+	if err := u.h.admitQuota(ctx, rq, want, -1); err != nil {
+		return formats.UploadSession{}, err
+	}
 	sess, err := u.svc.Start(ctx, target.ID, scopeOf(rq, binding))
 	if err != nil {
 		return formats.UploadSession{}, err
@@ -212,6 +216,9 @@ func (u sessions) Append(ctx context.Context, rq *formats.Request, ref formats.S
 	if err != nil {
 		return 0, err
 	}
+	if err := u.h.admitQuota(ctx, rq, o.target, rq.ContentLength); err != nil {
+		return 0, err
+	}
 	return u.svc.Append(ctx, ref.ID, o.sc, offset, body, limit)
 }
 
@@ -225,6 +232,12 @@ func (u sessions) Finalize(ctx context.Context, rq *formats.Request, ref formats
 	limit, err := files.MaxUpload(o.target)
 	if err != nil {
 		return formats.Committed{}, err
+	}
+	// A finalize with a last part is admitted as an append; one without adds what the appends were admitted for.
+	if rq.ContentLength > 0 {
+		if err := u.h.admitQuota(ctx, rq, o.target, rq.ContentLength); err != nil {
+			return formats.Committed{}, err
+		}
 	}
 	// The session was admitted for its binding; the commit writes c.Path, and `deploy` is decided on that path as well, so that what is
 	// written is what was decided (the patterns of the repository and the grants by path see it).

@@ -74,6 +74,9 @@ func (i ingestor) Spool(ctx context.Context, rq *formats.Request, body io.Reader
 	if declared <= 0 {
 		declared = -1 // unknown: the spool reads to the end (Q-ARCH-264)
 	}
+	if err := i.h.admitQuota(ctx, rq, *rq.Repo, declared); err != nil {
+		return nil, err
+	}
 	exp := items.Expected{SHA256: o.Expect.SHA256, SHA512: o.Expect.SHA512, SHA1: o.Expect.SHA1, MD5: o.Expect.MD5}
 	// the caller's bodies in flight share a part of the replica's spool (H-14)
 	sp, err := i.h.o.Items.Spool(ctx, body, items.IngestOptions{
@@ -111,6 +114,10 @@ func (i ingestor) Link(ctx context.Context, rq *formats.Request, from formats.So
 		return formats.Committed{}, err
 	}
 	if err := i.h.recheck(ctx, rq); err != nil {
+		return formats.Committed{}, err
+	}
+	// A link adds the content's size to the target's gross figure as an upload does (R-STOR-029, R-STOR-008).
+	if err := i.h.admitQuota(ctx, rq, *rq.Repo, src.Size); err != nil {
 		return formats.Committed{}, err
 	}
 	var d blob.Digests

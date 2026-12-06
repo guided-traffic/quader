@@ -38,6 +38,7 @@ import (
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/malware/gate"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/quota"
 	"github.com/guided-traffic/quader/internal/repository"
 	sgate "github.com/guided-traffic/quader/internal/signatures/gate"
 	"github.com/guided-traffic/quader/internal/vuln/enforce"
@@ -106,7 +107,9 @@ type Options struct {
 	// Refusals records a refusal of the delivery rules answered to a client of /files/ (remote-curation.md R-CUR-004); nil records
 	// none.
 	Refusals *rulestore.Recorder
-	Log      *slog.Logger
+	// Quota admits a deploy before its body is read (storage.md R-STOR-029); nil admits every one.
+	Quota *quota.Service
+	Log   *slog.Logger
 }
 
 // WriteGate is the question the read-only maintenance mode puts to every write: nil while writes are allowed, the 503 otherwise.
@@ -125,6 +128,7 @@ type Service struct {
 	malware  *gate.Gate
 	sigs     *sgate.Gate
 	refusals *rulestore.Recorder
+	quota    *quota.Service
 	log      *slog.Logger
 }
 
@@ -149,7 +153,7 @@ func New(o Options) (*Service, error) {
 	}
 	return &Service{
 		items: o.Items, repos: o.Repos, formats: o.Formats, enforce: o.Enforce, writes: o.Writes, malware: o.Malware, sigs: o.Signatures,
-		refusals: o.Refusals, log: o.Log,
+		refusals: o.Refusals, quota: o.Quota, log: o.Log,
 	}, nil
 }
 

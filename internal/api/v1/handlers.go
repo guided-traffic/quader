@@ -21,6 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/legaltext"
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/quota"
 	"github.com/guided-traffic/quader/internal/statusbadge"
 	badgestore "github.com/guided-traffic/quader/internal/statusbadge/store"
 	"github.com/guided-traffic/quader/internal/sysstate"
@@ -202,6 +203,8 @@ type Options struct {
 	DeliveryRules DeliveryRulesServices
 	// Cleanup are the services of the cleanup rules (cleanup_api.go, storage.md R-STOR-037 to R-STOR-042).
 	Cleanup CleanupServices
+	// Quota is the service of the storage quotas (storage_quota_api.go, storage.md R-STOR-029); nil answers a project's quota with 503.
+	Quota *quota.Service
 	// <<< T-24 rules
 	// >>> T-24 requests
 	// DeliveryRequests holds the services of the requests for an allow and of the discard of what was fetched for examination

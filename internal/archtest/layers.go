@@ -228,6 +228,8 @@ func layerTable() []layerRule {
 
 		{"internal/repository", layerDomain},
 		{"internal/files", layerDomain},
+		// The storage quotas of repositories and projects (storage.md R-STOR-029): their admission, the project quota and quota-watch.
+		{"internal/quota", layerDomain},
 		{"internal/items", layerDomain},
 		{"internal/packages", layerDomain},
 		{"internal/uploads", layerDomain}, // the multi-request upload sessions (R-STOR-011)

@@ -53,7 +53,7 @@ func TestR_STOR_014_TheRepositorysOptOut(t *testing.T) {
 		name, storage, pointer, code string
 	}{
 		{"R-STOR-014 the member presignedDownloads is refused at its pointer", `{"presignedDownloads":true}`, "/storage/presignedDownloads", codeInvalidValue},
-		{"R-STOR-014 a member storage does not hold is refused", `{"quota":"1TiB"}`, "/storage/quota", codeInvalidValue},
+		{"R-STOR-014 a member storage does not hold is refused", `{"trash":true}`, "/storage/trash", codeInvalidValue},
 		{"R-STOR-014 downloadLinks is a boolean", `{"downloadLinks":"no"}`, "/storage/downloadLinks", codeInvalidValue},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -130,4 +130,38 @@ func TestR_STOR_014_TheRepositorysOptOut(t *testing.T) {
 			t.Fatalf("maxUploadSize of a well-known repository: %v", out)
 		}
 	})
+}
+
+// TestR_STOR_029_TheRepositorysQuota: storage.quota is an integer number of bytes, at least 1 MiB, taken on a local repository and
+// not_applicable on a remote (the owner's O1 (a): a cache fill is never refused) and a virtual one; QuotaOf reads it back, 0 for none.
+func TestR_STOR_029_TheRepositorysQuota(t *testing.T) {
+	validateWith := func(body string) map[string]string {
+		d, err := DecodeDocument([]byte(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, v := validate(linkCatalog(), &d, true)
+		return fieldsOf(v.err())
+	}
+	for _, c := range []struct {
+		name, body, code string
+	}{
+		{"local, 1 MiB", `{"key":"oci-x","class":"local","format":"oci","storage":{"quota":1048576}}`, ""},
+		{"local, below 1 MiB", `{"key":"oci-x","class":"local","format":"oci","storage":{"quota":1048575}}`, codeInvalidValue},
+		{"local, a string", `{"key":"oci-x","class":"local","format":"oci","storage":{"quota":"1TiB"}}`, codeInvalidValue},
+		{"remote", `{"key":"oci-x","class":"remote","format":"oci","remote":{"url":"https://registry-1.docker.io"},"storage":{"quota":1073741824}}`, errs.CodeNotApplicable},
+		{"virtual", `{"key":"oci-x","class":"virtual","format":"oci","storage":{"quota":1073741824}}`, errs.CodeNotApplicable},
+	} {
+		if got := validateWith(c.body)["/storage/quota"]; got != c.code {
+			t.Errorf("%s: %q, want %q", c.name, got, c.code)
+		}
+	}
+	r := Repository{ID: "8", ProjectID: "p-id", Name: qname.Repo{Project: "web", Key: "raw"}, Class: Local, Config: json.RawMessage(`{"storage":{"quota":5242880}}`)}
+	if tg := QuotaTarget(r); tg.Quota != 5242880 || tg.RepoID != 8 || tg.Name != "web/raw" || tg.ProjectKey != "web" || tg.ProjectID != "p-id" {
+		t.Errorf("target = %+v", tg)
+	}
+	r.Class = Remote
+	if QuotaOf(r) != 0 {
+		t.Error("a remote repository's quota is read")
+	}
 }

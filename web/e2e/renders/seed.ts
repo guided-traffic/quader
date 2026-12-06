@@ -221,6 +221,8 @@ export const repositories: readonly RepoSeed[] = [
   { project: otherProject, key: 'galaxy', format: 'ansible', class: 'remote' },
   { project: otherProject, key: 'ansible', format: 'ansible', class: 'virtual', members: ['collections', 'galaxy'] },
   { project: longProject, key: 'signed-release-artifacts', format: 'generic', class: 'local', description: 'Signed release archives of the customer portal.' },
+  // The public npm registry cached for the customer portal: its cache takes the project over its storage quota (quotas.ts, sizes.ts).
+  { project: longProject, key: 'npm-cache', format: 'npm', class: 'remote', description: 'Public npm packages of the customer portal, cached.' },
   // A version a remote cached, described as a published one (npm R-NPM-050, Debian R-DEB-037; cached.ts): each remote caches from a
   // local repository of the other project, which the seed deletes once the remote cached from it: the remote alone holds the version.
   { project: otherProject, key: cachedSources.npm, format: 'npm', class: 'local', description: 'The upstream of npm-docs-cache.', visibility: { artifacts: 'public', wiki: 'public' } },

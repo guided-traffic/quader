@@ -72,10 +72,12 @@ type Project struct {
 	ServiceAccounts int
 	Policies        int
 	CIMappings      int
-	// LogicalBytes is the size the project is charged (Q-STOR-155): the sum of the folded logical sizes of its
-	// repositories' files (R-STOR-003), each file in full whether another project holds the same content. It
-	// lags a write by at most one fold interval.
+	// LogicalBytes is the size the project is charged (Q-STOR-155): the sum of the gross sizes of its repositories'
+	// files (R-STOR-003, R-STOR-049), each file in full whether another project holds the same content, the folded
+	// counters plus the deltas the fold has not taken yet: the number its storage quota is measured against.
 	LogicalBytes int64
+	// QuotaBytes is the project's storage quota (storage.md R-STOR-029), 0 when it has none.
+	QuotaBytes int64
 	// Version is the ETag source. It moves with the fields of the PUT (display name,
 	// description) and with nothing else: members and repositories leave it (Q-AUTHZ-185).
 	Version   int64

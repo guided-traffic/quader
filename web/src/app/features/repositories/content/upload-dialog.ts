@@ -177,8 +177,11 @@ interface Entry {
       gap: var(--quader-space-1);
       margin-block-end: var(--quader-space-3);
     }
+    /* The button goes under the sentence where both do not fit on one line: beside a sentence of two lines (German at 390 px) it
+       stood below the sentence's first line (off-line). */
     .drop {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: var(--quader-space-3);
       padding: var(--quader-space-4);
@@ -209,7 +212,10 @@ interface Entry {
     .state.failed {
       white-space: normal;
     }
+    /* The name keeps two fifths of the row: beside a failure's long sentence (a storage quota's, R-STOR-029) it was squeezed to a few
+       letters a line at 390 px. */
     th[scope='row'] {
+      inline-size: 40%;
       overflow-wrap: anywhere;
     }
   `,

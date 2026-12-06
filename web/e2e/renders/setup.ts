@@ -36,6 +36,7 @@ import { seedRoles } from './roles';
 import { seedFileLinks } from './file-links';
 import { seedSizes } from './sizes';
 import { seedCleanup } from './cleanup';
+import { clearStorageQuotas, seedStorageQuotas } from './quotas';
 
 /**
  * The global setup of `make ui-renders`: waits for the edge (the dev server of the UI development profile), seeds the data
@@ -55,6 +56,8 @@ export default async function setup(): Promise<void> {
   const admin = await Api.of(ctx, edge);
   await seedAuditMode(admin);
   await seedProjectsAndRepositories(admin);
+  // Before any upload: a quota a run before reached refuses the uploads of this one (quotas.ts).
+  await clearStorageQuotas(admin);
   // The roles the remote galaxy read, written as its fills would have (R-ANS-056): the profile reaches no Galaxy.
   await seedRoles(admin);
   await seedUpstreamRegistries(admin);
@@ -103,6 +106,9 @@ export default async function setup(): Promise<void> {
     await publicRemotesOnline(admin);
     // The profile's Bastion mirrors the public catalogue of the seed (R-UI-230): after everything the catalogue shows.
     await awaitBastionCatalogue(admin);
+    // Last of the content, against the sizes: a project near its quota, one over it (which refuses every upload after it), one at a
+    // quarter, and a repository's own (R-STOR-029, quotas.ts).
+    await seedStorageQuotas(admin);
     for (const kind of ['plain', 'power', 'admin'] as const) await openRecent(browser, kind);
   } finally {
     await browser.close();

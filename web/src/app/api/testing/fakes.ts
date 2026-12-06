@@ -71,6 +71,7 @@ import { provideSigningFakes } from './fakes-signing';
 // <<< upstream
 // >>> storage connections
 import { provideStorageFakes } from './fakes-storage';
+import { provideStorageQuotaFakes } from './fakes-storage-quota';
 // <<< storage connections
 // >>> T-24 downloads
 import { provideRemoteDownloadsFakes } from './fakes-remote-downloads';
@@ -595,6 +596,7 @@ export function provideFakeApis(): Provider[] {
     // <<< signatures
     // >>> storage connections
     ...provideStorageFakes(),
+    ...provideStorageQuotaFakes(),
     // <<< storage connections
     // >>> T-24 downloads
     ...provideRemoteDownloadsFakes(),

@@ -194,8 +194,8 @@
       >
     </td>
     <!-- The gross size of what the repository holds (R-STOR-049; the owner, 2026-12-03): a figure at the column's end (Q-UI-574), the
-         exact bytes its title. -->
-    <td class="num" [attr.title]="exactBytes(row.logicalBytes)">{{ size(row.logicalBytes) }}</td>
+         exact bytes its title; with a storage quota the meter of its share before it and the exact figures its title (R-STOR-029). -->
+    <td class="num" [attr.title]="sizeTitle(row.logicalBytes, row.quotaBytes, exactBytes(row.logicalBytes))"><quader-quota-size [used]="row.logicalBytes" [quota]="row.quotaBytes" /></td>
     <!-- A time relative to now, the absolute time its title (Q-UI-431); the administrator's, on the list of every project, while a
          row has one (Q-UI-312, Q-UI-330). -->
     @if (showActivity()) {

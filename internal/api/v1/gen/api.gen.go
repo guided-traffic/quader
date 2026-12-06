@@ -19271,6 +19271,10 @@ type Project struct {
 	// `policies:read`); absent for any other.
 	Policies *int `json:"policies,omitempty"`
 
+	// QuotaBytes The project's storage quota in bytes (storage.md R-STOR-029), `null` while it has none; set by an instance administrator
+	// (`PUT /api/v1/projects/{projectKey}/storage-quota`).
+	QuotaBytes *int64 `json:"quotaBytes,omitempty"`
+
 	// Repositories Repositories of the project, those being deleted included, for a holder of `projects:read`; for any other caller the
 	// repositories its list of the project shows (Q-STOR-545).
 	Repositories int `json:"repositories"`
@@ -19396,6 +19400,35 @@ type ProjectSignatureAnchorList struct {
 
 	// ProjectAnchors The switch of R-SIG-019; the project's page shows its section while it is on, or while the project holds anchors.
 	ProjectAnchors bool `json:"projectAnchors"`
+}
+
+// ProjectStorageQuota A project's storage quota and its gross size (storage.md R-STOR-029, R-STOR-049).
+type ProjectStorageQuota struct {
+	// CachedBytes The part of `usedBytes` the caches of the project's remote repositories hold. A cache fill is never refused by a quota and
+	// counts (the owner's choice of 2026-12-06, R-STOR-029), so a project can hold more than its quota through its remotes.
+	CachedBytes int64  `json:"cachedBytes"`
+	Project     string `json:"project"`
+
+	// QuotaBytes The quota in bytes; `null` while the project has none.
+	QuotaBytes *int64 `json:"quotaBytes"`
+
+	// Reached `usedBytes` is at or above `quotaBytes`: every upload to the project's repositories is refused.
+	Reached bool `json:"reached"`
+
+	// UpdatedAt When the quota was last set, absent while the project has none.
+	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
+
+	// UsedBytes The project's gross size, every repository of it counted, the number an upload is refused on.
+	UsedBytes int64 `json:"usedBytes"`
+
+	// Version The ETag's source, absent while the project has no quota.
+	Version *int64 `json:"version,omitempty"`
+}
+
+// ProjectStorageQuotaWrite defines model for ProjectStorageQuotaWrite.
+type ProjectStorageQuotaWrite struct {
+	// QuotaBytes The quota in bytes, at least 1 MiB.
+	QuotaBytes int64 `json:"quotaBytes"`
 }
 
 // ProjectSuggestion defines model for ProjectSuggestion.
@@ -20515,6 +20548,27 @@ type RepositorySignatureSettings struct {
 	OnlyVerified *bool     `json:"onlyVerified,omitempty"`
 }
 
+// RepositoryStorageQuota A repository's storage quota, its figures and, for a member of the project, the project's (storage.md R-STOR-029).
+type RepositoryStorageQuota struct {
+	// Project A project's storage quota and its gross size (storage.md R-STOR-029, R-STOR-049).
+	Project *ProjectStorageQuota `json:"project,omitempty"`
+
+	// QuotaBytes The repository's own quota in bytes, `null` while it has none.
+	QuotaBytes *int64 `json:"quotaBytes"`
+
+	// Reached `usedBytes` is at or above `quotaBytes`.
+	Reached bool `json:"reached"`
+
+	// Repository The repository's qualified name `<project>/<key>`.
+	Repository string `json:"repository"`
+
+	// ScheduledBytes The gross bytes of the files its cleanup rules hold marked for a scheduled deletion (R-STOR-041), which their execution would free.
+	ScheduledBytes int64 `json:"scheduledBytes"`
+
+	// UsedBytes The repository's gross size (R-STOR-049), the number its quota is measured against.
+	UsedBytes int64 `json:"usedBytes"`
+}
+
 // RepositoryStorageSettings The member `storage` of a repository document (storage.md R-STOR-014, Q-STOR-283), a closed object: any other member answers
 // `422 invalid_value` at its pointer. `downloadLinks: false` keeps every download of the repository away from a signed link of the
 // object store, whatever the installation's switch says, also while it is off; it is taken on a format with a route whose clients
@@ -20525,6 +20579,11 @@ type RepositoryStorageSettings struct {
 
 	// MaxUploadSize The largest upload in bytes this repository accepts (R-STOR-004).
 	MaxUploadSize *int64 `json:"maxUploadSize,omitempty"`
+
+	// Quota The repository's storage quota in bytes, at least 1 MiB (R-STOR-029): an upload that would take the repository's gross size
+	// above it is refused with `507 quota_exceeded`. Taken on a local repository; `422 not_applicable` on a remote or a virtual one.
+	// Absent is none; the project's quota bounds the repository as well.
+	Quota *int64 `json:"quota,omitempty"`
 }
 
 // RepositorySuggestion defines model for RepositorySuggestion.
@@ -20572,12 +20631,15 @@ type RepositorySummary struct {
 	Lifecycle *RepositorySummaryLifecycle `json:"lifecycle,omitempty"`
 
 	// LogicalBytes The gross size of the repository's files (storage.md R-STOR-049): every untrashed file in full, also where the blob store
-	// keeps one copy for several; the folded counter, which trails a write by up to one fold interval. A virtual repository holds
-	// only the files it generates.
+	// keeps one copy for several; the folded counter plus the deltas the fold has not taken yet, the number a storage quota is
+	// measured against (R-STOR-029). A virtual repository holds only the files it generates.
 	LogicalBytes int64 `json:"logicalBytes"`
 
 	// Project The key of the project the repository belongs to; the name is `<project>/<key>` (Q-AUTHZ-206).
 	Project string `json:"project"`
+
+	// QuotaBytes The repository's own storage quota in bytes (`storage.quota` of its document, R-STOR-029); absent while it has none.
+	QuotaBytes *int64 `json:"quotaBytes,omitempty"`
 
 	// Visibility The levels of a repository's two parts (R-AUTHZ-033, R-AUTHZ-034): `artifacts`, what package clients resolve, install and
 	// download, and `wiki`, the documentation of its packages that Quader serves or shows apart from the files. The artifacts
@@ -27792,6 +27854,18 @@ type UpdateProjectSignatureAnchorParams struct {
 	IfMatch IfMatch `json:"If-Match"`
 }
 
+// DeleteProjectStorageQuotaParams defines parameters for DeleteProjectStorageQuota.
+type DeleteProjectStorageQuotaParams struct {
+	// IfMatch The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012).
+	IfMatch *IfMatchOptional `json:"If-Match,omitempty"`
+}
+
+// SetProjectStorageQuotaParams defines parameters for SetProjectStorageQuota.
+type SetProjectStorageQuotaParams struct {
+	// IfMatch The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012).
+	IfMatch *IfMatchOptional `json:"If-Match,omitempty"`
+}
+
 // ListProjectUsageParams defines parameters for ListProjectUsage.
 type ListProjectUsageParams struct {
 	// Repository Narrow to one repository of the project.
@@ -29129,6 +29203,9 @@ type CreateProjectSignatureAnchorJSONRequestBody = NewSignatureAnchor
 
 // UpdateProjectSignatureAnchorApplicationMergePatchPlusJSONRequestBody defines body for UpdateProjectSignatureAnchor for application/merge-patch+json ContentType.
 type UpdateProjectSignatureAnchorApplicationMergePatchPlusJSONRequestBody = SignatureAnchorPatch
+
+// SetProjectStorageQuotaJSONRequestBody defines body for SetProjectStorageQuota for application/json ContentType.
+type SetProjectStorageQuotaJSONRequestBody = ProjectStorageQuotaWrite
 
 // TestUpstreamJSONRequestBody defines body for TestUpstream for application/json ContentType.
 type TestUpstreamJSONRequestBody = UpstreamTestRequest
@@ -31032,6 +31109,9 @@ type ServerInterface interface {
 	// GetItemStats Read the download statistics of a file
 	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/stats)
 	GetItemStats(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, params GetItemStatsParams)
+	// GetRepositoryStorageQuota Read a repository's storage quota and figures
+	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/storage-quota)
+	GetRepositoryStorageQuota(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey CleanupRepoKey)
 	// CreateUploadToken Issue the short-lived token of an upload from the screen
 	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/upload-tokens)
 	CreateUploadToken(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey)
@@ -31116,6 +31196,15 @@ type ServerInterface interface {
 	// UpdateProjectSignatureAnchor Change or switch a trust anchor of a project
 	// (PATCH /api/v1/projects/{projectKey}/signatures/anchors/{id})
 	UpdateProjectSignatureAnchor(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, id SignatureAnchorId, params UpdateProjectSignatureAnchorParams)
+	// DeleteProjectStorageQuota Remove a project's storage quota
+	// (DELETE /api/v1/projects/{projectKey}/storage-quota)
+	DeleteProjectStorageQuota(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, params DeleteProjectStorageQuotaParams)
+	// GetProjectStorageQuota Read a project's storage quota
+	// (GET /api/v1/projects/{projectKey}/storage-quota)
+	GetProjectStorageQuota(w http.ResponseWriter, r *http.Request, projectKey ProjectKey)
+	// SetProjectStorageQuota Set a project's storage quota
+	// (PUT /api/v1/projects/{projectKey}/storage-quota)
+	SetProjectStorageQuota(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, params SetProjectStorageQuotaParams)
 	// TestUpstream Test an upstream configuration that is not saved
 	// (POST /api/v1/projects/{projectKey}/upstream-tests)
 	TestUpstream(w http.ResponseWriter, r *http.Request, projectKey ProjectKey)
@@ -47785,6 +47874,41 @@ func (siw *ServerInterfaceWrapper) GetItemStats(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// GetRepositoryStorageQuota operation middleware
+func (siw *ServerInterfaceWrapper) GetRepositoryStorageQuota(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey CleanupRepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRepositoryStorageQuota(w, r, projectKey, repoKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CreateUploadToken operation middleware
 func (siw *ServerInterfaceWrapper) CreateUploadToken(w http.ResponseWriter, r *http.Request) {
 
@@ -49253,6 +49377,132 @@ func (siw *ServerInterfaceWrapper) UpdateProjectSignatureAnchor(w http.ResponseW
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateProjectSignatureAnchor(w, r, projectKey, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteProjectStorageQuota operation middleware
+func (siw *ServerInterfaceWrapper) DeleteProjectStorageQuota(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteProjectStorageQuotaParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatchOptional
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteProjectStorageQuota(w, r, projectKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetProjectStorageQuota operation middleware
+func (siw *ServerInterfaceWrapper) GetProjectStorageQuota(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProjectStorageQuota(w, r, projectKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetProjectStorageQuota operation middleware
+func (siw *ServerInterfaceWrapper) SetProjectStorageQuota(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SetProjectStorageQuotaParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatchOptional
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetProjectStorageQuota(w, r, projectKey, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -56678,6 +56928,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/limits/maximum", wrapper.DeleteLimitProjectMaximum)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/limits/maximum", wrapper.GetLimitProjectMaximum)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/projects/{projectKey}/limits/maximum", wrapper.SetLimitProjectMaximum)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/storage-quota", wrapper.DeleteProjectStorageQuota)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/storage-quota", wrapper.GetProjectStorageQuota)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/projects/{projectKey}/storage-quota", wrapper.SetProjectStorageQuota)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/limits/blocks", wrapper.ListLimitBlocks)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/limits/blocks/{id}", wrapper.LiftLimitBlock)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/limits/explain", wrapper.ExplainLimits)
@@ -56713,6 +56966,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/upstream/package", wrapper.GetUpstreamPackage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/upstream/readme", wrapper.GetUpstreamReadme)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/upstream/vulnerabilities", wrapper.EvaluateUpstreamVulnerabilities)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/storage-quota", wrapper.GetRepositoryStorageQuota)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules", wrapper.ListRepositoryCleanupRules)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules", wrapper.CreateRepositoryCleanupRule)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/preview", wrapper.PreviewRepositoryCleanupRule)

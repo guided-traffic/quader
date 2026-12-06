@@ -1953,6 +1953,93 @@ async function* downloadLinksSection(page: Page): AsyncGenerator<string> {
 }
 // <<< download-links
 
+// >>> W68-A storage quotas
+// ---- The storage quotas (storage.md R-STOR-029) ----
+
+/**
+ * A project's settings with **Details** open: **Size** against the project's storage quota with its meter (the seed's quotas.ts: the
+ * main project at 85 %, the long one over its quota); for an administrator also the section **Storage quota** open with its field. The
+ * sections are found by their place, not their words: the German pass walks it.
+ */
+async function* projectQuota(page: Page): AsyncGenerator<string> {
+  const details = page.locator('main quader-disclosure').filter({ has: page.locator('dl.facts') }).locator('button.toggle').first();
+  await expect(details).toBeVisible();
+  if ((await details.getAttribute('aria-expanded')) !== 'true') await details.click();
+  await expect(details).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('main dl.facts [role="meter"]')).toBeVisible();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  yield '';
+  if ((await page.locator('main quader-project-storage-quota').count()) === 0) return;
+  await openSectionOf(page, 'quader-project-storage-quota');
+  await expect(page.locator('main quader-project-storage-quota input[name="quota"]')).toBeVisible();
+  yield 'quota';
+}
+
+/** A local repository's section **Storage quota** opened: its own quota near what it holds (the seed's 14 GiB of npm-internal). */
+async function* repositoryQuota(page: Page): AsyncGenerator<string> {
+  await openSectionOf(page, 'quader-repository-storage-quota');
+  await expect(page.locator('main quader-repository-storage-quota input[name="quota"]')).toBeVisible();
+  yield '';
+}
+
+/**
+ * The line above a local repository's content near its quota (npm-internal at 89 % of its own); with bytes its cleanup rules' scheduled
+ * deletions would free, and at 100 %, both from the real answer changed in the browser: the seed's few kilobytes hold no mark of size.
+ */
+async function* quotaNotice(page: Page): AsyncGenerator<string> {
+  await expect(page.locator('main [data-testid="quota-notice"]')).toBeVisible();
+  yield '';
+  const url = `**/api/v1/projects/${mainProject}/repositories/npm-internal/storage-quota`;
+  await answerWith(page, url, (b) => ({ ...b, scheduledBytes: Math.round(1.6 * 1024 ** 3) }));
+  await expect(page.locator('main [data-testid="quota-notice"]')).toBeVisible();
+  yield 'scheduled';
+  await answerWith(page, url, (b) => ({ ...b, usedBytes: Math.round(14.2 * 1024 ** 3), reached: true, scheduledBytes: Math.round(1.6 * 1024 ** 3) }));
+  await expect(page.locator('main [data-testid="quota-notice"]')).toBeVisible();
+  yield 'reached';
+  await page.unroute(url);
+}
+
+/**
+ * An upload of the dialog Upload files refused by a storage quota (R-STOR-029, R-UI-216): the row's sentence names the repository, what it
+ * holds and its quota, and **Details** opens every member of the answer. The answer is the walk's, in the server's words and members, so
+ * the seed's repository stays as it is.
+ */
+async function* quotaUpload(page: Page): AsyncGenerator<string> {
+  const limit = 384 * 1024 ** 2;
+  const used = Math.round(384.5 * 1024 ** 2);
+  await page.route('**/api/v1/projects/*/repositories/assets/content/**', (route) =>
+    route.request().method() === 'PUT'
+      ? route.fulfill({
+          status: 507,
+          contentType: 'application/problem+json',
+          headers: { 'X-Request-Id': '01JF7Q4M2Z8Y6X5W4V3T2S1R0Q' },
+          body: JSON.stringify({
+            type: 'about:blank',
+            title: 'Quota exceeded',
+            status: 507,
+            code: 'quota_exceeded',
+            detail: `The storage quota of the repository ${mainProject}/assets is reached: it holds 384.5 MiB of its quota of 384.0 MiB. The project's Owner can raise the repository's quota; deleting content or running its cleanup rules frees space.`,
+            requestId: '01JF7Q4M2Z8Y6X5W4V3T2S1R0Q',
+            quota: `${mainProject}/assets`,
+            scope: 'repository',
+            limitBytes: limit,
+            usedBytes: used,
+          }),
+        })
+      : route.fallback(),
+  );
+  await page.locator('main .files-actions button.btn-default:has(.material-icons:text("upload"))').first().click();
+  const dialog = page.getByRole('dialog');
+  await dialog.locator('input[type=file]').setInputFiles([{ name: 'portal-assets-2.6.0.tar.gz', mimeType: 'application/gzip', buffer: Buffer.from('quota render') }]);
+  await dialog.locator('.dialog-actions .btn-confirm').click();
+  await expect(dialog.locator('.state.failed')).toBeVisible();
+  yield '';
+  await dialog.locator('button.details').click();
+  await expect(page.locator('[data-testid="error-notice"]').last()).toBeVisible();
+  yield 'details';
+}
+// <<< W68-A storage quotas
+
 /** A repository's settings with Internal restricted: the Owner keeps the internal levels with a note, an administrator sees notes. */
 async function* restrictedSettings(page: Page): AsyncGenerator<string> {
   await restrictInternal(page);
@@ -4559,6 +4646,14 @@ export const screens: readonly Screen[] = [
   { id: 'project-settings-limits', path: `${P}/settings`, kinds: owners, walk: limitsSectionOpen, tables: 'quader-limit-rules quader-data-table' },
   // The project's trust anchors (R-SIG-037): the Owner's form, a member's read, and the switch off.
   { id: 'project-settings-anchors', path: `${P}/settings`, kinds: [...owners, 'plain'], walk: projectAnchors, tables: 'quader-anchor-table > quader-data-table' },
+  // The storage quotas (R-STOR-029): Size against a quota near it and over it, the administrator's section, a repository's own quota,
+  // the line above a repository's content and an upload the quota refused.
+  { id: 'project-settings-quota', path: `${P}/settings`, kinds: [...owners, 'plain'], walk: projectQuota, de: true },
+  { id: 'project-settings-quota-reached', path: `/ui/projects/${longProject}/settings`, kinds: admins, walk: projectQuota, de: true },
+  { id: 'repository-settings-quota', path: `${P}/repositories/npm-internal/settings`, kinds: owners, walk: repositoryQuota, de: true },
+  { id: 'repository-quota-notice', path: `${P}/repositories/npm-internal`, kinds: all, walk: quotaNotice, de: true },
+  { id: 'repository-quota-notice-project', path: `/ui/projects/${longProject}/repositories/signed-release-artifacts`, kinds: admins, de: true },
+  { id: 'files-upload-quota', path: `${P}/repositories/assets/files`, kinds: ['power'], walk: quotaUpload, de: true, expected: [{ match: /^PUT \/api\/v1\/projects\/[^/]+\/repositories\/assets\/content\/.+ answered 507$/, why: 'the upload the walk answers with a reached storage quota' }] },
   { id: 'repository-settings-limits', path: `${P}/repositories/npmjs/settings`, kinds: owners, walk: limitsSectionOpen, tables: 'quader-limit-rules quader-data-table' },
   { id: 'project-usage', path: `${P}/usage`, kinds: owners, walk: usageWalk },
   { id: 'project-usage-repository', path: `${P}/usage?repository=npmjs`, kinds: owners, walk: limitsModes },

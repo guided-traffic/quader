@@ -26,6 +26,9 @@ type requestState struct {
 	// read is the first read the request was allowed that names a version: the version a download names where its item's path names
 	// none (the tag a remote's manifest was fetched by, which is counted on the manifest's digest; R-OPS-054).
 	read struct{ pkg, version string }
+	// admitted is set once the storage quota admitted the request's upload (quota.go): the parts of one body (an npm publish's
+	// attachments, a NuGet package and its manifest) are one upload and cost one admission.
+	admitted bool
 }
 
 // noteRead remembers the first allowed read of a version.

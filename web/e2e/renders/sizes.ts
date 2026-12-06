@@ -1,4 +1,4 @@
-import { emptyProject, lit, longDebKey, longNpmKey, mainProject, otherProject, psql, repoId } from './seed';
+import { emptyProject, lit, longDebKey, longNpmKey, longProject, mainProject, otherProject, psql, repoId } from './seed';
 
 const KiB = 1024;
 const MiB = 1024 * KiB;
@@ -25,6 +25,10 @@ const sizes: readonly (readonly [string, string, number])[] = [
   [otherProject, 'nuget-internal', 74.3 * MiB],
   [otherProject, 'downloads', 3.1 * GiB],
   [otherProject, 'partner-drops', 4.2 * KiB],
+  // Together over their project's storage quota of 50 GiB (quotas.ts), the local part under it: the remote's cache takes the project
+  // over, which a quota never refuses (R-STOR-029).
+  [longProject, 'signed-release-artifacts', 38.6 * GiB],
+  [longProject, 'npm-cache', 23.8 * GiB],
 ];
 
 export function seedSizes(): void {

@@ -9253,6 +9253,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectKey}/storage-quota": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a project's storage quota
+         * @description The project's storage quota and the figure it is measured against (storage.md R-STOR-029, R-STOR-049): `usedBytes` is the
+         *     gross size of every repository of the project, the folded counters plus the deltas the fold has not taken yet, the number an
+         *     upload is refused on. `quotaBytes` is `null` while the project has none, the ordinary state, and the `ETag` comes with a quota
+         *     only. Readable by a member of the project and with `projects:read` (`403` for another caller who sees the project, `404` for
+         *     one who does not, Q-STOR-577).
+         */
+        get: operations["getProjectStorageQuota"];
+        /**
+         * Set a project's storage quota
+         * @description Set or replace it (R-STOR-029), at least 1 MiB. The first quota of a project is set without `If-Match` (201); a replace
+         *     requires the `ETag` loaded with it (`428` without, `412` for a stale one), and an `If-Match` sent where the project has none
+         *     answers `412` (as a project's maximum, Q-API-354). A quota below what the project holds is taken: uploads are refused until
+         *     it holds less, and nothing is deleted. Audited as `storage.quota.changed`.
+         */
+        put: operations["setProjectStorageQuota"];
+        post?: never;
+        /**
+         * Remove a project's storage quota
+         * @description R-STOR-029. `404` while the project has none.
+         */
+        delete: operations["deleteProjectStorageQuota"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/limits/blocks": {
         parameters: {
             query?: never;
@@ -10128,6 +10166,35 @@ export interface paths {
          *     `400 not_applicable`. A question, not a change: it needs no CSRF token beyond the session's and writes no event.
          */
         post: operations["evaluateUpstreamVulnerabilities"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/storage-quota": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002). */
+                repoKey: components["parameters"]["CleanupRepoKey"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a repository's storage quota and figures
+         * @description The repository's own storage quota (`storage.quota` of its document), its gross size and the bytes its cleanup rules hold
+         *     marked for a scheduled deletion (storage.md R-STOR-029, R-STOR-041), for every caller who reads the repository; for a member
+         *     of the project and a holder of `projects:read` also the project's quota and gross size (`project`), absent for any other
+         *     caller (Q-STOR-577). A repository the caller may not read answers `404`. The repository's page shows from it a line when the
+         *     repository or its project is at or near its quota.
+         */
+        get: operations["getRepositoryStorageQuota"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -12761,6 +12828,12 @@ export interface components {
              *     `GET /api/v1/system/overview`), not of a project.
              */
             logicalBytes: number;
+            /**
+             * Format: int64
+             * @description The project's storage quota in bytes (storage.md R-STOR-029), `null` while it has none; set by an instance administrator
+             *     (`PUT /api/v1/projects/{projectKey}/storage-quota`).
+             */
+            quotaBytes?: number | null;
             /** Format: int64 */
             version: number;
             /** Format: date-time */
@@ -12876,6 +12949,68 @@ export interface components {
         Membership: {
             key: string;
             role: components["schemas"]["ProjectRole"];
+        };
+        /** @description A project's storage quota and its gross size (storage.md R-STOR-029, R-STOR-049). */
+        ProjectStorageQuota: {
+            project: string;
+            /**
+             * Format: int64
+             * @description The quota in bytes; `null` while the project has none.
+             */
+            quotaBytes: number | null;
+            /**
+             * Format: int64
+             * @description The project's gross size, every repository of it counted, the number an upload is refused on.
+             */
+            usedBytes: number;
+            /**
+             * Format: int64
+             * @description The part of `usedBytes` the caches of the project's remote repositories hold. A cache fill is never refused by a quota and
+             *     counts (the owner's choice of 2026-12-06, R-STOR-029), so a project can hold more than its quota through its remotes.
+             */
+            cachedBytes: number;
+            /** @description `usedBytes` is at or above `quotaBytes`: every upload to the project's repositories is refused. */
+            reached: boolean;
+            /**
+             * Format: int64
+             * @description The ETag's source, absent while the project has no quota.
+             */
+            version?: number;
+            /**
+             * Format: date-time
+             * @description When the quota was last set, absent while the project has none.
+             */
+            updatedAt?: string;
+        };
+        /** @description A repository's storage quota, its figures and, for a member of the project, the project's (storage.md R-STOR-029). */
+        RepositoryStorageQuota: {
+            /** @description The repository's qualified name `<project>/<key>`. */
+            repository: string;
+            /**
+             * Format: int64
+             * @description The repository's own quota in bytes, `null` while it has none.
+             */
+            quotaBytes: number | null;
+            /**
+             * Format: int64
+             * @description The repository's gross size (R-STOR-049), the number its quota is measured against.
+             */
+            usedBytes: number;
+            /**
+             * Format: int64
+             * @description The gross bytes of the files its cleanup rules hold marked for a scheduled deletion (R-STOR-041), which their execution would free.
+             */
+            scheduledBytes: number;
+            /** @description `usedBytes` is at or above `quotaBytes`. */
+            reached: boolean;
+            project?: components["schemas"]["ProjectStorageQuota"];
+        };
+        ProjectStorageQuotaWrite: {
+            /**
+             * Format: int64
+             * @description The quota in bytes, at least 1 MiB.
+             */
+            quotaBytes: number;
         };
         /**
          * @description The full representation of an issuer that a client writes (R-CI-002). An omitted optional member takes its default;
@@ -15625,10 +15760,15 @@ export interface components {
             /**
              * Format: int64
              * @description The gross size of the repository's files (storage.md R-STOR-049): every untrashed file in full, also where the blob store
-             *     keeps one copy for several; the folded counter, which trails a write by up to one fold interval. A virtual repository holds
-             *     only the files it generates.
+             *     keeps one copy for several; the folded counter plus the deltas the fold has not taken yet, the number a storage quota is
+             *     measured against (R-STOR-029). A virtual repository holds only the files it generates.
              */
             logicalBytes: number;
+            /**
+             * Format: int64
+             * @description The repository's own storage quota in bytes (`storage.quota` of its document, R-STOR-029); absent while it has none.
+             */
+            quotaBytes?: number;
         };
         RepositoryList: {
             items: (components["schemas"]["RepositorySummary"] | components["schemas"]["Repository"])[];
@@ -19256,6 +19396,13 @@ export interface components {
              * @description The largest upload in bytes this repository accepts (R-STOR-004).
              */
             maxUploadSize?: number;
+            /**
+             * Format: int64
+             * @description The repository's storage quota in bytes, at least 1 MiB (R-STOR-029): an upload that would take the repository's gross size
+             *     above it is refused with `507 quota_exceeded`. Taken on a local repository; `422 not_applicable` on a remote or a virtual one.
+             *     Absent is none; the project's quota bounds the repository as well.
+             */
+            quota?: number;
             /** @default true */
             downloadLinks: boolean;
         };
@@ -43011,6 +43158,129 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
+    getProjectStorageQuota: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "project": "web-frontend",
+                     *       "quotaBytes": 53687091200,
+                     *       "usedBytes": 13314398617,
+                     *       "cachedBytes": 2147483648,
+                     *       "reached": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ProjectStorageQuota"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    setProjectStorageQuota: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012). */
+                "If-Match"?: components["parameters"]["IfMatchOptional"];
+            };
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectStorageQuotaWrite"];
+            };
+        };
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectStorageQuota"];
+                };
+            };
+            /** @description The project's first quota. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectStorageQuota"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deleteProjectStorageQuota: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012). */
+                "If-Match"?: components["parameters"]["IfMatchOptional"];
+            };
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
     listLimitBlocks: {
         parameters: {
             query?: {
@@ -44564,6 +44834,54 @@ export interface operations {
             404: components["responses"]["NotFound"];
             415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getRepositoryStorageQuota: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002). */
+                repoKey: components["parameters"]["CleanupRepoKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "repository": "web-frontend/npm-local",
+                     *       "quotaBytes": 10737418240,
+                     *       "usedBytes": 9126805504,
+                     *       "scheduledBytes": 1288490188,
+                     *       "reached": false,
+                     *       "project": {
+                     *         "project": "web-frontend",
+                     *         "quotaBytes": 53687091200,
+                     *         "usedBytes": 13314398617,
+                     *         "cachedBytes": 2147483648,
+                     *         "reached": false
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["RepositoryStorageQuota"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

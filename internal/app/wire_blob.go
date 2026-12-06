@@ -132,7 +132,7 @@ func (a *App) wireBlob(ctx context.Context, keys keysArea, pg postgresArea, au a
 		a.health.AddReported("objectStore", check)
 	}
 
-	area := blobArea{store: store, storageKeys: skeys, history: hist}
+	area := blobArea{store: store, storageKeys: skeys, history: hist, metrics: bm}
 	// The upload sessions (R-STOR-011): a replica that accepts uploads continues any session; the collection run of a worker
 	// expires them. A session starts on the first writable connection and stays on it (R-STOR-054).
 	svc, err := uploads.New(uploads.Options{

@@ -128,6 +128,10 @@ func (s *Service) deployFile(ctx context.Context, c Caller, repo repository.Repo
 	if err != nil {
 		return DeployResult{}, err
 	}
+	// The repository's and its project's storage quota, before a byte of the body is read (R-STOR-029).
+	if err := s.quota.Admit(ctx, repository.QuotaTarget(repo), req.ContentLength); err != nil {
+		return DeployResult{}, err
+	}
 	sp, err := s.items.Spool(ctx, req.Body, items.IngestOptions{
 		ContentLength: req.ContentLength, MaxSize: limit, Expect: req.Expect, Uploader: items.UploaderOf(c.Subject.UploaderKey()),
 	})

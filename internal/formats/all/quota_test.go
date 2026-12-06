@@ -1,0 +1,50 @@
+package all
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/quota"
+)
+
+// TestR_STOR_029_EveryFormatAnswersAQuotaRefusalInItsOwnShape: the host refuses an upload over a storage quota before the format's
+// handler reads the body, and the format's WriteError renders the refusal: 507 with the sentence that names the limit on every
+// format, 413 SIZE_INVALID with the same sentence on OCI (R-OCI-008), never a Retry-After (R-STOR-029, Q-STOR-7). A new format adds a
+// row to this table; a format whose client cannot show the sentence comes back as a decision.
+func TestR_STOR_029_EveryFormatAnswersAQuotaRefusalInItsOwnShape(t *testing.T) {
+	want := map[formats.ID]int{
+		"npm": 507, "nuget": 507, "ansible": 507, "deb": 507, "generic": 507, "clamav": 507,
+		"oci": http.StatusRequestEntityTooLarge,
+	}
+	refusal := quota.Exceeded(quota.ScopeRepository, "web-frontend/npm-local", 10<<30, 10<<30, -1)
+	seen := map[formats.ID]bool{}
+	for _, f := range formats.List() {
+		id := f.Descriptor().ID
+		seen[id] = true
+		status, ok := want[id]
+		if !ok {
+			t.Errorf("%s is not in this table: decide how its clients are told of a storage quota (R-STOR-029)", id)
+			continue
+		}
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest(http.MethodPut, "/upload", nil)
+		f.WriteError(w, r, refusal)
+		if w.Code != status {
+			t.Errorf("%s answers %d, want %d", id, w.Code, status)
+		}
+		if !strings.Contains(w.Body.String(), "storage quota of the repository web-frontend/npm-local is reached") {
+			t.Errorf("%s does not carry the sentence that names the limit: %s", id, w.Body.String())
+		}
+		if ra := w.Header().Get("Retry-After"); ra != "" {
+			t.Errorf("%s sends Retry-After %q on a quota", id, ra)
+		}
+	}
+	for id := range want {
+		if !seen[id] {
+			t.Errorf("%s is listed and is no format", id)
+		}
+	}
+}

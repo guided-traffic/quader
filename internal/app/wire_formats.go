@@ -215,6 +215,7 @@ func (a *App) registerFormatJobs(r *jobs.Registry) {
 	a.registerRemoteDescribeTask(r)
 	a.registerDownloadJobs(r)
 	a.registerCleanupJobs(r)
+	a.registerQuotaJobs(r)
 	sigfetch.RegisterKind(r, a.signatureFetchHandler())
 }
 
@@ -495,6 +496,8 @@ func (a *App) wireFormatHost(_ context.Context, in infra, fm formatsArea, repo r
 		Downloads: probeDownloads{a}, ProbeMetrics: a.probeMetrics(),
 		// The record of a client's refusal by the delivery rules (R-CUR-004, wire_delivery_rules.go).
 		Refusals: a.deliveryRecorder(),
+		// The storage quotas admit a client's upload before its body (storage.md R-STOR-029, wire_quota.go).
+		Quota: a.quotaService(),
 	}
 	// A nil pointer in an interface would not be nil: the session service is set only where it was built.
 	if a.uploads != nil {

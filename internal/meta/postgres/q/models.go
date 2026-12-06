@@ -1632,6 +1632,14 @@ type ProjectMember struct {
 	Role        string
 }
 
+type ProjectStorageQuotum struct {
+	ProjectID  pgtype.UUID
+	QuotaBytes int64
+	Version    int64
+	UpdatedAt  pgtype.Timestamptz
+	UpdatedBy  pgtype.UUID
+}
+
 type RegistryPreset struct {
 	Singleton bool
 	Presets   json.RawMessage
@@ -2248,6 +2256,12 @@ type StorageKeyExport struct {
 	ExportedAt pgtype.Timestamptz
 	Instance   string
 	KeyIds     []string
+}
+
+type StorageLimitState struct {
+	Scope     string
+	ScopeID   string
+	ReachedAt pgtype.Timestamptz
 }
 
 type StorageSummary struct {

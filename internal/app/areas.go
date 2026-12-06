@@ -65,6 +65,7 @@ type blobArea struct {
 	gc          *blob.Collector
 	storageKeys *storagekeys.Holder // the keys of the encrypted connections (wire_storage_keys.go)
 	history     *history.Recorder   // the replica's recorder of the history of the stored content (wire_blob.go)
+	metrics     *blob.Metrics       // the storage's metrics; the quotas count their refusals in its upload rejections (wire_quota.go)
 }
 
 // valkeyArea is the Valkey client; it never blocks on an unreachable Valkey

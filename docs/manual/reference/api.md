@@ -434,7 +434,7 @@ Permission policies, system roles and role bindings, and the permission checks o
 Projects, the container of repositories and the unit of delegated administration, their members with a role and the objects a project holds.
 
 <details>
-<summary>10 operations</summary>
+<summary>13 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -448,6 +448,9 @@ Projects, the container of repositories and the unit of delegated administration
 | Remove a member from a project | `DELETE` `/api/v1/projects/{projectKey}/members/{principalRef}` | `projects:write`, or Owner of the project; a recent sign-in |
 | List the Bastions that allow a project | `GET` `/api/v1/projects/{projectKey}/bastions` | `repositories:read-config`, or Owner of the project |
 | Look up users, groups and service accounts to name in a project | `GET` `/api/v1/projects/{projectKey}/principals` | `identities:read`, or Owner of the project |
+| Read a project's storage quota | `GET` `/api/v1/projects/{projectKey}/storage-quota` | Anyone |
+| Set a project's storage quota | `PUT` `/api/v1/projects/{projectKey}/storage-quota` | `limits:write` |
+| Remove a project's storage quota | `DELETE` `/api/v1/projects/{projectKey}/storage-quota` | `limits:write` |
 
 </details>
 
@@ -505,7 +508,7 @@ GitLab CI OIDC federation: trusted CI issuers and their signing keys, identity m
 Repository configuration (create, read, update, list, delete) and the format catalog.
 
 <details>
-<summary>24 operations</summary>
+<summary>25 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -533,6 +536,7 @@ Repository configuration (create, read, update, list, delete) and the format cat
 | Read the status of a remote repository's mirror | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/mirror` | Signed in |
 | Request a pass of a remote repository's mirror now | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/run` | Signed in |
 | Rebuild the derived metadata of a repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/reindex` | `manage` on the repository |
+| Read a repository's storage quota and figures | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/storage-quota` | Anyone |
 
 </details>
 

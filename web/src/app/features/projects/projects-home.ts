@@ -18,7 +18,7 @@ import { NoValue } from '../../shared/ui/no-value';
 import { RowDescription } from '../../shared/ui/row-description';
 import { ProjectLevel, ProjectMark } from '../../shared/ui/project-mark';
 import { PageHeader } from '../../shared/ui/page-header';
-import { formatSize } from '../packages/format-size';
+import { QuotaSize, sizeCellTitle } from '../../shared/quota/quota-size';
 import { ProjectDialog } from './project-dialog';
 import { projectRoleLabel } from './project-roles';
 
@@ -31,13 +31,14 @@ const OWNERS_ID = 'projects.owners';
  * opened** (R-UI-167), and the top bar's field is the one search (Q-UI-414). An anonymous visitor sees the public projects, without
  * a role. A caller with exactly one project never sees it: the start route sends them into that project. Creating a project needs
  * `projects:write` (R-UI-041). Every reader sees the column Size, the gross size of the artifacts of each project's repositories the
- * caller reads (`logicalBytes`, R-STOR-049, Q-STOR-545; the owner, 2026-12-03), read again while the list is seen (R-UI-213). A holder of
+ * caller reads (`logicalBytes`, R-STOR-049, Q-STOR-545; the owner, 2026-12-03), with the meter of its share where the project has a
+ * storage quota (R-STOR-029), read again while the list is seen (R-UI-213). A holder of
  * `projects:read` gets the Owners on demand (the owner's T-25, Q-UI-1041): **Show Owners** in the head adds the column, and the choice
  * is kept for the viewer as an opened Details section is (Q-UI-967).
  */
 @Component({
   selector: 'quader-projects-home',
-  imports: [RouterLink, Checkbox, DataTable, ListHead, NoValue, PageHeader, ProjectLevel, ProjectMark, RowDescription],
+  imports: [RouterLink, Checkbox, DataTable, ListHead, NoValue, PageHeader, ProjectLevel, ProjectMark, QuotaSize, RowDescription],
   template: `
     <quader-page-header [heading]="heading" [description]="hint()">
       @if (canCreate()) {
@@ -126,7 +127,8 @@ const OWNERS_ID = 'projects.owners';
             }
           </td>
           <!-- A figure at the column's end (Q-UI-574), the exact bytes its title; the caller's share (Q-STOR-545). -->
-          <td class="num" [attr.title]="exactBytes(p.logicalBytes)">{{ size(p.logicalBytes) }}</td>
+          <!-- With a storage quota the meter of its share before the figure, the exact figures its title (R-STOR-029). -->
+          <td class="num" [attr.title]="sizeTitle(p.logicalBytes, p.quotaBytes, exactBytes(p.logicalBytes))"><quader-quota-size [used]="p.logicalBytes" [quota]="p.quotaBytes" /></td>
         </tr>
       }
     </quader-data-table>
@@ -161,7 +163,7 @@ export class ProjectsHome {
   protected setDetails(on: boolean): void {
     this.memory.set(OWNERS_ID, on);
   }
-  protected readonly size = formatSize;
+  protected readonly sizeTitle = sizeCellTitle;
   private readonly locale = inject(LOCALE_ID);
   /** The exact bytes of a size, the title of its cell: "734,003,200 B". */
   protected exactBytes(bytes: number): string {

@@ -5,20 +5,24 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strconv"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/quota"
 )
 
-// The member storage of a document (storage.md R-STOR-014, Q-STOR-283): a closed object with maxUploadSize (R-STOR-004) and
-// downloadLinks, the repository's opt-out of the delivery by signed links of the object store. Any other member is
-// invalid_value at its pointer, so no setting is accepted and ignored. downloadLinks is taken on every class of a format with a
+// The member storage of a document (storage.md R-STOR-014, Q-STOR-283): a closed object with maxUploadSize (R-STOR-004),
+// quota (R-STOR-029) and downloadLinks, the repository's opt-out of the delivery by signed links of the object store. Any other
+// member is invalid_value at its pointer, so no setting is accepted and ignored. quota is taken where quota.TakesQuota says (a
+// local repository) and is not_applicable on any other class; it is at least quota.MinBytes. downloadLinks is taken on every class of a format with a
 // route whose clients all check a digest (catalog.Entry.ClientDigest, R-STOR-071) and is not_applicable on any other; an absent
 // member is the default true, and false only takes away (Q-STOR-282).
 
 // The members of storage.
 const (
 	storageMaxUploadSize = "maxUploadSize"
+	storageQuota         = "quota"
 	storageDownloadLinks = "downloadLinks"
 )
 
@@ -45,6 +49,15 @@ func validateStorage(v *validation, info catalog.Entry, d *Document) {
 			if !validByteLimit(raw) {
 				v.add("/storage/maxUploadSize", codeInvalidValue, "must be a non-negative integer number of bytes")
 			}
+		case storageQuota:
+			n, err := strconv.ParseInt(string(raw), 10, 64)
+			switch {
+			case !quota.TakesQuota(string(d.Class)):
+				v.add("/storage/quota", errs.CodeNotApplicable, fmt.Sprintf(
+					"a %s repository takes no storage quota of its own: the quota of its project bounds what it holds (R-STOR-029)", d.Class))
+			case err != nil || n < quota.MinBytes:
+				v.add("/storage/quota", codeInvalidValue, "must be an integer number of bytes, at least 1048576 (1 MiB)")
+			}
 		case storageDownloadLinks:
 			switch {
 			case !bytes.Equal(raw, []byte("true")) && !bytes.Equal(raw, []byte("false")):
@@ -57,7 +70,7 @@ func validateStorage(v *validation, info catalog.Entry, d *Document) {
 			v.add("/storage/presignedDownloads", codeInvalidValue,
 				"is no member of storage: the delivery by signed links is the installation's switch, and a repository opts out with storage.downloadLinks: false (R-STOR-014)")
 		default:
-			v.add("/storage/"+k, codeInvalidValue, "is no member of storage, which holds maxUploadSize and downloadLinks (R-STOR-014)")
+			v.add("/storage/"+k, codeInvalidValue, "is no member of storage, which holds maxUploadSize, quota and downloadLinks (R-STOR-014)")
 		}
 	}
 }
@@ -87,4 +100,26 @@ func withDownloadLinksOff(raw json.RawMessage) json.RawMessage {
 	members[storageDownloadLinks] = json.RawMessage("false")
 	out, _ := json.Marshal(members) // raw messages that read and a literal always marshal
 	return out
+}
+
+// QuotaOf is the repository's own storage quota in bytes, storage.quota of its document (R-STOR-029); 0 for none, and for a class
+// that takes none. A value that does not read is none: validation refused it before it was stored.
+func QuotaOf(r Repository) int64 {
+	if !quota.TakesQuota(string(r.Class)) || len(r.Config) == 0 {
+		return 0
+	}
+	var doc struct {
+		Storage struct {
+			Quota *int64 `json:"quota"`
+		} `json:"storage"`
+	}
+	if json.Unmarshal(r.Config, &doc) != nil || doc.Storage.Quota == nil {
+		return 0
+	}
+	return *doc.Storage.Quota
+}
+
+// QuotaTarget is what a quota's admission decides an upload to the repository on (internal/quota).
+func QuotaTarget(r Repository) quota.Target {
+	return quota.Target{RepoID: r.NumericID(), Name: r.Name.String(), ProjectID: r.ProjectID, ProjectKey: r.Name.Project, Quota: QuotaOf(r)}
 }

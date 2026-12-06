@@ -267,7 +267,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `system`
 
 <details>
-<summary>38 events</summary>
+<summary>40 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
@@ -284,6 +284,8 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `signing.failed` | after the request | `code`, `count`, `kind` |
 | `storage.blob.rechecked` | with the change | `contentStatus`, `copies`, `sha256` |
 | `storage.finding.acknowledged` | with the change | `connection`, `finding`, `note`, `sha256` |
+| `storage.quota.cleared` | with the change | `limitBytes`, `quota`, `scope`, `usedBytes` |
+| `storage.quota.reached` | with the change | `limitBytes`, `quota`, `scope`, `usedBytes` |
 | `system.backup.completed` | with the change | `backupId`, `blobsCopied`, `damaged`, `databaseBytes`, `outcome` |
 | `system.backup.deleted` | with the change | `backupId`, `reason` |
 | `system.backup.failed` | with the change | `backupId`, `code` |
@@ -315,7 +317,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `config`
 
 <details>
-<summary>34 events</summary>
+<summary>35 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
@@ -353,6 +355,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `signing.identity.retired` | with the change | `fingerprint`, `id`, `signatures` |
 | `signing.identity.switched` | with the change | `id`, `previous` |
 | `storage.download_links.changed` | with the change | `after`, `before` |
+| `storage.quota.changed` | with the change | `after`, `before`, `project` |
 
 </details>
 

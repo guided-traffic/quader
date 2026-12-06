@@ -432,7 +432,11 @@ func (q *Queries) MarkRepositoryDeleting(ctx context.Context, arg MarkRepository
 }
 
 const repositoryLogicalBytes = `-- name: RepositoryLogicalBytes :many
-SELECT repo_id, logical_bytes FROM repository_usage WHERE repo_id = ANY($1::bigint[])
+SELECT r.id::bigint AS repo_id,
+       (COALESCE(u.logical_bytes, 0)
+      + COALESCE((SELECT sum(d.logical_bytes) FROM storage_usage_deltas d WHERE d.repo_id = r.id), 0))::bigint AS logical_bytes
+  FROM unnest($1::bigint[]) AS r(id)
+  LEFT JOIN repository_usage u ON u.repo_id = r.id
 `
 
 type RepositoryLogicalBytesRow struct {
@@ -441,8 +445,9 @@ type RepositoryLogicalBytesRow struct {
 }
 
 // The gross size of the listed repositories (R-REPO-012, R-STOR-049): repository_usage.logical_bytes, the folded sum of their
-// untrashed files, each in full however often the blob store keeps its content (R-STOR-003). Read by the primary key for the
-// repositories of one page of the list; no item is read. A repository without a row holds no file yet.
+// untrashed files, each in full however often the blob store keeps its content (R-STOR-003), plus the deltas the fold has not taken
+// yet, so that the column Size and a quota's admission read one number (R-STOR-029). Read by the primary key and one index probe of
+// the deltas for the repositories of one page of the list; no item is read. A repository without a row holds no file yet.
 func (q *Queries) RepositoryLogicalBytes(ctx context.Context, ids []int64) ([]RepositoryLogicalBytesRow, error) {
 	rows, err := q.db.Query(ctx, repositoryLogicalBytes, ids)
 	if err != nil {

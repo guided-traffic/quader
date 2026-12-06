@@ -31,6 +31,7 @@ import (
 	"github.com/guided-traffic/quader/internal/malware/gate"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/packages"
+	"github.com/guided-traffic/quader/internal/quota"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	rulestore "github.com/guided-traffic/quader/internal/remotecuration/rules/store"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -108,6 +109,10 @@ type Options struct {
 	Resolver formats.Resolver
 	// Uploads is the upload session service behind Host.Uploads (R-STOR-011); nil answers every call not_implemented.
 	Uploads SessionService
+	// Quota admits a client's upload before its body is read (storage.md R-STOR-029): Ingest's Spool and Link and the upload
+	// sessions ask it. nil admits every write: the hosts whose writes are the product's own (a mirror's, the attestations')
+	// have none.
+	Quota *quota.Service
 	// DownloadBuffer is storage.download.buffer_size; below 4,096 uses 4,096.
 	DownloadBuffer int
 	// Vuln are the ports of the vulnerability scanning behind Host.Vulnerabilities; the zero value is a replica that

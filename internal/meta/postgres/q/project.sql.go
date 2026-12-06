@@ -95,9 +95,12 @@ SELECT p.id::text AS id, p.key, p.display_name, p.description, p.version, p.visi
        (SELECT count(*) FROM service_account s WHERE s.project_id = p.id)::bigint AS service_accounts,
        (SELECT count(*) FROM authz_policy a WHERE a.project_id = p.id)::bigint AS policies,
        (SELECT count(*) FROM ci_mappings c WHERE c.project_id = p.id)::bigint AS ci_mappings,
-       (SELECT COALESCE(sum(u.logical_bytes), 0) FROM repositories r JOIN repository_usage u ON u.repo_id = r.id
+       (SELECT COALESCE(sum(COALESCE(u.logical_bytes, 0)
+             + COALESCE((SELECT sum(d.logical_bytes) FROM storage_usage_deltas d WHERE d.repo_id = r.id), 0)), 0)
+          FROM repositories r LEFT JOIN repository_usage u ON u.repo_id = r.id
          WHERE r.project_id = p.id)::bigint AS logical_bytes,
-       (SELECT count(*) FROM project_member m WHERE m.project_id = p.id)::bigint AS members
+       (SELECT count(*) FROM project_member m WHERE m.project_id = p.id)::bigint AS members,
+       COALESCE((SELECT sq.quota_bytes FROM project_storage_quota sq WHERE sq.project_id = p.id), 0)::bigint AS quota_bytes
   FROM project p
   LEFT JOIN principal cb ON cb.id = p.created_by
   LEFT JOIN principal ub ON ub.id = p.updated_by
@@ -123,6 +126,7 @@ type ProjectGetRow struct {
 	CiMappings      int64
 	LogicalBytes    int64
 	Members         int64
+	QuotaBytes      int64
 }
 
 func (q *Queries) ProjectGet(ctx context.Context, key string) ([]ProjectGetRow, error) {
@@ -153,6 +157,7 @@ func (q *Queries) ProjectGet(ctx context.Context, key string) ([]ProjectGetRow, 
 			&i.CiMappings,
 			&i.LogicalBytes,
 			&i.Members,
+			&i.QuotaBytes,
 		); err != nil {
 			return nil, err
 		}
@@ -253,9 +258,12 @@ SELECT p.id::text AS id, p.key, p.display_name, p.description, p.version, p.visi
        (SELECT count(*) FROM service_account s WHERE s.project_id = p.id)::bigint AS service_accounts,
        (SELECT count(*) FROM authz_policy a WHERE a.project_id = p.id)::bigint AS policies,
        (SELECT count(*) FROM ci_mappings c WHERE c.project_id = p.id)::bigint AS ci_mappings,
-       (SELECT COALESCE(sum(u.logical_bytes), 0) FROM repositories r JOIN repository_usage u ON u.repo_id = r.id
+       (SELECT COALESCE(sum(COALESCE(u.logical_bytes, 0)
+             + COALESCE((SELECT sum(d.logical_bytes) FROM storage_usage_deltas d WHERE d.repo_id = r.id), 0)), 0)
+          FROM repositories r LEFT JOIN repository_usage u ON u.repo_id = r.id
          WHERE r.project_id = p.id)::bigint AS logical_bytes,
-       (SELECT count(*) FROM project_member m WHERE m.project_id = p.id)::bigint AS members
+       (SELECT count(*) FROM project_member m WHERE m.project_id = p.id)::bigint AS members,
+       COALESCE((SELECT sq.quota_bytes FROM project_storage_quota sq WHERE sq.project_id = p.id), 0)::bigint AS quota_bytes
   FROM project p
   LEFT JOIN principal cb ON cb.id = p.created_by
   LEFT JOIN principal ub ON ub.id = p.updated_by
@@ -281,6 +289,7 @@ type ProjectListRow struct {
 	CiMappings      int64
 	LogicalBytes    int64
 	Members         int64
+	QuotaBytes      int64
 }
 
 // Queries of projects (R-AUTHZ-026). Identifiers are read as text and written
@@ -291,7 +300,9 @@ type ProjectListRow struct {
 // Every project with the counts the overview shows. A repository being deleted
 // still counts: it keeps its row until its content is gone (R-REPO-013). logical_bytes is
 // the project's charge (Q-STOR-155): the sum of the folded repository_usage rows of its
-// repositories, read by primary key; no item is scanned.
+// repositories, read by primary key, and of their unfolded deltas, one index probe each, the
+// number a quota is measured against (R-STOR-029); no item is scanned. quota_bytes is the
+// project's storage quota, 0 when it has none.
 func (q *Queries) ProjectList(ctx context.Context) ([]ProjectListRow, error) {
 	rows, err := q.db.Query(ctx, projectList)
 	if err != nil {
@@ -320,6 +331,7 @@ func (q *Queries) ProjectList(ctx context.Context) ([]ProjectListRow, error) {
 			&i.CiMappings,
 			&i.LogicalBytes,
 			&i.Members,
+			&i.QuotaBytes,
 		); err != nil {
 			return nil, err
 		}

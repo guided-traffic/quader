@@ -1,0 +1,89 @@
+-- The storage quotas (storage.md R-STOR-029, R-STOR-049; internal/quota). A figure is the gross size of R-STOR-049: the folded
+-- repository_usage rows plus the deltas the fold has not taken yet (storage_usage_deltas_repo, 00203), read in one statement so that
+-- one snapshot covers both and a concurrent fold neither hides a stored file nor counts it twice (as MirrorUsage). IDs travel as text.
+
+-- name: QuotaAdmission :one
+-- The figures one upload's admission decides on, in one round trip (R-STOR-029): the repository's gross size, the project's quota
+-- (0 when it has none) and, only when it has one, the project's gross size, the sum over its repositories (those being deleted
+-- included), one primary-key read and one index probe of the deltas per repository. A repo_id of 0 reads the project alone.
+SELECT (COALESCE((SELECT u.logical_bytes FROM repository_usage u WHERE u.repo_id = sqlc.arg(repo_id)::bigint), 0)
+      + COALESCE((SELECT sum(d.logical_bytes) FROM storage_usage_deltas d WHERE d.repo_id = sqlc.arg(repo_id)::bigint), 0))::bigint
+       AS repo_used,
+       COALESCE(q.quota_bytes, 0)::bigint AS project_quota,
+       (CASE WHEN q.quota_bytes IS NULL THEN 0
+             ELSE (SELECT COALESCE(sum(COALESCE(u.logical_bytes, 0)
+                        + COALESCE((SELECT sum(d.logical_bytes) FROM storage_usage_deltas d WHERE d.repo_id = r.id), 0)), 0)
+                     FROM repositories r LEFT JOIN repository_usage u ON u.repo_id = r.id
+                    WHERE r.project_id = q.project_id)
+        END)::bigint AS project_used
+  FROM (SELECT 1) AS one
+  LEFT JOIN project_storage_quota q ON q.project_id = sqlc.arg(project_id)::text::uuid;
+
+-- name: ProjectGrossBytes :one
+-- A project's gross size, the figure its quota is measured against, whether it has a quota or not, and the part of it its remote
+-- repositories' caches hold, which a quota never refuses (the owner's O1 of #68, R-STOR-029).
+SELECT COALESCE(sum(g.bytes), 0)::bigint AS used,
+       COALESCE(sum(g.bytes) FILTER (WHERE g.class = 'remote'), 0)::bigint AS cached
+  FROM (SELECT r.class, COALESCE(u.logical_bytes, 0)
+             + COALESCE((SELECT sum(d.logical_bytes) FROM storage_usage_deltas d WHERE d.repo_id = r.id), 0) AS bytes
+          FROM repositories r LEFT JOIN repository_usage u ON u.repo_id = r.id
+         WHERE r.project_id = sqlc.arg(project_id)::text::uuid) AS g;
+
+-- name: ProjectStorageQuota :many
+-- A project's quota; no row is none. :many, so the caller never meets the driver's no-rows error.
+SELECT quota_bytes, version, updated_at, COALESCE(updated_by::text, '')::text AS updated_by
+  FROM project_storage_quota WHERE project_id = sqlc.arg(project_id)::text::uuid;
+
+-- name: UpsertProjectStorageQuota :execrows
+-- Sets or replaces a project's quota; version 0 creates, any other replaces when it matches.
+INSERT INTO project_storage_quota (project_id, quota_bytes, updated_by)
+VALUES (sqlc.arg(project_id)::text::uuid, sqlc.arg(quota_bytes)::bigint, NULLIF(sqlc.arg(actor)::text, '')::uuid)
+ON CONFLICT (project_id) DO UPDATE
+   SET quota_bytes = EXCLUDED.quota_bytes, version = project_storage_quota.version + 1, updated_at = now(),
+       updated_by = EXCLUDED.updated_by
+ WHERE project_storage_quota.version = sqlc.arg(version)::bigint;
+
+-- name: DeleteProjectStorageQuota :execrows
+DELETE FROM project_storage_quota WHERE project_id = sqlc.arg(project_id)::text::uuid AND version = sqlc.arg(version)::bigint;
+
+-- name: QuotaWatchRepositories :many
+-- The repositories with a quota (the member storage.quota of their document) and their gross size, for the task quota-watch.
+SELECT r.id::text AS id, (p.key || '/' || r.key)::text AS name, p.key AS project_key,
+       (r.config -> 'storage' ->> 'quota')::numeric::bigint AS quota_bytes,
+       (COALESCE(u.logical_bytes, 0)
+      + COALESCE((SELECT sum(d.logical_bytes) FROM storage_usage_deltas d WHERE d.repo_id = r.id), 0))::bigint AS used
+  FROM repositories r
+  JOIN project p ON p.id = r.project_id
+  LEFT JOIN repository_usage u ON u.repo_id = r.id
+ WHERE jsonb_typeof(r.config -> 'storage' -> 'quota') = 'number';
+
+-- name: QuotaWatchProjects :many
+-- The projects with a quota and their gross size, for the task quota-watch.
+SELECT q.project_id::text AS id, p.key, q.quota_bytes,
+       (SELECT COALESCE(sum(COALESCE(u.logical_bytes, 0)
+             + COALESCE((SELECT sum(d.logical_bytes) FROM storage_usage_deltas d WHERE d.repo_id = r.id), 0)), 0)
+          FROM repositories r LEFT JOIN repository_usage u ON u.repo_id = r.id
+         WHERE r.project_id = q.project_id)::bigint AS used
+  FROM project_storage_quota q
+  JOIN project p ON p.id = q.project_id;
+
+-- name: StorageLimitStates :many
+SELECT scope, scope_id FROM storage_limit_state;
+
+-- name: StorageLimitReached :execrows
+-- One row per scope at its limit; the run that inserts it writes the event.
+INSERT INTO storage_limit_state (scope, scope_id) VALUES (sqlc.arg(scope)::text, sqlc.arg(scope_id)::text)
+ON CONFLICT (scope, scope_id) DO NOTHING;
+
+-- name: StorageLimitCleared :execrows
+-- The run that deletes the row writes the event.
+DELETE FROM storage_limit_state WHERE scope = sqlc.arg(scope)::text AND scope_id = sqlc.arg(scope_id)::text;
+
+-- name: RepositoryScheduledBytes :one
+-- The gross bytes the repository's scheduled deletions would free (storage.md R-STOR-041, R-STOR-029): the untrashed files of the
+-- versions and files its cleanup rules hold marked, each once, through the marks' and the items' indexes.
+SELECT COALESCE(sum(i.size), 0)::bigint AS bytes
+  FROM items i
+ WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.kind = 'file' AND i.trashed_at IS NULL
+   AND (i.id IN (SELECT m.item_id FROM cleanup_marks m WHERE m.repo_id = sqlc.arg(repo_id)::bigint AND m.item_id IS NOT NULL)
+     OR i.version_id IN (SELECT m.version_id FROM cleanup_marks m WHERE m.repo_id = sqlc.arg(repo_id)::bigint AND m.version_id IS NOT NULL));

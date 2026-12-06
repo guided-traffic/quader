@@ -231,8 +231,11 @@ type summaryRep struct {
 	Visibility repository.Visibility `json:"visibility"`
 	// Bastions are the Bastions that distribute the repository (bastion.md R-BAS-134), shown beside its level in every view.
 	Bastions []repository.BastionRef `json:"bastions"`
-	// LogicalBytes is the gross size of the repository's files (storage.md R-STOR-049), from its folded counter.
+	// LogicalBytes is the gross size of the repository's files (storage.md R-STOR-049): the folded counter plus the deltas the
+	// fold has not taken yet, the number its storage quota is measured against.
 	LogicalBytes int64 `json:"logicalBytes"`
+	// QuotaBytes is the repository's own storage quota (storage.quota, R-STOR-029); absent while it has none.
+	QuotaBytes *int64 `json:"quotaBytes,omitempty"`
 }
 
 func toSummary(base string, st repository.Stored, showLifecycle bool) summaryRep {
@@ -250,6 +253,9 @@ func toSummary(base string, st repository.Stored, showLifecycle bool) summaryRep
 	}
 	if showLifecycle && st.Repository.Lifecycle != repository.Active {
 		r.Lifecycle = string(st.Repository.Lifecycle)
+	}
+	if q := repository.QuotaOf(st.Repository); q > 0 {
+		r.QuotaBytes = &q
 	}
 	return r
 }

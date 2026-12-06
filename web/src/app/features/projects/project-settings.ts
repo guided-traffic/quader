@@ -33,6 +33,11 @@ import { ProjectLimitsSection } from '../limits/project-limits-section';
 import { ProjectSignatureAnchors } from './project-signature-anchors';
 import { Busy } from '../../shared/ui/busy';
 import { Loading } from '../../shared/ui/loading';
+import { LoadedProjectStorageQuota, StorageQuotaApi } from '../../api/storage-quota-api';
+import { LIVE_IDLE_MS, live } from '../../core/live-refresh';
+import { quotaFigure, quotaRatio, quotaTitle, quotaTone } from '../../shared/quota/quota-model';
+import { StorageMeter } from '../settings/storage/storage-meter';
+import { ProjectStorageQuotaSection } from './project-storage-quota';
 
 /**
  * The settings of one project (R-UI-041, R-UI-054, Q-UI-129, Q-UI-215): the display name and the description edited in place by
@@ -44,7 +49,21 @@ import { Loading } from '../../shared/ui/loading';
  */
 @Component({
   selector: 'quader-project-settings',
-  imports: [Loading, Busy, PageHeader, TimePipe, ErrorNotice, Needs, Disclosure, ProjectLimitsSection, ProjectSignatureAnchors, TextField, VisibilityLevelControl],
+  imports: [
+    Loading,
+    Busy,
+    PageHeader,
+    TimePipe,
+    ErrorNotice,
+    Needs,
+    Disclosure,
+    ProjectLimitsSection,
+    ProjectSignatureAnchors,
+    ProjectStorageQuotaSection,
+    StorageMeter,
+    TextField,
+    VisibilityLevelControl,
+  ],
   template: `
     <quader-page-header heading="Settings" i18n-heading="@@project.settings" />
 
@@ -161,11 +180,48 @@ import { Loading } from '../../shared/ui/loading';
               }
             </dd>
             <dt i18n="@@project.size">Size</dt>
-            <dd [attr.title]="exactBytes(p)">{{ size(p.logicalBytes) }}</dd>
+            <!-- With a storage quota the figure against it and its meter (R-STOR-029), from the quota's read where the caller may
+                 read it, which counts every repository of the project; the exact bytes its title. -->
+            <dd [attr.title]="exactBytes(used())">
+              @if (quotaBytes(); as q) {
+                <span class="meter-line"
+                  ><quader-storage-meter [ratio]="quotaRatio()" [tone]="quotaTone()" [label]="quotaTitle()" /><span class="figure">{{
+                    quotaFigure()
+                  }}</span></span
+                >
+                @if (quotaRatio() >= 1) {
+                  <!-- The state as the status badge of a line, then what it means, one line each (R-UI-044). -->
+                  <span class="line"
+                    ><span class="bad"
+                      ><span class="material-icons" aria-hidden="true">error</span
+                      ><ng-container i18n="@@project.quota.reached">Quota reached</ng-container></span
+                    ></span
+                  >
+                  <span class="line" i18n="@@project.quota.refused">Uploads to the project's repositories are refused.</span>
+                  <!-- A cache fill is never refused by a quota and counts (the owner's choice of 2026-12-06, R-STOR-029): say how much of
+                       the figure the remote repositories' caches hold. -->
+                  @if (cached(); as c) {
+                    <span class="line" i18n="@@project.quota.cached">{{ c }} of it is cached content of the project's remote repositories, which a quota does not refuse.</span>
+                  }
+                }
+              } @else {
+                {{ size(used()) }}
+              }
+            </dd>
+            <!-- A quota an administrator set, for whoever may not change it; nothing where there is none (R-STOR-029). -->
+            @if (!canSetQuota() && quotaBytes(); as q) {
+              <dt i18n="@@project.quota.field">Storage quota</dt>
+              <dd i18n="@@project.quota.set-by-admin">{{ size(q) }}, set by an administrator</dd>
+            }
             <dt i18n="@@project.updated">Last changed</dt>
             <dd>{{ p.updatedAt | time }}</dd>
           </dl>
         </quader-disclosure>
+
+        <!-- The project's storage quota, set by an instance administrator (R-STOR-029). -->
+        @if (canSetQuota()) {
+          <quader-project-storage-quota [project]="p.key" [loaded]="quota()" (changed)="quota.set($event)" />
+        }
 
         <!-- The project's trust anchors while the administrator allows them (R-SIG-037). -->
         <quader-project-signature-anchors [project]="p.key" />
@@ -232,6 +288,22 @@ import { Loading } from '../../shared/ui/loading';
       padding: 0;
       list-style: none;
     }
+    /* The size against a storage quota: the meter, then the figure, on the text's line (the box's top on the line's top, so the figure
+       stands where a plain size stands); the reached quota's lines under it. */
+    .meter-line {
+      display: inline-flex;
+      vertical-align: top;
+      align-items: flex-start;
+      gap: var(--quader-space-2);
+    }
+    .figure {
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .line {
+      display: block;
+      margin-block-start: var(--quader-space-1);
+    }
     /* The counts the caller may read, one after the other: "3 members, 2 repositories". */
     .counts > span + span::before {
       content: ', ';
@@ -252,6 +324,7 @@ export class ProjectSettings {
   private readonly session = inject(SessionStore);
   private readonly repositories = inject(RepositoriesApi);
   private readonly visibilityApi = inject(VisibilityApi);
+  private readonly quotas = inject(StorageQuotaApi);
 
   private readonly versioned = signal<Versioned<Project> | null>(null);
   protected readonly record = computed(() => this.versioned()?.value ?? null);
@@ -308,10 +381,33 @@ export class ProjectSettings {
     return p !== null && p.repositories === 0 && p.serviceAccounts === 0;
   });
 
+  /**
+   * The project's storage quota as its read answered (R-STOR-029), with its `ETag`; null while unread and for a caller who may not read
+   * it (no member and no `projects:read`), who sees the project's own figures.
+   */
+  protected readonly quota = signal<LoadedProjectStorageQuota | null>(null);
+  /** Setting the quota: an instance administrator, `limits:write` (R-AUTHZ-040). */
+  protected readonly canSetQuota = computed(() => this.session.has('limits:write'));
+  /** The size: every repository of the project from the quota's read, else the project's figure for the caller (Q-STOR-545). */
+  protected readonly used = computed(() => this.quota()?.value.usedBytes ?? this.record()?.logicalBytes ?? 0);
+  protected readonly quotaBytes = computed(() => {
+    const q = this.quota();
+    return q ? q.value.quotaBytes : (this.record()?.quotaBytes ?? null);
+  });
+  protected readonly quotaRatio = computed(() => quotaRatio(this.used(), this.quotaBytes() ?? 0));
+  /** The part of the size the caches of the project's remote repositories hold, from the quota's read; null for none or unread. */
+  protected readonly cached = computed(() => {
+    const bytes = this.quota()?.value.cachedBytes ?? 0;
+    return bytes > 0 ? formatSize(bytes) : null;
+  });
+  protected readonly quotaTone = computed(() => quotaTone(this.quotaRatio()));
+  protected readonly quotaTitle = computed(() => quotaTitle(this.used(), this.quotaBytes() ?? 0));
+  protected readonly quotaFigure = computed(() => quotaFigure(this.used(), this.quotaBytes() ?? 0));
+
   /** The tooltip of the size: the exact bytes, gross (Q-STOR-155, R-STOR-049), and what the figure counts. */
-  protected exactBytes(p: Project): string {
-    const bytes = formatNumber(p.logicalBytes, this.locale, '1.0-0');
-    return p.logicalBytes === 1
+  protected exactBytes(used: number): string {
+    const bytes = formatNumber(used, this.locale, '1.0-0');
+    return used === 1
       ? $localize`:@@project.size-title-one:1\u00a0byte, gross: every file in the project's repositories in full, also where the store keeps one copy for several.`
       : $localize`:@@project.size-title:${bytes}:bytes:\u00a0bytes, gross: every file in the project's repositories in full, also where the store keeps one copy for several.`;
   }
@@ -321,10 +417,32 @@ export class ProjectSettings {
       this.project();
       untracked(() => void this.load());
     });
+    // The size changes with every upload: the quota's figures are read again while the page is seen (R-UI-213).
+    live({ reload: () => this.readQuota(), every: () => (this.quota() ? LIVE_IDLE_MS : null) });
+  }
+
+  /**
+   * The quota and the project's size. A caller who may not read it (403) keeps the project's own figures; another failure keeps what
+   * was shown and is thrown, so that the live read waits longer (the section's figures are no view of their own).
+   */
+  private async readQuota(): Promise<void> {
+    const key = this.project();
+    try {
+      const q = await this.quotas.project(key);
+      if (key === this.project()) this.quota.set(q);
+    } catch (e) {
+      const failure = asApiError(e);
+      if (failure.status === 403 || failure.status === 404) {
+        if (key === this.project()) this.quota.set(null);
+        return;
+      }
+      throw failure;
+    }
   }
 
   protected async load(): Promise<void> {
     this.readChoices();
+    void this.readQuota().catch(() => undefined);
     try {
       const keepEdits = this.dirty();
       const loaded = await this.api.get(this.project());

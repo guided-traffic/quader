@@ -49,6 +49,7 @@ import { FormatIconView } from '../../../shared/format-icon';
 import { RemoteDownloadCounts } from '../../../api/remote-downloads-api';
 import { RemoteDownloads } from '../downloads/remote-downloads';
 import { RepositoryTab, RepositoryTabs } from './repository-tabs';
+import { RepositoryQuotaNotice } from './repository-quota-notice';
 // >>> T-24 upstream
 import { UpstreamCatalogue } from '../../../api/upstream-catalogue-api';
 import { RemoteUpstream } from '../upstream/remote-upstream';
@@ -93,6 +94,7 @@ export const TYPE_TO_CONFIRM_ABOVE = 100;
     ClamavDatabases,
     FilesHead,
     RepositoryTabs,
+    RepositoryQuotaNotice,
     RemoteDownloads,
     RemoteUpstream,
     Tooltip,

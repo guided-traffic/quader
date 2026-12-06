@@ -80,6 +80,7 @@ import { RepositorySignaturesSection, SignatureSettingsChange } from './reposito
 // >>> download-links
 import { RepositoryDownloadLinksSection } from './repository-download-links';
 // <<< download-links
+import { RepositoryStorageQuotaSection } from './repository-storage-quota';
 // >>> T-24 delivery
 import { DeliverySave, RepositoryDeliverySection } from './repository-delivery';
 import { RepositorySyncsSection, SyncSettings } from './repository-syncs';
@@ -123,6 +124,7 @@ type LazySection = 'deb-keys' | 'deb-index' | 'ansible-imports' | 'ansible-tombs
     RepositoryFields,
     RepositoryServiceAccounts,
     RepositoryDownloadLinksSection,
+    RepositoryStorageQuotaSection,
     RepositoryDeliverySection,
     RepositorySyncsSection,
     RepositoryLimitsSection,
@@ -954,6 +956,36 @@ export class RepositoryDetail implements HasUnsavedChanges {
     }
   }
   // <<< download-links
+
+  // ---- A local repository's storage quota (storage.md R-STOR-029) ----
+
+  /** The section on a local repository that is no system repository: the member is taken on a local repository only. */
+  protected readonly storageQuotaShown = computed(() => this.stored()?.class === 'local' && !this.systemRepository());
+  protected readonly storageQuotaSaving = signal(false);
+  protected readonly storageQuotaFailure = signal<ApiError | null>(null);
+
+  /**
+   * Stores `storage.quota` with the loaded `ETag`; null removes it. The merge patch carries that member only, so the other members of
+   * `storage` and other unsaved edits stay; a refusal (a 412, a 422 of the value) stands in the section.
+   */
+  protected async saveStorageQuota(quota: number | null): Promise<void> {
+    if (this.storageQuotaSaving() || !this.stored()) return;
+    this.storageQuotaSaving.set(true);
+    this.storageQuotaFailure.set(null);
+    try {
+      const saved = await this.api.patch(this.ref(), { storage: { quota } }, this.etag);
+      this.takeStored(saved.value, saved.etag);
+      this.notifier.status(
+        quota === null
+          ? $localize`:@@repo.quota.removed:Storage quota of this repository removed.`
+          : $localize`:@@repo.quota.saved:Storage quota of this repository saved.`,
+      );
+    } catch (e) {
+      this.storageQuotaFailure.set(asApiError(e));
+    } finally {
+      this.storageQuotaSaving.set(false);
+    }
+  }
 
   // >>> T-24 delivery
   // ---- The delivery mode and the curation's switches of a remote (remote-curation.md R-CUR-018, R-CUR-020) ----

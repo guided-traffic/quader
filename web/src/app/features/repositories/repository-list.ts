@@ -57,7 +57,7 @@ import { setupCommands } from '../../core/project-links';
 import { Tooltip } from '../../shared/ui/tooltip';
 import { classFilterQuery, classFilterValues, classIcon, classLabel, classTip, repositoryVisibilityColumn, shownClass } from './repository-class';
 import { Busy } from '../../shared/ui/busy';
-import { formatSize } from '../packages/format-size';
+import { QuotaSize, sizeCellTitle } from '../../shared/quota/quota-size';
 
 /**
  * Whether the list's filters admit a repository, by the rules the server applies to the list (R-REPO-012): `q` a case-insensitive
@@ -83,7 +83,8 @@ export function listAdmits(
 /**
  * The repository list (R-UI-020), its columns from the job of its kind of user (Q-UI-330). Inside a project, the plain user's:
  * the repository (the format's icon with the format's name as its tooltip, key and description), visibility, class, the gross size
- * (`logicalBytes`, R-STOR-049; the owner, 2026-12-03), and the row's **Set up client** beside its menu: the
+ * (`logicalBytes`, R-STOR-049; the owner, 2026-12-03) with the meter of its share where the repository has a storage quota
+ * (R-STOR-029), and the row's **Set up client** beside its menu: the
  * address is no column (Q-UI-426), it stands where its client is set up. At `/repositories` under Your work, the repositories the
  * caller can see in every project (Q-UI-1040, Q-UI-1042): the same columns with the project (mark and name) after the repository,
  * the last activity for a holder of `repositories:write-config`, the project as a filter, and no **New repository**: a repository
@@ -116,6 +117,7 @@ export function listAdmits(
     NoValue,
     PageHeader,
     ProjectLink,
+    QuotaSize,
     TimeAgo,
     Tooltip,
     DistributionMark, RowDescription, VisibilityIcon,
@@ -430,7 +432,7 @@ export class RepositoryList {
 
   protected readonly classIcon = classIcon;
   protected readonly classTip = classTip;
-  protected readonly size = formatSize;
+  protected readonly sizeTitle = sizeCellTitle;
   private readonly locale = inject(LOCALE_ID);
   /** The exact bytes of a size, the title of its cell: "734,003,200 B". */
   protected exactBytes(bytes: number): string {

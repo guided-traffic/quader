@@ -3,6 +3,8 @@ import { ApiError } from '../../api/problem';
 import { SessionApi } from '../../api/session-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
 import { FakeProjectsApi, sampleProject } from '../../api/testing/fakes-projects';
+import { StorageQuotaApi } from '../../api/storage-quota-api';
+import { FakeStorageQuotaApi } from '../../api/testing/fakes-storage-quota';
 import { Project, ProjectsApi } from '../../api/projects-api';
 import { seriousViolations } from '../../testing/axe';
 import { buttonByText, choosePrincipal, expectAccessible, renderScreen, settle, sleep, text, type, typeInto } from '../../testing/screen';
@@ -196,10 +198,13 @@ describe('Project settings (R-UI-041)', () => {
   });
 
   it('R-STOR-049 shows the gross size of the project with the exact bytes and what they count', async () => {
+    // The storage quota's read counts every repository of the project (R-STOR-029); a caller who may not read it (403) sees the
+    // project's own figure, the sum over the repositories it reads (Q-STOR-545).
     const { root } = await renderScreen(ProjectSettings, {
       inputs: { project: 'web' },
       setup: (g) => {
         (g(ProjectsApi) as FakeProjectsApi).projects = [sampleProject({ logicalBytes: 1_610_612_736 })];
+        (g(StorageQuotaApi) as FakeStorageQuotaApi).forbidden.add('web');
       },
     });
     const terms = [...root.querySelectorAll('dt')];

@@ -439,6 +439,12 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.storage.finding.acknowledged:Damaged copy acknowledged`;
     case 'storage.download_links.changed':
       return $localize`:@@audit.action.storage.download_links.changed:Download link setting changed`;
+    case 'storage.quota.changed':
+      return $localize`:@@audit.action.storage.quota.changed:Storage quota of a project changed`;
+    case 'storage.quota.reached':
+      return $localize`:@@audit.action.storage.quota.reached:Storage quota reached`;
+    case 'storage.quota.cleared':
+      return $localize`:@@audit.action.storage.quota.cleared:Storage quota no longer reached`;
     case 'system.backup.completed':
       return $localize`:@@audit.action.system.backup.completed:Backup completed`;
     case 'system.backup.deleted':

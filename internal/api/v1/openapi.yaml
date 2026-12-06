@@ -23398,6 +23398,133 @@ paths:
           $ref: "#/components/responses/Internal"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /api/v1/projects/{projectKey}/storage-quota:
+    parameters:
+        - $ref: "#/components/parameters/ProjectKey"
+    get:
+      operationId: getProjectStorageQuota
+      tags: [projects]
+      summary: Read a project's storage quota
+      description: |
+        The project's storage quota and the figure it is measured against (storage.md R-STOR-029, R-STOR-049): `usedBytes` is the
+        gross size of every repository of the project, the folded counters plus the deltas the fold has not taken yet, the number an
+        upload is refused on. `quotaBytes` is `null` while the project has none, the ordinary state, and the `ETag` comes with a quota
+        only. Readable by a member of the project and with `projects:read` (`403` for another caller who sees the project, `404` for
+        one who does not, Q-STOR-577).
+      x-quader-permission:
+        public: true
+      responses:
+        "200":
+          description: The answer.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectStorageQuota"
+              example: {project: web-frontend, quotaBytes: 53687091200, usedBytes: 13314398617, cachedBytes: 2147483648, reached: false}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    put:
+      operationId: setProjectStorageQuota
+      tags: [projects]
+      summary: Set a project's storage quota
+      description: |
+        Set or replace it (R-STOR-029), at least 1 MiB. The first quota of a project is set without `If-Match` (201); a replace
+        requires the `ETag` loaded with it (`428` without, `412` for a stale one), and an `If-Match` sent where the project has none
+        answers `412` (as a project's maximum, Q-API-354). A quota below what the project holds is taken: uploads are refused until
+        it holds less, and nothing is deleted. Audited as `storage.quota.changed`.
+      x-quader-permission:
+        permission: limits:write
+      parameters:
+        - $ref: "#/components/parameters/IfMatchOptional"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectStorageQuotaWrite"
+      responses:
+        "200":
+          description: The answer.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectStorageQuota"
+        "201":
+          description: The project's first quota.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectStorageQuota"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    delete:
+      operationId: deleteProjectStorageQuota
+      tags: [projects]
+      summary: Remove a project's storage quota
+      description: |
+        R-STOR-029. `404` while the project has none.
+      x-quader-permission:
+        permission: limits:write
+      parameters:
+        - $ref: "#/components/parameters/IfMatchOptional"
+      responses:
+        "204":
+          description: Removed.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /api/v1/limits/blocks:
     get:
       operationId: listLimitBlocks
@@ -25482,6 +25609,44 @@ paths:
           $ref: "#/components/responses/Unavailable"
   # <<< T-24 catalogue
   # >>> W-82 cleanup rules
+  /api/v1/projects/{projectKey}/repositories/{repoKey}/storage-quota:
+    parameters:
+      - $ref: "#/components/parameters/ProjectKey"
+      - $ref: "#/components/parameters/CleanupRepoKey"
+    get:
+      operationId: getRepositoryStorageQuota
+      tags: [repositories]
+      summary: Read a repository's storage quota and figures
+      description: |
+        The repository's own storage quota (`storage.quota` of its document), its gross size and the bytes its cleanup rules hold
+        marked for a scheduled deletion (storage.md R-STOR-029, R-STOR-041), for every caller who reads the repository; for a member
+        of the project and a holder of `projects:read` also the project's quota and gross size (`project`), absent for any other
+        caller (Q-STOR-577). A repository the caller may not read answers `404`. The repository's page shows from it a line when the
+        repository or its project is at or near its quota.
+      x-quader-permission:
+        public: true
+      responses:
+        "200":
+          description: The answer.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepositoryStorageQuota"
+              example: {repository: web-frontend/npm-local, quotaBytes: 10737418240, usedBytes: 9126805504, scheduledBytes: 1288490188, reached: false, project: {project: web-frontend, quotaBytes: 53687091200, usedBytes: 13314398617, cachedBytes: 2147483648, reached: false}}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules:
     parameters:
       - $ref: "#/components/parameters/ProjectKey"
@@ -30112,6 +30277,12 @@ components:
             sum over the repositories its list of the project shows, so the figure discloses no repository it may not read
             (Q-STOR-545). The object store's physical size is a figure of the whole installation (`storage.bytes` of
             `GET /api/v1/system/overview`), not of a project.
+        quotaBytes:
+          type: [integer, "null"]
+          format: int64
+          description: |
+            The project's storage quota in bytes (storage.md R-STOR-029), `null` while it has none; set by an instance administrator
+            (`PUT /api/v1/projects/{projectKey}/storage-quota`).
         version:
           type: integer
           format: int64
@@ -30336,6 +30507,75 @@ components:
           type: string
         role:
           $ref: "#/components/schemas/ProjectRole"
+    ProjectStorageQuota:
+      type: object
+      additionalProperties: false
+      description: A project's storage quota and its gross size (storage.md R-STOR-029, R-STOR-049).
+      required: [project, quotaBytes, usedBytes, cachedBytes, reached]
+      properties:
+        project:
+          type: string
+        quotaBytes:
+          type: [integer, "null"]
+          format: int64
+          description: The quota in bytes; `null` while the project has none.
+        usedBytes:
+          type: integer
+          format: int64
+          description: The project's gross size, every repository of it counted, the number an upload is refused on.
+        cachedBytes:
+          type: integer
+          format: int64
+          description: |
+            The part of `usedBytes` the caches of the project's remote repositories hold. A cache fill is never refused by a quota and
+            counts (the owner's choice of 2026-12-06, R-STOR-029), so a project can hold more than its quota through its remotes.
+        reached:
+          type: boolean
+          description: "`usedBytes` is at or above `quotaBytes`: every upload to the project's repositories is refused."
+        version:
+          type: integer
+          format: int64
+          description: The ETag's source, absent while the project has no quota.
+        updatedAt:
+          type: string
+          format: date-time
+          description: When the quota was last set, absent while the project has none.
+    RepositoryStorageQuota:
+      type: object
+      additionalProperties: false
+      description: A repository's storage quota, its figures and, for a member of the project, the project's (storage.md R-STOR-029).
+      required: [repository, quotaBytes, usedBytes, scheduledBytes, reached]
+      properties:
+        repository:
+          type: string
+          description: The repository's qualified name `<project>/<key>`.
+        quotaBytes:
+          type: [integer, "null"]
+          format: int64
+          description: The repository's own quota in bytes, `null` while it has none.
+        usedBytes:
+          type: integer
+          format: int64
+          description: The repository's gross size (R-STOR-049), the number its quota is measured against.
+        scheduledBytes:
+          type: integer
+          format: int64
+          description: The gross bytes of the files its cleanup rules hold marked for a scheduled deletion (R-STOR-041), which their execution would free.
+        reached:
+          type: boolean
+          description: "`usedBytes` is at or above `quotaBytes`."
+        project:
+          $ref: "#/components/schemas/ProjectStorageQuota"
+    ProjectStorageQuotaWrite:
+      type: object
+      additionalProperties: false
+      required: [quotaBytes]
+      properties:
+        quotaBytes:
+          type: integer
+          format: int64
+          minimum: 1048576
+          description: The quota in bytes, at least 1 MiB.
     # <<< M5a projects
     #
     # >>> M4 ci
@@ -33910,8 +34150,12 @@ components:
           format: int64
           description: |
             The gross size of the repository's files (storage.md R-STOR-049): every untrashed file in full, also where the blob store
-            keeps one copy for several; the folded counter, which trails a write by up to one fold interval. A virtual repository holds
-            only the files it generates.
+            keeps one copy for several; the folded counter plus the deltas the fold has not taken yet, the number a storage quota is
+            measured against (R-STOR-029). A virtual repository holds only the files it generates.
+        quotaBytes:
+          type: integer
+          format: int64
+          description: The repository's own storage quota in bytes (`storage.quota` of its document, R-STOR-029); absent while it has none.
     RepositoryList:
       type: object
       required: [items, nextCursor]
@@ -39347,6 +39591,14 @@ components:
           format: int64
           minimum: 0
           description: The largest upload in bytes this repository accepts (R-STOR-004).
+        quota:
+          type: integer
+          format: int64
+          minimum: 1048576
+          description: |
+            The repository's storage quota in bytes, at least 1 MiB (R-STOR-029): an upload that would take the repository's gross size
+            above it is refused with `507 quota_exceeded`. Taken on a local repository; `422 not_applicable` on a remote or a virtual one.
+            Absent is none; the project's quota bounds the repository as well.
         downloadLinks:
           type: boolean
           default: true
