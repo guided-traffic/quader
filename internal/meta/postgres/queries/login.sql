@@ -424,3 +424,102 @@ INSERT INTO break_glass_challenge_used (challenge_sha256, expires_at)
 VALUES (sqlc.arg(challenge_sha256)::bytea, now() + make_interval(secs => sqlc.arg(keep_s)::float8))
 ON CONFLICT (challenge_sha256) DO NOTHING
 RETURNING challenge_sha256;
+
+-- name: CLILoginInsert :many
+-- A pending command-line login of npm's web login or of the device grant (R-AUTH-034, R-AUTH-036). A device login's user code is
+-- unique among the pending logins: the statement inserts nothing while a pending login holds the code, and the caller draws another.
+INSERT INTO cli_login (id, public_id_sha256, poll_secret_sha256, client_kind, client_name, repository_key, user_code,
+                       requested_addr, requested_ua, status, token_scope, token_self_rotatable, expires_at)
+SELECT sqlc.arg(id)::text::uuid, sqlc.arg(public_id_sha256)::bytea, sqlc.arg(poll_secret_sha256)::bytea, sqlc.arg(client_kind)::text,
+       NULLIF(sqlc.arg(client_name)::text, ''), NULLIF(sqlc.arg(repository_key)::text, ''), NULLIF(sqlc.arg(user_code)::text, ''),
+       NULLIF(sqlc.arg(requested_addr)::text, '')::inet, NULLIF(sqlc.arg(requested_ua)::text, ''), 'pending',
+       NULLIF(sqlc.arg(token_scope)::text, '')::jsonb, sqlc.arg(self_rotatable)::boolean,
+       now() + make_interval(secs => sqlc.arg(ttl_secs)::float8)
+ WHERE sqlc.arg(user_code)::text = ''
+    OR NOT EXISTS (SELECT 1 FROM cli_login
+                    WHERE user_code = sqlc.arg(user_code)::text AND status = 'pending' AND expires_at > now())
+RETURNING created_at, expires_at;
+
+-- name: CLILoginByPublicID :many
+-- The record the approval page shows (R-AUTH-034 step 2). An expired login is not found: it can no longer be decided or polled.
+SELECT c.id::text AS id, c.client_kind, coalesce(c.client_name, '')::text AS client_name,
+       coalesce(c.repository_key, '')::text AS repository_key, coalesce(c.user_code, '')::text AS user_code,
+       coalesce(host(c.requested_addr), '')::text AS requested_addr, coalesce(c.requested_ua, '')::text AS requested_ua, c.status,
+       coalesce(d.name, '')::text AS decided_by_name, coalesce(c.token_scope::text, '')::text AS token_scope,
+       coalesce(extract(epoch FROM c.token_ttl), 0)::bigint AS token_ttl_secs, c.token_self_rotatable, c.refused_poll_count,
+       coalesce(host(c.last_refused_addr), '')::text AS last_refused_addr, c.last_refused_at, c.created_at, c.expires_at
+  FROM cli_login c LEFT JOIN principal d ON d.id = c.decided_by
+ WHERE c.public_id_sha256 = sqlc.arg(public_id_sha256)::bytea AND c.expires_at > now();
+
+-- name: CLILoginClaimUserCode :many
+-- The device page's lookup by the typed user code (R-AUTH-036): the pending device login of the code gets the new public ID that
+-- the page addresses it by from now on; a public ID handed out before stops working.
+UPDATE cli_login SET public_id_sha256 = sqlc.arg(public_id_sha256)::bytea
+ WHERE id = (SELECT id FROM cli_login
+              WHERE user_code = sqlc.arg(user_code)::text AND client_kind = 'device' AND status = 'pending' AND expires_at > now()
+              ORDER BY created_at LIMIT 1)
+RETURNING id::text AS id;
+
+-- name: CLILoginApprove :many
+-- The approval (R-AUTH-034 step 2, R-AUTH-036): final and bound to the deciding user. A scope the approver names replaces the
+-- requested one; the self-rotation a device asked for stays only while the approver keeps it.
+UPDATE cli_login
+   SET status = 'approved', decided_by = sqlc.arg(decided_by)::text::uuid,
+       token_scope = coalesce(NULLIF(sqlc.arg(token_scope)::text, '')::jsonb, token_scope),
+       token_ttl = make_interval(secs => sqlc.arg(ttl_secs)::float8),
+       token_self_rotatable = token_self_rotatable AND sqlc.arg(keep_self_rotation)::boolean
+ WHERE public_id_sha256 = sqlc.arg(public_id_sha256)::bytea AND status = 'pending' AND expires_at > now()
+RETURNING id::text AS id, client_kind, coalesce(client_name, '')::text AS client_name,
+          coalesce(repository_key, '')::text AS repository_key, coalesce(host(requested_addr), '')::text AS requested_addr,
+          coalesce(token_scope::text, '')::text AS token_scope, token_self_rotatable;
+
+-- name: CLILoginDeny :many
+UPDATE cli_login SET status = 'denied', decided_by = sqlc.arg(decided_by)::text::uuid
+ WHERE public_id_sha256 = sqlc.arg(public_id_sha256)::bytea AND status = 'pending' AND expires_at > now()
+RETURNING id::text AS id, client_kind, coalesce(client_name, '')::text AS client_name,
+          coalesce(repository_key, '')::text AS repository_key, coalesce(host(requested_addr), '')::text AS requested_addr;
+
+-- name: CLILoginLockByPollSecret :many
+-- One poll of npm's web login (R-AUTH-034 step 3) under the row's lock: the refused-poll record and its event are decided here,
+-- and the approved login is consumed in the same transaction that mints its token.
+SELECT c.id::text AS id, c.status, (c.expires_at <= now())::boolean AS expired,
+       coalesce(host(c.requested_addr), '')::text AS requested_addr, coalesce(host(c.last_refused_addr), '')::text AS last_refused_addr,
+       coalesce(c.decided_by::text, '')::text AS decided_by, coalesce(c.repository_key, '')::text AS repository_key,
+       coalesce(c.token_scope::text, '')::text AS token_scope, coalesce(extract(epoch FROM c.token_ttl), 0)::bigint AS token_ttl_secs,
+       c.token_self_rotatable
+  FROM cli_login c
+ WHERE c.poll_secret_sha256 = sqlc.arg(poll_secret_sha256)::bytea AND c.client_kind = 'npm'
+   FOR UPDATE OF c;
+
+-- name: CLILoginRefusePoll :exec
+-- A poll from outside the network that started the login (R-AUTH-034 address binding), under the row's lock.
+UPDATE cli_login
+   SET refused_poll_count = refused_poll_count + 1, last_refused_addr = NULLIF(sqlc.arg(addr)::text, '')::inet, last_refused_at = now()
+ WHERE id = sqlc.arg(id)::text::uuid;
+
+-- name: CLILoginDevicePoll :many
+-- One poll of the device grant (R-AUTH-036): it reads and sets last_polled_at in one statement under the row's lock, so a poll that
+-- follows the previous one by less than the interval is known on whichever replica it arrives. since_ms is -1 for the first poll.
+WITH prev AS (
+    SELECT id, last_polled_at FROM cli_login
+     WHERE poll_secret_sha256 = sqlc.arg(poll_secret_sha256)::bytea AND client_kind = 'device'
+       FOR UPDATE
+)
+UPDATE cli_login c SET last_polled_at = clock_timestamp()
+  FROM prev
+ WHERE c.id = prev.id
+RETURNING c.id::text AS id, c.status, (c.expires_at <= now())::boolean AS expired,
+          coalesce((extract(epoch FROM (clock_timestamp() - prev.last_polled_at)) * 1000)::bigint, -1)::bigint AS since_ms,
+          coalesce(c.decided_by::text, '')::text AS decided_by, coalesce(c.client_name, '')::text AS client_name,
+          coalesce(c.token_scope::text, '')::text AS token_scope, coalesce(extract(epoch FROM c.token_ttl), 0)::bigint AS token_ttl_secs,
+          c.token_self_rotatable;
+
+-- name: CLILoginConsume :execrows
+-- The one consumption of an approved login (R-AUTH-034): in the transaction that inserts the token, so two polls of one approval on
+-- two replicas mint one token.
+UPDATE cli_login SET status = 'consumed'
+ WHERE id = sqlc.arg(id)::text::uuid AND status = 'approved' AND expires_at > now();
+
+-- name: CLILoginDecider :many
+-- The approver of a login as the actor of the token it mints.
+SELECT id::text AS id, kind, name FROM principal WHERE id = sqlc.arg(id)::text::uuid;

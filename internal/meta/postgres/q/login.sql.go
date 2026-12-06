@@ -79,6 +79,472 @@ func (q *Queries) BreakGlassUser(ctx context.Context) ([]BreakGlassUserRow, erro
 	return items, nil
 }
 
+const cLILoginApprove = `-- name: CLILoginApprove :many
+UPDATE cli_login
+   SET status = 'approved', decided_by = $1::text::uuid,
+       token_scope = coalesce(NULLIF($2::text, '')::jsonb, token_scope),
+       token_ttl = make_interval(secs => $3::float8),
+       token_self_rotatable = token_self_rotatable AND $4::boolean
+ WHERE public_id_sha256 = $5::bytea AND status = 'pending' AND expires_at > now()
+RETURNING id::text AS id, client_kind, coalesce(client_name, '')::text AS client_name,
+          coalesce(repository_key, '')::text AS repository_key, coalesce(host(requested_addr), '')::text AS requested_addr,
+          coalesce(token_scope::text, '')::text AS token_scope, token_self_rotatable
+`
+
+type CLILoginApproveParams struct {
+	DecidedBy        string
+	TokenScope       string
+	TtlSecs          float64
+	KeepSelfRotation bool
+	PublicIDSha256   []byte
+}
+
+type CLILoginApproveRow struct {
+	ID                 string
+	ClientKind         string
+	ClientName         string
+	RepositoryKey      string
+	RequestedAddr      string
+	TokenScope         string
+	TokenSelfRotatable bool
+}
+
+// The approval (R-AUTH-034 step 2, R-AUTH-036): final and bound to the deciding user. A scope the approver names replaces the
+// requested one; the self-rotation a device asked for stays only while the approver keeps it.
+func (q *Queries) CLILoginApprove(ctx context.Context, arg CLILoginApproveParams) ([]CLILoginApproveRow, error) {
+	rows, err := q.db.Query(ctx, cLILoginApprove,
+		arg.DecidedBy,
+		arg.TokenScope,
+		arg.TtlSecs,
+		arg.KeepSelfRotation,
+		arg.PublicIDSha256,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CLILoginApproveRow{}
+	for rows.Next() {
+		var i CLILoginApproveRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ClientKind,
+			&i.ClientName,
+			&i.RepositoryKey,
+			&i.RequestedAddr,
+			&i.TokenScope,
+			&i.TokenSelfRotatable,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const cLILoginByPublicID = `-- name: CLILoginByPublicID :many
+SELECT c.id::text AS id, c.client_kind, coalesce(c.client_name, '')::text AS client_name,
+       coalesce(c.repository_key, '')::text AS repository_key, coalesce(c.user_code, '')::text AS user_code,
+       coalesce(host(c.requested_addr), '')::text AS requested_addr, coalesce(c.requested_ua, '')::text AS requested_ua, c.status,
+       coalesce(d.name, '')::text AS decided_by_name, coalesce(c.token_scope::text, '')::text AS token_scope,
+       coalesce(extract(epoch FROM c.token_ttl), 0)::bigint AS token_ttl_secs, c.token_self_rotatable, c.refused_poll_count,
+       coalesce(host(c.last_refused_addr), '')::text AS last_refused_addr, c.last_refused_at, c.created_at, c.expires_at
+  FROM cli_login c LEFT JOIN principal d ON d.id = c.decided_by
+ WHERE c.public_id_sha256 = $1::bytea AND c.expires_at > now()
+`
+
+type CLILoginByPublicIDRow struct {
+	ID                 string
+	ClientKind         string
+	ClientName         string
+	RepositoryKey      string
+	UserCode           string
+	RequestedAddr      string
+	RequestedUa        string
+	Status             string
+	DecidedByName      string
+	TokenScope         string
+	TokenTtlSecs       int64
+	TokenSelfRotatable bool
+	RefusedPollCount   int32
+	LastRefusedAddr    string
+	LastRefusedAt      pgtype.Timestamptz
+	CreatedAt          pgtype.Timestamptz
+	ExpiresAt          pgtype.Timestamptz
+}
+
+// The record the approval page shows (R-AUTH-034 step 2). An expired login is not found: it can no longer be decided or polled.
+func (q *Queries) CLILoginByPublicID(ctx context.Context, publicIDSha256 []byte) ([]CLILoginByPublicIDRow, error) {
+	rows, err := q.db.Query(ctx, cLILoginByPublicID, publicIDSha256)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CLILoginByPublicIDRow{}
+	for rows.Next() {
+		var i CLILoginByPublicIDRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ClientKind,
+			&i.ClientName,
+			&i.RepositoryKey,
+			&i.UserCode,
+			&i.RequestedAddr,
+			&i.RequestedUa,
+			&i.Status,
+			&i.DecidedByName,
+			&i.TokenScope,
+			&i.TokenTtlSecs,
+			&i.TokenSelfRotatable,
+			&i.RefusedPollCount,
+			&i.LastRefusedAddr,
+			&i.LastRefusedAt,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const cLILoginClaimUserCode = `-- name: CLILoginClaimUserCode :many
+UPDATE cli_login SET public_id_sha256 = $1::bytea
+ WHERE id = (SELECT id FROM cli_login
+              WHERE user_code = $2::text AND client_kind = 'device' AND status = 'pending' AND expires_at > now()
+              ORDER BY created_at LIMIT 1)
+RETURNING id::text AS id
+`
+
+type CLILoginClaimUserCodeParams struct {
+	PublicIDSha256 []byte
+	UserCode       string
+}
+
+// The device page's lookup by the typed user code (R-AUTH-036): the pending device login of the code gets the new public ID that
+// the page addresses it by from now on; a public ID handed out before stops working.
+func (q *Queries) CLILoginClaimUserCode(ctx context.Context, arg CLILoginClaimUserCodeParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, cLILoginClaimUserCode, arg.PublicIDSha256, arg.UserCode)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const cLILoginConsume = `-- name: CLILoginConsume :execrows
+UPDATE cli_login SET status = 'consumed'
+ WHERE id = $1::text::uuid AND status = 'approved' AND expires_at > now()
+`
+
+// The one consumption of an approved login (R-AUTH-034): in the transaction that inserts the token, so two polls of one approval on
+// two replicas mint one token.
+func (q *Queries) CLILoginConsume(ctx context.Context, id string) (int64, error) {
+	result, err := q.db.Exec(ctx, cLILoginConsume, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const cLILoginDecider = `-- name: CLILoginDecider :many
+SELECT id::text AS id, kind, name FROM principal WHERE id = $1::text::uuid
+`
+
+type CLILoginDeciderRow struct {
+	ID   string
+	Kind string
+	Name string
+}
+
+// The approver of a login as the actor of the token it mints.
+func (q *Queries) CLILoginDecider(ctx context.Context, id string) ([]CLILoginDeciderRow, error) {
+	rows, err := q.db.Query(ctx, cLILoginDecider, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CLILoginDeciderRow{}
+	for rows.Next() {
+		var i CLILoginDeciderRow
+		if err := rows.Scan(&i.ID, &i.Kind, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const cLILoginDeny = `-- name: CLILoginDeny :many
+UPDATE cli_login SET status = 'denied', decided_by = $1::text::uuid
+ WHERE public_id_sha256 = $2::bytea AND status = 'pending' AND expires_at > now()
+RETURNING id::text AS id, client_kind, coalesce(client_name, '')::text AS client_name,
+          coalesce(repository_key, '')::text AS repository_key, coalesce(host(requested_addr), '')::text AS requested_addr
+`
+
+type CLILoginDenyParams struct {
+	DecidedBy      string
+	PublicIDSha256 []byte
+}
+
+type CLILoginDenyRow struct {
+	ID            string
+	ClientKind    string
+	ClientName    string
+	RepositoryKey string
+	RequestedAddr string
+}
+
+func (q *Queries) CLILoginDeny(ctx context.Context, arg CLILoginDenyParams) ([]CLILoginDenyRow, error) {
+	rows, err := q.db.Query(ctx, cLILoginDeny, arg.DecidedBy, arg.PublicIDSha256)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CLILoginDenyRow{}
+	for rows.Next() {
+		var i CLILoginDenyRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ClientKind,
+			&i.ClientName,
+			&i.RepositoryKey,
+			&i.RequestedAddr,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const cLILoginDevicePoll = `-- name: CLILoginDevicePoll :many
+WITH prev AS (
+    SELECT id, last_polled_at FROM cli_login
+     WHERE poll_secret_sha256 = $1::bytea AND client_kind = 'device'
+       FOR UPDATE
+)
+UPDATE cli_login c SET last_polled_at = clock_timestamp()
+  FROM prev
+ WHERE c.id = prev.id
+RETURNING c.id::text AS id, c.status, (c.expires_at <= now())::boolean AS expired,
+          coalesce((extract(epoch FROM (clock_timestamp() - prev.last_polled_at)) * 1000)::bigint, -1)::bigint AS since_ms,
+          coalesce(c.decided_by::text, '')::text AS decided_by, coalesce(c.client_name, '')::text AS client_name,
+          coalesce(c.token_scope::text, '')::text AS token_scope, coalesce(extract(epoch FROM c.token_ttl), 0)::bigint AS token_ttl_secs,
+          c.token_self_rotatable
+`
+
+type CLILoginDevicePollRow struct {
+	ID                 string
+	Status             string
+	Expired            bool
+	SinceMs            int64
+	DecidedBy          string
+	ClientName         string
+	TokenScope         string
+	TokenTtlSecs       int64
+	TokenSelfRotatable bool
+}
+
+// One poll of the device grant (R-AUTH-036): it reads and sets last_polled_at in one statement under the row's lock, so a poll that
+// follows the previous one by less than the interval is known on whichever replica it arrives. since_ms is -1 for the first poll.
+func (q *Queries) CLILoginDevicePoll(ctx context.Context, pollSecretSha256 []byte) ([]CLILoginDevicePollRow, error) {
+	rows, err := q.db.Query(ctx, cLILoginDevicePoll, pollSecretSha256)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CLILoginDevicePollRow{}
+	for rows.Next() {
+		var i CLILoginDevicePollRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Status,
+			&i.Expired,
+			&i.SinceMs,
+			&i.DecidedBy,
+			&i.ClientName,
+			&i.TokenScope,
+			&i.TokenTtlSecs,
+			&i.TokenSelfRotatable,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const cLILoginInsert = `-- name: CLILoginInsert :many
+INSERT INTO cli_login (id, public_id_sha256, poll_secret_sha256, client_kind, client_name, repository_key, user_code,
+                       requested_addr, requested_ua, status, token_scope, token_self_rotatable, expires_at)
+SELECT $1::text::uuid, $2::bytea, $3::bytea, $4::text,
+       NULLIF($5::text, ''), NULLIF($6::text, ''), NULLIF($7::text, ''),
+       NULLIF($8::text, '')::inet, NULLIF($9::text, ''), 'pending',
+       NULLIF($10::text, '')::jsonb, $11::boolean,
+       now() + make_interval(secs => $12::float8)
+ WHERE $7::text = ''
+    OR NOT EXISTS (SELECT 1 FROM cli_login
+                    WHERE user_code = $7::text AND status = 'pending' AND expires_at > now())
+RETURNING created_at, expires_at
+`
+
+type CLILoginInsertParams struct {
+	ID               string
+	PublicIDSha256   []byte
+	PollSecretSha256 []byte
+	ClientKind       string
+	ClientName       string
+	RepositoryKey    string
+	UserCode         string
+	RequestedAddr    string
+	RequestedUa      string
+	TokenScope       string
+	SelfRotatable    bool
+	TtlSecs          float64
+}
+
+type CLILoginInsertRow struct {
+	CreatedAt pgtype.Timestamptz
+	ExpiresAt pgtype.Timestamptz
+}
+
+// A pending command-line login of npm's web login or of the device grant (R-AUTH-034, R-AUTH-036). A device login's user code is
+// unique among the pending logins: the statement inserts nothing while a pending login holds the code, and the caller draws another.
+func (q *Queries) CLILoginInsert(ctx context.Context, arg CLILoginInsertParams) ([]CLILoginInsertRow, error) {
+	rows, err := q.db.Query(ctx, cLILoginInsert,
+		arg.ID,
+		arg.PublicIDSha256,
+		arg.PollSecretSha256,
+		arg.ClientKind,
+		arg.ClientName,
+		arg.RepositoryKey,
+		arg.UserCode,
+		arg.RequestedAddr,
+		arg.RequestedUa,
+		arg.TokenScope,
+		arg.SelfRotatable,
+		arg.TtlSecs,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CLILoginInsertRow{}
+	for rows.Next() {
+		var i CLILoginInsertRow
+		if err := rows.Scan(&i.CreatedAt, &i.ExpiresAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const cLILoginLockByPollSecret = `-- name: CLILoginLockByPollSecret :many
+SELECT c.id::text AS id, c.status, (c.expires_at <= now())::boolean AS expired,
+       coalesce(host(c.requested_addr), '')::text AS requested_addr, coalesce(host(c.last_refused_addr), '')::text AS last_refused_addr,
+       coalesce(c.decided_by::text, '')::text AS decided_by, coalesce(c.repository_key, '')::text AS repository_key,
+       coalesce(c.token_scope::text, '')::text AS token_scope, coalesce(extract(epoch FROM c.token_ttl), 0)::bigint AS token_ttl_secs,
+       c.token_self_rotatable
+  FROM cli_login c
+ WHERE c.poll_secret_sha256 = $1::bytea AND c.client_kind = 'npm'
+   FOR UPDATE OF c
+`
+
+type CLILoginLockByPollSecretRow struct {
+	ID                 string
+	Status             string
+	Expired            bool
+	RequestedAddr      string
+	LastRefusedAddr    string
+	DecidedBy          string
+	RepositoryKey      string
+	TokenScope         string
+	TokenTtlSecs       int64
+	TokenSelfRotatable bool
+}
+
+// One poll of npm's web login (R-AUTH-034 step 3) under the row's lock: the refused-poll record and its event are decided here,
+// and the approved login is consumed in the same transaction that mints its token.
+func (q *Queries) CLILoginLockByPollSecret(ctx context.Context, pollSecretSha256 []byte) ([]CLILoginLockByPollSecretRow, error) {
+	rows, err := q.db.Query(ctx, cLILoginLockByPollSecret, pollSecretSha256)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CLILoginLockByPollSecretRow{}
+	for rows.Next() {
+		var i CLILoginLockByPollSecretRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Status,
+			&i.Expired,
+			&i.RequestedAddr,
+			&i.LastRefusedAddr,
+			&i.DecidedBy,
+			&i.RepositoryKey,
+			&i.TokenScope,
+			&i.TokenTtlSecs,
+			&i.TokenSelfRotatable,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const cLILoginRefusePoll = `-- name: CLILoginRefusePoll :exec
+UPDATE cli_login
+   SET refused_poll_count = refused_poll_count + 1, last_refused_addr = NULLIF($1::text, '')::inet, last_refused_at = now()
+ WHERE id = $2::text::uuid
+`
+
+type CLILoginRefusePollParams struct {
+	Addr string
+	ID   string
+}
+
+// A poll from outside the network that started the login (R-AUTH-034 address binding), under the row's lock.
+func (q *Queries) CLILoginRefusePoll(ctx context.Context, arg CLILoginRefusePollParams) error {
+	_, err := q.db.Exec(ctx, cLILoginRefusePoll, arg.Addr, arg.ID)
+	return err
+}
+
 const claimBreakGlassChallenge = `-- name: ClaimBreakGlassChallenge :many
 WITH expired AS (
     DELETE FROM break_glass_challenge_used WHERE expires_at < now()

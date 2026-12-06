@@ -12,6 +12,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/auth/clilogin"
 	"github.com/guided-traffic/quader/internal/auth/oidc"
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/auth/session"
@@ -56,6 +57,9 @@ type AuthServices struct {
 	// Accounts is the connected accounts at CI providers (R-AUTH-047) and the provider connections (R-CI-037); nil answers their
 	// operations with 503.
 	Accounts *account.Service
+	// CLILogin is the browser login of command-line tools (R-AUTH-034, R-AUTH-036): the device grant and the approval; nil answers
+	// their operations with 503.
+	CLILogin *clilogin.Service
 	// TrustedProxies says that server.trusted_proxies names the edge; without it the settings status warns that npm's poll binding
 	// compares the edge's addresses (R-AUTH-034).
 	TrustedProxies bool

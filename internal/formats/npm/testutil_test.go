@@ -18,6 +18,15 @@ type fakeHost struct {
 	formats.Host
 	authorize func(*formats.Request, formats.Target) error
 	data      any
+	logins    formats.CommandLineLogins
+}
+
+// Logins answers the command-line login of the identity routes: the fake's own when set, the host default otherwise.
+func (h *fakeHost) Logins() formats.CommandLineLogins {
+	if h.logins != nil {
+		return h.logins
+	}
+	return formats.NoCommandLineLogins()
 }
 
 func (h *fakeHost) Authorize(_ context.Context, rq *formats.Request, t formats.Target) error {

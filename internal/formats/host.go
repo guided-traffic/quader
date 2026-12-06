@@ -95,6 +95,9 @@ type Host interface {
 	// was decided (before a fill, at the serve point, at a document); a format does not call it. A host that records nothing does
 	// nothing.
 	RecordRefusal(ctx context.Context, rq *Request, rf *rules.Refusal)
+	// Logins is the login of the client's own login command, which a format's identity routes call (R-AUTH-034, R-AUTH-035,
+	// ADR-334). A host that has not wired it answers [NoCommandLineLogins], so a format never meets nil.
+	Logins() CommandLineLogins
 }
 
 // Ingestor is the upload pipeline of R-ARCH-014.

@@ -474,6 +474,8 @@ func (a *App) authServices() v1.AuthServices {
 		svc.Login = lg.service
 	}
 	svc.Accounts = lg.accounts
+	// The device grant and the approval of command-line logins (R-AUTH-034, R-AUTH-036, wire_clilogin.go).
+	svc.CLILogin = a.cliLoginService()
 	svc.TrustedProxies = len(a.cfg.Server.TrustedProxies) > 0
 	if lim.tokenRevocations != nil {
 		svc.TokenRevocations = takeLimiter{lim.tokenRevocations}

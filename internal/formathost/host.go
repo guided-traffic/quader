@@ -121,6 +121,9 @@ type Options struct {
 	// Markup is the renderer and sanitizer behind Host.Markup (ADR-196); the composition root builds it over internal/packages/readme.
 	// nil answers formats.NoMarkup, a replica that has not wired it.
 	Markup formats.Markup
+	// Logins is the command-line login behind Host.Logins (R-AUTH-034, R-AUTH-035, ADR-334); the composition root builds it over
+	// internal/auth/clilogin. nil answers formats.NoCommandLineLogins, a replica that has not wired it.
+	Logins formats.CommandLineLogins
 	// Verdicts answers what a format asks of the verdicts of signatures before it serves one (signatures.md R-SIG-028); the trust step
 	// of internal/signatures implements it. nil vouches for nothing.
 	Verdicts ProvenanceVerdicts

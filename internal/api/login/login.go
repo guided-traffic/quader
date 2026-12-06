@@ -15,6 +15,7 @@ import (
 	"net/http"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/auth/clilogin"
 	"github.com/guided-traffic/quader/internal/auth/oidc"
 	"github.com/guided-traffic/quader/internal/auth/session"
 	"github.com/guided-traffic/quader/internal/ci/account"
@@ -54,6 +55,9 @@ type Options struct {
 	Accounts *account.Service
 	// Log receives what the revocation after a logout reports; nil discards it.
 	Log *slog.Logger
+	// CLILogins returns the command-line login whose npm poll RouteCLIPoll serves (R-AUTH-034); nil, or a nil answer, answers every
+	// poll 404, as for a login that does not exist.
+	CLILogins func() *clilogin.Service
 }
 
 // Handler serves the browser routes of the login.
@@ -88,9 +92,10 @@ func New(svc *oidc.Service, sessions *session.Store, o Options) *Handler {
 	return &Handler{svc: svc, sessions: sessions, o: o}
 }
 
-// Register puts the seven routes on an endpoint's router. They belong to the ui
+// Register puts the eight routes on an endpoint's router. They belong to the ui
 // family, so an endpoint whose surface lacks ui drops them (R-EP-005).
 func (h *Handler) Register(router *httpserver.Router) {
+	router.HandleFunc(RouteCLIPoll, h.HandleCLIPoll)
 	router.HandleFunc(RouteStart, h.HandleStart)
 	router.HandleFunc(RouteCallback, h.HandleCallback)
 	router.HandleFunc(RouteLogout, h.HandleLogout)

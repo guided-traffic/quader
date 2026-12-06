@@ -125,6 +125,12 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.ci_account.provider_revocation:Access revoked at a CI provider`;
     case 'ci_account.used':
       return $localize`:@@audit.action.ci_account.used:Account at a CI provider used`;
+    case 'cli_login.approved':
+      return $localize`:@@audit.action.cli_login.approved:Command-line login approved`;
+    case 'cli_login.denied':
+      return $localize`:@@audit.action.cli_login.denied:Command-line login denied`;
+    case 'cli_login.poll_refused':
+      return $localize`:@@audit.action.cli_login.poll_refused:Command-line login refused to another network`;
     case 'ci.exchange.denied':
       return $localize`:@@audit.action.ci.exchange.denied:CI token exchange refused`;
     case 'ci.exchange.repeated':

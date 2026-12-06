@@ -219,6 +219,27 @@ func (s *Service) CreateTx(ctx context.Context, tx meta.Tx, r CreateRequest) (Cr
 	return created, principal.DBErr("token.create", err)
 }
 
+// Precheck runs every check of a creation that needs no transaction (the description, the scope, the lifetime against the effective
+// maximum, the groups a personal token is restricted to) and writes nothing. The approval of a command-line login asks it, so that a
+// login the tool could not receive is refused on the approval page and not at the tool's poll (R-AUTH-034, R-AUTH-036).
+func (s *Service) Precheck(ctx context.Context, r CreateRequest) error {
+	if err := notTechnical(r); err != nil {
+		return err
+	}
+	_, err := s.prepareCreate(ctx, r)
+	return err
+}
+
+// PATMaxTTL is the effective maximum lifetime of a personal access token: the runtime setting, bounded by the YAML ceiling
+// (R-AUTH-026, R-AUTH-040). A command-line login caps its token's lifetime at it (R-AUTH-034).
+func (s *Service) PATMaxTTL(ctx context.Context) (time.Duration, error) {
+	eff, err := s.o.Settings.Effective(ctx)
+	if err != nil {
+		return 0, err
+	}
+	return eff.PATMaxTTL, nil
+}
+
 // notTechnical refuses a service-account token through Create: every one is a secret of a technical token, which
 // [Service.CreateTechnicalTx] and [Service.NewSecretTx] issue (R-AUTH-045).
 func notTechnical(r CreateRequest) error {

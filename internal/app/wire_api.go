@@ -59,6 +59,7 @@ func (a *App) wireLimits(ctx context.Context, in infra, dla downloadLimitsArea) 
 	}
 	n := a.cfg.Auth.RateLimit.FailuresPerAddress
 	s := a.cfg.Auth.RateLimit.StartsPerAddress
+	d := a.cfg.Auth.RateLimit.DeviceCodeFailures
 	ciAddress, ciSubject := ciLimiters(ls, a.ciRateLimit())
 	dl := a.cfg.Bastions.Downloads
 	return limitsArea{
@@ -70,6 +71,9 @@ func (a *App) wireLimits(ctx context.Context, in infra, dla downloadLimitsArea) 
 		tokenRevocations: ls.NewLimiter("auth.token_revocations", cluster.ScopeCluster, float64(s)/60, s),
 		// the login's callback counts in a bucket of its own, so it never spends the count its start took (R-AUTH-038)
 		flowCallbacks: ls.NewLimiter("auth.flow_callbacks", cluster.ScopeCluster, float64(s)/60, s),
+		// wrong user codes of the device grant per user, in a window of auth.cli_login.ttl (R-AUTH-036, R-AUTH-038)
+		deviceCodes: ls.NewLimiter("auth.device_code_failures", cluster.ScopeCluster,
+			float64(d)/a.cfg.Auth.CLILogin.TTL.Seconds(), d),
 		upstreamTests: ls.NewLimiter(v1.LimiterUpstreamTests, cluster.ScopeCluster,
 			float64(v1.UpstreamTestsPerHour)/3600, v1.UpstreamTestsBurst),
 	}, nil

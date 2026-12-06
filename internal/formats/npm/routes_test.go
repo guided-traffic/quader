@@ -42,11 +42,12 @@ func TestR_NPM_001_RouteTable(t *testing.T) {
 		{"DELETE", "-/package/lodash/dist-tags/next", "npm.disttag.delete", "lodash"},
 		{"GET", "-/ping", "npm.ping", ""},
 		{"GET", "-/whoami", "npm.whoami", ""},
-		{"POST", "-/v1/login", "npm.deferred.post", ""},
+		{"POST", "-/v1/login", "npm.login.web", ""},
 		{"GET", "-/v1/search", "npm.deferred.get", ""},
-		{"PUT", "-/user/org.couchdb.user:alice", "npm.deferred.put", ""},
-		{"GET", "-/user/org.couchdb.user:alice", "npm.deferred.get", ""},
-		{"DELETE", "-/user/token/abc", "npm.deferred.delete", ""},
+		{"PUT", "-/user/org.couchdb.user:alice", "npm.login.legacy", "alice"},
+		{"GET", "-/user/org.couchdb.user:alice", "npm.user.get", "alice"},
+		{"DELETE", "-/user/token/abc", "npm.logout", ""},
+		{"DELETE", "-/user/token", "npm.deferred.delete", ""},
 		{"POST", "-/npm/v1/security/advisories/bulk", "npm.audit.bulk", ""},
 		{"POST", "-/npm/v1/security/audits/quick", "npm.audit.legacy", ""},
 		{"POST", "-/npm/v1/security/audits", "npm.audit.legacy", ""},
@@ -163,6 +164,9 @@ func TestR_NPM_043_UnimplementedEndpointsAnswerPredictably(t *testing.T) {
 			want := 404
 			if m == "POST" {
 				want = 501
+			}
+			if r, _, err := f.Match(m, p); err == nil && r.Identity {
+				continue // the login of R-NPM-020 and R-NPM-021 (login_test.go)
 			}
 			t.Run("R-NPM-043 "+m+" "+p, func(t *testing.T) {
 				w := serve(t, f, request(t, f, &fakeHost{}, m, p, ""))

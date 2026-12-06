@@ -75,7 +75,7 @@ func (a *App) wireLogin(ctx context.Context, in infra, id identityArea, ss sessi
 	}
 	return loginArea{
 		service: svc, accounts: accounts,
-		handler: login.New(svc, ss.store, login.Options{Accounts: accounts, Log: a.log}),
+		handler: login.New(svc, ss.store, login.Options{Accounts: accounts, Log: a.log, CLILogins: a.cliLoginService}),
 	}, nil
 }
 

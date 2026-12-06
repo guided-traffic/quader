@@ -124,7 +124,7 @@ func (r *run) bastion() {
 		}
 	}
 	for _, rt := range routes {
-		if !keptKind(rt.Kind) || judged[rt.Name] {
+		if !keptKind(rt.Kind) || judged[rt.Name] || rt.Identity {
 			continue
 		}
 		if _, listed := r.fx.NoContent[rt.Name]; listed {
@@ -355,8 +355,11 @@ func (r *run) rateLimitStatus() {
 
 // readsWithBody reports whether a route of a writing method reads: a kind that serves content or documents with the action
 // read, the rule the main installation's backstop refuses every other write of a Bastion by (R-BAS-014).
+//
+// An identity route is none: a login never reaches a Bastion, which refuses it as a write and so takes no password and starts no
+// login (ADR-334, R-BAS-005).
 func readsWithBody(rt formats.Route) bool {
-	if rt.Method == http.MethodGet || rt.Method == http.MethodHead || rt.Action != formats.ActionRead {
+	if rt.Method == http.MethodGet || rt.Method == http.MethodHead || rt.Action != formats.ActionRead || rt.Identity {
 		return false
 	}
 	switch rt.Kind {

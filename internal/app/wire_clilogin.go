@@ -1,0 +1,109 @@
+package app
+
+import (
+	"context"
+	"net/netip"
+	"sync"
+
+	"github.com/prometheus/client_golang/prometheus"
+
+	"github.com/guided-traffic/quader/internal/api/edge"
+	"github.com/guided-traffic/quader/internal/auth"
+	"github.com/guided-traffic/quader/internal/auth/clilogin"
+	"github.com/guided-traffic/quader/internal/auth/principal"
+	"github.com/guided-traffic/quader/internal/auth/token"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/httpserver"
+)
+
+// The command-line login (identity-and-authentication.md R-AUTH-034, R-AUTH-035, R-AUTH-036): one service per process, built at its
+// first use over the token service of the identity area and the limiters of the limits area. The npm routes reach it through the
+// format host (Host.Logins, ADR-334), the poll route /auth/cli/ through the login handler, and the device grant and the approval
+// through the management API. A replica without a client listener builds none: it serves none of them.
+
+type cliLoginState struct {
+	cliLoginOnce sync.Once
+	cliLoginSvc  *clilogin.Service
+}
+
+// cliLoginService returns the process's command-line login, nil on a process without the database, the token service or the limiters
+// (a worker, the shell profile), which then serves none of its routes.
+func (a *App) cliLoginService() *clilogin.Service {
+	a.cliLoginOnce.Do(func() {
+		db := a.database()
+		id, lim := part[identityArea](a.parts), part[limitsArea](a.parts)
+		if db == nil || id.tokens == nil || lim.set == nil {
+			return
+		}
+		var reg prometheus.Registerer
+		if a.tele != nil {
+			reg = a.tele.metrics.Registry()
+		}
+		cfg := a.cfg.Auth
+		exempt := cfg.RateLimit.ExemptPrefixes()
+		svc, err := clilogin.New(clilogin.Options{
+			DB: db, Tokens: id.tokens, Audit: a.auditRecorder(), Config: cfg.CLILogin, Clients: cfg.Clients,
+			Scope: TokenScopeOptions(a.cfg), CodeFailures: lim.deviceCodes, AuthMetrics: id.metrics, Metrics: reg,
+			Starts: takeLimiter{lim.flowStarts},
+			// The legacy login's password is a token: a refused one counts against the address's failed-credential budget, as one the
+			// authentication stage refuses does (R-AUTH-038).
+			Throttle: func(addr netip.Addr) token.Throttle { return auth.NewAddressThrottle(lim.failures, addr, exempt, "") },
+		})
+		if err != nil {
+			a.log.Error("the command-line login could not be built; its routes answer 503", "error", err)
+			return
+		}
+		a.cliLoginSvc = svc
+	})
+	return a.cliLoginSvc
+}
+
+// hostLogins is the command-line login as the format host hands it to a format's identity routes (formats.CommandLineLogins): the
+// request's repository, base URL, client address and credential, read from the request the dispatcher built.
+type hostLogins struct{ a *App }
+
+var _ formats.CommandLineLogins = hostLogins{}
+
+func (h hostLogins) svc() (*clilogin.Service, error) {
+	if s := h.a.cliLoginService(); s != nil {
+		return s, nil
+	}
+	_, _, err := formats.NoCommandLineLogins().StartWeb(context.Background(), nil)
+	return nil, err
+}
+
+// StartWeb implements formats.CommandLineLogins: npm's web login at the addressed repository (R-AUTH-034 step 1).
+func (h hostLogins) StartWeb(ctx context.Context, rq *formats.Request) (string, string, error) {
+	svc, err := h.svc()
+	if err != nil {
+		return "", "", err
+	}
+	info := httpserver.InfoFrom(ctx)
+	out, err := svc.StartNpm(ctx, clilogin.NpmStart{
+		Repository: rq.Addressed().String(), BaseURL: info.BaseURL, Addr: info.Client, UserAgent: rq.UserAgent(),
+	})
+	return out.LoginURL, out.DoneURL, err
+}
+
+// Legacy implements formats.CommandLineLogins: npm's legacy login (R-AUTH-035).
+func (h hostLogins) Legacy(ctx context.Context, _ *formats.Request, password string) (string, error) {
+	svc, err := h.svc()
+	if err != nil {
+		return "", err
+	}
+	return svc.Legacy(ctx, password, httpserver.InfoFrom(ctx).Client, httpserver.SourceFrom(ctx))
+}
+
+// Logout implements formats.CommandLineLogins: npm logout revokes the token that authenticates the request (R-AUTH-035). A failure is
+// logged and never answered.
+func (h hostLogins) Logout(ctx context.Context, _ *formats.Request, tok string) {
+	svc := h.a.cliLoginService()
+	if svc == nil {
+		return
+	}
+	p := httpserver.PrincipalFrom(ctx)
+	caller := principal.Caller{Actor: edge.ActorFrom(p), Source: httpserver.SourceFrom(ctx)}
+	if err := svc.Logout(ctx, p.Credential.TokenID, caller, tok); err != nil {
+		httpserver.Logger(ctx).Warn("npm logout could not revoke its token; the client was answered 200 as always", "error", err)
+	}
+}

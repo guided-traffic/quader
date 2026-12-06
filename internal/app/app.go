@@ -249,6 +249,8 @@ type App struct {
 	cleanupState
 	// quotaState holds the service of the storage quotas (wire_quota.go).
 	quotaState
+	// cliLoginState holds the command-line login (wire_clilogin.go).
+	cliLoginState
 	// requestsState holds the requests for an allow and the retention of what was fetched for examination (wire_delivery_requests.go).
 	requestsState
 	// catalogueState holds the upstream catalogue of the remote repositories (wire_upstream_catalogue.go).

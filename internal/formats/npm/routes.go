@@ -3,6 +3,7 @@ package npm
 import (
 	"context"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -104,29 +105,60 @@ func (f *Format) buildRoutes() []formats.Route {
 			[]string{"-/npm/v1/attestations/lodash@1.0.0", "-/npm/v1/attestations/@acme%2fui@1.2.0", "-/npm/v1/attestations/@acme/ui@1.2.0"},
 			f.handleAttestations),
 
+		// npm login and logout (R-NPM-020, R-NPM-021): identity routes, which the dispatcher runs without a coarse check because
+		// the caller logs in and holds no right on the repository yet; the host's command-line login answers them (ADR-334).
+		identity(route("login.web", http.MethodPost, "/-/v1/login", formats.Volatile, read, matchOp("v1", "login"),
+			[]string{"-/v1/login"}, f.handleLoginWeb)),
+		identity(route("login.legacy", http.MethodPut, "/-/user/org.couchdb.user:{name}", formats.Volatile, read, matchLegacyLogin,
+			[]string{"-/user/org.couchdb.user:alice", "-/user/org.couchdb.user:alice%40example.com"}, f.handleLegacyLogin)),
+		identity(route("user.get", http.MethodGet, "/-/user/org.couchdb.user:{name}", formats.Volatile, read, matchLegacyLogin,
+			[]string{"-/user/org.couchdb.user:alice"}, f.handleUser)),
+		identity(route("logout", http.MethodDelete, "/-/user/token/{token}", formats.Volatile, read, matchLogout,
+			[]string{"-/user/token/abc"}, f.handleLogout)),
+
 		// What npm defines and quader does not implement (R-NPM-043): 404 for a GET, PUT
 		// and DELETE, 501 for a POST, so that npm's fetch layer, which retries a GET
 		// and a PUT on a 5xx but never a POST, fails at once. The four routes share one
-		// matcher; their names carry the method.
-		route("deferred.get", http.MethodGet, "/-/{deferred...}", formats.Computed, read, matchDeferred, deferredExamples(), f.handleDeferred),
-		route("deferred.put", http.MethodPut, "/-/{deferred...}", formats.Admin, read, matchDeferred, deferredExamples(), f.handleDeferred),
-		route("deferred.delete", http.MethodDelete, "/-/{deferred...}", formats.Admin, read, matchDeferred, deferredExamples(), f.handleDeferred),
-		route("deferred.post", http.MethodPost, "/-/{deferred...}", formats.Admin, read, matchDeferred, deferredExamples(), f.handleDeferred),
+		// matcher, less the paths of the login routes of their method; their names carry the method.
+		route("deferred.get", http.MethodGet, "/-/{deferred...}", formats.Computed, read, deferredBut(matchLegacyLogin),
+			deferredExamples("-/user/org.couchdb.user:alice"), f.handleDeferred),
+		route("deferred.put", http.MethodPut, "/-/{deferred...}", formats.Admin, read, deferredBut(matchLegacyLogin),
+			deferredExamples("-/user/org.couchdb.user:alice"), f.handleDeferred),
+		route("deferred.delete", http.MethodDelete, "/-/{deferred...}", formats.Admin, read, deferredBut(matchLogout),
+			deferredExamples("-/user/token/abc"), f.handleDeferred),
+		route("deferred.post", http.MethodPost, "/-/{deferred...}", formats.Admin, read, deferredBut(matchOp("v1", "login")),
+			deferredExamples("-/v1/login"), f.handleDeferred),
 	}
 }
 
-// deferredExamples are paths of the endpoints of R-NPM-043: login, user, token and
-// search endpoints, the OIDC endpoints, the
-// organization, team and package-access endpoints, the external-dependency path,
-// staged publishing and the listing of all packages.
-func deferredExamples() []string {
-	return []string{
+// identity marks a route of npm's own login command (ADR-334).
+func identity(r formats.Route) formats.Route {
+	r.Identity = true
+	return r
+}
+
+// deferredBut is matchDeferred without the paths another route of the method serves.
+func deferredBut(served func(string) (formats.Params, bool)) func(string) (formats.Params, bool) {
+	return func(escaped string) (formats.Params, bool) {
+		if _, ok := served(escaped); ok {
+			return nil, false
+		}
+		return matchDeferred(escaped)
+	}
+}
+
+// deferredExamples are paths of the endpoints of R-NPM-043: the login, user and token paths of the methods the login routes do not
+// serve, the search endpoint, the OIDC endpoints, the organization, team and package-access endpoints, the external-dependency path,
+// staged publishing and the listing of all packages. served are the paths a login route of the method answers instead.
+func deferredExamples(served ...string) []string {
+	all := []string{
 		"-/v1/login", "-/v1/search", "-/user/org.couchdb.user:alice", "-/user/token/abc",
 		"-/npm/v1/security/advisories",
 		"-/npm/v1/oidc/token/exchange/package/lodash", "-/npm/v1/tokens", "-/npm/v1/user",
 		"-/org/acme/user", "-/team/acme/dev", "-/all", "-/external/npm-remote/lodash", "-/stage/package/lodash",
 		"-/package/lodash/access", "-/package/@acme%2fui/visibility", "-/package/@acme/ui/collaborators",
 	}
+	return slices.DeleteFunc(all, func(p string) bool { return slices.Contains(served, p) })
 }
 
 // op wraps a handler: it records the access-log fields of the request and counts

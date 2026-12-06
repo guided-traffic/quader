@@ -300,15 +300,19 @@ func (d *Dispatcher) serveRoute(w http.ResponseWriter, r *http.Request, f format
 	}
 	// The coarse check: the route's action on the repository, before any body is
 	// read and before the repository is looked up. The exposure ceiling of the
-	// subject's endpoint applies first (R-EP-013).
-	dec := acc.Decide(ctx, authz.Coordinate{Repository: key, Kind: route.Kind.RequestKind(), Actions: []authz.Action{route.Action}, Part: partOf(route)})
-	if !dec.Allowed() {
-		// A refusal of the decision point is a refused request of the subject; the challenge is none (R-LIM-008).
-		if dec.Outcome == authz.DenyHidden || dec.Outcome == authz.DenyVisible {
-			limits.FromContext(ctx).MarkRefused()
+	// subject's endpoint applies first (R-EP-013). An identity route has none: its caller
+	// logs in and holds no right on the repository yet, and the route answers through
+	// the host's logins alone (ADR-334).
+	if !route.Identity {
+		dec := acc.Decide(ctx, authz.Coordinate{Repository: key, Kind: route.Kind.RequestKind(), Actions: []authz.Action{route.Action}, Part: partOf(route)})
+		if !dec.Allowed() {
+			// A refusal of the decision point is a refused request of the subject; the challenge is none (R-LIM-008).
+			if dec.Outcome == authz.DenyHidden || dec.Outcome == authz.DenyVisible {
+				limits.FromContext(ctx).MarkRefused()
+			}
+			fail(dec.Err())
+			return
 		}
-		fail(dec.Err())
-		return
 	}
 	if d.o.Writes != nil && route.Kind.RequestKind() == formats.KindWrite {
 		if err := d.o.Writes.RefuseWrite(ctx); err != nil {

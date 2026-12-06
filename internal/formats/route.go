@@ -137,6 +137,11 @@ type Route struct {
 	// wiki, so a caller who may read the artifacts and not the wiki is refused as for a missing resource. The kit (check 15)
 	// requires the Kind Metadata or Computed and the action read.
 	Wiki bool
+	// Identity marks a route of the client's own login command (npm login and logout, R-AUTH-034, R-AUTH-035, ADR-334): the caller
+	// has no rights on the repository yet, so the dispatcher runs no coarse check and the handler answers through
+	// [Host.Logins] alone. The repository must still exist and be of the format. Register refuses it on a route whose action is not
+	// read or whose kind is not Volatile, so an identity route never serves content and is never a write of the repository.
+	Identity bool
 	// ClientDigest says whether every client of the format checks the whole body of the route's answer against a digest it knew
 	// before the request (storage.md R-STOR-071, Q-STOR-286); only a route that declares it hands a download to a signed link of the
 	// object store (R-STOR-070). Register refuses a declaration on a route that is no GET of the kind Download, or without Against

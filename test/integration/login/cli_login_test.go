@@ -1,0 +1,291 @@
+//go:build integration
+
+package login
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/url"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"golang.org/x/oauth2"
+
+	"github.com/guided-traffic/quader/internal/auth/scope"
+	"github.com/guided-traffic/quader/test/integration/testenv"
+)
+
+// The command-line login (identity-and-authentication.md R-AUTH-034, R-AUTH-035, R-AUTH-036) on two replicas of the full stack: npm's
+// web login with its address binding, its legacy login and logout, and the device grant through golang.org/x/oauth2, with the steps of
+// one login on alternating replicas. The approval is the API's, from a browser session. Data: bytes; about 12 s, most of it the
+// 5 s interval of the device grant's first poll.
+
+const npmLogin = "/api/npm/it/npm-local/-/v1/login"
+
+type cliEnv struct {
+	t      *testing.T
+	st     *testenv.Stack
+	a, b   *testenv.Replica
+	alice  testenv.Person
+	tokA   string
+	aliceB testenv.Browser
+}
+
+func newCLIEnv(t *testing.T) *cliEnv {
+	t.Helper()
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "clilogin", SignIn: true, Valkey: true, Env: []string{
+		// The test's requests come from the loopback; a forwarded address stands for another network (R-ARCH-006).
+		`QUADER_SERVER_TRUSTED_PROXIES=["127.0.0.1/32","::1/128"]`,
+	}})
+	e := &cliEnv{t: t, st: st}
+	e.alice = st.User("alice")
+	st.Repository("npm-local", "local", "npm", "")
+	st.Policy("npm-readers", []string{"read"}, []string{"npm-local"}, e.alice)
+	e.tokA = st.Token(e.alice, scope.Default())
+	e.aliceB = st.BrowserSession(e.alice)
+	e.a = st.Start(t, testenv.ReplicaOptions{Name: "web-a"})
+	e.b = st.Start(t, testenv.ReplicaOptions{Name: "web-b"})
+	return e
+}
+
+func (e *cliEnv) from(addr string) []string { return []string{"X-Forwarded-For", addr} }
+
+// startNpm starts npm's web login on a and returns the public ID and the poll path.
+func (e *cliEnv) startNpm(hdr ...string) (string, string) {
+	e.t.Helper()
+	a := e.st.Do(e.a, "POST", npmLogin, "", "{}", hdr...)
+	var urls struct{ LoginURL, DoneURL string }
+	if a.Status != 200 || json.Unmarshal(a.Body, &urls) != nil {
+		e.t.Fatalf("start: %d %s", a.Status, a.Body)
+	}
+	if !strings.HasPrefix(urls.LoginURL, "https://quader.test/ui/cli-login/") || !strings.HasPrefix(urls.DoneURL, "https://quader.test/auth/cli/") {
+		e.t.Fatalf("start: %+v", urls)
+	}
+	pub := strings.TrimPrefix(urls.LoginURL, "https://quader.test/ui/cli-login/")
+	return pub, strings.TrimPrefix(urls.DoneURL, "https://quader.test")
+}
+
+func (e *cliEnv) approve(r *testenv.Replica, pub, body string) testenv.Answer {
+	e.t.Helper()
+	return e.st.Do(r, "POST", "/api/v1/auth/cli-logins/"+pub+"/approve", "", body, e.aliceB.Headers()...)
+}
+
+func TestR_AUTH_034_NpmWebLoginOnTwoReplicas(t *testing.T) {
+	e := newCLIEnv(t)
+	pub, done := e.startNpm()
+	if a := e.st.Do(e.b, "GET", done, "", nil); a.Status != 202 || strings.TrimSpace(string(a.Body)) != "{}" || a.Header.Get("Retry-After") != "2" {
+		t.Fatalf("a pending poll: %d %v %s", a.Status, a.Header, a.Body)
+	}
+	rec := e.st.Do(e.a, "GET", "/api/v1/auth/cli-logins/"+pub, "", nil, e.aliceB.Headers()...)
+	var view map[string]any
+	if rec.Status != 200 || json.Unmarshal(rec.Body, &view) != nil || view["kind"] != "npm" || view["registry"] != "it/npm-local" ||
+		view["status"] != "pending" {
+		t.Fatalf("the record: %d %s", rec.Status, rec.Body)
+	}
+	if a := e.st.Do(e.a, "GET", "/api/v1/auth/cli-logins/"+pub, e.tokA, nil); a.Status != 403 {
+		t.Fatalf("a token reads the record: %d %s", a.Status, a.Body)
+	}
+	if a := e.approve(e.b, pub, ""); a.Status != 204 {
+		t.Fatalf("approve: %d %s", a.Status, a.Body)
+	}
+	if a := e.approve(e.a, pub, ""); a.Status != 409 {
+		t.Fatalf("a second decision: %d %s", a.Status, a.Body)
+	}
+	t.Run("R-AUTH-034 a poll from another network is refused once per address and consumes nothing", func(t *testing.T) {
+		for range 2 {
+			if a := e.st.Do(e.a, "GET", done, "", nil, e.from("203.0.113.7")...); a.Status != 404 {
+				t.Fatalf("a poll from 203.0.113.7: %d %s", a.Status, a.Body)
+			}
+		}
+		if n := e.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'cli_login.poll_refused'`); n != 1 {
+			t.Fatalf("%d cli_login.poll_refused events, want 1", n)
+		}
+		rec := e.st.Do(e.b, "GET", "/api/v1/auth/cli-logins/"+pub, "", nil, e.aliceB.Headers()...)
+		if !strings.Contains(string(rec.Body), `"lastAddress":"203.0.113.7"`) || !strings.Contains(string(rec.Body), `"count":2`) {
+			t.Fatalf("the record shows no refused polls: %s", rec.Body)
+		}
+	})
+	t.Run("R-AUTH-034 two polls of one approval on two replicas mint one token", func(t *testing.T) {
+		var wg sync.WaitGroup
+		answers := make([]testenv.Answer, 2)
+		for i, r := range []*testenv.Replica{e.a, e.b} {
+			wg.Add(1)
+			go func() { defer wg.Done(); answers[i] = e.st.Do(r, "GET", done, "", nil) }()
+		}
+		wg.Wait()
+		var tok string
+		for _, a := range answers {
+			var b map[string]string
+			switch {
+			case a.Status == 200 && json.Unmarshal(a.Body, &b) == nil && strings.HasPrefix(b["token"], "qdr_pat_"):
+				if tok != "" {
+					t.Fatal("two polls received a token")
+				}
+				tok = b["token"]
+			case a.Status != 404:
+				t.Fatalf("a poll: %d %s", a.Status, a.Body)
+			}
+		}
+		if tok == "" {
+			t.Fatal("no poll received the token")
+		}
+		if n := e.st.Number(`SELECT count(*) FROM api_token WHERE created_via = 'npm-web-login'`); n != 1 {
+			t.Fatalf("%d npm-web-login tokens", n)
+		}
+		if a := e.st.Do(e.a, "GET", "/api/npm/it/npm-local/-/whoami", tok, nil); a.Status != 200 || !strings.Contains(string(a.Body), "alice") {
+			t.Fatalf("whoami with the minted token: %d %s", a.Status, a.Body)
+		}
+		if a := e.st.Do(e.b, "GET", done, "", nil); a.Status != 404 {
+			t.Fatalf("a poll after the token: %d", a.Status)
+		}
+	})
+	t.Run("R-AUTH-034 a denied login answers 403", func(t *testing.T) {
+		pub, done := e.startNpm()
+		if a := e.st.Do(e.b, "POST", "/api/v1/auth/cli-logins/"+pub+"/deny", "", nil, e.aliceB.Headers()...); a.Status != 204 {
+			t.Fatalf("deny: %d %s", a.Status, a.Body)
+		}
+		if a := e.st.Do(e.a, "GET", done, "", nil); a.Status != 403 || !strings.Contains(string(a.Body), `"denied"`) {
+			t.Fatalf("a poll of a denied login: %d %s", a.Status, a.Body)
+		}
+	})
+	t.Run("R-AUTH-034 the approver narrows the token to the registry and a shorter lifetime", func(t *testing.T) {
+		pub, done := e.startNpm()
+		body := `{"ttlSeconds":3600,"scope":{"inherit":false,"repositories":[{"repositories":["it/npm-local"],"actions":["read","deploy"]}]}}`
+		if a := e.approve(e.a, pub, body); a.Status != 204 {
+			t.Fatalf("approve: %d %s", a.Status, a.Body)
+		}
+		if a := e.st.Do(e.b, "GET", done, "", nil); a.Status != 200 {
+			t.Fatalf("poll: %d %s", a.Status, a.Body)
+		}
+		left := e.st.Number(`SELECT extract(epoch FROM expires_at - created_at)::bigint FROM api_token WHERE created_via = 'npm-web-login' ORDER BY created_at DESC LIMIT 1`)
+		if left != 3600 {
+			t.Fatalf("lifetime %d s, want 3600", left)
+		}
+	})
+}
+
+func TestR_AUTH_035_NpmLegacyLoginAndLogout(t *testing.T) {
+	e := newCLIEnv(t)
+	const path = "/api/npm/it/npm-local/-/user/org.couchdb.user:alice"
+	a := e.st.Do(e.a, "PUT", path, "", `{"name":"alice","password":"`+e.tokA+`"}`)
+	var b map[string]any
+	if a.Status != 201 || json.Unmarshal(a.Body, &b) != nil || b["token"] != e.tokA {
+		t.Fatalf("legacy login with a token: %d %s", a.Status, a.Body)
+	}
+	if a := e.st.Do(e.b, "PUT", path, "", `{"name":"alice","password":"hunter2"}`); a.Status != 401 ||
+		!strings.Contains(string(a.Body), "use an access token as password") {
+		t.Fatalf("legacy login with a password: %d %s", a.Status, a.Body)
+	}
+	if a := e.st.Do(e.a, "DELETE", "/api/npm/it/npm-local/-/user/token/"+e.tokA, e.tokA, nil); a.Status != 200 {
+		t.Fatalf("logout: %d %s", a.Status, a.Body)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		a := e.st.Do(e.b, "GET", "/api/npm/it/npm-local/-/whoami", e.tokA, nil)
+		if a.Status == 401 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the token still works 2 s after the logout: %d", a.Status)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if n := e.st.Number(`SELECT count(*) FROM api_token WHERE revocation_reason = 'npm-logout'`); n != 1 {
+		t.Fatalf("%d tokens revoked by npm-logout", n)
+	}
+}
+
+// replicaTransport sends the oauth2 client's requests to the two replicas in turn, with the Host of the default endpoint.
+type replicaTransport struct {
+	st   *testenv.Stack
+	reps []*testenv.Replica
+	n    atomic.Int64
+}
+
+func (rt *replicaTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	rep := rt.reps[int(rt.n.Add(1)-1)%len(rt.reps)]
+	u, _ := url.Parse(rt.st.Origin(rep.Addr("default")))
+	r = r.Clone(r.Context())
+	r.URL.Scheme, r.URL.Host, r.Host = u.Scheme, u.Host, testenv.DefaultHost
+	return http.DefaultTransport.RoundTrip(r)
+}
+
+func TestR_AUTH_036_DeviceGrantWithAStandardClient(t *testing.T) {
+	e := newCLIEnv(t)
+	client := &http.Client{Transport: &replicaTransport{st: e.st, reps: []*testenv.Replica{e.a, e.b}}, Timeout: 30 * time.Second}
+	ctx := context.WithValue(context.Background(), oauth2.HTTPClient, client)
+	conf := &oauth2.Config{ClientID: "release-script", Endpoint: oauth2.Endpoint{
+		DeviceAuthURL: "https://quader.test/api/v1/auth/device/authorize", TokenURL: "https://quader.test/api/v1/auth/device/token",
+		AuthStyle: oauth2.AuthStyleInParams,
+	}}
+	da, err := conf.DeviceAuth(ctx)
+	if err != nil {
+		t.Fatalf("DeviceAuth: %v", err)
+	}
+	if da.VerificationURI != "https://quader.test/ui/device" || len(da.UserCode) != 9 || da.Interval != 5 {
+		t.Fatalf("the device authorization: %+v", da)
+	}
+	poll := func(r *testenv.Replica) map[string]any {
+		a := e.st.Do(r, "POST", "/api/v1/auth/device/token", "",
+			"grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code&device_code="+url.QueryEscape(da.DeviceCode),
+			"Content-Type", "application/x-www-form-urlencoded")
+		var b map[string]any
+		_ = json.Unmarshal(a.Body, &b)
+		return b
+	}
+	t.Run("R-AUTH-036 two polls 1 s apart on two replicas are pending, then too fast", func(t *testing.T) {
+		if b := poll(e.a); b["error"] != "authorization_pending" {
+			t.Fatalf("first poll: %v", b)
+		}
+		time.Sleep(time.Second)
+		if b := poll(e.b); b["error"] != "slow_down" {
+			t.Fatalf("second poll: %v", b)
+		}
+	})
+	t.Run("R-AUTH-036 wrong user codes on alternating replicas: the sixth is refused with 429", func(t *testing.T) {
+		bob := e.st.User("bob")
+		bobB := e.st.BrowserSession(bob)
+		for i := range 6 {
+			r := []*testenv.Replica{e.a, e.b}[i%2]
+			a := e.st.Do(r, "POST", "/api/v1/auth/device/verify", "", `{"userCode":"BCDF-GHJK"}`, bobB.Headers()...)
+			want := 404
+			if i == 5 {
+				want = 429
+			}
+			if a.Status != want {
+				t.Fatalf("wrong code %d: %d %s", i+1, a.Status, a.Body)
+			}
+		}
+	})
+	v := e.st.Do(e.b, "POST", "/api/v1/auth/device/verify", "", `{"userCode":"`+strings.ToLower(da.UserCode)+`"}`, e.aliceB.Headers()...)
+	var rec struct {
+		PublicID string `json:"publicId"`
+		Client   string `json:"client"`
+	}
+	if v.Status != 200 || json.Unmarshal(v.Body, &rec) != nil || rec.Client != "release-script" {
+		t.Fatalf("verify: %d %s", v.Status, v.Body)
+	}
+	if a := e.approve(e.a, rec.PublicID, ""); a.Status != 204 {
+		t.Fatalf("approve: %d %s", a.Status, a.Body)
+	}
+	tok, err := conf.DeviceAccessToken(ctx, da)
+	if err != nil {
+		t.Fatalf("DeviceAccessToken: %v", err)
+	}
+	if !strings.HasPrefix(tok.AccessToken, "qdr_pat_") || tok.RefreshToken != "" || tok.TokenType != "Bearer" {
+		t.Fatalf("the token: %+v", tok)
+	}
+	if a := e.st.Do(e.a, "GET", "/api/v1/auth/whoami", tok.AccessToken, nil); a.Status != 200 || !strings.Contains(string(a.Body), "alice") {
+		t.Fatalf("whoami with the device token: %d %s", a.Status, a.Body)
+	}
+	if b := poll(e.b); b["error"] != "invalid_grant" {
+		t.Fatalf("a poll after the token: %v", b)
+	}
+	if n := e.st.Number(`SELECT count(*) FROM api_token WHERE created_via = 'device-login'`); n != 1 {
+		t.Fatalf("%d device-login tokens", n)
+	}
+}

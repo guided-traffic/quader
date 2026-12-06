@@ -33,6 +33,30 @@ func TestR_AUTH_037_TheNpmLoginStartIsAnchored(t *testing.T) {
 	}
 }
 
+func TestR_AUTH_035_TheNpmLegacyLoginIsOpenForItsPutOnly(t *testing.T) {
+	for _, c := range []struct {
+		method, path string
+		open         bool
+	}{
+		{http.MethodPut, "/api/npm/it/npm-local/-/user/org.couchdb.user:alice", true},
+		{http.MethodPut, "/api/npm/it/npm-local/-/user/org.couchdb.user:alice%40example.com", true},
+		{http.MethodGet, "/api/npm/it/npm-local/-/user/org.couchdb.user:alice", false},
+		{http.MethodDelete, "/api/npm/it/npm-local/-/user/org.couchdb.user:alice", false},
+		{http.MethodPut, "/api/npm/it/npm-local/-/user/org.couchdb.user:", false},
+		{http.MethodPut, "/api/npm/it/npm-local/-/user/org.couchdb.user:a/b", false},
+		{http.MethodPut, "/api/npm/npm-local/-/user/org.couchdb.user:alice", false},
+		{http.MethodPut, "/api/nuget/it/npm-local/-/user/org.couchdb.user:alice", false},
+		{http.MethodPut, "/files/it/npm-local/-/user/org.couchdb.user:alice", false},
+		{http.MethodDelete, "/api/npm/it/npm-local/-/user/token/qdr_pat_x", false},
+	} {
+		t.Run("R-AUTH-035 "+c.method+" "+c.path, func(t *testing.T) {
+			if got := alwaysOpen(c.method, c.path); got != c.open {
+				t.Fatalf("alwaysOpen(%s %s) = %v, want %v", c.method, c.path, got, c.open)
+			}
+		})
+	}
+}
+
 func TestR_AUTH_001_TheNpmExchangeRouteBelowTheRegistryIsAnAddress(t *testing.T) {
 	const tail = "-/npm/v1/oidc/token/exchange/package/@acme%2Fui"
 	for path, want := range map[string]bool{

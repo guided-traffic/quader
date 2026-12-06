@@ -239,7 +239,7 @@ var npmScenarios = []npmScenario{
 	{id: "dist-tag", reqs: "R-NPM-016 R-NPM-042 R-NPM-045", run: scenarioDistTag},
 	{id: "deprecate", reqs: "R-NPM-018 R-NPM-045", na: naUnless("neither Yarn 1.22 nor Yarn 4 has a deprecate command", "npm", "pnpm"), run: scenarioDeprecate},
 	{id: "unpublish", reqs: "R-NPM-017 R-NPM-045", na: naUnless("neither Yarn 1.22 nor Yarn 4 has an unpublish command", "npm", "pnpm"), run: scenarioUnpublish},
-	{id: "login", reqs: "R-NPM-020-unbuilt R-NPM-021-unbuilt R-NPM-043 R-NPM-045", na: func(c *npmClient) string {
+	{id: "login", reqs: "R-NPM-021 R-AUTH-035 R-NPM-045", na: func(c *npmClient) string {
 		if c.row == "yarn1" {
 			return "yarn login only stores the user name and e-mail address in the client's configuration and sends no request to the registry (verified: the command exits 0 and the registry logs nothing)"
 		}
@@ -530,48 +530,42 @@ func scenarioUnpublish(t *testing.T, c *npmClient) {
 	}
 }
 
-// scenarioLogin: login is P1 (R-NPM-020, R-NPM-021), so the registry answers its endpoints the way R-NPM-043
-// prescribes and the client fails at once with the registry's error instead of hanging or retrying. The clients ask
-// for the user name and the password only at a terminal, so they run under a pseudo-terminal with typed answers.
-// The status the client reports depends on whether it sends its credential to the login endpoint: npm does and gets
-// the 501 of the POST and the 404 of the PUT; pnpm, Yarn 2+ and Yarn 1 log in anonymously and, at a repository that
-// requires authentication, get the 401 of the endpoint's authentication gate (R-NPM-004) first.
+// scenarioLogin (R-NPM-021, R-AUTH-035): every client's own login command takes a token as password and stores it: npm's
+// legacy login, pnpm's login and Yarn 4's npm login, under a pseudo-terminal with typed answers because the clients ask for the
+// user name and the password only at a terminal. A password that is no token stays an immediate refusal. npm's web login, whose
+// approval happens in a browser, is shown by the protocol test of test/integration/login (R-AUTH-034): it differs from the legacy
+// login only in what the server does, which is tested once at the cheaper tier.
 func scenarioLogin(t *testing.T, c *npmClient) {
 	dir := c.project("login", nil)
 	c.configure(dir)
-	answers := []string{"someone", "not-a-token", "someone@example.com"}
-	var runs []struct {
-		what string
-		r    npmRun
-	}
-	add := func(what string, r npmRun) {
-		runs = append(runs, struct {
-			what string
-			r    npmRun
-		}{what, r})
-	}
+	var argv []string
 	switch c.family() {
 	case "npm":
-		add("login (web)", c.run(dir, "login"))
-		add("login --auth-type=legacy", c.execPTY(dir, answers, c.row, "login", "--auth-type=legacy"))
+		argv = []string{c.row, "login", "--auth-type=legacy"}
 	case "pnpm":
-		add("login", c.execPTY(dir, answers, c.row, "login"))
+		argv = []string{c.row, "login"}
 	case "yarn4":
-		add("npm login", c.execPTY(dir, answers, c.row, "npm", "login"))
-	case "yarn1":
-		add("login", c.execPTY(dir, answers, c.row, "login"))
+		argv = []string{c.row, "npm", "login"}
+	default:
+		t.Skipf("%s has no login against a registry", c.row)
 	}
-	for _, x := range runs {
-		what := c.row + " " + x.what
-		if x.r.Code == 0 {
-			t.Fatalf("%s succeeded, the registry has no login (P1):\n%s", what, tailLines(x.r.Out, 20))
-		}
-		if !loginRefusal.MatchString(x.r.Out) {
-			t.Fatalf("%s failed without the registry's refusal (401, 404 or 501) in its output:\n%s", what, tailLines(x.r.Out, 20))
-		}
-		if retryNotice.MatchString(x.r.Out) || x.r.Dur > 30*time.Second {
-			t.Fatalf("%s took %s or retried, want an immediate refusal:\n%s", what, x.r.Dur.Round(time.Millisecond), tailLines(x.r.Out, 20))
-		}
+	if c.token == "" {
+		t.Skipf("%s runs anonymously: it holds no token to log in with", c.row)
+	}
+	what := strings.Join(argv, " ")
+	ok := c.execPTY(dir, []string{"someone", c.token, "someone@example.com"}, argv...)
+	if ok.Code != 0 {
+		t.Fatalf("%s with an access token as password failed:\n%s", what, tailLines(ok.Out, 20))
+	}
+	bad := c.execPTY(dir, []string{"someone", "not-a-token", "someone@example.com"}, argv...)
+	if bad.Code == 0 {
+		t.Fatalf("%s with a password that is no token succeeded:\n%s", what, tailLines(bad.Out, 20))
+	}
+	if !loginRefusal.MatchString(bad.Out) {
+		t.Fatalf("%s failed without the registry's refusal (401) in its output:\n%s", what, tailLines(bad.Out, 20))
+	}
+	if retryNotice.MatchString(bad.Out) || bad.Dur > 30*time.Second {
+		t.Fatalf("%s took %s or retried, want an immediate refusal:\n%s", what, bad.Dur.Round(time.Millisecond), tailLines(bad.Out, 20))
 	}
 }
 
@@ -579,8 +573,8 @@ func scenarioLogin(t *testing.T, c *npmClient) {
 // "attempt 2"). A Yarn error dump that lists its own retry settings is not one.
 var retryNotice = regexp.MustCompile(`(?i)will retry|retrying|retry in|attempt \d`)
 
-// loginRefusal matches what a client prints of the registry's refusal of a login: the status, or Yarn's text for it.
-var loginRefusal = regexp.MustCompile(`\b(401|404|501)\b|Invalid authentication|Not Implemented|requires an authenticated`)
+// loginRefusal matches what a client prints of the registry's refusal of a login: the status, the registry's text, or Yarn's text.
+var loginRefusal = regexp.MustCompile(`\b401\b|use an access token as password|Invalid authentication|requires an authenticated`)
 
 // scenarioAudit (R-NPM-038): the row's audit through npm-all reports the test upstream's advisories for the remote
 // packages it installed (left-pad 1900001, @cobalt/dusky-gauge 1900003, test/npmstub/testdata/advisories.json), and the

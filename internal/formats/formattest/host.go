@@ -57,6 +57,8 @@ type HostOptions struct {
 	// the composition root does in production, when the descriptor declares a port
 	// and Data does not implement it, or when Data is set and no port is declared.
 	Data any
+	// Logins answers Host.Logins, the command-line login of an identity route (ADR-334); nil is formats.NoCommandLineLogins.
+	Logins formats.CommandLineLogins
 	// Allow decides Authorize; nil allows every target.
 	Allow func(formats.Target) error
 	// Admit is the admission of the download limits that Host.Serve runs for a GET of a Download route before the status line
@@ -653,6 +655,15 @@ func (h *Host) Signatures() formats.SignatureVerdicts {
 
 // RecordRefusal implements formats.Host: the kit records no refusal (R-CUR-004); its checks read the answer.
 func (h *Host) RecordRefusal(context.Context, *formats.Request, *rules.Refusal) {}
+
+// Logins implements formats.Host: HostOptions.Logins, or formats.NoCommandLineLogins as the production Host answers before the
+// composition root wires the command-line login (ADR-334).
+func (h *Host) Logins() formats.CommandLineLogins {
+	if h.opts.Logins != nil {
+		return h.opts.Logins
+	}
+	return formats.NoCommandLineLogins()
+}
 
 // Markup implements formats.Host.
 func (h *Host) Markup() formats.Markup {

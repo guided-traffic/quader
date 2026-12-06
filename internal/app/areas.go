@@ -186,6 +186,8 @@ type limitsArea struct {
 	tokenRevocations *cluster.Limiter
 	// flowCallbacks is auth.flow_callbacks, the login callback's own budget per address (R-AUTH-038).
 	flowCallbacks *cluster.Limiter
+	// deviceCodes is auth.device_code_failures, the wrong user codes of the device grant per user (R-AUTH-036).
+	deviceCodes *cluster.Limiter
 	// ciAddress and ciSubject are the exchange's limiters (R-CI-021), taken by wireCIExchange.
 	ciAddress, ciSubject *cluster.Limiter
 	// bastionEvents charges the download events of a Bastion registration (R-BAS-016, Q-BAS-117).

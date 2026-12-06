@@ -40,6 +40,11 @@ func TestR_BAS_095_AWriteIsRefusedAtTheBastionInTheFormatsShape(t *testing.T) {
 	}{
 		{"/api/npm/web/npm-all/acme-sdk", iface.ErrorShapeNPM},
 		{"/api/npm/web/npm-all/no/route/serves/this", iface.ErrorShapeNPM},
+		// npm login and logout never reach a Bastion: it takes token, PAT or certificate only, never a password and never a login
+		// (R-BAS-005, identity-and-authentication.md R-AUTH-034, R-AUTH-035, ADR-334).
+		{"/api/npm/web/npm-all/-/v1/login", iface.ErrorShapeNPM},
+		{"/api/npm/web/npm-all/-/user/org.couchdb.user:alice", iface.ErrorShapeNPM},
+		{"/api/npm/web/npm-all/-/user/token/qdr_pat_x", iface.ErrorShapeNPM},
 		{"/api/nuget/web/nuget-all/v3/package", iface.ErrorShapeText},
 		{"/v2/web/docker-local/app/blobs/uploads/", iface.ErrorShapeDistribution},
 		{"/api/ansible/web/galaxy/api/v3/artifacts/collections/", iface.ErrorShapeGalaxy},

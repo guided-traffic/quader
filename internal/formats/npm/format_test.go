@@ -124,9 +124,9 @@ func TestR_NPM_044_MetricsOfTheProtocol(t *testing.T) {
 	m := observability.NewMetrics("web")
 	host := &fakeHost{}
 	f.Bind(host, defaultConfig(t), m)
-	rq := request(t, f, host, "GET", "-/v1/login", "")
+	rq := request(t, f, host, "GET", "-/v1/search", "")
 	serve(t, f, rq) // 404
-	rq = request(t, f, host, "POST", "-/v1/login", "")
+	rq = request(t, f, host, "POST", "-/v1/search", "")
 	serve(t, f, rq)                                 // 501
 	serve(t, f, request(t, f, host, "GET", "", "")) // 200
 	fams, err := m.Registry().Gather()

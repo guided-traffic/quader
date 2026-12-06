@@ -823,6 +823,9 @@ func checkRoutes(f Format, d Descriptor) error {
 		if err := checkClientDigest(d.ID, r); err != nil {
 			return err
 		}
+		if r.Identity && (r.Action != ActionRead || r.Kind != Volatile) {
+			return fmt.Errorf("%q: identity route %q must have the action read and the kind volatile: it skips the coarse check, so it serves no content and writes nothing of the repository (ADR-334)", d.ID, r.Name)
+		}
 		names[r.Name] = true
 		for _, c := range r.Classes {
 			if !d.Supports(c) {

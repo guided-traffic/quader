@@ -838,7 +838,7 @@ func sessionAllowed(method, p string) bool {
 // alwaysOpen lists the routes reachable without a credential whatever the
 // anonymous switches say (R-AUTH-037 "Always unauthenticated"): the login
 // options, the legal pages (R-UI-225), the login tree, the device and CI exchange endpoints, revocation by
-// value, the npm login start, and reads of / (the redirect to the UI) and of the
+// value, the npm login start and npm's legacy login, and reads of / (the redirect to the UI) and of the
 // UI shell under /ui/, whose data
 // comes from the management API (Q-AUTH-19). A credential sent to one of them is
 // still evaluated. p is the escaped path of [rulePaths]: a route reached only through
@@ -853,6 +853,8 @@ func alwaysOpen(method, p string) bool {
 		strings.HasPrefix(p, "/api/v1/auth/device/"), strings.HasPrefix(p, "/auth/"),
 		npmLoginStart(p):
 		return true
+	case npmLegacyLogin(p):
+		return method == http.MethodPut
 	case p == "/api/v1/tokens/revoke":
 		return method == http.MethodPost
 	}
@@ -870,6 +872,18 @@ func npmLoginStart(p string) bool {
 	}
 	a, ok := qname.ParseAddress(p)
 	return ok && a.Family == qname.FamilyAPI && a.Format == "npm" && a.Rest == "-/v1/login"
+}
+
+// npmLegacyLogin reports whether p is npm's legacy login (R-AUTH-035), /api/npm/<projectKey>/<repoKey>/-/user/org.couchdb.user:<name>,
+// read by qname.ParseAddress as npmLoginStart reads the start: pnpm and Yarn send it without a credential, the password in the body
+// being the token, so a repository that admits no anonymous read must not refuse it before the login reads the body.
+func npmLegacyLogin(p string) bool {
+	a, ok := qname.ParseAddress(p)
+	if !ok || a.Family != qname.FamilyAPI || a.Format != "npm" {
+		return false
+	}
+	doc, found := strings.CutPrefix(a.Rest, "-/user/org.couchdb.user:")
+	return found && doc != "" && !strings.Contains(doc, "/")
 }
 
 // isExchangeRoute reports whether a request is a POST to a route that takes a

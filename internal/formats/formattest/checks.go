@@ -161,6 +161,9 @@ func show(s string) string {
 func (r *run) classify() {
 	n := 0
 	for _, rt := range r.f.Routes() {
+		if rt.Identity {
+			continue // an identity route addresses no path of the repository; it answers through Host.Logins (ADR-334)
+		}
 		for _, ex := range rt.Examples {
 			n++
 			clean, err := repository.CleanPath(ex)
@@ -781,8 +784,8 @@ func (r *run) headers() {
 		}
 	}
 	for _, rt := range routes {
-		if !rt.Kind.WrapsContent() {
-			continue
+		if !rt.Kind.WrapsContent() || rt.Identity {
+			continue // an identity route serves no content: it answers a login through Host.Logins (ADR-334)
 		}
 		reason, listed := r.fx.NoContent[rt.Name]
 		switch {

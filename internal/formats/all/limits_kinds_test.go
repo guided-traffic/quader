@@ -53,6 +53,10 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"npm.disttag.put":       formats.Admin,
 			"npm.disttags.get":      formats.Metadata,
 			"npm.keys.get":          formats.Metadata, // a document of the signatures (R-SIG-028)
+			"npm.login.legacy":      formats.Volatile, // an identity route: npm login, no coarse check (ADR-334)
+			"npm.login.web":         formats.Volatile, // an identity route: npm login, no coarse check (ADR-334)
+			"npm.logout":            formats.Volatile, // an identity route: npm logout (ADR-334)
+			"npm.user.get":          formats.Volatile, // an identity route: the caller's own user document (ADR-334)
 			"npm.attestations.get":  formats.Metadata, // a document of the signatures (R-SIG-028)
 			"npm.document.get":      formats.Metadata,
 			"npm.ping":              formats.Volatile,

@@ -1,0 +1,144 @@
+package clilogin
+
+import (
+	"net/netip"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/auth/scope"
+	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+)
+
+func binding(mode string, ranges ...string) Binding {
+	return NewBinding(config.CLIPollBinding{Mode: mode, IPv4Prefix: 24, IPv6Prefix: 56, EquivalentRanges: ranges})
+}
+
+func TestR_AUTH_034_ThePollBindingAdmitsTheNetworkThatStartedTheLogin(t *testing.T) {
+	a := netip.MustParseAddr
+	for _, c := range []struct {
+		name          string
+		b             Binding
+		started, poll string
+		want          bool
+	}{
+		{"the same address", binding("network"), "198.51.100.10", "198.51.100.10", true},
+		{"the same /24 in mode network", binding("network"), "198.51.100.10", "198.51.100.77", true},
+		{"another /24", binding("network"), "198.51.100.10", "203.0.113.7", false},
+		{"the same /24 in mode exact", binding("exact"), "198.51.100.10", "198.51.100.77", false},
+		{"an equivalent range in mode exact", binding("exact", "198.51.100.0/25"), "198.51.100.10", "198.51.100.77", true},
+		{"outside the equivalent range", binding("exact", "198.51.100.0/25"), "198.51.100.10", "198.51.100.200", false},
+		{"the same /56", binding("network"), "2001:db8:0:1::5", "2001:db8:0:2::9", true},
+		{"another /56", binding("network"), "2001:db8:0:1::5", "2001:db8:1::9", false},
+		{"an IPv4-mapped poll is unmapped", binding("network"), "198.51.100.10", "::ffff:198.51.100.20", true},
+		{"two families never share a prefix", binding("network"), "198.51.100.10", "2001:db8::1", false},
+		{"off admits every poll", binding("off"), "198.51.100.10", "203.0.113.7", true},
+		{"a login without a known address in mode network", binding("network"), "", "198.51.100.10", false},
+	} {
+		t.Run("R-AUTH-034 "+c.name, func(t *testing.T) {
+			var started netip.Addr
+			if c.started != "" {
+				started = a(c.started)
+			}
+			if got := c.b.Matches(started, a(c.poll)); got != c.want {
+				t.Fatalf("Matches(%s, %s) = %v, want %v", c.started, c.poll, got, c.want)
+			}
+		})
+	}
+}
+
+func TestR_AUTH_036_TheUserCode(t *testing.T) {
+	seen := map[string]bool{}
+	for range 200 {
+		c := newUserCode()
+		if len(c) != userCodeLength || strings.Trim(c, userCodeAlphabet) != "" {
+			t.Fatalf("user code %q is not 8 characters of %s", c, userCodeAlphabet)
+		}
+		seen[c] = true
+	}
+	if len(seen) < 199 {
+		t.Fatalf("200 user codes gave %d distinct ones", len(seen))
+	}
+	if got := FormatUserCode("WDJBMJHT"); got != "WDJB-MJHT" {
+		t.Fatalf("FormatUserCode = %q", got)
+	}
+	for typed, want := range map[string]string{
+		"WDJB-MJHT": "WDJBMJHT", "wdjb-mjht": "WDJBMJHT", " wdjb mjht ": "WDJBMJHT", "WDJBMJHT": "WDJBMJHT",
+	} {
+		if got, ok := NormalizeUserCode(typed); !ok || got != want {
+			t.Errorf("NormalizeUserCode(%q) = %q %v, want %q", typed, got, ok, want)
+		}
+	}
+	for _, typed := range []string{"", "WDJB-MJH", "WDJB-MJHTX", "WDJA-MJHT", "WDJB_MJHT"} {
+		if _, ok := NormalizeUserCode(typed); ok {
+			t.Errorf("NormalizeUserCode(%q) accepted a text that cannot be a user code", typed)
+		}
+	}
+}
+
+func TestR_AUTH_036_ThePaceOfThePolls(t *testing.T) {
+	for since, want := range map[int64]bool{-1: false, 0: true, 1000: true, 4999: true, 5000: false, 60000: false} {
+		if got := SlowDown(since); got != want {
+			t.Errorf("SlowDown(%d ms) = %v, want %v", since, got, want)
+		}
+	}
+	for _, c := range []struct {
+		row  q.CLILoginDevicePollRow
+		want string
+	}{
+		{q.CLILoginDevicePollRow{Status: StatusPending, SinceMs: -1}, ErrAuthorizationPending},
+		{q.CLILoginDevicePollRow{Status: StatusPending, SinceMs: 1000}, ErrSlowDown},
+		{q.CLILoginDevicePollRow{Status: StatusPending, SinceMs: 6000}, ErrAuthorizationPending},
+		{q.CLILoginDevicePollRow{Status: StatusDenied}, ErrAccessDenied},
+		{q.CLILoginDevicePollRow{Status: StatusConsumed}, ErrInvalidGrant},
+		{q.CLILoginDevicePollRow{Status: StatusPending, Expired: true}, ErrExpiredToken},
+		{q.CLILoginDevicePollRow{Status: StatusApproved, Expired: true}, ErrExpiredToken},
+	} {
+		if got, refused := deviceRefusal(c.row); !refused || got.Code != c.want {
+			t.Errorf("%+v: %v, want %s", c.row, got, c.want)
+		}
+	}
+	if got, refused := deviceRefusal(q.CLILoginDevicePollRow{Status: StatusApproved, SinceMs: 10}); refused {
+		t.Errorf("an approved login is refused with %v: its token is handed out even to a fast poll", got)
+	}
+}
+
+func TestR_AUTH_034_TheApproverChoosesAShorterLifetimeOnly(t *testing.T) {
+	offered := 720 * time.Hour
+	v := func(n int64) *int64 { return &n }
+	if got, err := chosenTTL(offered, nil); err != nil || got != int64(offered/time.Second) {
+		t.Fatalf("no choice: %d %v", got, err)
+	}
+	if got, err := chosenTTL(offered, v(3600)); err != nil || got != 3600 {
+		t.Fatalf("an hour: %d %v", got, err)
+	}
+	for _, bad := range []int64{59, 0, -1, int64(offered/time.Second) + 1} {
+		if _, err := chosenTTL(offered, v(bad)); err == nil {
+			t.Errorf("ttlSeconds %d was accepted", bad)
+		} else if e, ok := errs.As(err); !ok || e.Kind != errs.Invalid {
+			t.Errorf("ttlSeconds %d: %v, want a 400", bad, err)
+		}
+	}
+}
+
+func TestR_AUTH_034_OnlyThisRegistryIsReadAndDeployOnTheRepository(t *testing.T) {
+	sc, err := scope.ParseStored(RegistryScope("web/npm-all"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sc.Inherit || sc.Admin || len(sc.Repositories) != 1 || sc.Repositories[0].Repositories[0] != "web/npm-all" ||
+		strings.Join(sc.Repositories[0].Actions, ",") != "read,deploy" {
+		t.Fatalf("scope %+v", sc)
+	}
+}
+
+func TestR_AUTH_034_TheURLsOfTheStartAreHTTPS(t *testing.T) {
+	if _, err := httpsBase("http://quader.test"); err == nil {
+		t.Fatal("an http base URL started a login")
+	}
+	if got, err := httpsBase("https://quader.test/"); err != nil || got != "https://quader.test" {
+		t.Fatalf("httpsBase = %q %v", got, err)
+	}
+}
