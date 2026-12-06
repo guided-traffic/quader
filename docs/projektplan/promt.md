@@ -2085,6 +2085,11 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   keep nine hardenings parked with a docs line (#29, #31, #33, #34, #47, #48, #49, #50, #101), recommended; (b) all 17; (c) #68, #79,
   #32, #25 only. **The owner's answer: "Ja bitte plane jetzt die umsetzung der 8 Punkte".** Planners work each out against main; the
   choices his rules do not answer are presented one at a time.
+- **The owner on W-82's preview (#82, the screens of the cleanup rules, the untagged images' retention, the remote cache cleanup),
+  2026-12-06: "#82 freigeben"** — lands: W82-D (migration `00206`, `oci.untagged_manifest_retention` 90 days, a remote's cache cleanup,
+  never by default) and W82-C (a repository's tab Cleanup with the previewing editor, a rule's page, the badge "Löschung geplant" with
+  Keep at every version of every format, the instance's rules in the admin area, the settings), with the fix that holds D's sweeps back
+  while a Bastion's reports are overdue and the preview of an unsaved rule.
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
   `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,
