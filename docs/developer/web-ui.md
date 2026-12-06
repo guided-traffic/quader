@@ -509,7 +509,13 @@ running and stops only what it started: Quader with the sign-in provider (`serve
    findings of a stable version fixed in the next one, and the tags `latest`, `next` and `lts`: the package page's versions table
    (R-UI-110) with search, sort and **Load more**. So the lists hold S, A, B, C, D (and E with the counts of the owner's reference card), the internal `@acme`
    packages are N/A (claimed names), and the images are N/A (the profile cannot scan an image: no analyser on the host, so an
-   image's end of life, the C at best, is shown by the unit tests only). **Malware** ([renders/malware.ts](../../web/e2e/renders/malware.ts),
+   image's end of life, the C at best, is shown by the unit tests only). **Runtimes' end of life** (`syncEndOfLife` of
+   [seed.ts](../../web/e2e/renders/seed.ts), R-VULN-056): the profile's source `eol` reads the same mirror repository; the seed uploads the
+   unit tests' cut of endoflife.date's document there ([testdata](../../internal/vuln/runtimeeol/testdata/products-full.json)), runs
+   `vuln-sync-eol` and waits until `stream-buffer-legacy@1.4.2` (`engines.node` `^14`) grades C by it. `date-format-lite` and
+   `stream-buffer-legacy@1.0.0` declare a supported Node.js, `tar-stream-lite` an ended one beside its D (a Bastion's page of it), the
+   first version of `Acme.Logging.Abstractions` targets `net6.0`, and `acme.notes` declares ansible-core `>=2.9,<2.11` (N/A, the fact
+   beside it). **Malware** ([renders/malware.ts](../../web/e2e/renders/malware.ts),
    Q-UI-881): no scanner runs in the profile, so after the content the seed uploads the files of `web-frontend/assets/quarantine` (one
    of them the same bytes as a file of `customer-portal-release-delivery/signed-release-artifacts` and of `platform/advisory-mirror`)
    and publishes `@acme/build-helpers` (four versions) to `npm-internal`, makes `npm-internal` strict (`malware.onlyChecked`), and writes

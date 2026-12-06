@@ -2448,6 +2448,34 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   three npm publishes of a few hundred bytes); `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed` (unit, microseconds). CI: the
   unit job gains well under a second, the integration shard d (`vuln*`) about 12 s, the web unit job nothing measurable. No e2e: no
   client behaves differently. A new format adds one row and one extractor case, milliseconds.
+- **W43-B built (#43, runtimes' end of life in the grade, web), in a builder's worktree on W43-A, landing pending with it.** Decided by
+  the development agent as [Q-UI-1709](../spec/api-and-ui.md#q-ui-1709--a-runtime-a-version-declares-is-a-fact-of-its-card-and-its-details-and-its-end-of-life-a-part-of-every-lists-statement)
+  (the image's pattern carried over): the grade card's line of facts names every runtime a version declares with the server's verdict
+  ("Runtime Node.js ^14: end of life since 30.04.2023" in the warning colour, "Runtime Node.js >=18: supported", "Runtime .NET net6.0:
+  supported by a newer release, net6.0 ended 12.11.2024", "end of life not known"; the day in the reader's form of a date, read in UTC),
+  also beside N/A in a line of its own (an Ansible collection); the details list them under **Runtimes** with **End of life**: "Data of
+  endoflife.date", a link; every list's statement says "runtime end of life" last, as "OS end of life", and beside N/A too; the help of
+  every column of grades and of **Security** says for every row "C at best when the OS of an image or the runtime a package needs is at its
+  end of life"; the advisory sources' screen has the row **Runtime end of life** (endoflife.date), **Refresh the end-of-life data now**,
+  the sentence of the source off and its mirror commands (`curl -fsSL -o products-full.json …`, the address names no file). German
+  ("Laufzeit", "Support-Ende seit", "unterstützt", "von einer neueren Version unterstützt", "Daten zum Support-Ende"; a glossary row). The
+  Bastion shows the same components over its catalogue, which keeps `endOfLife` and `runtimes` (its strip drops times, not days). The
+  render seed (`syncEndOfLife`): the profile's source `eol` reads `platform/advisory-mirror`, which gets the unit tests' 3 KB cut of
+  endoflife.date's document; `stream-buffer-legacy@1.4.2` (`^14`, C) and `@1.0.0` (`>=0.10`, S), `date-format-lite` (`>=18`),
+  `tar-stream-lite` (`>=10 <15`, D with the fact, public), the first `Acme.Logging.Abstractions` on `net6.0`, `acme.notes` on
+  `>=2.9,<2.11`; new screens `package-version-runtime-ended`, `-runtime-nuget`, `-runtime-ansible`, `package-runtime-versions`,
+  `bastion-version-runtime`. Tests, each at its cheapest tier: `runtime-words.spec.ts` (Vitest, the verdicts, the day, the list's parts
+  beside N/A, the column help, German; milliseconds, literals), cases in `grade-components.spec.ts` (the card's runtimes, N/A's line) and
+  `grade-details.spec.ts` (the runtimes and the link), one in `vulnerability-pages.spec.ts` (the row, the run, the source off, the
+  commands); together under a second of the web unit job. The renders gain five screens (as the plain user and the anonymous visitor, each
+  about 10 to 20 s on the loaded machine) and the seed one upload of 3 KB and one sync (a few seconds). No e2e: no client behaves
+  differently. **Looked at by the development agent** (rule 11), English and German, both schemes, 390, 1,024 and 1,440 px: the
+  version card of the three formats with their details, the versions table, the lists of npm-vendor and of the Bastion, the advisory
+  sources, the Bastion's version page. Found and fixed: the German "Support-Ende der Laufzeit" on one line stacked npm-vendor's list at
+  1,024 px (the statement's parts now wrap between their words, a count kept with its word, the dot leading the next part, as the landing of Q-UI-1708
+  does as well); the runtimes of the details were a second list whose values did not share the column of the sources
+  (now one grid); an ended verdict wrapped as a status (now a phrase in the warning's colour). The docs shot `advisory-sources` is
+  taken again (its new row).
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
   `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,

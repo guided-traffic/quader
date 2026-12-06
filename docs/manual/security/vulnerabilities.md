@@ -82,6 +82,9 @@ count.
 | **Scan failed** | Tried again, or waits for raised limits; the code is under **Technical details** |
 | **Scanning off**, **Not matched**, **Internal**, **Not scanned**, **Not an image** | Never by itself: a setting, or what the artifact is |
 
+A version whose runtime has ended says **runtime end of life** after its counts, also beside N/A, which it never changes. A NuGet
+target such as `net6.0` whose own release ended runs on .NET 10 and is not capped; its card says so.
+
 An image's details name the scanner and its Trivy version, the database of the scan and today's, and **How current** it is; of a
 multi-platform image, the platform scanned longest ago decides. A package's grade is computed from today's advisories each time it is
 shown. A version in several repositories shows the worst grade; a package in a list shows its latest version's, so check the versions
@@ -92,7 +95,8 @@ table before you pin an old one.
 ![A version's tab Vulnerabilities: the card with the grade, the severity bar and the facts, then the open findings](../shots/vulnerabilities-version.light.png)
 
 One card per repository you may read that holds the version: grade and rule, severity bar, the operating system or when the data was
-synchronised, and **Findings in**, which opens the report for that version. Below it stand the block and its reason, and the open
+synchronised, and **Findings in**, which opens the report for that version. The card names each runtime the version declares with its
+end of life, from endoflife.date's data. Below it stand the block and its reason, and the open
 findings, worst first, 25 at a time.
 
 A repository can refuse what it cannot check yet; the client and the page give the same reason:

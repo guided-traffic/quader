@@ -7920,19 +7920,32 @@ repository with its details, as cogpit's card:
   (muted, 12 px), the severity bar of R-UI-092 and the line of facts (muted, 12 px). No frame: the card sits in its section.
 - **The line of facts**, its parts separated by " · ": for an image **OS** and its name, **end of life** in the warning colour
   when it is, and **Scanned** with the time of its oldest scan ("Scanned 1 h ago (Nov 12, 2026, 12:31:51 PM)"); for every other
-  format **Checked** with the time of the advisory data it was checked against ("Checked 3 min ago (…)", Q-VULN-156); the time is
+  format each runtime the version declares with the server's verdict (`runtimes`, R-VULN-038), "Runtime Node.js ^14: end of life since
+  30.04.2023" with the verdict in the warning colour, "Runtime Node.js >=18: supported", "Runtime .NET net6.0: supported by a newer
+  release, net6.0 ended 12.11.2024", "Runtime Node.js >=40: end of life not known", the day in the reader's form of a date (R-UI-250)
+  ([Q-UI-1709](#q-ui-1709--a-runtime-a-version-declares-is-a-fact-of-its-card-and-its-details-and-its-end-of-life-a-part-of-every-lists-statement)), then
+  **Checked** with the time of the advisory data it was checked against ("Checked 3 min ago (…)", Q-VULN-156); the time is
   `<quader-time-ago>`, one relative time ("just now", "3 min ago", "1 h ago", "4 d ago") with the absolute time after a dot
   ([Q-UI-378](#q-ui-378--a-time-on-the-grade-card-is-one-relative-time-with-the-absolute-time-in-brackets-from-one-component),
   [Q-UI-1525](#q-ui-1525--a-relative-time-and-its-absolute-time-are-joined-by-a-dot-not-brackets));
   last, the link **Findings in web-frontend/images**, which opens the project's vulnerability report filtered by the repository,
   the package and the version (R-VULN-022) ([Q-UI-374](#q-ui-374--a-list-shows-the-shield-and-the-text-the-bar-and-the-facts-are-the-cards)).
 - On the package page the card's bar filters the findings below it ([Q-UI-379](#q-ui-379--the-vulnerabilities-tab-pages-the-open-findings-of-a-version-from-the-findings-api-filtered-by-the-cards-bar)).
-- **N/A** shows the shield, the text and the rule only: there are no counts to draw.
+- **N/A** shows the shield, the text and the rule: there are no counts to draw. A version that declares a runtime has a line of facts
+  with its runtimes alone (an Ansible collection, "Runtime ansible-core >=2.9,<2.11: end of life since 07.11.2022"): an end of life
+  stands beside N/A, which it never changes (R-VULN-038).
+- **The details** (`<quader-grade-details>`) list the same runtimes under **Runtimes**, and under **End of life** "Data of
+  endoflife.date", a link to the publisher (R-VULN-056, MIT), also for N/A.
 
 Acceptance criteria:
 
 - Unit: an image's card with "OS alpine 3.24.1", the end of life and the scan time; a package's with the data's time; the link's
   query names the repository, the package and the version; N/A has no bar and no line of facts; axe finds no serious violation.
+- Unit (Vitest, milliseconds, `grade-components.spec.ts`, `grade-details.spec.ts`, `runtime-words.spec.ts`): a C of `^14` with its
+  runtime in the warning colour; a supported range and NuGet's `net6.0` with the day its line ended and no warning; N/A of an Ansible
+  collection with its runtime's line; the details' runtimes and the link to endoflife.date; every verdict in English and German.
+- Rendered (rule 11): `package-version-runtime-ended`, `package-version-runtime-nuget`, `package-version-runtime-ansible` and the
+  Bastion's `bastion-version-runtime`, in both schemes, at 390, 1,024 and 1,440 px, in English and German.
 
 ### R-UI-094 · Where the grade shows
 Priority: **P1** · Covers: quader-only
@@ -8729,6 +8742,19 @@ reader sees the two one after the other ([Q-UI-556](#q-ui-556--a-repositorys-lis
   between its parts, and a phrase of one part ("Vulnerabilities not matched") between its words where the cell is narrower
   than it (Q-UI-1708: on one line, it stacked the search's packages at 1,024 px). In the joined column **Security** the malware scan's
   word under it wraps the same way; elsewhere it keeps one line. Its warning's colour is the text's, not a status of one line.
+  the total of the open findings and how many have a fix ("1,145 findings · 112 fixable"), "no findings" without one, "not scanned"
+  for N/A, and "OS end of life" last for an image whose OS is ("OS end of life" alone when it has no finding), "runtime end of life"
+  last for a package that runs on no supported release of its runtime, beside N/A too ("Not scanned · runtime end of life",
+  [Q-UI-1709](#q-ui-1709--a-runtime-a-version-declares-is-a-fact-of-its-card-and-its-details-and-its-end-of-life-a-part-of-every-lists-statement)). The letter stands on
+  the shield only (R-UI-091, revised 2026-11-18); a screen reader hears "Grade E · 1,145 findings · 112 fixable". Its tooltip is the
+  rule of the letter and every count.
+- It stands in the column **Vulnerabilities** of a repository's list of packages and of the versions an opened row lists, in the
+  versions table of a package and in the facts of a version: four places, one wording. The card of a version's page keeps the
+  deciding count, the rule and the bar (R-UI-093).
+- A count stays with its word (a no-break space) and the dot leads the part after it, so that a wrapped line starts "· 112 fixable";
+  where the cell is narrow, the statement breaks between its parts, and a phrase ("runtime end of life", German "Support-Ende der
+  Laufzeit") between its words where the cell is narrower than it: on one line, it stacked a German repository's list at 1,024 px
+  ([Q-UI-1709](#q-ui-1709--a-runtime-a-version-declares-is-a-fact-of-its-card-and-its-details-and-its-end-of-life-a-part-of-every-lists-statement)).
 
 Acceptance criteria:
 
@@ -36258,6 +36284,28 @@ stacked joined; stable at a width; the cells' forms, the span, the stacked names
 
 **Applied in the spec:** R-UI-094, R-UI-110, R-UI-112, R-UI-143, R-UI-174, R-UI-255; Q-UI-1510; H-2173; malware-scanning.md R-MAL-003
 and the section Scanning.
+
+### Q-UI-1709 · A runtime a version declares is a fact of its card and its details, and its end of life a part of every list's statement
+
+Status: **Decided by the development agent** under the owner's rules "a pattern decided at one format holds for every format" and
+"column help never row-specific"; it stands until the owner objects. R-UI-093, R-UI-143, R-UI-094, R-VULN-038, R-VULN-056 (W43-B).
+
+The API names each runtime a version declares with the server's verdict (`runtimes`, Q-VULN-304); the screens had the words of the C
+("C · runtime end of life", the rule) but said nothing of which runtime and since when.
+
+| Option | What | For | Against |
+|---|---|---|---|
+| (a) The card's line of facts names every runtime with its verdict, the details list them with the source; a list says "runtime end of life" as it says "OS end of life", also beside N/A (chosen) | "Runtime Node.js ^14: end of life since 30.04.2023"; "Runtime .NET net6.0: supported by a newer release, net6.0 ended 12.11.2024" | The image's pattern carried over: the fact where the OS stands, the part where "OS end of life" stands; a supported target whose line ended is said, so a reader of NuGet sees why it is no C | A NuGet package of five targets has five parts on its card |
+| (b) Only the runtime that capped the grade | One fact | Shorter | Hides the fact the owner asked to see for NuGet (`net6.0` on .NET 10), and the N/A formats' facts |
+| (c) A section of its own on the version page | A table of the runtimes | Room for many targets | A second place for one statement of the grade; the card is where the OS stands |
+
+Applied: [runtime-words.ts](../../web/src/app/shared/vulnerability/runtime-words.ts) (the verdicts' words, the day read in UTC so that
+no zone moves it), the card ([grade-card.ts](../../web/src/app/shared/vulnerability/grade-card.ts)), the details
+([grade-details.ts](../../web/src/app/shared/vulnerability/grade-details.ts), a link to endoflife.date), `gradeSummaryParts` beside N/A.
+Every column of grades says in its help, for every row, "C at best when the OS of an image or the runtime a package needs is at its end
+of life"; which runtime a row's version needs is its card's and its details'. The advisory sources' screen has the row **Runtime end of
+life** (endoflife.date), the button **Refresh the end-of-life data now** (`vuln-sync-eol`), the sentence when the source is off, and in
+mode `repository` the commands, whose download names its file (`curl -fsSL -o products-full.json …`): the address names none.
 
 ## What this does not cover
 
