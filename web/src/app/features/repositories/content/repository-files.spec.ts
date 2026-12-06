@@ -133,7 +133,7 @@ describe('The files of a repository', () => {
     expect(time.getAttribute('title')).toMatch(/2026/);
   });
 
-  it('R-UI-010 a folder with 450 entries shows the first 200, Load more loads the next, and the filter says it searches only what is loaded', async () => {
+  it('R-UI-010 R-UI-015 a folder with 450 entries shows the first 200, Load more loads the next, and the filter says it searches only what is loaded and links to the file search', async () => {
     const { root, fixture, files } = await open('big', undefined, (f, catalog) => {
       catalog.repositories = [...catalog.repositories, { key: 'big', project: 'web', class: 'local', format: 'generic' } as never];
       const nodes: FakeNode[] = Array.from({ length: 450 }, (_, i) => ({ path: `f${String(i).padStart(3, '0')}.bin`, kind: 'file', size: 1 }));
@@ -148,6 +148,9 @@ describe('The files of a repository', () => {
     await settle(fixture);
     expect(names(root)).toEqual([]);
     expect(text(root)).toContain('The filter searches the 400 entries loaded so far. Load more to search the rest.');
+    // The file search finds the name in every file of the repository at once (R-UI-015, Q-UI-513).
+    const search = [...root.querySelectorAll<HTMLAnchorElement>('.filter-note a')].find((a) => text(a) === 'Search every file in this folder')!;
+    expect(search.getAttribute('href')).toBe('/search?q=f44&kind=file&repository=web%2Fbig');
   });
 
   it('R-UI-011 R-UI-005 the reader sees the list and nothing else; an Owner is offered upload, new folder and the delete of the folder', async () => {

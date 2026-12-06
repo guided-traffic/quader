@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SearchApi } from '../../api/search-api';
 import { SessionApi } from '../../api/session-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
-import { FakeSearchApi } from '../../api/testing/fakes-search';
+import { FakeSearchApi, fileHit } from '../../api/testing/fakes-search';
 import { BrowserStorage } from '../../core/storage';
 import { renderScreen, settle, sleep } from '../../testing/screen';
 import { SearchField } from './search-field';
@@ -49,6 +49,8 @@ async function walk(persona: Persona): Promise<Opened[]> {
       s.users = [{ id: '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a12', username: 'users-bot', displayName: null, origin: 'jit', disabled: false, avatarUrl: null }];
       s.groups = [{ name: 'users', description: '' }];
       s.repositories = Array.from({ length: 6 }, (_, i) => ({ project: 'web', key: `users-${i}`, format: 'npm', class: 'local' as const }));
+      // A file under All and under Files (R-UI-015): its entry opens its page in its repository's files, in the main area.
+      s.fileHits = [fileHit('web', 'generic-local', 'docs/users-guide.pdf'), fileHit('web', 'generic-local', 'web-installer.msi')];
     },
   });
   document.body.appendChild(root);
@@ -107,7 +109,7 @@ async function walk(persona: Persona): Promise<Opened[]> {
     await settle(fixture);
   }
   // Every filter, Enter without an active entry.
-  for (let f = 1; f < (persona === 'ada' ? 6 : 4); f++) {
+  for (let f = 1; f < (persona === 'ada' ? 8 : 6); f++) {
     await chooseFilter(f);
     await start('users');
     pending = { marked: false, chosen: false, how: `filter ${f}, Enter without a pick` };
@@ -144,10 +146,13 @@ describe('The one gate of the search (R-UI-099)', () => {
       if (persona === 'ada') {
         expect(admin.map((o) => o.url)).toEqual(expect.arrayContaining(['/admin/users', '/admin/users/users-bot', '/admin/groups/users']));
         // Under the Users and Groups filters, Enter without a pick opened nothing.
-        expect(opened.filter((o) => o.how.startsWith('filter 5') || o.how.startsWith('filter 6'))).toEqual([]);
+        expect(opened.filter((o) => o.how.startsWith('filter 6') || o.how.startsWith('filter 7'))).toEqual([]);
       } else {
         expect(admin).toEqual([]);
       }
+      // R-UI-015: a file's entry and the Files filter's Enter open the main area.
+      expect(opened.some((o) => o.url === '/projects/web/repositories/generic-local/files/docs/users-guide.pdf')).toBe(true);
+      expect(opened.some((o) => o.url === '/search?q=users&kind=file')).toBe(true);
       // R-UI-158: the security dashboard opens in the main area, for whoever its side bar entry is shown to.
       expect(opened.some((o) => o.url === '/security')).toBe(persona === 'auditor');
       // Enter without a pick always opens the results page.

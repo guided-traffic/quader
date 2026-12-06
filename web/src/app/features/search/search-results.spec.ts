@@ -32,11 +32,11 @@ const selectedTab = (root: HTMLElement) => text(root.querySelector('[role="tab"]
 afterEach(() => history.replaceState(null, ''));
 
 describe('The results page of the search (R-UI-098)', () => {
-  it('R-UI-098 the heading says what it shows; the tabs are Repositories, Packages, Projects and Documentation without counts; Repositories by default', async () => {
+  it('R-UI-098 R-UI-015 the heading says what it shows; the tabs are Repositories, Packages, Files, Projects and Documentation without counts; Repositories by default', async () => {
     const r = await open('generic');
     expect(text(r.root.querySelector('h1')!)).toBe('Search');
     expect(text(r.root)).toContain('What you may read that matches “generic”.');
-    expect([...r.root.querySelectorAll('[role="tab"]')].map((t) => text(t))).toEqual(['Repositories', 'Packages', 'Projects', 'Documentation']);
+    expect([...r.root.querySelectorAll('[role="tab"]')].map((t) => text(t))).toEqual(['Repositories', 'Packages', 'Files', 'Projects', 'Documentation']);
     expect(selectedTab(r.root)).toBe('Repositories');
     expect(r.repos.listFilters.at(-1)).toEqual({ q: 'generic' });
     await expectAccessible(r.root);
@@ -186,7 +186,7 @@ describe('The results page of the search (R-UI-098)', () => {
   it('R-UI-098 choosing a tab puts its kind into the address', async () => {
     const r = await open('web');
     const tabs = [...r.root.querySelectorAll<HTMLElement>('[role="tab"]')];
-    tabs[2]!.click();
+    tabs[3]!.click();
     await settle(r.fixture);
     expect(TestBed.inject(Router).url).toBe('/search?q=web&kind=project');
   });
@@ -215,7 +215,7 @@ describe('The results page of the search (R-UI-098)', () => {
   });
 
   it('R-UI-098 R-UI-099 no link of the page leads into the admin area', async () => {
-    for (const [kind, q] of [['repository', 'web'], ['package', 'ui'], ['project', 'web'], ['documentation', 'firewall']] as const) {
+    for (const [kind, q] of [['repository', 'web'], ['package', 'ui'], ['file', 'setup'], ['project', 'web'], ['documentation', 'firewall']] as const) {
       const r = await open(q, kind);
       expect(hrefs(r.root).length).toBeGreaterThan(0);
       expect(hrefs(r.root).filter((h) => h.startsWith('/admin'))).toEqual([]);

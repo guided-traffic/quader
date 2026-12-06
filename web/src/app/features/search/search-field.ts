@@ -138,6 +138,8 @@ export class SearchField {
   /** The mark of a system repository of upstream (R-UI-193, Q-UI-902). */
   protected readonly systemText = systemBadge();
   protected readonly deprecatedText = $localize`:@@mark.deprecated:Deprecated`;
+  /** The mark of a file found by a similar spelling (Q-API-500), as the results page's tab Files says it. */
+  protected readonly similarText = $localize`:@@search.files.similar:Similar name`;
   protected readonly anonymous = computed(() => !this.session.authenticated());
   protected readonly instanceAdmin = this.session.isInstanceAdmin;
   /** `/` is on for a signed-in caller whose preference allows it (Q-UI-401). */
@@ -160,6 +162,7 @@ export class SearchField {
       { value: 'all', label: $localize`:@@search.filter.all:All` },
       { value: 'repository', label: this.heading['repository']! },
       { value: 'package', label: this.heading['package']! },
+      { value: 'file', label: this.heading['file']! },
       { value: 'project', label: this.heading['project']! },
       { value: 'documentation', label: this.heading['documentation']! },
     ];
@@ -341,6 +344,7 @@ export class SearchField {
     if (entry.disabled) name += `, ${this.disabledText}`;
     if (entry.system) name += `, ${this.systemText}`;
     if (entry.deprecated) name += `, ${this.deprecatedText}`;
+    if (entry.similar) name += `, ${this.similarText}`;
     if (entry.area === 'admin') name += `, ${this.adminText}`;
     if (entry.href) name += ` ${this.newTabText}`;
     return name;
@@ -357,7 +361,7 @@ export class SearchField {
   }
 
   protected segments(entry: SearchEntry): Segment[] {
-    return this.live() && entry.kind !== 'more' && entry.kind !== 'all-projects'
+    return this.live() && entry.kind !== 'more' && entry.kind !== 'all-projects' && !entry.similar
       ? highlight(entry.label, this.term())
       : [{ text: entry.label, match: false }];
   }

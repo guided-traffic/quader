@@ -3,6 +3,10 @@ import { ApiError } from '../problem';
 import { Page, PageFetcher } from '../pagination';
 import {
   DocumentationHit,
+  FileHit,
+  FileSearchQuery,
+  FileSuggestion,
+  NameMatch,
   GroupSuggestion,
   PackageSuggestion,
   ProjectSuggestion,
@@ -24,6 +28,49 @@ import {
  */
 
 const DEFAULT_KINDS: readonly SuggestionKind[] = ['repository', 'package', 'project'];
+
+/** One edit apart: a letter missing, one too many or another (the fake's stand-in for pg_trgm's similar words, Q-API-500). */
+function oneEdit(a: string, b: string): boolean {
+  if (a === b || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  return a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i);
+}
+
+/** The rung a name matches a text on, as the server's ladder in outline (Q-API-500), or null. */
+export function fakeMatch(name: string, text: string): NameMatch | null {
+  const n = name.toLowerCase();
+  const t = text.trim().toLowerCase();
+  if (n === t) return 'exact';
+  if (n.startsWith(t)) return 'prefix';
+  if (new RegExp(`[^a-z0-9]${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(n)) return 'word';
+  if (t.length >= 3 && n.includes(t)) return 'part';
+  if (t.length >= 4 && !/\s/.test(t) && n.split(/[^a-z0-9]+/).some((w) => w.length >= 4 && oneEdit(w, t))) return 'similar';
+  return null;
+}
+
+const RUNGS: readonly NameMatch[] = ['exact', 'prefix', 'word', 'part', 'similar'];
+
+/** A file of the fixtures: every member the API answers. */
+export function fileHit(project: string, repository: string, path: string, over: Partial<FileHit> = {}): FileHit {
+  const name = path.slice(path.lastIndexOf('/') + 1);
+  return {
+    project,
+    repository,
+    format: 'generic',
+    path,
+    name,
+    size: 48_211,
+    mediaType: 'application/octet-stream',
+    createdAt: '2026-12-01T09:12:44Z',
+    modifiedAt: '2026-12-01T09:12:44Z',
+    sha256: '9f2c1d0b6a1e7b6f0c4e2a9d8b7f6e5d4c3b2a1908f7e6d5c4b3a2918f7e6d5c',
+    package: null,
+    contentUrl: `/api/v1/projects/${project}/repositories/${repository}/content/${path}`,
+    downloadUrl: `https://quader.example.com/files/${project}/${repository}/${path}`,
+    ...over,
+  };
+}
 
 function abortError(): DOMException {
   return new DOMException('The request was cancelled.', 'AbortError');
@@ -92,6 +139,22 @@ export class FakeSearchApi extends SearchApi {
   ];
   /** Each text the documentation list was asked for, in order. */
   readonly documentationQueries: string[] = [];
+  /** The files of the file search (R-API-028) and of the suggestions' kind `file`. */
+  fileHits: FileHit[] = [
+    fileHit('web', 'generic-local', 'installers/setup'),
+    fileHit('web', 'generic-local', 'installers/setup-guide.pdf'),
+    fileHit('web', 'generic-local', 'readme-setup.txt'),
+    fileHit('web', 'generic-local', 'installers/1.4/QuaderSetup.msi'),
+    fileHit('web', 'generic-local', 'installers/settup.exe'),
+    fileHit('web', 'npm-local', '@web/ui-kit/-/ui-kit-1.4.0.tgz', {
+      format: 'npm',
+      package: { id: 'pkg_nzyg2acao5swel3vnewww2lu', name: '@web/ui-kit', key: '@web/ui-kit', version: '1.4.0' },
+    }),
+  ];
+  /** Every query of the file search, in order. */
+  readonly fileQueries: FileSearchQuery[] = [];
+  /** Set to answer the file search with this error. */
+  filesFailure: ApiError | null = null;
   serviceAccounts: ServiceAccountSuggestion[] = [
     { name: 'ci-bot', description: 'Publishes from the pipeline', project: null },
     { name: 'web/deploy', description: '', project: 'web' },
@@ -169,6 +232,15 @@ export class FakeSearchApi extends SearchApi {
     if (kinds.includes('documentation')) {
       out.documentation = cut(this.documentationHits.filter((d) => matches(d.name, d.shortDescription)));
     }
+    if (kinds.includes('file')) {
+      // Beside packages a file of a package format is suggested by its checksum only (Q-API-501).
+      const byName = !kinds.includes('package');
+      out.files = cut(
+        this.ranked(this.fileHits, request.q)
+          .filter((h) => byName || h.format === 'generic')
+          .map((h): FileSuggestion => ({ project: h.project, repository: h.repository, format: h.format, path: h.path, name: h.name, match: h.match })),
+      );
+    }
     return out;
   }
 
@@ -181,6 +253,43 @@ export class FakeSearchApi extends SearchApi {
       const items = rows.slice(start, start + limit);
       return { items, nextCursor: start + limit < rows.length ? String(start + limit) : null };
     };
+  }
+
+  override files(query: FileSearchQuery): PageFetcher<FileHit> {
+    this.fileQueries.push(query);
+    return async (cursor: string | null, limit: number): Promise<Page<FileHit>> => {
+      if (this.filesFailure) throw this.filesFailure;
+      let rows: FileHit[] = this.fileHits;
+      if (query.checksum) rows = rows.filter((h) => h.sha256 === query.checksum!.replace(/^sha256:/, '').toLowerCase());
+      else if (query.name) rows = this.ranked(rows, query.name);
+      if (query.repository?.length) rows = rows.filter((h) => query.repository!.includes(`${h.project}/${h.repository}`));
+      if (query.format?.length) rows = rows.filter((h) => query.format!.includes(h.format));
+      if (query.project) rows = rows.filter((h) => h.project === query.project);
+      if (query.pathGlob) {
+        // `**` any segments, `*` within a segment, `?` one character; every other character literal.
+        const pattern = query.pathGlob
+          .split('**')
+          .map((part) => part.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]'))
+          .join('.*');
+        const re = new RegExp(`^${pattern}$`);
+        rows = rows.filter((h) => re.test(h.path));
+      }
+      if (query.sort === 'name') rows = [...rows].sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+      if (query.sort === '-modifiedAt' || query.sort === 'modifiedAt') {
+        const sign = query.sort === 'modifiedAt' ? 1 : -1;
+        rows = [...rows].sort((a, b) => sign * a.modifiedAt.localeCompare(b.modifiedAt));
+      }
+      const start = cursor ? Number(cursor) : 0;
+      return { items: rows.slice(start, start + limit), nextCursor: start + limit < rows.length ? String(start + limit) : null };
+    };
+  }
+
+  /** The files whose name matches the text, best rung first, then by name, each with its rung (Q-API-500). */
+  private ranked(rows: readonly FileHit[], text: string): FileHit[] {
+    return rows
+      .map((h) => ({ ...h, match: fakeMatch(h.name, text) ?? undefined }))
+      .filter((h): h is FileHit & { match: NameMatch } => h.match !== undefined)
+      .sort((a, b) => RUNGS.indexOf(a.match) - RUNGS.indexOf(b.match) || a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
   }
 
   private held(signal: AbortSignal | undefined): Promise<void> {

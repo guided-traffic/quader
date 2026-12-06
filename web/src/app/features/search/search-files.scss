@@ -1,0 +1,74 @@
+// The tab Files of the results page (R-UI-015): a hit's folder and version under its name, the mark of a similar name, the date ranges
+// of the drawer.
+
+// The matched part of a name is bold and the rest of it regular, as in the field's suggestions; nothing else is coloured (Q-UI-409). In
+// the row's usual weight the bold part did not show.
+.quader-data-table th .entry-name {
+  font-weight: 400;
+
+  b {
+    font-weight: 700;
+  }
+}
+
+// The file's icon, muted, centred on the name's first line (`.icon-name`).
+.hit-icon {
+  color: var(--quader-text-muted);
+  font-size: 1.125rem;
+  line-height: inherit;
+  block-size: 1lh;
+  display: flex;
+  align-items: center;
+}
+
+.hit-name {
+  overflow-wrap: anywhere;
+}
+
+.similar-mark {
+  margin-inline-start: var(--quader-space-1);
+}
+
+// The size stays whole with its dot where the line breaks.
+.hit-size {
+  white-space: nowrap;
+}
+
+// The folder, the size and the version, muted as every second line of a row; a link takes the link's colour where it is pointed at.
+.quader-data-table th .hit-facts {
+  display: block;
+  overflow-wrap: anywhere;
+
+  a {
+    color: inherit;
+    font-weight: 400;
+  }
+
+  a:hover,
+  a:focus-visible {
+    color: var(--quader-link);
+  }
+}
+
+.hit-folder {
+  .material-icons {
+    font-size: 1rem;
+    vertical-align: -0.2em;
+    margin-inline-end: var(--quader-space-1);
+  }
+}
+
+.hit-package {
+  white-space: normal;
+}
+
+.date-range {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--quader-space-3);
+}
+
+.file-hits-next .hint {
+  margin: 0;
+  max-inline-size: 60ch;
+}

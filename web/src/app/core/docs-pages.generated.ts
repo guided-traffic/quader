@@ -22,6 +22,7 @@ export interface DocPages {
     | 'your-preferences'
     | 'your-settings';
   'get-started/search':
+    | 'find-a-file'
     | 'for-administrators'
     | 'how-a-name-is-matched'
     | 'open-the-field'

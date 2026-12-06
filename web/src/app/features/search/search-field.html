@@ -132,6 +132,10 @@
     @if (e.system) {
       <span class="badge" aria-hidden="true">{{ systemText }}</span>
     }
+    <!-- A file found by a similar spelling (Q-API-500): nothing of the text is bold, the mark says why it is listed. -->
+    @if (e.similar) {
+      <span class="badge" aria-hidden="true">{{ similarText }}</span>
+    }
     <!-- A deprecated package (R-API-085): the mark of every list; the word is part of the option's name. -->
     @if (e.deprecated) {
       <quader-deprecation-mark aria-hidden="true" [deprecation]="true" />

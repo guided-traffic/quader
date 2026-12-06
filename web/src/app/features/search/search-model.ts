@@ -6,6 +6,8 @@ import { letterOf } from '../../shared/ui/project-mark';
 import { isSystemRepository, isUpstreamProject } from '../../core/upstream-project';
 import { termsOf } from './highlight';
 import { shownUserName } from '../../shared/access/local-administrator';
+import { filesCommands } from '../../core/project-links';
+import { iconOf } from '../repositories/content/file-paths';
 
 /** The filter of the field (R-UI-095): **All**, a kind of the main area, or for an instance administrator users or groups. */
 export type SearchFilter = 'all' | SuggestionKind;
@@ -21,7 +23,7 @@ export interface SearchEntry {
    */
   readonly id: string;
   readonly area: Area;
-  readonly kind: 'place' | 'repository' | 'package' | 'project' | 'documentation' | 'page' | 'user' | 'group' | 'more' | 'all-projects';
+  readonly kind: 'place' | 'repository' | 'package' | 'file' | 'project' | 'documentation' | 'page' | 'user' | 'group' | 'more' | 'all-projects';
   /** The name shown; matched text in it is bold while a text is typed. */
   readonly label: string;
   /** The muted part after "·": a repository's project, a package's project and repository, a project's key, a username. */
@@ -40,6 +42,8 @@ export interface SearchEntry {
   readonly disabled?: boolean;
   /** A system repository of the project `upstream`, marked **System** among the others (R-UI-193, Q-UI-902). */
   readonly system?: boolean;
+  /** A file found by a similar spelling of its name (Q-API-500): it holds nothing of the text to mark, so it says why it is here. */
+  readonly similar?: boolean;
   /** A package whose latest version is deprecated, marked as every list marks it (R-API-085, Q-UI-1300). */
   readonly deprecated?: boolean;
   /** Whether the label is a name the typed text matched (keys and names are `translate="no"`). */
@@ -59,12 +63,13 @@ export interface SearchGroup {
 }
 
 /**
- * The kinds a filter asks for: the main area's four (the documentation of collections, R-ANS-058, among them), and users and groups for
- * an instance administrator under **All**.
+ * The kinds a filter asks for: the main area's five (files, R-UI-015, and the documentation of collections, R-ANS-058, among them), and
+ * users and groups for an instance administrator under **All**. Under **All** the server suggests by name only the files of a format
+ * without package names, and every file by its checksum; a package format's file is found as its package (Q-API-501).
  */
 export function kindsOf(filter: SearchFilter, instanceAdmin: boolean): SuggestionKind[] {
   if (filter !== 'all') return [filter];
-  const main: SuggestionKind[] = ['repository', 'package', 'project', 'documentation'];
+  const main: SuggestionKind[] = ['repository', 'package', 'file', 'project', 'documentation'];
   return instanceAdmin ? [...main, 'user', 'group'] : main;
 }
 
@@ -232,6 +237,7 @@ export function headings(): Record<string, string> {
     'admin-area': $localize`:@@search.group.admin-area:Admin area`,
     repository: $localize`:@@search.group.repositories:Repositories`,
     package: $localize`:@@search.group.packages:Packages`,
+    file: $localize`:@@search.group.files:Files`,
     project: $localize`:@@search.group.projects:Projects`,
     documentation: $localize`:@@search.group.documentation:Documentation`,
     pages: $localize`:@@search.group.pages:Pages`,
@@ -242,15 +248,15 @@ export function headings(): Record<string, string> {
 }
 
 /** The "All … for" line of a main-area group whose answer says `more` (R-UI-097). */
-function moreEntry(kind: 'repository' | 'package' | 'project' | 'documentation', q: string): SearchEntry {
-  const label =
-    kind === 'repository'
-      ? $localize`:@@search.more.repositories:All repositories for “${q}:text:”`
-      : kind === 'package'
-        ? $localize`:@@search.more.packages:All packages for “${q}:text:”`
-        : kind === 'documentation'
-          ? $localize`:@@search.more.documentation:All documentation for “${q}:text:”`
-          : $localize`:@@search.more.projects:All projects for “${q}:text:”`;
+function moreEntry(kind: 'repository' | 'package' | 'file' | 'project' | 'documentation', q: string): SearchEntry {
+  const labels: Record<typeof kind, string> = {
+    repository: $localize`:@@search.more.repositories:All repositories for “${q}:text:”`,
+    package: $localize`:@@search.more.packages:All packages for “${q}:text:”`,
+    file: $localize`:@@search.more.files:All files for “${q}:text:”`,
+    documentation: $localize`:@@search.more.documentation:All documentation for “${q}:text:”`,
+    project: $localize`:@@search.more.projects:All projects for “${q}:text:”`,
+  };
+  const label = labels[kind];
   return { id: `more-${kind}-${q}`, area: 'main', kind: 'more', label, icon: 'arrow_forward', literal: false, commands: ['/search'], queryParams: { q, kind } };
 }
 
@@ -267,7 +273,7 @@ export interface LiveInput {
 }
 
 /**
- * The typed list (R-UI-097, Q-UI-407): Repositories, Packages, Projects, Documentation (R-ANS-058), Pages; then, for an
+ * The typed list (R-UI-097, Q-UI-407): Repositories, Packages, Files (R-UI-015), Projects, Documentation (R-ANS-058), Pages; then, for an
  * instance administrator, Admin pages,
  * Users and Groups. Five per group, three for the pages, ten with a kind chosen (the server cut the answer at its `limit`); a group
  * without a match is left out; a main-area group whose answer says `more` ends with its **All … for** line.
@@ -298,6 +304,23 @@ export function liveGroups(input: LiveInput): SearchGroup[] {
       }),
     );
     add('package', 'main', answer.packages.more ? [...rows, moreEntry('package', q)] : rows);
+  }
+  if (answer.files) {
+    // A file (R-UI-015): the file's icon, its name, where it is muted; it opens the file's page in its repository's files.
+    const rows = answer.files.items.map(
+      (f): SearchEntry => ({
+        id: `live-f-${f.project}/${f.repository}/${f.path}`,
+        area: 'main',
+        kind: 'file',
+        label: f.name,
+        secondary: `${f.project} / ${f.repository}`,
+        icon: iconOf('file'),
+        literal: true,
+        ...(f.match === 'similar' ? { similar: true } : {}),
+        commands: filesCommands(`${f.project}/${f.repository}`, f.path.split('/')),
+      }),
+    );
+    add('file', 'main', answer.files.more ? [...rows, moreEntry('file', q)] : rows);
   }
   if (answer.projects) {
     const rows = answer.projects.items.map((p) => projectEntry(p.key, p.displayName, 'live'));
@@ -367,9 +390,9 @@ export function liveGroups(input: LiveInput): SearchGroup[] {
 }
 
 /** The tab of the results page that the first group with a suggestion names (R-UI-098). */
-export function firstKindOf(groups: readonly SearchGroup[]): 'repository' | 'package' | 'project' | 'documentation' | null {
+export function firstKindOf(groups: readonly SearchGroup[]): 'repository' | 'package' | 'file' | 'project' | 'documentation' | null {
   for (const g of groups) {
-    if (g.id === 'repository' || g.id === 'package' || g.id === 'project' || g.id === 'documentation') return g.id;
+    if (g.id === 'repository' || g.id === 'package' || g.id === 'file' || g.id === 'project' || g.id === 'documentation') return g.id;
   }
   return null;
 }

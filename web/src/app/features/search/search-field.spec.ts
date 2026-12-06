@@ -8,7 +8,7 @@ import { SearchApi } from '../../api/search-api';
 import { SessionApi } from '../../api/session-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
 import { FakeRepositoriesApi } from '../../api/testing/fakes-catalog';
-import { FakeSearchApi } from '../../api/testing/fakes-search';
+import { FakeSearchApi, fileHit } from '../../api/testing/fakes-search';
 import { BrowserStorage } from '../../core/storage';
 import { spokenText } from '../../testing/axe';
 import { expectAccessible, renderScreen, settle, text, waitUntil } from '../../testing/screen';
@@ -107,7 +107,7 @@ describe('The search field (R-UI-095)', () => {
     filter.click();
     await settle(fixture);
     const items = said([...document.querySelectorAll('.search-filter-menu [role="menuitemradio"]')]);
-    expect(items).toEqual(['All', 'Repositories', 'Packages', 'Projects', 'Documentation']);
+    expect(items).toEqual(['All', 'Repositories', 'Packages', 'Files', 'Projects', 'Documentation']);
   });
 
   it('R-UI-095 R-UI-098 the results page keeps its text in the field; its kind is the tab, not the filter, so no chip shows', async () => {
@@ -129,7 +129,7 @@ describe('The search field (R-UI-095)', () => {
     root.querySelector<HTMLButtonElement>('.search-filter')!.click();
     await settle(fixture);
     const items = [...document.querySelectorAll<HTMLElement>('.search-filter-menu [role="menuitemradio"]')];
-    expect(said(items)).toEqual(['All', 'Repositories', 'Packages', 'Projects', 'Documentation', 'Users, Admin area', 'Groups, Admin area']);
+    expect(said(items)).toEqual(['All', 'Repositories', 'Packages', 'Files', 'Projects', 'Documentation', 'Users, Admin area', 'Groups, Admin area']);
     items[2]!.click();
     await settle(fixture);
     expect(text(root.querySelector('.search-chip')!)).toContain('Packages');
@@ -259,7 +259,7 @@ describe('Live suggestions (R-UI-097)', () => {
     typeText(root, 'vend');
     expect(search.requests).toHaveLength(0);
     await answered(fixture, root);
-    expect(search.requests.map((r) => [r.q, r.kinds?.join(','), r.limit])).toEqual([['vend', 'repository,package,project,documentation', 5]]);
+    expect(search.requests.map((r) => [r.q, r.kinds?.join(','), r.limit])).toEqual([['vend', 'repository,package,file,project,documentation', 5]]);
     expect(search.sentAt[0]! - last).toBeGreaterThanOrEqual(250 - EARLY_MS);
     expect(groupNames(root)).toEqual(['Repositories']);
     const first = options(root)[0]!;
@@ -322,6 +322,40 @@ describe('Live suggestions (R-UI-097)', () => {
     repos[5]!.click();
     await settle(fixture);
     expect(TestBed.inject(Router).url).toBe('/search?q=web&kind=repository');
+  });
+
+  it('R-UI-015 R-API-060 files follow the packages: under All a generic file by its name, under Files every format\'s; a similar name is marked, not bold', async () => {
+    const { root, fixture, search } = await render('sam', {
+      setup: (get) => {
+        const s = get(SearchApi) as FakeSearchApi;
+        s.fileHits = [
+          fileHit('web', 'generic-local', 'installers/setup-guide.pdf'),
+          fileHit('web', 'generic-local', 'installers/settup.exe'),
+          fileHit('web', 'npm-local', 'setup-kit/-/setup-kit-1.0.0.tgz', { format: 'npm', name: 'setup-kit-1.0.0.tgz' }),
+        ];
+      },
+    });
+    await open(fixture, root);
+    typeText(root, 'setup');
+    await answered(fixture, root);
+    expect(groupNames(root)).toContain('Files');
+    const files = options(root.querySelector('[role="group"][aria-label="Files"]')!);
+    expect(said(files)).toEqual(['setup-guide.pdf · web / generic-local', 'settup.exe · web / generic-local, Similar name']);
+    expect(text(files[0]!.querySelector('b')!)).toBe('setup');
+    expect(files[1]!.querySelector('b')).toBeNull();
+    expect(text(files[1]!.querySelector('.badge')!)).toBe('Similar name');
+    files[0]!.click();
+    await settle(fixture);
+    expect(TestBed.inject(Router).url).toBe('/projects/web/repositories/generic-local/files/installers/setup-guide.pdf');
+    // Under the kind Files, every format's file by its name, ten at most.
+    root.querySelector<HTMLButtonElement>('.search-filter')!.click();
+    await settle(fixture);
+    [...document.querySelectorAll<HTMLElement>('.search-filter-menu [role="menuitemradio"]')].find((m) => text(m) === 'Files')!.click();
+    await settle(fixture);
+    typeText(root, 'setup');
+    await answered(fixture, root);
+    expect(search.requests.at(-1)).toMatchObject({ q: 'setup', kinds: ['file'], limit: 10 });
+    expect(options(root)).toHaveLength(3);
   });
 
   it('R-UI-193 a system repository is suggested with the badge System, heard in its name; a team\'s repository of the same key is not marked', async () => {

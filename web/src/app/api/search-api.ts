@@ -17,6 +17,37 @@ export type ServiceAccountSuggestion = Schema<'ServiceAccountSuggestion'>;
 export type TokenSuggestion = Schema<'TokenSuggestion'>;
 /** An entry of a collection's documentation that the search across collections found (R-ANS-058). */
 export type DocumentationHit = Schema<'DocumentationHit'>;
+/** A file of the suggestions (R-API-060, kind `file`): its project, repository, path and name, and the rung its name matched on. */
+export type FileSuggestion = Schema<'FileSuggestion'>;
+/** A file of the file search (R-API-028): one stored copy, in the repository that holds it. */
+export type FileHit = Schema<'FileHit'>;
+/** The rung of the ladder a name matched the text on (Q-API-500): `exact`, `prefix`, `word`, `part` or `similar`. */
+export type NameMatch = Schema<'NameMatch'>;
+/** The orders of the file search (Q-API-503): the ladder, the name, or the last change. */
+export type FileSort = NonNullable<NonNullable<operations['searchItems']['parameters']['query']>['sort']>;
+
+/** The parameters of `GET /api/v1/search/items` (R-API-028); each is one field of the tab Files and one parameter of its address. */
+export interface FileSearchQuery {
+  /** A text of the name, 2 to 100 characters. */
+  readonly name?: string;
+  /** A checksum in one of its forms (`checksumOf`). */
+  readonly checksum?: string;
+  /** A glob over the path: `*` within a segment, `**` across segments, `?` one character. */
+  readonly pathGlob?: string;
+  /** Qualified repository names `<project>/<key>`; a virtual repository stands for its members. */
+  readonly repository?: readonly string[];
+  readonly project?: string;
+  readonly format?: readonly string[];
+  /** RFC 3339 times; each range is `[from, to)`. */
+  readonly createdFrom?: string;
+  readonly createdTo?: string;
+  readonly modifiedFrom?: string;
+  readonly modifiedTo?: string;
+  readonly lastDownloadedFrom?: string;
+  readonly lastDownloadedTo?: string;
+  readonly notDownloadedSince?: string;
+  readonly sort?: FileSort;
+}
 
 /** A kind of the suggestions: `user`, `group` and `service_account` need `identities:read`, else the answer is 403 (Q-API-272). */
 export type SuggestionKind = NonNullable<
@@ -42,6 +73,8 @@ export abstract class SearchApi {
   abstract suggest(request: SuggestRequest): Promise<SearchSuggestions>;
   /** `GET /api/v1/search/documentation?q=`: the modules, plugins and roles of the newest version of every collection (R-ANS-058). */
   abstract documentation(q: string, project?: string): PageFetcher<DocumentationHit>;
+  /** `GET /api/v1/search/items`: the files of every format the caller may list, best match first (R-API-028). */
+  abstract files(query: FileSearchQuery): PageFetcher<FileHit>;
 }
 
 @Injectable()
@@ -64,5 +97,9 @@ export class HttpSearchApi extends SearchApi {
 
   documentation(q: string, project?: string): PageFetcher<DocumentationHit> {
     return this.client.page<DocumentationHit>('/api/v1/search/documentation', cleanQuery({ q, project }));
+  }
+
+  files(query: FileSearchQuery): PageFetcher<FileHit> {
+    return this.client.page<FileHit>('/api/v1/search/items', cleanQuery(query));
   }
 }

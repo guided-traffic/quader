@@ -48,7 +48,9 @@ import { gradedPackage, manyVersionsPackage, publicGradedPackage, runtimeEndedPa
 import { screenUpload, screenUploadPackage, screenUploadSymbols } from './screen-upload';
 import { anonymousCard, anonymousEndOfLife, anonymousFindings } from './anonymous-vulnerabilities';
 import { bastionScreens } from './bastion-gui';
-import { malwarePackage, quarantine } from './malware';
+import { malwarePackage, quarantine, sharedBytes } from './malware';
+import { fileHits, fileSuggestions, installerSha256 } from './search-files';
+import { createHash } from 'node:crypto';
 import { widestRow } from './version-widths';
 import { gradeDetailsVersion, gradeDetailsVersions, javaArchivesVersion, javaArchivesVersions } from './grade-details';
 import { controllerAtWork, controllerIdle, coverageCounted, scannersWithCalls } from './malware-controller';
@@ -3897,6 +3899,21 @@ export const screens: readonly Screen[] = [
   },
   // The documentation searched across collections (R-ANS-058): the tab's entries, answered in the browser (namespaces.ts).
   { id: 'search-results-documentation', path: '/ui/search?q=firewall&kind=documentation', kinds: all, walk: documentationHits, de: true },
+  // The file search (R-UI-015): the tab Files for a text with a hit on every rung of the ladder and its drawer; every copy of one
+  // content by its checksum, in three repositories; a long answer with Load more; a text no file matches; a filter that leaves none,
+  // with its chips and Clear all filters; and the top bar's field with files under All and under the filter Files.
+  { id: 'search-results-files', path: '/ui/search?q=setup&kind=file', kinds: all, walk: fileHits, de: true, tables: searchHits, states: { filters: { widths: [1440, 390] } } },
+  {
+    id: 'search-results-files-checksum',
+    path: `/ui/search?q=${createHash('sha256').update(sharedBytes).digest('hex')}&kind=file`,
+    kinds: ['admin'],
+    tables: searchHits,
+  },
+  { id: 'search-results-files-copies', path: `/ui/search?q=sha256:${installerSha256}&kind=file`, kinds: ['admin'], tables: searchHits },
+  { id: 'search-results-files-long', path: '/ui/search?q=icon&kind=file', kinds: ['plain'], de: true, tables: searchHits },
+  { id: 'search-results-files-none', path: '/ui/search?q=zzqx&kind=file', kinds: ['plain'], de: true },
+  { id: 'search-results-files-filtered', path: '/ui/search?q=setup&kind=file&format=nuget&pathGlob=installers/**', kinds: ['plain'], de: true },
+  { id: 'search-field-files', path: '/ui/projects', kinds: ['plain'], walk: fileSuggestions, de: true },
   { id: 'repositories', path: `${P}/repositories`, kinds: all, walk: filtersOpen(repositoryChips), widths: [1100] },
   // The column Size of a project's list in both languages, sizes from KiB to TiB (R-UI-020; the owner, 2026-12-03); the walk of the
   // list above names its controls in English.

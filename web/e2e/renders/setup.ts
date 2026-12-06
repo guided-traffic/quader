@@ -22,6 +22,7 @@ import {
 } from './seed';
 import { authFile, edge, outDir, stateDir } from './paths';
 import { seedMalwareContent, seedMalwareVerdicts } from './malware';
+import { seedSearchFiles } from './search-files';
 import { seedSignatures, seedSignatureSettings, trustSettled } from './signatures';
 import { resetImageScans, seedScannerReplicas } from './scanners';
 import { seedBackupRuns } from './backups';
@@ -84,6 +85,8 @@ export default async function setup(): Promise<void> {
     seedSizes();
     // After the content, whose blobs the verdicts name, and the auditor's sign-in, who released two of them (R-MAL-024, R-MAL-025).
     await seedMalwareContent(admin);
+    // The files of the file search's renders (R-UI-015); before the verdicts, which leave a file without one waiting.
+    await seedSearchFiles(admin);
     seedMalwareVerdicts();
     // The scanner replicas, with the database in use the verdicts name (R-OPS-048).
     seedScannerReplicas();

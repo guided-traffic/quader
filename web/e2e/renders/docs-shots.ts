@@ -72,6 +72,9 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'sign-in', screen: 'login', kind: 'anonymous', state: '', region: 'main', height: 548 },
   { id: 'shell-project', screen: 'repository-npm-local', kind: 'plain', state: '', region: 'body' },
   { id: 'search-open', screen: 'search-field', kind: 'power', state: 'search-empty', region: 'body', height: 520 },
+  // The tab Files for `setup` (R-UI-015): the seed's files of search-files.ts on every rung of the ladder; sizes and ages masked.
+  // Bounded to its first rows: the manual's shots share 6 MiB (internal/manual).
+  { id: 'search-files', screen: 'search-results-files', kind: 'plain', state: '', region: 'main quader-search-files', maskNumbers: true, height: 250 },
   { id: 'repository-images', screen: 'repository-oci', kind: 'plain', state: '', region: 'main' },
   { id: 'packages-install', screen: 'packages-row-menu', kind: 'plain', state: 'row-menu', region: 'body' },
   { id: 'package-version', screen: 'package-version-npm', kind: 'plain', state: '', region: 'main', maskNumbers: true },

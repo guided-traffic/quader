@@ -23,9 +23,11 @@ import { Component, ViewEncapsulation, input } from '@angular/core';
       border-block-start: 1px solid var(--quader-border);
     }
 
+    /* A sentence that quotes what was searched (a checksum of 64 digits, R-UI-015) breaks inside it rather than widen the page. */
     quader-empty-state .empty-state-text {
       margin: 0;
       color: var(--quader-text-muted);
+      overflow-wrap: anywhere;
     }
   `,
 })

@@ -79,9 +79,12 @@ import { AddressField } from '../address-field';
       margin-inline-start: var(--quader-space-1);
     }
 
+    /* A description that quotes what was typed (a checksum of 64 digits in the search's, R-UI-015) breaks inside it rather than widen
+       the page at 390 px. */
     quader-page-header .page-header-description {
       margin: 0;
       color: var(--quader-text-muted);
+      overflow-wrap: anywhere;
     }
 
     /* A badge that names the kind of a detail page's object keeps its own width (Q-UI-307). */

@@ -31,6 +31,7 @@ import { UploadDialog, UploadDialogData } from './upload-dialog';
       [generic]="generic()"
       [disabled]="disabled()"
       [unlisted]="unlisted()"
+      [searchFiles]="true"
     >
       @if (permissions().deploy || (permissions().delete && path() !== '')) {
         <div folderActs class="files-actions">

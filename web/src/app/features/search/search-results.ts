@@ -37,9 +37,18 @@ import { MalwareSignaturesStore } from '../../core/malware-signatures';
 import { GradeLabel } from '../../shared/vulnerability/grade';
 import { gradesShown } from '../../shared/vulnerability/grade-words';
 import { SecurityCell, packageSecurityColumns } from '../../shared/vulnerability/security-cell';
+import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
+import { FileFilters, dayOf } from './file-search';
+import { SearchFiles } from './search-files';
+
+type Param = string | readonly string[] | undefined;
+
+function many(value: Param): string[] {
+  return value === undefined ? [] : typeof value === 'string' ? [value] : [...value];
+}
 
 /** The tabs of the page, in their order (R-UI-098). */
-export const RESULT_KINDS = ['repository', 'package', 'project', 'documentation'] as const;
+export const RESULT_KINDS = ['repository', 'package', 'file', 'project', 'documentation'] as const;
 export type ResultKind = (typeof RESULT_KINDS)[number];
 
 /** Rows per page of each tab, with **Load more** (R-API-010). */
@@ -71,6 +80,7 @@ const whereColumn: TableColumn = { id: 'where', label: $localize`:@@search.col.w
     RouterLink,
     DataTable,
     DeprecationMark,
+    SearchFiles,
     FormatMark,
     FormatWord,
     LatestCell,
@@ -229,6 +239,18 @@ const whereColumn: TableColumn = { id: 'where', label: $localize`:@@search.col.w
           </quader-data-table>
         </ng-template>
       </quader-tab>
+      <quader-tab [label]="labels.file">
+        <ng-template quaderTabContent>
+          <!-- Every file the caller may list, of every format, by its name, its checksum or its path (R-UI-015, R-API-028). -->
+          <quader-search-files
+            [term]="term()"
+            [filters]="fileFilters()"
+            [sort]="sort()"
+            [formats]="formatList()"
+            [formatLabel]="formatLabelOf"
+          />
+        </ng-template>
+      </quader-tab>
       <quader-tab [label]="labels.project">
         <ng-template quaderTabContent>
           <quader-data-table
@@ -360,6 +382,32 @@ export class SearchResults {
     return s === 'relevance' ? null : { column: 'grade', direction: s.startsWith('-') ? 'desc' : 'asc' };
   });
 
+  /** The filters of the tab Files (R-UI-015), each a parameter of the address named as the API names it. */
+  readonly pathGlob = input<string | undefined>();
+  readonly repository = input<Param>();
+  readonly project = input<string | undefined>();
+  readonly format = input<Param>();
+  readonly createdFrom = input<string | undefined>();
+  readonly createdTo = input<string | undefined>();
+  readonly modifiedFrom = input<string | undefined>();
+  readonly modifiedTo = input<string | undefined>();
+  readonly lastDownloadedFrom = input<string | undefined>();
+  readonly lastDownloadedTo = input<string | undefined>();
+  readonly notDownloadedSince = input<string | undefined>();
+  protected readonly fileFilters = computed<FileFilters>(() => ({
+    pathGlob: this.pathGlob() ?? '',
+    repository: many(this.repository()),
+    project: this.project() ?? '',
+    format: many(this.format()),
+    createdFrom: dayOf(this.createdFrom()),
+    createdTo: dayOf(this.createdTo()),
+    modifiedFrom: dayOf(this.modifiedFrom()),
+    modifiedTo: dayOf(this.modifiedTo()),
+    lastDownloadedFrom: dayOf(this.lastDownloadedFrom()),
+    lastDownloadedTo: dayOf(this.lastDownloadedTo()),
+    notDownloadedSince: dayOf(this.notDownloadedSince()),
+  }));
+
   /** The first group that had a suggestion when Enter was pressed, handed over by the field (navigation state). */
   private readonly firstKind = signal<ResultKind | null>(
     ((): ResultKind | null => {
@@ -383,11 +431,14 @@ export class SearchResults {
   protected readonly projects = new PagedResource<Project>(PAGE);
   protected readonly documentation = new PagedResource<DocumentationHit>(PAGE);
   private readonly formats = resource({ loader: () => this.repositoriesApi.formats() });
+  protected readonly formatList = computed(() => valueOf(this.formats) ?? []);
+  protected readonly formatLabelOf = (name: string): string => this.formatLabel(name);
 
   protected readonly heading = $localize`:@@search.results.heading:Search`;
   protected readonly labels: Record<ResultKind, string> = {
     repository: $localize`:@@search.group.repositories:Repositories`,
     package: $localize`:@@search.group.packages:Packages`,
+    file: $localize`:@@search.group.files:Files`,
     project: $localize`:@@search.group.projects:Projects`,
     documentation: $localize`:@@search.group.documentation:Documentation`,
   };
@@ -465,10 +516,27 @@ export class SearchResults {
         if (tab === 'repository') void this.repositories.start(this.repositoriesApi.list({ q }));
         else if (tab === 'package') void this.packages.start(this.packagesApi.list({ q, sort, include: ['vulnerabilities'] }));
         else if (tab === 'documentation') void this.documentation.start(this.searchApi.documentation(q));
-        else void this.projects.start(this.projectsApi.list({ q }));
+        else if (tab === 'project') void this.projects.start(this.projectsApi.list({ q }));
+        // The tab Files reads its own list, with its filters (search-files.ts).
       });
     });
+    // What the server changes (a push, a scan's verdict, a new repository) shows without a reload (R-UI-213): the shown tab's rows are
+    // read again in place every 30 s while the page is seen; the tab Files does the same for its own.
+    live({
+      reload: () => this.shownList()?.refresh(),
+      every: () => (this.tooShort() || this.shownList() === null ? null : LIVE_SLOW_MS),
+    });
   }
+
+  /** The list of the tab shown, null for the tab Files, which reads its own. */
+  private readonly shownList = computed((): PagedResource<unknown> | null => {
+    const tab = RESULT_KINDS[this.tab()];
+    if (tab === 'repository') return this.repositories;
+    if (tab === 'package') return this.packages;
+    if (tab === 'project') return this.projects;
+    if (tab === 'documentation') return this.documentation;
+    return null;
+  });
 
   /** The header of the grades chosen: the sort goes into the address with the text and the tab. */
   protected sortPackages(s: TableSort): void {

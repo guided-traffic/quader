@@ -56,8 +56,14 @@ export const FILES_PAGE = 200;
       <ng-content select="[folderActs]" />
     </div>
     @if (filter() && list.hasMore()) {
-      <p class="content-note filter-note" role="note" i18n="@@files.filter-partial">
-        The filter searches the {{ list.items().length }}&nbsp;entries loaded so far. Load more to search the rest.
+      <p class="content-note filter-note" role="note">
+        <span i18n="@@files.filter-partial">
+          The filter searches the {{ list.items().length }}&nbsp;entries loaded so far. Load more to search the rest.
+        </span>
+        <!-- The file search finds the name in every file below this folder at once (R-UI-015, Q-UI-513); the Bastion has none. -->
+        @if (searchFiles()) {
+          &ngsp;<a [routerLink]="['/search']" [queryParams]="searchParams()" i18n="@@files.search-folder">Search every file in this folder</a>
+        }
       </p>
     }
     <quader-data-table
@@ -172,6 +178,11 @@ export class FolderView {
   readonly disabled = input(false);
   /** The repository is unlisted (R-GENERIC-018): a refused listing is its calm sentence, not an error. */
   readonly unlisted = input(false);
+  /**
+   * The application has the file search (R-UI-015): the filter's note links to it while the folder has more to load, scoped to this
+   * repository and every file below this folder. The Bastion's page has no search.
+   */
+  readonly searchFiles = input(false);
 
   protected readonly list = new PagedResource<Child>(FILES_PAGE);
   protected readonly filter = signal('');
@@ -182,6 +193,11 @@ export class FolderView {
   });
 
   protected readonly caption = contentShapeOf('generic').itemsLabel;
+  /** The file search for the filter's text in this repository, below this folder (R-UI-015): the tab Files with its chips. */
+  protected readonly searchParams = computed(() => {
+    const dir = this.path();
+    return { q: this.filter().trim() || null, kind: 'file', repository: this.repository(), pathGlob: dir ? `${dir}/**` : null };
+  });
   /** The listing was refused as the 404 of a missing path because the caller reads the unlisted repository only by its level. */
   protected readonly refused = computed(() => this.unlisted() && this.list.error()?.status === 404);
   protected readonly emptyText = computed(() => {
