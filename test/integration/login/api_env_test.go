@@ -49,6 +49,7 @@ func (e *env) apiHandler(name string, db *postgres.DB, changes *cluster.Changes,
 	}
 	authCfg.Tokens = tokenCfg
 	authCfg.Clients = config.AuthClients{Basic: config.AuthClientBasic{Enabled: true}}
+	authCfg.CLILogin = idapi.CLILoginConfig()
 	gate := principal.Gate{Fresh: changes, Bound: 2 * time.Second, Metrics: metrics}
 	principals := principal.NewStore(principal.StoreOptions{DB: db, Cache: caches, Gate: gate, SafetyTTL: tokenCfg.CacheTTL})
 	settings := token.NewSettingsStore(token.SettingsOptions{

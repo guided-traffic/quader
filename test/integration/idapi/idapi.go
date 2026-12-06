@@ -95,6 +95,15 @@ func AuthConfig(tokens config.AuthTokens) config.Auth {
 		Sessions:   config.AuthSessions{IdleTimeout: time.Hour, AbsoluteTimeout: 12 * time.Hour, MaxPerUser: 20, RecentAuthWindow: time.Hour},
 		BreakGlass: config.AuthBreakGlass{Enabled: true, Username: "breakglass"},
 		Clients:    config.AuthClients{Basic: config.AuthClientBasic{Enabled: true}},
+		CLILogin:   CLILoginConfig(),
+	}
+}
+
+// CLILoginConfig is auth.cli_login with the defaults of the configuration (R-AUTH-034), which the settings status reports.
+func CLILoginConfig() config.AuthCLILogin {
+	return config.AuthCLILogin{
+		TTL: 10 * time.Minute, NpmWebLogin: true, TokenTTL: 720 * time.Hour,
+		PollBinding: config.CLIPollBinding{Mode: "network", IPv4Prefix: 24, IPv6Prefix: 56},
 	}
 }
 
