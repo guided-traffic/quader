@@ -106,7 +106,8 @@ Deployment per role (WP6a.3). What is left of phase 6a is its tests and the dev 
 | Invocation | Purpose |
 |---|---|
 | `quader serve --role api\|packages\|worker\|scanner\|web\|all` | Runs one replica of a role. The flag overrides `process.role`. |
-| `quader serve --role bastion` | Runs one replica of the Bastion, deployed only by the chart `quader-bastion` ([bastion.md](bastion.md) R-BAS-001, phase 5b). |
+| `quader-bastion [--config <file>] [--log-level <level>] [--version]` | The Bastion's own binary (`cmd/quader-bastion`): runs one replica of the Bastion, deployed only by the chart `quader-bastion`; no subcommand, and it links none of the main installation's subsystems ([bastion.md](bastion.md) R-BAS-001, Q-BAS-22). |
+| `quader serve --role bastion` | The same replica from the product's binary, kept only while the chart `quader-bastion` runs the product image; it goes when the Bastion's image ships (#99). |
 | `quader migrate [up\|status]` | Applies or lists the embedded migrations behind the compatibility gate (R-ARCH-026). |
 | `quader backup create\|list\|verify\|delete\|prune\|restore` | The `backup` role: creates a consistent backup into the configured S3 target, lists, verifies, deletes or prunes the backups there, or restores one into an empty installation, then exits (INV-19, [backup-and-restore.md](backup-and-restore.md) R-BAK-009, R-BAK-016, R-BAK-018 to R-BAK-021). It has no client listener and uses no Valkey. The chart runs `create` as a CronJob and `restore` as a Job. |
 | `quader admin …` | Bootstrap and recovery: local administrator ([identity-and-authentication.md](identity-and-authentication.md)), `admin config validate` ([operations-and-observability.md](operations-and-observability.md)), `admin secrets status` (R-ARCH-021; the same status is served by `GET /api/v1/system/encryption`). The local administrator commands run in an `api` pod, the only role that mounts the local administrator secret. |
@@ -123,7 +124,7 @@ role runs the same ones and is interchangeable with any other replica of that ro
 | `scanner` | a scanning tool's wrapper, called by the worker over its own listener: the analysis of container images or the malware scan, by `process.scanner_kind` (R-ARCH-036; [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-041; [malware-scanning.md](malware-scanning.md) R-MAL-005) | nothing of PostgreSQL, the object store, Valkey or the key ring: the TLS pair and the internal CA only | `<fullname>-vuln-scanner-trivy` while the image scanning is on, `<fullname>-malware-scanner-clamav` while the malware scanning is on ([ha-and-helm.md](ha-and-helm.md) R-HA-065, R-HA-068, Q-HA-372) |
 | `web` | `api` and `packages` in one process: every family | everything `api` and `packages` hold | never; a binary started outside the chart: the replica of the integration tests (Q-ARCH-295, [ha-and-helm.md](ha-and-helm.md) Q-HA-315) |
 | `all` | every role but `bastion` in one process, `scanner` included (Q-ARCH-531) | everything | never; a binary started outside the chart during development |
-| `backup`, `bastion` | unchanged: the `quader backup` subcommand (above), the Bastion's read flow ([bastion.md](bastion.md) R-BAS-001) | their own | the backup CronJob and restore Job; the chart `quader-bastion` |
+| `backup`, `bastion` | unchanged: the `quader backup` subcommand (above), the Bastion's read flow ([bastion.md](bastion.md) R-BAS-001), whose process is the binary `quader-bastion` | their own | the backup CronJob and restore Job; the chart `quader-bastion` |
 
 | Subsystem | `api` | `packages` | `worker` | `backup` | `web`, `all` |
 |---|---|---|---|---|---|

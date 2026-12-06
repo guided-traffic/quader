@@ -14,8 +14,9 @@ flowchart LR
 
 ## The two sides
 
-A Bastion is the Quader image started as `quader serve --role bastion`, installed with its own chart `quader-bastion` in a namespace or
-cluster of its own. It holds no repository list and no permission: for every read it asks the main installation, with the caller's own
+A Bastion is a program of its own, `quader-bastion`, without the main installation's code, installed with its own chart `quader-bastion`
+in a namespace or cluster of its own. Until its own image is published, the chart starts it from the Quader image as
+`quader serve --role bastion`. It holds no repository list and no permission: for every read it asks the main installation, with the caller's own
 token, whether the caller may read, and serves the bytes from its cache when the answer is yes.
 
 | | Main installation | Bastion |

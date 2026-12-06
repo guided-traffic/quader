@@ -178,8 +178,9 @@ W34-E9a, R-BAS-093), `valkey` (the main section's keys with `mode: none` as the 
 `log`, `tracing` (without `incoming_context` and `trusted_peers`: the role never continues a caller's trace context) and `runtime`. It is
 loaded by `config.LoadBastion`, which reuses the loader with `Options.Role` set: a key of any other section, in the file or the
 environment, stops startup with a message that names the key and the role (`database.host is not a key of the role bastion`), a mapping
-is walked so that the leaf is named, and `--role bastion` is the only way to select it (`process.role` is not a key of the tree). The
-only flag is `--log-level`. `http` in `bastion.main.url` is refused naming the key; the defaults and ranges are those of R-BAS-046
+is walked so that the leaf is named. It is the only tree the binary `quader-bastion` loads; `quader serve --role bastion`, kept while
+the chart runs the product image, selects it by `--role` alone (`process.role` is not a key of the tree). The only configuration flag
+is `--log-level`. `http` in `bastion.main.url` is refused naming the key; the defaults and ranges are those of R-BAS-046
 (`TestR_BAS_001_TheRoleLoadsWithTheMinimalKeysAndTheSpecDefaults`, `TestR_BAS_046_TheRangesOfTheSpecificationAreEnforced`).
 
 Keys the chart renders carry the tag `chart:"managed"` (on a field or a whole struct); `Key.ChartManaged` and the schema node

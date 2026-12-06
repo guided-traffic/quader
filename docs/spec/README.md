@@ -94,7 +94,10 @@ download list both showed go1.27.3 as current stable; raised to the patch releas
 `latest` = 22.2.3 on 2026-10-28). The Angular build is embedded into the Go binary (`embed`), so
 one container image serves UI, management API and package protocols.
 
-**INV-2 · Process model and roles.** One binary and one container image, `quader`, with roles. A
+**INV-2 · Process model and roles.** One binary and one container image, `quader`, with roles. Two internet-facing
+units have a binary of their own and link none of the product's subsystems: the public documentation site, `quader-docs`
+([architecture.md](architecture.md) R-ARCH-039), and the Bastion, `quader-bastion` ([bastion.md](bastion.md)
+[Q-BAS-22](bastion.md#q-bas-22--the-bastion-is-a-binary-of-its-own-that-links-none-of-the-main-installations-subsystems), #99). A
 role is a set of enabled subsystems and wiring areas chosen by configuration, not a separate build,
 and every role the chart deploys runs as a Deployment of its own (the task areas of
 [ADR-153](../decisions.md#adr-153--quader-is-cut-into-task-areas-roles-of-one-binary-network-seams-only-at-trust-or-load-boundaries)
@@ -122,7 +125,8 @@ built in phase 6a). Roles:
   runs one;
 - `backup` (the backup and restore commands, run as Kubernetes Job or CronJob) and `bastion` (the internet-facing
   read-only cache instance of [bastion.md](bastion.md), deployed only by the chart `quader-bastion`, without
-  PostgreSQL; Q-BAS-22), both unchanged by the cut.
+  PostgreSQL; Q-BAS-22), both unchanged by the cut. The Bastion's process is the binary `quader-bastion`; `quader serve --role
+  bastion` stays in the product's binary only while the chart runs the product image, until the Bastion's image ships.
 
 A variant of a role by path prefix or by queue is a pool of that role, rendered from chart values without code
 ([ha-and-helm.md](ha-and-helm.md) R-HA-062). The configuration key `process.role` selects the role of `quader serve`:

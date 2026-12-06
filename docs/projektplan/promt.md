@@ -2085,6 +2085,32 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   keep nine hardenings parked with a docs line (#29, #31, #33, #34, #47, #48, #49, #50, #101), recommended; (b) all 17; (c) #68, #79,
   #32, #25 only. **The owner's answer: "Ja bitte plane jetzt die umsetzung der 8 Punkte".** Planners work each out against main; the
   choices his rules do not answer are presented one at a time.
+- **#99 (H-473), a Bastion binary without the main installation's code: plan `.dev/w99-plan.md`, three packages A → B → S.** D1 of the
+  plan, **decided by the development agent: (a)** — does "without the main installation's code" include the shared `internal/config`?
+  (a) `config` stays shared, the guard lists it with its reason and the remainder is a gap (chosen: about 137 KB of 43 MB, no subsystem,
+  no I/O but the chart's file at start, nothing a request reaches); (b) split `config` now (1.5 to 2 days more, 585 importing files, collides
+  with every feature of the week that adds a key); (c) (a) now and (b) as an item of its own later. The remainder is
+  [H-2585](../spec/bastion.md#h-2585--the-bastions-binary-carries-the-main-installations-configuration-types-and-their-validation).
+  **W99-A built (the binary and the guards), in a builder's worktree, landing pending.** `cmd/quader-bastion` with `--config`,
+  `--log-level`, `--version` and no subcommand, `make build` builds both binaries, `deploy/ui-dev/bastion.sh` and `hack/bastion-measure`
+  run it; the archtest's rule is rooted at the binary (`CheckBastionBinary`), `CheckBastionModules` follows its closure into third-party
+  code and refuses the libraries of `bastionModuleBans` (with `github.com/jackc` and `filippo.io/age` held by name until W99-S),
+  `CheckProductHoldsNoBastion` keeps `internal/bastion/**` but `iface` and `cataloguebounds` out of `cmd/quader`; `internal/bastion/servedknown`
+  (W82-E's main-side decision, which put a third Bastion package into the product) moved to `internal/bastionmain/servedknown`. Spec:
+  R-BAS-001, Q-BAS-22 (now the owner's (b)), Q-BAS-50, Q-BAS-129 revised, H-473 rewritten, H-2585 new; INV-2, architecture.md's command and
+  role tables, ADR-142 and ADR-153 notes, the developer pages (bastion.md with the measurement, architecture.md, command-line.md,
+  configuration.md, build-and-test.md's archtest table, README's layout, formats.md's step 7), security/bastion.md, the manual. **Decided by
+  the development agent: `quader serve --role bastion` and `internal/app/bastion.go` stay until W99-B**, against the plan's A: the chart
+  `quader-bastion` runs the product image with `args: [serve, --role, bastion]` (asserted by `test/chart/bastion_test.go`), and so do the
+  owner's installation, `deploy/dev/bastion.sh`, the `e2e-bastion` and `e2e-oci` legs and `test/e2e/bastion_upgrade_test.go`; deleting the
+  role before the image exists would stop every Bastion at the next release. The reverse rule admits that one edge by name
+  (`productBastionHeld`), so the product's binary keeps the Bastion (−4.1 MB) until B deletes the role, the edge and the remaining subtest
+  of `cmd/quader/bastion_test.go`. Measured (linux/amd64, `-s -w`, no UI bundles in the worktree): `quader-bastion` 41.4 MB, 687 packages
+  (56 of this module, 392 third-party, 239 standard library), 65 modules; `quader` 106.2 MB, 1,181 packages, 124 modules. Tests:
+  `TestBastionBinaryGuards` 5 fixture subtests (unit, milliseconds), the three checks in `TestRealTree` on the graph the test already
+  loads (milliseconds on its 3 to 6 s), `TestBastionCommand` 7 subtests in `cmd/quader-bastion` (in process, tiny YAML, under 1 s; five
+  of them moved from `cmd/quader`, which keeps one for the role until B); no data, no new leg. CI: `make build` links one more binary (seconds with a warm
+  cache); with 25 formats constant.
 - **The owner on W-82's preview (#82, the screens of the cleanup rules, the untagged images' retention, the remote cache cleanup),
   2026-12-06: "#82 freigeben"** — lands: W82-D (migration `00206`, `oci.untagged_manifest_retention` 90 days, a remote's cache cleanup,
   never by default) and W82-C (a repository's tab Cleanup with the previewing editor, a rule's page, the badge "Löschung geplant" with

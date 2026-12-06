@@ -185,6 +185,8 @@ quader/
 ├── renovate.json             # Renovate: the Go, npm, GitHub Actions, Docker and tools/versions.env managers
 ├── cmd/quader/                # main.go (dispatch), serve.go, migrate.go, admin.go (dispatch), admin_login.go and admin_identity.go
 │                             # (the recovery and bootstrap commands of R-AUTH-015)
+├── cmd/quader-bastion/       # the Bastion's own binary: --config, --log-level, --version, no subcommand (R-BAS-001, Q-BAS-22)
+├── cmd/quader-docs/          # the public documentation site's binary (R-ARCH-039)
 ├── api/openapi.yaml          # OpenAPI 3.1 source of truth; go generate copies it into internal/api/v1
 ├── internal/
 │   ├── app/                  # composition root: components per role, start and stop order
@@ -195,15 +197,16 @@ quader/
 │   ├── api/rawfiles/         # the /files/ handler (edge of internal/files)
 │   ├── api/v1/               # management API handlers and the conventions (paging, ETag, merge patch, idempotency, CORS,
 │   │                         # rate limits); gen/ is generated (oapi-codegen); apitest/ validates responses against the document
-│   ├── archtest/             # layer, import, state and source rules, tested on fixtures in testdata/
+│   ├── archtest/             # layer, import, state and source rules, tested on fixtures in testdata/; the closures of the two
+│   │                         # internet-facing binaries (bastion.go, docsite.go) and the reverse rule that keeps cmd/quader free of the Bastion
 │   ├── audit/                # event registry (journal flag), recorder (transactional and async), store and query
 │   ├── auth/                 # the authentication stage and the failed-credential throttle; principal/ (users, groups,
 │   │                         # service accounts, provisioner), token/ (format, store, lifetime, revocation), scope/ (the scope value type, a leaf),
 │   │                         # session/ (UI sessions, CSRF, the session cache), oidc/ (providers, login flow, callback, break-glass),
 │   │                         # jws/ (compact JWS and JWK sets, a leaf the login and the CI validation share)
 │   ├── authz/                # decision point: engine, compiled grant index, epochs, policy and role service, decision audit
-│   ├── bastion/              # the Bastion's own code (R-BAS-001, bastion.md): iface (the wire contract), cataloguebounds (the catalogue's figures), answers, metrics, mainclient, cache, shared, guard, downloads, engine, server; its own packages import no subsystem of the main installation and the role enables none (archtest, transitive, with the listed exceptions of its dependency closure)
-│   ├── bastionmain/          # the main installation's side of the Bastion: the seams of the work packages (recognition, token authenticator, read-shape resolver, route observer, chain stages)
+│   ├── bastion/              # the Bastion's own code (R-BAS-001, bastion.md): iface (the wire contract), cataloguebounds (the catalogue's figures), answers, metrics, mainclient, cache, shared, guard, downloads, engine, server; the binary cmd/quader-bastion and these packages import no subsystem of the main installation (archtest: rooted at the binary, transitive, with the listed exceptions of its dependency closure, and a ban of third-party libraries)
+│   ├── bastionmain/          # the main installation's side of the Bastion: the seams of the work packages (recognition, token authenticator, read-shape resolver, route observer, chain stages); servedknown/ (whether a Bastion's downloads are known to a sweep)
 │   ├── backup/               # quader backup: contracts, run record, lease; format/ target/ fixup/ tables/ (backup.md)
 │   ├── journal/              # the revocation journal: object, ports, replay handlers (backup.md)
 │   ├── blob/                 # store, spool, digests, commit, download, GC; s3/ is the S3 client; blobtest/ fixtures

@@ -312,6 +312,11 @@ synthetic violation and asserts that the offending edge is named.
 | A download gate (`GatePackages`: malware, signatures, vulnerability block, delivery rules) imports neither `net/http` nor the server's request helpers | R-MAL-013 | `CheckGateImports` ([gates.go](../../internal/archtest/gates.go)) |
 | Only `internal/vuln/imagescan` starts a process | R-VULN-036 | `CheckProcesses` ([processes.go](../../internal/archtest/processes.go)) |
 | A template is parsed from a constant, an embedded file or a template field of the format contract, which only a format writes | R-API-030 | `CheckTemplates` ([templates.go](../../internal/archtest/templates.go)) |
+| The Bastion's binary `cmd/quader-bastion` and `internal/bastion/**` link of this module only the platform packages of `bastionAllowed` and the scoped allowances, transitively, with the exceptions of `bastionTransitive` named by importer and reason; a package written later, a format's among them, is refused until it is listed | R-BAS-001 | `CheckBastionBinary` ([bastion.go](../../internal/archtest/bastion.go)) |
+| The Bastion's binary contains none of the third-party libraries of `bastionModuleBans` (PostgreSQL's driver, the backups' encryption, the signing libraries, the management API's, `bbolt`), followed through third-party code; `bastionModuleHeld` names the two the platform packages still bring in, until their split | R-BAS-001 | `CheckBastionModules` (reads the whole graph of the same `go list`, `ListGraph`) |
+| `cmd/quader` links of `internal/bastion/**` only `iface` and `cataloguebounds`, past the one edge `productBastionHeld` names (`quader serve --role bastion`, until the Bastion's image ships); nothing else imports `internal/bastion/server` | R-BAS-001 | `CheckProductHoldsNoBastion` |
+| The Bastion's web interface reaches neither the main installation's client, nor the handover, nor the engine | R-BAS-116 | `CheckBastionGUIImports` |
+| The documentation site's binary `cmd/quader-docs` links only `docsSiteAllowed`, and no product package imports it | R-ARCH-039 | `CheckDocsSiteImports` ([docsite.go](../../internal/archtest/docsite.go)) |
 
 The checks that need types share one typed load of the tree per test process (`realTyped`), a load of some seconds.
 

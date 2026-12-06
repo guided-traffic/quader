@@ -84,9 +84,13 @@ flowchart LR
 
 ## The role bastion
 
-`quader serve --role bastion` does not go through `app.New`: [cmd/quader/serve.go](../../cmd/quader/serve.go) chooses it before the main
-tree is loaded and calls [`app.RunBastion`](../../internal/app/bastion.go), which runs [internal/bastion/server](../../internal/bastion/server).
-The server builds the same shell as the other roles (the TLS reloaders of `internal/httpserver`, the request log and metrics of
+The Bastion is a binary of its own, [cmd/quader-bastion](../../cmd/quader-bastion/main.go): it loads the Bastion's tree and runs
+[internal/bastion/server](../../internal/bastion/server) without `internal/app`, so it links none of the main installation's subsystems
+(the archtest's `CheckBastionBinary`, `CheckBastionModules`; [bastion.md](bastion.md#what-to-have-in-your-head-first)). While the chart
+`quader-bastion` runs the product image, `quader serve --role bastion` reaches the same server from the product's binary:
+[cmd/quader/serve.go](../../cmd/quader/serve.go) chooses it before the main tree is loaded and calls
+[`app.RunBastion`](../../internal/app/bastion.go), the one edge into the Bastion's server the reverse rule `CheckProductHoldsNoBastion`
+admits; it goes when the Bastion's image ships (W99-B). The server builds the same shell as the other roles (the TLS reloaders of `internal/httpserver`, the request log and metrics of
 `internal/observability`, the health registry, the client address resolver) around two listeners, `:8443` and `:8081`, and enables none of the main
 installation's subsystems: no PostgreSQL, no object store of the main installation, no jobs, no formats, no API, no UI. The client
 listener's chain is stages 1 to 5, then the engine for every path (`Router.SetFallback`, so the engine sees the path as received); there is no

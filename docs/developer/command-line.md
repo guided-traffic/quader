@@ -7,11 +7,12 @@ the manual's pages under [Install and operate](../manual/operate/overview.md).
 
 | Command | Flags | Behaviour |
 |---|---|---|
-| `quader serve` | `--role api\|packages\|worker\|web\|all` (overrides `process.role`, which has no default), `--config <file>`, `--log-level <level>` | Runs one replica until `SIGTERM` or `SIGINT`. A second signal ends the process at once. |
+| `quader serve` | `--role api\|packages\|worker\|web\|all` (overrides `process.role`, which has no default), `--config <file>`, `--log-level <level>` | Runs one replica until `SIGTERM` or `SIGINT`. A second signal ends the process at once. `--role bastion` runs the Bastion from the product's binary while the chart `quader-bastion` runs the product image; it goes when the Bastion's image ships. |
 | `quader migrate [up\|status]` | `--config <file>`, `--log-level <level>` | `up` (the default) applies the embedded migrations under the migration lock. `status` prints the state as JSON. |
 | `quader admin config validate` | `--format table\|json` (default `table`), `--config <file>`, `--log-level <level>` | Validates the file and the environment and prints the effective configuration with each value's source. Secrets are redacted. A map or a list prints as one JSON value, such as `server.endpoints`. |
 | `quader version`, `quader --version` | none | Version, commit and build date |
 | `quader help`, `-h`, `--help` | none | Usage |
+| `quader-bastion` (a binary of its own) | `--config <file>` (default `/etc/quader/quader.yaml`, or `QUADER_CONFIG_FILE`), `--log-level <level>` (the one configuration flag), `--version` | Runs one replica of the Bastion until `SIGTERM` or `SIGINT` from the Bastion's tree ([bastion.md](bastion.md), R-BAS-001); no subcommand. Exit `0` after a clean stop or `--version`, `1` for a configuration or start error naming the key, `2` for a usage error. Source: [cmd/quader-bastion/main.go](../../cmd/quader-bastion/main.go). |
 | `quader admin break-glass …` | `status`, `unlock`, `end-sessions`; `--user`, `--all` for ending sessions | Recovery of the local administrator (R-AUTH-015). Source: [cmd/quader/admin_login.go](../../cmd/quader/admin_login.go). The nesting of the subcommands is read from that file, not restated here. |
 | `quader admin service-account …` | `create` with `--description`, `--admin` (bind the admin role); `revoke` | Bootstrap and recovery of service accounts. Source: [cmd/quader/admin_identity.go](../../cmd/quader/admin_identity.go). |
 | `quader admin token …` | `--service-account`, `--ttl` (default 15m, at most the SAT maximum), `--scope-file`, `--id`, `--value-stdin` | Flags of the token command; the subcommand names are in the source. Source: [cmd/quader/admin_identity.go](../../cmd/quader/admin_identity.go). |

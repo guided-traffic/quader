@@ -123,7 +123,7 @@ NuGet client's source-credential model and is checked by the e2e suite (R-BAS-04
    └────────────┬──────────────────────────────┘
                 │  Service <fullname>:8443 (TLS)
    ┌────────────▼───────────┐   ┌────────────────────────┐
-   │ Bastion replica 1      │   │ Bastion replica n      │   quader serve --role bastion (R-BAS-001)
+   │ Bastion replica 1      │   │ Bastion replica n      │   the binary quader-bastion (R-BAS-001)
    │ stage 2: block list,   │   │ …                      │   answers, feed cursor, audit buffer,
    │ limits, failed-auth    │   │                        │   document copies (memory)
    └──┬────────┬────────┬───┘   └──┬─────────────────────┘
@@ -173,21 +173,31 @@ by the main installation, except the few answers of its own of R-BAS-029.
 
 ## Deployment profile
 
-### R-BAS-001 · The Bastion: a role of the Quader image behind its own chart
+### R-BAS-001 · The Bastion: a binary of its own behind its own chart
 Priority: **MVP** · Covers: DIST-024
 
-- The Bastion is the role `bastion` of the one `quader` image (INV-1, INV-2): `quader serve --role bastion`
-  ([Q-BAS-22](#q-bas-22--the-bastion-is-a-role-of-the-quader-image)). The role enables the Bastion's client listener, its ops
-  listener, the Bastion engine of this page and, when configured, the Valkey client. It enables no other subsystem: no
-  PostgreSQL pool, no object-store client for the main installation's blobs (a link handed for one blob is read by a plain `https`
-  client that holds no credential of the store, R-BAS-074), no job runner, no format plug-in route table, no
-  management API, no UI, no login, no session, no remote repository. "Enables" is the operative word: the platform packages the
-  role shares (the Valkey client in `internal/cluster`, the listeners in `internal/httpserver`, the S3 client in
-  `internal/blob/s3`) import packages of the main installation (the PostgreSQL store, the audit types, the scope and CI claim
-  types, the blob store interface, the format areas), which are in the role's binary and never started. The import rule of the
-  role is transitive and lists those packages with their reason ([Q-BAS-129](#q-bas-129--the-import-rule-follows-the-dependency-closure-and-lists-what-it-cannot-narrow),
-  [H-473](#h-473--the-roles-binary-contains-packages-of-the-main-installation-it-never-starts)); a test of the role proves that it
+- The Bastion is the role `bastion` of Quader (INV-2), and its process is a binary of its own, `quader-bastion`
+  ([cmd/quader-bastion](../../cmd/quader-bastion/main.go)), with the flags `--config`, `--log-level` and `--version` and no
+  subcommand ([Q-BAS-22](#q-bas-22--the-bastion-is-a-binary-of-its-own-that-links-none-of-the-main-installations-subsystems),
+  the owner's #99 of 2026-12-06). The binary runs the Bastion's client listener, its ops listener, the Bastion engine of this page
+  and, when configured, the Valkey client. It links no other subsystem: no PostgreSQL pool, no object-store client for the main
+  installation's blobs (a link handed for one blob is read by a plain `https` client that holds no credential of the store,
+  R-BAS-074), no job runner, no format plug-in route table, no management API, no UI, no login, no session, no remote repository,
+  no command of the product (`migrate`, `backup`, `admin`). The platform packages the Bastion shares (the Valkey client in
+  `internal/cluster`, the listeners in `internal/httpserver`, the S3 client in `internal/blob/s3`) still import packages of the
+  main installation (the PostgreSQL store, the audit types, the scope and CI claim types, the blob store interface, the format
+  areas), which are in the binary and never started; the configuration package `internal/config` is shared whole
+  ([H-473](#h-473--the-bastions-binary-links-packages-of-the-main-installation-it-never-starts),
+  [H-2585](#h-2585--the-bastions-binary-carries-the-main-installations-configuration-types-and-their-validation)). The import
+  rule is rooted at the binary, transitive, and lists those packages with their reason
+  ([Q-BAS-129](#q-bas-129--the-import-rule-follows-the-dependency-closure-of-the-bastions-binary-and-lists-what-it-cannot-narrow));
+  a ban names the third-party libraries the binary never contains; a reverse rule keeps the product's binary free of the Bastion's
+  tree but its wire contract (`internal/bastion/iface`, `internal/bastion/cataloguebounds`); a test of the Bastion proves that it
   opens no connection to a PostgreSQL address.
+- *Until the Bastion's image ships (W99-B):* the chart `quader-bastion` runs the product image, which holds no `quader-bastion`,
+  with `quader serve --role bastion`. The product's binary keeps that path (`internal/app/bastion.go`) for exactly that long, and
+  the reverse rule admits that one edge by name; the image of its own, its digest in the chart and the deletion of the role's path
+  are one change.
 - The role is deployed only by the chart `quader-bastion` in `deploy/helm/quader-bastion` (R-BAS-045), never by the chart
   `quader`, and the chart `quader-bastion` renders no other role. Several Bastions in front of one main installation are several
   releases of that chart, each with a registration of its own (R-BAS-004).
@@ -196,8 +206,8 @@ Priority: **MVP** · Covers: DIST-024
   `valkey`, `log`, `tracing`, `runtime` and `ui` with `ui.legal` alone (R-BAS-100). A key of another section (`database`, `storage`,
   `auth`, `authz`, `ci`, `backup`, `audit`, `server.endpoints`, `server.additional_base_urls`, the main installation's `ui.readme`, …)
   stops startup with an error that names the key and the role.
-  The role has `server.ops_tls` as well (R-BAS-044), is chosen by `--role bastion` and by nothing else, and takes `--log-level` as
-  its one flag ([Q-BAS-50](#q-bas-50--the-role-has-a-configuration-tree-of-its-own-chosen-by---role-alone)).
+  The role has `server.ops_tls` as well (R-BAS-044), is the only tree the binary `quader-bastion` loads, and takes `--log-level` as
+  its one configuration flag ([Q-BAS-50](#q-bas-50--the-bastion-has-a-configuration-tree-of-its-own-the-only-one-its-binary-loads)).
 - The client listener holds at most four times `server.max_in_flight` connections open, 4,096 with the role's default, as the main
   installation's does ([architecture.md](architecture.md) R-ARCH-005,
   [Q-ARCH-1081](architecture.md#q-arch-1081--a-client-listener-holds-at-most-four-connections-per-request-of-its-in-flight-limit-and-the-oldest-idle-one-makes-room)):
@@ -225,15 +235,16 @@ server:
 
 Acceptance criteria:
 
-- `quader serve --role bastion` with a file that holds `database.host` stops with an error naming `database.host` and the role
+- `quader-bastion --config <file>` with a file that holds `database.host` stops with an error naming `database.host` and the role
   `bastion`; with the keys above, `bastion.main.url` and the token file it starts, and `ss -ltn` in its pod shows `:8443` and
   `:8081` only.
 - A Bastion pod opens no connection to any PostgreSQL port and makes no request to the main installation's bucket during the
   whole e2e suite (the object store's access log), whose registrations have the handover off (R-BAS-071). The role started with a trap listening where a
   PostgreSQL client of the process would look sees no connection and exports no database metric
   (`TestR_BAS_001_TheRoleOpensNoConnectionToPostgreSQL`).
-- The import rule names every package of the main installation in the role's dependency closure, with the platform package that
-  pulls it in; a new one fails `go test ./internal/archtest/...` with the chain.
+- The import rule names every package of the main installation in the dependency closure of `cmd/quader-bastion`, with the
+  platform package that pulls it in; a new one, a banned library reached through third-party code, and a package of the Bastion's
+  tree in the closure of `cmd/quader` other than the wire contract fail `go test ./internal/archtest/...` with the chain.
 - `GET /api/v1/system/ping`, `GET /ui/` and `GET /auth/oidc/corp/start` on the Bastion answer `404` without a request to the
   main installation (R-BAS-018).
 
@@ -9209,26 +9220,30 @@ timeout are set per Bastion on its registration (R-BAS-093), and the main instal
 registration's own egress addresses, no longer from a list in `server.trusted_proxies` or `bastions.trusted_proxies`. *Built:* the
 limits, blocks and timeout are the configuration's since E9a, the egress addresses the registration's since E13 (both 2026-11-26).
 
-### Q-BAS-22 · The Bastion is a role of the Quader image
+### Q-BAS-22 · The Bastion is a binary of its own that links none of the main installation's subsystems
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the owner on 2026-12-06** — option (b).
 
 Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-bastion-an-internet-facing-read-only-cache-instance-in-the-beta).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The role `bastion` of the one image (chosen) | `quader serve --role bastion`, with a configuration schema of its own | INV-1 and INV-2 as they are; the Bastion reuses the TLS reloader, limiters, verifying reader, Valkey client and request log; one release | The image carries code the role never enables |
-| (b) A binary and image of its own | `quader-bastion` built separately | A smaller binary | A second build, image and release; shared code drifts |
+| (a) The role `bastion` of the one image | `quader serve --role bastion`, with a configuration schema of its own | INV-1 and INV-2 as they are; one build and one image | The Bastion's pod holds the whole product: 117 MB, every command (`migrate`, `backup`, `admin`), 124 modules in its vulnerability reports, all of them code the role never runs |
+| (b) A binary and image of its own (chosen) | `cmd/quader-bastion`, `--config`, `--log-level`, `--version`, no subcommand; the image `guidedtraffic/quader-bastion` at the same version and release | Measured on 2026-12-06 (linux/amd64, `-s -w`, the UI bundles of a release): 44 MB instead of 117 MB, 687 packages instead of 1,179, 65 modules instead of 124; no write path, login or administration command in the pod | A second build and image (the documentation site's precedent, R-ARCH-039); the shared platform packages are held by the archtest's rules |
 | (c) A mode of the `web` role | `web` with a Bastion switch | No new role | The database pool and the format routes stay in an internet-facing process |
 
-**Choice:** (a).
+**Choice:** (b), the owner's #99 of 2026-12-06: "a Bastion binary without the main installation's code", built from the plan
+"Ja bitte plane jetzt die umsetzung der 8 Punkte". It replaces the development agent's (a) of the beta, whose own revisit condition
+(vulnerability reports of dependencies the role never runs) the module count met. Built in three packages: W99-A the binary and the
+archtest's guards (rooted at the binary, the ban of third-party libraries, the reverse rule for the product's binary); W99-B its
+image, the chart's default image and the deletion of `quader serve --role bastion`; W99-S the split of `internal/cluster`,
+`internal/httpserver`, `internal/blob` and `internal/blob/s3`, which empties the guard's lists of exceptions (H-473).
 
-**Rationale:** INV-2's roles exist to turn subsystems on and off in one binary. What the internet reaches is the role's route
-table, which for `bastion` holds no format, API or UI route, and the role's schema refuses every key of another subsystem. The
-development agent would revisit this if the image's size or the vulnerability reports of dependencies the role never runs become
-an operational burden for DMZ installations.
+**Rationale:** the owner's Bastion principle of 2026-11-26, "Je kleiner der Footprint, desto besser!": one binary with roles
+cannot be without the main installation's code. The Go linker drops most of the main-only packages from a Bastion-only binary
+already; the split takes the rest.
 
-**Applied in the spec:** R-BAS-001; cross-page: INV-2 and INV-13 in README.md.
+**Applied in the spec:** R-BAS-001; cross-page: INV-2 in README.md, the command table of architecture.md, ADR-142 and ADR-153.
 
 ### Q-BAS-23 · The Bastion token is a token type of its own on a Bastion principal
 
@@ -9763,7 +9778,7 @@ so frequent that the safety bound is reached in normal operation (Q-BAS-29's con
 **Applied in the spec:** R-BAS-009 (the constant is `iface.InterfaceVersion`), R-BAS-013, R-BAS-015; code: `internal/bastion/iface`,
 `testdata/interface.txt`, `TestR_BAS_009_TheInterfaceChangesOnlyWithItsVersion`.
 
-### Q-BAS-50 · The role has a configuration tree of its own, chosen by `--role` alone
+### Q-BAS-50 · The Bastion has a configuration tree of its own, the only one its binary loads
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
@@ -9772,8 +9787,9 @@ Status: **Decided by the development agent** — selected from the options below
 | (a) A second root struct `BastionConfig` loaded by `LoadBastion`, with its own generated JSON Schema (chosen) | Same loader, tags and units; a key of another section is unknown to the tree | The refusal of R-BAS-001 is the loader's own unknown-key error, naming key and role; the chart validates `config` against exactly the role's schema (R-HA-029) | Two trees and two schema files |
 | (b) The main tree with a role check per section | One tree | One file | The role's schema would list every key of the main installation; the refusal is a second mechanism |
 
-**Choice:** (a). Details: the role is chosen by `quader serve --role bastion` and nothing else (`process.role` is not a key of the
-tree, so a file that holds it is refused); the one flag the role takes is `--log-level`; a file key or an environment variable of
+**Choice:** (a). Details: the binary `quader-bastion` loads this tree and no other (Q-BAS-22; until the Bastion's image ships,
+`quader serve --role bastion` of the product's binary chooses it before the main tree, by `--role` alone); `process.role` is not a
+key of the tree, so a file that holds it is refused; the one configuration flag is `--log-level`; a file key or an environment variable of
 another section is refused with the key and the role in the message, and a mapping is walked, so `database.host` is named rather than
 `database`; the keys the chart renders carry the tag `chart:"managed"`, which the schema exports as `x-quader-chart-managed: true`
 (`server.tls`, `server.ops_tls`, `bastion.main.token_file`, `bastion.main.ca_file`, `bastion.signing_key_file`,
@@ -11597,7 +11613,7 @@ the shards enlarged), or if a longer failed-authentication window is wanted (the
 bound; the Bastion counts a longer one as 12 h (`shared.ClampWindow`), the refusal of (a) moves to the main installation's API (E8), and the
 configuration file's key and its test are gone.
 
-### Q-BAS-129 · The import rule follows the dependency closure and lists what it cannot narrow
+### Q-BAS-129 · The import rule follows the dependency closure of the Bastion's binary and lists what it cannot narrow
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
@@ -11613,7 +11629,17 @@ imports the audit types, the scope type and the CI claims, and `internal/blob/s3
 **Choice:** (a). **Rationale:** R-BAS-001's operative claim is that the role enables no other subsystem; the test of the process proves it, and the rule makes the compile-time closure a reviewed list instead of an accident. The development agent would revisit it when
 a platform package is split anyway (the exceptions it removes are deleted from [bastionTransitive](../../internal/archtest/bastion.go)).
 
-**Applied in the spec:** R-BAS-001, H-473; code: [archtest/bastion.go](../../internal/archtest/bastion.go), `TestR_BAS_001_TheRoleOpensNoConnectionToPostgreSQL`, [developer page](../developer/bastion.md).
+*Revised on 2026-12-06 with the Bastion's own binary (Q-BAS-22, W99-A):* the rule was rooted at the packages of `internal/bastion`
+and never saw that the deployed binary was `cmd/quader`, the whole product. `CheckBastionBinary` now walks from
+`cmd/quader-bastion` as well; `CheckBastionModules` follows the binary's closure into third-party code and refuses the libraries of
+the main installation's subsystems (PostgreSQL's driver, the backups' encryption, the signing libraries, the management API's,
+a local database file), naming the chain, with the two that the platform packages still bring in held by name until W99-S
+(`github.com/jackc` through `internal/cluster` and the PostgreSQL store, `filippo.io/age` through `internal/backup/format`);
+`CheckProductHoldsNoBastion` keeps every package of the Bastion's tree but the wire contract out of `cmd/quader`, past the one
+held edge of `quader serve --role bastion` (until W99-B). A format adds no Bastion code (R-BAS-057), and the exact allowlist
+refuses a format's package in the binary whatever the format.
+
+**Applied in the spec:** R-BAS-001, H-473, H-2585; code: [archtest/bastion.go](../../internal/archtest/bastion.go), `TestR_BAS_001_TheRoleOpensNoConnectionToPostgreSQL`, [developer page](../developer/bastion.md).
 
 ### Q-BAS-130 · Behind the Ingress the chart requires the trusted proxies
 
@@ -18392,15 +18418,39 @@ which is what makes the next request a hit. An attacker who sends cold requests 
 fill holds a slot until its body ends), `bastion.cache.max_object_bytes` and a main installation that sends no byte for 60 s is abandoned. What makes it real: an attacker below the limits who names objects
 that exist, from many addresses.
 
-### H-473 · The role's binary contains packages of the main installation it never starts
+### H-473 · The Bastion's binary links packages of the main installation it never starts
 
-Stage: R-BAS-001 (the dependency closure of the role, [Q-BAS-129](#q-bas-129--the-import-rule-follows-the-dependency-closure-and-lists-what-it-cannot-narrow)). Subject: the code in the Bastion's image.
+Stage: R-BAS-001 (the dependency closure of `cmd/quader-bastion`, [Q-BAS-129](#q-bas-129--the-import-rule-follows-the-dependency-closure-of-the-bastions-binary-and-lists-what-it-cannot-narrow)). Subject: the code in the Bastion's binary.
 
-Live on every Bastion. Through `internal/cluster` (the Valkey client shares a package with the change log and the locks), `internal/httpserver` (the request context carries the audit source and the principal's scope and CI claims) and
-`internal/blob/s3` (the S3 client implements the blob store interface) the binary contains the PostgreSQL store (`internal/meta`, `meta/postgres`, `meta/postgres/q`, `backup/tables`), `internal/formats/catalog`, `internal/audit`, `internal/auth/scope`,
-`internal/ci/claims`, `internal/ci/reason` and `internal/blob`. The role opens no pool, no object store of the main installation and builds no authorization engine, and a test starts it with a trap where PostgreSQL would be. The archtest rule lists these packages with their
-importer and fails on any other. What makes it real: a change that calls into one of them from a path the Bastion runs (the rule would not see a call inside an allowed package), and the size of the attack surface that code is: a flaw in a package the role never
-starts is still in the image. The fix is to split the three platform packages so that the Bastion imports their narrow halves; the exceptions leave the list as it happens.
+Live on every Bastion, narrowed on 2026-12-06 (W99-A): the Bastion has its own binary, which holds no command, subsystem or bundle of
+the main installation (44 MB instead of 117 MB, 687 packages instead of 1,179, 65 modules instead of 124, measured for linux/amd64 with
+a release's UI bundles), and until its image ships the chart still runs the product image (Q-BAS-22). What is left: through `internal/cluster` (the Valkey client shares a package with the change log, the leases and the
+replica registry), `internal/httpserver` (the request context carries the audit source and the principal's scope and CI claims) and
+`internal/blob/s3` (the S3 client implements the blob store interface and the backup target) the binary's closure holds the PostgreSQL
+store (`internal/meta`, `meta/postgres`, `meta/postgres/q`, `backup/tables`) with PostgreSQL's driver (`github.com/jackc/pgx`),
+`internal/formats/catalog`, `internal/audit`, `internal/auth/scope`, `internal/ci/claims`, `internal/ci/reason`, `internal/blob`,
+`internal/backup/target` and `internal/backup/format` with `filippo.io/age`. The linker keeps little of them (registries and type
+descriptors that their `init`s fill, no store or query function); the Bastion opens no pool, no object store of the main installation
+and builds no authorization engine, and a test starts it with a trap where PostgreSQL would be. The archtest's rule lists these
+packages and the two libraries with their importer and fails on any other. What makes it real: a change that calls into one of them
+from a path the Bastion runs (the rule would not see a call inside an allowed package), and the modules they put into the binary's
+build information, which a scanner of the image reports. The fix is the split of the platform packages (W99-S): the Bastion imports
+their narrow halves, and the lists of exceptions are deleted.
+
+### H-2585 · The Bastion's binary carries the main installation's configuration types and their validation
+
+Stage: R-BAS-001 and R-BAS-046 (the configuration the binary loads, `internal/config`). Subject: the code in the Bastion's binary.
+
+Live on every Bastion, by the development agent's decision D1 of #99 (2026-12-06): `internal/config` stays one package. It holds the
+Bastion's tree (`config.BastionConfig`, `LoadBastion`) and every section of the main installation (database, storage, authentication,
+OIDC providers, CI, backup, audit, endpoints) with their validation; the linker keeps about 137 KB of it in the Bastion's binary, about
+40 KB of which is main-only validation reachable through the shared `Server` type (`validateEndpoints`, `validateEndpointPolicy`,
+`validateHostOverlap`, `validateLinks`). The package imports the standard library, `yaml` and `internal/qname` only: no database, no
+I/O but reading the chart's file at start, nothing a request reaches, and the Bastion's tree refuses every key of another section
+(R-BAS-001). The archtest's allowlist names it with that reason. What makes it real: a flaw in that validation code exploitable by the
+configuration file, which only the chart writes; or a later import of a subsystem into `internal/config`, which the allowlist and the
+module ban would name. The fix would be a configuration package of the Bastion's own with the shared section types beside it, a split
+that touches every package that reads the configuration; it is not planned.
 
 ### H-474 · The sliding estimate of a limit admits more than the limit in a minute that spans a boundary
 

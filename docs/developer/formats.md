@@ -767,7 +767,12 @@ the item store, [oci.md](oci.md#upload-sessions-r-stor-011); the in-memory host 
    Every format, a system-only one too, adds its client IDs to the table of the subtest "the formats list names the clients" of
    `TestR_API_053_TheGuideThroughTheStack` ([guide_test.go](../../test/integration/packages/guide_test.go)), which fails for a format it does not
    know, and runs the integration area `packages` once.
-7. Update this page, [repositories.md](repositories.md) (the format registry section) and the README's pages table.
+7. The Bastion side ([What a Bastion needs of a format](#what-a-bastion-needs-of-a-format)) is facts in `catalog.Facts.Bastion` and,
+   only for a client with an error shape of its own, a constant in `internal/bastion/iface` and its case in
+   [engine/shape.go](../../internal/bastion/engine/shape.go). Nothing in `internal/bastion/**` or `cmd/quader-bastion` imports a format's
+   package: `CheckBastionBinary` of the archtest names the chain if anything does, whatever the format
+   ([bastion.md](bastion.md#what-to-have-in-your-head-first)).
+8. Update this page, [repositories.md](repositories.md) (the format registry section) and the README's pages table.
 
 ## What this page does not cover
 
