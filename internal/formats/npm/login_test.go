@@ -74,7 +74,7 @@ func TestR_NPM_020_TheLoginRoutesAnswerThroughTheHostsLogins(t *testing.T) {
 			t.Fatalf("another name: %d %s", w.Code, w.Body.String())
 		}
 	})
-	t.Run("ADR-334 the four routes are identity routes", func(t *testing.T) {
+	t.Run("R-NPM-020 R-NPM-021 the four login routes are identity routes", func(t *testing.T) {
 		for _, p := range []struct{ method, path string }{
 			{"POST", "-/v1/login"}, {"PUT", "-/user/org.couchdb.user:a"}, {"GET", "-/user/org.couchdb.user:a"}, {"DELETE", "-/user/token/x"},
 		} {
