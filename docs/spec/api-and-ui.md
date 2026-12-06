@@ -13618,7 +13618,8 @@ stale unnoticed.
 - **Fresh.** The renders of `make ui-renders` compare the snapshot of each shot's region whenever they show its screen, kind and state at
   1,024 px in English, the manual's language and the only one a shot is taken in (the German pass compares none): a difference fails
   the leg with "docs shot `<id>` is stale: run `make docs-shots GREP=<id>`". A change of colour alone is not caught.
-- **Bounded.** A picture is at most 120 KiB, all of them together at most 6 MiB; both pictures and the fingerprint exist and are of one
+- **Bounded.** A picture is at most 120 KiB, all of them together at most 6 MiB; `make docs-shots` recompresses every picture losslessly
+  with the pinned oxipng (level 4) before the bounds count it; both pictures and the fingerprint exist and are of one
   size; no drawing or shot is kept that no page shows; the drawings were made with the `mermaid` of `web/package.json`.
 - **Page rules** ([Q-UI-1678](#q-ui-1678--length-and-illustration-rules-are-held-by-the-docs-test)). A page's summary is one sentence of
   at most 25 words that does not start "This page"; no sentence of more than 40 words outside tables and code; at least one table,

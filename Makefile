@@ -218,9 +218,16 @@ ui-renders-parts-check: ## The parts of ui-renders SHARD=i/n hold every screen o
 docs-diagrams: ## Draw every Mermaid block of docs/manual into docs/manual/_diagrams in the pinned Chromium and mermaid, its colours the site's tokens: seconds, no stack (after web-ci; web/scripts/docs-diagrams.mjs)
 	cd web && node scripts/docs-diagrams.mjs
 
+# Chromium writes the pictures barely compressed; oxipng at level 4 recompresses every picture of docs/manual/shots losslessly
+# (never --alpha) after the run, also after a failed one, so a retaken shot is committed small and the shots stay within their 6 MiB.
+# Level 4 is where the size stops falling: 31 % smaller than Chromium's, about 3 s for all of them; level max takes six times as long
+# for one byte. A picture already compressed comes out the same bytes, on macOS and Linux alike.
+DOCS_SHOTS_OXIPNG := -q -o 4 --strip safe
+
 .PHONY: docs-shots
-docs-shots: ## Take the documentation's screenshots from the render seed into docs/manual/shots, light, dark and the fingerprint, at 1024 px (after web-ci; GREP=<id> limits them; web/e2e/renders/docs-shots.ts, deploy/ui-dev/renders.sh)
-	UI_DOCS_SHOTS=1 deploy/ui-dev/renders.sh $(if $(GREP),--grep '$(GREP)')
+docs-shots: $(OXIPNG_BIN) ## Take the documentation's screenshots from the render seed into docs/manual/shots, light, dark and the fingerprint, at 1024 px, and compress the pictures losslessly with oxipng (after web-ci; GREP=<id> limits them; web/e2e/renders/docs-shots.ts, deploy/ui-dev/renders.sh)
+	@status=0; UI_DOCS_SHOTS=1 deploy/ui-dev/renders.sh $(if $(GREP),--grep '$(GREP)') || status=$$?; \
+	  $(OXIPNG_BIN) $(DOCS_SHOTS_OXIPNG) -- docs/manual/shots/*.png; exit $$status
 
 # The release image builds the Angular bundle itself (Containerfile, stage web); no Node.js is
 # needed on the host. The build arguments read the same pins as the rest of the repository.

@@ -129,7 +129,11 @@ flowchart LR
 **A screenshot.** Add an entry to `docsShots` of [docs-shots.ts](../../web/e2e/renders/docs-shots.ts): the screen of `screens.ts`, its
 kind of user and walk state, and the region (one element); `height` bounds the picture (560 px by default). Write
 `![what the picture shows](../shots/<id>.light.png)` as a paragraph of its own, run `make docs-shots GREP=<id>` (the profile, the
-seed, about 3 s a shot) and commit the three files. A picture is at most 120 KiB, all together at most 6 MiB. A change of a screen that
+seed, about 3 s a shot) and commit the three files. A picture is at most 120 KiB, all together at most 6 MiB. After the run, also a
+failed one, `make docs-shots` recompresses every picture of `docs/manual/shots` losslessly with the pinned oxipng (`-o 4 --strip safe`,
+`DOCS_SHOTS_OXIPNG` of the [Makefile](../../Makefile)): 31 % smaller than Chromium writes them, about 0.3 s a picture on one core, 3 s
+for all 112 on 20; a picture already compressed comes out the same bytes, on macOS and Linux alike, so only a retaken shot changes in
+git. The renders compare only the `.aria`, never the bytes. A change of a screen that
 moves its region's text or structure fails the leg of `ui-layout` that renders it ("docs shot `<id>` is stale", with the first line
 that differs): take the shot again in the same change. A change of `_tokens.scss` takes them all again (`make docs-shots`).
 What honestly changes from run to run is masked in the snapshot (`ariaOf`: times and ages, IDs, digests, token hints, the instance's

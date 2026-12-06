@@ -3099,6 +3099,21 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   1 s); renders `policy-delegate-list`, `policy-delegate` (opened, a person added with fewer actions, `manage` refused, its own
   name not offered) and `policy-manager` (the Owner ticks `manage`), English and German. CI: Go unit +< 0.1 s, integration shard of
   `authz` about +4 s, web unit about +1 s, renders three screens; 0 per format.
+- **The manual's screenshots stored compressed (2026-12-06), so new pages fit the size bound.** The parallel branches brought
+  `docs/manual/shots` to about 6,140 KiB of its 6,144 (`maxShotsBytes` of `internal/manual/illustrations.go`); Chromium writes the
+  pictures barely compressed. `make docs-shots` now runs the pinned oxipng of `readme-banner` (v10.2.1, `tools/versions.env`, no
+  second install) over every picture of the directory after the run, also after a failed one: `-o 4 --strip safe`, lossless (never
+  `--alpha`). Measured on main's 112 pictures (6,241,362 bytes), 20 cores: `-o 2` 4,366,873 bytes in 1.3 s, `-o 3` 4,367,647 in 2.3 s,
+  **`-o 4` 4,306,694 in 3.2 s** (chosen), `-o 6` and `-o max` 4,306,693 in 15.7 and 19.2 s; on four pictures on one core `-o 4` 0.27 s
+  a picture, `--zopfli` 3.4 % smaller at 8.7 s a picture. All of main's shots recompressed once: 6,095 KiB to 4,206 KiB (−31 %),
+  every pixel the same (decoded and compared, 112 of 112). Deterministic: the same bytes with one thread and with 20, run again on its
+  own output, and with the pin's Linux arm64 and amd64 binaries in a container (SHA-256 of the 112 pictures equal on all three), so a
+  shot not retaken never changes in git. The renders' stale-shot check compares only the `.aria`; the docs test reads the PNG header
+  for the size and the SHA-256 for the served name (`ShotName`), so nothing in CI assumed Chromium's bytes. Proven with
+  `make docs-shots GREP=tokens-list` (UI instance 2, 7.5 minutes with the profile's start, 2.2 s for the shot): the `.aria` came out
+  byte-identical, the pictures 25,356 and 25,804 bytes against Chromium's 38,259 and 38,805, and a second oxipng pass changed no byte;
+  their pixels differ from the committed ones where the snapshot masks (the token's random hint and the times; not compared pixel by
+  pixel), so the committed pictures were kept. No CI time added (docs-shots runs only locally).
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
   `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,
