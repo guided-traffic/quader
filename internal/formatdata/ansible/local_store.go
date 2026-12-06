@@ -146,8 +146,8 @@ func (s localStore) PutVersion(ctx context.Context, tx meta.Tx, v rows.VersionRo
 	}); err != nil {
 		return err
 	}
-	// Who depends on what (R-API-086), in the publish's commit.
-	if err := putDependencies(ctx, qs, v.ItemID, Dependencies(deps)); err != nil {
+	// Who depends on what (R-API-086) and the runtime it declares (R-VULN-038), in the publish's commit.
+	if err := putFacts(ctx, qs, v.ItemID, Dependencies(deps), v.RequiresAnsible); err != nil {
 		return err
 	}
 	ns, name, _ := collection.SplitName(v.Name)

@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/packages/runtimes"
 	"github.com/guided-traffic/quader/internal/vuln"
 	"github.com/guided-traffic/quader/internal/vuln/store"
 )
@@ -100,6 +101,18 @@ func gradedFormats() []string {
 	var out []string
 	for _, e := range vulnEcosystems() {
 		out = append(out, e.Formats...)
+	}
+	return out
+}
+
+// runtimeGradedFormats are the graded formats whose versions declare a runtime (R-VULN-038): their stored grades follow the end of life
+// of the runtimes (R-VULN-056).
+func runtimeGradedFormats() []string {
+	var out []string
+	for _, f := range gradedFormats() {
+		if len(runtimes.ProductsOf(f)) > 0 {
+			out = append(out, f)
+		}
 	}
 	return out
 }

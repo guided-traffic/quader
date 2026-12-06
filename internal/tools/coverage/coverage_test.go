@@ -251,8 +251,9 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// from P2 to Out of scope).
 		// 1456 since a Bastion's cache hits count as downloads at the main installation (R-BAS-140, one P1 requirement of W82-E).
 		// 1457 since the cleanup rules have their screens (R-UI-282, one P1 requirement of W82-C).
-		if len(m.Reqs) != 1457 || count[prioMVP] != 752 || count[prioP1] != 666 || count[prioP2] != 38 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1457 (752, 666, 38)",
+		// 1458 since a runtime's end of life caps a package's grade (R-VULN-056, one P1 requirement of W43-A).
+		if len(m.Reqs) != 1458 || count[prioMVP] != 752 || count[prioP1] != 667 || count[prioP2] != 38 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1458 (752, 667, 38)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

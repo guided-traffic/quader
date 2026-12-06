@@ -288,6 +288,14 @@ func (s *Service) version(ctx context.Context, sc Scope, format, name, version s
 	if err != nil {
 		return nil, false, err
 	}
+	holders := make([]store.Candidate, 0, len(repos))
+	for _, id := range repos {
+		holders = append(holders, store.Candidate{RepoID: id, Package: name, Version: version})
+	}
+	judged, err := s.judgements(ctx, format, holders)
+	if err != nil {
+		return nil, false, err
+	}
 	out := make([]RepositoryVersion, 0, len(repos))
 	scanners := &presenceOnce{s: s.scanners}
 	for _, id := range repos {
@@ -327,7 +335,7 @@ func (s *Service) version(ctx context.Context, sc Scope, format, name, version s
 		b := vuln.Verdict(p, s.blockingRow(p, rv.Findings), state)
 		rv.Blocked, rv.BlockReason = b.Active(), b.Reason
 		rv.Missing = notChecked(format == imageFormat, rv.Evaluation, missing)
-		rv.Grade = gradeIn(rv.Repository, rv.Evaluation, open[id], rv.Images, info.SyncedAt)
+		rv.Grade = gradeIn(rv.Repository, rv.Evaluation, open[id], rv.Images, judged[holderKey{id, gradeKey{Name: name, Version: version}}], info.SyncedAt)
 		rv.Grade.Check = check
 		if sc.anonymous {
 			rv = publicVersion(rv)

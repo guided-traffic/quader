@@ -1,12 +1,14 @@
 # The test advisory source of the vulnerability-scanning tests (test/osvstub, docs/developer/e2e.md,
-# R-VULN-029): a stub of osv.dev's bucket (<ecosystem>/all.zip, modified_id.csv, <id>.json, ecosystems.txt) and of
-# the known-exploited catalog behind one Service on port 443, HTTPS only, with a certificate of the dev CA (pki.yaml).
+# R-VULN-029): a stub of osv.dev's bucket (<ecosystem>/all.zip, modified_id.csv, <id>.json, ecosystems.txt), of
+# the known-exploited catalog and of the runtimes' end-of-life data (/api/v1/products/full, R-VULN-056) behind one Service on
+# port 443, HTTPS only, with a certificate of the dev CA (pki.yaml).
 # It is applied by deploy/dev/e2e.sh when QUADER_E2E_OSVSTUB=1, never by up.sh.
 # The image is built by `make osv-stub-image` and loaded into kind by e2e.sh (tag quader-e2e-osvstub:<DEV_TAG>, deploy/dev/dev-tag.sh), so the pull
 # policy is IfNotPresent.
 #
 # quader reaches it as https://osvstub.${NS}.svc/ (vulnerabilities.sources.osv.base_url) and
-# https://osvstub.${NS}.svc/sites/default/files/feeds/known_exploited_vulnerabilities.json (the kev url), and trusts
+# https://osvstub.${NS}.svc/sites/default/files/feeds/known_exploited_vulnerabilities.json (the kev url) and
+# https://osvstub.${NS}.svc/api/v1/products/full (the eol url), and trusts
 # the dev CA through proxy.outbound.tls.ca_files (values-dev.yaml).
 #
 # The control API (/-/stub/: request counts, faults, toggles, records, the catalog) needs the bearer token in Secret

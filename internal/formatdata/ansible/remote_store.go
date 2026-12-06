@@ -43,8 +43,8 @@ func (s remoteStore) PutCachedVersion(ctx context.Context, tx meta.Tx, v rows.Ve
 	}); err != nil {
 		return err
 	}
-	// Who depends on what (R-API-086), in the fill's commit.
-	return putDependencies(ctx, qs, v.ItemID, Dependencies(deps))
+	// Who depends on what (R-API-086) and the runtime it declares (R-VULN-038), in the fill's commit.
+	return putFacts(ctx, qs, v.ItemID, Dependencies(deps), v.RequiresAnsible)
 }
 
 // RecordAnnounced records the digests of the version documents a fill stores, in the fill's transaction (the cache entry of each

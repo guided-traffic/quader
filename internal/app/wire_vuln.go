@@ -21,7 +21,7 @@ import (
 // The wiring of the vulnerability scanning (docs/developer/vulnerabilities.md, section "Composition root"). This file is the
 // area: its ports and the order they are built in. The parts live in their own files:
 //
-//	wire_vuln_sync.go    the advisory sync, the replica's view of the data state, the kinds vuln-sync-osv, vuln-sync-osv-full, vuln-sync-kev
+//	wire_vuln_sync.go    the advisory sync, the replica's view of the data state, the kinds vuln-sync-osv, vuln-sync-osv-full, vuln-sync-kev, vuln-sync-eol
 //	wire_vuln_eval.go    the Evaluator, the commit hook, the kinds vuln-evaluate, vuln-rescan, vuln-findings-retention
 //	wire_vuln_audits.go  the Advisories port, the cache vuln_nuget_page and the ports the Host hands to the formats
 //	wire_vuln_api.go     the services behind api/v1's vulnerability routes

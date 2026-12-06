@@ -43,8 +43,22 @@ func toGrade(g report.VersionGrade) gen.VulnerabilityGrade {
 	if g.OS != "" {
 		out.Os = &g.OS
 	}
-	if g.EOSL {
-		out.EndOfLife = &gen.VulnerabilityEndOfLife{Kind: gen.EndOfLifeOS, Name: g.OS}
+	if e := g.EndOfLife; e != nil {
+		out.EndOfLife = &gen.VulnerabilityEndOfLife{Kind: gen.VulnerabilityEndOfLifeKind(e.Kind), Name: e.Name, Since: dayOf(e.Since)}
+	}
+	if len(g.Runtimes) > 0 {
+		rs := make([]gen.VulnerabilityRuntime, 0, len(g.Runtimes))
+		for _, v := range g.Runtimes {
+			r := gen.VulnerabilityRuntime{Product: v.Product, Name: v.Label, Declared: v.Declared, State: gen.VulnerabilityRuntimeState(v.State)}
+			if !v.Since.IsZero() {
+				r.Since = &openapi_types.Date{Time: v.Since}
+			}
+			if !v.TargetEndOfLife.IsZero() {
+				r.TargetEndOfLife = &openapi_types.Date{Time: v.TargetEndOfLife}
+			}
+			rs = append(rs, r)
+		}
+		out.Runtimes = &rs
 	}
 	if g.JavaArchives {
 		out.JavaArchives = &g.JavaArchives
@@ -53,6 +67,14 @@ func toGrade(g report.VersionGrade) gen.VulnerabilityGrade {
 		out.Scanner, out.ScannerVersion, out.Database = &f.Scanner, optionalText(f.ToolVersion), toDatabaseRef(f.Database)
 	}
 	return out
+}
+
+// dayOf is a day of the answer; nil for none.
+func dayOf(t *time.Time) *openapi_types.Date {
+	if t == nil || t.IsZero() {
+		return nil
+	}
+	return &openapi_types.Date{Time: *t}
 }
 
 // toDatabaseRef is a vulnerability database in the answer (R-VULN-051); nil for none.

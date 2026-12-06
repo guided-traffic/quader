@@ -19,6 +19,8 @@ import (
 const (
 	SourceOSV = "osv"
 	SourceKEV = "kev"
+	// SourceEOL is the end-of-life data of the runtimes (R-VULN-056); its ecosystem is "".
+	SourceEOL = "eol"
 	// SourceTrivy is the vulnerability database of the image scanning; it has one ecosystem, OCI.
 	SourceTrivy = "trivy"
 )
@@ -48,8 +50,8 @@ type SourceView struct {
 type SourceConfig struct {
 	// Enabled is vulnerabilities.enabled: while false every mode is off.
 	Enabled bool
-	// OSVMode and KEVMode are the modes of the sources (online, repository, off).
-	OSVMode, KEVMode string
+	// OSVMode, KEVMode and EOLMode are the modes of the sources (online, repository, off).
+	OSVMode, KEVMode, EOLMode string
 	// Images is vulnerabilities.images.enabled: the image scanning's database is read from its repository, mode repository, exactly
 	// while it is on (R-VULN-044, R-VULN-045).
 	Images bool
@@ -60,7 +62,7 @@ type SourceConfig struct {
 }
 
 // SourceViews is the one view of vuln_source_state, for the sources operation and the system information (A6): an entry for the
-// KEV catalog and for every configured ecosystem, with state empty where the source never ran (a restore removes the rows), and
+// KEV catalog, for the runtimes' end-of-life data and for every configured ecosystem, with state empty where the source never ran (a restore removes the rows), and
 // for a stored row of an ecosystem the configuration no longer names, with the mode off, because nothing syncs it; in the order of
 // source and ecosystem. The mirror repository and the next run are the operation's own and are not set here.
 func SourceViews(cfg SourceConfig, rows []store.SourceRow, now time.Time) []SourceView {
@@ -68,7 +70,7 @@ func SourceViews(cfg SourceConfig, rows []store.SourceRow, now time.Time) []Sour
 	for _, r := range rows {
 		have[r.Source+"\x00"+r.Ecosystem] = r
 	}
-	configured := map[string]bool{SourceKEV + "\x00": true}
+	configured := map[string]bool{SourceKEV + "\x00": true, SourceEOL + "\x00": true}
 	for _, e := range cfg.Ecosystems {
 		configured[SourceOSV+"\x00"+e] = true
 	}
@@ -99,6 +101,8 @@ func SourceViews(cfg SourceConfig, rows []store.SourceRow, now time.Time) []Sour
 		case !cfg.Enabled || !configured[k]:
 		case r.Source == SourceKEV:
 			mode = cfg.KEVMode
+		case r.Source == SourceEOL:
+			mode = cfg.EOLMode
 		case r.Source == SourceTrivy:
 			mode = "repository"
 		default:
@@ -115,7 +119,7 @@ func SourceViews(cfg SourceConfig, rows []store.SourceRow, now time.Time) []Sour
 }
 
 // Sources returns the state of every configured source and ecosystem, in the order of source and ecosystem. nextRun answers the
-// next scheduled run of a task by its name (vuln.TaskSyncOSV, vuln.TaskSyncKEV, vuln.TaskSyncTrivyDB), nil for none.
+// next scheduled run of a task by its name (vuln.TaskSyncOSV, vuln.TaskSyncKEV, vuln.TaskSyncEOL, vuln.TaskSyncTrivyDB), nil for none.
 func (s *Service) Sources(ctx context.Context, nextRun func(task string) *time.Time) ([]SourceView, error) {
 	rows, err := s.st.Sources(ctx)
 	if err != nil {
@@ -134,11 +138,16 @@ func (s *Service) Sources(ctx context.Context, nextRun func(task string) *time.T
 		case v.Mode != "repository":
 		case v.Source == SourceKEV:
 			v.Repository = s.cfg.KEVRepository
+		case v.Source == SourceEOL:
+			v.Repository = s.cfg.EOLRepository
 		default:
 			v.Repository = s.cfg.OSVRepository
 		}
-		if v.Source == SourceKEV {
+		switch v.Source {
+		case SourceKEV:
 			task = vuln.TaskSyncKEV
+		case SourceEOL:
+			task = vuln.TaskSyncEOL
 		}
 		if nextRun != nil && v.Mode != "off" {
 			v.NextRunAt = nextRun(task)
@@ -167,7 +176,7 @@ func (s *Service) databaseRepository(ctx context.Context, v *SourceView) {
 
 func (s *Service) sourceConfig() SourceConfig {
 	return SourceConfig{
-		Enabled: s.cfg.Enabled, OSVMode: s.cfg.OSVMode, KEVMode: s.cfg.KEVMode, Ecosystems: s.cfg.Ecosystems, StaleAfter: s.cfg.StaleAfter,
+		Enabled: s.cfg.Enabled, OSVMode: s.cfg.OSVMode, KEVMode: s.cfg.KEVMode, EOLMode: s.cfg.EOLMode, Ecosystems: s.cfg.Ecosystems, StaleAfter: s.cfg.StaleAfter,
 		Images: s.cfg.ImagesEnabled,
 	}
 }

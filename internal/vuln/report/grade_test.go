@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/vuln"
+	"github.com/guided-traffic/quader/internal/vuln/runtimeeol"
 	"github.com/guided-traffic/quader/internal/vuln/store"
 )
 
@@ -12,11 +13,11 @@ import (
 // of life and N/A, with the count that decides each.
 func TestR_VULN_038_GradeAtEveryBoundary(t *testing.T) {
 	for _, tc := range []struct {
-		name            string
-		c               Counts
-		eosl, evaluated bool
-		grade           Grade
-		basis           int64
+		name                 string
+		c                    Counts
+		endOfLife, evaluated bool
+		grade                Grade
+		basis                int64
 	}{
 		{"evaluated, nothing found", Counts{}, false, true, GradeS, 0},
 		{"not evaluated", Counts{}, false, false, GradeNA, 0},
@@ -37,13 +38,18 @@ func TestR_VULN_038_GradeAtEveryBoundary(t *testing.T) {
 		{"end of life with 1 Low", Counts{Low: 1}, true, true, GradeC, 0},
 		{"end of life with 1 High counts the High", Counts{High: 1}, true, true, GradeC, 1},
 		{"end of life with 6 Critical stays E", Counts{Critical: 6}, true, true, GradeE, 6},
+		// The runtime a package declares is capped as an image's OS (Q-VULN-304): the same rule, the same basis.
+		{"runtime end of life without a finding", Counts{}, true, true, GradeC, 0},
+		{"runtime end of life with 1 High counts the High", Counts{High: 1}, true, true, GradeC, 1},
+		{"runtime end of life with 6 Critical stays E", Counts{Critical: 6}, true, true, GradeE, 6},
+		{"runtime end of life leaves N/A", Counts{}, true, false, GradeNA, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			g := GradeOf(tc.c, tc.eosl, tc.evaluated)
+			g := GradeOf(tc.c, tc.endOfLife, tc.evaluated)
 			if g != tc.grade {
-				t.Fatalf("GradeOf(%+v, eosl %v, evaluated %v) = %s, want %s", tc.c, tc.eosl, tc.evaluated, g, tc.grade)
+				t.Fatalf("GradeOf(%+v, end of life %v, evaluated %v) = %s, want %s", tc.c, tc.endOfLife, tc.evaluated, g, tc.grade)
 			}
-			if b := basis(g, tc.c, tc.eosl); b != tc.basis {
+			if b := basis(g, tc.c, tc.endOfLife); b != tc.basis {
 				t.Errorf("the count that decides %s is %d, want %d", g, b, tc.basis)
 			}
 		})
@@ -53,17 +59,17 @@ func TestR_VULN_038_GradeAtEveryBoundary(t *testing.T) {
 // The order of R-VULN-038: worse is higher, the grade first and the count that decides it within the grade, N/A below S.
 func TestR_VULN_038_GradesOrderByGradeThenTheirCount(t *testing.T) {
 	in := []struct {
-		name string
-		c    Counts
-		eosl bool
-		eval bool
+		name      string
+		c         Counts
+		endOfLife bool
+		eval      bool
 	}{
 		{"E · 13 Critical", Counts{Critical: 13}, false, true},
 		{"E · 6 Critical", Counts{Critical: 6}, false, true},
 		{"D · 4 Critical", Counts{Critical: 4}, false, true},
 		{"D · 2 Critical", Counts{Critical: 2}, false, true},
 		{"C · 120 High", Counts{High: 120}, false, true},
-		{"C · OS end of life", Counts{}, true, true},
+		{"C · OS end of life or runtime end of life", Counts{}, true, true},
 		{"B · 45 Medium", Counts{Medium: 45}, false, true},
 		{"A · 3 Low", Counts{Low: 3}, false, true},
 		{"S", Counts{}, false, true},
@@ -71,8 +77,8 @@ func TestR_VULN_038_GradesOrderByGradeThenTheirCount(t *testing.T) {
 	}
 	for i := 1; i < len(in); i++ {
 		a, b := in[i-1], in[i]
-		ra := Rank(GradeOf(a.c, a.eosl, a.eval), a.c, a.eosl)
-		rb := Rank(GradeOf(b.c, b.eosl, b.eval), b.c, b.eosl)
+		ra := Rank(GradeOf(a.c, a.endOfLife, a.eval), a.c, a.endOfLife)
+		rb := Rank(GradeOf(b.c, b.endOfLife, b.eval), b.c, b.endOfLife)
 		if ra <= rb {
 			t.Errorf("%s (%d) does not rank above %s (%d)", a.name, ra, b.name, rb)
 		}
@@ -93,36 +99,36 @@ func TestR_VULN_039_GradeOfAVersionInARepository(t *testing.T) {
 		{Digest: "sha256:a", Platform: "linux/amd64", State: store.ImageScanScanned, ScannedAt: &recent, OSFamily: "alpine", OSName: "3.24.1"},
 		{Digest: "sha256:b", Platform: "linux/arm64", State: store.ImageScanScanned, ScannedAt: &old, OSFamily: "alpine", OSName: "3.24.1", EOSL: true},
 	}
-	g := gradeIn("web/images", vuln.EvaluationEvaluated, tally{open: Counts{}}, images, nil)
-	if g.Grade != GradeC || !g.EOSL || g.OS != "alpine 3.24.1" || g.CheckedAt == nil || !g.CheckedAt.Equal(old) || g.Repository != "web/images" {
+	g := gradeIn("web/images", vuln.EvaluationEvaluated, tally{open: Counts{}}, images, runtimeeol.Judgement{}, nil)
+	if g.Grade != GradeC || g.EndOfLife == nil || g.EndOfLife.Kind != EndOfLifeOS || g.EndOfLife.Name != "alpine 3.24.1" || g.OS != "alpine 3.24.1" || g.CheckedAt == nil || !g.CheckedAt.Equal(old) || g.Repository != "web/images" {
 		t.Errorf("an image at its end of life = %+v", g)
 	}
 	two := append([]ImageState{}, images[0], ImageState{Digest: "sha256:c", State: store.ImageScanScanned, ScannedAt: &recent, OSFamily: "debian", OSName: "12.8"})
-	if g := gradeIn("web/images", vuln.EvaluationEvaluated, tally{open: Counts{Low: 2}}, two, nil); g.Grade != GradeA || g.EOSL || g.OS != "alpine 3.24.1, debian 12.8" {
+	if g := gradeIn("web/images", vuln.EvaluationEvaluated, tally{open: Counts{Low: 2}}, two, runtimeeol.Judgement{}, nil); g.Grade != GradeA || g.EndOfLife != nil || g.OS != "alpine 3.24.1, debian 12.8" {
 		t.Errorf("two platforms of other OSes = %+v", g)
 	}
 	// A platform that holds Java archives the analysis did not read marks the grade and does not change it (Q-VULN-303).
 	java := append([]ImageState{}, images[0], ImageState{Digest: "sha256:d", State: store.ImageScanScanned, ScannedAt: &recent, JavaArchives: true})
-	if g := gradeIn("web/images", vuln.EvaluationEvaluated, tally{open: Counts{}}, java, nil); g.Grade != GradeS || !g.JavaArchives {
+	if g := gradeIn("web/images", vuln.EvaluationEvaluated, tally{open: Counts{}}, java, runtimeeol.Judgement{}, nil); g.Grade != GradeS || !g.JavaArchives {
 		t.Errorf("a platform with Java archives = %+v", g)
 	}
 	synced := recent
-	p := gradeIn("web/npm", vuln.EvaluationEvaluated, tally{open: Counts{Critical: 6, High: 1}, fixable: 4}, nil, &synced)
-	if p.Grade != GradeE || p.EOSL || p.OS != "" || p.CheckedAt != &synced || p.Open.Critical != 6 || p.Fixable != 4 {
+	p := gradeIn("web/npm", vuln.EvaluationEvaluated, tally{open: Counts{Critical: 6, High: 1}, fixable: 4}, nil, runtimeeol.Judgement{}, &synced)
+	if p.Grade != GradeE || p.EndOfLife != nil || p.OS != "" || p.CheckedAt != &synced || p.Open.Critical != 6 || p.Fixable != 4 {
 		t.Errorf("a package = %+v", p)
 	}
-	na := gradeIn("web/npm-off", vuln.EvaluationNotCovered, tally{open: Counts{Low: 3}, fixable: 1}, nil, &synced)
+	na := gradeIn("web/npm-off", vuln.EvaluationNotCovered, tally{open: Counts{Low: 3}, fixable: 1}, nil, runtimeeol.Judgement{}, &synced)
 	if na.Grade != GradeNA || na.Open != (Counts{}) || na.Fixable != 0 || na.CheckedAt != nil || na.Evaluation != vuln.EvaluationNotCovered {
 		t.Errorf("a version that is not covered = %+v", na)
 	}
-	pending := gradeIn("web/images", imageEvaluation(vuln.EvaluationEvaluated, []ImageState{{State: store.ImageScanPending}}), tally{open: Counts{}}, []ImageState{{State: store.ImageScanPending}}, nil)
+	pending := gradeIn("web/images", imageEvaluation(vuln.EvaluationEvaluated, []ImageState{{State: store.ImageScanPending}}), tally{open: Counts{}}, []ImageState{{State: store.ImageScanPending}}, runtimeeol.Judgement{}, nil)
 	if pending.Grade != GradeNA || pending.Evaluation != vuln.EvaluationPendingScan {
 		t.Errorf("a tag still pending = %+v", pending)
 	}
 	if w := worst(na, p); w.Repository != "web/npm" {
 		t.Errorf("an evaluated repository wins over one that is not: %+v", w)
 	}
-	if w := worst(p, gradeIn("web/npm-2", vuln.EvaluationEvaluated, tally{open: Counts{Critical: 7}}, nil, &synced)); w.Repository != "web/npm-2" {
+	if w := worst(p, gradeIn("web/npm-2", vuln.EvaluationEvaluated, tally{open: Counts{Critical: 7}}, nil, runtimeeol.Judgement{}, &synced)); w.Repository != "web/npm-2" {
 		t.Errorf("7 Critical is worse than 6: %+v", w)
 	}
 	if w := worst(p, p); w.Repository != "web/npm" {
@@ -145,10 +151,10 @@ func TestR_VULN_040_GradeCarriesTheFixableFindings(t *testing.T) {
 		t.Fatalf("tally = %+v", found)
 	}
 	synced := time.Date(2026, 11, 18, 9, 0, 0, 0, time.UTC)
-	if g := gradeIn("web/npm-vendor", vuln.EvaluationEvaluated, found, nil, &synced); g.Grade != GradeE || g.Fixable != 104 || g.Open.Total() != 1016 {
+	if g := gradeIn("web/npm-vendor", vuln.EvaluationEvaluated, found, nil, runtimeeol.Judgement{}, &synced); g.Grade != GradeE || g.Fixable != 104 || g.Open.Total() != 1016 {
 		t.Errorf("evaluated: %+v", g)
 	}
-	if g := gradeIn("web/npm-vendor", vuln.EvaluationPendingData, found, nil, &synced); g.Grade != GradeNA || g.Fixable != 0 {
+	if g := gradeIn("web/npm-vendor", vuln.EvaluationPendingData, found, nil, runtimeeol.Judgement{}, &synced); g.Grade != GradeNA || g.Fixable != 0 {
 		t.Errorf("pending data: %+v", g)
 	}
 }
@@ -163,19 +169,46 @@ func TestR_VULN_051_AGradeNamesWhenByWhichScannerAndAgainstWhichDatabase(t *test
 		{Platform: "linux/amd64", State: store.ImageScanScanned, ScannedAt: &newer, ToolVersion: "0.76.2", Database: Database{Digest: "sha256:b", BuiltAt: &builtToday}},
 		{Platform: "linux/arm64", State: store.ImageScanScanned, ScannedAt: &older, ToolVersion: "0.76.1", Database: Database{Digest: "sha256:a", BuiltAt: &builtThen}},
 	}
-	g := gradeIn("web/images", vuln.EvaluationEvaluated, tally{}, images, nil)
+	g := gradeIn("web/images", vuln.EvaluationEvaluated, tally{}, images, runtimeeol.Judgement{}, nil)
 	if g.CheckedAt == nil || !g.CheckedAt.Equal(older) || g.Scan == nil || g.Scan.Scanner != "vuln-scanner-trivy" || g.Scan.ToolVersion != "0.76.1" ||
 		g.Scan.Database.Digest != "sha256:a" || g.Scan.Database.BuiltAt == nil || !g.Scan.Database.BuiltAt.Equal(builtThen) {
 		t.Errorf("the image's grade: %+v %+v", g, g.Scan)
 	}
 	synced := time.Date(2026, 11, 26, 9, 0, 0, 0, time.UTC)
-	if p := gradeIn("web/npm", vuln.EvaluationEvaluated, tally{}, nil, &synced); p.Scan != nil || p.CheckedAt == nil || !p.CheckedAt.Equal(synced) {
+	if p := gradeIn("web/npm", vuln.EvaluationEvaluated, tally{}, nil, runtimeeol.Judgement{}, &synced); p.Scan != nil || p.CheckedAt == nil || !p.CheckedAt.Equal(synced) {
 		t.Errorf("a package's grade: %+v", p)
 	}
-	if na := gradeIn("web/images", vuln.EvaluationPendingScan, tally{}, images, nil); na.Scan != nil || na.CheckedAt != nil {
+	if na := gradeIn("web/images", vuln.EvaluationPendingScan, tally{}, images, runtimeeol.Judgement{}, nil); na.Scan != nil || na.CheckedAt != nil {
 		t.Errorf("N/A: %+v", na)
 	}
 	if pub := publicGrade(g); pub.Scan == nil || pub.Scan.Database.Digest != "sha256:a" {
 		t.Errorf("an anonymous caller's grade: %+v", pub)
+	}
+}
+
+// TestR_VULN_038_APackageAtItsRuntimesEndOfLifeGradesCAtBest: the runtime a package declares caps its grade as an image's OS does
+// (Q-VULN-304), names the runtime and its day, and stands beside N/A without changing it. Literals, microseconds.
+func TestR_VULN_038_APackageAtItsRuntimesEndOfLifeGradesCAtBest(t *testing.T) {
+	since := time.Date(2023, 4, 30, 0, 0, 0, 0, time.UTC)
+	ended := runtimeeol.Judgement{
+		Verdicts:  []runtimeeol.Verdict{{Product: "nodejs", Label: "Node.js", Declared: "^14", State: runtimeeol.StateEndOfLife, Since: since}},
+		EndOfLife: true, Since: since, Names: "Node.js",
+	}
+	synced := time.Date(2026, 12, 6, 8, 0, 0, 0, time.UTC)
+	g := gradeIn("web/npm", vuln.EvaluationEvaluated, tally{open: Counts{Low: 1}}, nil, ended, &synced)
+	if g.Grade != GradeC || g.EndOfLife == nil || g.EndOfLife.Kind != EndOfLifeRuntime || g.EndOfLife.Name != "Node.js" ||
+		g.EndOfLife.Since == nil || !g.EndOfLife.Since.Equal(since) || len(g.Runtimes) != 1 || g.Rank() != 5*rankStep {
+		t.Errorf("a package at its runtime's end of life = %+v", g)
+	}
+	if g := gradeIn("web/npm", vuln.EvaluationEvaluated, tally{open: Counts{Critical: 2}}, nil, ended, &synced); g.Grade != GradeD {
+		t.Errorf("2 Critical stay D: %s", g.Grade)
+	}
+	na := gradeIn("web/ansible", vuln.EvaluationNotCovered, tally{}, nil, ended, nil)
+	if na.Grade != GradeNA || na.EndOfLife == nil || na.EndOfLife.Kind != EndOfLifeRuntime {
+		t.Errorf("N/A with its runtime's end of life = %+v", na)
+	}
+	supported := runtimeeol.Judgement{Verdicts: []runtimeeol.Verdict{{Product: "nodejs", State: runtimeeol.StateSupported}}}
+	if g := gradeIn("web/npm", vuln.EvaluationEvaluated, tally{}, nil, supported, &synced); g.Grade != GradeS || g.EndOfLife != nil || len(g.Runtimes) != 1 {
+		t.Errorf("a supported runtime = %+v", g)
 	}
 }

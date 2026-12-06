@@ -1055,6 +1055,59 @@ func (q *Queries) VulnPackageCandidates(ctx context.Context, arg VulnPackageCand
 	return items, nil
 }
 
+const vulnRuntimeNeeds = `-- name: VulnRuntimeNeeds :many
+SELECT p.repo_id, p.name, pv.version, n.product, n.declared
+  FROM (SELECT unnest($1::bigint[]) AS repo_id, unnest($2::text[]) AS name,
+               unnest($3::text[]) AS version) AS h
+  JOIN packages p ON p.repo_id = h.repo_id AND p.name = h.name
+  JOIN package_versions pv ON pv.package_id = p.id AND pv.version = h.version
+  JOIN package_runtimes n ON n.version_id = pv.id
+ WHERE pv.trashed_at IS NULL
+ ORDER BY p.repo_id, p.name, pv.version, n.product, n.declared
+`
+
+type VulnRuntimeNeedsParams struct {
+	RepoIds  []int64
+	Names    []string
+	Versions []string
+}
+
+type VulnRuntimeNeedsRow struct {
+	RepoID   int64
+	Name     string
+	Version  string
+	Product  string
+	Declared string
+}
+
+// The runtimes the given holders declare (package_runtimes, R-VULN-038): repo_ids, names and versions are parallel arrays, one holder per
+// entry, which VulnGradeHolders read in the caller's scope; one statement however many holders (R-VULN-039).
+func (q *Queries) VulnRuntimeNeeds(ctx context.Context, arg VulnRuntimeNeedsParams) ([]VulnRuntimeNeedsRow, error) {
+	rows, err := q.db.Query(ctx, vulnRuntimeNeeds, arg.RepoIds, arg.Names, arg.Versions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []VulnRuntimeNeedsRow{}
+	for rows.Next() {
+		var i VulnRuntimeNeedsRow
+		if err := rows.Scan(
+			&i.RepoID,
+			&i.Name,
+			&i.Version,
+			&i.Product,
+			&i.Declared,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const vulnScopeCandidates = `-- name: VulnScopeCandidates :many
 SELECT f.repo_id, f.package_name AS name, f.version AS version
   FROM vuln_finding f

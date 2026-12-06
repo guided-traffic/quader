@@ -64,6 +64,8 @@ const (
 	// source of the source gauges and the sync counters.
 	SourceOSV = "osv"
 	SourceKEV = "kev"
+	// SourceEOL is the end-of-life data of the runtimes (R-VULN-056).
+	SourceEOL = "eol"
 )
 
 // The label sets, by metric, in the order the collectors take them. Functions, not package-level slices (R-ARCH-032).

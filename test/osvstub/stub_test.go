@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/vuln/runtimeeol"
 	"github.com/guided-traffic/quader/test/nugetstub"
 )
 
@@ -211,7 +212,7 @@ func TestChangeFileAndRecords(t *testing.T) { // R-VULN-004
 
 func TestR_VULN_029_ConditionalRequests(t *testing.T) { // R-VULN-004: If-None-Match ends a run as unchanged
 	f := newServer(t, Config{})
-	for _, p := range []string{"/npm/all.zip", "/npm/modified_id.csv", "/NuGet/all.zip", "/ecosystems.txt", KEVPath, "/npm/" + IDVuln + ".json"} {
+	for _, p := range []string{"/npm/all.zip", "/npm/modified_id.csv", "/NuGet/all.zip", "/ecosystems.txt", KEVPath, EOLPath, "/npm/" + IDVuln + ".json"} {
 		first := f.get(p)
 		etag, lm := first.header.Get("ETag"), first.header.Get("Last-Modified")
 		if first.status != 200 || etag == "" || lm == "" {
@@ -1125,5 +1126,27 @@ func TestPad(t *testing.T) {
 	}
 	if !bytes.Equal(f.get("/npm/"+IDMal+".json").body, at) {
 		t.Error("a failed Pad changed the record")
+	}
+}
+
+// TestR_VULN_056_TheEndOfLifeDataReadsAsTheSourcesDocument: the stub's end-of-life data is a document the sync's reader takes, with the
+// four products the formats declare; a change serves a new ETag. About 1.5 KB, milliseconds.
+func TestR_VULN_056_TheEndOfLifeDataReadsAsTheSourcesDocument(t *testing.T) {
+	f := newServer(t, Config{})
+	r := f.get(EOLPath)
+	lines, err := runtimeeol.Decode(r.body, runtimeeol.Products())
+	if r.status != 200 || err != nil || len(lines[runtimeeol.ProductNodeJS]) != 4 || lines["python"] != nil {
+		t.Fatalf("%d %v: %v", r.status, err, lines)
+	}
+	f.stub.SetEOL(map[string][]EOLRelease{"nodejs": {{"24", "2025-05-06", "", ""}}})
+	if r2 := f.get(EOLPath, "If-None-Match", r.header.Get("ETag")); r2.status != 200 {
+		t.Errorf("after a change: %d", r2.status)
+	}
+	if _, err := runtimeeol.Decode(f.stub.EOLBody(), runtimeeol.Products()); err == nil {
+		t.Error("a document without the other products decoded")
+	}
+	f.stub.SetEOL(nil)
+	if r3 := f.get(EOLPath); string(r3.body) != string(f.stub.EOLBody()) {
+		t.Error("the default again")
 	}
 }

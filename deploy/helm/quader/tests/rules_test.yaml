@@ -52,7 +52,7 @@ tests:
           - exp_labels: {severity: warning, source: osv, ecosystem: npm}
             exp_annotations:
               summary: The advisory data of osv npm is older than vulnerabilities.stale_after.
-              description: No sync run of this source and ecosystem ended successfully within vulnerabilities.stale_after. Enforcement and evaluation continue on the stored data (R-VULN-024). A source that never synced has the value 0 and fires too. Check the worker pods, the task vuln-sync-osv or vuln-sync-kev, and the egress to the source.
+              description: No sync run of this source and ecosystem ended successfully within vulnerabilities.stale_after. Enforcement and evaluation continue on the stored data (R-VULN-024). A source that never synced has the value 0 and fires too. Check the worker pods, the task vuln-sync-osv, vuln-sync-kev or vuln-sync-eol, and the egress to the source.
 
   - name: QuaderVulnerabilityDataStale fires on a source that never synced (the gauge is 0)
     interval: 1m
@@ -68,7 +68,7 @@ tests:
           - exp_labels: {severity: warning, source: kev}
             exp_annotations:
               summary: The advisory data of kev  is older than vulnerabilities.stale_after.
-              description: No sync run of this source and ecosystem ended successfully within vulnerabilities.stale_after. Enforcement and evaluation continue on the stored data (R-VULN-024). A source that never synced has the value 0 and fires too. Check the worker pods, the task vuln-sync-osv or vuln-sync-kev, and the egress to the source.
+              description: No sync run of this source and ecosystem ended successfully within vulnerabilities.stale_after. Enforcement and evaluation continue on the stored data (R-VULN-024). A source that never synced has the value 0 and fires too. Check the worker pods, the task vuln-sync-osv, vuln-sync-kev or vuln-sync-eol, and the egress to the source.
 
   - name: QuaderVulnerabilityDataStale ignores the series of another namespace
     interval: 1m

@@ -39,6 +39,7 @@ const (
 	KindRecord     = "record"
 	KindEcosystems = "ecosystems"
 	KindKEV        = "kev"
+	KindEOL        = "eol"
 	KindOther      = "other"
 )
 

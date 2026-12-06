@@ -1,6 +1,7 @@
 package report
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -17,15 +18,18 @@ func TestR_VULN_021_OneViewOfTheSourceState(t *testing.T) {
 		{Source: "osv", Ecosystem: "npm", State: "complete", SyncedAt: &old},
 		{Source: "osv", Ecosystem: "PyPI", State: "complete", SyncedAt: &old},
 	}
-	cfg := SourceConfig{Enabled: true, OSVMode: "online", KEVMode: "repository", Ecosystems: []string{"npm", "NuGet"}, StaleAfter: 24 * time.Hour}
+	cfg := SourceConfig{Enabled: true, OSVMode: "online", KEVMode: "repository", EOLMode: "online", Ecosystems: []string{"npm", "NuGet"}, StaleAfter: 24 * time.Hour}
 	by := map[string]SourceView{}
 	var order []string
 	for _, v := range SourceViews(cfg, rows, now) {
 		by[v.Source+"/"+v.Ecosystem] = v
 		order = append(order, v.Source+"/"+v.Ecosystem)
 	}
-	if want := []string{"kev/", "osv/NuGet", "osv/PyPI", "osv/npm"}; len(order) != len(want) || order[0] != want[0] || order[1] != want[1] || order[2] != want[2] || order[3] != want[3] {
+	if want := []string{"eol/", "kev/", "osv/NuGet", "osv/PyPI", "osv/npm"}; !slices.Equal(order, want) {
 		t.Fatalf("order = %v, want %v", order, want)
+	}
+	if v := by["eol/"]; v.Mode != "online" || v.State != "empty" {
+		t.Errorf("eol (R-VULN-056): %+v", v)
 	}
 	if v := by["osv/PyPI"]; v.Mode != "off" || !v.Stale {
 		t.Errorf("a stored row of an ecosystem the configuration does not name: %+v", v)

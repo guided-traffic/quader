@@ -1,0 +1,103 @@
+//go:build integration
+
+package vulnsync
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/guided-traffic/quader/test/osvstub"
+)
+
+// eolLines is the number of release lines of the products the formats declare in the stub's data (osvstub.DefaultEOL without python).
+const eolLines = 13
+
+// TestR_VULN_056_TheEndOfLifeDataIsImportedAndADayPasses: vuln-sync-eol imports the lines of the four products the formats declare and
+// leaves the others; the next run asks with If-None-Match and changes nothing; a line whose day has come (the stored date moved to today,
+// as the clock would move past it) makes the graded formats' packages due on the next run, a 304 included; a document that lacks a product
+// is refused and the stored lines stay. The stub's data of 1.5 KB, about 4 s with the stack.
+func TestR_VULN_056_TheEndOfLifeDataIsImportedAndADayPasses(t *testing.T) {
+	e := newEnv(t, options{})
+	e.st.Repository("npm-local", "local", "npm", "{}")
+	e.st.Exec(`INSERT INTO packages (repo_id, name, display_name) SELECT id, 'left-pad', 'left-pad' FROM repositories WHERE key = 'npm-local'`)
+	due := func() int64 {
+		return e.number(`SELECT count(*) FROM package_grade_due d JOIN repositories r ON r.id = d.repo_id WHERE r.key = 'npm-local' AND d.name = 'left-pad'`)
+	}
+
+	j := e.mustSucceed(taskEOL, nil)
+	if !strings.Contains(j.Result, `"outcome":"changed"`) || !strings.Contains(j.Result, `"gradesDue":true`) {
+		t.Fatalf("the first import: %s", j.Result)
+	}
+	if got := e.number(`SELECT count(*) FROM runtime_eol_line`); got != eolLines {
+		t.Fatalf("%d lines stored, want %d", got, eolLines)
+	}
+	if got := e.number(`SELECT count(*) FROM runtime_eol_line WHERE product = 'python'`); got != 0 {
+		t.Errorf("a product nobody declares was stored")
+	}
+	if got := e.text(`SELECT eol_from::text || ' ' || latest FROM runtime_eol_line WHERE product = 'nodejs' AND line = '14'`); got != "2023-04-30 14.21.3" {
+		t.Errorf("Node.js 14: %q", got)
+	}
+	if e.stateOf("state", "eol", "") != "complete" || e.stateOf("etag", "eol", "") == "" || e.stateOf("ended_digest", "eol", "") == "" {
+		t.Errorf("the state: %s %s", e.stateOf("state", "eol", ""), e.stateOf("etag", "eol", ""))
+	}
+	if due() == 0 || e.number(`SELECT count(*) FROM job WHERE kind = 'vuln-grade'`) == 0 {
+		t.Errorf("the first import made no npm package due for its grade")
+	}
+
+	e.st.Exec(`DELETE FROM package_grade_due`)
+	e.stub.ResetCounts()
+	j = e.mustSucceed(taskEOL, nil)
+	if !strings.Contains(j.Result, `"outcome":"unchanged"`) || strings.Contains(j.Result, "gradesDue") || due() != 0 {
+		t.Errorf("the same data again: %s, %d due", j.Result, due())
+	}
+	if c := e.stub.Counts().Path(osvstub.EOLPath); c.Conditional != 1 || c.NotModified != 1 {
+		t.Errorf("the second run's request: %+v\n%s", c, e.requestLog())
+	}
+
+	// A day passes: Node.js 24 ends today. The document is the same (304), and the run compares the stored days with the clock.
+	e.st.Exec(`UPDATE runtime_eol_line SET eol_from = (now() AT TIME ZONE 'UTC')::date WHERE product = 'nodejs' AND line = '24'`)
+	j = e.mustSucceed(taskEOL, nil)
+	if !strings.Contains(j.Result, `"gradesDue":true`) || due() == 0 {
+		t.Errorf("a line that ended today: %s, %d due", j.Result, due())
+	}
+
+	// A document without the other products is refused; the stored lines stay.
+	e.stub.SetEOL(map[string][]osvstub.EOLRelease{"nodejs": {{Name: "24", ReleaseDate: "2025-05-06"}}})
+	if got := e.mustFail(taskEOL, "eol", "", nil); got != "upstream_error" {
+		t.Errorf("code %q", got)
+	}
+	if got := e.number(`SELECT count(*) FROM runtime_eol_line`); got != eolLines {
+		t.Errorf("a refused document changed the stored lines: %d", got)
+	}
+}
+
+// TestR_VULN_056_TheEndOfLifeDataIsReadFromTheMirrorRepository: in mode repository the run reads eol/products-full.json of the mirror
+// repository, makes no request, records the import, and reads the same bytes once (R-VULN-005). About 3 s with the stack, 1.5 KB.
+func TestR_VULN_056_TheEndOfLifeDataIsReadFromTheMirrorRepository(t *testing.T) {
+	e := newEnv(t, options{Env: []string{
+		"QUADER_VULNERABILITIES_SOURCES_EOL_MODE=repository", "QUADER_VULNERABILITIES_SOURCES_EOL_REPOSITORY=" + mirrorName,
+	}})
+	j := e.mustSucceed(taskEOL, nil)
+	if !strings.Contains(j.Result, "is not in the mirror repository") || e.number(`SELECT count(*) FROM runtime_eol_line`) != 0 {
+		t.Errorf("a run without the file: %s", j.Result)
+	}
+	body := e.stub.EOLBody()
+	e.stub.ResetCounts()
+	e.put("eol/products-full.json", body)
+	j = e.mustSucceed(taskEOL, nil)
+	if got := e.number(`SELECT count(*) FROM runtime_eol_line`); got != eolLines || !strings.Contains(j.Result, `"outcome":"changed"`) {
+		t.Fatalf("%d lines: %s", got, j.Result)
+	}
+	if got := e.text("SELECT encode(archive_sha256, 'hex') FROM vuln_source_state WHERE source = 'eol'"); got != sha(body) {
+		t.Errorf("archive_sha256 %q", got)
+	}
+	if e.stub.Counts().Total != 0 {
+		t.Errorf("the sync of mode repository made requests\n%s", e.requestLog())
+	}
+	if got := e.number(`SELECT count(*) FROM audit_event WHERE action = 'vulnerability.source.imported' AND details->>'source' = 'eol'`); got != 1 {
+		t.Errorf("%d import events, want 1", got)
+	}
+	if j := e.mustSucceed(taskEOL, nil); !strings.Contains(j.Result, `"outcome":"unchanged"`) {
+		t.Errorf("the same file again: %s", j.Result)
+	}
+}

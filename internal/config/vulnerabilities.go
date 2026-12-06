@@ -29,6 +29,7 @@ type Vulnerabilities struct {
 type VulnerabilitySources struct {
 	OSV  VulnerabilityOSV  `yaml:"osv"`
 	KEV  VulnerabilityKEV  `yaml:"kev"`
+	EOL  VulnerabilityEOL  `yaml:"eol"`
 	EPSS VulnerabilityEPSS `yaml:"epss"`
 }
 
@@ -76,6 +77,14 @@ type VulnerabilityKEV struct {
 	Mode       string `yaml:"mode" default:"online" validate:"oneof=online|repository|off" doc:"online, repository (kev/known_exploited_vulnerabilities.json in the mirror repository) or off; with off every known-exploited flag stays as it was last computed."`
 	URL        string `yaml:"url" default:"https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json" doc:"The catalog; https only."`
 	Repository string `yaml:"repository" default:"" doc:"Mode repository: the qualified name <projectKey>/<repoKey> of a generic local repository."`
+}
+
+// VulnerabilityEOL configures the end-of-life data of the runtimes package versions declare (R-VULN-056): a version that cannot run on any
+// supported release of its runtime grades C at best (R-VULN-038).
+type VulnerabilityEOL struct {
+	Mode       string `yaml:"mode" default:"online" validate:"oneof=online|repository|off" doc:"online: the task vuln-sync-eol fetches endoflife.date's document of every product (MIT licence) with If-None-Match; repository: it reads eol/products-full.json from the mirror repository, for an installation without the internet (R-VULN-005); off: the stored release lines stay as they are, and the days they name still pass, so a line ends on its day without a new download."`
+	URL        string `yaml:"url" default:"https://endoflife.date/api/v1/products/full" doc:"The document of every product and its release lines; https only. Not fetched while mode is not online."`
+	Repository string `yaml:"repository" default:"" doc:"Mode repository: the qualified name <projectKey>/<repoKey> of a generic local repository that holds eol/products-full.json. Whoever holds deploy on it decides the end-of-life data of the installation."`
 }
 
 // VulnerabilityEPSS is the key of the P1 exploit-probability enrichment (R-VULN-030, Q-VULN-21). Only off is accepted in
@@ -129,10 +138,12 @@ func (v *Vulnerabilities) Validate(r *Report) {
 	}
 	checkHTTPSURL(r, "sources.osv.base_url", o.BaseURL, o.Mode == "online")
 	checkHTTPSURL(r, "sources.kev.url", v.Sources.KEV.URL, v.Sources.KEV.Mode == "online")
+	checkHTTPSURL(r, "sources.eol.url", v.Sources.EOL.URL, v.Sources.EOL.Mode == "online")
 	checkHTTPSURL(r, "sources.epss.url", v.Sources.EPSS.URL, v.Sources.EPSS.Mode == "online")
 	for _, s := range []struct{ key, mode, repo string }{
 		{"sources.osv.repository", o.Mode, o.Repository},
 		{"sources.kev.repository", v.Sources.KEV.Mode, v.Sources.KEV.Repository},
+		{"sources.eol.repository", v.Sources.EOL.Mode, v.Sources.EOL.Repository},
 		{"sources.epss.repository", v.Sources.EPSS.Mode, v.Sources.EPSS.Repository},
 	} {
 		if s.mode == "repository" && strings.TrimSpace(s.repo) == "" {

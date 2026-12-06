@@ -49,7 +49,7 @@ type vulnFactSource = struct {
 func vulnFactsFrom(v config.Vulnerabilities, rows []store.SourceRow, now time.Time) *gen.VulnerabilityDataFacts {
 	out := &gen.VulnerabilityDataFacts{Enforcement: gen.VulnerabilityDataFactsEnforcement(v.Enforcement)}
 	views := report.SourceViews(report.SourceConfig{
-		Enabled: v.Enabled, OSVMode: v.Sources.OSV.Mode, KEVMode: v.Sources.KEV.Mode,
+		Enabled: v.Enabled, OSVMode: v.Sources.OSV.Mode, KEVMode: v.Sources.KEV.Mode, EOLMode: v.Sources.EOL.Mode,
 		Ecosystems: v.Sources.OSV.EffectiveEcosystems(), StaleAfter: v.StaleAfter, Images: v.Images.Enabled,
 	}, rows, now)
 	for _, e := range views {

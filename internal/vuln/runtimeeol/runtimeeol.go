@@ -1,0 +1,389 @@
+// Package runtimeeol judges the runtimes package versions declare against the end-of-life data of the source eol (vulnerability-scanning.md
+// R-VULN-038, R-VULN-056, Q-VULN-304): a version is at its runtime's end of life when at least one release line of the runtime runs it and
+// none of those lines is supported today, so it cannot run on a supported release. The grade of such a version is C at best, as an image's
+// on an operating system at its end of life.
+//
+// The products are a table (products): the end-of-life data's name of each runtime, its name on a screen and the rule by which a version's
+// declaration admits a release line. A format declares its versions' runtimes by an extractor in internal/formatdata/<id> that writes
+// [Need]s (internal/packages/runtimes); a format whose runtime is a product of the table adds nothing here, one whose runtime is new adds
+// its row and a case of the verdict table (runtimeeol_test.go).
+//
+// It is a leaf: it imports the standard library, the error kinds, the bounded JSON reader and the version rules of npm and Ansible Galaxy,
+// which are leaves too.
+package runtimeeol
+
+import (
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	ansibleversion "github.com/guided-traffic/quader/internal/formats/ansible/version"
+	"github.com/guided-traffic/quader/internal/formats/npm/semver"
+)
+
+// The products of the end-of-life data (endoflife.date's names) the formats' versions declare.
+const (
+	ProductNodeJS        = "nodejs"
+	ProductDotNet        = "dotnet"
+	ProductDotNetFx      = "dotnetfx"
+	ProductAnsibleCore   = "ansible-core"
+	maxDeclared          = 256
+	maxNeedsPerVersion   = 20
+	maxLineSegments      = 8
+	firstVersionSegments = 3
+)
+
+// Need is a runtime a version declares: the product and the declaration as the version writes it ("^14", "net6.0", ">=2.9,<2.11").
+type Need struct {
+	Product, Declared string
+}
+
+// Line is a release line of a product as the end-of-life data lists it: its name ("24", "3.1", "4.6.2", "3.5-sp1"), the day it was
+// released, the day its support ended or ends (zero for none announced) and its newest version ("24.11.1", "" for none).
+type Line struct {
+	Product, Line string
+	ReleaseDate   time.Time
+	EOLFrom       time.Time
+	Latest        string
+}
+
+// State is the verdict on one need.
+type State string
+
+// The verdicts on a need.
+const (
+	// StateSupported: a line that runs the version is supported today.
+	StateSupported State = "supported"
+	// StateEndOfLife: every line that runs the version has ended.
+	StateEndOfLife State = "end_of_life"
+	// StateUnknown: no line of the data runs the version (a range only a newer release admits, a declaration that does not parse, a
+	// product without data); never a cap.
+	StateUnknown State = "unknown"
+)
+
+// Verdict is the judgement of one need.
+type Verdict struct {
+	Product, Label, Declared string
+	State                    State
+	// Since is, for StateEndOfLife, the day the last line that runs the version ended; zero otherwise.
+	Since time.Time
+	// TargetEndOfLife is, for a declaration that names one release line (a NuGet target framework), the day that line ended, also when
+	// a newer supported line runs the version; zero for a range and for a line that has not ended.
+	TargetEndOfLife time.Time
+}
+
+// Judgement is the verdict on a version: each need's, and whether the version is at its runtime's end of life.
+type Judgement struct {
+	Verdicts []Verdict
+	// EndOfLife: the version declares a runtime and every need's verdict is StateEndOfLife (Q-VULN-304: it cannot run on any supported
+	// release). A need whose verdict is unknown keeps it false.
+	EndOfLife bool
+	// Since is the latest Since of the needs when EndOfLife; Names the labels of the products, distinct, joined with ", ".
+	Since time.Time
+	Names string
+}
+
+// rule is how a declaration admits the lines of its product.
+type rule struct {
+	// admits reports whether a line runs the version.
+	admits func(l Line) bool
+	// names reports whether the declaration names exactly this line (a target framework names one); nil for a range.
+	names func(l Line) bool
+}
+
+type product struct {
+	name, label string
+	// parse reads a declaration; false for one the product's rule does not read.
+	parse func(declared string) (rule, bool)
+}
+
+// products is the table of the runtimes the formats declare, by the end-of-life data's name.
+func products() []product {
+	return []product{
+		// npm's engines.node, a node-semver range in loose mode, as npm reads it.
+		{ProductNodeJS, "Node.js", rangeRule(func(s string) (func(string) bool, bool) {
+			r, err := semver.ParseRange(s, semver.Options{Loose: true})
+			if err != nil {
+				return nil, false
+			}
+			return r.SatisfiesString, true
+		})},
+		// A NuGet target framework of .NET (netX.Y, netX.Y-<platform>, netcoreappX.Y): the platform runs a target of an older line, so
+		// every line from X.Y on runs it.
+		{ProductDotNet, ".NET", targetRule(dotNetMinimum)},
+		// A NuGet target framework of .NET Framework (netXY, netXYZ): every line from X.Y[.Z] on runs it.
+		{ProductDotNetFx, ".NET Framework", targetRule(dotNetFxMinimum)},
+		// An Ansible collection's requires_ansible, a PEP 440 specifier set over ansible-core's releases.
+		{ProductAnsibleCore, "ansible-core", rangeRule(func(s string) (func(string) bool, bool) {
+			sp, err := ansibleversion.ParseSpecifier(s)
+			if err != nil {
+				return nil, false
+			}
+			return sp.Contains, true
+		})},
+	}
+}
+
+// Products returns the names of the products the formats declare, the products the source eol keeps.
+func Products() []string {
+	var out []string
+	for _, p := range products() {
+		out = append(out, p.name)
+	}
+	return out
+}
+
+// Label returns a product's name on a screen ("Node.js"); the product's own name for one the table does not know.
+func Label(name string) string {
+	if p, ok := productOf(name); ok {
+		return p.label
+	}
+	return name
+}
+
+func productOf(name string) (product, bool) {
+	for _, p := range products() {
+		if p.name == name {
+			return p, true
+		}
+	}
+	return product{}, false
+}
+
+// rangeRule is the rule of a range: a line runs the version when its first version (<line>.0) or its newest version is in the range.
+func rangeRule(parse func(string) (func(string) bool, bool)) func(string) (rule, bool) {
+	return func(declared string) (rule, bool) {
+		contains, ok := parse(declared)
+		if !ok {
+			return rule{}, false
+		}
+		return rule{admits: func(l Line) bool {
+			first, ok := firstVersion(l.Line)
+			return ok && contains(first) || l.Latest != "" && contains(l.Latest)
+		}}, true
+	}
+}
+
+// targetRule is the rule of a target framework: the lines from its minimum on run it, and the line equal to its minimum is the one it
+// names.
+func targetRule(minimum func(string) ([]int, bool)) func(string) (rule, bool) {
+	return func(declared string) (rule, bool) {
+		lowest, ok := minimum(declared)
+		if !ok {
+			return rule{}, false
+		}
+		at := func(l Line) int {
+			v, ok := lineVersion(l.Line)
+			if !ok {
+				return -1
+			}
+			return compareSegments(v, lowest)
+		}
+		return rule{admits: func(l Line) bool { return at(l) >= 0 }, names: func(l Line) bool { return at(l) == 0 }}, true
+	}
+}
+
+// DotNetNeed classifies a NuGet target framework (a folder's short name or a dependency group's, lower-cased): .NET (net5.0 and later,
+// with or without a platform; netcoreapp) or .NET Framework (net45, net462, net481). ok is false for a framework that needs no runtime of
+// the data (netstandard, portable profiles, Xamarin, UWP, Silverlight).
+func DotNetNeed(tfm string) (Need, bool) {
+	t := strings.ToLower(strings.TrimSpace(tfm))
+	if _, ok := dotNetMinimum(t); ok {
+		return Need{Product: ProductDotNet, Declared: t}, true
+	}
+	if _, ok := dotNetFxMinimum(t); ok {
+		return Need{Product: ProductDotNetFx, Declared: t}, true
+	}
+	return Need{}, false
+}
+
+// IsDotNetStandard reports whether a target framework is a .NET Standard one, which every .NET and .NET Framework of its level runs: a
+// version with such a target needs no particular runtime.
+func IsDotNetStandard(tfm string) bool {
+	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(tfm)), "netstandard")
+}
+
+// dotNetMinimum reads netX.Y[-platform] (X >= 5) and netcoreappX.Y.
+func dotNetMinimum(t string) ([]int, bool) {
+	t = strings.ToLower(t)
+	if base, _, found := strings.Cut(t, "-"); found {
+		t = base
+	}
+	var rest string
+	switch {
+	case strings.HasPrefix(t, "netcoreapp"):
+		rest = strings.TrimPrefix(t, "netcoreapp")
+	case strings.HasPrefix(t, "net") && strings.Contains(t, "."):
+		rest = strings.TrimPrefix(t, "net")
+	default:
+		return nil, false
+	}
+	v, ok := segments(rest)
+	if !ok || len(v) != 2 || strings.HasPrefix(t, "net") && !strings.HasPrefix(t, "netcoreapp") && v[0] < 5 {
+		return nil, false
+	}
+	return v, true
+}
+
+// dotNetFxMinimum reads netXY and netXYZ: net45 is 4.5, net462 4.6.2, net481 4.8.1, net35 3.5.
+func dotNetFxMinimum(t string) ([]int, bool) {
+	digits, ok := strings.CutPrefix(strings.ToLower(t), "net")
+	if !ok || len(digits) < 2 || len(digits) > 3 {
+		return nil, false
+	}
+	v := make([]int, 0, len(digits))
+	for _, c := range digits {
+		if c < '0' || c > '9' {
+			return nil, false
+		}
+		v = append(v, int(c-'0'))
+	}
+	if v[0] < 1 {
+		return nil, false
+	}
+	return v, true
+}
+
+// lineVersion reads the leading numeric segments of a line's name: "24" is [24], "3.1" [3 1], "3.5-sp1" [3 5].
+func lineVersion(name string) ([]int, bool) {
+	end := 0
+	for end < len(name) && (name[end] >= '0' && name[end] <= '9' || name[end] == '.') {
+		end++
+	}
+	return segments(strings.TrimSuffix(name[:end], "."))
+}
+
+func segments(s string) ([]int, bool) {
+	if s == "" {
+		return nil, false
+	}
+	parts := strings.Split(s, ".")
+	if len(parts) > maxLineSegments {
+		return nil, false
+	}
+	out := make([]int, 0, len(parts))
+	for _, p := range parts {
+		n, err := strconv.Atoi(p)
+		if err != nil || n < 0 {
+			return nil, false
+		}
+		out = append(out, n)
+	}
+	return out, true
+}
+
+// firstVersion is the first version of a line, its segments padded to x.y.z: "24" is 24.0.0, "2.19" 2.19.0.
+func firstVersion(name string) (string, bool) {
+	v, ok := lineVersion(name)
+	if !ok {
+		return "", false
+	}
+	for len(v) < firstVersionSegments {
+		v = append(v, 0)
+	}
+	parts := make([]string, len(v))
+	for i, n := range v {
+		parts[i] = strconv.Itoa(n)
+	}
+	return strings.Join(parts, "."), true
+}
+
+// compareSegments orders two segment lists, the shorter padded with zeros.
+func compareSegments(a, b []int) int {
+	for i := range max(len(a), len(b)) {
+		var x, y int
+		if i < len(a) {
+			x = a[i]
+		}
+		if i < len(b) {
+			y = b[i]
+		}
+		if x != y {
+			if x < y {
+				return -1
+			}
+			return 1
+		}
+	}
+	return 0
+}
+
+// Day is the day of t in UTC at midnight: the end-of-life data's dates and today are compared as days.
+func Day(t time.Time) time.Time {
+	y, m, d := t.UTC().Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+}
+
+// Supported reports whether a line is supported on the day today: no end announced, or an end after today.
+func (l Line) Supported(today time.Time) bool {
+	return l.EOLFrom.IsZero() || l.EOLFrom.After(Day(today))
+}
+
+// Judge judges a version's needs against the lines of their products on the day today (lines by product).
+func Judge(needs []Need, lines map[string][]Line, today time.Time) Judgement {
+	var out Judgement
+	if len(needs) > maxNeedsPerVersion {
+		needs = needs[:maxNeedsPerVersion]
+	}
+	var names []string
+	ended := 0
+	for _, n := range needs {
+		v := judge(n, lines[n.Product], today)
+		out.Verdicts = append(out.Verdicts, v)
+		if v.State != StateEndOfLife {
+			continue
+		}
+		ended++
+		if v.Since.After(out.Since) {
+			out.Since = v.Since
+		}
+		if !slices.Contains(names, v.Label) {
+			names = append(names, v.Label)
+		}
+	}
+	out.EndOfLife = len(needs) > 0 && ended == len(needs)
+	if !out.EndOfLife {
+		out.Since = time.Time{}
+	} else {
+		out.Names = strings.Join(names, ", ")
+	}
+	return out
+}
+
+func judge(n Need, lines []Line, today time.Time) Verdict {
+	v := Verdict{Product: n.Product, Label: Label(n.Product), Declared: n.Declared, State: StateUnknown}
+	p, ok := productOf(n.Product)
+	if !ok || len(n.Declared) > maxDeclared {
+		return v
+	}
+	r, ok := p.parse(n.Declared)
+	if !ok {
+		return v
+	}
+	admitted := 0
+	supported := false
+	var since time.Time
+	for _, l := range lines {
+		if r.names != nil && r.names(l) && !l.Supported(today) {
+			v.TargetEndOfLife = l.EOLFrom
+		}
+		if !r.admits(l) {
+			continue
+		}
+		admitted++
+		if l.Supported(today) {
+			supported = true
+		} else if l.EOLFrom.After(since) {
+			since = l.EOLFrom
+		}
+	}
+	switch {
+	case admitted == 0:
+	case supported:
+		v.State = StateSupported
+	default:
+		v.State, v.Since = StateEndOfLife, since
+	}
+	return v
+}

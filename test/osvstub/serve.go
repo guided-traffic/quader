@@ -65,7 +65,7 @@ func (r *recorder) Write(b []byte) (int, error) {
 // Unwrap lets http.ResponseController reach the connection.
 func (r *recorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
-// ServeHTTP answers the bucket layout and the catalog, and the control API below /-/stub/.
+// ServeHTTP answers the bucket layout, the catalog and the end-of-life data, and the control API below /-/stub/.
 func (s *Stub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if strings.HasPrefix(r.URL.Path, "/-/stub/") {
 		s.serveControl(w, r)
@@ -159,6 +159,8 @@ func (s *Stub) resolve(path string) object {
 		return object{kind: KindEcosystems, body: []byte(b.String()), modTime: FixtureTime, ctype: "text/plain", bucket: true}
 	case KEVPath:
 		return object{kind: KindKEV, body: s.kevBodyLocked(), modTime: s.kevAt, ctype: "application/json", fault: s.kevFault}
+	case EOLPath:
+		return object{kind: KindEOL, body: eolBody(s.eol, s.eolAt), modTime: s.eolAt, ctype: "application/json"}
 	}
 	rest, ok := strings.CutPrefix(path, "/")
 	if !ok {

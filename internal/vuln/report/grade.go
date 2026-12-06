@@ -7,11 +7,13 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/vuln"
+	"github.com/guided-traffic/quader/internal/vuln/runtimeeol"
 	"github.com/guided-traffic/quader/internal/vuln/store"
 )
 
 // The grade of a version (R-VULN-038), as the owner's cogpit grades a container image: a letter from the open findings by
-// severity and, for an image, the end of life of its OS; N/A while the version is not evaluated. The API answers it with the facts
+// severity, C at best at the end of life of what the version must run on (an image's OS, the runtime a package declares, Q-VULN-304); N/A
+// while the version is not evaluated. The API answers it with the facts
 // a screen shows beside it (R-VULN-039); the words of the grade, its text and its rule, are the clients' (Q-VULN-157).
 
 // Grade is a version's grade: S, A, B, C, D, E or N/A.
@@ -80,14 +82,14 @@ func (c Counts) counted() Grade {
 	return GradeS
 }
 
-// GradeOf is the grade of a version with these open findings, whose image's OS is (eosl) or is not at its end of life, and which
-// is or is not evaluated (R-VULN-001): N/A while it is not, C at best at the end of life.
-func GradeOf(c Counts, eosl, evaluated bool) Grade {
+// GradeOf is the grade of a version with these open findings, which is or is not at the end of life of what it must run on (an image's
+// OS, a package's runtime), and which is or is not evaluated (R-VULN-001): N/A while it is not, C at best at the end of life.
+func GradeOf(c Counts, endOfLife, evaluated bool) Grade {
 	if !evaluated {
 		return GradeNA
 	}
 	g := c.counted()
-	if eosl && position(g) < position(GradeC) {
+	if endOfLife && position(g) < position(GradeC) {
 		return GradeC
 	}
 	return g
@@ -95,12 +97,12 @@ func GradeOf(c Counts, eosl, evaluated bool) Grade {
 
 // basis is the count that decides the grade: the Critical of D and E, the High of C (nothing when the end of life made it C), the
 // Medium of B or else its Low, None and Unknown, those of A; nothing for S and N/A.
-func basis(g Grade, c Counts, eosl bool) int64 {
+func basis(g Grade, c Counts, endOfLife bool) int64 {
 	switch g {
 	case GradeE, GradeD:
 		return c.Critical
 	case GradeC:
-		if eosl && c.counted() != GradeC {
+		if endOfLife && c.counted() != GradeC {
 			return 0
 		}
 		return c.High
@@ -117,12 +119,27 @@ func basis(g Grade, c Counts, eosl bool) int64 {
 
 // Rank is a grade's order, worse higher (R-VULN-038): the grade, N/A lowest, then the count that decides it, so that "D · 4
 // Critical" ranks above "D · 2 Critical", which ranks above "C · 120 High". An unknown grade ranks 0.
-func Rank(g Grade, c Counts, eosl bool) int64 {
+func Rank(g Grade, c Counts, endOfLife bool) int64 {
 	pos := position(g)
 	if pos == 0 {
 		return 0
 	}
-	return pos*rankStep + min(basis(g, c, eosl), rankStep-1)
+	return pos*rankStep + min(basis(g, c, endOfLife), rankStep-1)
+}
+
+// The kinds of an end of life (R-VULN-038).
+const (
+	// EndOfLifeOS is an image's OS at its end of life, as the image scanning's analyser says it.
+	EndOfLifeOS = "os"
+	// EndOfLifeRuntime is the runtime a package declares, when no supported release of it runs the version (Q-VULN-304).
+	EndOfLifeRuntime = "runtime"
+)
+
+// EndOfLife is what caps a grade at C: the kind, what is at its end (the OS as named, the runtimes' names joined with ", ") and, for a
+// runtime, the day the last line that runs the version ended.
+type EndOfLife struct {
+	Kind, Name string
+	Since      *time.Time
 }
 
 // VersionGrade is a version's grade in one repository, with what the screens show beside it (R-VULN-039).
@@ -132,9 +149,12 @@ type VersionGrade struct {
 	Open Counts
 	// Fixable is how many of Open name a fixed version (R-VULN-040); zero for N/A.
 	Fixable int64
-	// EOSL says that the OS of the image is at its end of life; OS names it ("alpine 3.24.1"), empty for every other format.
-	EOSL bool
-	OS   string
+	// EndOfLife is what capped the grade at C, nil for none: an image's OS or a package's runtime (R-VULN-038). It is there beside N/A
+	// too, which it never changes. OS names an image's OS ("alpine 3.24.1"), empty for every other format.
+	EndOfLife *EndOfLife
+	OS        string
+	// Runtimes are the verdicts on the runtimes the version declares (R-VULN-038), nil for a version that declares none.
+	Runtimes []runtimeeol.Verdict
 	// JavaArchives says that a manifest of the image holds Java archives the analysis did not read (Q-VULN-303): the grade counts only
 	// what was read.
 	JavaArchives bool
@@ -160,7 +180,7 @@ type ScanFacts struct {
 }
 
 // Rank is the grade's order (Rank).
-func (g VersionGrade) Rank() int64 { return Rank(g.Grade, g.Open, g.EOSL) }
+func (g VersionGrade) Rank() int64 { return Rank(g.Grade, g.Open, g.EndOfLife != nil) }
 
 // worst returns the worse of two grades by their rank; the first on a tie, so the repositories' order decides it.
 func worst(a, b VersionGrade) VersionGrade {
@@ -183,19 +203,27 @@ func (t *tally) add(c store.GradeCount) {
 }
 
 // gradeIn is the grade of a version in a repository from its evaluation, its open findings, the manifests of an image (nil for a
-// package) and the time its advisory data was synchronised.
-func gradeIn(repository string, evaluation vuln.Evaluation, found tally, images []ImageState, syncedAt *time.Time) VersionGrade {
+// package), the verdict on the runtimes it declares and the time its advisory data was synchronised.
+func gradeIn(repository string, evaluation vuln.Evaluation, found tally, images []ImageState, judged runtimeeol.Judgement, syncedAt *time.Time) VersionGrade {
 	open := found.open
-	g := VersionGrade{Evaluation: evaluation, Repository: repository}
+	g := VersionGrade{Evaluation: evaluation, Repository: repository, Runtimes: judged.Verdicts}
 	if images != nil {
 		g.OS = osOf(images)
+		eosl := false
 		for _, m := range images {
-			g.EOSL = g.EOSL || m.EOSL
+			eosl = eosl || m.EOSL
 			g.JavaArchives = g.JavaArchives || m.JavaArchives
 		}
+		if eosl {
+			g.EndOfLife = &EndOfLife{Kind: EndOfLifeOS, Name: g.OS}
+		}
+	}
+	if judged.EndOfLife && g.EndOfLife == nil {
+		since := judged.Since
+		g.EndOfLife = &EndOfLife{Kind: EndOfLifeRuntime, Name: judged.Names, Since: &since}
 	}
 	evaluated := evaluation == vuln.EvaluationEvaluated
-	g.Grade = GradeOf(open, g.EOSL, evaluated)
+	g.Grade = GradeOf(open, g.EndOfLife != nil, evaluated)
 	if !evaluated {
 		return g
 	}
@@ -296,6 +324,10 @@ func (s *Service) eachGrade(ctx context.Context, sc Scope, format string, holder
 			return err
 		}
 	}
+	judged, err := s.judgements(ctx, format, holders)
+	if err != nil {
+		return err
+	}
 	// The evaluation of a repository depends on the name, not the version (R-VULN-010); an image's is refined by its scans.
 	type covered struct {
 		eval  vuln.Evaluation
@@ -330,7 +362,7 @@ func (s *Service) eachGrade(ctx context.Context, sc Scope, format string, holder
 			check = imageCheck(base.state, images, presence, s.now(), s.cfg.ScanCallBound)
 		}
 		p := s.policy(sc.snap, h.RepoID)
-		g := gradeIn(r.Name.String(), eval, open[k], images, data[p.Ecosystem].SyncedAt)
+		g := gradeIn(r.Name.String(), eval, open[k], images, judged[k], data[p.Ecosystem].SyncedAt)
 		g.Check = check
 		if sc.anonymous {
 			g = publicGrade(g)

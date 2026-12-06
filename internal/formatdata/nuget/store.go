@@ -38,6 +38,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/packages/dependents"
+	"github.com/guided-traffic/quader/internal/packages/runtimes"
 )
 
 var errForeignTx = errors.New("nuget: the transaction is not one of internal/meta/postgres")
@@ -194,6 +195,10 @@ func (s *Store) InsertVersion(ctx context.Context, tx meta.Tx, in rows.VersionIn
 	}
 	// Who depends on what (R-API-086): the IDs of the metadata's groups, in the push's or the fill's commit.
 	if err := dependents.Put(ctx, qs, in.VersionID, Dependencies(in.Metadata)); err != nil {
+		return err
+	}
+	// The runtimes its target frameworks need (R-VULN-038).
+	if err := runtimes.Put(ctx, qs, in.VersionID, Runtimes(in.Metadata)); err != nil {
 		return err
 	}
 	if in.Origin == rows.OriginCache {

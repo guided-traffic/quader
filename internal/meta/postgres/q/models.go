@@ -1546,6 +1546,17 @@ type PackageOwnership struct {
 	ClaimEvent  pgtype.UUID
 }
 
+type PackageRuntime struct {
+	VersionID int64
+	Product   string
+	Declared  string
+}
+
+type PackageRuntimeRead struct {
+	VersionID int64
+	Reader    int32
+}
+
 type PackageVersion struct {
 	ID             int64
 	PackageID      int64
@@ -1868,6 +1879,14 @@ type RevocationOutbox struct {
 type RevocationOutboxShipped struct {
 	OutboxID     pgtype.UUID
 	ConnectionID string
+}
+
+type RuntimeEolLine struct {
+	Product     string
+	Line        string
+	ReleaseDate pgtype.Date
+	EolFrom     pgtype.Date
+	Latest      string
 }
 
 type ScannerReplica struct {
@@ -2681,6 +2700,7 @@ type VulnSourceState struct {
 	AdapterVersion            int32
 	FullRejected              int32
 	RecordLimit               int64
+	EndedDigest               []byte
 }
 
 type VulnSyncTouched struct {

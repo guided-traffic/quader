@@ -11,7 +11,7 @@ import (
 type layer int
 
 const (
-	layerLeaf   layer = iota // config, errs, buildinfo, qname, observability, cache, meta, rowfilter, backup/tables, backup/target, tlsfiles, formats/catalog, wellknown, formats/untrusted, formats/versionkey, servefacts, formats/nuget/{id,version,nupkg,nuspec}, formats/deb/{control,debfile,version,index,archivekeys}, formats/oci/manifest, formats/<id>/rows, auth/scope, ci/{reason,claims,subject}, auth/jws, vuln/{advisory,match,osv,metrics}, mirror/discover, docs/manual: usable from every layer
+	layerLeaf   layer = iota // config, errs, buildinfo, qname, observability, cache, meta, rowfilter, backup/tables, backup/target, tlsfiles, formats/catalog, wellknown, formats/untrusted, formats/versionkey, servefacts, formats/nuget/{id,version,nupkg,nuspec}, formats/deb/{control,debfile,version,index,archivekeys}, formats/oci/manifest, formats/<id>/rows, auth/scope, ci/{reason,claims,subject}, auth/jws, vuln/{advisory,match,osv,metrics,runtimeeol}, mirror/discover, docs/manual: usable from every layer
 	layerInfra               // meta/postgres, blob, cluster, outbound, secrets
 	layerDomain              // repository, proxy, virtual, formatdata, authz, project, auth, jobs, audit, backup, manual, mirror, remotecuration/{rules/store,catalogue,queue,requests,retention}
 	layerEdge                // httpserver, api/v1, webui, formats
@@ -185,6 +185,10 @@ func layerTable() []layerRule {
 		{"internal/vuln/match", layerLeaf},
 		{"internal/vuln/osv", layerLeaf},
 		{"internal/vuln/metrics", layerLeaf}, // the collectors and names of R-VULN-024: the Prometheus client only
+		// The verdict on the runtimes versions declare and the reader of the end-of-life data (R-VULN-038, R-VULN-056): the standard library,
+		// the bounded JSON reader and the version rules of npm and Ansible Galaxy, all leaves, so that the formats' extractors and the report
+		// judge with one rule.
+		{"internal/vuln/runtimeeol", layerLeaf},
 		// The mirror's discovery contract (R-REPO-050 to R-REPO-055, ADR-152): the types a format's lister and the mirror
 		// engine share, standard library only, so the contract and the formats speak them and the engine imports no edge.
 		{"internal/mirror/discover", layerLeaf},

@@ -20,6 +20,8 @@ import (
 const (
 	SourceOSV = "osv"
 	SourceKEV = "kev"
+	// SourceEOL is the end-of-life data of the runtimes (R-VULN-056); its ecosystem is "".
+	SourceEOL = "eol"
 )
 
 // State values of vuln_source_state.state.

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/vuln"
+	"github.com/guided-traffic/quader/internal/vuln/runtimeeol"
 	"github.com/guided-traffic/quader/internal/vuln/store"
 )
 
@@ -50,7 +51,7 @@ func TestR_VULN_039_AnAnonymousCallerIsToldThePublicStateOfACheck(t *testing.T) 
 
 // R-VULN-020, Q-VULN-280: what an anonymous caller is told of a version in a repository keeps the grade, its counts, the fixable count,
 // the OS and its end of life, the time of the check and the block, and drops the installation's cause: the missing data, the time a
-// wait began, a scan's code and judgement. An image at the end of life of its OS keeps grading C with eosl, so that the screen says why.
+// wait began, a scan's code and judgement. An image at the end of life of its OS keeps grading C with its end of life, so that the screen says why.
 // Unit, microseconds.
 func TestR_VULN_020_AnAnonymousCallerIsToldNoCauseOfTheInstallation(t *testing.T) {
 	at := time.Date(2026, 11, 26, 9, 0, 0, 0, time.UTC)
@@ -58,7 +59,7 @@ func TestR_VULN_020_AnAnonymousCallerIsToldNoCauseOfTheInstallation(t *testing.T
 		{Digest: "sha256:a", Platform: "linux/amd64", State: store.ImageScanScanned, ScannedAt: &at, OSFamily: "alpine", OSName: "3.12.0", EOSL: true},
 		{Digest: "sha256:b", Platform: "linux/arm64", State: store.ImageScanFailed, ErrorCode: "over_limits", Judged: "limits"},
 	}
-	g := gradeIn("platform/images", vuln.EvaluationScanFailed, tally{open: Counts{Low: 2}, fixable: 1}, images, nil)
+	g := gradeIn("platform/images", vuln.EvaluationScanFailed, tally{open: Counts{Low: 2}, fixable: 1}, images, runtimeeol.Judgement{}, nil)
 	g.Check = Check{State: vuln.CheckOverLimits, Code: "over_limits", Since: &at}
 	rv := RepositoryVersion{
 		Repository: "platform/images", Evaluation: vuln.EvaluationScanFailed, Blocked: true, BlockReason: vuln.BlockMissingData,
@@ -84,10 +85,10 @@ func TestR_VULN_020_AnAnonymousCallerIsToldNoCauseOfTheInstallation(t *testing.T
 		t.Errorf("grade check %+v, evaluation %s", pg.Check, pg.Evaluation)
 	}
 
-	checked := gradeIn("platform/images", vuln.EvaluationEvaluated, tally{}, images[:1], nil)
+	checked := gradeIn("platform/images", vuln.EvaluationEvaluated, tally{}, images[:1], runtimeeol.Judgement{}, nil)
 	checked.Check = Check{State: vuln.CheckChecked}
 	pub := publicGrade(checked)
-	if pub.Grade != GradeC || !pub.EOSL || pub.OS != "alpine 3.12.0" || pub.CheckedAt == nil || !pub.CheckedAt.Equal(at) || pub.Check.State != vuln.CheckChecked {
+	if pub.Grade != GradeC || pub.EndOfLife == nil || pub.EndOfLife.Kind != EndOfLifeOS || pub.OS != "alpine 3.12.0" || pub.CheckedAt == nil || !pub.CheckedAt.Equal(at) || pub.Check.State != vuln.CheckChecked {
 		t.Errorf("an image at its end of life: %+v", pub)
 	}
 }

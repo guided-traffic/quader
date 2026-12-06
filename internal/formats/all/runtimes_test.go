@@ -1,0 +1,49 @@
+package all
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/packages/runtimes"
+	"github.com/guided-traffic/quader/internal/vuln/runtimeeol"
+)
+
+// TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed lists every registered format with the runtimes its versions declare, whose
+// end of life caps a graded version at C (R-VULN-038, Q-VULN-304). A format added to Quader is in this list or the test fails: its row
+// names the products of the end-of-life data its extractor writes (internal/packages/runtimes, an extractor in internal/formatdata/<id> with
+// one unit case, and its Source in startRemoteDescribe), or nothing with the reason. Every product named must be one the verdict knows
+// (internal/vuln/runtimeeol, one row of its table and one case of its verdict test for a new one). Microseconds.
+func TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed(t *testing.T) {
+	want := map[formats.ID][]string{
+		"npm":     {runtimeeol.ProductNodeJS},                             // engines.node of the manifest
+		"nuget":   {runtimeeol.ProductDotNet, runtimeeol.ProductDotNetFx}, // the target frameworks of the package's folders
+		"ansible": {runtimeeol.ProductAnsibleCore},                        // requires_ansible of meta/runtime.yml
+		"deb":     nil,                                                    // a package names no release; its repository's suite does, not read yet
+		"oci":     nil,                                                    // an image's OS comes from its scan; a chart's kubeVersion is not read yet
+		"generic": nil,                                                    // a file declares nothing
+		"clamav":  nil,                                                    // definitions declare nothing
+	}
+	seen := map[formats.ID]bool{}
+	for _, f := range formats.List() {
+		id := f.Descriptor().ID
+		seen[id] = true
+		rule, ok := want[id]
+		switch {
+		case !ok:
+			t.Errorf("%s is not in this list: name the runtimes its versions declare, or none with the reason (R-VULN-038)", id)
+		case !slices.Equal(runtimes.ProductsOf(string(id)), rule):
+			t.Errorf("%s declares %v, want %v", id, runtimes.ProductsOf(string(id)), rule)
+		}
+		for _, p := range rule {
+			if !slices.Contains(runtimeeol.Products(), p) {
+				t.Errorf("%s declares %s, which the verdict does not know", id, p)
+			}
+		}
+	}
+	for _, f := range runtimes.Formats() {
+		if !seen[formats.ID(f)] {
+			t.Errorf("%s declares runtimes and is no registered format", f)
+		}
+	}
+}

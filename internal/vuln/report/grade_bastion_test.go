@@ -12,34 +12,45 @@ import (
 // the copy answers what Rank answers, so both installations order a list alike (Q-UI-373).
 func TestR_UI_094_TheBastionRanksAGradeAsTheMainInstallation(t *testing.T) {
 	for _, tc := range []struct {
-		c               Counts
-		eosl, evaluated bool
+		c         Counts
+		endOfLife string
+		evaluated bool
 	}{
-		{Counts{}, false, false},
-		{Counts{}, false, true},
-		{Counts{Low: 3}, false, true},
-		{Counts{Low: 10, None: 1}, false, true},
-		{Counts{Unknown: 4}, false, true},
-		{Counts{Medium: 2, Low: 40}, false, true},
-		{Counts{High: 7, Medium: 1}, false, true},
-		{Counts{}, true, true},
-		{Counts{Low: 2}, true, true},
-		{Counts{High: 3}, true, true},
-		{Counts{Critical: 1, High: 9}, false, true},
-		{Counts{Critical: 5}, true, true},
-		{Counts{Critical: 6}, false, true},
-		{Counts{Critical: 20_000_000}, false, true},
+		{Counts{}, "", false},
+		{Counts{}, "", true},
+		{Counts{Low: 3}, "", true},
+		{Counts{Low: 10, None: 1}, "", true},
+		{Counts{Unknown: 4}, "", true},
+		{Counts{Medium: 2, Low: 40}, "", true},
+		{Counts{High: 7, Medium: 1}, "", true},
+		{Counts{}, "os", true},
+		{Counts{Low: 2}, "os", true},
+		{Counts{High: 3}, "os", true},
+		{Counts{Critical: 1, High: 9}, "", true},
+		{Counts{Critical: 5}, "os", true},
+		{Counts{Critical: 6}, "", true},
+		{Counts{Critical: 20_000_000}, "", true},
+		// The runtime a package declares caps as the OS does (Q-VULN-304); the Bastion reads that the member is there.
+		{Counts{}, "runtime", true},
+		{Counts{Low: 2}, "runtime", true},
+		{Counts{High: 3}, "runtime", true},
+		{Counts{}, "runtime", false},
 	} {
-		g := GradeOf(tc.c, tc.eosl, tc.evaluated)
-		raw, err := json.Marshal(map[string]any{
-			"grade": string(g), "eosl": tc.eosl,
-			"open": map[string]int64{"critical": tc.c.Critical, "high": tc.c.High, "medium": tc.c.Medium, "low": tc.c.Low, "none": tc.c.None, "unknown": tc.c.Unknown},
-		})
+		endOfLife := tc.endOfLife != ""
+		g := GradeOf(tc.c, endOfLife, tc.evaluated)
+		member := map[string]any{
+			"grade": string(g),
+			"open":  map[string]int64{"critical": tc.c.Critical, "high": tc.c.High, "medium": tc.c.Medium, "low": tc.c.Low, "none": tc.c.None, "unknown": tc.c.Unknown},
+		}
+		if endOfLife {
+			member["endOfLife"] = map[string]any{"kind": tc.endOfLife, "name": "x", "since": nil}
+		}
+		raw, err := json.Marshal(member)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if want, got := Rank(g, tc.c, tc.eosl), catalogue.GradeRank(raw); got != want {
-			t.Errorf("%s %+v eosl=%v: the Bastion ranks %d, the main installation %d", g, tc.c, tc.eosl, got, want)
+		if want, got := Rank(g, tc.c, endOfLife), catalogue.GradeRank(raw); got != want {
+			t.Errorf("%s %+v end of life %q: the Bastion ranks %d, the main installation %d", g, tc.c, tc.endOfLife, got, want)
 		}
 	}
 	if catalogue.GradeRank(nil) != 0 || catalogue.GradeRank(json.RawMessage("null")) != 0 {

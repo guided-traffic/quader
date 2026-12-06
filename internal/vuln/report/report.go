@@ -42,10 +42,10 @@ type Config struct {
 	ExportMaxRows int
 	// PublicUpstreams is vulnerabilities.matching.public_upstreams: per format ID the hosts of the public registries.
 	PublicUpstreams map[string][]string
-	// OSVMode and KEVMode are the modes of the sources (online, repository, off).
-	OSVMode, KEVMode string
-	// OSVRepository and KEVRepository are the mirror repositories of the mode repository.
-	OSVRepository, KEVRepository string
+	// OSVMode, KEVMode and EOLMode are the modes of the sources (online, repository, off).
+	OSVMode, KEVMode, EOLMode string
+	// OSVRepository, KEVRepository and EOLRepository are the mirror repositories of the mode repository.
+	OSVRepository, KEVRepository, EOLRepository string
 	// ImagesEnabled is vulnerabilities.images.enabled, the one switch of the image scanning's database (R-VULN-044);
 	// DatabaseRepository and DatabaseImage are vulnerabilities.images.database.repository and .image.
 	ImagesEnabled                     bool

@@ -27,6 +27,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/packages/dependents"
+	"github.com/guided-traffic/quader/internal/packages/runtimes"
 )
 
 var errForeignTx = errors.New("npm: the transaction is not one of internal/meta/postgres")
@@ -210,6 +211,10 @@ func (s *Store) Publish(ctx context.Context, tx meta.Tx, in rows.PublishInput) e
 	}
 	// Who depends on what (R-API-086): the names of the manifest, in the commit.
 	if err := dependents.Put(ctx, qs, in.VersionID, Dependencies(in.Manifest)); err != nil {
+		return err
+	}
+	// The runtime it declares, engines.node (R-VULN-038).
+	if err := runtimes.Put(ctx, qs, in.VersionID, Runtimes(in.Manifest)); err != nil {
 		return err
 	}
 	if err := setTags(ctx, qs, in.PackageID, in.Tags, in.At); err != nil {

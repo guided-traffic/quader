@@ -21,6 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/packages/dependents"
 	"github.com/guided-traffic/quader/internal/packages/remotedescribe"
+	"github.com/guided-traffic/quader/internal/packages/runtimes"
 )
 
 // The jobs that describe what a remote repository cached (npm R-NPM-050, Debian R-DEB-037, the deprecation of a NuGet version
@@ -81,6 +82,12 @@ func (a *App) startRemoteDescribe(ctx context.Context, in infra, ports map[forma
 			// restore (the table is derived and not exported) or read by an older extractor, from the formats' stored rows. It queues no
 			// job and has no kind: it writes in the run, a batch per transaction.
 			{Port: dependents.Fill{DB: in.db, Sources: dependencySources()}},
+			// The runtimes versions declare (R-VULN-038): the rows of package_runtimes of every version stored before the table existed,
+			// after a restore or read by an older extractor, from the formats' stored rows, as the dependencies above.
+			{Port: runtimes.Fill{DB: in.db, Sources: map[string]runtimes.Source{
+				string(npmformat.ID): npmdata.RuntimeSource, string(nugetformat.ID): nugetdata.RuntimeSource,
+				string(ansibleformat.ID): ansibledata.RuntimeSource,
+			}}},
 			// The file lists of NuGet packages a local or a remote repository stored before the ingestion read them: the frameworks of
 			// their folders and the files that run code when a project uses them (R-NUGET-038, R-NUGET-039).
 			{Kind: nugetdata.ContentsJobKind, Port: nugetdata.ContentsPort{S: nuget}},

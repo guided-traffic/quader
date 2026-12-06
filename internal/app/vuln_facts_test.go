@@ -15,7 +15,7 @@ func TestR_VULN_024_VulnerabilityDataFacts(t *testing.T) {
 	now := time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
 	var v config.Vulnerabilities
 	v.Enabled, v.Enforcement, v.StaleAfter = true, "enforce", 24*time.Hour
-	v.Sources.OSV.Mode, v.Sources.KEV.Mode = "online", "repository"
+	v.Sources.OSV.Mode, v.Sources.KEV.Mode, v.Sources.EOL.Mode = "online", "repository", "online"
 	old, fresh := now.Add(-48*time.Hour), now
 	rows := []store.SourceRow{
 		{Source: "osv", Ecosystem: "npm", State: "complete", SyncedAt: &old, Failures: 3},
@@ -29,8 +29,11 @@ func TestR_VULN_024_VulnerabilityDataFacts(t *testing.T) {
 	for _, s := range got.Sources {
 		by[string(s.Source)+"/"+s.Ecosystem] = s
 	}
-	if len(by) != 4 {
-		t.Fatalf("sources = %d, want npm, NuGet, PyPI, kev: %+v", len(by), got.Sources)
+	if len(by) != 5 {
+		t.Fatalf("sources = %d, want npm, NuGet, PyPI, kev, eol: %+v", len(by), got.Sources)
+	}
+	if s := by["eol/"]; s.Mode != gen.VulnerabilityDataFactsSourcesModeOnline || s.State != "empty" {
+		t.Errorf("eol (R-VULN-056) = %+v", s)
 	}
 	if s := by["osv/npm"]; !s.Stale || s.State != "complete" || s.Failures != 3 || s.SyncedAt == nil || s.Mode != gen.VulnerabilityDataFactsSourcesModeOnline {
 		t.Errorf("npm = %+v", s)

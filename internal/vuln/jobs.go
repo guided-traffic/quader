@@ -17,6 +17,8 @@ const (
 	KindSyncOSVFull = "vuln-sync-osv-full"
 	// KindSyncKEV imports the CISA catalog (work package A): queue vuln, exclusive, MaxAttempts 1.
 	KindSyncKEV = "vuln-sync-kev"
+	// KindSyncEOL imports the end-of-life data of the runtimes package versions declare (R-VULN-056): queue vuln, exclusive, MaxAttempts 1.
+	KindSyncEOL = "vuln-sync-eol"
 	// KindEvaluate works off the changed advisories and the requested full evaluations (work package B): queue
 	// default, dedup key DedupEvaluate, coalesce (work is read from tables, Q-VULN-18).
 	KindEvaluate = "vuln-evaluate"
@@ -66,6 +68,7 @@ const (
 	TaskSyncOSV           = KindSyncOSV
 	TaskSyncOSVFull       = KindSyncOSVFull
 	TaskSyncKEV           = KindSyncKEV
+	TaskSyncEOL           = KindSyncEOL
 	TaskFindingsRetention = KindFindingsRetention
 	TaskImageScan         = KindImageScan
 	TaskSyncTrivyDB       = KindSyncTrivyDB
@@ -73,6 +76,7 @@ const (
 	DefaultSyncOSVSchedule           = "*/15 * * * *"
 	DefaultSyncOSVFullSchedule       = "17 3 * * 0"
 	DefaultSyncKEVSchedule           = "41 */6 * * *"
+	DefaultSyncEOLSchedule           = "29 */6 * * *"
 	DefaultFindingsRetentionSchedule = "50 3 * * *"
 	DefaultImageScanSchedule         = "*/5 * * * *"
 	DefaultSyncTrivyDBSchedule       = "23 */6 * * *"
@@ -92,6 +96,7 @@ func TaskDefaults() []TaskDefault {
 		{TaskSyncOSV, DefaultSyncOSVSchedule, DedupSyncOSV},
 		{TaskSyncOSVFull, DefaultSyncOSVFullSchedule, DedupSyncOSV},
 		{TaskSyncKEV, DefaultSyncKEVSchedule, ""},
+		{TaskSyncEOL, DefaultSyncEOLSchedule, ""},
 		{TaskFindingsRetention, DefaultFindingsRetentionSchedule, ""},
 		{TaskImageScan, DefaultImageScanSchedule, DedupImageScan},
 		{TaskSyncTrivyDB, DefaultSyncTrivyDBSchedule, ""},

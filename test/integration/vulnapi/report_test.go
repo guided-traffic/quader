@@ -313,7 +313,7 @@ func TestR_VULN_020_R_VULN_039_PackageViews(t *testing.T) {
 	if mirror.Evaluation != "not_covered" || mirror.Blocked || len(mirror.Findings) != 0 {
 		t.Errorf("npm-mirror = %+v", mirror)
 	}
-	if g := local.Grade; g.Grade != "D" || g.Open.Critical != 1 || g.Fixable != 0 || g.Evaluation != "evaluated" || g.Repository != "it/npm-local" || g.CheckedAt == nil || g.Eosl {
+	if g := local.Grade; g.Grade != "D" || g.Open.Critical != 1 || g.Fixable != 0 || g.Evaluation != "evaluated" || g.Repository != "it/npm-local" || g.CheckedAt == nil || g.EndOfLife != nil {
 		t.Errorf("the grade of 1.0.0 in npm-local (one malicious finding): %+v", g)
 	}
 	if g := mirror.Grade; g.Grade != "N/A" || g.Evaluation != "not_covered" || g.CheckedAt != nil {
@@ -451,10 +451,17 @@ func TestR_VULN_010_ClaimedNameMatches(t *testing.T) {
 
 // grade is the VulnerabilityGrade of the answers (R-VULN-039).
 type grade struct {
-	Grade      string
-	Open       struct{ Critical, High, Medium, Low, None, Unknown int64 }
-	Fixable    int64
-	Eosl       bool
+	Grade     string
+	Open      struct{ Critical, High, Medium, Low, None, Unknown int64 }
+	Fixable   int64
+	EndOfLife *struct {
+		Kind, Name string
+		Since      *string
+	}
+	Runtimes []struct {
+		Product, Name, Declared, State string
+		Since, TargetEndOfLife         *string
+	}
 	Os         *string
 	CheckedAt  *string
 	Evaluation string

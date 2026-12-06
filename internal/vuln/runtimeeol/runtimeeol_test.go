@@ -1,0 +1,185 @@
+package runtimeeol
+
+import (
+	"os"
+	"strings"
+	"testing"
+	"time"
+)
+
+// fixture reads testdata/products-full.json: a cut of endoflife.date's document of 2026-12-06 (3 KB), with python as a product nobody keeps.
+func fixture(t *testing.T) map[string][]Line {
+	t.Helper()
+	raw, err := os.ReadFile("testdata/products-full.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines, err := Decode(raw, Products())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return lines
+}
+
+var today = time.Date(2026, 12, 6, 15, 4, 5, 0, time.UTC)
+
+func on(s string) time.Time {
+	t, err := time.Parse(dayLayout, s)
+	if err != nil {
+		panic(err)
+	}
+	return t
+}
+
+// TestR_VULN_038_TheVerdictOnARuntime: the rule of Q-VULN-304, option (a): a need is at its end of life when lines of its product run the
+// version and none of them is supported today; a declaration no line runs has no verdict. A new format whose runtime is a new product
+// adds its row here. Literals and the 3 KB fixture, microseconds.
+func TestR_VULN_038_TheVerdictOnARuntime(t *testing.T) {
+	lines := fixture(t)
+	for _, tc := range []struct {
+		need          Need
+		state         State
+		since, target string
+	}{
+		// npm engines.node (node-semver, loose).
+		{Need{ProductNodeJS, ">=0.10.0"}, StateSupported, "", ""},
+		{Need{ProductNodeJS, "^14"}, StateEndOfLife, "2023-04-30", ""},
+		{Need{ProductNodeJS, "^14 || ^16"}, StateEndOfLife, "2023-04-30", ""}, // 16 is not in the cut: the admitted lines decide
+		{Need{ProductNodeJS, ">=14 <21"}, StateEndOfLife, "2026-04-30", ""},
+		{Need{ProductNodeJS, "^20 || ^22"}, StateSupported, "", ""},
+		{Need{ProductNodeJS, ">=40"}, StateUnknown, "", ""}, // only a line newer than the data admits it
+		{Need{ProductNodeJS, "not a range ~~"}, StateUnknown, "", ""},
+		// NuGet target frameworks: a newer line runs an older target (Q-VULN-304: Newtonsoft.Json's net6.0 runs on .NET 10).
+		{Need{ProductDotNet, "net6.0"}, StateSupported, "", "2024-11-12"},
+		{Need{ProductDotNet, "net8.0-windows"}, StateSupported, "", "2026-11-10"},
+		{Need{ProductDotNet, "net10.0"}, StateSupported, "", ""},
+		{Need{ProductDotNet, "netcoreapp3.1"}, StateSupported, "", "2022-12-13"},
+		{Need{ProductDotNet, "net12.0"}, StateUnknown, "", ""},
+		{Need{ProductDotNetFx, "net45"}, StateSupported, "", "2016-01-12"},
+		{Need{ProductDotNetFx, "net35"}, StateSupported, "", ""},
+		{Need{ProductDotNetFx, "net481"}, StateSupported, "", ""},
+		// Ansible requires_ansible (PEP 440).
+		{Need{ProductAnsibleCore, ">=2.9,<2.11"}, StateEndOfLife, "2022-05-23", ""},
+		{Need{ProductAnsibleCore, ">=2.15.0"}, StateSupported, "", ""},
+		{Need{ProductAnsibleCore, ">=3.0"}, StateUnknown, "", ""},
+		// A product the table does not know has no verdict.
+		{Need{"python", ">=3.8"}, StateUnknown, "", ""},
+	} {
+		v := judge(tc.need, lines[tc.need.Product], today)
+		if v.State != tc.state || fmtDay(v.Since) != tc.since || fmtDay(v.TargetEndOfLife) != tc.target {
+			t.Errorf("%+v: %s since %q target %q, want %s since %q target %q", tc.need, v.State, fmtDay(v.Since), fmtDay(v.TargetEndOfLife), tc.state, tc.since, tc.target)
+		}
+	}
+}
+
+func fmtDay(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.Format(dayLayout)
+}
+
+// TestR_VULN_038_AVersionIsAtItsEndOfLifeWhenNoNeedRuns: a version's verdict over its needs: every need at its end of life caps it; one
+// supported or one without a verdict does not; no need is no end of life. Microseconds.
+func TestR_VULN_038_AVersionIsAtItsEndOfLifeWhenNoNeedRuns(t *testing.T) {
+	lines := fixture(t)
+	j := Judge([]Need{{ProductNodeJS, "^14"}}, lines, today)
+	if !j.EndOfLife || fmtDay(j.Since) != "2023-04-30" || j.Names != "Node.js" || len(j.Verdicts) != 1 || j.Verdicts[0].Label != "Node.js" {
+		t.Fatalf("^14: %+v", j)
+	}
+	if j := Judge([]Need{{ProductDotNet, "net6.0"}, {ProductDotNetFx, "net45"}}, lines, today); j.EndOfLife || !j.Since.IsZero() || j.Names != "" {
+		t.Fatalf("two supported targets: %+v", j)
+	}
+	if j := Judge([]Need{{ProductAnsibleCore, ">=2.9,<2.11"}, {ProductAnsibleCore, ">=3.0"}}, lines, today); j.EndOfLife {
+		t.Fatalf("an unknown need capped: %+v", j)
+	}
+	if j := Judge(nil, lines, today); j.EndOfLife || len(j.Verdicts) != 0 {
+		t.Fatalf("no need: %+v", j)
+	}
+	// No data yet: every need is unknown, nothing is capped.
+	if j := Judge([]Need{{ProductNodeJS, "^14"}}, nil, today); j.EndOfLife || j.Verdicts[0].State != StateUnknown {
+		t.Fatalf("no data: %+v", j)
+	}
+}
+
+// TestR_VULN_038_ADayPassesWithoutANewDownload: a line ends on its day by the server's clock, with the data unchanged. Microseconds.
+func TestR_VULN_038_ADayPassesWithoutANewDownload(t *testing.T) {
+	lines := map[string][]Line{ProductNodeJS: {{Product: ProductNodeJS, Line: "24", EOLFrom: on("2028-04-30"), Latest: "24.23.0"}}}
+	need := []Need{{ProductNodeJS, "^24"}}
+	if Judge(need, lines, on("2028-04-29").Add(23*time.Hour)).EndOfLife {
+		t.Fatal("ended the day before")
+	}
+	if j := Judge(need, lines, on("2028-04-30")); !j.EndOfLife || fmtDay(j.Since) != "2028-04-30" {
+		t.Fatalf("on its day: %+v", j)
+	}
+}
+
+// TestR_VULN_038_TheTargetFrameworksOfNuGet: which target frameworks need which runtime; .NET Standard needs none. Microseconds.
+func TestR_VULN_038_TheTargetFrameworksOfNuGet(t *testing.T) {
+	for tfm, want := range map[string]string{
+		"net6.0": ProductDotNet, "NET8.0": ProductDotNet, "net9.0-android": ProductDotNet, "netcoreapp2.1": ProductDotNet,
+		"net45": ProductDotNetFx, "net462": ProductDotNetFx, "net20": ProductDotNetFx,
+		"netstandard2.0": "", "portable-net45+win8": "", "monoandroid10": "", "uap10.0": "", "net4.5": "", "net": "", "net5": "",
+	} {
+		n, ok := DotNetNeed(tfm)
+		if got := map[bool]string{true: n.Product}[ok]; got != want {
+			t.Errorf("%s: %q, want %q", tfm, got, want)
+		}
+	}
+	if !IsDotNetStandard("netstandard1.3") || IsDotNetStandard("net8.0") {
+		t.Error("netstandard")
+	}
+}
+
+// TestR_VULN_056_TheDocumentIsReadWithinItsBounds: the kept products' lines, a product missing, a damaged release and a bound crossed
+// refuse the document as a whole; a product nobody keeps is not read. The fixture and a few hundred bytes, milliseconds.
+func TestR_VULN_056_TheDocumentIsReadWithinItsBounds(t *testing.T) {
+	lines := fixture(t)
+	if len(lines) != 4 || len(lines[ProductNodeJS]) != 9 || lines["python"] != nil {
+		t.Fatalf("the products: %d, nodejs %d", len(lines), len(lines[ProductNodeJS]))
+	}
+	n24 := lines[ProductNodeJS][1]
+	if n24.Line != "24" || fmtDay(n24.EOLFrom) != "2028-04-30" || fmtDay(n24.ReleaseDate) != "2025-05-06" || n24.Latest == "" {
+		t.Fatalf("node 24: %+v", n24)
+	}
+	fx := lines[ProductDotNetFx][0]
+	if fx.Line != "4.8.1" || !fx.EOLFrom.IsZero() || fx.Latest != "" {
+		t.Fatalf("dotnetfx 4.8.1: %+v", fx)
+	}
+	doc := func(releases string) []byte {
+		var b strings.Builder
+		b.WriteString(`{"result":[{"name":"other","releases":"not read"}`)
+		for _, p := range Products() {
+			r := `[{"name":"1","releaseDate":"2020-01-01","eolFrom":null,"latest":null}]`
+			if p == ProductNodeJS {
+				r = releases
+			}
+			b.WriteString(`,{"name":"` + p + `","releases":` + r + `}`)
+		}
+		b.WriteString(`]}`)
+		return []byte(b.String())
+	}
+	if _, err := Decode(doc(`[{"name":"24","releaseDate":"2025-05-06","eolFrom":"2028-04-30","latest":{"name":"24.23.0"}}]`), Products()); err != nil {
+		t.Fatalf("a valid document: %v", err)
+	}
+	for name, bad := range map[string][]byte{
+		"a missing product":  []byte(`{"result":[{"name":"nodejs","releases":[{"name":"24","releaseDate":"2025-05-06","eolFrom":null}]}]}`),
+		"no result":          []byte(`{"total":0}`),
+		"a line's name":      doc(`[{"name":"<b>","releaseDate":"2025-05-06","eolFrom":null}]`),
+		"a date":             doc(`[{"name":"24","releaseDate":"2025-05-06","eolFrom":"soon"}]`),
+		"a line twice":       doc(`[{"name":"24","releaseDate":"2025-05-06","eolFrom":null},{"name":"24","releaseDate":"2025-05-06","eolFrom":null}]`),
+		"no release":         doc(`[]`),
+		"an empty latest":    doc(`[{"name":"24","releaseDate":"2025-05-06","eolFrom":null,"latest":{"name":""}}]`),
+		"too many releases":  doc("[" + strings.Repeat(`{"name":"x"},`, MaxReleases) + `{"name":"x"}]`),
+		"not JSON":           []byte(`{"result":[`),
+		"beyond the bytes":   make([]byte, MaxDumpBytes+1),
+		"too many products":  []byte(`{"result":[` + strings.Repeat(`{"name":"p"},`, MaxProducts) + `{"name":"p"}]}`),
+		"a product twice":    []byte(strings.Replace(string(doc(`[{"name":"24","releaseDate":"2025-05-06","eolFrom":null}]`)), `{"name":"other"`, `{"name":"nodejs","releases":[{"name":"1","releaseDate":"2020-01-01"}]},{"name":"other"`, 1)),
+		"too deeply nested":  []byte(strings.Repeat("[", 100) + strings.Repeat("]", 100)),
+		"a release not read": doc(`{"name":"24"}`),
+	} {
+		if _, err := Decode(bad, Products()); err == nil {
+			t.Errorf("%s: decoded", name)
+		}
+	}
+}

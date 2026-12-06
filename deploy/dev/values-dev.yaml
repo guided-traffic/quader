@@ -95,6 +95,8 @@ config:
         mode: "off"
       kev:
         mode: "off"
+      eol:
+        mode: "off"
     images:
       enabled: false
   # Nor does a test cluster fetch the image scanning's database on a schedule: about 142 MB from mirror.gcr.io through

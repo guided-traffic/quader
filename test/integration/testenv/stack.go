@@ -262,6 +262,7 @@ func (s *Stack) environ(host, port, name, userFile, passFile string) []string {
 		// maintenance worker while it downloads the public archives; a test of the scanning sets the test advisory source.
 		"QUADER_VULNERABILITIES_SOURCES_OSV_BASE_URL=https://osv.invalid/",
 		"QUADER_VULNERABILITIES_SOURCES_KEV_URL=https://kev.invalid/known_exploited_vulnerabilities.json",
+		"QUADER_VULNERABILITIES_SOURCES_EOL_URL=https://eol.invalid/api/v1/products/full",
 		// The task signature-trust-root fetches the public Sigstore root at a new database's first scheduler tick; a stored newer root
 		// raises the anchor epoch, and the trust job then judges a test's signatures again under it. The replicas hold the release's
 		// snapshot instead; no integration test exercises the refresh (TestR_SIG_017_TheTrustRootTask in internal/signatures/job does).

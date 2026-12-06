@@ -28,6 +28,7 @@ const (
 	taskOSV     = "vuln-sync-osv"
 	taskOSVFull = "vuln-sync-osv-full"
 	taskKEV     = "vuln-sync-kev"
+	taskEOL     = "vuln-sync-eol"
 	mirrorRepo  = "vuln-mirror"
 
 	// mirrorName is the qualified name the configuration takes (R-VULN-025).
@@ -64,7 +65,7 @@ type options struct {
 // taskOff is the configuration that keeps the scheduler from enqueueing the runs of the sync by itself: a worker enqueues the
 // latest due slot of its tasks when it starts, and the tests decide when a run happens.
 const taskOff = `{"vuln-sync-osv":{"enabled":false,"schedule":"*/15 * * * *"},"vuln-sync-osv-full":{"enabled":false,"schedule":"17 3 * * 0"},` +
-	`"vuln-sync-kev":{"enabled":false,"schedule":"41 */6 * * *"}}`
+	`"vuln-sync-kev":{"enabled":false,"schedule":"41 */6 * * *"},"vuln-sync-eol":{"enabled":false,"schedule":"29 */6 * * *"}}`
 
 func newEnv(t *testing.T, o options) *env {
 	t.Helper()
@@ -87,6 +88,7 @@ func newEnv(t *testing.T, o options) *env {
 		`QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_ALLOW_CIDRS=["127.0.0.1/32","::1/128"]`,
 		"QUADER_VULNERABILITIES_SOURCES_OSV_BASE_URL=" + srv.URL + "/",
 		"QUADER_VULNERABILITIES_SOURCES_KEV_URL=" + srv.URL + kevPathName,
+		"QUADER_VULNERABILITIES_SOURCES_EOL_URL=" + srv.URL + osvstub.EOLPath,
 		"QUADER_MAINTENANCE_TASKS=" + taskOff,
 		"QUADER_CLUSTER_EPOCH_POLL_INTERVAL=500ms", "QUADER_JOBS_POLL_INTERVAL=200ms",
 		// The sync kinds run on the maintenance queue and the evaluation on the default queue: with no worker on the default

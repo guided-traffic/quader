@@ -77,6 +77,8 @@ config:
         mode: "off"
       kev:
         mode: "off"
+      eol:
+        mode: "off"
     images:
       enabled: false
   # The image scanning's database is not fetched on a schedule either, as in values-dev.yaml (R-VULN-044).

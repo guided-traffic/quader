@@ -372,6 +372,18 @@ SELECT p.repo_id, p.name, pv.version
           OR concat_ws(chr(31), p.repo_id::text, p.name) = ANY(sqlc.arg(package_rows)::text[]))
  ORDER BY p.repo_id, p.name, pv.version;
 
+-- name: VulnRuntimeNeeds :many
+-- The runtimes the given holders declare (package_runtimes, R-VULN-038): repo_ids, names and versions are parallel arrays, one holder per
+-- entry, which VulnGradeHolders read in the caller's scope; one statement however many holders (R-VULN-039).
+SELECT p.repo_id, p.name, pv.version, n.product, n.declared
+  FROM (SELECT unnest(sqlc.arg(repo_ids)::bigint[]) AS repo_id, unnest(sqlc.arg(names)::text[]) AS name,
+               unnest(sqlc.arg(versions)::text[]) AS version) AS h
+  JOIN packages p ON p.repo_id = h.repo_id AND p.name = h.name
+  JOIN package_versions pv ON pv.package_id = p.id AND pv.version = h.version
+  JOIN package_runtimes n ON n.version_id = pv.id
+ WHERE pv.trashed_at IS NULL
+ ORDER BY p.repo_id, p.name, pv.version, n.product, n.declared;
+
 -- name: VulnGradeCounts :many
 -- The open findings of the given (name, version) pairs of one format that the caller can read, per repository, version and severity:
 -- the counts behind the grades of a page of the packages list and of a package's versions (R-VULN-039), one statement however many

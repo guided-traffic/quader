@@ -135,14 +135,14 @@ func TestR_VULN_024_GaugeOfTheClaimedNameMatches(t *testing.T) {
 func TestExpectedSources(t *testing.T) {
 	var v config.Vulnerabilities
 	v.Enabled = true
-	v.Sources.OSV.Mode, v.Sources.KEV.Mode = "online", "online"
-	if got := ExpectedSources(v); len(got) != 3 || got[2] != (ExpectedSource{"kev", ""}) {
+	v.Sources.OSV.Mode, v.Sources.KEV.Mode, v.Sources.EOL.Mode = "online", "online", "online"
+	if got := ExpectedSources(v); len(got) != 4 || got[2] != (ExpectedSource{"kev", ""}) || got[3] != (ExpectedSource{"eol", ""}) {
 		t.Errorf("default = %v", got)
 	}
 	v.Sources.OSV.Ecosystems = []string{"npm"}
-	v.Sources.KEV.Mode = "off"
+	v.Sources.KEV.Mode, v.Sources.EOL.Mode = "off", "off"
 	if got := ExpectedSources(v); len(got) != 1 || got[0] != (ExpectedSource{"osv", "npm"}) {
-		t.Errorf("narrowed, kev off = %v", got)
+		t.Errorf("narrowed, kev and eol off = %v", got)
 	}
 	v.Enabled = false
 	if got := ExpectedSources(v); got != nil {

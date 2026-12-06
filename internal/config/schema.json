@@ -2948,6 +2948,10 @@
               "Enabled": true,
               "Schedule": "*/5 * * * *"
             },
+            "vuln-sync-eol": {
+              "Enabled": true,
+              "Schedule": "29 */6 * * *"
+            },
             "vuln-sync-kev": {
               "Enabled": true,
               "Schedule": "41 */6 * * *"
@@ -6280,6 +6284,35 @@
         "sources": {
           "additionalProperties": false,
           "properties": {
+            "eol": {
+              "additionalProperties": false,
+              "properties": {
+                "mode": {
+                  "default": "online",
+                  "description": "online: the task vuln-sync-eol fetches endoflife.date's document of every product (MIT licence) with If-None-Match; repository: it reads eol/products-full.json from the mirror repository, for an installation without the internet (R-VULN-005); off: the stored release lines stay as they are, and the days they name still pass, so a line ends on its day without a new download.",
+                  "enum": [
+                    "online",
+                    "repository",
+                    "off"
+                  ],
+                  "type": "string",
+                  "x-quader-env": "QUADER_VULNERABILITIES_SOURCES_EOL_MODE"
+                },
+                "repository": {
+                  "default": "",
+                  "description": "Mode repository: the qualified name \u003cprojectKey\u003e/\u003crepoKey\u003e of a generic local repository that holds eol/products-full.json. Whoever holds deploy on it decides the end-of-life data of the installation.",
+                  "type": "string",
+                  "x-quader-env": "QUADER_VULNERABILITIES_SOURCES_EOL_REPOSITORY"
+                },
+                "url": {
+                  "default": "https://endoflife.date/api/v1/products/full",
+                  "description": "The document of every product and its release lines; https only. Not fetched while mode is not online.",
+                  "type": "string",
+                  "x-quader-env": "QUADER_VULNERABILITIES_SOURCES_EOL_URL"
+                }
+              },
+              "type": "object"
+            },
             "epss": {
               "additionalProperties": false,
               "properties": {

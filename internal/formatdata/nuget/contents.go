@@ -96,8 +96,11 @@ func (s *Store) ReadContents(ctx context.Context, versionID int64) error {
 		if err != nil {
 			return err
 		}
-		_, err = qs.NuGetPutContents(ctx, q.NuGetPutContentsParams{VersionID: versionID, Contents: raw})
-		return err
+		if _, err = qs.NuGetPutContents(ctx, q.NuGetPutContentsParams{VersionID: versionID, Contents: raw}); err != nil {
+			return err
+		}
+		// The folders name the target frameworks, and with them the runtimes the version needs (R-VULN-038).
+		return putRuntimes(ctx, qs, versionID)
 	})
 }
 

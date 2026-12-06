@@ -128,7 +128,10 @@ type Options struct {
 	// Adapters returns the adapter of every ecosystem the release can sync, read at run time because the format registry is
 	// complete only after the composition root has run.
 	Adapters func() map[string]match.Adapter
-	Log      *slog.Logger
+	// RuntimeFormats are the graded formats whose versions declare a runtime (npm, NuGet): every package of them is due for vuln-grade
+	// when the lines that have ended change (R-VULN-056), read at run time as Adapters; nil marks nothing.
+	RuntimeFormats func() []string
+	Log            *slog.Logger
 	// Now overrides the clock, for tests.
 	Now func() time.Time
 	// AfterBatch is called after a full sync committed a batch and saved its checkpoint, with the ecosystem and the number of

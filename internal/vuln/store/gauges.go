@@ -18,7 +18,8 @@ import (
 type ExpectedSource struct{ Source, Ecosystem string }
 
 // ExpectedSources lists the sources the configuration syncs: nothing while the scanning is disabled, the effective
-// ecosystems of the OSV source unless its mode is off, the KEV catalog unless its mode is off, and the image scanning's database
+// ecosystems of the OSV source unless its mode is off, the KEV catalog and the runtimes' end-of-life data unless their mode is off, and the
+// image scanning's database
 // while the image scanning is on, the one switch of its repository (R-VULN-044). A source whose mode is off keeps its stored data
 // and its row, and is no longer measured: its data ages by decision, so no alert follows it (R-VULN-025).
 func ExpectedSources(v config.Vulnerabilities) []ExpectedSource {
@@ -33,6 +34,9 @@ func ExpectedSources(v config.Vulnerabilities) []ExpectedSource {
 	}
 	if v.Sources.KEV.Mode != "off" {
 		out = append(out, ExpectedSource{vmetrics.SourceKEV, ""})
+	}
+	if v.Sources.EOL.Mode != "off" {
+		out = append(out, ExpectedSource{vmetrics.SourceEOL, ""})
 	}
 	if v.Images.Enabled {
 		out = append(out, ExpectedSource{SourceTrivy, advisory.EcosystemOCI})
