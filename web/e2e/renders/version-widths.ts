@@ -49,6 +49,6 @@ export async function* widestRow(page: Page): AsyncGenerator<string> {
   await page.reload();
   const table = page.locator('main quader-data-table.versions-table');
   await expect(table.locator('[data-testid="signature-badge"][data-state="verified_public"]').first()).toBeVisible();
-  await expect(table.locator('quader-security-cell').first()).toBeVisible();
+  await expect(table.locator('quader-grade:visible').first()).toBeVisible();
   yield '';
 }

@@ -192,8 +192,27 @@ const whereColumn: TableColumn = { id: 'where', label: $localize`:@@search.col.w
                 </td>
                 <td><quader-latest-cell [version]="row.latestVersion" [at]="row.updatedAt" /></td>
                 <!-- The newest version's grade (R-UI-094) and malware scan in one word, its details on demand (R-UI-255). -->
+                <!-- With both, a cell each and one for the two in the column Security: the table shows the two apart where they fit,
+                     joined where they do not (Q-UI-1708). -->
+                @if (graded()) {
+                  <td>
+                    @if (row.vulnerabilityGrade; as g) {
+                      <quader-grade [grade]="g" [image]="row.format === 'oci'" [format]="row.format" />
+                    } @else {
+                      <quader-no-value />
+                    }
+                  </td>
+                }
+                @if (malware()) {
+                  <td>
+                    @if (row.malware; as m) {
+                      <quader-malware-mark [malware]="m" kind="package" [newest]="row.latestVersion" [image]="row.format === 'oci'" />
+                    } @else {
+                      <quader-no-value />
+                    }
+                  </td>
+                }
                 @if (graded() && malware()) {
-                  <!-- Both in one column (H-2173): the grade, the malware scan's word under it. -->
                   <td>
                     <quader-security-cell
                       [grade]="row.vulnerabilityGrade"
@@ -203,22 +222,6 @@ const whereColumn: TableColumn = { id: 'where', label: $localize`:@@search.col.w
                       [image]="row.format === 'oci'"
                       [format]="row.format"
                     />
-                  </td>
-                } @else if (graded()) {
-                  <td>
-                    @if (row.vulnerabilityGrade; as g) {
-                      <quader-grade [grade]="g" [image]="row.format === 'oci'" [format]="row.format" />
-                    } @else {
-                      <quader-no-value />
-                    }
-                  </td>
-                } @else if (malware()) {
-                  <td>
-                    @if (row.malware; as m) {
-                      <quader-malware-mark [malware]="m" kind="package" [newest]="row.latestVersion" [image]="row.format === 'oci'" />
-                    } @else {
-                      <quader-no-value />
-                    }
                   </td>
                 }
               </tr>

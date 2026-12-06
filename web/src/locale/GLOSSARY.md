@@ -103,6 +103,7 @@ unless the line is too short, and then breaks at the joint with a hyphen; withou
 | direct reads from the object store (a Bastion's handover per blob), main installation | direkte Lesezugriffe auf den Objektspeicher, Hauptinstallation |
 | finding (a version affected by an advisory), advisory | Befund, Advisory |
 | vulnerability, malicious package | Schwachstelle, schädliches Paket |
+| a list's statement of a grade and of a malware scan, each naming its subject, the result first ("no vulnerabilities", "2 vulnerabilities · 1 fixable", "Vulnerability scan queued", "No vulnerability scanner"; "No malware", "Malware found", "Malware unchecked", "Malware not checkable", "Malware released") | "keine Schwachstellen", "2 Schwachstellen · 1 behebbar", "Schwachstellen-Prüfung wartet", "Kein Schwachstellen-Scanner"; "keine Malware", "Malware gefunden", "Malware ungeprüft", "Malware nicht prüfbar", "Malware freigegeben" (Q-UI-1708); a status badge keeps its short words beside its label |
 | severity (critical, high, medium, low, none, unknown) | Schweregrad (Kritisch, Hoch, Mittel, Niedrig, Keiner, Unbekannt) |
 | triage, needs triage | Triage, Triage nötig |
 | confirm, dismiss (a finding), dismissed | bestätigen, verwerfen, verworfen |

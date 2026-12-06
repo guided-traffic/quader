@@ -17,7 +17,7 @@ export function expandHoldsColumns(list: string): (page: Page) => AsyncGenerator
     expect(await scrolls(page), 'the page fits the window before the row opens').toBe(false);
     const before = await columnStarts(page, table);
     yield '';
-    await page.locator(`${table} .name-cell button[aria-expanded="false"]`).first().click();
+    await page.locator(`${table} .name-cell button[aria-controls^="versions-"][aria-expanded="false"]`).first().click();
     await expect(page.locator('main .collapse-region.open quader-repository-item-versions tbody tr').first()).toBeVisible();
     await page.waitForLoadState('networkidle');
     await settle(page);

@@ -225,7 +225,7 @@ export async function* longReadmeHead(page: Page): AsyncGenerator<string> {
 
 /** The panel of a version's commands in an opened row of a repository's list: a tab per client, Set up client at the row's end. */
 export async function* rowCommand(page: Page): AsyncGenerator<string> {
-  await page.locator('main .name-cell button[aria-expanded="false"]').first().click();
+  await page.locator('main .name-cell button[aria-controls^="versions-"][aria-expanded="false"]').first().click();
   const versions = page.locator('main .collapse-region.open quader-repository-item-versions');
   await expect(versions.locator('table.data tbody tr').first()).toBeVisible();
   await versions.locator('tbody quader-client-command-menu button').first().click();

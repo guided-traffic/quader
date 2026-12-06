@@ -29,7 +29,7 @@
         - columnheader "Downloads"
         - columnheader "Actions"
     - rowgroup:
-      - 'row "Show the versions of charts/web-api charts/web-api 0.3.0 <time> 1 Grade N/A · Not an image Not a container image: this kind of artifact is not scanned for vulnerabilities. Malware scan: Checked, under <time>''s signatures. Details 0 0.3.0: Pull"':
+      - 'row "Show the versions of charts/web-api charts/web-api 0.3.0 <time> 1 Grade N/A · Vulnerabilities not scanned (no image) Not a container image: this kind of artifact is not scanned for vulnerabilities. Malware scan: No malware, under <time>''s signatures. Details 0 0.3.0: Pull"':
         - rowheader "Show the versions of charts/web-api charts/web-api":
           - button "Show the versions of charts/web-api"
           - link "charts/web-api":
@@ -38,16 +38,16 @@
           - text: 0.3.0
           - time: <time>
         - cell "1"
-        - 'cell "Grade N/A · Not an image Not a container image: this kind of artifact is not scanned for vulnerabilities. Malware scan: Checked, under <time>''s signatures. Details"':
-          - button "Grade N/A · Not an image"
+        - 'cell "Grade N/A · Vulnerabilities not scanned (no image) Not a container image: this kind of artifact is not scanned for vulnerabilities. Malware scan: No malware, under <time>''s signatures. Details"':
+          - button "Grade N/A · Vulnerabilities not scanned (no image)"
           - text: "Not a container image: this kind of artifact is not scanned for vulnerabilities."
-          - 'button "Malware scan: Checked, under <time>''s signatures. Details"': Checked
+          - 'button "Malware scan: No malware, under <time>''s signatures. Details"': No malware
         - cell "0"
         - 'cell "0.3.0: Pull"':
           - 'button "0.3.0: Pull"'
       - row:
         - cell
-      - 'row "Show the versions of charts/web-api-legacy charts/web-api-legacy Deprecated 0.3.0 <time> 1 Grade N/A · Not an image Not a container image: this kind of artifact is not scanned for vulnerabilities. Malware scan: Checked, under <time>''s signatures. Details 0 0.3.0: Pull"':
+      - 'row "Show the versions of charts/web-api-legacy charts/web-api-legacy Deprecated 0.3.0 <time> 1 Grade N/A · Vulnerabilities not scanned (no image) Not a container image: this kind of artifact is not scanned for vulnerabilities. Malware scan: No malware, under <time>''s signatures. Details 0 0.3.0: Pull"':
         - rowheader "Show the versions of charts/web-api-legacy charts/web-api-legacy Deprecated":
           - button "Show the versions of charts/web-api-legacy"
           - link "charts/web-api-legacy":
@@ -57,16 +57,16 @@
           - text: 0.3.0
           - time: <time>
         - cell "1"
-        - 'cell "Grade N/A · Not an image Not a container image: this kind of artifact is not scanned for vulnerabilities. Malware scan: Checked, under <time>''s signatures. Details"':
-          - button "Grade N/A · Not an image"
+        - 'cell "Grade N/A · Vulnerabilities not scanned (no image) Not a container image: this kind of artifact is not scanned for vulnerabilities. Malware scan: No malware, under <time>''s signatures. Details"':
+          - button "Grade N/A · Vulnerabilities not scanned (no image)"
           - text: "Not a container image: this kind of artifact is not scanned for vulnerabilities."
-          - 'button "Malware scan: Checked, under <time>''s signatures. Details"': Checked
+          - 'button "Malware scan: No malware, under <time>''s signatures. Details"': No malware
         - cell "0"
         - 'cell "0.3.0: Pull"':
           - 'button "0.3.0: Pull"'
       - row:
         - cell
-      - 'row "Show the versions of facts/bare facts/bare 1.0 <time> 1 Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details 0 1.0: Pull"':
+      - 'row "Show the versions of facts/bare facts/bare 1.0 <time> 1 Grade N/A · No vulnerability database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: No malware, under <time>''s signatures. Details 0 1.0: Pull"':
         - rowheader "Show the versions of facts/bare facts/bare":
           - button "Show the versions of facts/bare"
           - link "facts/bare":
@@ -75,35 +75,36 @@
           - text: "1.0"
           - time: <time>
         - cell "1"
-        - 'cell "Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details"':
-          - button "Grade N/A · No database"
+        - 'cell "Grade N/A · No vulnerability database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: No malware, under <time>''s signatures. Details"':
+          - button "Grade N/A · No vulnerability database"
           - text: No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported.
-          - 'button "Malware scan: Checked, under <time>''s signatures. Details"': Checked
+          - 'button "Malware scan: No malware, under <time>''s signatures. Details"': No malware
         - cell "0"
         - 'cell "1.0: Pull"':
           - 'button "1.0: Pull"'
       - row:
         - cell
-      - 'row "Show the versions of facts/web-api facts/web-api The web API of the portal, for six platforms. 2.4.1 <time> 3 Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details 0 2.4.1: Pull"':
-        - rowheader "Show the versions of facts/web-api facts/web-api The web API of the portal, for six platforms.":
+      - 'row "Show the versions of facts/web-api facts/web-api The web API of the portal, for six platforms. Show more of the description of facts/web-api 2.4.1 <time> 3 Grade N/A · Vulnerability scan running Being scanned for vulnerabilities, since <time>. Malware scan: No malware, under <time>''s signatures. Details 0 2.4.1: Pull"':
+        - rowheader "Show the versions of facts/web-api facts/web-api The web API of the portal, for six platforms. Show more of the description of facts/web-api":
           - button "Show the versions of facts/web-api"
           - link "facts/web-api":
             - /url: /ui/projects/web-frontend/packages/oci/facts/web-api
           - text: The web API of the portal, for six platforms.
+          - button "Show more of the description of facts/web-api": Show more
         - cell "2.4.1 <time>":
           - text: 2.4.1
           - time: <time>
         - cell "3"
-        - 'cell "Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details"':
-          - button "Grade N/A · No database"
-          - text: No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported.
-          - 'button "Malware scan: Checked, under <time>''s signatures. Details"': Checked
+        - 'cell "Grade N/A · Vulnerability scan running Being scanned for vulnerabilities, since <time>. Malware scan: No malware, under <time>''s signatures. Details"':
+          - button "Grade N/A · Vulnerability scan running"
+          - text: Being scanned for vulnerabilities, since <time>.
+          - 'button "Malware scan: No malware, under <time>''s signatures. Details"': No malware
         - cell "0"
         - 'cell "2.4.1: Pull"':
           - 'button "2.4.1: Pull"'
       - row:
         - cell
-      - 'row "Show the versions of portal/api portal/api The portal/api image of the renders 1.4.0 <time> 1 Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details 0 1.4.0: Pull"':
+      - 'row "Show the versions of portal/api portal/api The portal/api image of the renders 1.4.0 <time> 1 Grade N/A · No vulnerability database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: No malware, under <time>''s signatures. Details 0 1.4.0: Pull"':
         - rowheader "Show the versions of portal/api portal/api The portal/api image of the renders":
           - button "Show the versions of portal/api"
           - link "portal/api":
@@ -113,16 +114,16 @@
           - text: 1.4.0
           - time: <time>
         - cell "1"
-        - 'cell "Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details"':
-          - button "Grade N/A · No database"
+        - 'cell "Grade N/A · No vulnerability database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: No malware, under <time>''s signatures. Details"':
+          - button "Grade N/A · No vulnerability database"
           - text: No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported.
-          - 'button "Malware scan: Checked, under <time>''s signatures. Details"': Checked
+          - 'button "Malware scan: No malware, under <time>''s signatures. Details"': No malware
         - cell "0"
         - 'cell "1.4.0: Pull"':
           - 'button "1.4.0: Pull"'
       - row:
         - cell
-      - 'row "Show the versions of portal/gateway portal/gateway The edge gateway of the customer portal: TLS, routing and rate limits in front of every service. Show more of the description of portal/gateway <time> <time> 10 Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details 0 <time>: Pull"':
+      - 'row "Show the versions of portal/gateway portal/gateway The edge gateway of the customer portal: TLS, routing and rate limits in front of every service. Show more of the description of portal/gateway <time> <time> 10 Grade N/A · No vulnerability database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: No malware, under <time>''s signatures. Details 0 <time>: Pull"':
         - 'rowheader "Show the versions of portal/gateway portal/gateway The edge gateway of the customer portal: TLS, routing and rate limits in front of every service. Show more of the description of portal/gateway"':
           - button "Show the versions of portal/gateway"
           - link "portal/gateway":
@@ -133,16 +134,16 @@
           - text: <time>
           - time: <time>
         - cell "10"
-        - 'cell "Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details"':
-          - button "Grade N/A · No database"
+        - 'cell "Grade N/A · No vulnerability database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: No malware, under <time>''s signatures. Details"':
+          - button "Grade N/A · No vulnerability database"
           - text: No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported.
-          - 'button "Malware scan: Checked, under <time>''s signatures. Details"': Checked
+          - 'button "Malware scan: No malware, under <time>''s signatures. Details"': No malware
         - cell "0"
         - 'cell "<time>: Pull"':
           - 'button "<time>: Pull"'
       - row:
         - cell
-      - 'row "Show the versions of portal/web portal/web The portal/web image of the renders 1.4.0 <time> 16 Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details 0 1.4.0: Pull"':
+      - 'row "Show the versions of portal/web portal/web The portal/web image of the renders 1.4.0 <time> 16 Grade N/A · No vulnerability database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: No malware, under <time>''s signatures. Details 0 1.4.0: Pull"':
         - rowheader "Show the versions of portal/web portal/web The portal/web image of the renders":
           - button "Show the versions of portal/web"
           - link "portal/web":
@@ -152,16 +153,16 @@
           - text: 1.4.0
           - time: <time>
         - cell "16"
-        - 'cell "Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details"':
-          - button "Grade N/A · No database"
+        - 'cell "Grade N/A · No vulnerability database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: No malware, under <time>''s signatures. Details"':
+          - button "Grade N/A · No vulnerability database"
           - text: No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported.
-          - 'button "Malware scan: Checked, under <time>''s signatures. Details"': Checked
+          - 'button "Malware scan: No malware, under <time>''s signatures. Details"': No malware
         - cell "0"
         - 'cell "1.4.0: Pull"':
           - 'button "1.4.0: Pull"'
       - row:
         - cell
-      - 'row "Show the versions of portal/worker portal/worker The portal/worker image of the renders 1.16.6 <time> 26 Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details 0 1.16.6: Pull"':
+      - 'row "Show the versions of portal/worker portal/worker The portal/worker image of the renders 1.16.6 <time> 26 Grade N/A · No vulnerability database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: No malware, under <time>''s signatures. Details 0 1.16.6: Pull"':
         - rowheader "Show the versions of portal/worker portal/worker The portal/worker image of the renders":
           - button "Show the versions of portal/worker"
           - link "portal/worker":
@@ -171,10 +172,10 @@
           - text: 1.16.6
           - time: <time>
         - cell "26"
-        - 'cell "Grade N/A · No database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: Checked, under <time>''s signatures. Details"':
-          - button "Grade N/A · No database"
+        - 'cell "Grade N/A · No vulnerability database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: No malware, under <time>''s signatures. Details"':
+          - button "Grade N/A · No vulnerability database"
           - text: No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported.
-          - 'button "Malware scan: Checked, under <time>''s signatures. Details"': Checked
+          - 'button "Malware scan: No malware, under <time>''s signatures. Details"': No malware
         - cell "0"
         - 'cell "1.16.6: Pull"':
           - 'button "1.16.6: Pull"'

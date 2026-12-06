@@ -1,4 +1,4 @@
-import { GroupTable, LineScope, TableExtents, TableGroups, groupLines, groupStart, groupWidths, leadingCount } from './table-group';
+import { GroupTable, LineScope, TableExtents, TableGroups, groupLines, groupStart, groupWidths, leadingCount, pairForm } from './table-group';
 
 const table = (room: number, ...columns: [number, number][]): TableExtents => ({
   room,
@@ -80,6 +80,36 @@ describe('Table groups', () => {
     report('b', table(1000, [250, 250], [100, 100]));
     expect(got.get('a')).toEqual([750, 250]);
     expect(got.get('b')).toEqual([750, 250]);
+  });
+
+  it('R-UI-277 the tables of a group show their pair apart where every one has the room, joined in all where one has not', () => {
+    // Two tables of versions opened in a repository's rows, each with the pair (Vulnerabilities, Malware scan) and its joint column
+    // (Security): apart, the joint column is hidden (0 px); joined, the two are.
+    const groups = new TableGroups();
+    const got = new Map<string, { widths: readonly number[] | null; joined: boolean }>();
+    const tables: Record<string, object> = { a: {}, b: {} };
+    const paired = (room: number, splitStacks: boolean, joinedStacks = false): GroupTable => ({
+      ids: ['version', 'grade', 'malware', 'grade'],
+      extents: { ...table(room, [100, 100], [150, 220], [90, 120], [0, 0]), stacks: splitStacks },
+      joined: { ...table(room, [100, 100], [0, 0], [0, 0], [160, 240]), stacks: joinedStacks },
+      prefer: -1,
+    });
+    const report = (name: string, t: GroupTable): void => groups.report('g', tables[name]!, t, (widths, _s, _c, joined) => got.set(name, { widths, joined }));
+    report('a', paired(600, false));
+    report('b', paired(600, false));
+    // Both have the room apart: both show the two columns, the joint one keeps nothing.
+    expect(got.get('a')).toEqual({ widths: [136, 301, 163, 0], joined: false });
+    expect(got.get('b')).toEqual(got.get('a'));
+    // b no longer has it (a narrower room): both join, with the joined form's widths.
+    report('b', paired(400, true));
+    expect(got.get('a')!.joined).toBe(true);
+    expect(got.get('b')!.joined).toBe(true);
+    expect(got.get('a')!.widths).toEqual([117, 0, 0, 283]);
+    // b does not fit joined either: both stack, joined.
+    report('b', paired(200, true, true));
+    expect(got.get('a')).toEqual({ widths: null, joined: true });
+    expect(got.get('b')).toEqual({ widths: null, joined: true });
+    expect(pairForm([paired(600, false), member('version', table(600, [100, 100]))]).joined).toBe(false);
   });
 
   it("R-UI-277 a hidden column (a narrow column given away) keeps no room; the px of the rounding go to the widest column", () => {

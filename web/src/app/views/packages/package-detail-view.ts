@@ -32,8 +32,7 @@ import {
   versionSortParam,
 } from './package-versions-model';
 import { GradeLabel } from '../../shared/vulnerability/grade';
-import { gradeColumnHelp } from '../../shared/vulnerability/grade-words';
-import { SecurityCell, securityColumn } from '../../shared/vulnerability/security-cell';
+import { SecurityCell, securityColumns } from '../../shared/vulnerability/security-cell';
 import { VersionSize } from './version-size';
 import { DistTags } from './dist-tags';
 import { SignatureBadge } from '../signatures/signature-badge';
@@ -44,7 +43,7 @@ import { ImageTags, listsByContent } from './image-tags';
 import { DeprecationMark } from '../../shared/ui/deprecation-mark';
 import { Loading } from '../../shared/ui/loading';
 import { NoValue } from '../../shared/ui/no-value';
-import { MalwareMark, malwareColumn, malwareShown } from '../../shared/malware/malware-mark';
+import { MalwareMark, malwareShown } from '../../shared/malware/malware-mark';
 import { MalwareSignaturesStore } from '../../core/malware-signatures';
 import { REPOSITORIES_SHOWN } from '../../core/repositories-shown';
 import { clientsOf } from '../../features/setup/clients';
@@ -261,15 +260,9 @@ export class PackageDetailView {
       label: this.images() ? $localize`:@@pkg.ver.tag:Tag` : $localize`:@@pkg.ver.version:Version`,
       sortable: true,
     },
-    // The grade and the malware scan in one column, sorted by the grade (H-2173); a table with only one of them keeps its own column (an
-    // Ansible collection or a Debian package has no grade).
-    ...(this.graded() && this.malwareShown()
-      ? [securityColumn('version', 'vulnerabilities', true)]
-      : this.graded()
-        ? [{ id: 'vulnerabilities', label: $localize`:@@pkg.ver.vulnerabilities:Vulnerabilities`, help: gradeColumnHelp('version'), sortable: true }]
-        : this.malwareShown()
-          ? [malwareColumn('version')]
-          : []),
+    // The grade and the malware scan apart where they fit and in one column where they do not (Q-UI-1708), sorted by the grade; a table
+    // with only one of them keeps its own column (an Ansible collection or a Debian package has no grade).
+    ...securityColumns('version', this.graded(), this.malwareShown(), 'vulnerabilities', true),
     { id: 'published', label: this.arrived(), sortable: true },
     ...(this.downloads()
       ? [

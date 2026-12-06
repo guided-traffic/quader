@@ -373,14 +373,14 @@ describe('Repository content page', () => {
     expect(packages.listFilters.at(-1)).toMatchObject({ repository: ['web/npm-local'], format: ['npm'], include: ['vulnerabilities'] });
     const row = [...r.root.querySelectorAll('tbody tr')].find((tr) => tr.textContent?.includes('@team-a/ui'))!;
     // The statement of the package's versions table (Q-UI-556): the total and the fixable, not the count that decides the letter.
-    expect(text(row.querySelector('quader-grade .grade-text')!)).toBe('Grade C · 5 findings · 1 fixable');
+    expect(text(row.querySelector('quader-grade .grade-text')!)).toBe('Grade C · 5 vulnerabilities · 1 fixable');
     const clean = [...r.root.querySelectorAll('tbody tr')].find((tr) => tr !== row && tr.querySelector('quader-grade'))!;
-    expect(text(clean.querySelector('quader-grade .grade-text')!)).toBe('Grade S · no findings');
+    expect(text(clean.querySelector('quader-grade .grade-text')!)).toBe('Grade S · no vulnerabilities');
     row.querySelector<HTMLButtonElement>('.name-cell button[aria-expanded]')!.click();
     await settle(r.fixture);
     const vulnerabilities = r.get(VulnerabilitiesApi) as FakeVulnerabilitiesApi;
     expect(vulnerabilities.calls).toEqual(expect.arrayContaining(['packageReport pkg_01JBQ6V7S3K9 in web/npm-local']));
-    expect(text(r.root.querySelector('quader-repository-item-versions quader-grade .grade-text')!)).toBe('Grade C · 5 findings · 1 fixable');
+    expect(text(r.root.querySelector('quader-repository-item-versions quader-grade .grade-text')!)).toBe('Grade C · 5 vulnerabilities · 1 fixable');
     const version = [...r.root.querySelectorAll('quader-repository-item-versions tbody tr')].find((tr) => tr.querySelector('th a')?.textContent?.trim() === '1.4.0')!.querySelector<HTMLButtonElement>('quader-client-command-menu button')!;
     expect(spokenText(version)).toBe('1.4.0: Install');
     const panel = await openMenu(r, version);
@@ -404,7 +404,7 @@ describe('Repository content page', () => {
     row.querySelector<HTMLButtonElement>('.name-cell button[aria-expanded]')!.click();
     await settle(r.fixture);
     expect((r.get(VulnerabilitiesApi) as FakeVulnerabilitiesApi).calls).toEqual(expect.arrayContaining(['packageReport pkg_01JBQ6V7S3K9 in web/npm-local']));
-    expect(text(r.root.querySelector('quader-repository-item-versions quader-grade .grade-text')!)).toBe('Grade C · 5 findings · 1 fixable');
+    expect(text(r.root.querySelector('quader-repository-item-versions quader-grade .grade-text')!)).toBe('Grade C · 5 vulnerabilities · 1 fixable');
   });
 
   it('R-UI-094 the column of grades sorts the list by grade on the server, worst first descending', async () => {

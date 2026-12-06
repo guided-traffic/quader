@@ -123,12 +123,9 @@
               <span class="secondary size-line"><quader-version-size [bytes]="v.sizeBytes" [partial]="v.sizePartial" /></span>
             }
           </th>
-          @if (graded() && malwareShown()) {
-            <!-- One column of the version's security (H-2173): its grade, and its malware scan's word under it, each with its details. -->
-            <td>
-              <quader-security-cell [grade]="v.grade" [malware]="v.malware" kind="version" [image]="format() === 'oci'" [format]="format()" />
-            </td>
-          } @else if (graded()) {
+          <!-- The version's grade and malware scan, each with its details: with both, a cell each and one for the two in the column
+               Security; the table shows the two apart where they fit, joined where they do not (Q-UI-1708). -->
+          @if (graded()) {
             <td>
               @if (v.grade; as g) {
                 <!-- No snippet of a search engine (R-UI-231). -->
@@ -137,13 +134,19 @@
                 <span class="muted">–</span>
               }
             </td>
-          } @else if (malwareShown()) {
+          }
+          @if (malwareShown()) {
             <td>
               @if (v.malware; as m) {
                 <quader-malware-mark [malware]="m" kind="version" [image]="format() === 'oci'" />
               } @else {
                 <quader-no-value />
               }
+            </td>
+          }
+          @if (graded() && malwareShown()) {
+            <td>
+              <quader-security-cell [grade]="v.grade" [malware]="v.malware" kind="version" [image]="format() === 'oci'" [format]="format()" />
             </td>
           }
           <td class="time">

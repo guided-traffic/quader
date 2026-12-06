@@ -6,7 +6,7 @@ import { ErrorNotice } from '../error-notice';
 import { EmptyState } from './empty-state';
 import { Loading } from './loading';
 import { Busy } from './busy';
-import { LineScope, TableGroups, groupWidths } from './table-group';
+import { LineScope, TableExtents, TableGroups, groupWidths } from './table-group';
 
 /** One column of a `<quader-data-table>`. The label is the translated header text. */
 export interface TableColumn {
@@ -47,6 +47,33 @@ export interface TableColumn {
    * marked `narrow-drop` are hidden there.
    */
   readonly narrow?: boolean;
+  /**
+   * The column is one of a pair that the table shows apart where they fit and joined where they do not (Q-UI-1708): `split` for each of
+   * the two, `joined` for the one that shows both, which follows them. The table decides by its own room, before it stacks its rows
+   * (R-UI-174): apart where it fits with the two at their natural widths and every other column at its least, joined where it does not;
+   * stacked rows show the joined column. A row has a cell for each of the three; the table hides those of the form it does not show.
+   */
+  readonly pair?: 'split' | 'joined';
+}
+
+/** The table has a pair of columns (`TableColumn.pair`): both of its forms are among the columns. */
+export function hasPair(columns: readonly TableColumn[]): boolean {
+  return columns.some((c) => c.pair === 'split') && columns.some((c) => c.pair === 'joined');
+}
+
+/** How many columns a table shows in a form of its pair (Q-UI-1708): those of the other form are hidden. */
+export function shownColumns(columns: readonly TableColumn[], joined: boolean): number {
+  if (!hasPair(columns)) return columns.length;
+  return columns.filter((c) => c.pair !== (joined ? 'split' : 'joined')).length;
+}
+
+/**
+ * The form of a pair a table shows (Q-UI-1708): apart where the table fits with the pair's columns at their natural widths and every other
+ * at its least (`need`, its least width, `least` and `widest`, each column's width at the table's least and at its widest), joined where it
+ * does not. A split value that wraps reads worse than the joined column, whose two lines each keep their line.
+ */
+export function splitNeed(columns: readonly TableColumn[], need: number, least: readonly number[], widest: readonly number[]): number {
+  return columns.reduce((sum, c, i) => (c.pair === 'split' ? sum + Math.max(0, (widest[i] ?? 0) - (least[i] ?? 0)) : sum), need);
 }
 
 export type SortDirection = 'asc' | 'desc';
@@ -104,6 +131,10 @@ const REMEASURE = 'quader-remeasure';
  *
  * Tables stacked on one page whose columns are the same, or agree at the start, name one `group` and share those column lines
  * (R-UI-277, `TableGroups`).
+ *
+ * A pair of columns (`TableColumn.pair`, Q-UI-1708: a list's **Vulnerabilities** and **Malware scan**) stands apart where the table has
+ * the room and joined in one column (**Security**) where it has not. The rows carry the cells of both forms, and a cell across the row
+ * (`data-row-span`) spans the columns shown.
  */
 @Component({
   selector: 'quader-data-table',
@@ -134,8 +165,8 @@ const REMEASURE = 'quader-remeasure';
             </caption>
             <thead>
               <tr>
-                @for (c of columns(); track c.id) {
-                  <th scope="col" [class.num]="c.numeric" [class.end]="c.end" [class.narrow-drop]="c.narrow" [class.wrap-label]="wraps(c)" [attr.aria-sort]="ariaSort(c)" [style.min-inline-size]="c.width" [style.inline-size]="kept(c)">
+                @for (c of columns(); track c.id + ':' + (c.pair ?? '')) {
+                  <th scope="col" [attr.data-pair]="c.pair ?? null" [class.num]="c.numeric" [class.end]="c.end" [class.narrow-drop]="c.narrow" [class.wrap-label]="wraps(c)" [attr.aria-sort]="ariaSort(c)" [style.min-inline-size]="c.width" [style.inline-size]="kept(c)">
                     <span class="th-inner">
                       @if (c.sortable && wraps(c)) {
                         <!-- A sortable header that may wrap (Q-UI-1666, H-2173): the label wraps inside its button, its last word and the
@@ -291,13 +322,18 @@ export class DataTable {
           Array.from(row.cells).forEach((cell, i) => {
             const c = columns[i];
             const text = cell.textContent?.trim() ?? '';
-            const named = c && cell.colSpan === 1 && cell.tagName === 'TD' && !c.hideLabel && c.stackLabel !== false;
+            const across = cell.colSpan > 1 || cell.hasAttribute('data-row-span');
+            const named = c && !across && cell.tagName === 'TD' && !c.hideLabel && c.stackLabel !== false;
             if (named) cell.setAttribute('data-label', c.label);
             else cell.removeAttribute('data-label');
+            // The form of the pair the cell belongs to (Q-UI-1708): the table hides the cells of the form it does not show.
+            if (c?.pair && !across) cell.setAttribute('data-pair', c.pair);
+            else cell.removeAttribute('data-pair');
             cell.toggleAttribute('data-empty', cell.tagName === 'TD' && emptyCell(cell, text));
-            if (cell.colSpan === 1 && startsWithTime(cell)) timed.add(i);
+            if (!across && startsWithTime(cell)) timed.add(i);
           });
         }
+        this.spanRows(host);
         // A column of relative times holds the widest wording of the language (Q-UI-1069): its header is marked, and the wordings are
         // laid out once, hidden, for the measurement.
         const heads = host.querySelectorAll(':scope > .table-frame > .table-scroll > table.data > thead > tr > th');
@@ -398,6 +434,9 @@ export class DataTable {
     const was = host.classList.contains('stacked');
     host.classList.remove('stacked');
     const width = table.style.inlineSize;
+    // A pair of columns stands apart where the table has the room for it, joined where it has not (Q-UI-1708): decided first, and the
+    // rest of the measurement is the form's it shows.
+    this.choosePair(host, table, heads, region.clientWidth);
     table.style.inlineSize = '0px';
     const need = table.getBoundingClientRect().width;
     const least = prefer?.getBoundingClientRect().width ?? 0;
@@ -453,14 +492,42 @@ export class DataTable {
     const heads = Array.from(table.querySelectorAll<HTMLElement>(':scope > thead > tr > th'));
     heads.forEach((th, i) => (th.style.inlineSize = this.keptAt(columns, i)));
     const was = host.classList.contains('stacked');
+    const wasJoined = host.classList.contains('pair-joined');
     host.classList.remove('stacked');
     const width = table.style.inlineSize;
-    table.style.inlineSize = '0px';
-    const need = table.getBoundingClientRect().width;
-    const least = heads.map((th) => th.getBoundingClientRect().width);
-    table.style.inlineSize = 'max-content';
-    const widest = heads.map((th) => th.getBoundingClientRect().width);
-    table.style.inlineSize = width;
+    const room = region.clientWidth;
+    const start = region.getBoundingClientRect().left;
+    // One form of the table, as the group lays it out (R-UI-277): each column at the table's least width and at its widest.
+    const form = (): { need: number; extents: { min: number; max: number }[] } => {
+      table.style.inlineSize = '0px';
+      const need = table.getBoundingClientRect().width;
+      const least = heads.map((th) => th.getBoundingClientRect().width);
+      table.style.inlineSize = 'max-content';
+      const widest = heads.map((th) => th.getBoundingClientRect().width);
+      table.style.inlineSize = width;
+      return { need, extents: least.map((min, i) => ({ min, max: widest[i] ?? min })) };
+    };
+    // A table with a pair of columns measures both of its forms (Q-UI-1708): the group shows the pair apart where every table of it has
+    // the room, joined where one has not, so the tables of a group switch together.
+    const paired = hasPair(columns);
+    let joined: TableExtents | undefined;
+    let shown: TableExtents;
+    if (paired) {
+      this.showPair(host, false);
+      const split = form();
+      const least = split.extents.map((e) => e.min);
+      const widest = split.extents.map((e) => e.max);
+      shown = { columns: split.extents, room, start, stacks: splitNeed(columns, split.need, least, widest) > room + 0.5 };
+      this.showPair(host, true);
+      const together = form();
+      joined = { columns: together.extents, room, start, stacks: this.stack() && together.need > room + 0.5 };
+      this.showPair(host, wasJoined);
+    } else {
+      host.classList.remove('pair-joined');
+      const one = form();
+      // Whether its own columns fit (R-UI-174); the group stacks all its tables where one does not (R-UI-277, TableGroups).
+      shown = { columns: one.extents, room, start, stacks: this.stack() && one.need > room + 0.5 };
+    }
     host.classList.toggle('stacked', was);
     this.joined = key;
     this.groups.report(
@@ -468,18 +535,51 @@ export class DataTable {
       this,
       {
         ids: columns.map((c) => c.id),
-        extents: {
-          columns: least.map((min, i) => ({ min, max: widest[i] ?? min })),
-          // The page's panel keeps its scrollbar's room whether it scrolls or not (R-UI-215): the room does not change when it starts to.
-          room: region.clientWidth,
-          start: region.getBoundingClientRect().left,
-          // Whether its own columns fit (R-UI-174); the group stacks all its tables where one does not (R-UI-277, TableGroups).
-          stacks: this.stack() && need > region.clientWidth + 0.5,
-        },
+        // The page's panel keeps its scrollbar's room whether it scrolls or not (R-UI-215): the room does not change when it starts to.
+        extents: shown,
+        joined,
         prefer: columns.findIndex((c) => c.prefer),
       },
-      (widths, start, scope) => this.take(host, widths, start, scope),
+      (widths, at, scope, together) => this.take(host, widths, at, scope, together),
     );
+  }
+
+  /**
+   * Shows the pair of columns apart or joined where the table has one (Q-UI-1708): apart where it fits with the pair's two columns at their
+   * natural widths and every other column at its least (`splitNeed`), joined where it does not. The table is measured as a table and
+   * given its width back in the same task.
+   */
+  private choosePair(host: HTMLElement, table: HTMLElement, heads: readonly HTMLElement[], room: number): void {
+    const columns = untracked(() => this.columns());
+    this.showPair(host, false);
+    if (!hasPair(columns)) return;
+    const width = table.style.inlineSize;
+    table.style.inlineSize = '0px';
+    const need = table.getBoundingClientRect().width;
+    const least = heads.map((th) => th.getBoundingClientRect().width);
+    table.style.inlineSize = 'max-content';
+    const widest = heads.map((th) => th.getBoundingClientRect().width);
+    table.style.inlineSize = width;
+    this.showPair(host, splitNeed(columns, need, least, widest) > room + 0.5);
+  }
+
+  /** The form of the pair shown (Q-UI-1708): the cells of the other form are hidden by `pair-joined`, and a cell across the row spans the rest. */
+  private showPair(host: HTMLElement, joined: boolean): void {
+    host.classList.toggle('pair-joined', joined && hasPair(untracked(() => this.columns())));
+    this.spanRows(host);
+  }
+
+  /** A cell across its row (`data-row-span`: the versions opened under a package's row) spans the columns the table shows. */
+  private spanRows(host: HTMLElement): void {
+    const cells = host.querySelectorAll<HTMLTableCellElement>(':scope > .table-frame > .table-scroll > table.data > tbody > tr > td[data-row-span]');
+    if (cells.length === 0) return;
+    const span = shownColumns(
+      untracked(() => this.columns()),
+      host.classList.contains('pair-joined'),
+    );
+    cells.forEach((cell) => {
+      if (cell.colSpan !== span) cell.colSpan = span;
+    });
   }
 
   /**
@@ -488,10 +588,12 @@ export class DataTable {
    * group could not share its lines over all its tables without stacking one that fits says how far it shares them: only with the
    * tables of its own columns (`data-lines-columns`), or with none (`data-lines-own`).
    */
-  private take(host: HTMLElement, widths: readonly number[] | null, start: number, scope: LineScope): void {
+  private take(host: HTMLElement, widths: readonly number[] | null, start: number, scope: LineScope, joined: boolean): void {
     const table = host.querySelector<HTMLElement>('table.data');
     const region = host.querySelector<HTMLElement>('.table-scroll');
     if (!table || !region) return;
+    // The group's form of the pair (Q-UI-1708), before its widths: they are that form's.
+    this.showPair(host, joined);
     const columns = untracked(() => this.columns());
     const heads = Array.from(table.querySelectorAll<HTMLElement>(':scope > thead > tr > th'));
     const stacked = this.stack() && widths === null;
@@ -535,7 +637,9 @@ export class DataTable {
     const names = host.querySelector<HTMLElement>(':scope > .stack-names');
     const blocks = stacked || host.parentElement?.closest('.quader-data-table.stacked') != null;
     if (blocks && names) {
-      const cells = host.querySelectorAll(':scope > .table-frame > .table-scroll > table.data > tbody > tr > td[data-label]');
+      // Not the names of the pair's form the table does not show (Q-UI-1708): its cells are hidden.
+      const hidden = host.classList.contains('pair-joined') ? 'split' : 'joined';
+      const cells = host.querySelectorAll(`:scope > .table-frame > .table-scroll > table.data > tbody > tr > td[data-label]:not([data-pair='${hidden}'])`);
       const labels = [...new Set(Array.from(cells, (c) => c.getAttribute('data-label') ?? ''))];
       names.replaceChildren(
         ...labels.map((l) => {

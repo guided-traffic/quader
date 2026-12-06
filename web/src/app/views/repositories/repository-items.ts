@@ -102,8 +102,27 @@ export type ItemSort = PackageSort;
           </th>
           <td><quader-latest-cell [version]="p.latestVersion" [at]="p.updatedAt" /></td>
           <td class="num">{{ p.versionCount | number }}</td>
+          <!-- The newest version's grade and malware scan: with both, a cell each and one for the two in the column Security; the
+               table shows the two apart where they fit, joined where they do not (Q-UI-1708). -->
+          @if (graded()) {
+            <td>
+              @if (p.vulnerabilityGrade; as g) {
+                <quader-grade [grade]="g" [image]="p.format === 'oci'" [format]="p.format" />
+              } @else {
+                <quader-no-value />
+              }
+            </td>
+          }
+          @if (malware()) {
+            <td>
+              @if (p.malware; as m) {
+                <quader-malware-mark [malware]="m" kind="package" [newest]="p.latestVersion" [image]="p.format === 'oci'" />
+              } @else {
+                <quader-no-value />
+              }
+            </td>
+          }
           @if (graded() && malware()) {
-            <!-- Both in one column (H-2173): the grade, the malware scan's word under it. -->
             <td>
               <quader-security-cell
                 [grade]="p.vulnerabilityGrade"
@@ -113,20 +132,6 @@ export type ItemSort = PackageSort;
                 [image]="p.format === 'oci'"
                 [format]="p.format"
               />
-            </td>
-          } @else if (graded()) {
-            <td>
-              @if (p.vulnerabilityGrade; as g) {
-                <quader-grade [grade]="g" [image]="p.format === 'oci'" [format]="p.format" />
-              }
-            </td>
-          } @else if (malware()) {
-            <td>
-              @if (p.malware; as m) {
-                <quader-malware-mark [malware]="m" kind="package" [newest]="p.latestVersion" [image]="p.format === 'oci'" />
-              } @else {
-                <quader-no-value />
-              }
             </td>
           }
           @if (downloads()) {
@@ -149,7 +154,8 @@ export type ItemSort = PackageSort;
           }
         </tr>
         <tr class="expansion">
-          <td [attr.colspan]="columns().length">
+          <!-- Across the row: the table spans it over the columns it shows, which a pair of columns changes (Q-UI-1708). -->
+          <td data-row-span>
             <div [id]="'versions-' + p.id" class="collapse-region" [class.open]="isOpen(p.id)">
               <div>
                 @if (opened().has(p.id)) {
@@ -222,8 +228,8 @@ export class RepositoryItems {
       // The name takes 9 rem at least and wraps beyond (Q-UI-303, Q-UI-1666); it takes the room the others leave at their natural
       // widths, and its description is bounded under it (R-UI-275). The time stands under the latest version, which is the list's
       // sort by time, and the cells keep 12 px each side: the list is a table at 1,024 px (the owner's "Paketliste bei 1024 px:
-      // Option e"). With 10 rem a German npm or NuGet list needed 698 px of the 697; with 9 rem 682. The repository is one format's,
-      // so no format stands after the name.
+      // Option e"). With 10 rem a German npm or NuGet list needed 698 px of the 697; with 9 rem 682. Less breaks "Mehr anzeigen" (99 px)
+      // and "portal/gateway" inside themselves. The repository is one format's, so no format stands after the name.
       { id: 'name', label: s.itemLabel, sortable: true, width: '9rem', prefer: true },
       latestColumn(true),
       { id: 'versions', label: s.versionsLabel, numeric: true },

@@ -292,6 +292,16 @@ async function shoot(page: Page, kind: Kind, screen: Screen, tab: string | null,
         findings.push({ check: 'stacked', what: screen.tables, text: '', detail: `${stacked} list(s) stand as blocks at ${width} px`, count: stacked });
       }
     }
+    // The lists whose pair of columns stands apart at 1,440 px and joined at 1,024 px (Q-UI-1708); each has the pair there.
+    if ((width === 1440 || width === 1024) && screen.pairs) {
+      const all = await page.locator(`main :is(${screen.pairs})`).count();
+      const paired = await page.locator(`main :is(${screen.pairs}):has(> .table-frame th[data-pair])`).count();
+      const wrong = await page.locator(`main :is(${screen.pairs})${width === 1440 ? '.pair-joined' : ':not(.pair-joined)'}`).count();
+      if (all === 0 || paired < all || wrong > 0) {
+        const form = width === 1440 ? 'apart' : 'joined';
+        findings.push({ check: 'pair', what: screen.pairs, text: '', detail: `${all} list(s), ${paired} with the pair, ${wrong} not ${form} at ${width} px`, count: Math.max(1, wrong) });
+      }
+    }
   }
   const judged = judge(screen.id, findings);
   const name = `${screen.id}${tab ? `-${slug(tab)}` : ''}-${scheme}-${width}.png`;

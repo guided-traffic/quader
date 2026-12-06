@@ -226,9 +226,9 @@ test('R-VULN-023 R-VULN-022 the package page shows the finding on the affected v
       // The table of a package's versions stands at `/-/versions`; the package's own address shows its newest version (R-UI-218).
       await page.goto(`/ui/en/projects/${e2eProject}/packages/npm/quader-test-cvss/-/versions`);
       const row = (v: string) => page.getByRole('row', { name: new RegExp(`^${v.replace('.', '\\.')}`) });
-      await expect(row('1.0.0').locator('quader-grade')).toBeVisible();
-      await expect(row('1.0.0').locator('quader-grade')).not.toContainText('S ·');
-      await expect(row('1.0.1').locator('quader-grade')).toContainText('S · no findings');
+      await expect(row('1.0.0').locator('quader-grade:visible')).toBeVisible();
+      await expect(row('1.0.0').locator('quader-grade:visible')).not.toContainText('S ·');
+      await expect(row('1.0.1').locator('quader-grade:visible')).toContainText('S · no vulnerabilities');
     });
 
     await test.step('confirm the finding, then block downloads', async () => {

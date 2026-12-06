@@ -38,21 +38,35 @@ describe('The table of a list of packages (R-UI-094)', () => {
 });
 
 describe('The column Security of a list of packages (H-2173)', () => {
-  it("R-UI-094 R-UI-255 a list whose rows carry grades and malware states shows both in one column, the grade over the malware scan's word", async () => {
+  it("R-UI-094 R-UI-255 a list whose rows carry grades and malware states has the pair apart and joined, the grade over the malware scan's word", async () => {
     const [a, b] = new FakePackagesApi().packages.slice(0, 2);
     const both = await table([
       { ...a!, vulnerabilityGrade: sampleGrade('C', { high: 2 }), malware: malwareSummary() },
       // A format without grades in a list of several (a Debian package): the dash on the grade's line, its word under it.
       { ...b!, vulnerabilityGrade: undefined, malware: malwareSummary() },
     ]);
-    const headers = [...both.root.querySelectorAll('thead th')].map((th) => text(th));
+    // The pair (Q-UI-1708): Vulnerabilities and Malware scan, and Security for both; the table shows the form that fits its room.
+    const heads = [...both.root.querySelectorAll('thead th')];
+    const headers = heads.map((th) => text(th));
     const column = headers.findIndex((h) => h.startsWith('Security'));
-    expect(column).toBeGreaterThan(0);
-    expect(headers.some((h) => h.startsWith('Vulnerabilities') || h.startsWith('Malware scan'))).toBe(false);
-    // Sorted on the server by the grade, as the column Vulnerabilities was (Q-UI-373), and explained for every row (Q-UI-1500).
-    const head = both.root.querySelectorAll('thead th')[column]!;
-    expect(head.querySelector('button.th-sort')).not.toBeNull();
-    expect(head.querySelector('quader-help')).not.toBeNull();
+    const grades = headers.findIndex((h) => h.startsWith('Vulnerabilities'));
+    const marks = headers.findIndex((h) => h.startsWith('Malware scan'));
+    expect([grades, marks, column].every((i) => i > 0)).toBe(true);
+    expect([grades + 1, marks + 1]).toEqual([marks, column]);
+    expect(heads.map((th) => th.getAttribute('data-pair'))).toContain('joined');
+    expect([heads[grades], heads[marks]].map((th) => th!.getAttribute('data-pair'))).toEqual(['split', 'split']);
+    expect(heads[column]!.getAttribute('data-pair')).toBe('joined');
+    // Each cell carries its form, which the stylesheet hides where the table shows the other.
+    const row = both.root.querySelector('tbody tr')!;
+    expect([grades, marks, column].map((i) => row.children[i]!.getAttribute('data-pair'))).toEqual(['split', 'split', 'joined']);
+    expect(row.children[grades]!.querySelector('quader-grade')).not.toBeNull();
+    expect(row.children[marks]!.querySelector('quader-malware-mark')).not.toBeNull();
+    // Sorted on the server by the grade in both forms, as the column Vulnerabilities was (Q-UI-373), and explained for every row (Q-UI-1500).
+    for (const i of [grades, column]) {
+      expect(heads[i]!.querySelector('button.th-sort')).not.toBeNull();
+      expect(heads[i]!.querySelector('quader-help')).not.toBeNull();
+    }
+    expect(heads[marks]!.querySelector('quader-help')).not.toBeNull();
     const lines = (i: number) => [...both.root.querySelectorAll('tbody tr')[i]!.children[column]!.querySelectorAll('.security-line')];
     expect(lines(0).map((l) => [!!l.querySelector('quader-grade'), !!l.querySelector('quader-malware-mark')])).toEqual([
       [true, false],
@@ -60,9 +74,12 @@ describe('The column Security of a list of packages (H-2173)', () => {
     ]);
     expect(lines(1)[0]!.querySelector('quader-no-value')).not.toBeNull();
     expect(lines(1)[1]!.querySelector('quader-malware-mark')).not.toBeNull();
-    // Only malware states: the list keeps the column Malware scan.
-    const marks = await table([{ ...a!, vulnerabilityGrade: undefined, malware: malwareSummary() }]);
-    expect([...marks.root.querySelectorAll('thead th')].map((th) => text(th)).some((h) => h.startsWith('Malware scan'))).toBe(true);
+    // Only malware states: the list keeps the column Malware scan, no pair.
+    const only = await table([{ ...a!, vulnerabilityGrade: undefined, malware: malwareSummary() }]);
+    const onlyHeads = [...only.root.querySelectorAll('thead th')];
+    expect(onlyHeads.map((th) => text(th)).some((h) => h.startsWith('Malware scan'))).toBe(true);
+    expect(onlyHeads.map((th) => text(th)).some((h) => h.startsWith('Security'))).toBe(false);
+    expect(onlyHeads.some((th) => th.hasAttribute('data-pair'))).toBe(false);
   });
 });
 

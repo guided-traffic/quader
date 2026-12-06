@@ -865,3 +865,126 @@ describe('Data tables in a group', () => {
     }
   });
 });
+
+// A pair of columns shown apart where they fit and joined where they do not (api-and-ui.md Q-UI-1708, the owner's "a" of 2026-12-06):
+// a version's Vulnerabilities and Malware scan, and Security for both. jsdom lays nothing out: the widths are what the browser would
+// measure of each form at the table's least width (`0px`) and at its widest (`max-content`). Unit, milliseconds.
+@Component({
+  imports: [DataTable],
+  template: `
+    <quader-data-table caption="Versions" [columns]="columns">
+      @for (r of rows(); track r) {
+        <tr>
+          <th scope="row">{{ r }}</th>
+          <td>grade</td>
+          <td>mark</td>
+          <td>both</td>
+        </tr>
+        <tr class="expansion">
+          <td data-row-span>opened</td>
+        </tr>
+      }
+    </quader-data-table>
+  `,
+})
+class Paired {
+  readonly columns: readonly TableColumn[] = [
+    { id: 'version', label: 'Version' },
+    { id: 'grade', label: 'Vulnerabilities', sortable: true, pair: 'split' },
+    { id: 'malware', label: 'Malware scan', pair: 'split' },
+    { id: 'grade', label: 'Security', sortable: true, pair: 'joined' },
+  ];
+  readonly rows = signal<readonly string[]>(['1.0.0', '2.0.0']);
+}
+
+describe('A pair of columns apart or joined (R-UI-174)', () => {
+  // Apart: the version 100 px, the grade 120 px at its least and 200 px on one line, the mark 90 and 110 px; the joint column hidden.
+  // Joined: the version 100 px, the joint column 130 and 210 px. The table needs 310 px apart at its least and 410 px with the pair on
+  // one line; 230 px joined.
+  const split = { least: [100, 120, 90, 0], widest: [100, 200, 110, 0] };
+  const joined = { least: [100, 0, 0, 130], widest: [100, 0, 0, 210] };
+  const sum = (w: readonly number[]): number => w.reduce((a, b) => a + b, 0);
+  let has = 0;
+  const measured: string[] = [];
+  const fake = (): void => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const host = this.closest('quader-data-table');
+      const form = host?.classList.contains('pair-joined') ? joined : split;
+      const table = host?.querySelector<HTMLElement>('table.data');
+      const at = table?.style.inlineSize === 'max-content' ? form.widest : form.least;
+      let width = has;
+      if (this.tagName === 'TABLE') {
+        measured.push(`${form === joined ? 'joined' : 'split'} ${table!.style.inlineSize}`);
+        width = sum(at);
+      } else if (this.tagName === 'TH' && this.getAttribute('scope') === 'col') {
+        width = at[Array.from(this.parentElement!.children).indexOf(this)] ?? 0;
+      }
+      return { width, height: 10, top: 0, left: 0, right: width, bottom: 10, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    });
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => has);
+  };
+  afterEach(() => vi.restoreAllMocks());
+
+  async function paired(room: number) {
+    TestBed.resetTestingModule();
+    vi.restoreAllMocks();
+    has = room;
+    measured.length = 0;
+    fake();
+    await TestBed.configureTestingModule({ imports: [Paired] }).compileComponents();
+    const fixture = TestBed.createComponent(Paired);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const host = root.querySelector('quader-data-table')!;
+    const form = (): string => `${host.classList.contains('pair-joined') ? 'joined' : 'split'}${host.classList.contains('stacked') ? ' stacked' : ''}`;
+    const again = async (): Promise<void> => {
+      const rows = fixture.componentInstance.rows;
+      rows.set([...rows(), `${rows().length + 1}.0.0`]);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await new Promise((r) => setTimeout(r));
+    };
+    return { root, host, form, again };
+  }
+
+  it('R-UI-174 R-UI-094 the pair stands apart where the table has the room with it on one line, joined where not, stacked joined below', async () => {
+    // 410 px with the pair on one line: apart. The decision measures the pair apart first.
+    const wide = await paired(410);
+    expect(wide.form()).toBe('split');
+    expect(measured[0]).toBe('split 0px');
+    // Its least (310 px) would fit 409 px, but a value of the pair would wrap: joined, whose 230 px fit.
+    expect((await paired(409)).form()).toBe('joined');
+    // Below the joined form's least: the rows stack, and a block shows the joint column.
+    expect((await paired(229)).form()).toBe('joined stacked');
+  });
+
+  it('R-UI-174 the decision is stable at a width: measured again, the table keeps its form', async () => {
+    for (const room of [410, 300, 200]) {
+      const t = await paired(room);
+      const first = t.form();
+      await t.again();
+      await t.again();
+      expect(t.form()).toBe(first);
+    }
+  });
+
+  it('R-UI-174 R-UI-110 each cell carries its form, a cell across the row spans the columns shown, and a stacked block names the joint column', async () => {
+    const wide = await paired(410);
+    const row = wide.root.querySelector('tbody tr')!;
+    expect(Array.from(row.children, (c) => c.getAttribute('data-pair'))).toEqual([null, 'split', 'split', 'joined']);
+    expect(Array.from(wide.root.querySelectorAll('thead th'), (c) => c.getAttribute('data-pair'))).toEqual([null, 'split', 'split', 'joined']);
+    const across = wide.root.querySelector<HTMLTableCellElement>('td[data-row-span]')!;
+    // Apart: the version and the two of the pair.
+    expect(across.colSpan).toBe(3);
+    expect(across.hasAttribute('data-pair')).toBe(false);
+    expect(across.hasAttribute('data-label')).toBe(false);
+    const narrow = await paired(200);
+    expect(narrow.form()).toBe('joined stacked');
+    // Joined: the version and the joint column.
+    expect(narrow.root.querySelector<HTMLTableCellElement>('td[data-row-span]')!.colSpan).toBe(2);
+    // The column of names a block's fields share holds the joint column's name, not those of the two it hides.
+    expect(Array.from(narrow.host.querySelectorAll(':scope > .stack-names span'), (s) => s.textContent)).toEqual(['Security']);
+  });
+});

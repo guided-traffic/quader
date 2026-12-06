@@ -349,7 +349,7 @@
       <notes>
         <note category="location">src/app/app.routes.ts:86</note>
         <note category="location">src/app/app.routes.ts:87</note>
-        <note category="location">src/app/features/search/search-results.ts:384</note>
+        <note category="location">src/app/features/search/search-results.ts:387</note>
       </notes>
       <segment>
         <source>Search</source>
@@ -17254,7 +17254,7 @@
       <notes>
         <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:375,377</note>
         <note category="location">src/app/features/cleanup/cleanup-rule-page.html:144,145</note>
-        <note category="location">src/app/views/packages/package-detail-view.html:157,159</note>
+        <note category="location">src/app/views/packages/package-detail-view.html:160,162</note>
       </notes>
       <segment>
         <source>Never</source>
@@ -18773,10 +18773,10 @@
         <note category="location">src/app/features/system/job-table.ts:151</note>
         <note category="location">src/app/features/system/tasks-card.ts:123</note>
         <note category="location">src/app/views/files/folder-view.ts:211</note>
-        <note category="location">src/app/views/packages/package-detail-view.ts:285</note>
-        <note category="location">src/app/views/packages/package-table.ts:165</note>
-        <note category="location">src/app/views/repositories/repository-item-versions.ts:266</note>
-        <note category="location">src/app/views/repositories/repository-items.ts:233</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:278</note>
+        <note category="location">src/app/views/packages/package-table.ts:167</note>
+        <note category="location">src/app/views/repositories/repository-item-versions.ts:268</note>
+        <note category="location">src/app/views/repositories/repository-items.ts:239</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -20990,7 +20990,7 @@
       <notes>
         <note category="location">src/app/features/guides/guide-format.ts:161</note>
         <note category="location">src/app/features/repositories/repository-list.ts:404</note>
-        <note category="location">src/app/features/search/search-results.ts:402</note>
+        <note category="location">src/app/features/search/search-results.ts:405</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -21019,7 +21019,7 @@
         <note category="location">src/app/features/repositories/repository-list.html:69</note>
         <note category="location">src/app/features/repositories/repository-list.ts:339</note>
         <note category="location">src/app/features/repositories/repository-list.ts:411</note>
-        <note category="location">src/app/features/search/search-results.ts:407</note>
+        <note category="location">src/app/features/search/search-results.ts:410</note>
       </notes>
       <segment>
         <source>Class</source>
@@ -21030,7 +21030,7 @@
       <notes>
         <note category="location">src/app/features/guides/guide-format.ts:168</note>
         <note category="location">src/app/features/repositories/repository-list.ts:412</note>
-        <note category="location">src/app/features/search/search-results.ts:408</note>
+        <note category="location">src/app/features/search/search-results.ts:411</note>
       </notes>
       <segment>
         <source>Local repositories hold what you upload, remote repositories fetch and cache from another registry, virtual repositories combine other repositories behind one address.</source>
@@ -24869,7 +24869,7 @@
         <note category="location">src/app/features/packages/ansible-import-log.ts:37,38</note>
         <note category="location">src/app/features/system/backups/backups-page.html:208,209</note>
         <note category="location">src/app/features/system/jobs-page.ts:106,107</note>
-        <note category="location">src/app/shared/ui/data-table.ts:184,185</note>
+        <note category="location">src/app/shared/ui/data-table.ts:215,216</note>
       </notes>
       <segment>
         <source> Load more </source>
@@ -25104,7 +25104,7 @@
     </unit>
     <unit id="ns.publishing.loading">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.html:102,103</note>
+        <note category="location">src/app/features/packages/namespace-page.html:105,106</note>
       </notes>
       <segment>
         <source>Reading who may publish into the name.</source>
@@ -25113,7 +25113,7 @@
     </unit>
     <unit id="ns.publishing.heading">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.html:107,108</note>
+        <note category="location">src/app/features/packages/namespace-page.html:110,111</note>
       </notes>
       <segment>
         <source>Who may publish into the name</source>
@@ -25122,7 +25122,7 @@
     </unit>
     <unit id="ns.publishing.intro">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.html:109,112</note>
+        <note category="location">src/app/features/packages/namespace-page.html:112,115</note>
       </notes>
       <segment>
         <source> Whoever may publish into a local <ph id="0" equiv="INTERPOLATION" disp="{{ formatLabel() }}"/> repository may publish a package whose name starts with <pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION_1" disp="{{ prefix() }}"/></pc> there. Claims decide which repository a virtual repository serves such a name from. </source>
@@ -25131,7 +25131,7 @@
     </unit>
     <unit id="ns.publishing.none">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.html:113,115</note>
+        <note category="location">src/app/features/packages/namespace-page.html:116,118</note>
       </notes>
       <segment>
         <source>No local repository of this format whose settings you may read.</source>
@@ -25140,7 +25140,7 @@
     </unit>
     <unit id="ns.publishing.who">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.html:120,123</note>
+        <note category="location">src/app/features/packages/namespace-page.html:123,126</note>
       </notes>
       <segment>
         <source> Who may publish here: the developers, maintainers and owners among the <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [routerLink]=&quot;[&apos;/projects&apos;, r.project, &apos;members&apos;]&quot;&gt;" dispEnd="&lt;/a&gt;">members of <ph id="1" equiv="INTERPOLATION" disp="{{ r.project }}"/></pc>, and whoever a <pc id="2" equivStart="START_LINK_1" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [routerLink]=&quot;[&apos;/projects&apos;, r.project, &apos;policies&apos;]&quot;&gt;" dispEnd="&lt;/a&gt;">permission policy</pc> gives the right to publish. </source>
@@ -25149,7 +25149,7 @@
     </unit>
     <unit id="ns.publishing.enforce">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.html:126,127</note>
+        <note category="location">src/app/features/packages/namespace-page.html:129,130</note>
       </notes>
       <segment>
         <source>Package ownership is enforced: whoever publishes a new name first owns it, and a later version needs one of its owners or the right to manage the repository.</source>
@@ -25158,7 +25158,7 @@
     </unit>
     <unit id="ns.publishing.off">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.html:128,130</note>
+        <note category="location">src/app/features/packages/namespace-page.html:131,133</note>
       </notes>
       <segment>
         <source>Package ownership is off: whoever may publish here may publish every name.</source>
@@ -25167,7 +25167,7 @@
     </unit>
     <unit id="ns.publishing.claim">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.html:135</note>
+        <note category="location">src/app/features/packages/namespace-page.html:138</note>
       </notes>
       <segment>
         <source>Claims</source>
@@ -25176,7 +25176,7 @@
     </unit>
     <unit id="ns.publishing.no-claim">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.html:141,143</note>
+        <note category="location">src/app/features/packages/namespace-page.html:144,146</note>
       </notes>
       <segment>
         <source>No claim of this repository covers a name of it.</source>
@@ -25185,7 +25185,7 @@
     </unit>
     <unit id="ns.publishing.auto-on">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.html:146,147</note>
+        <note category="location">src/app/features/packages/namespace-page.html:149,150</note>
       </notes>
       <segment>
         <source>A first publish of a new name claims that name for this repository.</source>
@@ -25194,7 +25194,7 @@
     </unit>
     <unit id="ns.publishing.auto-off">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.html:148,150</note>
+        <note category="location">src/app/features/packages/namespace-page.html:151,153</note>
       </notes>
       <segment>
         <source>A first publish claims nothing.</source>
@@ -25222,8 +25222,8 @@
     <unit id="pkg.col.package">
       <notes>
         <note category="location">src/app/features/packages/namespace-page.ts:101</note>
-        <note category="location">src/app/features/search/search-results.ts:423</note>
-        <note category="location">src/app/views/packages/package-table.ts:160</note>
+        <note category="location">src/app/features/search/search-results.ts:426</note>
+        <note category="location">src/app/views/packages/package-table.ts:162</note>
       </notes>
       <segment>
         <source>Package</source>
@@ -25234,8 +25234,8 @@
       <notes>
         <note category="location">src/app/features/packages/namespace-page.ts:102</note>
         <note category="location">src/app/features/projects/projects-home.ts:237</note>
-        <note category="location">src/app/features/search/search-results.ts:403</note>
-        <note category="location">src/app/features/search/search-results.ts:437</note>
+        <note category="location">src/app/features/search/search-results.ts:406</note>
+        <note category="location">src/app/features/search/search-results.ts:440</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -29611,7 +29611,7 @@
     <unit id="projects.built-in">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:84,86</note>
-        <note category="location">src/app/features/search/search-results.ts:254,256</note>
+        <note category="location">src/app/features/search/search-results.ts:257,259</note>
       </notes>
       <segment>
         <source>Built-in</source>
@@ -29702,7 +29702,7 @@
     <unit id="projects-home.col.description">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:239</note>
-        <note category="location">src/app/features/search/search-results.ts:438</note>
+        <note category="location">src/app/features/search/search-results.ts:441</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -29713,7 +29713,7 @@
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:240</note>
         <note category="location">src/app/features/repositories/repository-class.ts:11</note>
-        <note category="location">src/app/features/search/search-results.ts:439</note>
+        <note category="location">src/app/features/search/search-results.ts:442</note>
         <note category="location">src/app/features/upstream/upstream-registries.ts:366</note>
         <note category="location">src/app/features/upstream/upstream-registries.ts:392</note>
       </notes>
@@ -29725,7 +29725,7 @@
     <unit id="projects.col.role">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:243</note>
-        <note category="location">src/app/features/search/search-results.ts:442</note>
+        <note category="location">src/app/features/search/search-results.ts:445</note>
       </notes>
       <segment>
         <source>Your role</source>
@@ -29735,7 +29735,7 @@
     <unit id="projects.help.role">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:244</note>
-        <note category="location">src/app/features/search/search-results.ts:443</note>
+        <note category="location">src/app/features/search/search-results.ts:446</note>
       </notes>
       <segment>
         <source>Your role in the project; a dash when you see it through a system role and are no member.</source>
@@ -29754,7 +29754,7 @@
     <unit id="projects.col.repositories">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:248</note>
-        <note category="location">src/app/features/search/search-results.ts:446</note>
+        <note category="location">src/app/features/search/search-results.ts:449</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -29764,7 +29764,7 @@
     <unit id="projects.col.members">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:249</note>
-        <note category="location">src/app/features/search/search-results.ts:447</note>
+        <note category="location">src/app/features/search/search-results.ts:450</note>
       </notes>
       <segment>
         <source>Members</source>
@@ -44712,7 +44712,7 @@
     <unit id="search.group.repositories">
       <notes>
         <note category="location">src/app/features/search/search-model.ts:233</note>
-        <note category="location">src/app/features/search/search-results.ts:386</note>
+        <note category="location">src/app/features/search/search-results.ts:389</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -44722,7 +44722,7 @@
     <unit id="search.group.packages">
       <notes>
         <note category="location">src/app/features/search/search-model.ts:234</note>
-        <note category="location">src/app/features/search/search-results.ts:387</note>
+        <note category="location">src/app/features/search/search-results.ts:390</note>
       </notes>
       <segment>
         <source>Packages</source>
@@ -44732,7 +44732,7 @@
     <unit id="search.group.projects">
       <notes>
         <note category="location">src/app/features/search/search-model.ts:235</note>
-        <note category="location">src/app/features/search/search-results.ts:388</note>
+        <note category="location">src/app/features/search/search-results.ts:391</note>
       </notes>
       <segment>
         <source>Projects</source>
@@ -44742,7 +44742,7 @@
     <unit id="search.group.documentation">
       <notes>
         <note category="location">src/app/features/search/search-model.ts:236</note>
-        <note category="location">src/app/features/search/search-results.ts:389</note>
+        <note category="location">src/app/features/search/search-results.ts:392</note>
       </notes>
       <segment>
         <source>Documentation</source>
@@ -44834,8 +44834,8 @@
       <notes>
         <note category="location">src/app/features/search/search-results.ts:102,103</note>
         <note category="location">src/app/features/search/search-results.ts:156,157</note>
-        <note category="location">src/app/features/search/search-results.ts:236,237</note>
-        <note category="location">src/app/features/search/search-results.ts:299,300</note>
+        <note category="location">src/app/features/search/search-results.ts:239,240</note>
+        <note category="location">src/app/features/search/search-results.ts:302,303</note>
       </notes>
       <segment>
         <source>Searching.</source>
@@ -44844,7 +44844,7 @@
     </unit>
     <unit id="search.results.description">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:392</note>
+        <note category="location">src/app/features/search/search-results.ts:395</note>
       </notes>
       <segment>
         <source>What you may read that matches “<ph id="0" equiv="text" disp="this.term()"/>”.</source>
@@ -44853,7 +44853,7 @@
     </unit>
     <unit id="search.results.too-short">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:396</note>
+        <note category="location">src/app/features/search/search-results.ts:399</note>
       </notes>
       <segment>
         <source>Type at least two characters.</source>
@@ -44862,7 +44862,7 @@
     </unit>
     <unit id="search.results.none">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:397</note>
+        <note category="location">src/app/features/search/search-results.ts:400</note>
       </notes>
       <segment>
         <source>Nothing you may read matches “<ph id="0" equiv="text" disp="this.term()"/>”.</source>
@@ -44871,7 +44871,7 @@
     </unit>
     <unit id="search.col.entry">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:431</note>
+        <note category="location">src/app/features/search/search-results.ts:434</note>
       </notes>
       <segment>
         <source>Entry</source>
@@ -44880,7 +44880,7 @@
     </unit>
     <unit id="search.col.collection">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:432</note>
+        <note category="location">src/app/features/search/search-results.ts:435</note>
       </notes>
       <segment>
         <source>Collection</source>
@@ -63712,7 +63712,7 @@
     <unit id="malware.details.age.current">
       <notes>
         <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:51</note>
-        <note category="location">src/app/shared/malware/malware-mark.ts:322,324</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:327,329</note>
       </notes>
       <segment>
         <source>Under today&apos;s signatures</source>
@@ -63722,7 +63722,7 @@
     <unit id="malware.details.age.older">
       <notes>
         <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:53</note>
-        <note category="location">src/app/shared/malware/malware-mark.ts:328,330</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:333,335</note>
       </notes>
       <segment>
         <source>Under older signatures</source>
@@ -63732,7 +63732,7 @@
     <unit id="malware.details.age.due">
       <notes>
         <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:55</note>
-        <note category="location">src/app/shared/malware/malware-mark.ts:332,334</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:337,339</note>
       </notes>
       <segment>
         <source>Recheck due</source>
@@ -63742,7 +63742,7 @@
     <unit id="malware.details.age.overdue">
       <notes>
         <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:57</note>
-        <note category="location">src/app/shared/malware/malware-mark.ts:335,338</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:340,343</note>
       </notes>
       <segment>
         <source>Recheck overdue</source>
@@ -63797,8 +63797,8 @@
     <unit id="malware.details.daily">
       <notes>
         <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:131,132</note>
-        <note category="location">src/app/shared/malware/malware-mark.ts:287,288</note>
-        <note category="location">src/app/shared/malware/malware-mark.ts:301,302</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:292,293</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:306,307</note>
       </notes>
       <segment>
         <source>daily <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ d }}"/></pc></source>
@@ -64020,8 +64020,8 @@
       <notes>
         <note category="location">src/app/features/vulnerabilities/malware-finds.html:152</note>
         <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:47</note>
-        <note category="location">src/app/shared/malware/malware-mark.ts:363</note>
-        <note category="location">src/app/shared/malware/malware-status.ts:79</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:368</note>
+        <note category="location">src/app/shared/malware/malware-status.ts:78</note>
       </notes>
       <segment>
         <source>In</source>
@@ -68804,45 +68804,45 @@
         <target>Nachprüfung überfällig</target>
       </segment>
     </unit>
-    <unit id="malware.mark.released">
-      <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:89</note>
-      </notes>
-      <segment>
-        <source>Released</source>
-        <target>Freigegeben</target>
-      </segment>
-    </unit>
-    <unit id="malware.mark.malware">
+    <unit id="malware.mark.released-subject">
       <notes>
         <note category="location">src/app/shared/malware/malware-mark.ts:91</note>
       </notes>
       <segment>
-        <source>Malware</source>
-        <target>Malware</target>
+        <source>Malware released</source>
+        <target>Malware freigegeben</target>
       </segment>
     </unit>
-    <unit id="malware.mark.not-checkable">
+    <unit id="malware.mark.found">
       <notes>
         <note category="location">src/app/shared/malware/malware-mark.ts:93</note>
       </notes>
       <segment>
-        <source>Not checkable</source>
-        <target>Nicht prüfbar</target>
+        <source>Malware found</source>
+        <target>Malware gefunden</target>
       </segment>
     </unit>
-    <unit id="malware.mark.unchecked">
+    <unit id="malware.mark.not-checkable-subject">
       <notes>
         <note category="location">src/app/shared/malware/malware-mark.ts:95</note>
       </notes>
       <segment>
-        <source>Unchecked</source>
-        <target>Ungeprüft</target>
+        <source>Malware not checkable</source>
+        <target>Malware nicht prüfbar</target>
+      </segment>
+    </unit>
+    <unit id="malware.mark.unchecked-subject">
+      <notes>
+        <note category="location">src/app/shared/malware/malware-mark.ts:97</note>
+      </notes>
+      <segment>
+        <source>Malware unchecked</source>
+        <target>Malware ungeprüft</target>
       </segment>
     </unit>
     <unit id="malware.mark.phrase.no-scanner">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:97</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:99</note>
       </notes>
       <segment>
         <source>no scanner is connected</source>
@@ -68851,25 +68851,25 @@
     </unit>
     <unit id="malware.mark.phrase.no-database">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:100</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:102</note>
       </notes>
       <segment>
         <source>no signatures yet</source>
         <target>noch keine Signaturen</target>
       </segment>
     </unit>
-    <unit id="malware.mark.checked">
+    <unit id="malware.mark.no-malware">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:105</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:107</note>
       </notes>
       <segment>
-        <source>Checked</source>
-        <target>Geprüft</target>
+        <source>No malware</source>
+        <target>keine Malware</target>
       </segment>
     </unit>
     <unit id="malware.mark.name">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:124</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:126</note>
       </notes>
       <segment>
         <source>Malware scan: <ph id="0" equiv="word" disp="look.word"/>. Details</source>
@@ -68878,7 +68878,7 @@
     </unit>
     <unit id="malware.mark.name-phrase">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:125</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:127</note>
       </notes>
       <segment>
         <source>Malware scan: <ph id="0" equiv="word" disp="look.word"/>, <ph id="1" equiv="phrase" disp="look.phrase"/>. Details</source>
@@ -68887,7 +68887,7 @@
     </unit>
     <unit id="malware.col.help.package">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:149</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:151</note>
       </notes>
       <segment>
         <source>Whether the files of the newest version were checked for malware, and how current the check is. Open the word for the details.</source>
@@ -68896,7 +68896,7 @@
     </unit>
     <unit id="malware.col.help.version">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:151</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:153</note>
       </notes>
       <segment>
         <source>Whether the files of the version were checked for malware, and how current the check is. Open the word for the details.</source>
@@ -68905,7 +68905,7 @@
     </unit>
     <unit id="malware.col.help.file">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:152</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:154</note>
       </notes>
       <segment>
         <source>Whether the file was checked for malware, and how current the check is. Open the word for the details.</source>
@@ -68914,7 +68914,7 @@
     </unit>
     <unit id="malware.col">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:154</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:156</note>
       </notes>
       <segment>
         <source>Malware scan</source>
@@ -68923,7 +68923,7 @@
     </unit>
     <unit id="malware.details.newest">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:207,208</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:212,213</note>
       </notes>
       <segment>
         <source>Newest version <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ newest() }}"/></pc></source>
@@ -68932,7 +68932,7 @@
     </unit>
     <unit id="malware.details.parts">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:214,216</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:219,221</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, other {<ph id="0" equiv="INTERPOLATION"/> parts}}</source>
@@ -68941,7 +68941,7 @@
     </unit>
     <unit id="malware.details.files">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:216,217</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:221,222</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, other {<ph id="0" equiv="INTERPOLATION"/> files}}</source>
@@ -68950,7 +68950,7 @@
     </unit>
     <unit id="malware.details.current-count">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:218,220</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:223,225</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =0 {none under today&apos;s signatures} =1 {1 of them under today&apos;s signatures} other {<ph id="0" equiv="INTERPOLATION"/> of them under today&apos;s signatures}}</source>
@@ -68959,7 +68959,7 @@
     </unit>
     <unit id="malware.details.decided-by">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:221,222</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:226,227</note>
       </notes>
       <segment>
         <source>decided by <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ d }}"/></pc></source>
@@ -68968,7 +68968,7 @@
     </unit>
     <unit id="malware.details.platforms-stored">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:228,230</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:233,235</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {<ph id="0" equiv="INTERPOLATION"/> of 1 platform stored. The others were never fetched, so never served and never checked.} other {<ph id="1" equiv="INTERPOLATION"/> of <ph id="2" equiv="INTERPOLATION_1"/> platforms stored. The others were never fetched, so never served and never checked.}}</source>
@@ -68977,7 +68977,7 @@
     </unit>
     <unit id="malware.details.parts-not-stored">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:230,234</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:235,239</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 part is not stored: never fetched, so never served and never checked.} other {<ph id="0" equiv="INTERPOLATION"/> parts are not stored: never fetched, so never served and never checked.}}</source>
@@ -68986,7 +68986,7 @@
     </unit>
     <unit id="malware.details.released">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:237,238</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:242,243</note>
       </notes>
       <segment>
         <source>Released by <ph id="0" equiv="INTERPOLATION" disp="{{ releasedBy() }}"/></source>
@@ -68995,7 +68995,7 @@
     </unit>
     <unit id="malware.details.released-found">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:241</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:246</note>
       </notes>
       <segment>
         <source>Malware found:</source>
@@ -69004,7 +69004,7 @@
     </unit>
     <unit id="malware.details.released-not-checkable">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:244,245</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:249,250</note>
       </notes>
       <segment>
         <source>Could not be checked:</source>
@@ -69013,8 +69013,7 @@
     </unit>
     <unit id="malware.details.clean">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:249,251</note>
-        <note category="location">src/app/shared/malware/malware-status.ts:48,50</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:254,256</note>
       </notes>
       <segment>
         <source>No malware found</source>
@@ -69023,7 +69022,7 @@
     </unit>
     <unit id="malware.details.infected">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:252</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:257</note>
       </notes>
       <segment>
         <source>Malware found:</source>
@@ -69032,8 +69031,8 @@
     </unit>
     <unit id="malware.in-part">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:254</note>
-        <note category="location">src/app/shared/malware/malware-status.ts:55</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:259</note>
+        <note category="location">src/app/shared/malware/malware-status.ts:54</note>
       </notes>
       <segment>
         <source>in</source>
@@ -69042,7 +69041,7 @@
     </unit>
     <unit id="malware.details.not-checkable">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:258,259</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:263,264</note>
       </notes>
       <segment>
         <source>Could not be checked:</source>
@@ -69051,7 +69050,7 @@
     </unit>
     <unit id="malware.details.unchecked">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:261,262</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:266,267</note>
       </notes>
       <segment>
         <source>Not checked yet:</source>
@@ -69060,7 +69059,7 @@
     </unit>
     <unit id="malware.details.refused">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:267,269</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:272,274</note>
       </notes>
       <segment>
         <source>Downloads are refused here.</source>
@@ -69069,7 +69068,7 @@
     </unit>
     <unit id="malware.details.when">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:271,272</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:276,277</note>
       </notes>
       <segment>
         <source>Checked</source>
@@ -69078,7 +69077,7 @@
     </unit>
     <unit id="malware.details.scanner">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:275,277</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:280,282</note>
       </notes>
       <segment>
         <source>Scanner</source>
@@ -69087,7 +69086,7 @@
     </unit>
     <unit id="malware.details.then">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:284,286</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:289,291</note>
       </notes>
       <segment>
         <source>Signatures then</source>
@@ -69096,8 +69095,8 @@
     </unit>
     <unit id="malware.details.of">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:292,293</note>
-        <note category="location">src/app/shared/malware/malware-mark.ts:306,307</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:297,298</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:311,312</note>
       </notes>
       <segment>
         <source>of <pc id="0" equivStart="START_TAG_TIME" equivEnd="CLOSE_TAG_TIME" type="other" dispStart="&lt;time class=&quot;nowrap&quot; [attr.datetime]=&quot;at&quot;&gt;" dispEnd="&lt;/time&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ at | time: &apos;date&apos; }}"/></pc></source>
@@ -69106,7 +69105,7 @@
     </unit>
     <unit id="malware.details.today">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:298,300</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:303,305</note>
       </notes>
       <segment>
         <source>Signatures today</source>
@@ -69115,7 +69114,7 @@
     </unit>
     <unit id="malware.details.fetched">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:307,308</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:312,313</note>
       </notes>
       <segment>
         <source>, fetched <pc id="0" equivStart="START_TAG_TIME" equivEnd="CLOSE_TAG_TIME" type="other" dispStart="&lt;time class=&quot;nowrap&quot; [attr.datetime]=&quot;at&quot;&gt;" dispEnd="&lt;/time&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ at | time }}"/></pc></source>
@@ -69124,7 +69123,7 @@
     </unit>
     <unit id="malware.details.stale">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:312,314</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:317,319</note>
       </notes>
       <segment>
         <source>No newer signatures have arrived for a while.</source>
@@ -69133,7 +69132,7 @@
     </unit>
     <unit id="malware.details.current">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:318,320</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:323,325</note>
       </notes>
       <segment>
         <source>How current</source>
@@ -69142,7 +69141,7 @@
     </unit>
     <unit id="malware.details.age.older-days">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:326,328</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:331,333</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {Under signatures 1 day older} other {Under signatures <ph id="0" equiv="INTERPOLATION"/> days older}}</source>
@@ -69151,7 +69150,7 @@
     </unit>
     <unit id="malware.details.next">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:341,343</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:346,348</note>
       </notes>
       <segment>
         <source>Next check</source>
@@ -69160,7 +69159,7 @@
     </unit>
     <unit id="malware.details.next.now">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:344,345</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:349,350</note>
       </notes>
       <segment>
         <source>Due now</source>
@@ -69169,7 +69168,7 @@
     </unit>
     <unit id="malware.details.next.days">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:347,348</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:352,353</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {In about a day, sooner the more it is downloaded} other {In about <ph id="0" equiv="INTERPOLATION"/> days, sooner the more it is downloaded}}</source>
@@ -69178,7 +69177,7 @@
     </unit>
     <unit id="malware.details.next.newer">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:350,352</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:355,357</note>
       </notes>
       <segment>
         <source>When newer signatures arrive</source>
@@ -69187,7 +69186,7 @@
     </unit>
     <unit id="malware.details.tech.then">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:366,367</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:371,372</note>
       </notes>
       <segment>
         <source>Set then</source>
@@ -69196,7 +69195,7 @@
     </unit>
     <unit id="malware.details.tech.today">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:370,371</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:375,376</note>
       </notes>
       <segment>
         <source>Set today</source>
@@ -69205,7 +69204,7 @@
     </unit>
     <unit id="malware.details.tech.replica">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:374,375</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:379,380</note>
       </notes>
       <segment>
         <source>Replica</source>
@@ -69214,7 +69213,7 @@
     </unit>
     <unit id="malware.details.tech.digest">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:378,379</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:383,384</note>
       </notes>
       <segment>
         <source>Digest</source>
@@ -69223,7 +69222,7 @@
     </unit>
     <unit id="malware.details.nothing-stored">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:539</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:559</note>
       </notes>
       <segment>
         <source>nothing of it is stored, so nothing of it was served.</source>
@@ -69239,18 +69238,18 @@
         <target>gefunden:</target>
       </segment>
     </unit>
-    <unit id="malware.clean-with-database">
+    <unit id="malware.checked-with-database">
       <notes>
-        <note category="location">src/app/shared/malware/malware-status.ts:42,43</note>
+        <note category="location">src/app/shared/malware/malware-status.ts:43,44</note>
       </notes>
       <segment>
-        <source>No malware found with the ClamAV database of</source>
-        <target>Keine Malware gefunden mit der ClamAV-Datenbank vom</target>
+        <source>checked with the ClamAV database of</source>
+        <target>geprüft mit der ClamAV-Datenbank vom</target>
       </segment>
     </unit>
     <unit id="malware.refused">
       <notes>
-        <note category="location">src/app/shared/malware/malware-status.ts:68,70</note>
+        <note category="location">src/app/shared/malware/malware-status.ts:67,69</note>
       </notes>
       <segment>
         <source>Downloads are refused.</source>
@@ -71030,7 +71029,7 @@
     </unit>
     <unit id="table.loading">
       <notes>
-        <note category="location">src/app/shared/ui/data-table.ts:213</note>
+        <note category="location">src/app/shared/ui/data-table.ts:244</note>
       </notes>
       <segment>
         <source>Loading.</source>
@@ -71039,7 +71038,7 @@
     </unit>
     <unit id="table.empty">
       <notes>
-        <note category="location">src/app/shared/ui/data-table.ts:216</note>
+        <note category="location">src/app/shared/ui/data-table.ts:247</note>
       </notes>
       <segment>
         <source>Nothing to show.</source>
@@ -72033,7 +72032,7 @@
     <unit id="vuln.grade.prefix">
       <notes>
         <note category="location">src/app/shared/vulnerability/grade-card.ts:34</note>
-        <note category="location">src/app/shared/vulnerability/grade.ts:44</note>
+        <note category="location">src/app/shared/vulnerability/grade.ts:46</note>
       </notes>
       <segment>
         <source>Grade</source>
@@ -72323,8 +72322,8 @@
     <unit id="vuln.grade.text.eosl">
       <notes>
         <note category="location">src/app/shared/vulnerability/grade-words.ts:95</note>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:117</note>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:307</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:119</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:353</note>
       </notes>
       <segment>
         <source>OS end of life</source>
@@ -72340,45 +72339,162 @@
         <target>keine bekannten Schwachstellen</target>
       </segment>
     </unit>
-    <unit id="pkg.grade.no-findings">
+    <unit id="pkg.grade.no-vulnerabilities">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:118</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:120</note>
       </notes>
       <segment>
-        <source>no findings</source>
-        <target>keine Befunde</target>
+        <source>no vulnerabilities</source>
+        <target>keine Schwachstellen</target>
       </segment>
     </unit>
-    <unit id="pkg.grade.one-finding">
+    <unit id="pkg.grade.one-vulnerability">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:122</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:124</note>
       </notes>
       <segment>
-        <source>1 finding</source>
-        <target>1 Befund</target>
+        <source>1 vulnerability</source>
+        <target>1 Schwachstelle</target>
       </segment>
     </unit>
-    <unit id="pkg.grade.findings">
+    <unit id="pkg.grade.vulnerabilities">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:123</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:125</note>
       </notes>
       <segment>
-        <source><ph id="0" equiv="count" disp="n.format(total)"/> findings</source>
-        <target><ph id="0" equiv="count" disp="n.format(total)"/> Befunde</target>
+        <source><ph id="0" equiv="count" disp="n.format(total)"/> vulnerabilities</source>
+        <target><ph id="0" equiv="count" disp="n.format(total)"/> Schwachstellen</target>
       </segment>
     </unit>
     <unit id="pkg.grade.fixable">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:124</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:126</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n.format(g.fixable)"/> fixable</source>
         <target><ph id="0" equiv="count" disp="n.format(g.fixable)"/> behebbar</target>
       </segment>
     </unit>
-    <unit id="vuln.grade.rule.s-image">
+    <unit id="vuln.check.summary.checked">
+      <notes>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:138</note>
+      </notes>
+      <segment>
+        <source>Checked for vulnerabilities</source>
+        <target>Auf Schwachstellen geprüft</target>
+      </segment>
+    </unit>
+    <unit id="vuln.check.summary.queued">
       <notes>
         <note category="location">src/app/shared/vulnerability/grade-words.ts:140</note>
+      </notes>
+      <segment>
+        <source>Vulnerability scan queued</source>
+        <target>Schwachstellen-Prüfung wartet</target>
+      </segment>
+    </unit>
+    <unit id="vuln.check.summary.scanning">
+      <notes>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:142</note>
+      </notes>
+      <segment>
+        <source>Vulnerability scan running</source>
+        <target>Schwachstellen-Prüfung läuft</target>
+      </segment>
+    </unit>
+    <unit id="vuln.check.summary.no-scanner">
+      <notes>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:144</note>
+      </notes>
+      <segment>
+        <source>No vulnerability scanner</source>
+        <target>Kein Schwachstellen-Scanner</target>
+      </segment>
+    </unit>
+    <unit id="vuln.check.summary.no-database">
+      <notes>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:146</note>
+      </notes>
+      <segment>
+        <source>No vulnerability database</source>
+        <target>Keine Schwachstellen-Datenbank</target>
+      </segment>
+    </unit>
+    <unit id="vuln.check.summary.no-advisory-data">
+      <notes>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:148</note>
+      </notes>
+      <segment>
+        <source>No vulnerability advisories</source>
+        <target>Keine Schwachstellen-Advisories</target>
+      </segment>
+    </unit>
+    <unit id="vuln.check.summary.failed">
+      <notes>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:152</note>
+      </notes>
+      <segment>
+        <source>Vulnerability scan failed</source>
+        <target>Schwachstellen-Prüfung fehlgeschlagen</target>
+      </segment>
+    </unit>
+    <unit id="vuln.check.summary.off">
+      <notes>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:156</note>
+      </notes>
+      <segment>
+        <source>Vulnerability scan off</source>
+        <target>Schwachstellen-Prüfung aus</target>
+      </segment>
+    </unit>
+    <unit id="vuln.check.summary.not-matched">
+      <notes>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:161</note>
+      </notes>
+      <segment>
+        <source>Vulnerabilities not matched</source>
+        <target>Schwachstellen nicht abgeglichen</target>
+      </segment>
+    </unit>
+    <unit id="vuln.check.summary.not-an-image">
+      <notes>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:163</note>
+      </notes>
+      <segment>
+        <source>Vulnerabilities not scanned (no image)</source>
+        <target>Schwachstellen nicht geprüft (kein Image)</target>
+      </segment>
+    </unit>
+    <unit id="vuln.check.summary.pending">
+      <notes>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:165</note>
+      </notes>
+      <segment>
+        <source>Vulnerabilities not checked yet</source>
+        <target>Schwachstellen noch nicht geprüft</target>
+      </segment>
+    </unit>
+    <unit id="vuln.check.summary.not-checked">
+      <notes>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:167</note>
+      </notes>
+      <segment>
+        <source>Vulnerabilities unchecked</source>
+        <target>Schwachstellen ungeprüft</target>
+      </segment>
+    </unit>
+    <unit id="vuln.check.summary.not-scanned">
+      <notes>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:169</note>
+      </notes>
+      <segment>
+        <source>Vulnerabilities not scanned</source>
+        <target>Schwachstellen nicht geprüft</target>
+      </segment>
+    </unit>
+    <unit id="vuln.grade.rule.s-image">
+      <notes>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:186</note>
       </notes>
       <segment>
         <source>No known vulnerabilities, and the OS is supported</source>
@@ -72387,7 +72503,7 @@
     </unit>
     <unit id="vuln.grade.rule.s">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:141</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:187</note>
       </notes>
       <segment>
         <source>No known vulnerabilities</source>
@@ -72396,7 +72512,7 @@
     </unit>
     <unit id="vuln.grade.rule.a">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:143</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:189</note>
       </notes>
       <segment>
         <source>Only Low or Unknown, at most <ph id="0" equiv="max" disp="GRADE_A_MAX_LOW"/></source>
@@ -72405,7 +72521,7 @@
     </unit>
     <unit id="vuln.grade.rule.b-medium">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:146</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:192</note>
       </notes>
       <segment>
         <source>Medium found, no High or Critical</source>
@@ -72414,7 +72530,7 @@
     </unit>
     <unit id="vuln.grade.rule.b-low">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:147</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:193</note>
       </notes>
       <segment>
         <source>More than <ph id="0" equiv="max" disp="GRADE_A_MAX_LOW"/> Low or Unknown</source>
@@ -72423,7 +72539,7 @@
     </unit>
     <unit id="vuln.grade.rule.c-eosl">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:150</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:196</note>
       </notes>
       <segment>
         <source>OS end of life: no more security updates, the scan may miss vulnerabilities</source>
@@ -72432,7 +72548,7 @@
     </unit>
     <unit id="vuln.grade.rule.c">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:151</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:197</note>
       </notes>
       <segment>
         <source>High found, no Critical</source>
@@ -72441,7 +72557,7 @@
     </unit>
     <unit id="vuln.grade.rule.d">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:153</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:199</note>
       </notes>
       <segment>
         <source>1 to <ph id="0" equiv="max" disp="GRADE_D_MAX_CRITICAL"/> Critical</source>
@@ -72450,7 +72566,7 @@
     </unit>
     <unit id="vuln.grade.rule.e">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:155</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:201</note>
       </notes>
       <segment>
         <source>More than <ph id="0" equiv="max" disp="GRADE_D_MAX_CRITICAL"/> Critical</source>
@@ -72459,7 +72575,7 @@
     </unit>
     <unit id="vuln.check.word.checked">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:168</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:214</note>
       </notes>
       <segment>
         <source>Checked</source>
@@ -72468,7 +72584,7 @@
     </unit>
     <unit id="vuln.check.word.queued">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:170</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:216</note>
       </notes>
       <segment>
         <source>Queued</source>
@@ -72477,7 +72593,7 @@
     </unit>
     <unit id="vuln.check.word.scanning">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:172</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:218</note>
       </notes>
       <segment>
         <source>Scanning</source>
@@ -72486,7 +72602,7 @@
     </unit>
     <unit id="vuln.check.word.no-scanner">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:174</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:220</note>
       </notes>
       <segment>
         <source>No scanner</source>
@@ -72495,7 +72611,7 @@
     </unit>
     <unit id="vuln.check.word.no-database">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:176</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:222</note>
       </notes>
       <segment>
         <source>No database</source>
@@ -72504,7 +72620,7 @@
     </unit>
     <unit id="vuln.check.word.no-advisory-data">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:178</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:224</note>
       </notes>
       <segment>
         <source>No advisory data</source>
@@ -72513,7 +72629,7 @@
     </unit>
     <unit id="vuln.check.word.failed">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:182</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:228</note>
       </notes>
       <segment>
         <source>Scan failed</source>
@@ -72522,7 +72638,7 @@
     </unit>
     <unit id="vuln.check.word.off">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:186</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:232</note>
       </notes>
       <segment>
         <source>Scanning off</source>
@@ -72531,7 +72647,7 @@
     </unit>
     <unit id="vuln.check.word.unknown-upstream">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:188</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:234</note>
       </notes>
       <segment>
         <source>Not matched</source>
@@ -72540,7 +72656,7 @@
     </unit>
     <unit id="vuln.check.word.internal">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:190</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:236</note>
       </notes>
       <segment>
         <source>Internal</source>
@@ -72549,7 +72665,7 @@
     </unit>
     <unit id="vuln.check.word.not-an-image">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:192</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:238</note>
       </notes>
       <segment>
         <source>Not an image</source>
@@ -72558,7 +72674,7 @@
     </unit>
     <unit id="vuln.check.word.pending">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:195</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:241</note>
       </notes>
       <segment>
         <source>Not checked yet</source>
@@ -72567,7 +72683,7 @@
     </unit>
     <unit id="vuln.check.word.not-checked">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:197</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:243</note>
       </notes>
       <segment>
         <source>Not checked</source>
@@ -72576,7 +72692,7 @@
     </unit>
     <unit id="vuln.check.word.not-scanned">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:199</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:245</note>
       </notes>
       <segment>
         <source>Not scanned</source>
@@ -72585,7 +72701,7 @@
     </unit>
     <unit id="vuln.check.checked">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:247</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:293</note>
       </notes>
       <segment>
         <source>Checked for vulnerabilities</source>
@@ -72594,7 +72710,7 @@
     </unit>
     <unit id="vuln.check.queued-since">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:250</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:296</note>
       </notes>
       <segment>
         <source>Waits for its vulnerability scan since <ph id="0" equiv="time" disp="since"/>. It is scanned in turn, without anyone having to act.</source>
@@ -72603,7 +72719,7 @@
     </unit>
     <unit id="vuln.check.queued">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:251</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:297</note>
       </notes>
       <segment>
         <source>Waits for its vulnerability scan. It is scanned in turn, without anyone having to act.</source>
@@ -72612,7 +72728,7 @@
     </unit>
     <unit id="vuln.check.queued-reason">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:253</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:299</note>
       </notes>
       <segment>
         <source>Last attempt: <ph id="0" equiv="reason" disp="reason"/>.</source>
@@ -72621,7 +72737,7 @@
     </unit>
     <unit id="vuln.check.scanning-since">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:257</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:303</note>
       </notes>
       <segment>
         <source>Being scanned for vulnerabilities, since <ph id="0" equiv="time" disp="since"/>.</source>
@@ -72630,7 +72746,7 @@
     </unit>
     <unit id="vuln.check.scanning">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:258</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:304</note>
       </notes>
       <segment>
         <source>Being scanned for vulnerabilities.</source>
@@ -72639,7 +72755,7 @@
     </unit>
     <unit id="vuln.check.no-scanner">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:260</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:306</note>
       </notes>
       <segment>
         <source>No vulnerability scanner is connected, so it cannot be scanned now. It is scanned once one is.</source>
@@ -72648,7 +72764,7 @@
     </unit>
     <unit id="vuln.check.no-database">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:262</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:308</note>
       </notes>
       <segment>
         <source>No vulnerability database for images is in use, so it cannot be scanned now. It is scanned once one is imported.</source>
@@ -72657,7 +72773,7 @@
     </unit>
     <unit id="vuln.check.no-advisory-data">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:264</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:310</note>
       </notes>
       <segment>
         <source>The advisory data of its ecosystem has not been imported yet. It is checked once the data is there.</source>
@@ -72666,7 +72782,7 @@
     </unit>
     <unit id="vuln.check.scan-failed">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:266</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:312</note>
       </notes>
       <segment>
         <source>The scan did not finish and is tried again.</source>
@@ -72675,7 +72791,7 @@
     </unit>
     <unit id="vuln.check.over-limits">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:268</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:314</note>
       </notes>
       <segment>
         <source>The image exceeds the limits of the scan. It is scanned once an administrator raises them.</source>
@@ -72684,7 +72800,7 @@
     </unit>
     <unit id="vuln.check.unreadable">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:270</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:316</note>
       </notes>
       <segment>
         <source>The scan could not read the image. It is scanned again by a release of Quader that reads it.</source>
@@ -72693,7 +72809,7 @@
     </unit>
     <unit id="vuln.check.off-installation">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:272</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:318</note>
       </notes>
       <segment>
         <source>Vulnerability scanning is switched off for this installation.</source>
@@ -72702,7 +72818,7 @@
     </unit>
     <unit id="vuln.check.off-repository">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:274</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:320</note>
       </notes>
       <segment>
         <source>Vulnerability scanning is switched off for this repository.</source>
@@ -72711,7 +72827,7 @@
     </unit>
     <unit id="vuln.check.not-matched">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:276</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:322</note>
       </notes>
       <segment>
         <source>This repository is set not to match public advisories.</source>
@@ -72720,7 +72836,7 @@
     </unit>
     <unit id="vuln.check.unknown-upstream">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:278</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:324</note>
       </notes>
       <segment>
         <source>Its upstream is not a known public registry, so public advisories are not matched. The repository&apos;s settings can match them.</source>
@@ -72729,7 +72845,7 @@
     </unit>
     <unit id="vuln.check.internal">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:280</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:326</note>
       </notes>
       <segment>
         <source>An internal name: public advisories do not apply.</source>
@@ -72738,7 +72854,7 @@
     </unit>
     <unit id="vuln.check.not-an-image">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:282</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:328</note>
       </notes>
       <segment>
         <source>Not a container image: this kind of artifact is not scanned for vulnerabilities.</source>
@@ -72747,7 +72863,7 @@
     </unit>
     <unit id="vuln.check.pending">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:284</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:330</note>
       </notes>
       <segment>
         <source>This version has not been checked for vulnerabilities yet.</source>
@@ -72756,7 +72872,7 @@
     </unit>
     <unit id="vuln.check.not-checked">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:286</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:332</note>
       </notes>
       <segment>
         <source>This version is not checked for vulnerabilities.</source>
@@ -72765,7 +72881,7 @@
     </unit>
     <unit id="vuln.check.format-not-scanned">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:289</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:335</note>
       </notes>
       <segment>
         <source>Packages of this type are not scanned for vulnerabilities.</source>
@@ -72774,7 +72890,7 @@
     </unit>
     <unit id="vuln.grade.count.critical">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:301</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:347</note>
         <note category="location">src/app/shared/vulnerability/severity-bar.ts:26</note>
       </notes>
       <segment>
@@ -72784,7 +72900,7 @@
     </unit>
     <unit id="vuln.grade.count.high">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:302</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:348</note>
         <note category="location">src/app/shared/vulnerability/severity-bar.ts:28</note>
       </notes>
       <segment>
@@ -72794,7 +72910,7 @@
     </unit>
     <unit id="vuln.grade.count.medium">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:303</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:349</note>
         <note category="location">src/app/shared/vulnerability/severity-bar.ts:30</note>
       </notes>
       <segment>
@@ -72804,7 +72920,7 @@
     </unit>
     <unit id="vuln.grade.count.low">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:304</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:350</note>
         <note category="location">src/app/shared/vulnerability/severity-bar.ts:32</note>
       </notes>
       <segment>
@@ -72814,7 +72930,7 @@
     </unit>
     <unit id="vuln.grade.count.unknown">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:305</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:351</note>
         <note category="location">src/app/shared/vulnerability/severity-bar.ts:34</note>
       </notes>
       <segment>
@@ -72824,7 +72940,7 @@
     </unit>
     <unit id="vuln.col.help.package">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:327</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:373</note>
       </notes>
       <segment>
         <source>The grade of the newest version, from S (no known vulnerabilities) to E (more than 5 Critical); N/A when it is not checked, with the reason beside it. Open the grade for when, by what and against which data it was checked.</source>
@@ -72833,7 +72949,7 @@
     </unit>
     <unit id="vuln.col.help.version">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:328</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:374</note>
       </notes>
       <segment>
         <source>The grade of the version, from S (no known vulnerabilities) to E (more than 5 Critical); N/A when it is not checked, with the reason beside it. Open the grade for when, by what and against which data it was checked.</source>
@@ -72842,8 +72958,7 @@
     </unit>
     <unit id="repo.content.col.vulnerabilities">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:336</note>
-        <note category="location">src/app/views/repositories/repository-item-versions.ts:264</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:383</note>
       </notes>
       <segment>
         <source>Vulnerabilities</source>
@@ -73014,7 +73129,7 @@
     </unit>
     <unit id="security.col.help.package">
       <notes>
-        <note category="location">src/app/shared/vulnerability/security-cell.ts:65</note>
+        <note category="location">src/app/shared/vulnerability/security-cell.ts:72</note>
       </notes>
       <segment>
         <source>The newest version&apos;s vulnerability grade, from S (no known vulnerabilities) to E (more than 5 Critical), and under it whether its files were checked for malware and how current the check is. Open the grade or the word for its details.</source>
@@ -73023,7 +73138,7 @@
     </unit>
     <unit id="security.col.help.version">
       <notes>
-        <note category="location">src/app/shared/vulnerability/security-cell.ts:66</note>
+        <note category="location">src/app/shared/vulnerability/security-cell.ts:73</note>
       </notes>
       <segment>
         <source>The version&apos;s vulnerability grade, from S (no known vulnerabilities) to E (more than 5 Critical), and under it whether its files were checked for malware and how current the check is. Open the grade or the word for its details.</source>
@@ -73032,7 +73147,7 @@
     </unit>
     <unit id="security.col">
       <notes>
-        <note category="location">src/app/shared/vulnerability/security-cell.ts:67</note>
+        <note category="location">src/app/shared/vulnerability/security-cell.ts:74</note>
       </notes>
       <segment>
         <source>Security</source>
@@ -76049,7 +76164,7 @@
     </unit>
     <unit id="pkg.ver.download-count">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.html:161,162</note>
+        <note category="location">src/app/views/packages/package-detail-view.html:164,165</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 download} other {<ph id="0" equiv="INTERPOLATION"/> downloads}}</source>
@@ -76058,7 +76173,7 @@
     </unit>
     <unit id="pkg.ansible-docs-link">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.html:195,197</note>
+        <note category="location">src/app/views/packages/package-detail-view.html:198,200</note>
       </notes>
       <segment>
         <source>Documentation of <ph id="0" equiv="INTERPOLATION" disp="{{ p.latestVersion }}"/></source>
@@ -76067,7 +76182,7 @@
     </unit>
     <unit id="pkg.readme-of">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.html:206</note>
+        <note category="location">src/app/views/packages/package-detail-view.html:209</note>
       </notes>
       <segment>
         <source>of</source>
@@ -76076,7 +76191,7 @@
     </unit>
     <unit id="pkg.fact.repositories">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.html:217,219</note>
+        <note category="location">src/app/views/packages/package-detail-view.html:220,222</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -76085,7 +76200,7 @@
     </unit>
     <unit id="pkg.meta.keywords">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.html:228,229</note>
+        <note category="location">src/app/views/packages/package-detail-view.html:231,232</note>
         <note category="location">src/app/views/packages/package-version-view.html:618,619</note>
       </notes>
       <segment>
@@ -76095,7 +76210,7 @@
     </unit>
     <unit id="pkg.fact.downloads">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.html:232,233</note>
+        <note category="location">src/app/views/packages/package-detail-view.html:235,236</note>
       </notes>
       <segment>
         <source>Downloads</source>
@@ -76104,7 +76219,7 @@
     </unit>
     <unit id="pkg.fact.first-published">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.html:235,236</note>
+        <note category="location">src/app/views/packages/package-detail-view.html:238,239</note>
       </notes>
       <segment>
         <source>First published</source>
@@ -76113,7 +76228,7 @@
     </unit>
     <unit id="pkg.ver.tag">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:261</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:260</note>
       </notes>
       <segment>
         <source>Tag</source>
@@ -76122,25 +76237,16 @@
     </unit>
     <unit id="pkg.ver.version">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:261</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:260</note>
       </notes>
       <segment>
         <source>Version</source>
         <target>Version</target>
       </segment>
     </unit>
-    <unit id="pkg.ver.vulnerabilities">
-      <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:269</note>
-      </notes>
-      <segment>
-        <source>Vulnerabilities</source>
-        <target>Schwachstellen</target>
-      </segment>
-    </unit>
     <unit id="pkg.ver.last-download">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:278</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:271</note>
       </notes>
       <segment>
         <source>Last download</source>
@@ -76149,7 +76255,7 @@
     </unit>
     <unit id="pkg.help.last-download">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:279</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:272</note>
       </notes>
       <segment>
         <source>When a client last downloaded this version through Quader. Never for a version nobody downloaded yet, such as one a mirror pass fetched.</source>
@@ -76158,7 +76264,7 @@
     </unit>
     <unit id="pkg.ver.repositories">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:284</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:277</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -76167,7 +76273,7 @@
     </unit>
     <unit id="pkg.ver.images">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:302</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:295</note>
       </notes>
       <segment>
         <source>Images</source>
@@ -76176,7 +76282,7 @@
     </unit>
     <unit id="pkg.ver.caption">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:303</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:296</note>
       </notes>
       <segment>
         <source>Versions</source>
@@ -76185,7 +76291,7 @@
     </unit>
     <unit id="pkg.ver.filter-tags">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:305</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:298</note>
       </notes>
       <segment>
         <source>Filter tags</source>
@@ -76194,7 +76300,7 @@
     </unit>
     <unit id="pkg.ver.filter">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:305</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:298</note>
       </notes>
       <segment>
         <source>Filter versions</source>
@@ -76203,7 +76309,7 @@
     </unit>
     <unit id="pkg.details">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:307</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:300</note>
       </notes>
       <segment>
         <source>Details</source>
@@ -76212,7 +76318,7 @@
     </unit>
     <unit id="pkg.details-hint-no-repositories">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:309</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:302</note>
       </notes>
       <segment>
         <source>The package&apos;s keywords and when it was first published.</source>
@@ -76221,7 +76327,7 @@
     </unit>
     <unit id="pkg.details-hint">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:311</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:304</note>
       </notes>
       <segment>
         <source>The repositories that hold the package, its keywords and its downloads.</source>
@@ -76230,7 +76336,7 @@
     </unit>
     <unit id="pkg.details-hint-no-downloads">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:312</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:305</note>
       </notes>
       <segment>
         <source>The repositories that hold the package and its keywords.</source>
@@ -76239,7 +76345,7 @@
     </unit>
     <unit id="pkg.ver.none-matching-tags">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:316</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:309</note>
       </notes>
       <segment>
         <source>No image has a tag that matches “<ph id="0" equiv="text" disp="this.draft().trim()"/>”.</source>
@@ -76248,7 +76354,7 @@
     </unit>
     <unit id="pkg.ver.none-matching">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:317</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:310</note>
       </notes>
       <segment>
         <source>No version matches “<ph id="0" equiv="text" disp="this.draft().trim()"/>”.</source>
@@ -76257,6 +76363,8 @@
     </unit>
     <unit id="pkg.ver.never-title">
       <notes>
+        <note category="location">src/app/views/packages/package-detail-view.ts:313</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1079</note>
         <note category="location">src/app/views/packages/package-detail-view.ts:320</note>
         <note category="location">src/app/views/packages/package-version-view.ts:1084</note>
       </notes>
@@ -76340,7 +76448,7 @@
     </unit>
     <unit id="pkg.list.caption">
       <notes>
-        <note category="location">src/app/views/packages/package-table.ts:145</note>
+        <note category="location">src/app/views/packages/package-table.ts:147</note>
       </notes>
       <segment>
         <source>Packages</source>
@@ -78558,7 +78666,7 @@
     </unit>
     <unit id="repo.content.copy-digest">
       <notes>
-        <note category="location">src/app/views/repositories/repository-item-versions.ts:233</note>
+        <note category="location">src/app/views/repositories/repository-item-versions.ts:238</note>
       </notes>
       <segment>
         <source>Copy digest</source>
@@ -78567,7 +78675,7 @@
     </unit>
     <unit id="repo.content.col.digest">
       <notes>
-        <note category="location">src/app/views/repositories/repository-item-versions.ts:258</note>
+        <note category="location">src/app/views/repositories/repository-item-versions.ts:263</note>
       </notes>
       <segment>
         <source>Digest</source>
@@ -78576,7 +78684,7 @@
     </unit>
     <unit id="repo.content.col.downloads">
       <notes>
-        <note category="location">src/app/views/repositories/repository-items.ts:232</note>
+        <note category="location">src/app/views/repositories/repository-items.ts:238</note>
       </notes>
       <segment>
         <source>Downloads</source>
@@ -78585,7 +78693,7 @@
     </unit>
     <unit id="repo.content.open-versions">
       <notes>
-        <note category="location">src/app/views/repositories/repository-items.ts:281</note>
+        <note category="location">src/app/views/repositories/repository-items.ts:287</note>
       </notes>
       <segment>
         <source>Show the versions of <ph id="0" equiv="name" disp="p.name"/></source>

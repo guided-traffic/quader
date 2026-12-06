@@ -1,5 +1,5 @@
 import { Component, LOCALE_ID, computed, effect, inject, input, resource, untracked } from '@angular/core';
-import { SecurityCell, securityColumn } from '../../shared/vulnerability/security-cell';
+import { SecurityCell, securityColumns } from '../../shared/vulnerability/security-cell';
 import { formatNumber } from '@angular/common';
 import { LIVE_FAST_MS, live, refreshResource } from '../../core/live-refresh';
 import { RouterLink } from '@angular/router';
@@ -15,10 +15,10 @@ import { PagedResource, readAgainWhileFailed } from '../../shared/paged-resource
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { DeprecationMark } from '../../shared/ui/deprecation-mark';
 import { GradeLabel } from '../../shared/vulnerability/grade';
-import { MalwareMark, malwareColumn, malwareShown } from '../../shared/malware/malware-mark';
+import { MalwareMark, malwareShown } from '../../shared/malware/malware-mark';
 import { NoValue } from '../../shared/ui/no-value';
 import { MalwareSignaturesStore } from '../../core/malware-signatures';
-import { checkWaits, gradeColumnHelp } from '../../shared/vulnerability/grade-words';
+import { checkWaits } from '../../shared/vulnerability/grade-words';
 import { ClientCommandMenu } from '../packages/client-command-menu';
 import { VersionSize } from '../packages/version-size';
 import { versionCommands, versionsCommands } from '../../features/packages/package-links';
@@ -105,12 +105,18 @@ export const OPENED_OTHER_TAGS = 4;
           <td>
             <quader-time-ago [at]="v.publishedAt" absolute="title" />
           </td>
-          @if (malwareCells() && scanned()) {
-            <!-- The grade and the malware scan's word under it in one column, as on the package's page (H-2173). -->
+          <!-- The grade and the malware scan: with both, a cell each and one for the two in the column Security, as on the package's
+               page; the table shows the two apart where they fit, joined where they do not (Q-UI-1708). -->
+          @if (scanned()) {
             <td>
-              <quader-security-cell [grade]="gradeOf(v.version)" [malware]="v.malware" kind="version" [image]="pkg().format === 'oci'" [format]="pkg().format" />
+              @if (gradeOf(v.version); as g) {
+                <quader-grade [grade]="g" [image]="pkg().format === 'oci'" [format]="pkg().format" />
+              } @else {
+                <quader-no-value />
+              }
             </td>
-          } @else if (malwareCells()) {
+          }
+          @if (malwareCells()) {
             <td>
               @if (v.malware; as m) {
                 <quader-malware-mark [malware]="m" kind="version" [image]="pkg().format === 'oci'" />
@@ -118,11 +124,10 @@ export const OPENED_OTHER_TAGS = 4;
                 <quader-no-value />
               }
             </td>
-          } @else if (scanned()) {
+          }
+          @if (malwareCells() && scanned()) {
             <td>
-              @if (gradeOf(v.version); as g) {
-                <quader-grade [grade]="g" [image]="pkg().format === 'oci'" [format]="pkg().format" />
-              }
+              <quader-security-cell [grade]="gradeOf(v.version)" [malware]="v.malware" kind="version" [image]="pkg().format === 'oci'" [format]="pkg().format" />
             </td>
           }
           <!-- A system repository and a disabled one answer every client's request 404: their versions have no command, and no row
@@ -257,12 +262,9 @@ export class RepositoryItemVersions {
     const columns: TableColumn[] = [{ id: 'version', label: s.versionLabel }];
     if (s.digest) columns.push({ id: 'digest', label: $localize`:@@repo.content.col.digest:Digest` });
     columns.push({ id: 'published', label: s.publishedLabel });
-    // The grade and the malware scan in one column (H-2173); a table with only one of them keeps its own.
-    if (this.malwareCells() && this.scanned()) columns.push(securityColumn('version', 'security', false));
-    else if (this.malwareCells()) columns.push(malwareColumn('version'));
-    else if (this.scanned()) {
-      columns.push({ id: 'vulnerabilities', label: $localize`:@@repo.content.col.vulnerabilities:Vulnerabilities`, help: gradeColumnHelp('version') });
-    }
+    // The grade and the malware scan apart where they fit and in one column where they do not (Q-UI-1708); a table with only one of
+    // them keeps its own.
+    columns.push(...securityColumns('version', this.scanned(), this.malwareCells(), 'vulnerabilities', false));
     if (!this.closed()) columns.push({ id: 'actions', label: $localize`:@@repo.col.actions:Actions`, hideLabel: true });
     return columns;
   });

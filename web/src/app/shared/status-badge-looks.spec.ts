@@ -12,7 +12,8 @@ import { gradeText } from './vulnerability/grade-words';
 /*
  * The status badges of the main installation and the Bastion are drawn in Go (internal/statusbadge) from a table of words and symbols,
  * looks.json. This spec holds that table to the web's own functions: a word, a glyph or a tone changed here fails until the badge
- * follows (R-VULN-055, R-MAL-043, R-SIG-079). The Go tests hold the same table to the translation source.
+ * follows (R-VULN-055, R-MAL-043, R-SIG-079), but for the malware scan's words, which keep the owner's approved sheet (below). The Go
+ * tests hold the same table to the translation source.
  */
 
 interface LookRow {
@@ -62,10 +63,12 @@ describe('The status badges speak as the web does (R-VULN-055)', () => {
     expect(gradeText(sampleGrade(c.grade, c.open, { eosl: c.eosl, state: c.state })).replaceAll('\u00a0', ' ')).toBe(c.text);
   });
 
+  // The malware scan's badge draws the state's glyph and tone of the mark. Its words are the short ones of the sheet the owner approved
+  // on 2026-12-01 beside the label "Malware scan", which names the subject; the mark of a list and a page names it itself ("No malware",
+  // the owner's "Option A" of 2026-12-06, Q-UI-1708), and the badge keeps its approved words (render_test.go holds them byte for byte).
   it.each(looks.malware.map((r) => [r.state, r] as const))('R-MAL-043 R-UI-255 the malware scan in the state %s', (_, r) => {
     const look = malwareMarkLook(memberOf(r.state));
-    const words = r.state === 'checked-overdue' ? `${look.word} · ${look.phrase}` : look.word;
-    expect({ words, glyph: look.glyph, tone: look.tone || 'text' }).toEqual({ words: r.words, glyph: r.glyph, tone: r.tone });
+    expect({ glyph: look.glyph, tone: look.tone || 'text' }).toEqual({ glyph: r.glyph, tone: r.tone });
   });
 
   it.each(looks.signature.map((r) => [r.state, r] as const))('R-SIG-079 R-SIG-009 the signature in the state %s', (_, r) => {

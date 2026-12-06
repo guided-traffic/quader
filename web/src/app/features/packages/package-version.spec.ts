@@ -152,7 +152,7 @@ describe('The page of a version (R-UI-111)', () => {
     // npm leads with its documentation (R-UI-218): the README comes first and is the tab the page opens on, the grade after it.
     expect(tabLabels(graded)).toEqual(['README', 'Vulnerabilities', 'Files', 'Details']);
     expect(text(graded.root.querySelector('[role="tab"][aria-selected="true"]')!)).toBe('README');
-    expect(text(graded.root.querySelector('.facts-grade .grade-text')!)).toBe('Grade B · 2 findings · 1 fixable');
+    expect(text(graded.root.querySelector('.facts-grade .grade-text')!)).toBe('Grade B · 2 vulnerabilities · 1 fixable');
     const unscanned = await open({}, (_, v) => v.versionReports.set('pkg_01JBQ6V7S3K9/1.4.0', report(sampleGrade('N/A'))));
     expect(tabLabels(unscanned)).toEqual(['README', 'Files', 'Details', 'Vulnerabilities']);
   });

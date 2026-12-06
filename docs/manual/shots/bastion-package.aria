@@ -8,9 +8,9 @@
   - region "Facts of this version":
     - paragraph:
       - text: ·
-      - button "Grade S · no findings"
+      - button "Grade S · no vulnerabilities"
       - text: "No known vulnerabilities: <n> Critical · <n> High · <n> Medium · <n> Low · <n> Unknown · Malware scan"
-      - 'button "Malware scan: Unchecked. Details"': Unchecked
+      - 'button "Malware scan: Malware unchecked. Details"': Malware unchecked
       - text: · Published <time> ·
       - time: <time>
       - text: · <n> <unit> · MIT

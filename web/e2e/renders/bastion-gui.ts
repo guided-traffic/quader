@@ -153,7 +153,7 @@ async function* repositoryOpened(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main quader-repository-items tbody tr').first()).toBeVisible();
   await page.waitForLoadState('networkidle');
   yield '';
-  await page.locator('main quader-repository-items .name-cell button[aria-expanded="false"]').first().click();
+  await page.locator('main quader-repository-items .name-cell button[aria-controls^="versions-"][aria-expanded="false"]').first().click();
   const opened = page.locator('main .collapse-region.open quader-repository-item-versions');
   await expect(opened.locator('tbody tr').first()).toBeVisible();
   await page.waitForLoadState('networkidle');
@@ -228,7 +228,7 @@ const markDetails = (page: Page) => page.locator('.cdk-overlay-container [data-t
  * infected one and of the released one, each opened by its tap.
  */
 async function* markedVersions(page: Page): AsyncGenerator<string> {
-  await expect(page.locator('main [data-testid="malware-mark"]').first()).toBeVisible();
+  await expect(page.locator('main [data-testid="malware-mark"]:visible').first()).toBeVisible();
   yield '';
   for (const [name, filter] of [
     ['checked', '[data-state="checked"][data-age="current"]'],
@@ -236,7 +236,7 @@ async function* markedVersions(page: Page): AsyncGenerator<string> {
     ['malware', '[data-state="malware"]'],
     ['released', '[data-state="released"]'],
   ] as const) {
-    await page.locator(`main [data-testid="malware-mark"]${filter}`).first().click();
+    await page.locator(`main [data-testid="malware-mark"]${filter}:visible`).first().click();
     await expect(markDetails(page)).toBeVisible();
     yield name;
     await page.keyboard.press('Escape');
@@ -246,7 +246,7 @@ async function* markedVersions(page: Page): AsyncGenerator<string> {
 
 /** A version's header at the Bastion with its mark, then its details opened by a tap: the class computed from the dates (Q-UI-1540). */
 async function* markedHead(page: Page): AsyncGenerator<string> {
-  const head = page.locator('main .facts-malware [data-testid="malware-mark"]');
+  const head = page.locator('main .facts-malware [data-testid="malware-mark"]:visible');
   await expect(head).toBeVisible();
   yield '';
   await head.click();

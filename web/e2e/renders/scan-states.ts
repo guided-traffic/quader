@@ -96,10 +96,10 @@ export async function* scanStatesList(page: Page): AsyncGenerator<string> {
   await routeList(page, 0);
   await routeReport(page, 0);
   await page.reload();
-  await expect(page.locator('main tbody quader-grade').first()).toBeVisible();
+  await expect(page.locator('main tbody quader-grade:visible').first()).toBeVisible();
   yield '';
   // The image of six images (portal/web of the seed, a row each), so that three passes show every state.
-  const open = page.locator('main tbody tr', { hasText: 'portal/web' }).locator('.name-cell button[aria-expanded]').first();
+  const open = page.locator('main tbody tr', { hasText: 'portal/web' }).locator('.name-cell button[aria-controls^="versions-"][aria-expanded]').first();
   const versions = page.locator('main .collapse-region.open quader-repository-item-versions');
   // A picture's name keeps letters and dashes only, so each pass has a word of its own.
   const names = ['opened', 'opened-more', 'opened-last', 'opened-rest'];
@@ -108,11 +108,11 @@ export async function* scanStatesList(page: Page): AsyncGenerator<string> {
     if (from > 0) {
       await routeReport(page, from);
       await page.reload();
-      await expect(page.locator('main tbody quader-grade').first()).toBeVisible();
+      await expect(page.locator('main tbody quader-grade:visible').first()).toBeVisible();
     }
     if ((await open.getAttribute('aria-expanded')) === 'false') await open.click();
-    await expect(versions.locator('tbody quader-grade').first()).toBeVisible();
-    n = await versions.locator('tbody quader-grade').count();
+    await expect(versions.locator('tbody quader-grade:visible').first()).toBeVisible();
+    n = await versions.locator('tbody quader-grade:visible').count();
     yield names[pass]!;
   }
   await page.unroute('**/api/v1/packages?**');
@@ -124,7 +124,7 @@ export async function* scanStatesPackage(page: Page): AsyncGenerator<string> {
   for (const [from, name] of [[0, ''], [6, 'more'], [12, 'last']] as const) {
     await routeReport(page, from);
     await page.reload();
-    await expect(page.locator('main tbody quader-grade').first()).toBeVisible();
+    await expect(page.locator('main tbody quader-grade:visible').first()).toBeVisible();
     yield name;
   }
   await page.unroute('**/api/v1/packages/*/vulnerabilities**');
@@ -172,7 +172,7 @@ export async function* malwareWaiting(page: Page): AsyncGenerator<string> {
       await route.fulfill({ response: res, body: JSON.stringify(body) });
     });
     await page.reload();
-    await expect(page.locator('main .malware-cell [data-testid="malware-mark"]').first()).toBeVisible();
+    await expect(page.locator('main .malware-cell [data-testid="malware-mark"]:visible').first()).toBeVisible();
     yield name;
   }
   await page.unroute(url);

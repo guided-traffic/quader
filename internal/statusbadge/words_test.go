@@ -88,11 +88,6 @@ func TestR_VULN_055_EveryWordIsTheApplications(t *testing.T) {
 		"vuln.check.word.not-checked":      g.States["not_checked"],
 		"vuln.check.word.not-an-image":     g.States["not_an_image"],
 		"vuln.check.word.not-scanned":      g.States["format_not_scanned"],
-		"malware.mark.released":            rowNamed(looks.Malware, "released").Words,
-		"malware.mark.malware":             rowNamed(looks.Malware, "malware").Words,
-		"malware.mark.not-checkable":       rowNamed(looks.Malware, "not-checkable").Words,
-		"malware.mark.unchecked":           rowNamed(looks.Malware, "unchecked").Words,
-		"malware.mark.checked":             rowNamed(looks.Malware, "checked").Words,
 		"sig.badge.verified-public":        rowNamed(looks.Signature, "verified_public").Words,
 		"sig.badge.verified-internal":      rowNamed(looks.Signature, "verified_internal").Words,
 		"sig.badge.untrusted":              rowNamed(looks.Signature, "untrusted").Words,
@@ -103,12 +98,16 @@ func TestR_VULN_055_EveryWordIsTheApplications(t *testing.T) {
 			t.Errorf("the unit %s says %q, the badge %q", id, got, w)
 		}
 	}
-	// The overdue class is the word of a clean check and the phrase of its class (malware-mark.ts malwareMarkName).
-	if got := rowNamed(looks.Malware, "checked-overdue").Words; got != units["malware.mark.checked"]+" · "+units["malware.mark.age.overdue"] {
+	// The malware scan's words are the short ones of the sheet the owner approved on 2026-12-01 beside the label "Malware scan", which
+	// names the subject: the web's mark names it itself since the owner's "Option A" of 2026-12-06 ("No malware", api-and-ui.md
+	// Q-UI-1708), and the badge keeps its approved pictures (TestR_VULN_055_ThePicturesAreTheApprovedSheets). The overdue class is the
+	// word of a clean check and the web's phrase of its class (malware-mark.ts malwareAgePhrase).
+	clean := rowNamed(looks.Malware, "checked").Words
+	if got := rowNamed(looks.Malware, "checked-overdue").Words; got != clean+" · "+units["malware.mark.age.overdue"] {
 		t.Errorf("the overdue words are %q", got)
 	}
 	for _, s := range []string{"checked-current", "checked-older", "checked-due"} {
-		if got := rowNamed(looks.Malware, s).Words; got != units["malware.mark.checked"] {
+		if got := rowNamed(looks.Malware, s).Words; got != clean {
 			t.Errorf("%s says %q", s, got)
 		}
 	}

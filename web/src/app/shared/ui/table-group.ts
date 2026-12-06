@@ -120,6 +120,21 @@ export interface GroupTable {
   readonly ids: readonly string[];
   readonly extents: TableExtents;
   readonly prefer: number;
+  /**
+   * A table with a pair of columns (`TableColumn.pair`, Q-UI-1708): what it measured with the pair joined. Its `extents` are then those
+   * of the pair apart, whose `stacks` says that the pair does not fit apart (its two columns at their natural widths, every other at its
+   * least).
+   */
+  readonly joined?: TableExtents;
+}
+
+/**
+ * The form of a group's pairs (Q-UI-1708): apart where every table with a pair has the room for it, else joined in every one, so the
+ * tables of a group switch together; and each table as the group lays it out in that form.
+ */
+export function pairForm(tables: readonly GroupTable[]): { readonly joined: boolean; readonly shown: GroupTable[] } {
+  const joined = tables.some((t) => t.joined !== undefined && t.extents.stacks === true);
+  return { joined, shown: tables.map((t) => (joined && t.joined ? { ...t, extents: t.joined } : t)) };
 }
 
 /** The widths a table of a group takes (null for its own layout), the x they are counted from, and how far they are shared. */
@@ -233,7 +248,7 @@ interface Member extends GroupTable {
    * The widths the table takes, counted from `start` (the x of the group's leftmost table): the group's, or, with the scope `columns`
    * or `table`, those it shares only with the tables of its own columns, or its own alone. Null for a table that stacks.
    */
-  readonly apply: (widths: readonly number[] | null, start: number, scope: LineScope) => void;
+  readonly apply: (widths: readonly number[] | null, start: number, scope: LineScope, joined: boolean) => void;
 }
 
 /**
@@ -274,16 +289,19 @@ export class TableGroups {
    */
   private settle(group: Map<object, Member>): void {
     const members = [...group.values()];
-    const start = groupStart(members.map((m) => m.extents));
-    if (members.some((m) => m.extents.stacks)) {
-      for (const m of members) m.apply(null, start, 'group');
+    // The pairs first (Q-UI-1708): apart in every table or joined in every one; a group that stacks shows them joined.
+    const { joined, shown } = pairForm(members);
+    const start = groupStart(shown.map((m) => m.extents));
+    if (shown.some((m) => m.extents.stacks)) {
+      for (const m of members) m.apply(null, start, 'group', m.joined !== undefined);
       return;
     }
-    const lines = groupLines(members);
+    const lines = groupLines(shown);
     members.forEach((m, i) => {
+      const together = joined && m.joined !== undefined;
       const l = lines[i];
-      if (l) m.apply(l.widths, l.start, l.scope);
-      else m.apply(null, start, 'group');
+      if (l) m.apply(l.widths, l.start, l.scope, together);
+      else m.apply(null, start, 'group', together);
     });
   }
 }

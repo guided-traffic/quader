@@ -363,6 +363,14 @@ td.class-cell .material-icons {
   }
 }
 
+// A pair of columns (the data table's `pair`, Q-UI-1708: **Vulnerabilities** and **Malware scan**, or **Security** for both): the
+// table shows one form and hides the cells of the other, its own only, never those of a list opened in one of its rows. Before every
+// other rule of its cells, a stacked block's too.
+.quader-data-table:not(.pair-joined) > .table-frame > .table-scroll > table.data > :is(thead, tbody) > tr > [data-pair='joined'],
+.quader-data-table.pair-joined > .table-frame > .table-scroll > table.data > :is(thead, tbody) > tr > [data-pair='split'] {
+  display: none !important;
+}
+
 // The toolbar of a list that has no list head (Browse).
 .list-toolbar {
   display: flex;
@@ -398,6 +406,19 @@ td.class-cell .material-icons {
   > td.actions {
     padding-inline: 0 var(--quader-space-2);
   }
+}
+
+// The room a row gives away where Vulnerabilities and Malware scan stand joined (Q-UI-1708), whose two lines name their subjects: with
+// 12 px each side a German repository's npm list ("1.145 Schwachstellen" beside Versions and Downloads) needed 722 px of the 697 at
+// 1,024 px, a NuGet package's versions with the widest row 706. The joined column keeps 8 px before its text and 4 px after it, so 20
+// and 16 px stand between its text and its neighbours'; a column of figures in a list of packages (Versions, Downloads: a header wider
+// than its numbers) keeps 8 px each side. 694 px each.
+.quader-data-table.pair-joined:not(.stacked) > .table-frame > .table-scroll > table.data > :is(thead, tbody) > tr:not(.expansion) > :is(th, td)[data-pair='joined'] {
+  padding-inline: var(--quader-space-2) var(--quader-space-1);
+}
+
+.quader-data-table.package-list:not(.stacked) > .table-frame > .table-scroll > table.data > :is(thead, tbody) > tr:not(.expansion) > :is(th, td).num {
+  padding-inline: var(--quader-space-2);
 }
 
 .quader-data-table {

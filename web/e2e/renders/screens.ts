@@ -204,6 +204,12 @@ export interface Screen {
    */
   readonly tables?: string;
   /**
+   * The lists of the screen whose pair of columns (Vulnerabilities and Malware scan, Q-UI-1708) stands apart at 1,440 px and joined in
+   * the column Security at 1,024 px, both decided by the list's own room: the host element of each as a selector inside `main`. One in the
+   * other form there is a finding `pair`.
+   */
+  readonly pairs?: string;
+  /**
    * A flow through the screen: each value it yields names a state that is rendered, after the actions before it ran. Without a
    * walk the screen is rendered as it opens and with each of its tabs.
    */
@@ -366,7 +372,7 @@ function searched(text: string): Screen['walk'] {
  */
 async function* rowOpened(page: Page): AsyncGenerator<string> {
   yield '';
-  await page.locator('main .name-cell button[aria-expanded="false"]').first().click();
+  await page.locator('main .name-cell button[aria-controls^="versions-"][aria-expanded="false"]').first().click();
   await expect(page.locator('main .collapse-region.open quader-repository-item-versions table.data tbody tr').first()).toBeVisible();
   yield 'opened';
 }
@@ -378,7 +384,7 @@ async function* rowOpened(page: Page): AsyncGenerator<string> {
 function imageOpened(name: string, closed: boolean): (page: Page) => AsyncGenerator<string> {
   return async function* (page: Page): AsyncGenerator<string> {
     if (closed) yield '';
-    await page.locator('main tbody tr', { has: page.locator('.name-cell a', { hasText: new RegExp(`^${name}$`) }) }).locator('.name-cell button[aria-expanded="false"]').click();
+    await page.locator('main tbody tr', { has: page.locator('.name-cell a', { hasText: new RegExp(`^${name}$`) }) }).locator('.name-cell button[aria-controls^="versions-"][aria-expanded="false"]').click();
     await expect(page.locator('main .collapse-region.open quader-repository-item-versions quader-image-tags').first()).toBeVisible();
     yield 'opened';
   };
@@ -1718,10 +1724,10 @@ async function* malwareFinds(page: Page): AsyncGenerator<string> {
   await page.unroute(coverage);
   await page.reload();
   await expect(page.locator('main quader-malware-finds > quader-data-table tbody tr').first()).toBeVisible();
-  await page.locator('main .name-cell button[aria-expanded="false"]').first().click();
+  await page.locator('main .name-cell button[aria-controls^="versions-"][aria-expanded="false"]').first().click();
   await expect(page.locator('main .collapse-region.open .find-items li').first()).toBeVisible();
   yield 'opened';
-  await page.locator('main .name-cell button[aria-expanded="true"]').first().click();
+  await page.locator('main .name-cell button[aria-controls^="versions-"][aria-expanded="true"]').first().click();
   await page.locator('main .filter-toggle').first().click();
   const drawer = page.getByRole('dialog');
   await expect(drawer.locator('form.filter-form')).toBeVisible();
@@ -1753,7 +1759,7 @@ async function* malwareVersions(page: Page): AsyncGenerator<string> {
     ['2.5.0-next.1', 'pending'],
   ] as const) {
     await page.goto(`${ver(P, malwarePackage, version)}?tab=files`);
-    await expect(page.locator('main .malware-cell [data-testid="malware-mark"]').first()).toBeVisible();
+    await expect(page.locator('main .malware-cell [data-testid="malware-mark"]:visible').first()).toBeVisible();
     yield state;
   }
 }
@@ -1765,7 +1771,7 @@ async function* malwareVersions(page: Page): AsyncGenerator<string> {
 async function* malwareLimitVersion(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main [data-testid="malware-banner"]')).toBeVisible();
   yield '';
-  await page.locator('main .malware-cell [data-testid="malware-mark"]').first().click();
+  await page.locator('main .malware-cell [data-testid="malware-mark"]:visible').first().click();
   const card = page.locator('.cdk-overlay-container [data-testid="malware-details"]');
   await card.locator('quader-technical-details button').first().click();
   await expect(card.locator('[data-testid="technical-details"]').first()).toBeVisible();
@@ -1780,11 +1786,11 @@ async function* malwareLimitFind(page: Page): AsyncGenerator<string> {
   // The finds' own table: the coverage's fold above it (W36-P6) holds a table of its own, closed.
   await expect(page.locator('main quader-malware-finds > quader-data-table tbody tr').first()).toBeVisible();
   yield '';
-  await page.locator('main .name-cell button[aria-expanded="false"]').first().click();
+  await page.locator('main .name-cell button[aria-controls^="versions-"][aria-expanded="false"]').first().click();
   await page.locator('main .find-detail quader-technical-details button').first().click();
   await expect(page.locator('main .find-detail [data-testid="technical-details"]')).toBeVisible();
   yield 'opened';
-  await page.locator('main .name-cell button[aria-expanded="true"]').first().click();
+  await page.locator('main .name-cell button[aria-controls^="versions-"][aria-expanded="true"]').first().click();
   await page.locator('main td.actions button').first().click();
   const dialog = page.locator('.cdk-overlay-container [role="dialog"]');
   await expect(dialog.locator('[data-testid="release-false-alarm"]')).toBeVisible();
@@ -4346,10 +4352,10 @@ export const screens: readonly Screen[] = [
   // The malware mark at every place that lists or shows an artifact (R-UI-255), with its details opened by a tap or the keyboard
   // (R-UI-256): a project's packages, a repository's, a package's versions and an image's tags, a version's header, files and image parts,
   // a remote's index with a platform it never fetched, a folder with every state, a file's page.
-  { id: 'malware-marks-packages', path: `${P}/packages?q=acme`, kinds: ['plain'], walk: markedList('[data-state="malware"]'), de: true },
+  { id: 'malware-marks-packages', path: `${P}/packages?q=acme`, kinds: ['plain'], walk: markedList('[data-state="malware"]'), de: true, tables: packageList, pairs: packageList },
   { id: 'packages-malware-mark', path: `${O}/packages`, kinds: ['plain'], walk: markedNewest, de: true },
   { id: 'malware-marks-repository', path: `${P}/repositories/${malwarePackage.repo}`, kinds: ['plain'], walk: markedList('[data-state="malware"]'), de: true },
-  { id: 'malware-marks-versions', path: table(P, malwarePackage), kinds: ['plain'], walk: markedList('[data-age="current"]'), de: true, tables: versionList },
+  { id: 'malware-marks-versions', path: table(P, malwarePackage), kinds: ['plain'], walk: markedList('[data-age="current"]'), de: true, tables: versionList, pairs: versionList },
   { id: 'malware-marks-image-tags', path: pkg(P, ociPackage), kinds: ['plain'], walk: markedList(), de: true },
   { id: 'malware-marks-version', path: ver(P, malwarePackage, '2.2.0'), kinds: ['plain'], walk: markedVersion, de: true },
   { id: 'malware-marks-image', path: ver(P, { format: 'oci', name: factsImages.index }, factsImages.tags[0]), kinds: ['plain'], walk: markedVersion, de: true },

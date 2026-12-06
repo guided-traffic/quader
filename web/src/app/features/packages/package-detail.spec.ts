@@ -126,8 +126,8 @@ describe('The package page: its versions (R-UI-110)', () => {
     );
     expect(headers(graded)).toEqual(['Version', 'Vulnerabilities', 'Published', 'Last download', 'Actions']);
     const cell = (v: string) => rows(graded).find((tr) => text(tr.querySelector('th a')!) === v)!.querySelectorAll('td')[0]!;
-    expect(text(cell('1.4.0').querySelector('.grade-text')!)).toBe('Grade E · 1,145 findings · 112 fixable');
-    expect(text(cell('1.3.0').querySelector('.grade-text')!)).toBe('Grade N/A · Scanning off');
+    expect(text(cell('1.4.0').querySelector('.grade-text')!)).toBe('Grade E · 1,145 vulnerabilities · 112 fixable');
+    expect(text(cell('1.3.0').querySelector('.grade-text')!)).toBe('Grade N/A · Vulnerability scan off');
     await expectAccessible(graded.root);
     const plain = await open();
     expect(headers(plain)).not.toContain('Vulnerabilities');
@@ -165,7 +165,7 @@ describe('The package page: its versions (R-UI-110)', () => {
     expect(text(r.root.querySelector('.pkg-versions')!)).toContain('No version matches “zzz”.');
   });
 
-  it('R-UI-110 R-UI-255 with grades and malware states one column Security shows the grade over the malware scan\'s word and sorts by the grade', async () => {
+  it('R-UI-110 R-UI-255 with grades and malware states the pair Vulnerabilities and Malware scan and the column Security for both, each sorting by the grade', async () => {
     const r = await open({}, (fake, v) => {
       fake.versionList = fake.versionList.map((x) => ({ ...x, listMalware: malwareSummary() }));
       v.packageReports.set('pkg_01JBQ6V7S3K9', {
@@ -173,17 +173,20 @@ describe('The package page: its versions (R-UI-110)', () => {
         versions: [{ version: '1.4.0', grade: sampleGrade('E', { critical: 13, high: 160 }, { fixable: 112 }) }],
       });
     });
-    expect(headers(r)).toEqual(['Version', 'Security', 'Published', 'Last download', 'Actions']);
+    // The rows carry both forms; the table shows the one that fits its room (Q-UI-1708).
+    expect(headers(r)).toEqual(['Version', 'Vulnerabilities', 'Malware scan', 'Security', 'Published', 'Last download', 'Actions']);
     const lines = (version: string) => [
-      ...rows(r).find((tr) => text(tr.querySelector('th a')!) === version)!.querySelectorAll('td')[0]!.querySelectorAll('.security-line'),
+      ...rows(r).find((tr) => text(tr.querySelector('th a')!) === version)!.querySelectorAll('td')[2]!.querySelectorAll('.security-line'),
     ];
-    expect(text(lines('1.4.0')[0]!.querySelector('.grade-text')!)).toBe('Grade E · 173 findings · 112 fixable');
+    expect(text(lines('1.4.0')[0]!.querySelector('.grade-text')!)).toBe('Grade E · 173 vulnerabilities · 112 fixable');
     expect(lines('1.4.0')[1]!.querySelector('quader-malware-mark')).not.toBeNull();
     // A version without a grade: the dash on the grade's line, its malware scan's word under it.
     expect(lines('1.3.0')[1]!.querySelector('quader-malware-mark')).not.toBeNull();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    [...r.root.querySelectorAll<HTMLButtonElement>('.pkg-versions thead button.th-sort')].find((b) => text(b).startsWith('Security'))!.click();
-    expect(navigate).toHaveBeenCalledWith([], { queryParams: { sort: 'vulnerabilities' }, queryParamsHandling: 'merge' });
+    for (const label of ['Security', 'Vulnerabilities']) {
+      [...r.root.querySelectorAll<HTMLButtonElement>('.pkg-versions thead button.th-sort')].find((b) => text(b).startsWith(label))!.click();
+      expect(navigate).toHaveBeenLastCalledWith([], { queryParams: { sort: 'vulnerabilities' }, queryParamsHandling: 'merge' });
+    }
     await expectAccessible(r.root);
   });
 

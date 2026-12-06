@@ -1,5 +1,5 @@
 {
- "//": "The words and the symbol of every state of a status badge (R-VULN-055, R-MAL-043, R-SIG-079). Every word and glyph here is the web's: status-badge-looks.spec.ts holds this table to grade-words.ts, malware-mark.ts and signature-words.ts, and the Go tests to the translation source; a change there fails until this table follows.",
+ "//": "The words and the symbol of every state of a status badge (R-VULN-055, R-MAL-043, R-SIG-079). Every glyph and tone here is the web's, and every word but the malware scan's: status-badge-looks.spec.ts holds this table to grade-words.ts, malware-mark.ts and signature-words.ts, and the Go tests to the translation source; a change there fails until this table follows. The malware scan's words are the short ones of the sheet the owner approved, beside the label that names the subject; the web's mark names it itself (api-and-ui.md Q-UI-1708).",
  "labels": {
   "vulnerabilities": "Vulnerabilities",
   "malware": "Malware scan",

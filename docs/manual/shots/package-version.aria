@@ -11,9 +11,9 @@
   - region "Facts of this version":
     - paragraph:
       - text: ·
-      - button "Grade N/A · Internal"
+      - button "Grade N/A · Vulnerabilities not matched"
       - text: "An internal name: public advisories do not apply. · Malware scan"
-      - 'button "Malware scan: Unchecked. Details"': Unchecked
+      - 'button "Malware scan: Malware unchecked. Details"': Malware unchecked
       - text: · Published <time> ·
       - time: <time>
       - text: · <n> <unit> · Last download never · <n> downloads · MIT
