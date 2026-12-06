@@ -91,6 +91,8 @@ export class GroupDetail {
   private readonly notifier = inject(Notifier);
   private readonly router = inject(Router);
   protected readonly session = inject(SessionStore);
+  /** **Explain access** leads to the explainer, which names another principal for `policies:read` and `identities:read` (Q-AUTHZ-401). */
+  protected readonly explains = computed(() => this.session.has('policies:read') && this.session.has('identities:read'));
 
   protected readonly group = signal<Group | null>(null);
   /** The `ETag` the record was read with; every write sends it as `If-Match` (Q-API-42). */

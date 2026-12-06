@@ -425,11 +425,13 @@ describe('Personal tokens (R-UI-029)', () => {
     // actions are as wide as their values (Q-UI-563).
     expect(heads.map((th) => th.style.inlineSize)).toEqual(['', '', '', '', '', '']);
     expect(heads.map((th) => th.style.minInlineSize)).toEqual(['10rem', '9rem', '', '', '', '']);
-    // Rotate and Revoke are one pattern: quiet buttons with their words, named for the row; a time is relative, its title the time.
+    // Check access (R-UI-028), Rotate and Revoke are one pattern: quiet buttons with their words, named for the row; a time is relative,
+    // its title the time.
     const row = table.querySelector('tbody tr')!;
     const actions = [...row.querySelectorAll<HTMLButtonElement>('td.actions button')];
-    expect(actions.map((b) => [...b.classList].includes('btn-icon'))).toEqual([false, false]);
-    expect(actions.map((b) => text(b).split(' ')[0])).toEqual(['Rotate', 'Revoke']);
+    expect(actions.map((b) => [...b.classList].includes('btn-icon'))).toEqual([false, false, false]);
+    expect(actions.map((b) => text(b).split(' ')[0])).toEqual(['Check', 'Rotate', 'Revoke']);
+    expect(text(actions[0]!)).toMatch(/^Check access /);
     expect(row.querySelector('td time')?.getAttribute('title')).toBeTruthy();
   });
 

@@ -1,4 +1,5 @@
 import { Component, computed, input, model, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { Checkbox } from '../ui/checkbox';
 import { Token, TokenScope } from '../../api/tokens-api';
 import { DataTable, TableColumn } from '../ui/data-table';
@@ -69,7 +70,7 @@ export function expiresSoon(token: Pick<Token, 'state' | 'expiresAt'>, now: numb
  */
 @Component({
   selector: 'quader-token-table',
-  imports: [DataTable, Checkbox, TimeAgo, Tooltip],
+  imports: [DataTable, Checkbox, RouterLink, TimeAgo, Tooltip],
   template: `
     <quader-data-table
       [caption]="caption"
@@ -158,6 +159,19 @@ export function expiresSoon(token: Pick<Token, 'state' | 'expiresAt'>, now: numb
           <td class="actions">
             @switch (t.state) {
               @case ('active') {
+                @if (explain() === 'check') {
+                  <!-- What the token may do on a repository, explained for its owner (R-UI-028, Q-AUTHZ-401). -->
+                  <button class="btn btn-tertiary" type="button" data-testid="token-check" (click)="check.emit(t)">
+                    <ng-container i18n="@@token-table.check">Check access</ng-container>
+                    <span class="visually-hidden"> {{ name(t) }}</span>
+                  </button>
+                } @else if (explain() === 'link') {
+                  <!-- The explainer of the admin area with the token named (R-UI-028). -->
+                  <a class="btn btn-tertiary" routerLink="/admin/permissions/explain" [queryParams]="{ token: t.id }" data-testid="token-explain">
+                    <ng-container i18n="@@token-table.explain">Explain</ng-container>
+                    <span class="visually-hidden"> {{ name(t) }}</span>
+                  </a>
+                }
                 @if (canRotate()) {
                   <button class="btn btn-tertiary" type="button" [quaderTooltip]="rotateText" (click)="rotate.emit(t)">
                     <ng-container i18n="@@token-table.rotate">Rotate</ng-container>
@@ -202,6 +216,12 @@ export class TokenTable {
   readonly more = output<void>();
   readonly revoke = output<Token>();
   readonly rotate = output<Token>();
+  /**
+   * The explainer at an active token's row (R-UI-028): `check` is **Check access** of the owner's own list, which emits `check`;
+   * `link` is **Explain** of an administrator's list, a link to the explainer with the token named; null shows neither.
+   */
+  readonly explain = input<'check' | 'link' | null>(null);
+  readonly check = output<Token>();
 
   protected readonly caption = $localize`:@@token-table.caption:Tokens`;
   protected readonly rotateText = $localize`:@@token-table.rotate-tip:Rotate: a new value now, the old one ends after the overlap you choose`;

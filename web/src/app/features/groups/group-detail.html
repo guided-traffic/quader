@@ -1,5 +1,9 @@
 <quader-page-header [heading]="name()" [name]="true">
   <span meta class="badge" i18n="@@group.heading">Group</span>
+  @if (explains()) {
+    <!-- What membership in the group gives on a repository (R-UI-028, Q-AUTHZ-400). -->
+    <a actions class="btn btn-default" routerLink="/admin/permissions/explain" [queryParams]="{ principal: 'group:' + name() }" data-testid="explain-access" i18n="@@explain.access">Explain access</a>
+  }
 </quader-page-header>
 <quader-needs capability="identities:write" />
 

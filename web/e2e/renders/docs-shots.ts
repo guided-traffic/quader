@@ -110,6 +110,7 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'admin-tokens', screen: 'admin-tokens', kind: 'admin', state: '', region: 'main quader-token-admin', height: 433 },
   // SCIM provisioning (docs/manual/administer/scim-provisioning.md): the section with an issued token, as the walk answers it.
   { id: 'scim-settings', screen: 'admin-settings-auth-scim', kind: 'admin', state: 'issued', region: 'main quader-scim-section', height: 200 },
+  { id: 'explain-access', screen: 'explain', kind: 'admin', state: 'ownership', region: 'main quader-explain-page quader-explanation ol.steps', height: 230 },
   {
     id: 'ci-mapping-editor',
     screen: 'project-ci-mapping',

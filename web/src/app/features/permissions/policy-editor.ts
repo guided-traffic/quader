@@ -2,7 +2,7 @@ import { DestroyRef, Component, computed, effect, inject, input, signal, untrack
 import { Disclosure } from '../../shared/ui/disclosure';
 import { Checkbox } from '../../shared/ui/checkbox';
 import { QuaderDialog } from '../../shared/ui/dialog';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { newIdempotencyKey } from '../../api/client';
 import { LoadedPolicy, PermissionPolicyInput, PolicyApi, PolicyProblem, PolicyValidation } from '../../api/authz-api';
@@ -71,6 +71,7 @@ export const PREVIEW_DEBOUNCE_MS = 500;
     Needs,
     PrincipalField,
     ProjectNeeds,
+    RouterLink,
     SelectField,
     StickyWhenFits,
     TextField,
@@ -438,6 +439,21 @@ export class PolicyEditor {
   protected warningText = warningText;
 
   protected readonly covers = computed(() => this.validation()?.covers ?? []);
+  /**
+   * **Test this policy** (R-UI-027, R-UI-028): the explainer in a new tab, asked about the stored policy's first principal, its first
+   * action and the first repository it covers, so the draft here stays untouched. For a saved policy and a reader who may explain
+   * another principal (Q-AUTHZ-401); null otherwise.
+   */
+  protected readonly testQuery = computed(() => {
+    const policy = this.loaded()?.policy;
+    if (!policy || !(this.session.has('policies:read') && this.session.has('identities:read'))) return null;
+    const entry = policy.entries[0];
+    if (!entry) return null;
+    const repository = this.covers()[0];
+    // The entry's first action, `write` (R-AUTHZ-006's set of read, annotate and deploy) asked as its widest, `deploy`.
+    const first = entry.actions[0] === 'write' ? 'deploy' : (entry.actions[0] ?? 'read');
+    return { principal: entry.principal, action: first, ...(repository ? { repository } : {}) };
+  });
 
   // Pattern tester text.
 

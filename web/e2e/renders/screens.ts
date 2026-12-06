@@ -71,6 +71,7 @@ import { pickerBitbucket, pickerBounce, pickerEmpty, pickerErrors, pickerGitLab,
 import { mirrorFilled } from './mirror';
 import { namesLong, namesNone, namesOff, namesOpened, namesReserved, namesSearch } from './names';
 import { namespacePublishers, ownersMany, ownersOne, ownersOpened, ownersPublishers, ownersReserved, ownersTwelve } from './owners';
+import { explainAnswers, ownVerdictCan, ownVerdictCannot, userExplainAccess } from './explain';
 import { badgeTip, cleanupTab, debRule, editorWalk, executeAsked, instanceRule, npmOnceRule, npmRule, ociRule } from './cleanup';
 import { badgeHead, formsHead, headLoading, longReadmeHead, manyVersionsHead, rowCommand, rowCommandFromList, threeRepositoriesHead, versionHead } from './version-heads';
 import { deprecatedCollection, deprecationActs } from './deprecations';
@@ -4229,6 +4230,9 @@ export const screens: readonly Screen[] = [
   { id: 'package-owners-twelve', path: table(P, ownersOne), kinds: admins, walk: ownersTwelve, de: true, tables: 'quader-data-table.publishers' },
   { id: 'package-owners-many', path: table(P, ownersMany), kinds: ['power'], walk: ownersOpened, de: true },
   { id: 'package-owners-reserved', path: table(P, ownersReserved), kinds: ['plain', 'power'], walk: ownersOpened, de: true },
+  // The reader's own line with Why? (R-UI-028): a name the power user owns, and one another team owns (answered in the browser).
+  { id: 'package-owners-why', path: table(P, ownersOne), kinds: ['power'], walk: ownVerdictCan, de: true },
+  { id: 'package-owners-why-not', path: table(P, ownersOne), kinds: ['power'], walk: ownVerdictCannot, de: true },
   { id: 'package-npm', path: pkg(P, npmPackage), kinds: all, walk: versionHead, de: true },
   { id: 'package-npm-versions', path: table(P, npmPackage), kinds: all, tables: versionList },
   { id: 'package-npm-many', path: table(P, manyVersionsPackage), kinds: all, walk: versionsTable, tables: versionList },
@@ -5236,6 +5240,11 @@ export const screens: readonly Screen[] = [
     notices: [{ match: /./, why: 'the refused save, which the walk answers in the browser' }],
   },
   { id: 'admin-permission', path: editorPaths.instancePolicy, kinds: ['admin'], walk: openedAndSections, states: sections },
+  // Explain access (R-UI-028): the question as it opens, a publish allowed, one refused by the name's owner, a CI mapping's
+  // conditional grant and a token's scope; a user's page with Explain access; a project policy with Test this policy beside Save.
+  { id: 'explain', path: '/ui/admin/permissions/explain', kinds: ['admin'], walk: explainAnswers, de: true },
+  { id: 'admin-user-explain', path: '/ui/admin/users/sam', kinds: ['admin'], walk: userExplainAccess, de: true },
+  { id: 'policy-test', path: editorPaths.policy, kinds: ['admin'], de: true },
   // The Bastion's web interface (R-UI-230), against the profile's Bastion.
   ...bastionScreens,
 ];

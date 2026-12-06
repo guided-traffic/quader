@@ -337,6 +337,10 @@
           }
         </button>
       }
+      @if (testQuery(); as q) {
+        <!-- The stored policy, asked in a new tab: the draft stays as it is (R-UI-027). -->
+        <a class="btn btn-default" routerLink="/admin/permissions/explain" [queryParams]="q" target="_blank" rel="noopener" data-testid="policy-test" i18n="@@policy.test">Test this policy</a>
+      }
       @if (attempted() && (validation()?.errors?.length ?? 0) > 0) {
         <span class="bad" role="alert"><span class="material-icons" aria-hidden="true">error</span> <ng-container i18n="@@policy.fix-first">Fix the problems in the preview first.</ng-container></span>
       }

@@ -55,6 +55,7 @@
     [showOwner]="true"
     [selectable]="session.has('tokens:revoke')"
     [canRevoke]="session.has('tokens:revoke')"
+    [explain]="explains() ? 'link' : null"
     [(selected)]="selected"
     [hasMore]="list.hasMore()"
     [loading]="list.loading()"

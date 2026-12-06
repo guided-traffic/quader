@@ -90,6 +90,8 @@ export class UserDetail {
   private readonly notifier = inject(Notifier);
   private readonly router = inject(Router);
   protected readonly session = inject(SessionStore);
+  /** **Explain access** leads to the explainer, which names another principal for `policies:read` and `identities:read` (Q-AUTHZ-401). */
+  protected readonly explains = computed(() => this.session.has('policies:read') && this.session.has('identities:read'));
   /** The token manager of the page: its **Revoke all tokens** sits in the page's section Advanced. */
   protected readonly tokens = viewChild(TokenManager);
   /** The hint of the section Advanced names **Revoke all tokens** while it is offered. */

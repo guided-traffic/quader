@@ -35,6 +35,10 @@ import { Loading } from '../../shared/ui/loading';
   template: `
     <quader-page-header [heading]="name()" [name]="true">
       <span meta class="badge" i18n="@@sa.heading">Service account</span>
+      @if (explains()) {
+        <!-- Why the account can or cannot act (R-UI-028); a repository's account is asked about its repository. -->
+        <a actions class="btn btn-default" routerLink="/admin/permissions/explain" [queryParams]="explainQuery()" data-testid="explain-access" i18n="@@explain.access">Explain access</a>
+      }
     </quader-page-header>
     @if (repositoryKey(); as repo) {
       <p class="subject">
@@ -191,6 +195,8 @@ export class ServiceAccountDetail {
   private readonly notifier = inject(Notifier);
   private readonly router = inject(Router);
   protected readonly session = inject(SessionStore);
+  /** **Explain access** leads to the explainer, which names another principal for `policies:read` and `identities:read` (Q-AUTHZ-401). */
+  protected readonly explains = computed(() => this.session.has('policies:read') && this.session.has('identities:read'));
   /**
    * **Revoke all tokens** of an account of the instance or a project that holds a technical token, for `tokens:revoke` or an Owner
    * of its project (R-AUTH-029); a repository's account ends its tokens one by one, or with a disable.
@@ -238,6 +244,13 @@ export class ServiceAccountDetail {
   protected readonly projectKey = computed(() => this.project() ?? null);
   /** The repository of a repository's account (R-AUTH-046), null otherwise. */
   protected readonly repositoryKey = computed(() => this.key() ?? null);
+  /** The account's reference and, for a repository's account, its repository: the question of **Explain access**. */
+  protected readonly explainQuery = computed(() => {
+    const project = this.projectKey();
+    const repo = this.repositoryKey();
+    if (project && repo) return { principal: `sa:${project}/${repo}/${this.name()}`, repository: `${project}/${repo}` };
+    return { principal: project ? `sa:${project}/${this.name()}` : `sa:${this.name()}` };
+  });
   /** `identities:write`, or the Owner role of the account's project. */
   protected readonly canWrite = computed(
     () => this.session.has('identities:write') || this.session.isOwnerOf(this.projectKey()),

@@ -188,6 +188,7 @@ export interface DocPages {
     | 'a-ci-service-account-of-a-project'
     | 'a-team-works-in-its-project'
     | 'actions'
+    | 'explain-access'
     | 'how-a-request-is-decided'
     | 'principals'
     | 'resources'

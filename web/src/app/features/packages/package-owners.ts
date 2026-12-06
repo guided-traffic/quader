@@ -24,6 +24,8 @@ import { ownerProblemText } from '../repositories/repository-names';
 import { ownerPicker } from '../repositories/owner-picker';
 import { choiceOfPrincipal, ownerChoice, ownsAny } from './owners-model';
 import { PublishersTable } from './publishers-table';
+import { ExplainWhy } from '../permissions/explain-why';
+import { ExplainRequest } from '../../api/explain-api';
 
 /** The owners of the package in one repository that holds it, as the read answered them. */
 export interface HeldOwners {
@@ -41,7 +43,7 @@ export interface HeldOwners {
 @Component({
   selector: 'quader-package-owners-of',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Busy, Disclosure, ErrorNotice, PrincipalField, PrincipalLine, PublishersTable, RouterLink],
+  imports: [Busy, Disclosure, ErrorNotice, ExplainWhy, PrincipalField, PrincipalLine, PublishersTable, RouterLink],
   template: `
     <div class="block" data-testid="package-owners" [attr.data-repository]="repository()">
       @if (several()) {
@@ -84,6 +86,21 @@ export interface HeldOwners {
         <p class="line secondary" data-testid="owners-reservation">
           <ng-container i18n="@@owners.reservation">Under the reservation <code translate="no">{{ res.pattern }}</code> of {{ res.repository }}: a new name under it belongs to the reservation's owners.</ng-container>
         </p>
+      }
+      @if (verdict(); as v) {
+        <!-- The reader's own verdict, for whoever may deploy in the repository (R-UI-028): /authz/check decides the line, the explainer
+             says why when it is opened. -->
+        <div class="verdict" data-testid="owners-verdict" [attr.data-may]="v === 'can'">
+          <p class="line">
+            <span class="material-icons" [class.ok]="v === 'can'" [class.bad]="v === 'cannot'" aria-hidden="true">{{ v === 'can' ? 'check_circle' : 'block' }}</span>
+            @if (v === 'can') {
+              <ng-container i18n="@@owners.verdict.can">You can publish the next version here.</ng-container>
+            } @else {
+              <ng-container i18n="@@owners.verdict.cannot">You cannot publish the next version here.</ng-container>
+            }
+          </p>
+          <quader-explain-why [question]="whyQuestion()" />
+        </div>
       }
       @if (canChange()) {
         <form class="add" (submit)="add($event)" novalidate data-testid="owner-add">
@@ -159,6 +176,26 @@ export interface HeldOwners {
       flex: none;
       margin-block-start: calc((var(--quader-line) - 1.5rem) / 2);
     }
+    .verdict {
+      display: flex;
+      flex-direction: column;
+      gap: var(--quader-space-1);
+    }
+    .verdict .line {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--quader-space-2);
+    }
+    .verdict .material-icons {
+      flex: none;
+      font-size: 1.25rem;
+    }
+    .verdict .ok {
+      color: var(--quader-status-ok);
+    }
+    .verdict .bad {
+      color: var(--quader-status-bad);
+    }
     .add {
       display: flex;
       flex-wrap: wrap;
@@ -199,11 +236,12 @@ export class PackageOwnersOf {
   private readonly rights = resource({
     params: () => ({ repository: this.repository(), name: this.name() }),
     loader: async ({ params }) => {
-      const [manage, deploy] = await this.session.check([
+      const [manage, deploy, deployHere] = await this.session.check([
         { repository: params.repository, action: 'manage', package: params.name },
         { repository: params.repository, action: 'deploy', package: params.name },
+        { repository: params.repository, action: 'deploy' },
       ]);
-      return { manage, deploy };
+      return { manage, deploy, deployHere };
     },
   });
   /** `manage` on the package, or `content:bypass`: changes every owner and releases the last (R-AUTHZ-019). */
@@ -213,6 +251,17 @@ export class PackageOwnersOf {
   protected readonly canChange = computed(
     () => this.manages() || (this.ownsIt() && (valueOf(this.rights)?.deploy ?? false)),
   );
+  /**
+   * The reader's own line (R-UI-028): for whoever may deploy in the repository, whether its next version of this name is theirs to
+   * publish, which the check of R-AUTHZ-023 decides with the name's owners; null for a reader who publishes nothing here.
+   */
+  protected readonly verdict = computed<'can' | 'cannot' | null>(() => {
+    const r = valueOf(this.rights);
+    if (!r?.deployHere) return null;
+    return r.deploy ? 'can' : 'cannot';
+  });
+  /** The question of **Why?**: the caller itself, `deploy` of this name. */
+  protected readonly whyQuestion = computed<ExplainRequest>(() => ({ repository: this.repository(), package: this.name(), actions: ['deploy'] }));
   /** The last owner is released by a holder of `manage` alone; anyone else keeps it (409 `last_owner`). */
   protected readonly last = computed(() => this.owners().owners.length === 1);
   protected readonly removable = computed(() => this.canChange() && (!this.last() || this.manages()));

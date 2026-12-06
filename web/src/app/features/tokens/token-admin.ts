@@ -46,6 +46,10 @@ export class TokenAdmin {
   private readonly confirmer = inject(Confirm);
   private readonly notifier = inject(Notifier);
   protected readonly session = inject(SessionStore);
+  /** **Explain** at a token's row: another's token needs `tokens:read` beside `policies:read` and `identities:read` (Q-AUTHZ-401). */
+  protected readonly explains = computed(
+    () => this.session.has('policies:read') && this.session.has('identities:read') && this.session.has('tokens:read'),
+  );
 
   protected readonly list = new PagedResource<Token>();
   /** The owner to filter by, chosen from the shared field (R-UI-150): a user's or a service account's reference. */

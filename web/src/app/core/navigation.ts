@@ -202,6 +202,8 @@ export const NAV_AREAS: readonly NavArea[] = [
             label: $localize`:@@nav.section.access:Access`,
             items: [
               { route: '/admin/permissions', icon: 'policy', label: $localize`:@@nav.permissions:Permission policies`, capability: 'policies:read' },
+              // Why a principal or a token can or cannot act on a coordinate (R-UI-028): beside the policies it explains.
+              { route: '/admin/permissions/explain', icon: 'manage_search', label: $localize`:@@nav.explain:Explain access`, capability: 'policies:read' },
               { route: '/admin/roles', icon: 'admin_panel_settings', label: $localize`:@@nav.roles:System roles`, capability: 'roles:read' },
             ],
           },

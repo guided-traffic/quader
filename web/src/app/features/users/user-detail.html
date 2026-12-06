@@ -1,5 +1,9 @@
 <quader-page-header [heading]="username()" [name]="true">
   <span meta class="badge" i18n="@@user.heading">User</span>
+  @if (explains()) {
+    <!-- Why the user can or cannot act on a repository (R-UI-028): the explainer with the user named. -->
+    <a actions class="btn btn-default" routerLink="/admin/permissions/explain" [queryParams]="{ principal: 'user:' + username() }" data-testid="explain-access" i18n="@@explain.access">Explain access</a>
+  }
 </quader-page-header>
 <quader-needs capability="identities:write" />
 

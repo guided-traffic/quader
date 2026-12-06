@@ -4,13 +4,11 @@ import { PermissionPolicyInput } from './authz-api';
 import { ValueText, valueText } from '../shared/value-list';
 
 /*
- * "Why can X do Y" for the policy editor's preview panel (R-UI-027). The explain operation of
- * R-AUTHZ-024 / R-API-034 is P1 and not built (Q-AUTHZ-27), so the preview answers from what exists:
- * the draft itself, the keys `validate-policy` says the draft covers, the groups of a user, and the
- * caller's own `authz/check`. The screen codes against `PolicyExplainer`; when the explain
- * operation lands, an implementation that calls it replaces `DraftPolicyExplainer` in
- * `providers.ts` and the panel needs no change. The draft answer does not evaluate the other
- * policies, token scopes, exposure rules or ownership, and says so in `scope`.
+ * "Why can X do Y" for the policy editor's preview panel (R-UI-027): **Try it** answers from the unsaved draft, by design, from what
+ * the draft says: the keys `validate-policy` says it covers, the groups of a user, and the caller's own `authz/check`. The stored
+ * policies are explained by `POST /api/v1/authz/explain` (R-AUTHZ-024), which **Test this policy** asks in the explainer of the admin
+ * area (R-UI-028) in a new tab, so the draft stays untouched. The draft answer does not evaluate the other policies, token scopes,
+ * exposure rules or ownership, and says so in `scope`.
  */
 
 /** The question: may `principal` do `action` on `repository`, optionally on one package or path. */

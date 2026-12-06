@@ -19,6 +19,7 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
+import { TokenCheckDialog, TokenCheckData } from './token-check-dialog';
 
 /**
  * Whose tokens the manager shows and what it may do with them: the caller's own or a user's. A service account's tokens are its
@@ -125,11 +126,13 @@ export class RotateDialog {
         [emptyText]="emptyText()"
         [canRotate]="canRotate()"
         [canRevoke]="canRevoke()"
+        [explain]="explain()"
         [hasMore]="list.hasMore()"
         [loading]="list.loading()"
         (more)="list.more()"
         (revoke)="revoke($event)"
         (rotate)="rotate($event)"
+        (check)="check($event)"
       />
     } @else if (list.loading() && !list.error()) {
       <quader-loading size="page" i18n="@@tokens.loading">Loading tokens.</quader-loading>
@@ -200,6 +203,15 @@ export class TokenManager {
   /** The owner, or `tokens:revoke`. */
   protected readonly canRevoke = computed(() => this.scope().kind === 'own' || this.session.has('tokens:revoke'));
   protected readonly canRevokeAll = computed(() => this.canRevoke());
+  /**
+   * The explainer at a token's row (R-UI-028, Q-AUTHZ-401): the owner checks its own token's access in a dialog; on a user's page a
+   * holder of `policies:read`, `identities:read` and `tokens:read` opens the admin area's explainer with the token named.
+   */
+  protected readonly explain = computed<'check' | 'link' | null>(() => {
+    if (this.scope().kind === 'own') return 'check';
+    const s = this.session;
+    return s.has('policies:read') && s.has('identities:read') && s.has('tokens:read') ? 'link' : null;
+  });
   private readonly held = signal(false);
   /**
    * Whether a page opens its section Tokens (Q-UI-333): the list has held a token since the owner's tokens were first read. It
@@ -334,6 +346,14 @@ export class TokenManager {
     const key = newIdempotencyKey();
     await this.act(async () => {
       this.secret.set(await this.api.rotate(token.id, choice.overlapSeconds, key));
+    });
+  }
+
+  protected check(token: Token): void {
+    this.dialog.open<TokenCheckDialog, TokenCheckData>(TokenCheckDialog, {
+      maxWidth: '44rem',
+      width: '44rem',
+      data: { id: token.id, name: tokenName(token) || token.hint },
     });
   }
 

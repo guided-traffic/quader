@@ -3,7 +3,7 @@
   <file id="ngi18n" original="ng.template">
     <unit id="explain.invalid">
       <notes>
-        <note category="location">src/app/api/policy-explainer.ts:64</note>
+        <note category="location">src/app/api/policy-explainer.ts:62</note>
       </notes>
       <segment>
         <source>The draft has errors, so it covers nothing yet. Fix them first.</source>
@@ -12,7 +12,7 @@
     </unit>
     <unit id="explain.not-covered">
       <notes>
-        <note category="location">src/app/api/policy-explainer.ts:71</note>
+        <note category="location">src/app/api/policy-explainer.ts:69</note>
       </notes>
       <segment>
         <source>The draft&apos;s repository selectors do not cover <ph id="0" equiv="repository" disp="r"/>.</source>
@@ -21,7 +21,7 @@
     </unit>
     <unit id="explain.covered">
       <notes>
-        <note category="location">src/app/api/policy-explainer.ts:77</note>
+        <note category="location">src/app/api/policy-explainer.ts:75</note>
       </notes>
       <segment>
         <source>The draft&apos;s repository selectors cover <ph id="0" equiv="repository" disp="r"/>.</source>
@@ -30,7 +30,7 @@
     </unit>
     <unit id="explain.no-entry">
       <notes>
-        <note category="location">src/app/api/policy-explainer.ts:85</note>
+        <note category="location">src/app/api/policy-explainer.ts:83</note>
       </notes>
       <segment>
         <source>The draft has no entry for <ph id="0" equiv="principal" disp="q.principal"/> or for a group or class it belongs to.</source>
@@ -39,7 +39,7 @@
     </unit>
     <unit id="explain.no-action">
       <notes>
-        <note category="location">src/app/api/policy-explainer.ts:93</note>
+        <note category="location">src/app/api/policy-explainer.ts:91</note>
       </notes>
       <segment>
         <source>The entries that apply to <ph id="0" equiv="principal" disp="q.principal"/> do not include the action <ph id="1" equiv="action" disp="q.action"/>.</source>
@@ -48,7 +48,7 @@
     </unit>
     <unit id="explain.entry">
       <notes>
-        <note category="location">src/app/api/policy-explainer.ts:101</note>
+        <note category="location">src/app/api/policy-explainer.ts:99</note>
       </notes>
       <segment>
         <source>The draft has an entry for <ph id="0" equiv="principal" disp="entry.principal"/> that includes the action <ph id="1" equiv="action" disp="q.action"/>.</source>
@@ -57,7 +57,7 @@
     </unit>
     <unit id="explain.entry-via">
       <notes>
-        <note category="location">src/app/api/policy-explainer.ts:102</note>
+        <note category="location">src/app/api/policy-explainer.ts:100</note>
       </notes>
       <segment>
         <source>The draft has an entry for <ph id="0" equiv="entry" disp="entry.principal"/> that includes the action <ph id="1" equiv="action" disp="q.action"/> and applies to <ph id="2" equiv="principal" disp="q.principal"/> through its group or class.</source>
@@ -66,7 +66,7 @@
     </unit>
     <unit id="explain.limits">
       <notes>
-        <note category="location">src/app/api/policy-explainer.ts:106</note>
+        <note category="location">src/app/api/policy-explainer.ts:104</note>
       </notes>
       <segment>
         <source>Not evaluated here: other policies, the token scope, the endpoint&apos;s exposure rules and package ownership.</source>
@@ -75,7 +75,7 @@
     </unit>
     <unit id="explain.groups-unknown">
       <notes>
-        <note category="location">src/app/api/policy-explainer.ts:127</note>
+        <note category="location">src/app/api/policy-explainer.ts:125</note>
       </notes>
       <segment>
         <source>The groups of <ph id="0" equiv="principal" disp="principal"/> could not be read, so entries for groups are not considered.</source>
@@ -450,8 +450,8 @@
     <unit id="route.permissions.title">
       <notes>
         <note category="location">src/app/app.routes.ts:172</note>
-        <note category="location">src/app/features/permissions/permissions.routes.ts:7</note>
-        <note category="location">src/app/features/permissions/permissions.routes.ts:29</note>
+        <note category="location">src/app/features/permissions/permissions.routes.ts:10</note>
+        <note category="location">src/app/features/permissions/permissions.routes.ts:37</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:54</note>
         <note category="location">src/app/features/projects/project-list-pages.ts:14</note>
       </notes>
@@ -3106,7 +3106,7 @@
     <unit id="nav.repositories">
       <notes>
         <note category="location">src/app/core/navigation.ts:100</note>
-        <note category="location">src/app/core/navigation.ts:302</note>
+        <note category="location">src/app/core/navigation.ts:304</note>
         <note category="location">src/app/features/search/search-model.ts:115</note>
       </notes>
       <segment>
@@ -3144,7 +3144,7 @@
     <unit id="nav.audit">
       <notes>
         <note category="location">src/app/core/navigation.ts:133</note>
-        <note category="location">src/app/core/navigation.ts:215</note>
+        <note category="location">src/app/core/navigation.ts:217</note>
       </notes>
       <segment>
         <source>Audit log</source>
@@ -3271,7 +3271,7 @@
     <unit id="nav.service-accounts">
       <notes>
         <note category="location">src/app/core/navigation.ts:186</note>
-        <note category="location">src/app/core/navigation.ts:291</note>
+        <note category="location">src/app/core/navigation.ts:293</note>
       </notes>
       <segment>
         <source>Service accounts</source>
@@ -3290,7 +3290,7 @@
     <unit id="nav.usage">
       <notes>
         <note category="location">src/app/core/navigation.ts:190</note>
-        <note category="location">src/app/core/navigation.ts:295</note>
+        <note category="location">src/app/core/navigation.ts:297</note>
       </notes>
       <segment>
         <source>Usage</source>
@@ -3309,7 +3309,7 @@
     <unit id="nav.ci">
       <notes>
         <note category="location">src/app/core/navigation.ts:194</note>
-        <note category="location">src/app/core/navigation.ts:298</note>
+        <note category="location">src/app/core/navigation.ts:300</note>
       </notes>
       <segment>
         <source>CI identity</source>
@@ -3328,16 +3328,25 @@
     <unit id="nav.permissions">
       <notes>
         <note category="location">src/app/core/navigation.ts:204</note>
-        <note category="location">src/app/core/navigation.ts:288</note>
+        <note category="location">src/app/core/navigation.ts:290</note>
       </notes>
       <segment>
         <source>Permission policies</source>
         <target>Berechtigungs&#xAD;richtlinien</target>
       </segment>
     </unit>
+    <unit id="nav.explain">
+      <notes>
+        <note category="location">src/app/core/navigation.ts:206</note>
+      </notes>
+      <segment>
+        <source>Explain access</source>
+        <target>Zugriff erklären</target>
+      </segment>
+    </unit>
     <unit id="nav.roles">
       <notes>
-        <note category="location">src/app/core/navigation.ts:205</note>
+        <note category="location">src/app/core/navigation.ts:207</note>
       </notes>
       <segment>
         <source>System roles</source>
@@ -3346,7 +3355,7 @@
     </unit>
     <unit id="nav.section.system">
       <notes>
-        <note category="location">src/app/core/navigation.ts:212</note>
+        <note category="location">src/app/core/navigation.ts:214</note>
       </notes>
       <segment>
         <source>System</source>
@@ -3355,7 +3364,7 @@
     </unit>
     <unit id="nav.system">
       <notes>
-        <note category="location">src/app/core/navigation.ts:214</note>
+        <note category="location">src/app/core/navigation.ts:216</note>
       </notes>
       <segment>
         <source>System status</source>
@@ -3364,7 +3373,7 @@
     </unit>
     <unit id="nav.advisory-sources">
       <notes>
-        <note category="location">src/app/core/navigation.ts:217</note>
+        <note category="location">src/app/core/navigation.ts:219</note>
       </notes>
       <segment>
         <source>Advisory sources</source>
@@ -3373,7 +3382,7 @@
     </unit>
     <unit id="nav.section.settings">
       <notes>
-        <note category="location">src/app/core/navigation.ts:226</note>
+        <note category="location">src/app/core/navigation.ts:228</note>
       </notes>
       <segment>
         <source>Settings</source>
@@ -3382,7 +3391,7 @@
     </unit>
     <unit id="nav.settings.general">
       <notes>
-        <note category="location">src/app/core/navigation.ts:228</note>
+        <note category="location">src/app/core/navigation.ts:230</note>
       </notes>
       <segment>
         <source>General</source>
@@ -3391,7 +3400,7 @@
     </unit>
     <unit id="nav.settings.auth">
       <notes>
-        <note category="location">src/app/core/navigation.ts:229</note>
+        <note category="location">src/app/core/navigation.ts:231</note>
       </notes>
       <segment>
         <source>Authentication</source>
@@ -3400,7 +3409,7 @@
     </unit>
     <unit id="nav.settings.malware">
       <notes>
-        <note category="location">src/app/core/navigation.ts:235</note>
+        <note category="location">src/app/core/navigation.ts:237</note>
       </notes>
       <segment>
         <source>Malware scanning</source>
@@ -3409,7 +3418,7 @@
     </unit>
     <unit id="nav.settings.vulnerabilities">
       <notes>
-        <note category="location">src/app/core/navigation.ts:245</note>
+        <note category="location">src/app/core/navigation.ts:247</note>
       </notes>
       <segment>
         <source>Vulnerability scanning</source>
@@ -3418,7 +3427,7 @@
     </unit>
     <unit id="nav.settings.signatures">
       <notes>
-        <note category="location">src/app/core/navigation.ts:249</note>
+        <note category="location">src/app/core/navigation.ts:251</note>
       </notes>
       <segment>
         <source>Signatures</source>
@@ -3427,7 +3436,7 @@
     </unit>
     <unit id="nav.settings.storage">
       <notes>
-        <note category="location">src/app/core/navigation.ts:252</note>
+        <note category="location">src/app/core/navigation.ts:254</note>
       </notes>
       <segment>
         <source>Storage</source>
@@ -3436,7 +3445,7 @@
     </unit>
     <unit id="nav.cleanup">
       <notes>
-        <note category="location">src/app/core/navigation.ts:258</note>
+        <note category="location">src/app/core/navigation.ts:260</note>
       </notes>
       <segment>
         <source>Cleanup rules</source>
@@ -3445,7 +3454,7 @@
     </unit>
     <unit id="nav.project.members">
       <notes>
-        <note category="location">src/app/core/navigation.ts:286</note>
+        <note category="location">src/app/core/navigation.ts:288</note>
       </notes>
       <segment>
         <source>Members</source>
@@ -3454,7 +3463,7 @@
     </unit>
     <unit id="nav.packages">
       <notes>
-        <note category="location">src/app/core/navigation.ts:304</note>
+        <note category="location">src/app/core/navigation.ts:306</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:30</note>
       </notes>
       <segment>
@@ -3464,7 +3473,7 @@
     </unit>
     <unit id="nav.vulnerabilities">
       <notes>
-        <note category="location">src/app/core/navigation.ts:310</note>
+        <note category="location">src/app/core/navigation.ts:312</note>
       </notes>
       <segment>
         <source>Vulnerabilities</source>
@@ -3473,7 +3482,7 @@
     </unit>
     <unit id="nav.section.project-access">
       <notes>
-        <note category="location">src/app/core/navigation.ts:319</note>
+        <note category="location">src/app/core/navigation.ts:321</note>
       </notes>
       <segment>
         <source>Access</source>
@@ -3482,7 +3491,7 @@
     </unit>
     <unit id="nav.project.settings">
       <notes>
-        <note category="location">src/app/core/navigation.ts:325</note>
+        <note category="location">src/app/core/navigation.ts:327</note>
       </notes>
       <segment>
         <source>Settings</source>
@@ -19496,6 +19505,7 @@
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:131</note>
         <note category="location">src/app/features/login/key-failure.ts:160</note>
+        <note category="location">src/app/features/permissions/explanation.ts:365</note>
         <note category="location">src/app/features/repositories/upstream-test-result.ts:170</note>
         <note category="location">src/app/shared/copy-button.ts:36</note>
         <note category="location">src/app/shared/error-notice.ts:424</note>
@@ -19509,6 +19519,7 @@
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:133</note>
         <note category="location">src/app/features/login/key-failure.ts:162</note>
+        <note category="location">src/app/features/permissions/explanation.ts:367</note>
         <note category="location">src/app/features/repositories/upstream-test-result.ts:172</note>
         <note category="location">src/app/shared/copy-button.ts:39</note>
         <note category="location">src/app/shared/error-notice.ts:426</note>
@@ -20910,9 +20921,20 @@
         <target>Gruppe</target>
       </segment>
     </unit>
+    <unit id="explain.access">
+      <notes>
+        <note category="location">src/app/features/groups/group-detail.html:5,7</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:40,42</note>
+        <note category="location">src/app/features/users/user-detail.html:5,7</note>
+      </notes>
+      <segment>
+        <source>Explain access</source>
+        <target>Zugriff erklären</target>
+      </segment>
+    </unit>
     <unit id="group.scim-note">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:16,18</note>
+        <note category="location">src/app/features/groups/group-detail.html:20,22</note>
       </notes>
       <segment>
         <source>This group is managed by SCIM: its name, description and members cannot be changed here.</source>
@@ -20921,7 +20943,7 @@
     </unit>
     <unit id="group.detached-note">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:22,24</note>
+        <note category="location">src/app/features/groups/group-detail.html:26,28</note>
       </notes>
       <segment>
         <source>The identity provider no longer fills this group: a restore found it renamed after the restore point and detached it from group synchronization, and removed its members from the identity provider.</source>
@@ -20930,7 +20952,7 @@
     </unit>
     <unit id="group.attach">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:26,28</note>
+        <note category="location">src/app/features/groups/group-detail.html:30,32</note>
       </notes>
       <segment>
         <source>Attach to group synchronization again</source>
@@ -20939,8 +20961,8 @@
     </unit>
     <unit id="group.name">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:35</note>
-        <note category="location">src/app/features/groups/group-detail.ts:281</note>
+        <note category="location">src/app/features/groups/group-detail.html:39</note>
+        <note category="location">src/app/features/groups/group-detail.ts:283</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -20949,7 +20971,7 @@
     </unit>
     <unit id="group.origin">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:36</note>
+        <note category="location">src/app/features/groups/group-detail.html:40</note>
       </notes>
       <segment>
         <source>Origin</source>
@@ -20958,7 +20980,7 @@
     </unit>
     <unit id="group.created">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:38</note>
+        <note category="location">src/app/features/groups/group-detail.html:42</note>
       </notes>
       <segment>
         <source>Created</source>
@@ -20967,8 +20989,8 @@
     </unit>
     <unit id="group.description">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:39</note>
-        <note category="location">src/app/features/groups/group-detail.ts:282</note>
+        <note category="location">src/app/features/groups/group-detail.html:43</note>
+        <note category="location">src/app/features/groups/group-detail.ts:284</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -20977,8 +20999,8 @@
     </unit>
     <unit id="group.auto-join">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:41,42</note>
-        <note category="location">src/app/features/groups/group-detail.ts:283</note>
+        <note category="location">src/app/features/groups/group-detail.html:45,46</note>
+        <note category="location">src/app/features/groups/group-detail.ts:285</note>
       </notes>
       <segment>
         <source>Every user joins this group automatically</source>
@@ -20987,8 +21009,8 @@
     </unit>
     <unit id="group.save-changes">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:44,48</note>
-        <note category="location">src/app/features/groups/group-detail.html:65,66</note>
+        <note category="location">src/app/features/groups/group-detail.html:48,52</note>
+        <note category="location">src/app/features/groups/group-detail.html:69,70</note>
       </notes>
       <segment>
         <source>Save changes</source>
@@ -20997,8 +21019,8 @@
     </unit>
     <unit id="group.members-external">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:61,62</note>
-        <note category="location">src/app/features/groups/group-detail.ts:117</note>
+        <note category="location">src/app/features/groups/group-detail.html:65,66</note>
+        <note category="location">src/app/features/groups/group-detail.ts:119</note>
       </notes>
       <segment>
         <source>Members are external</source>
@@ -21007,7 +21029,7 @@
     </unit>
     <unit id="group.save-members-external">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:66,69</note>
+        <note category="location">src/app/features/groups/group-detail.html:70,73</note>
       </notes>
       <segment>
         <source> (members are external)</source>
@@ -21016,7 +21038,7 @@
     </unit>
     <unit id="group.members">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:73,74</note>
+        <note category="location">src/app/features/groups/group-detail.html:77,78</note>
       </notes>
       <segment>
         <source>Members (<ph id="0" equiv="INTERPOLATION" disp="{{ g.memberCount }}"/>)</source>
@@ -21025,7 +21047,7 @@
     </unit>
     <unit id="group.members-hint">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:75,78</note>
+        <note category="location">src/app/features/groups/group-detail.html:79,82</note>
       </notes>
       <segment>
         <source>Who is in the group and where each membership comes from.</source>
@@ -21034,7 +21056,7 @@
     </unit>
     <unit id="group.source-filter">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:82</note>
+        <note category="location">src/app/features/groups/group-detail.html:86</note>
       </notes>
       <segment>
         <source>Source</source>
@@ -21043,7 +21065,7 @@
     </unit>
     <unit id="group.no-members">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:89,91</note>
+        <note category="location">src/app/features/groups/group-detail.html:93,95</note>
       </notes>
       <segment>
         <source>No member matches.</source>
@@ -21052,7 +21074,7 @@
     </unit>
     <unit id="group.members-region">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:91,93</note>
+        <note category="location">src/app/features/groups/group-detail.html:95,97</note>
       </notes>
       <segment>
         <source>Members</source>
@@ -21061,7 +21083,7 @@
     </unit>
     <unit id="group.members-caption">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:93,95</note>
+        <note category="location">src/app/features/groups/group-detail.html:97,99</note>
       </notes>
       <segment>
         <source>Members and where each membership comes from</source>
@@ -21070,7 +21092,7 @@
     </unit>
     <unit id="group.member">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:96,97</note>
+        <note category="location">src/app/features/groups/group-detail.html:100,101</note>
       </notes>
       <segment>
         <source>Member</source>
@@ -21079,7 +21101,7 @@
     </unit>
     <unit id="group.sources">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:97,98</note>
+        <note category="location">src/app/features/groups/group-detail.html:101,102</note>
       </notes>
       <segment>
         <source>Sources</source>
@@ -21088,7 +21110,7 @@
     </unit>
     <unit id="group.member-actions">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:98,100</note>
+        <note category="location">src/app/features/groups/group-detail.html:102,104</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -21097,7 +21119,7 @@
     </unit>
     <unit id="group.kind-account">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:117,118</note>
+        <note category="location">src/app/features/groups/group-detail.html:121,122</note>
       </notes>
       <segment>
         <source>Service account</source>
@@ -21106,7 +21128,7 @@
     </unit>
     <unit id="group.remove">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:130,131</note>
+        <note category="location">src/app/features/groups/group-detail.html:134,135</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -21115,7 +21137,7 @@
     </unit>
     <unit id="group.more">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:141,143</note>
+        <note category="location">src/app/features/groups/group-detail.html:145,147</note>
       </notes>
       <segment>
         <source>Load more</source>
@@ -21124,7 +21146,7 @@
     </unit>
     <unit id="group.add-member">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:149,151</note>
+        <note category="location">src/app/features/groups/group-detail.html:153,155</note>
       </notes>
       <segment>
         <source>Add a member</source>
@@ -21133,7 +21155,7 @@
     </unit>
     <unit id="group.add-member-hint">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:155,157</note>
+        <note category="location">src/app/features/groups/group-detail.html:159,161</note>
       </notes>
       <segment>
         <source>A user or a service account: type its name.</source>
@@ -21142,7 +21164,7 @@
     </unit>
     <unit id="group.add-member-submit">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:157,160</note>
+        <note category="location">src/app/features/groups/group-detail.html:161,164</note>
       </notes>
       <segment>
         <source>Add</source>
@@ -21151,7 +21173,7 @@
     </unit>
     <unit id="group.roles">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:164,165</note>
+        <note category="location">src/app/features/groups/group-detail.html:168,169</note>
       </notes>
       <segment>
         <source>System roles</source>
@@ -21160,7 +21182,7 @@
     </unit>
     <unit id="group.roles-hint">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:166,168</note>
+        <note category="location">src/app/features/groups/group-detail.html:170,172</note>
       </notes>
       <segment>
         <source>The roles bound to this group.</source>
@@ -21169,7 +21191,7 @@
     </unit>
     <unit id="group.no-roles">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:169,171</note>
+        <note category="location">src/app/features/groups/group-detail.html:173,175</note>
       </notes>
       <segment>
         <source>No system role is bound to this group.</source>
@@ -21178,7 +21200,7 @@
     </unit>
     <unit id="group.roles-link">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:187,189</note>
+        <note category="location">src/app/features/groups/group-detail.html:191,193</note>
       </notes>
       <segment>
         <source>Manage role bindings</source>
@@ -21187,7 +21209,7 @@
     </unit>
     <unit id="group.policies">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:194,195</note>
+        <note category="location">src/app/features/groups/group-detail.html:198,199</note>
       </notes>
       <segment>
         <source>Permission policies naming this group</source>
@@ -21196,7 +21218,7 @@
     </unit>
     <unit id="group.policies-hint">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:196,198</note>
+        <note category="location">src/app/features/groups/group-detail.html:200,202</note>
       </notes>
       <segment>
         <source>Read only: the policies that grant to this group.</source>
@@ -21205,7 +21227,7 @@
     </unit>
     <unit id="group.no-policies">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:199,201</note>
+        <note category="location">src/app/features/groups/group-detail.html:203,205</note>
       </notes>
       <segment>
         <source>No policy names this group.</source>
@@ -21214,7 +21236,7 @@
     </unit>
     <unit id="group.advanced">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:215,216</note>
+        <note category="location">src/app/features/groups/group-detail.html:219,220</note>
       </notes>
       <segment>
         <source>Advanced</source>
@@ -21223,7 +21245,7 @@
     </unit>
     <unit id="group.advanced-hint">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:217,219</note>
+        <note category="location">src/app/features/groups/group-detail.html:221,223</note>
       </notes>
       <segment>
         <source>Delete this group.</source>
@@ -21232,7 +21254,7 @@
     </unit>
     <unit id="group.delete-note">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:219,220</note>
+        <note category="location">src/app/features/groups/group-detail.html:223,224</note>
       </notes>
       <segment>
         <source>Deleting the group removes its memberships and the role bindings of the group. Policies that name it stop granting to its members.</source>
@@ -21241,7 +21263,7 @@
     </unit>
     <unit id="group.delete">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:220,221</note>
+        <note category="location">src/app/features/groups/group-detail.html:224,225</note>
       </notes>
       <segment>
         <source>Delete group</source>
@@ -21250,7 +21272,7 @@
     </unit>
     <unit id="group.loading">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:225,227</note>
+        <note category="location">src/app/features/groups/group-detail.html:229,231</note>
       </notes>
       <segment>
         <source>Loading the group.</source>
@@ -21259,7 +21281,7 @@
     </unit>
     <unit id="group.members-external-note">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:118</note>
+        <note category="location">src/app/features/groups/group-detail.ts:120</note>
       </notes>
       <segment>
         <source>Every member is an external user: sees only the projects it is a member of, what a policy grants it, and what is public. A user is external if any of its groups says so or its own flag is set.</source>
@@ -21268,7 +21290,7 @@
     </unit>
     <unit id="group.name.helm">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:136</note>
+        <note category="location">src/app/features/groups/group-detail.ts:138</note>
       </notes>
       <segment>
         <source>Its name is declared in config.authz.role_bindings of the Helm configuration: change it there.</source>
@@ -21277,7 +21299,7 @@
     </unit>
     <unit id="group.delete.helm">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:141</note>
+        <note category="location">src/app/features/groups/group-detail.ts:143</note>
       </notes>
       <segment>
         <source>Declared in config.authz.role_bindings of the Helm configuration: remove it there first, then delete it here.</source>
@@ -21286,7 +21308,7 @@
     </unit>
     <unit id="group.role.helm">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:144</note>
+        <note category="location">src/app/features/groups/group-detail.ts:146</note>
       </notes>
       <segment>
         <source>Helm configuration</source>
@@ -21295,7 +21317,7 @@
     </unit>
     <unit id="group.role.helm-help">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:145</note>
+        <note category="location">src/app/features/groups/group-detail.ts:147</note>
       </notes>
       <segment>
         <source>This role is bound to the group in config.authz.role_bindings of the Helm configuration and changed there.</source>
@@ -21304,7 +21326,7 @@
     </unit>
     <unit id="group.source.all">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:155</note>
+        <note category="location">src/app/features/groups/group-detail.ts:157</note>
       </notes>
       <segment>
         <source>All sources</source>
@@ -21313,7 +21335,7 @@
     </unit>
     <unit id="group.source.manual">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:156</note>
+        <note category="location">src/app/features/groups/group-detail.ts:158</note>
       </notes>
       <segment>
         <source>Manual</source>
@@ -21322,7 +21344,7 @@
     </unit>
     <unit id="group.source.auto">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:157</note>
+        <note category="location">src/app/features/groups/group-detail.ts:159</note>
       </notes>
       <segment>
         <source>Auto-join</source>
@@ -21331,8 +21353,8 @@
     </unit>
     <unit id="group.saved">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:265</note>
-        <note category="location">src/app/features/groups/group-detail.ts:293</note>
+        <note category="location">src/app/features/groups/group-detail.ts:267</note>
+        <note category="location">src/app/features/groups/group-detail.ts:295</note>
       </notes>
       <segment>
         <source>Group saved.</source>
@@ -21341,7 +21363,7 @@
     </unit>
     <unit id="group.delete-title">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:308</note>
+        <note category="location">src/app/features/groups/group-detail.ts:310</note>
       </notes>
       <segment>
         <source>Delete this group?</source>
@@ -21350,7 +21372,7 @@
     </unit>
     <unit id="group.delete-text">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:309</note>
+        <note category="location">src/app/features/groups/group-detail.ts:311</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="group" disp="this.name()"/> and its memberships are removed. Policies and roles that name it stop applying.</source>
@@ -21359,7 +21381,7 @@
     </unit>
     <unit id="group.delete-confirm">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:310</note>
+        <note category="location">src/app/features/groups/group-detail.ts:312</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -21368,7 +21390,7 @@
     </unit>
     <unit id="group.deleted">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:316</note>
+        <note category="location">src/app/features/groups/group-detail.ts:318</note>
       </notes>
       <segment>
         <source>Group deleted.</source>
@@ -21377,7 +21399,7 @@
     </unit>
     <unit id="group.member-added">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:330</note>
+        <note category="location">src/app/features/groups/group-detail.ts:332</note>
       </notes>
       <segment>
         <source>Member added.</source>
@@ -21386,7 +21408,7 @@
     </unit>
     <unit id="group.member-removed">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:336</note>
+        <note category="location">src/app/features/groups/group-detail.ts:338</note>
       </notes>
       <segment>
         <source>Member removed.</source>
@@ -21395,7 +21417,7 @@
     </unit>
     <unit id="group.src.manual">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:365</note>
+        <note category="location">src/app/features/groups/group-detail.ts:367</note>
       </notes>
       <segment>
         <source>Manual</source>
@@ -21404,7 +21426,7 @@
     </unit>
     <unit id="group.src.auto">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:366</note>
+        <note category="location">src/app/features/groups/group-detail.ts:368</note>
       </notes>
       <segment>
         <source>Auto-join</source>
@@ -21413,7 +21435,7 @@
     </unit>
     <unit id="group.src.provider">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:368</note>
+        <note category="location">src/app/features/groups/group-detail.ts:370</note>
       </notes>
       <segment>
         <source>Identity provider</source>
@@ -26897,7 +26919,7 @@
     </unit>
     <unit id="owners.none">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:56,58</note>
+        <note category="location">src/app/features/packages/package-owners.ts:58,60</note>
       </notes>
       <segment>
         <source>Nobody owns the name: its next version needs someone who manages the repository.</source>
@@ -26906,8 +26928,8 @@
     </unit>
     <unit id="owners.release">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:72,73</note>
-        <note category="location">src/app/features/packages/package-owners.ts:294</note>
+        <note category="location">src/app/features/packages/package-owners.ts:74,75</note>
+        <note category="location">src/app/features/packages/package-owners.ts:343</note>
       </notes>
       <segment>
         <source>Release</source>
@@ -26916,7 +26938,7 @@
     </unit>
     <unit id="owners.remove">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:74,75</note>
+        <note category="location">src/app/features/packages/package-owners.ts:76,77</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -26925,16 +26947,34 @@
     </unit>
     <unit id="owners.reservation">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:85,86</note>
+        <note category="location">src/app/features/packages/package-owners.ts:87,88</note>
       </notes>
       <segment>
         <source>Under the reservation <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ res.pattern }}"/></pc> of <ph id="2" equiv="INTERPOLATION_1" disp="{{ res.repository }}"/>: a new name under it belongs to the reservation&apos;s owners.</source>
         <target>Unter der Reservierung <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ res.pattern }}"/></pc> von <ph id="2" equiv="INTERPOLATION_1" disp="{{ res.repository }}"/>: Ein neuer Name darunter gehört den Eigentümern der Reservierung.</target>
       </segment>
     </unit>
+    <unit id="owners.verdict.can">
+      <notes>
+        <note category="location">src/app/features/packages/package-owners.ts:97,98</note>
+      </notes>
+      <segment>
+        <source>You can publish the next version here.</source>
+        <target>Sie können hier die nächste Version veröffentlichen.</target>
+      </segment>
+    </unit>
+    <unit id="owners.verdict.cannot">
+      <notes>
+        <note category="location">src/app/features/packages/package-owners.ts:99,101</note>
+      </notes>
+      <segment>
+        <source>You cannot publish the next version here.</source>
+        <target>Sie können hier die nächste Version nicht veröffentlichen.</target>
+      </segment>
+    </unit>
     <unit id="owners.add-label">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:92,94</note>
+        <note category="location">src/app/features/packages/package-owners.ts:109,111</note>
       </notes>
       <segment>
         <source>Add an owner</source>
@@ -26943,7 +26983,7 @@
     </unit>
     <unit id="owners.add">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:104,105</note>
+        <note category="location">src/app/features/packages/package-owners.ts:121,122</note>
       </notes>
       <segment>
         <source> Add owner </source>
@@ -26952,7 +26992,7 @@
     </unit>
     <unit id="owners.publishers.heading">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:113,115</note>
+        <note category="location">src/app/features/packages/package-owners.ts:130,132</note>
       </notes>
       <segment>
         <source>Who may publish the next version</source>
@@ -26961,7 +27001,7 @@
     </unit>
     <unit id="owners.problem.already">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:245</note>
+        <note category="location">src/app/features/packages/package-owners.ts:294</note>
       </notes>
       <segment>
         <source>Already an owner.</source>
@@ -26970,7 +27010,7 @@
     </unit>
     <unit id="owners.list">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:251</note>
+        <note category="location">src/app/features/packages/package-owners.ts:300</note>
       </notes>
       <segment>
         <source>Owners in <ph id="0" equiv="repository" disp="this.repository()"/></source>
@@ -26979,7 +27019,7 @@
     </unit>
     <unit id="owners.added">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:272</note>
+        <note category="location">src/app/features/packages/package-owners.ts:321</note>
       </notes>
       <segment>
         <source>Owner added.</source>
@@ -26988,7 +27028,7 @@
     </unit>
     <unit id="owners.release.title">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:290</note>
+        <note category="location">src/app/features/packages/package-owners.ts:339</note>
       </notes>
       <segment>
         <source>Release <ph id="0" equiv="name" disp="this.name()"/>?</source>
@@ -26997,7 +27037,7 @@
     </unit>
     <unit id="owners.release.line">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:292</note>
+        <note category="location">src/app/features/packages/package-owners.ts:341</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="owner" disp="this.nameOf(o)"/> is its last owner in <ph id="1" equiv="repository" disp="this.repository()"/>. Released, the name has no owner: its next version needs someone who manages the repository, whose publish makes them its owners.</source>
@@ -27006,7 +27046,7 @@
     </unit>
     <unit id="owners.released">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:302</note>
+        <note category="location">src/app/features/packages/package-owners.ts:351</note>
       </notes>
       <segment>
         <source>Name released.</source>
@@ -27015,7 +27055,7 @@
     </unit>
     <unit id="owners.removed">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:302</note>
+        <note category="location">src/app/features/packages/package-owners.ts:351</note>
       </notes>
       <segment>
         <source>Owner removed.</source>
@@ -27024,8 +27064,8 @@
     </unit>
     <unit id="owners.heading">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:325,326</note>
-        <note category="location">src/app/features/packages/package-owners.ts:332,333</note>
+        <note category="location">src/app/features/packages/package-owners.ts:374,375</note>
+        <note category="location">src/app/features/packages/package-owners.ts:381,382</note>
       </notes>
       <segment>
         <source>Owners</source>
@@ -27034,7 +27074,7 @@
     </unit>
     <unit id="owners.loading">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:329,330</note>
+        <note category="location">src/app/features/packages/package-owners.ts:378,379</note>
       </notes>
       <segment>
         <source>Reading the package&apos;s owners.</source>
@@ -27358,20 +27398,1203 @@
         <target> Signatur hinzufügen </target>
       </segment>
     </unit>
+    <unit id="explain-page.who">
+      <notes>
+        <note category="location">src/app/features/permissions/explain-page.ts:49</note>
+      </notes>
+      <segment>
+        <source>Who</source>
+        <target>Wer</target>
+      </segment>
+    </unit>
+    <unit id="explain-page.principal">
+      <notes>
+        <note category="location">src/app/features/permissions/explain-page.ts:54,56</note>
+      </notes>
+      <segment>
+        <source>Person, group or service account</source>
+        <target>Person, Gruppe oder Servicekonto</target>
+      </segment>
+    </unit>
+    <unit id="explain-page.mapping">
+      <notes>
+        <note category="location">src/app/features/permissions/explain-page.ts:66,68</note>
+      </notes>
+      <segment>
+        <source>CI mapping</source>
+        <target>CI-Zuordnung</target>
+      </segment>
+    </unit>
+    <unit id="explain-page.token">
+      <notes>
+        <note category="location">src/app/features/permissions/explain-page.ts:81,83</note>
+      </notes>
+      <segment>
+        <source>Token ID</source>
+        <target>Token-ID</target>
+      </segment>
+    </unit>
+    <unit id="explain-page.token-hint">
+      <notes>
+        <note category="location">src/app/features/permissions/explain-page.ts:84,86</note>
+      </notes>
+      <segment>
+        <source>The ID a list of tokens shows, never the token itself.</source>
+        <target>Die ID, die eine Liste der Tokens zeigt, nie das Token selbst.</target>
+      </segment>
+    </unit>
+    <unit id="explain-page.action">
+      <notes>
+        <note category="location">src/app/features/permissions/explain-page.ts:92</note>
+      </notes>
+      <segment>
+        <source>Action</source>
+        <target>Aktion</target>
+      </segment>
+    </unit>
+    <unit id="explain-page.repository">
+      <notes>
+        <note category="location">src/app/features/permissions/explain-page.ts:96,98</note>
+      </notes>
+      <segment>
+        <source>Repository</source>
+        <target>Repository</target>
+      </segment>
+    </unit>
+    <unit id="explain-page.repository-hint">
+      <notes>
+        <note category="location">src/app/features/permissions/explain-page.ts:99,101</note>
+      </notes>
+      <segment>
+        <source>Its project and key, such as web/npm-internal.</source>
+        <target>Sein Projekt und sein Schlüssel, etwa web/npm-internal.</target>
+      </segment>
+    </unit>
+    <unit id="explain-page.package">
+      <notes>
+        <note category="location">src/app/features/permissions/explain-page.ts:103</note>
+      </notes>
+      <segment>
+        <source>Package (optional)</source>
+        <target>Paket (optional)</target>
+      </segment>
+    </unit>
+    <unit id="explain-page.advanced">
+      <notes>
+        <note category="location">src/app/features/permissions/explain-page.ts:105,106</note>
+      </notes>
+      <segment>
+        <source>Advanced</source>
+        <target>Erweitert</target>
+      </segment>
+    </unit>
+    <unit id="explain-page.path">
+      <notes>
+        <note category="location">src/app/features/permissions/explain-page.ts:110,112</note>
+      </notes>
+      <segment>
+        <source>Path instead of a package</source>
+        <target>Pfad statt eines Pakets</target>
+      </segment>
+    </unit>
+    <unit id="explain-page.endpoint">
+      <notes>
+        <note category="location">src/app/features/permissions/explain-page.ts:117,119</note>
+      </notes>
+      <segment>
+        <source>Limit to an endpoint</source>
+        <target>Auf einen Endpunkt beschränken</target>
+      </segment>
+    </unit>
+    <unit id="explain-page.endpoint-help">
+      <notes>
+        <note category="location">src/app/features/permissions/explain-page.ts:120,122</note>
+      </notes>
+      <segment>
+        <source>Apply the exposure rules of this endpoint, as a request through it meets them. Without one, no exposure rule is applied.</source>
+        <target>Die Freigaberegeln dieses Endpunkts anwenden, wie eine Anfrage über ihn sie trifft. Ohne Endpunkt wird keine Freigaberegel angewandt.</target>
+      </segment>
+    </unit>
+    <unit id="explain-page.ask">
+      <notes>
+        <note category="location">src/app/features/permissions/explain-page.ts:126,128</note>
+      </notes>
+      <segment>
+        <source>Explain</source>
+        <target>Erklären</target>
+      </segment>
+    </unit>
+    <unit id="explain-page.answer">
+      <notes>
+        <note category="location">src/app/features/permissions/explain-page.ts:134,135</note>
+      </notes>
+      <segment>
+        <source>Answer</source>
+        <target>Antwort</target>
+      </segment>
+    </unit>
+    <unit id="why.ask-again">
+      <notes>
+        <note category="location">src/app/features/permissions/explain-page.ts:138,139</note>
+        <note category="location">src/app/features/permissions/explain-why.ts:30,31</note>
+      </notes>
+      <segment>
+        <source> Ask again </source>
+        <target>Erneut fragen</target>
+      </segment>
+    </unit>
+    <unit id="explain-page.loading">
+      <notes>
+        <note category="location">src/app/features/permissions/explain-page.ts:143,146</note>
+      </notes>
+      <segment>
+        <source>Asking why.</source>
+        <target>Die Erklärung wird erfragt.</target>
+      </segment>
+    </unit>
+    <unit id="explain-page.heading">
+      <notes>
+        <note category="location">src/app/features/permissions/explain-page.ts:199</note>
+      </notes>
+      <segment>
+        <source>Explain access</source>
+        <target>Zugriff erklären</target>
+      </segment>
+    </unit>
+    <unit id="explain-page.intro">
+      <notes>
+        <note category="location">src/app/features/permissions/explain-page.ts:200</note>
+      </notes>
+      <segment>
+        <source>Why a person, a group, a service account, a CI mapping or a token can or cannot act on a repository.</source>
+        <target>Warum eine Person, eine Gruppe, ein Servicekonto, eine CI-Zuordnung oder ein Token in einem Repository handeln darf oder nicht.</target>
+      </segment>
+    </unit>
+    <unit id="explain-page.who-missing">
+      <notes>
+        <note category="location">src/app/features/permissions/explain-page.ts:201</note>
+      </notes>
+      <segment>
+        <source>Choose who to explain.</source>
+        <target>Wählen Sie, wessen Zugriff erklärt werden soll.</target>
+      </segment>
+    </unit>
+    <unit id="explain-page.repository-missing">
+      <notes>
+        <note category="location">src/app/features/permissions/explain-page.ts:202</note>
+      </notes>
+      <segment>
+        <source>Name the repository as project/key.</source>
+        <target>Nennen Sie das Repository als Projekt/Schlüssel.</target>
+      </segment>
+    </unit>
+    <unit id="explain-page.mapping-hint">
+      <notes>
+        <note category="location">src/app/features/permissions/explain-page.ts:203</note>
+      </notes>
+      <segment>
+        <source>Name the repository first: its project&apos;s CI mappings are offered.</source>
+        <target>Nennen Sie zuerst das Repository: Die CI-Zuordnungen seines Projekts werden angeboten.</target>
+      </segment>
+    </unit>
+    <unit id="explain-page.who.principal">
+      <notes>
+        <note category="location">src/app/features/permissions/explain-page.ts:207</note>
+      </notes>
+      <segment>
+        <source>A person, group or service account</source>
+        <target>Eine Person, Gruppe oder ein Servicekonto</target>
+      </segment>
+    </unit>
+    <unit id="explain-page.who.mapping">
+      <notes>
+        <note category="location">src/app/features/permissions/explain-page.ts:208</note>
+      </notes>
+      <segment>
+        <source>A CI mapping</source>
+        <target>Eine CI-Zuordnung</target>
+      </segment>
+    </unit>
+    <unit id="explain-page.who.token">
+      <notes>
+        <note category="location">src/app/features/permissions/explain-page.ts:209</note>
+      </notes>
+      <segment>
+        <source>A token</source>
+        <target>Ein Token</target>
+      </segment>
+    </unit>
+    <unit id="explain-page.who.anonymous">
+      <notes>
+        <note category="location">src/app/features/permissions/explain-page.ts:210</note>
+      </notes>
+      <segment>
+        <source>An anonymous visitor</source>
+        <target>Ein anonymer Besucher</target>
+      </segment>
+    </unit>
+    <unit id="why.loading">
+      <notes>
+        <note category="location">src/app/features/permissions/explain-why.ts:34,35</note>
+      </notes>
+      <segment>
+        <source>Asking why.</source>
+        <target>Die Erklärung wird erfragt.</target>
+      </segment>
+    </unit>
+    <unit id="why.label">
+      <notes>
+        <note category="location">src/app/features/permissions/explain-why.ts:63</note>
+      </notes>
+      <segment>
+        <source>Why?</source>
+        <target>Warum?</target>
+      </segment>
+    </unit>
+    <unit id="why.allowed">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:25</note>
+      </notes>
+      <segment>
+        <source>Allowed</source>
+        <target>Erlaubt</target>
+      </segment>
+    </unit>
+    <unit id="why.denied">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:25</note>
+      </notes>
+      <segment>
+        <source>Denied</source>
+        <target>Verweigert</target>
+      </segment>
+    </unit>
+    <unit id="why.subject.token">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:38</note>
+      </notes>
+      <segment>
+        <source>A token of <ph id="0" equiv="owner" disp="o"/></source>
+        <target>Ein Token von <ph id="0" equiv="owner" disp="o"/></target>
+      </segment>
+    </unit>
+    <unit id="why.subject.anonymous">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:41</note>
+      </notes>
+      <segment>
+        <source>An anonymous visitor</source>
+        <target>Ein anonymer Besucher</target>
+      </segment>
+    </unit>
+    <unit id="why.subject.group">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:43</note>
+      </notes>
+      <segment>
+        <source>A member of the group <ph id="0" equiv="group" disp="g"/></source>
+        <target>Ein Mitglied der Gruppe <ph id="0" equiv="group" disp="g"/></target>
+      </segment>
+    </unit>
+    <unit id="why.subject.account">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:45</note>
+      </notes>
+      <segment>
+        <source>The service account <ph id="0" equiv="account" disp="a"/></source>
+        <target>Das Servicekonto <ph id="0" equiv="account" disp="a"/></target>
+      </segment>
+    </unit>
+    <unit id="why.subject.mapping">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:47</note>
+      </notes>
+      <segment>
+        <source>The CI mapping <ph id="0" equiv="mapping" disp="m"/></source>
+        <target>Die CI-Zuordnung <ph id="0" equiv="mapping" disp="m"/></target>
+      </segment>
+    </unit>
+    <unit id="why.subject.user">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:49</note>
+      </notes>
+      <segment>
+        <source>The user <ph id="0" equiv="user" disp="u"/></source>
+        <target>Der Benutzer <ph id="0" equiv="user" disp="u"/></target>
+      </segment>
+    </unit>
+    <unit id="why.subject.other">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:51</note>
+      </notes>
+      <segment>
+        <source>The subject <ph id="0" equiv="principal" disp="p"/></source>
+        <target>Das Subjekt <ph id="0" equiv="principal" disp="p"/></target>
+      </segment>
+    </unit>
+    <unit id="why.where.package">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:58</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="package" disp="p"/> in <ph id="1" equiv="repository" disp="r"/></source>
+        <target><ph id="0" equiv="package" disp="p"/> in <ph id="1" equiv="repository" disp="r"/></target>
+      </segment>
+    </unit>
+    <unit id="why.where.path">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:59</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="path" disp="p"/> in <ph id="1" equiv="repository" disp="r"/></source>
+        <target><ph id="0" equiv="path" disp="p"/> in <ph id="1" equiv="repository" disp="r"/></target>
+      </segment>
+    </unit>
+    <unit id="why.where.repository">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:60</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="repository" disp="r"/></source>
+        <target><ph id="0" equiv="repository" disp="r"/></target>
+      </segment>
+    </unit>
+    <unit id="why.summary.token-allow">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:72</note>
+      </notes>
+      <segment>
+        <source>Your token can <ph id="0" equiv="actions" disp="a"/> <ph id="1" equiv="where" disp="p"/>.</source>
+        <target>Ihr Token darf <ph id="0" equiv="actions" disp="a"/> auf <ph id="1" equiv="where" disp="p"/>.</target>
+      </segment>
+    </unit>
+    <unit id="why.summary.token-deny">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:73</note>
+      </notes>
+      <segment>
+        <source>Your token cannot <ph id="0" equiv="actions" disp="a"/> <ph id="1" equiv="where" disp="p"/>.</source>
+        <target>Ihr Token darf <ph id="0" equiv="actions" disp="a"/> auf <ph id="1" equiv="where" disp="p"/> nicht.</target>
+      </segment>
+    </unit>
+    <unit id="why.summary.self-allow">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:77</note>
+      </notes>
+      <segment>
+        <source>You can <ph id="0" equiv="actions" disp="a"/> <ph id="1" equiv="where" disp="p"/>.</source>
+        <target>Sie dürfen <ph id="0" equiv="actions" disp="a"/> auf <ph id="1" equiv="where" disp="p"/>.</target>
+      </segment>
+    </unit>
+    <unit id="why.summary.self-deny">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:78</note>
+      </notes>
+      <segment>
+        <source>You cannot <ph id="0" equiv="actions" disp="a"/> <ph id="1" equiv="where" disp="p"/>.</source>
+        <target>Sie dürfen <ph id="0" equiv="actions" disp="a"/> auf <ph id="1" equiv="where" disp="p"/> nicht.</target>
+      </segment>
+    </unit>
+    <unit id="why.summary.allow">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:81</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="who" disp="w"/> can <ph id="1" equiv="actions" disp="a"/> <ph id="2" equiv="where" disp="p"/>.</source>
+        <target><ph id="0" equiv="who" disp="w"/> darf <ph id="1" equiv="actions" disp="a"/> auf <ph id="2" equiv="where" disp="p"/>.</target>
+      </segment>
+    </unit>
+    <unit id="why.summary.conditional">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:83</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="who" disp="w"/> can <ph id="1" equiv="actions" disp="a"/> <ph id="2" equiv="where" disp="p"/> only in some of its jobs.</source>
+        <target><ph id="0" equiv="who" disp="w"/> darf <ph id="1" equiv="actions" disp="a"/> auf <ph id="2" equiv="where" disp="p"/> nur in einigen seiner Jobs.</target>
+      </segment>
+    </unit>
+    <unit id="why.summary.deny">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:85</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="who" disp="w"/> cannot <ph id="1" equiv="actions" disp="a"/> <ph id="2" equiv="where" disp="p"/>.</source>
+        <target><ph id="0" equiv="who" disp="w"/> darf <ph id="1" equiv="actions" disp="a"/> auf <ph id="2" equiv="where" disp="p"/> nicht.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.principal-inactive">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:99</note>
+      </notes>
+      <segment>
+        <source>The principal is disabled or locked: it holds no working credential.</source>
+        <target>Der Prinzipal ist deaktiviert oder gesperrt: Er hat keine gültige Anmeldung.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.principal-anonymous">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:100</note>
+      </notes>
+      <segment>
+        <source>An anonymous visitor: a request without a credential.</source>
+        <target>Ein anonymer Besucher: eine Anfrage ohne Anmeldedaten.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.principal-active">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:101</note>
+      </notes>
+      <segment>
+        <source>The principal is active.</source>
+        <target>Der Prinzipal ist aktiv.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.credential-ended">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:103</note>
+      </notes>
+      <segment>
+        <source>The token was revoked or has expired: it holds no working credential.</source>
+        <target>Das Token wurde widerrufen oder ist abgelaufen: Es ist keine gültige Anmeldung.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.credential-token">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:104</note>
+      </notes>
+      <segment>
+        <source>The token is valid. Its scope is a ceiling over what its owner holds.</source>
+        <target>Das Token ist gültig. Sein Geltungsbereich ist eine Obergrenze dessen, was sein Besitzer darf.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.credential-own">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:105</note>
+      </notes>
+      <segment>
+        <source>Your own sign-in, as it asked this question.</source>
+        <target>Ihre eigene Anmeldung, mit der Sie diese Frage gestellt haben.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.exposure-allow">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:107</note>
+      </notes>
+      <segment>
+        <source>It is exposed through the endpoint <ph id="0" equiv="endpoint" disp="e"/>.</source>
+        <target>Der Endpunkt <ph id="0" equiv="endpoint" disp="e"/> gibt es frei.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.exposure-read-only">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:109</note>
+      </notes>
+      <segment>
+        <source>The endpoint <ph id="0" equiv="endpoint" disp="e"/> serves content under exposure rules and takes no write.</source>
+        <target>Der Endpunkt <ph id="0" equiv="endpoint" disp="e"/> liefert Inhalte nach Freigaberegeln und nimmt keinen Schreibzugriff an.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.exposure-deny">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:111</note>
+      </notes>
+      <segment>
+        <source>The endpoint <ph id="0" equiv="endpoint" disp="e"/> does not expose it: no enabled rule admits it.</source>
+        <target>Der Endpunkt <ph id="0" equiv="endpoint" disp="e"/> gibt es nicht frei: Keine eingeschaltete Regel lässt es zu.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.repository">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:113</note>
+      </notes>
+      <segment>
+        <source>No repository of this name is known.</source>
+        <target>Kein Repository dieses Namens ist bekannt.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.anonymous-virtual">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:115</note>
+      </notes>
+      <segment>
+        <source>An anonymous visitor reads through a virtual repository only where it and every member have public artifacts.</source>
+        <target>Ein anonymer Besucher liest über ein virtuelles Repository nur, wo es und jedes Mitglied öffentliche Artefakte haben.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.gate-deny">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:118</note>
+      </notes>
+      <segment>
+        <source>Without read on the virtual repository nothing passes through it.</source>
+        <target>Ohne read auf dem virtuellen Repository gelangt nichts durch es hindurch.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.gate-allow">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:119</note>
+      </notes>
+      <segment>
+        <source>Read on the virtual repository opens it; the content is decided on the member that holds it.</source>
+        <target>read auf dem virtuellen Repository öffnet es; über den Inhalt entscheidet das Mitglied, das ihn enthält.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.target-none">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:122</note>
+      </notes>
+      <segment>
+        <source>The virtual repository has no deploy target, so it takes no write.</source>
+        <target>Das virtuelle Repository hat kein Ziel für Veröffentlichungen und nimmt daher keinen Schreibzugriff an.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.target">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:123</note>
+      </notes>
+      <segment>
+        <source>A write is decided on the deploy target <ph id="0" equiv="repository" disp="r"/>.</source>
+        <target>Über einen Schreibzugriff entscheidet das Ziel für Veröffentlichungen <ph id="0" equiv="repository" disp="r"/>.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.bypass">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:125</note>
+      </notes>
+      <segment>
+        <source>A system role holds <ph id="0" equiv="capability" disp="c"/>, which passes every check.</source>
+        <target>Eine Systemrolle hat <ph id="0" equiv="capability" disp="c"/>, das jede Prüfung besteht.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.metadata-read">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:129</note>
+      </notes>
+      <segment>
+        <source>With <ph id="0" equiv="capability" disp="c"/>, the metadata of every repository is read, never an artifact.</source>
+        <target>Mit <ph id="0" equiv="capability" disp="c"/> werden die Metadaten jedes Repositorys gelesen, nie ein Artefakt.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.grant-one">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:133</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="action" disp="v"/> is granted by one source:</source>
+        <target><ph id="0" equiv="action" disp="v"/> wird von einer Quelle gewährt:</target>
+      </segment>
+    </unit>
+    <unit id="why.step.grant-many">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:134</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="action" disp="v"/> is granted by <ph id="1" equiv="count" disp="n"/> sources:</source>
+        <target><ph id="0" equiv="action" disp="v"/> wird von <ph id="1" equiv="count" disp="n"/> Quellen gewährt:</target>
+      </segment>
+    </unit>
+    <unit id="why.step.grant-conditional">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:137</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="action" disp="v"/> is granted only to a CI job whose claims render to this coordinate:</source>
+        <target><ph id="0" equiv="action" disp="v"/> erhält nur ein CI-Job, dessen Claims auf diese Koordinate passen:</target>
+      </segment>
+    </unit>
+    <unit id="why.step.grant-unlisted">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:139</note>
+      </notes>
+      <segment>
+        <source>The repository is unlisted: its level reads no listing, and no grant gives it.</source>
+        <target>Das Repository ist nicht gelistet: Seine Stufe erlaubt keine Auflistung, und keine Berechtigung gewährt sie.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.grant-none">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:140</note>
+      </notes>
+      <segment>
+        <source>No policy, project role or account grant gives <ph id="0" equiv="action" disp="v"/> here.</source>
+        <target>Keine Richtlinie, keine Projektrolle und keine Kontoberechtigung gewährt hier <ph id="0" equiv="action" disp="v"/>.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.scope-deny">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:143</note>
+      </notes>
+      <segment>
+        <source>The token&apos;s scope does not admit <ph id="0" equiv="action" disp="v"/> here: a scope is a ceiling over what its owner holds.</source>
+        <target>Der Geltungsbereich des Tokens lässt <ph id="0" equiv="action" disp="v"/> hier nicht zu: Ein Geltungsbereich ist eine Obergrenze dessen, was sein Besitzer darf.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.scope-allow">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:144</note>
+      </notes>
+      <segment>
+        <source>The token&apos;s scope admits it.</source>
+        <target>Der Geltungsbereich des Tokens lässt es zu.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.caps-manage">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:147</note>
+      </notes>
+      <segment>
+        <source>A CI token never holds <ph id="0" equiv="action" disp="v"/>.</source>
+        <target>Ein CI-Token hat nie <ph id="0" equiv="action" disp="v"/>.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.caps">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:148</note>
+      </notes>
+      <segment>
+        <source>The CI mapping&apos;s cap keeps what it grants to reading.</source>
+        <target>Die Obergrenze der CI-Zuordnung beschränkt, was sie gewährt, auf das Lesen.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.shadowing">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:153</note>
+      </notes>
+      <segment>
+        <source>Not checked here: the first version of a name that a remote member of a virtual repository serves needs <ph id="0" equiv="action" disp="v"/> or a covering claim.</source>
+        <target>Hier nicht geprüft: Die erste Version eines Namens, die ein Remote-Mitglied eines virtuellen Repositorys liefert, braucht <ph id="0" equiv="action" disp="v"/> oder einen abdeckenden Claim.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.populate">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:158</note>
+      </notes>
+      <segment>
+        <source>A read the cache cannot answer fetches from the upstream, which needs <ph id="0" equiv="action" disp="v"/>.</source>
+        <target>Ein Lesezugriff, den der Cache nicht beantworten kann, holt beim Upstream, wofür <ph id="0" equiv="action" disp="v"/> nötig ist.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.populate-plain">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:159</note>
+      </notes>
+      <segment>
+        <source>A read the cache cannot answer fetches from the upstream.</source>
+        <target>Ein Lesezugriff, den der Cache nicht beantworten kann, holt beim Upstream.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.level-allow">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:167</note>
+      </notes>
+      <segment>
+        <source>The visibility level is <ph id="0" equiv="level" disp="l"/>, which admits this subject.</source>
+        <target>Die Sichtbarkeitsstufe ist <ph id="0" equiv="level" disp="l"/> und lässt dieses Subjekt zu.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.level-unlisted">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:169</note>
+      </notes>
+      <segment>
+        <source>The level is <ph id="0" equiv="level" disp="l"/>: it admits the repository&apos;s files by their paths, never a listing of it.</source>
+        <target>Die Stufe ist <ph id="0" equiv="level" disp="l"/>: Sie lässt die Dateien des Repositorys über ihre Pfade zu, nie eine Auflistung.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.level-external">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:172</note>
+      </notes>
+      <segment>
+        <source>The level is <ph id="0" equiv="level" disp="l"/>: it admits internal users only, and this subject is external.</source>
+        <target>Die Stufe ist <ph id="0" equiv="level" disp="l"/>: Sie lässt nur interne Benutzer zu, und dieses Subjekt ist extern.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.level-private">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:174</note>
+      </notes>
+      <segment>
+        <source>The level is <ph id="0" equiv="level" disp="l"/>: it admits no one beyond the grants.</source>
+        <target>Die Stufe ist <ph id="0" equiv="level" disp="l"/>: Sie lässt niemanden über die Berechtigungen hinaus zu.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.level-none">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:175</note>
+      </notes>
+      <segment>
+        <source>The level is <ph id="0" equiv="level" disp="l"/>: it admits nothing more for this subject.</source>
+        <target>Die Stufe ist <ph id="0" equiv="level" disp="l"/>: Sie lässt für dieses Subjekt nichts darüber hinaus zu.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.ownership-conditional">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:183</note>
+      </notes>
+      <segment>
+        <source>Only a job of the project that claims the name publishes it; a token of the job answers for one job.</source>
+        <target>Nur ein Job des Projekts, das den Namen beansprucht, veröffentlicht ihn; für einen Job antwortet ein Token des Jobs.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.ownership-bypass">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:187</note>
+      </notes>
+      <segment>
+        <source>With <ph id="0" equiv="capability" disp="c"/>, any name is published, whoever owns it.</source>
+        <target>Mit <ph id="0" equiv="capability" disp="c"/> wird jeder Name veröffentlicht, wem er auch gehört.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.ownership-owner">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:190</note>
+      </notes>
+      <segment>
+        <source>An owner of the name publishes its next version. Its owners:</source>
+        <target>Ein Eigentümer des Namens veröffentlicht seine nächste Version. Seine Eigentümer:</target>
+      </segment>
+    </unit>
+    <unit id="why.step.ownership-owner-reserved">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:192</note>
+      </notes>
+      <segment>
+        <source>Under the reservation <ph id="0" equiv="pattern" disp="p"/>, its owners publish a new name.</source>
+        <target>Unter der Reservierung <ph id="0" equiv="pattern" disp="p"/> veröffentlichen ihre Eigentümer einen neuen Namen.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.ownership-owner-plain">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:193</note>
+      </notes>
+      <segment>
+        <source>An owner of the name publishes its next version.</source>
+        <target>Ein Eigentümer des Namens veröffentlicht seine nächste Version.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.ownership-manage">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:195</note>
+      </notes>
+      <segment>
+        <source>With <ph id="0" equiv="action" disp="v"/>, a name is published whatever its owners.</source>
+        <target>Mit <ph id="0" equiv="action" disp="v"/> wird ein Name veröffentlicht, wer auch seine Eigentümer sind.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.ownership-free">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:197</note>
+      </notes>
+      <segment>
+        <source>Nobody owns or reserves the name: whoever may deploy publishes it.</source>
+        <target>Niemand besitzt oder reserviert den Namen: Wer veröffentlichen darf, veröffentlicht ihn.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.ownership-others-hidden">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:199</note>
+      </notes>
+      <segment>
+        <source>The name is owned by others.</source>
+        <target>Der Name gehört anderen.</target>
+      </segment>
+    </unit>
+    <unit id="why.step.ownership-others">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:200</note>
+      </notes>
+      <segment>
+        <source>The name belongs to other owners:</source>
+        <target>Der Name gehört anderen Eigentümern:</target>
+      </segment>
+    </unit>
+    <unit id="why.step.ownership-reserved">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:202</note>
+      </notes>
+      <segment>
+        <source>The name lies under the reservation <ph id="0" equiv="pattern" disp="p"/>, which other owners hold:</source>
+        <target>Der Name liegt unter der Reservierung <ph id="0" equiv="pattern" disp="p"/>, die andere Eigentümer halten:</target>
+      </segment>
+    </unit>
+    <unit id="why.step.ownership-versions">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:204</note>
+      </notes>
+      <segment>
+        <source>Nobody owns the name and it holds versions: its next version needs <ph id="0" equiv="action" disp="v"/>.</source>
+        <target>Niemand besitzt den Namen, und er hat Versionen: Seine nächste Version braucht <ph id="0" equiv="action" disp="v"/>.</target>
+      </segment>
+    </unit>
+    <unit id="why.source.via">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:211</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="source" disp="b"/>, through <ph id="1" equiv="via" disp="v"/></source>
+        <target><ph id="0" equiv="source" disp="b"/>, über <ph id="1" equiv="via" disp="v"/></target>
+      </segment>
+    </unit>
+    <unit id="why.source.project-policy">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:218</note>
+      </notes>
+      <segment>
+        <source>The policy <ph id="0" equiv="policy" disp="n"/> of the project <ph id="1" equiv="project" disp="p"/></source>
+        <target>Die Richtlinie <ph id="0" equiv="policy" disp="n"/> des Projekts <ph id="1" equiv="project" disp="p"/></target>
+      </segment>
+    </unit>
+    <unit id="why.source.policy">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:219</note>
+      </notes>
+      <segment>
+        <source>The global policy <ph id="0" equiv="policy" disp="n"/></source>
+        <target>Die globale Richtlinie <ph id="0" equiv="policy" disp="n"/></target>
+      </segment>
+    </unit>
+    <unit id="why.source.role">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:221</note>
+      </notes>
+      <segment>
+        <source>The role <ph id="0" equiv="role" disp="r"/> in the project <ph id="1" equiv="project" disp="p"/></source>
+        <target>Die Rolle <ph id="0" equiv="role" disp="r"/> im Projekt <ph id="1" equiv="project" disp="p"/></target>
+      </segment>
+    </unit>
+    <unit id="why.source.account">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:223</note>
+      </notes>
+      <segment>
+        <source>The repository&apos;s own service account <ph id="0" equiv="account" disp="n"/></source>
+        <target>Das eigene Servicekonto des Repositorys <ph id="0" equiv="account" disp="n"/></target>
+      </segment>
+    </unit>
+    <unit id="why.source.system-role">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:225</note>
+      </notes>
+      <segment>
+        <source>The system role <ph id="0" equiv="role" disp="r"/></source>
+        <target>Die Systemrolle <ph id="0" equiv="role" disp="r"/></target>
+      </segment>
+    </unit>
+    <unit id="why.source.capability">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:227</note>
+      </notes>
+      <segment>
+        <source>The capability <ph id="0" equiv="capability" disp="c"/></source>
+        <target>Die Fähigkeit <ph id="0" equiv="capability" disp="c"/></target>
+      </segment>
+    </unit>
+    <unit id="why.source.visibility">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:229</note>
+      </notes>
+      <segment>
+        <source>The visibility level <ph id="0" equiv="level" disp="l"/></source>
+        <target>Die Sichtbarkeitsstufe <ph id="0" equiv="level" disp="l"/></target>
+      </segment>
+    </unit>
+    <unit id="why.source.ci-inline-template">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:234</note>
+      </notes>
+      <segment>
+        <source>Inline grant <ph id="0" equiv="ordinal" disp="n"/> of the CI mapping, rendered from a job&apos;s claims: <ph id="1" equiv="template" disp="t"/></source>
+        <target>Berechtigung <ph id="0" equiv="ordinal" disp="n"/> der CI-Zuordnung, aus den Claims eines Jobs gebildet: <ph id="1" equiv="template" disp="t"/></target>
+      </segment>
+    </unit>
+    <unit id="why.source.ci-inline">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:238</note>
+      </notes>
+      <segment>
+        <source>Inline grant <ph id="0" equiv="ordinal" disp="n"/> of the CI mapping</source>
+        <target>Berechtigung <ph id="0" equiv="ordinal" disp="n"/> der CI-Zuordnung</target>
+      </segment>
+    </unit>
+    <unit id="why.source.ownership">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:240</note>
+      </notes>
+      <segment>
+        <source>An owner of the name or its reservation</source>
+        <target>Ein Eigentümer des Namens oder seiner Reservierung</target>
+      </segment>
+    </unit>
+    <unit id="why.text.principals">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:305</note>
+      </notes>
+      <segment>
+        <source>Principals: <ph id="0" equiv="list" disp="x.subject.principals.join(&apos;, &apos;) || &apos;—&apos;"/></source>
+        <target>Prinzipale: <ph id="0" equiv="list" disp="x.subject.principals.join(&apos;, &apos;) || &apos;—&apos;"/></target>
+      </segment>
+    </unit>
+    <unit id="why.text.role">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:308</note>
+      </notes>
+      <segment>
+        <source>Project role: <ph id="0" equiv="role" disp="r.role"/> in <ph id="1" equiv="project" disp="r.project"/> through <ph id="2" equiv="via" disp="r.via.join(&apos;, &apos;)"/></source>
+        <target>Projektrolle: <ph id="0" equiv="role" disp="r.role"/> in <ph id="1" equiv="project" disp="r.project"/> über <ph id="2" equiv="via" disp="r.via.join(&apos;, &apos;)"/></target>
+      </segment>
+    </unit>
+    <unit id="why.text.no-endpoint">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:310</note>
+      </notes>
+      <segment>
+        <source>Endpoint: none, so no exposure rule was applied.</source>
+        <target>Endpunkt: keiner, daher wurde keine Freigaberegel angewandt.</target>
+      </segment>
+    </unit>
+    <unit id="why.text.endpoint">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:311</note>
+      </notes>
+      <segment>
+        <source>Endpoint: <ph id="0" equiv="endpoint" disp="x.coordinate.endpoint"/></source>
+        <target>Endpunkt: <ph id="0" equiv="endpoint" disp="x.coordinate.endpoint"/></target>
+      </segment>
+    </unit>
+    <unit id="why.text.decides">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:313</note>
+      </notes>
+      <segment>
+        <source>decides</source>
+        <target>entscheidet</target>
+      </segment>
+    </unit>
+    <unit id="why.text.epoch">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:320</note>
+      </notes>
+      <segment>
+        <source>Answered at epoch <ph id="0" equiv="epoch" disp="x.epoch"/>.</source>
+        <target>Beantwortet mit Epoche <ph id="0" equiv="epoch" disp="x.epoch"/>.</target>
+      </segment>
+    </unit>
+    <unit id="token-table.scope.admin">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:359</note>
+        <note category="location">src/app/shared/access/token-table.ts:17</note>
+      </notes>
+      <segment>
+        <source>Administrator: everything on this installation</source>
+        <target>Administrator: alles auf dieser Installation</target>
+      </segment>
+    </unit>
+    <unit id="token-table.scope.inherit">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:360</note>
+        <note category="location">src/app/shared/access/token-table.ts:19</note>
+      </notes>
+      <segment>
+        <source>All repository permissions of the owner, without administration</source>
+        <target>Alle Repository-Rechte des Besitzers, ohne Administration</target>
+      </segment>
+    </unit>
+    <unit id="token-table.scope.none">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:361</note>
+        <note category="location">src/app/shared/access/token-table.ts:24</note>
+      </notes>
+      <segment>
+        <source>No repository access</source>
+        <target>Kein Repository-Zugriff</target>
+      </segment>
+    </unit>
+    <unit id="why.scope.grants">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:362</note>
+      </notes>
+      <segment>
+        <source>Repository grants: <ph id="0" equiv="count" disp="s.grants"/></source>
+        <target>Repository-Berechtigungen: <ph id="0" equiv="count" disp="s.grants"/></target>
+      </segment>
+    </unit>
+    <unit id="why.scope.system">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation-words.ts:363</note>
+      </notes>
+      <segment>
+        <source>system: <ph id="0" equiv="list" disp="s.system.join(&apos;, &apos;)"/></source>
+        <target>System: <ph id="0" equiv="list" disp="s.system.join(&apos;, &apos;)"/></target>
+      </segment>
+    </unit>
+    <unit id="why.conditional-note">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation.ts:55,58</note>
+      </notes>
+      <segment>
+        <source> Some of the mapping&apos;s jobs may hold it: a grant renders from the job&apos;s claims. The answer for one job needs one of its tokens. </source>
+        <target>Einige Jobs der Zuordnung können es dürfen: Eine Berechtigung wird aus den Claims des Jobs gebildet. Die Antwort für einen Job braucht eines seiner Tokens.</target>
+      </segment>
+    </unit>
+    <unit id="why.every-check">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation.ts:64</note>
+      </notes>
+      <segment>
+        <source>Every check</source>
+        <target>Jede Prüfung</target>
+      </segment>
+    </unit>
+    <unit id="why.fact.principals">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation.ts:76,78</note>
+      </notes>
+      <segment>
+        <source>Principals</source>
+        <target>Prinzipale</target>
+      </segment>
+    </unit>
+    <unit id="why.fact.no-principals">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation.ts:86,89</note>
+      </notes>
+      <segment>
+        <source>None</source>
+        <target>Keine</target>
+      </segment>
+    </unit>
+    <unit id="why.fact.role">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation.ts:90,92</note>
+      </notes>
+      <segment>
+        <source>Project role</source>
+        <target>Projektrolle</target>
+      </segment>
+    </unit>
+    <unit id="why.fact.role-value">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation.ts:92,93</note>
+      </notes>
+      <segment>
+        <source><pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ r.role }}"/></pc> in <pc id="2" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [routerLink]=&quot;[&apos;/projects&apos;, r.project, &apos;members&apos;]&quot; translate=&quot;no&quot;&gt;" dispEnd="&lt;/a&gt;"><ph id="3" equiv="INTERPOLATION_1" disp="{{ r.project }}"/></pc>, through <ph id="4" equiv="INTERPOLATION_2" disp="{{ r.via.join(&apos;, &apos;) }}"/></source>
+        <target><pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ r.role }}"/></pc> in <pc id="2" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [routerLink]=&quot;[&apos;/projects&apos;, r.project, &apos;members&apos;]&quot; translate=&quot;no&quot;&gt;" dispEnd="&lt;/a&gt;"><ph id="3" equiv="INTERPOLATION_1" disp="{{ r.project }}"/></pc>, über <ph id="4" equiv="INTERPOLATION_2" disp="{{ r.via.join(&apos;, &apos;) }}"/></target>
+      </segment>
+    </unit>
+    <unit id="why.fact.token">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation.ts:96,97</note>
+      </notes>
+      <segment>
+        <source>Token</source>
+        <target>Token</target>
+      </segment>
+    </unit>
+    <unit id="why.fact.scope">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation.ts:100,101</note>
+      </notes>
+      <segment>
+        <source>Scope</source>
+        <target>Geltungsbereich</target>
+      </segment>
+    </unit>
+    <unit id="why.fact.project-identity">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation.ts:104,105</note>
+      </notes>
+      <segment>
+        <source>CI project</source>
+        <target>CI-Projekt</target>
+      </segment>
+    </unit>
+    <unit id="why.fact.endpoint">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation.ts:107,109</note>
+      </notes>
+      <segment>
+        <source>Endpoint</source>
+        <target>Endpunkt</target>
+      </segment>
+    </unit>
+    <unit id="why.fact.no-endpoint">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation.ts:112,115</note>
+      </notes>
+      <segment>
+        <source>None: no exposure rule was applied</source>
+        <target>Keiner: Es wurde keine Freigaberegel angewandt</target>
+      </segment>
+    </unit>
+    <unit id="why.copy-text">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation.ts:128,129</note>
+      </notes>
+      <segment>
+        <source>Copy as text</source>
+        <target>Als Text kopieren</target>
+      </segment>
+    </unit>
+    <unit id="why.copy-json">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation.ts:132,133</note>
+      </notes>
+      <segment>
+        <source>Copy as JSON</source>
+        <target>Als JSON kopieren</target>
+      </segment>
+    </unit>
+    <unit id="why.decides">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation.ts:146,148</note>
+      </notes>
+      <segment>
+        <source>Decides</source>
+        <target>Entscheidet</target>
+      </segment>
+    </unit>
+    <unit id="why.rule">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation.ts:178</note>
+      </notes>
+      <segment>
+        <source>Rule</source>
+        <target>Regel</target>
+      </segment>
+    </unit>
+    <unit id="why.steps">
+      <notes>
+        <note category="location">src/app/features/permissions/explanation.ts:320</note>
+      </notes>
+      <segment>
+        <source>The checks in the order they are evaluated</source>
+        <target>Die Prüfungen in der Reihenfolge ihrer Auswertung</target>
+      </segment>
+    </unit>
     <unit id="route.permissions.new.title">
       <notes>
-        <note category="location">src/app/features/permissions/permissions.routes.ts:12</note>
-        <note category="location">src/app/features/permissions/permissions.routes.ts:34</note>
+        <note category="location">src/app/features/permissions/permissions.routes.ts:15</note>
+        <note category="location">src/app/features/permissions/permissions.routes.ts:42</note>
       </notes>
       <segment>
         <source>New permission policy</source>
         <target>Neue Berechtigungs&#xAD;richtlinie</target>
       </segment>
     </unit>
+    <unit id="route.permissions.explain.title">
+      <notes>
+        <note category="location">src/app/features/permissions/permissions.routes.ts:20</note>
+      </notes>
+      <segment>
+        <source>Explain access</source>
+        <target>Zugriff erklären</target>
+      </segment>
+    </unit>
     <unit id="route.permissions.detail.title">
       <notes>
-        <note category="location">src/app/features/permissions/permissions.routes.ts:17</note>
-        <note category="location">src/app/features/permissions/permissions.routes.ts:39</note>
+        <note category="location">src/app/features/permissions/permissions.routes.ts:25</note>
+        <note category="location">src/app/features/permissions/permissions.routes.ts:47</note>
       </notes>
       <segment>
         <source>Permission policy</source>
@@ -27534,7 +28757,7 @@
     <unit id="policy.general">
       <notes>
         <note category="location">src/app/features/permissions/policy-editor.html:44,45</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:428</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:429</note>
       </notes>
       <segment>
         <source>General</source>
@@ -27544,7 +28767,7 @@
     <unit id="policy.name">
       <notes>
         <note category="location">src/app/features/permissions/policy-editor.html:50,51</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:422</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:423</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -27554,7 +28777,7 @@
     <unit id="policy.description">
       <notes>
         <note category="location">src/app/features/permissions/policy-editor.html:60,62</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:423</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:424</note>
         <note category="location">src/app/features/permissions/policy-model.ts:117</note>
       </notes>
       <segment>
@@ -27638,7 +28861,7 @@
     <unit id="policy.resources">
       <notes>
         <note category="location">src/app/features/permissions/policy-editor.html:139,140</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:427</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:428</note>
       </notes>
       <segment>
         <source>Repositories and patterns</source>
@@ -27657,7 +28880,7 @@
     <unit id="policy.repositories">
       <notes>
         <note category="location">src/app/features/permissions/policy-editor.html:147,149</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:424</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:425</note>
         <note category="location">src/app/features/permissions/policy-model.ts:118</note>
       </notes>
       <segment>
@@ -27731,7 +28954,7 @@
     <unit id="policy.packages">
       <notes>
         <note category="location">src/app/features/permissions/policy-editor.html:190,191</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:425</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:426</note>
         <note category="location">src/app/features/permissions/policy-model.ts:114</note>
       </notes>
       <segment>
@@ -27771,8 +28994,8 @@
     <unit id="policy.paths">
       <notes>
         <note category="location">src/app/features/permissions/policy-editor.html:198</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:107</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:426</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:108</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:427</note>
         <note category="location">src/app/features/permissions/policy-model.ts:115</note>
       </notes>
       <segment>
@@ -28068,9 +29291,18 @@
         <target>Prüfen und speichern</target>
       </segment>
     </unit>
+    <unit id="policy.test">
+      <notes>
+        <note category="location">src/app/features/permissions/policy-editor.html:342,344</note>
+      </notes>
+      <segment>
+        <source>Test this policy</source>
+        <target>Diese Richtlinie testen</target>
+      </segment>
+    </unit>
     <unit id="policy.fix-first">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:341,343</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:345,347</note>
       </notes>
       <segment>
         <source>Fix the problems in the preview first.</source>
@@ -28079,7 +29311,7 @@
     </unit>
     <unit id="policy.loading">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:346,348</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:350,352</note>
       </notes>
       <segment>
         <source>Loading the policy.</source>
@@ -28088,7 +29320,7 @@
     </unit>
     <unit id="policy.paths-help">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:106</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:107</note>
       </notes>
       <segment>
         <source>A path pattern names a package or a folder, never a version or a file of one. A pattern the format places inside a package is refused, and so is a pattern that narrows a repository whose packages have no path of their own, such as a Debian one.</source>
@@ -28097,7 +29329,7 @@
     </unit>
     <unit id="policy.test.packages">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:201</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:202</note>
       </notes>
       <segment>
         <source>Package name</source>
@@ -28106,7 +29338,7 @@
     </unit>
     <unit id="policy.test.paths">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:202</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:203</note>
       </notes>
       <segment>
         <source>Path</source>
@@ -28115,7 +29347,7 @@
     </unit>
     <unit id="policy.preset">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:225</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:226</note>
       </notes>
       <segment>
         <source>Preset</source>
@@ -28124,7 +29356,7 @@
     </unit>
     <unit id="policy.draft-restored">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:269</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:270</note>
       </notes>
       <segment>
         <source>Your entries were restored. Save the policy again.</source>
@@ -28133,7 +29365,7 @@
     </unit>
     <unit id="policy.name-hint-project">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:294</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:295</note>
       </notes>
       <segment>
         <source>Unique within the project <ph id="0" equiv="project" disp="key"/> and cannot be changed later.</source>
@@ -28142,7 +29374,7 @@
     </unit>
     <unit id="policy.name-hint">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:295</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:296</note>
       </notes>
       <segment>
         <source>Cannot be changed later.</source>
@@ -28151,7 +29383,7 @@
     </unit>
     <unit id="policy.repositories-hint-project">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:300</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:301</note>
       </notes>
       <segment>
         <source>One per line: a key (npm-internal), a pattern (npm-team-*) or a class (@any-local, @any-remote, @any-virtual, @any), optionally with a format (@any-local:npm).</source>
@@ -28160,7 +29392,7 @@
     </unit>
     <unit id="policy.repositories-hint">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:301</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:302</note>
       </notes>
       <segment>
         <source>One per line: project/key (web/npm-internal), a pattern (web/npm-team-*, */npm-remote) or a class of every project (@any-local, @any), optionally with a format (@any-local:npm, */*:npm).</source>
@@ -28169,7 +29401,7 @@
     </unit>
     <unit id="policy.project-repos-label">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:303</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:304</note>
       </notes>
       <segment>
         <source>Repositories of the project</source>
@@ -28178,7 +29410,7 @@
     </unit>
     <unit id="policy.pointer-entry">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:420</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:421</note>
       </notes>
       <segment>
         <source>Entry <ph id="0" equiv="n" disp="n"/></source>
@@ -28187,7 +29419,7 @@
     </unit>
     <unit id="policy.name-invalid">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:433</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:434</note>
       </notes>
       <segment>
         <source>Use lower-case letters, digits, dots, hyphens and underscores, starting with a letter or digit, at most 128 characters.</source>
@@ -28196,7 +29428,7 @@
     </unit>
     <unit id="policy.test.unrestricted">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:447</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:463</note>
       </notes>
       <segment>
         <source>Matches: this list has no include pattern, so it is not restricted.</source>
@@ -28205,7 +29437,7 @@
     </unit>
     <unit id="policy.test.included">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:449</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:465</note>
       </notes>
       <segment>
         <source>Matches: included by <ph id="0" equiv="pattern" disp="v.pattern"/>.</source>
@@ -28214,7 +29446,7 @@
     </unit>
     <unit id="policy.test.excluded">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:451</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:467</note>
       </notes>
       <segment>
         <source>Does not match: excluded by <ph id="0" equiv="pattern" disp="v.pattern"/>.</source>
@@ -28223,7 +29455,7 @@
     </unit>
     <unit id="policy.test.not-included">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:453</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:469</note>
       </notes>
       <segment>
         <source>Does not match: no include pattern matches.</source>
@@ -28232,7 +29464,7 @@
     </unit>
     <unit id="policy.test.invalid">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:455</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:471</note>
       </notes>
       <segment>
         <source>The pattern <ph id="0" equiv="pattern" disp="v.pattern"/> is not valid.</source>
@@ -28241,7 +29473,7 @@
     </unit>
     <unit id="policy.created">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:533</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:549</note>
       </notes>
       <segment>
         <source>Policy created.</source>
@@ -28250,9 +29482,9 @@
     </unit>
     <unit id="policy.saved">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:539</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:597</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:602</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:555</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:613</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:618</note>
       </notes>
       <segment>
         <source>Policy saved.</source>
@@ -28261,7 +29493,7 @@
     </unit>
     <unit id="policy.epoch-stored">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:576</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:592</note>
       </notes>
       <segment>
         <source>The change is stored.</source>
@@ -28270,7 +29502,7 @@
     </unit>
     <unit id="policy.epoch-maybe">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:580</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:596</note>
       </notes>
       <segment>
         <source>Your change may not have been saved. The policy is shown as it is stored now.</source>
@@ -28279,7 +29511,7 @@
     </unit>
     <unit id="policy.delete-title">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:613</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:629</note>
       </notes>
       <segment>
         <source>Delete this policy?</source>
@@ -28288,7 +29520,7 @@
     </unit>
     <unit id="policy.delete-text">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:614</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:630</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="policy" disp="l.policy.name"/> stops granting access at once on every replica.</source>
@@ -28297,7 +29529,7 @@
     </unit>
     <unit id="policy.delete-confirm">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:615</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:631</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -28306,7 +29538,7 @@
     </unit>
     <unit id="policy.deleted">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:620</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:636</note>
       </notes>
       <segment>
         <source>Policy deleted.</source>
@@ -29594,7 +30826,7 @@
     <unit id="tokens.create">
       <notes>
         <note category="location">src/app/features/profile/profile-tokens.ts:15,17</note>
-        <note category="location">src/app/features/tokens/token-manager.ts:86,88</note>
+        <note category="location">src/app/features/tokens/token-manager.ts:87,89</note>
       </notes>
       <segment>
         <source>Create token</source>
@@ -47192,7 +48424,7 @@
     <unit id="sa-rights.legend">
       <notes>
         <note category="location">src/app/features/service-accounts/account-rights.ts:37,38</note>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:301</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:314</note>
       </notes>
       <segment>
         <source>Rights on this repository</source>
@@ -47291,7 +48523,7 @@
     </unit>
     <unit id="sa.repository">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:41,42</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:45,46</note>
       </notes>
       <segment>
         <source>Service account of repository</source>
@@ -47300,7 +48532,7 @@
     </unit>
     <unit id="sa.project">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:46,47</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:50,51</note>
       </notes>
       <segment>
         <source>Service account of project</source>
@@ -47309,8 +48541,8 @@
     </unit>
     <unit id="sa.description">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:65</note>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:299</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:69</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:312</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -47319,7 +48551,7 @@
     </unit>
     <unit id="sa.id">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:66</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:70</note>
       </notes>
       <segment>
         <source>ID</source>
@@ -47328,7 +48560,7 @@
     </unit>
     <unit id="sa.save-changes">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:72,74</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:76,78</note>
       </notes>
       <segment>
         <source>Save changes</source>
@@ -47337,7 +48569,7 @@
     </unit>
     <unit id="sa.details">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:76</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:80</note>
       </notes>
       <segment>
         <source>Details</source>
@@ -47346,7 +48578,7 @@
     </unit>
     <unit id="sa.status">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:78,80</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:82,84</note>
       </notes>
       <segment>
         <source>Status</source>
@@ -47355,7 +48587,7 @@
     </unit>
     <unit id="sa.active">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:81,82</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:85,86</note>
       </notes>
       <segment>
         <source>Active</source>
@@ -47364,7 +48596,7 @@
     </unit>
     <unit id="sa.disabled">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:83,84</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:87,88</note>
       </notes>
       <segment>
         <source>Disabled</source>
@@ -47373,7 +48605,7 @@
     </unit>
     <unit id="sa.reference">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:86,87</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:90,91</note>
       </notes>
       <segment>
         <source>Reference</source>
@@ -47382,7 +48614,7 @@
     </unit>
     <unit id="sa.admin">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:89,90</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:93,94</note>
       </notes>
       <segment>
         <source>Administrator role</source>
@@ -47391,7 +48623,7 @@
     </unit>
     <unit id="sa.admin.yes">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:92,93</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:96,97</note>
       </notes>
       <segment>
         <source>Held by this account</source>
@@ -47400,7 +48632,7 @@
     </unit>
     <unit id="sa.admin.no">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:94,95</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:98,99</note>
       </notes>
       <segment>
         <source>Not held</source>
@@ -47409,7 +48641,7 @@
     </unit>
     <unit id="sa.created">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:98,99</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:102,103</note>
       </notes>
       <segment>
         <source>Created</source>
@@ -47418,7 +48650,7 @@
     </unit>
     <unit id="sa.technical-tokens">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:110,111</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:114,115</note>
       </notes>
       <segment>
         <source>Technical tokens</source>
@@ -47427,7 +48659,7 @@
     </unit>
     <unit id="sa.technical-tokens-hint">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:112,113</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:116,117</note>
       </notes>
       <segment>
         <source>One token for each system that uses this account, each with a limit of its own.</source>
@@ -47436,7 +48668,7 @@
     </unit>
     <unit id="sa.tokens-denied">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:118,120</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:122,124</note>
       </notes>
       <segment>
         <source>You need the permission to read identities to manage the tokens of this account.</source>
@@ -47445,7 +48677,7 @@
     </unit>
     <unit id="sa.advanced">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:125,126</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:129,130</note>
       </notes>
       <segment>
         <source>Advanced</source>
@@ -47454,9 +48686,9 @@
     </unit>
     <unit id="tokens.revoke-all-note">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:129,131</note>
-        <note category="location">src/app/features/tokens/token-manager.ts:140,142</note>
-        <note category="location">src/app/features/users/user-detail.html:279,281</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:133,135</note>
+        <note category="location">src/app/features/tokens/token-manager.ts:143,145</note>
+        <note category="location">src/app/features/users/user-detail.html:283,285</note>
       </notes>
       <segment>
         <source>Every token stops working at once, and the tools that use them are refused. This cannot be undone.</source>
@@ -47465,9 +48697,9 @@
     </unit>
     <unit id="tokens.revoke-all">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:131,133</note>
-        <note category="location">src/app/features/tokens/token-manager.ts:142,144</note>
-        <note category="location">src/app/features/users/user-detail.html:281,284</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:135,137</note>
+        <note category="location">src/app/features/tokens/token-manager.ts:145,147</note>
+        <note category="location">src/app/features/users/user-detail.html:285,288</note>
       </notes>
       <segment>
         <source>Revoke all tokens</source>
@@ -47476,7 +48708,7 @@
     </unit>
     <unit id="sa.disable-note">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:137,138</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:141,142</note>
       </notes>
       <segment>
         <source>A disabled account can no longer authenticate; you can also revoke its tokens.</source>
@@ -47485,7 +48717,7 @@
     </unit>
     <unit id="sa.enable-note">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:139,140</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:143,144</note>
       </notes>
       <segment>
         <source>The account is disabled and cannot authenticate. Enabling it lets its tokens work again.</source>
@@ -47494,7 +48726,7 @@
     </unit>
     <unit id="sa.disable">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:144,145</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:148,149</note>
       </notes>
       <segment>
         <source>Disable</source>
@@ -47503,7 +48735,7 @@
     </unit>
     <unit id="sa.enable">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:146,147</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:150,151</note>
       </notes>
       <segment>
         <source>Enable</source>
@@ -47512,7 +48744,7 @@
     </unit>
     <unit id="sa.delete-note">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:149,150</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:153,154</note>
       </notes>
       <segment>
         <source>Deleting the account removes it and its tokens. This cannot be undone.</source>
@@ -47521,7 +48753,7 @@
     </unit>
     <unit id="sa.delete">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:150,152</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:154,156</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -47530,7 +48762,7 @@
     </unit>
     <unit id="sa.loading">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:156,158</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:160,162</note>
       </notes>
       <segment>
         <source>Loading the service account.</source>
@@ -47539,7 +48771,7 @@
     </unit>
     <unit id="sa.details-hint">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:208</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:214</note>
       </notes>
       <segment>
         <source>Status, administrator role and when the account was created.</source>
@@ -47548,7 +48780,7 @@
     </unit>
     <unit id="sa.details-hint-place">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:209</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:215</note>
       </notes>
       <segment>
         <source>Status, reference and when the account was created.</source>
@@ -47557,7 +48789,7 @@
     </unit>
     <unit id="sa.advanced-hint-tokens">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:213</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:219</note>
       </notes>
       <segment>
         <source>Revoke all tokens, disable or delete this account.</source>
@@ -47566,7 +48798,7 @@
     </unit>
     <unit id="sa.advanced-hint">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:214</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:220</note>
       </notes>
       <segment>
         <source>Disable or delete this account.</source>
@@ -47575,7 +48807,7 @@
     </unit>
     <unit id="sa.delete.helm">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:221</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:227</note>
       </notes>
       <segment>
         <source>Declared in config.authz.role_bindings of the Helm configuration: remove it there first, then delete it here.</source>
@@ -47584,7 +48816,7 @@
     </unit>
     <unit id="sa.saved">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:309</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:322</note>
       </notes>
       <segment>
         <source>Service account saved.</source>
@@ -47593,7 +48825,7 @@
     </unit>
     <unit id="sa.disable-title">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:319</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:332</note>
       </notes>
       <segment>
         <source>Disable this service account?</source>
@@ -47602,7 +48834,7 @@
     </unit>
     <unit id="sa.disable-text">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:320</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:333</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="account" disp="this.name()"/> can no longer authenticate.</source>
@@ -47611,7 +48843,7 @@
     </unit>
     <unit id="sa.disable-confirm">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:321</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:334</note>
       </notes>
       <segment>
         <source>Disable</source>
@@ -47620,7 +48852,7 @@
     </unit>
     <unit id="sa.disable-revoke">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:322</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:335</note>
       </notes>
       <segment>
         <source>Also revoke all tokens of this account</source>
@@ -47629,7 +48861,7 @@
     </unit>
     <unit id="sa.disabled-done">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:329</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:342</note>
       </notes>
       <segment>
         <source>Service account disabled.</source>
@@ -47638,7 +48870,7 @@
     </unit>
     <unit id="sa.enabled-done">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:336</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:349</note>
       </notes>
       <segment>
         <source>Service account enabled.</source>
@@ -47647,7 +48879,7 @@
     </unit>
     <unit id="sa.delete-title">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:341</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:354</note>
       </notes>
       <segment>
         <source>Delete this service account?</source>
@@ -47656,7 +48888,7 @@
     </unit>
     <unit id="sa.delete-text">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:342</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:355</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="account" disp="this.name()"/> and its tokens are removed. This cannot be undone.</source>
@@ -47665,7 +48897,7 @@
     </unit>
     <unit id="sa.delete-confirm">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:343</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:356</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -47674,7 +48906,7 @@
     </unit>
     <unit id="sa.deleted">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:349</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:362</note>
       </notes>
       <segment>
         <source>Service account deleted.</source>
@@ -47683,8 +48915,8 @@
     </unit>
     <unit id="tokens.revoke-all-title">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:367</note>
-        <note category="location">src/app/features/tokens/token-manager.ts:317</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:380</note>
+        <note category="location">src/app/features/tokens/token-manager.ts:329</note>
       </notes>
       <segment>
         <source>Revoke all tokens?</source>
@@ -47693,8 +48925,8 @@
     </unit>
     <unit id="tokens.revoke-all-text">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:368</note>
-        <note category="location">src/app/features/tokens/token-manager.ts:318</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:381</note>
+        <note category="location">src/app/features/tokens/token-manager.ts:330</note>
       </notes>
       <segment>
         <source>Every token of this owner stops working at once. This cannot be undone.</source>
@@ -47703,8 +48935,8 @@
     </unit>
     <unit id="tokens.revoke-all-confirm">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:369</note>
-        <note category="location">src/app/features/tokens/token-manager.ts:319</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:382</note>
+        <note category="location">src/app/features/tokens/token-manager.ts:331</note>
       </notes>
       <segment>
         <source>Revoke all</source>
@@ -47713,8 +48945,8 @@
     </unit>
     <unit id="tokens.revoked-all">
       <notes>
-        <note category="location">src/app/features/service-accounts/service-account-detail.ts:375</note>
-        <note category="location">src/app/features/tokens/token-manager.ts:326</note>
+        <note category="location">src/app/features/service-accounts/service-account-detail.ts:388</note>
+        <note category="location">src/app/features/tokens/token-manager.ts:338</note>
       </notes>
       <segment>
         <source>All tokens revoked.</source>
@@ -62001,7 +63233,7 @@
     <unit id="tokens-admin.owner">
       <notes>
         <note category="location">src/app/features/tokens/token-admin.html:17,18</note>
-        <note category="location">src/app/features/tokens/token-admin.ts:68</note>
+        <note category="location">src/app/features/tokens/token-admin.ts:72</note>
       </notes>
       <segment>
         <source>Owner</source>
@@ -62020,7 +63252,7 @@
     <unit id="tokens-admin.type">
       <notes>
         <note category="location">src/app/features/tokens/token-admin.html:25</note>
-        <note category="location">src/app/features/tokens/token-admin.ts:69</note>
+        <note category="location">src/app/features/tokens/token-admin.ts:73</note>
       </notes>
       <segment>
         <source>Type</source>
@@ -62030,7 +63262,7 @@
     <unit id="tokens-admin.state">
       <notes>
         <note category="location">src/app/features/tokens/token-admin.html:26</note>
-        <note category="location">src/app/features/tokens/token-admin.ts:70</note>
+        <note category="location">src/app/features/tokens/token-admin.ts:74</note>
       </notes>
       <segment>
         <source>State</source>
@@ -62040,7 +63272,7 @@
     <unit id="tokens-admin.expires-before">
       <notes>
         <note category="location">src/app/features/tokens/token-admin.html:30,32</note>
-        <note category="location">src/app/features/tokens/token-admin.ts:71</note>
+        <note category="location">src/app/features/tokens/token-admin.ts:75</note>
       </notes>
       <segment>
         <source>Expires before</source>
@@ -62050,7 +63282,7 @@
     <unit id="tokens-admin.unused">
       <notes>
         <note category="location">src/app/features/tokens/token-admin.html:38,40</note>
-        <note category="location">src/app/features/tokens/token-admin.ts:73</note>
+        <note category="location">src/app/features/tokens/token-admin.ts:77</note>
       </notes>
       <segment>
         <source>Not used for (days)</source>
@@ -62059,7 +63291,7 @@
     </unit>
     <unit id="tokens-admin.loading">
       <notes>
-        <note category="location">src/app/features/tokens/token-admin.html:65,68</note>
+        <note category="location">src/app/features/tokens/token-admin.html:66,69</note>
       </notes>
       <segment>
         <source>Loading tokens.</source>
@@ -62068,7 +63300,7 @@
     </unit>
     <unit id="tokens-admin.by-value">
       <notes>
-        <note category="location">src/app/features/tokens/token-admin.html:70,71</note>
+        <note category="location">src/app/features/tokens/token-admin.html:71,72</note>
       </notes>
       <segment>
         <source>Revoke by value</source>
@@ -62077,7 +63309,7 @@
     </unit>
     <unit id="tokens-admin.by-value-text">
       <notes>
-        <note category="location">src/app/features/tokens/token-admin.html:72,74</note>
+        <note category="location">src/app/features/tokens/token-admin.html:73,75</note>
       </notes>
       <segment>
         <source> Paste a leaked token to revoke it. The value is sent once and removed from this form at once. </source>
@@ -62086,7 +63318,7 @@
     </unit>
     <unit id="tokens-admin.value">
       <notes>
-        <note category="location">src/app/features/tokens/token-admin.html:81,83</note>
+        <note category="location">src/app/features/tokens/token-admin.html:82,84</note>
       </notes>
       <segment>
         <source>Token value</source>
@@ -62095,7 +63327,7 @@
     </unit>
     <unit id="tokens-admin.reveal">
       <notes>
-        <note category="location">src/app/features/tokens/token-admin.html:88,89</note>
+        <note category="location">src/app/features/tokens/token-admin.html:89,90</note>
       </notes>
       <segment>
         <source>Show the value</source>
@@ -62104,7 +63336,7 @@
     </unit>
     <unit id="tokens-admin.revoke-value">
       <notes>
-        <note category="location">src/app/features/tokens/token-admin.html:92,94</note>
+        <note category="location">src/app/features/tokens/token-admin.html:93,95</note>
       </notes>
       <segment>
         <source> Revoke token </source>
@@ -62113,7 +63345,7 @@
     </unit>
     <unit id="tokens-admin.empty">
       <notes>
-        <note category="location">src/app/features/tokens/token-admin.ts:77</note>
+        <note category="location">src/app/features/tokens/token-admin.ts:81</note>
       </notes>
       <segment>
         <source>There is no active token yet.</source>
@@ -62122,8 +63354,8 @@
     </unit>
     <unit id="token-table.empty">
       <notes>
-        <note category="location">src/app/features/tokens/token-admin.ts:78</note>
-        <note category="location">src/app/shared/access/token-table.ts:191</note>
+        <note category="location">src/app/features/tokens/token-admin.ts:82</note>
+        <note category="location">src/app/shared/access/token-table.ts:205</note>
       </notes>
       <segment>
         <source>No token matches.</source>
@@ -62132,7 +63364,7 @@
     </unit>
     <unit id="tokens-admin.any">
       <notes>
-        <note category="location">src/app/features/tokens/token-admin.ts:87</note>
+        <note category="location">src/app/features/tokens/token-admin.ts:91</note>
       </notes>
       <segment>
         <source>Any</source>
@@ -62141,7 +63373,7 @@
     </unit>
     <unit id="tokens-admin.type.pat">
       <notes>
-        <note category="location">src/app/features/tokens/token-admin.ts:88</note>
+        <note category="location">src/app/features/tokens/token-admin.ts:92</note>
       </notes>
       <segment>
         <source>Personal (pat)</source>
@@ -62150,7 +63382,7 @@
     </unit>
     <unit id="tokens-admin.type.sat">
       <notes>
-        <note category="location">src/app/features/tokens/token-admin.ts:89</note>
+        <note category="location">src/app/features/tokens/token-admin.ts:93</note>
       </notes>
       <segment>
         <source>Service account (sat)</source>
@@ -62159,7 +63391,7 @@
     </unit>
     <unit id="tokens-admin.type.cit">
       <notes>
-        <note category="location">src/app/features/tokens/token-admin.ts:90</note>
+        <note category="location">src/app/features/tokens/token-admin.ts:94</note>
       </notes>
       <segment>
         <source>Pipeline (cit)</source>
@@ -62168,7 +63400,7 @@
     </unit>
     <unit id="tokens-admin.state.active">
       <notes>
-        <note category="location">src/app/features/tokens/token-admin.ts:93</note>
+        <note category="location">src/app/features/tokens/token-admin.ts:97</note>
       </notes>
       <segment>
         <source>Active</source>
@@ -62177,7 +63409,7 @@
     </unit>
     <unit id="tokens-admin.state.expired">
       <notes>
-        <note category="location">src/app/features/tokens/token-admin.ts:94</note>
+        <note category="location">src/app/features/tokens/token-admin.ts:98</note>
       </notes>
       <segment>
         <source>Expired</source>
@@ -62186,7 +63418,7 @@
     </unit>
     <unit id="tokens-admin.state.revoked">
       <notes>
-        <note category="location">src/app/features/tokens/token-admin.ts:95</note>
+        <note category="location">src/app/features/tokens/token-admin.ts:99</note>
       </notes>
       <segment>
         <source>Revoked</source>
@@ -62195,7 +63427,7 @@
     </unit>
     <unit id="tokens-admin.state.all">
       <notes>
-        <note category="location">src/app/features/tokens/token-admin.ts:96</note>
+        <note category="location">src/app/features/tokens/token-admin.ts:100</note>
       </notes>
       <segment>
         <source>All</source>
@@ -62204,7 +63436,7 @@
     </unit>
     <unit id="tokens-admin.revoke-title">
       <notes>
-        <note category="location">src/app/features/tokens/token-admin.ts:149</note>
+        <note category="location">src/app/features/tokens/token-admin.ts:153</note>
       </notes>
       <segment>
         <source>Revoke this token?</source>
@@ -62213,7 +63445,7 @@
     </unit>
     <unit id="tokens-admin.revoke-text">
       <notes>
-        <note category="location">src/app/features/tokens/token-admin.ts:150</note>
+        <note category="location">src/app/features/tokens/token-admin.ts:154</note>
       </notes>
       <segment>
         <source>“<ph id="0" equiv="description" disp="description"/>” of <ph id="1" equiv="owner" disp="token.owner.name"/> stops working at once on every replica.</source>
@@ -62222,8 +63454,8 @@
     </unit>
     <unit id="tokens-admin.revoke-confirm">
       <notes>
-        <note category="location">src/app/features/tokens/token-admin.ts:151</note>
-        <note category="location">src/app/features/tokens/token-admin.ts:162</note>
+        <note category="location">src/app/features/tokens/token-admin.ts:155</note>
+        <note category="location">src/app/features/tokens/token-admin.ts:166</note>
       </notes>
       <segment>
         <source>Revoke</source>
@@ -62232,7 +63464,7 @@
     </unit>
     <unit id="tokens-admin.revoke-selected-title">
       <notes>
-        <note category="location">src/app/features/tokens/token-admin.ts:160</note>
+        <note category="location">src/app/features/tokens/token-admin.ts:164</note>
       </notes>
       <segment>
         <source>Revoke the selected tokens?</source>
@@ -62241,7 +63473,7 @@
     </unit>
     <unit id="tokens-admin.revoke-selected-text">
       <notes>
-        <note category="location">src/app/features/tokens/token-admin.ts:161</note>
+        <note category="location">src/app/features/tokens/token-admin.ts:165</note>
       </notes>
       <segment>
         <source>The selected tokens (<ph id="0" equiv="count" disp="ids.length"/>) stop working at once on every replica. This cannot be undone.</source>
@@ -62250,7 +63482,7 @@
     </unit>
     <unit id="tokens-admin.revoked">
       <notes>
-        <note category="location">src/app/features/tokens/token-admin.ts:178</note>
+        <note category="location">src/app/features/tokens/token-admin.ts:182</note>
       </notes>
       <segment>
         <source>Tokens revoked.</source>
@@ -62259,7 +63491,7 @@
     </unit>
     <unit id="tokens-admin.value-revoked">
       <notes>
-        <note category="location">src/app/features/tokens/token-admin.ts:193</note>
+        <note category="location">src/app/features/tokens/token-admin.ts:197</note>
       </notes>
       <segment>
         <source>The token of <ph id="0" equiv="owner" disp="revoked.owner"/> was revoked.</source>
@@ -62268,16 +63500,88 @@
     </unit>
     <unit id="tokens-admin.value-accepted">
       <notes>
-        <note category="location">src/app/features/tokens/token-admin.ts:194</note>
+        <note category="location">src/app/features/tokens/token-admin.ts:198</note>
       </notes>
       <segment>
         <source>The request was accepted. If the value is a token, it is revoked; this answer does not say whether it was one.</source>
         <target>Die Anfrage wurde angenommen. Wenn der Wert ein Token ist, wird es widerrufen; die Antwort sagt nicht, ob es eines war.</target>
       </segment>
     </unit>
+    <unit id="token-check.title">
+      <notes>
+        <note category="location">src/app/features/tokens/token-check-dialog.ts:27,28</note>
+      </notes>
+      <segment>
+        <source>Check the token&apos;s access</source>
+        <target>Zugriff des Tokens prüfen</target>
+      </segment>
+    </unit>
+    <unit id="token-check.repository">
+      <notes>
+        <note category="location">src/app/features/tokens/token-check-dialog.ts:35,37</note>
+      </notes>
+      <segment>
+        <source>Repository</source>
+        <target>Repository</target>
+      </segment>
+    </unit>
+    <unit id="token-check.repository-hint">
+      <notes>
+        <note category="location">src/app/features/tokens/token-check-dialog.ts:38,40</note>
+      </notes>
+      <segment>
+        <source>Its project and key, such as web/npm-internal.</source>
+        <target>Sein Projekt und sein Schlüssel, etwa web/npm-internal.</target>
+      </segment>
+    </unit>
+    <unit id="token-check.action">
+      <notes>
+        <note category="location">src/app/features/tokens/token-check-dialog.ts:42</note>
+      </notes>
+      <segment>
+        <source>Action</source>
+        <target>Aktion</target>
+      </segment>
+    </unit>
+    <unit id="token-check.package">
+      <notes>
+        <note category="location">src/app/features/tokens/token-check-dialog.ts:44</note>
+      </notes>
+      <segment>
+        <source>Package (optional)</source>
+        <target>Paket (optional)</target>
+      </segment>
+    </unit>
+    <unit id="token-check.close">
+      <notes>
+        <note category="location">src/app/features/tokens/token-check-dialog.ts:53,54</note>
+      </notes>
+      <segment>
+        <source>Close</source>
+        <target>Schließen</target>
+      </segment>
+    </unit>
+    <unit id="token-check.ask">
+      <notes>
+        <note category="location">src/app/features/tokens/token-check-dialog.ts:54,56</note>
+      </notes>
+      <segment>
+        <source>Check</source>
+        <target>Prüfen</target>
+      </segment>
+    </unit>
+    <unit id="token-check.repository-missing">
+      <notes>
+        <note category="location">src/app/features/tokens/token-check-dialog.ts:75</note>
+      </notes>
+      <segment>
+        <source>Name the repository as project/key.</source>
+        <target>Nennen Sie das Repository als Projekt/Schlüssel.</target>
+      </segment>
+    </unit>
     <unit id="rotate.title">
       <notes>
-        <note category="location">src/app/features/tokens/token-manager.ts:38,39</note>
+        <note category="location">src/app/features/tokens/token-manager.ts:39,40</note>
       </notes>
       <segment>
         <source>Rotate this token?</source>
@@ -62286,7 +63590,7 @@
     </unit>
     <unit id="rotate.text">
       <notes>
-        <note category="location">src/app/features/tokens/token-manager.ts:41,43</note>
+        <note category="location">src/app/features/tokens/token-manager.ts:42,44</note>
       </notes>
       <segment>
         <source> A new token with the same scope is created and shown once. Everything that uses the old token must switch to it. </source>
@@ -62295,7 +63599,7 @@
     </unit>
     <unit id="rotate.overlap">
       <notes>
-        <note category="location">src/app/features/tokens/token-manager.ts:45,46</note>
+        <note category="location">src/app/features/tokens/token-manager.ts:46,47</note>
       </notes>
       <segment>
         <source>The old token stays valid for</source>
@@ -62304,7 +63608,7 @@
     </unit>
     <unit id="rotate.cancel">
       <notes>
-        <note category="location">src/app/features/tokens/token-manager.ts:51,52</note>
+        <note category="location">src/app/features/tokens/token-manager.ts:52,53</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -62313,7 +63617,7 @@
     </unit>
     <unit id="rotate.confirm">
       <notes>
-        <note category="location">src/app/features/tokens/token-manager.ts:52,56</note>
+        <note category="location">src/app/features/tokens/token-manager.ts:53,57</note>
       </notes>
       <segment>
         <source>Rotate</source>
@@ -62322,7 +63626,7 @@
     </unit>
     <unit id="rotate.overlap.none">
       <notes>
-        <note category="location">src/app/features/tokens/token-manager.ts:60</note>
+        <note category="location">src/app/features/tokens/token-manager.ts:61</note>
       </notes>
       <segment>
         <source>Not at all (revoked now)</source>
@@ -62331,7 +63635,7 @@
     </unit>
     <unit id="rotate.overlap.hour">
       <notes>
-        <note category="location">src/app/features/tokens/token-manager.ts:61</note>
+        <note category="location">src/app/features/tokens/token-manager.ts:62</note>
       </notes>
       <segment>
         <source>One hour</source>
@@ -62340,7 +63644,7 @@
     </unit>
     <unit id="rotate.overlap.day">
       <notes>
-        <note category="location">src/app/features/tokens/token-manager.ts:62</note>
+        <note category="location">src/app/features/tokens/token-manager.ts:63</note>
       </notes>
       <segment>
         <source>One day</source>
@@ -62349,7 +63653,7 @@
     </unit>
     <unit id="tokens.show-all">
       <notes>
-        <note category="location">src/app/features/tokens/token-manager.ts:89,90</note>
+        <note category="location">src/app/features/tokens/token-manager.ts:90,91</note>
       </notes>
       <segment>
         <source>Show revoked and expired tokens</source>
@@ -62358,7 +63662,7 @@
     </unit>
     <unit id="tokens.form-heading">
       <notes>
-        <note category="location">src/app/features/tokens/token-manager.ts:99,100</note>
+        <note category="location">src/app/features/tokens/token-manager.ts:100,101</note>
       </notes>
       <segment>
         <source>New token</source>
@@ -62367,7 +63671,7 @@
     </unit>
     <unit id="tokens.loading">
       <notes>
-        <note category="location">src/app/features/tokens/token-manager.ts:135,138</note>
+        <note category="location">src/app/features/tokens/token-manager.ts:138,141</note>
       </notes>
       <segment>
         <source>Loading tokens.</source>
@@ -62376,7 +63680,7 @@
     </unit>
     <unit id="tokens.advanced">
       <notes>
-        <note category="location">src/app/features/tokens/token-manager.ts:139</note>
+        <note category="location">src/app/features/tokens/token-manager.ts:142</note>
       </notes>
       <segment>
         <source>Advanced</source>
@@ -62385,7 +63689,7 @@
     </unit>
     <unit id="tokens.advanced-hint">
       <notes>
-        <note category="location">src/app/features/tokens/token-manager.ts:139,140</note>
+        <note category="location">src/app/features/tokens/token-manager.ts:142,143</note>
       </notes>
       <segment>
         <source>Revoke every token at once.</source>
@@ -62394,7 +63698,7 @@
     </unit>
     <unit id="tokens.create-submit">
       <notes>
-        <note category="location">src/app/features/tokens/token-manager.ts:175</note>
+        <note category="location">src/app/features/tokens/token-manager.ts:178</note>
       </notes>
       <segment>
         <source>Create token</source>
@@ -62403,7 +63707,7 @@
     </unit>
     <unit id="tokens.empty-all">
       <notes>
-        <note category="location">src/app/features/tokens/token-manager.ts:194</note>
+        <note category="location">src/app/features/tokens/token-manager.ts:197</note>
       </notes>
       <segment>
         <source>No tokens yet.</source>
@@ -62412,7 +63716,7 @@
     </unit>
     <unit id="tokens.empty-active">
       <notes>
-        <note category="location">src/app/features/tokens/token-manager.ts:195</note>
+        <note category="location">src/app/features/tokens/token-manager.ts:198</note>
       </notes>
       <segment>
         <source>No active tokens. Revoked and expired ones are shown with the switch above.</source>
@@ -62421,7 +63725,7 @@
     </unit>
     <unit id="tokens.draft-restored">
       <notes>
-        <note category="location">src/app/features/tokens/token-manager.ts:243</note>
+        <note category="location">src/app/features/tokens/token-manager.ts:255</note>
       </notes>
       <segment>
         <source>Your entries were restored. Create the token again.</source>
@@ -62430,7 +63734,7 @@
     </unit>
     <unit id="tokens.revoke-title">
       <notes>
-        <note category="location">src/app/features/tokens/token-manager.ts:304</note>
+        <note category="location">src/app/features/tokens/token-manager.ts:316</note>
       </notes>
       <segment>
         <source>Revoke this token?</source>
@@ -62439,7 +63743,7 @@
     </unit>
     <unit id="tokens.revoke-text">
       <notes>
-        <note category="location">src/app/features/tokens/token-manager.ts:305</note>
+        <note category="location">src/app/features/tokens/token-manager.ts:317</note>
       </notes>
       <segment>
         <source>“<ph id="0" equiv="description" disp="description"/>” stops working at once on every replica. This cannot be undone.</source>
@@ -62448,7 +63752,7 @@
     </unit>
     <unit id="tokens.revoke-confirm">
       <notes>
-        <note category="location">src/app/features/tokens/token-manager.ts:306</note>
+        <note category="location">src/app/features/tokens/token-manager.ts:318</note>
       </notes>
       <segment>
         <source>Revoke</source>
@@ -62457,7 +63761,7 @@
     </unit>
     <unit id="tokens.revoked">
       <notes>
-        <note category="location">src/app/features/tokens/token-manager.ts:311</note>
+        <note category="location">src/app/features/tokens/token-manager.ts:323</note>
       </notes>
       <segment>
         <source>Token revoked.</source>
@@ -65624,7 +66928,7 @@
     </unit>
     <unit id="user.scim-note">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:18,21</note>
+        <note category="location">src/app/features/users/user-detail.html:22,25</note>
       </notes>
       <segment>
         <source>This user is managed by SCIM: the identity provider sets its name, display name and email. You can still disable and delete it here.</source>
@@ -65633,8 +66937,8 @@
     </unit>
     <unit id="user.display-name">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:26</note>
-        <note category="location">src/app/features/users/user-detail.ts:231</note>
+        <note category="location">src/app/features/users/user-detail.html:30</note>
+        <note category="location">src/app/features/users/user-detail.ts:233</note>
       </notes>
       <segment>
         <source>Display name</source>
@@ -65643,8 +66947,8 @@
     </unit>
     <unit id="user.email">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:28</note>
-        <note category="location">src/app/features/users/user-detail.ts:230</note>
+        <note category="location">src/app/features/users/user-detail.html:32</note>
+        <note category="location">src/app/features/users/user-detail.ts:232</note>
       </notes>
       <segment>
         <source>Email</source>
@@ -65653,7 +66957,7 @@
     </unit>
     <unit id="user.attributes-note">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:37,40</note>
+        <note category="location">src/app/features/users/user-detail.html:41,44</note>
       </notes>
       <segment>
         <source> Name and email come from the identity provider and are replaced at the user&apos;s next sign-in. </source>
@@ -65662,8 +66966,8 @@
     </unit>
     <unit id="user.save-changes">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:41,45</note>
-        <note category="location">src/app/features/users/user-detail.html:72,73</note>
+        <note category="location">src/app/features/users/user-detail.html:45,49</note>
+        <note category="location">src/app/features/users/user-detail.html:76,77</note>
       </notes>
       <segment>
         <source>Save changes</source>
@@ -65672,9 +66976,9 @@
     </unit>
     <unit id="user.external">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:57,58</note>
-        <note category="location">src/app/features/users/user-detail.ts:256</note>
-        <note category="location">src/app/features/users/user-detail.ts:419</note>
+        <note category="location">src/app/features/users/user-detail.html:61,62</note>
+        <note category="location">src/app/features/users/user-detail.ts:258</note>
+        <note category="location">src/app/features/users/user-detail.ts:421</note>
       </notes>
       <segment>
         <source>External user</source>
@@ -65683,7 +66987,7 @@
     </unit>
     <unit id="user.external-groups">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:64,65</note>
+        <note category="location">src/app/features/users/user-detail.html:68,69</note>
       </notes>
       <segment>
         <source>External as a member of</source>
@@ -65692,7 +66996,7 @@
     </unit>
     <unit id="user.save-external">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:73,76</note>
+        <note category="location">src/app/features/users/user-detail.html:77,80</note>
       </notes>
       <segment>
         <source> (external user)</source>
@@ -65701,7 +67005,7 @@
     </unit>
     <unit id="user.id">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:80</note>
+        <note category="location">src/app/features/users/user-detail.html:84</note>
       </notes>
       <segment>
         <source>ID</source>
@@ -65710,7 +67014,7 @@
     </unit>
     <unit id="user.origin">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:81</note>
+        <note category="location">src/app/features/users/user-detail.html:85</note>
       </notes>
       <segment>
         <source>Origin</source>
@@ -65719,7 +67023,7 @@
     </unit>
     <unit id="user.details">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:89</note>
+        <note category="location">src/app/features/users/user-detail.html:93</note>
       </notes>
       <segment>
         <source>Details</source>
@@ -65728,7 +67032,7 @@
     </unit>
     <unit id="user.details-hint">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:90,93</note>
+        <note category="location">src/app/features/users/user-detail.html:94,97</note>
       </notes>
       <segment>
         <source>Avatar, status, administrator role, last sign-in and creation.</source>
@@ -65737,7 +67041,7 @@
     </unit>
     <unit id="user.avatar">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:93,95</note>
+        <note category="location">src/app/features/users/user-detail.html:97,99</note>
       </notes>
       <segment>
         <source>Avatar</source>
@@ -65746,7 +67050,7 @@
     </unit>
     <unit id="user.remove-avatar">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:98,99</note>
+        <note category="location">src/app/features/users/user-detail.html:102,103</note>
       </notes>
       <segment>
         <source>Remove avatar</source>
@@ -65755,7 +67059,7 @@
     </unit>
     <unit id="user.avatar-generated">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:102,105</note>
+        <note category="location">src/app/features/users/user-detail.html:106,109</note>
       </notes>
       <segment>
         <source>Generated</source>
@@ -65764,7 +67068,7 @@
     </unit>
     <unit id="user.status">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:105,107</note>
+        <note category="location">src/app/features/users/user-detail.html:109,111</note>
       </notes>
       <segment>
         <source>Status</source>
@@ -65773,7 +67077,7 @@
     </unit>
     <unit id="user.status.active">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:108,109</note>
+        <note category="location">src/app/features/users/user-detail.html:112,113</note>
       </notes>
       <segment>
         <source>Active</source>
@@ -65782,7 +67086,7 @@
     </unit>
     <unit id="user.status.disabled">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:110,111</note>
+        <note category="location">src/app/features/users/user-detail.html:114,115</note>
       </notes>
       <segment>
         <source>Disabled</source>
@@ -65791,7 +67095,7 @@
     </unit>
     <unit id="user.locked">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:116</note>
+        <note category="location">src/app/features/users/user-detail.html:120</note>
       </notes>
       <segment>
         <source>Locked until</source>
@@ -65800,7 +67104,7 @@
     </unit>
     <unit id="user.admin">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:119,121</note>
+        <note category="location">src/app/features/users/user-detail.html:123,125</note>
       </notes>
       <segment>
         <source>Administrator</source>
@@ -65809,7 +67113,7 @@
     </unit>
     <unit id="user.admin.yes">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:122</note>
+        <note category="location">src/app/features/users/user-detail.html:126</note>
       </notes>
       <segment>
         <source>Yes</source>
@@ -65818,7 +67122,7 @@
     </unit>
     <unit id="user.admin.no">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:124,126</note>
+        <note category="location">src/app/features/users/user-detail.html:128,130</note>
       </notes>
       <segment>
         <source>No</source>
@@ -65827,7 +67131,7 @@
     </unit>
     <unit id="user.last-login">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:127,128</note>
+        <note category="location">src/app/features/users/user-detail.html:131,132</note>
       </notes>
       <segment>
         <source>Last sign-in</source>
@@ -65836,7 +67140,7 @@
     </unit>
     <unit id="user.created">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:129,130</note>
+        <note category="location">src/app/features/users/user-detail.html:133,134</note>
       </notes>
       <segment>
         <source>Created</source>
@@ -65845,7 +67149,7 @@
     </unit>
     <unit id="user.audit">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:133,135</note>
+        <note category="location">src/app/features/users/user-detail.html:137,139</note>
       </notes>
       <segment>
         <source>Audit log of this user</source>
@@ -65854,7 +67158,7 @@
     </unit>
     <unit id="user.identities">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:137</note>
+        <note category="location">src/app/features/users/user-detail.html:141</note>
       </notes>
       <segment>
         <source>Identities</source>
@@ -65863,7 +67167,7 @@
     </unit>
     <unit id="user.identities-hint">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:137,138</note>
+        <note category="location">src/app/features/users/user-detail.html:141,142</note>
       </notes>
       <segment>
         <source>The identity providers linked to this user.</source>
@@ -65872,7 +67176,7 @@
     </unit>
     <unit id="user.no-identities">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:139,142</note>
+        <note category="location">src/app/features/users/user-detail.html:143,146</note>
       </notes>
       <segment>
         <source>No identity provider is linked.</source>
@@ -65881,7 +67185,7 @@
     </unit>
     <unit id="user.linked">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:146,147</note>
+        <note category="location">src/app/features/users/user-detail.html:150,151</note>
       </notes>
       <segment>
         <source>Linked</source>
@@ -65890,7 +67194,7 @@
     </unit>
     <unit id="user.pending">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:148,149</note>
+        <note category="location">src/app/features/users/user-detail.html:152,153</note>
       </notes>
       <segment>
         <source>Pending first sign-in</source>
@@ -65899,7 +67203,7 @@
     </unit>
     <unit id="user.groups">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:160</note>
+        <note category="location">src/app/features/users/user-detail.html:164</note>
       </notes>
       <segment>
         <source>Groups</source>
@@ -65908,7 +67212,7 @@
     </unit>
     <unit id="user.groups-hint">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:161,162</note>
+        <note category="location">src/app/features/users/user-detail.html:165,166</note>
       </notes>
       <segment>
         <source>Group memberships and where each comes from.</source>
@@ -65917,7 +67221,7 @@
     </unit>
     <unit id="user.claim-missing.keep">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:169,170</note>
+        <note category="location">src/app/features/users/user-detail.html:173,174</note>
       </notes>
       <segment>
         <source> Since <ph id="0" equiv="INTERPOLATION" disp="{{ missing.since | time }}"/>, sign-ins through <ph id="1" equiv="INTERPOLATION_1" disp="{{ missing.provider }}"/> carry <ph id="2" equiv="INTERPOLATION_2" disp="{{ claimReason(missing.reason) }}"/>. The groups synchronized from it are kept as they were, also any the provider has taken away since. </source>
@@ -65926,7 +67230,7 @@
     </unit>
     <unit id="user.claim-missing.clear">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:173,174</note>
+        <note category="location">src/app/features/users/user-detail.html:177,178</note>
       </notes>
       <segment>
         <source> Since <ph id="0" equiv="INTERPOLATION" disp="{{ missing.since | time }}"/>, sign-ins through <ph id="1" equiv="INTERPOLATION_1" disp="{{ missing.provider }}"/> carry <ph id="2" equiv="INTERPOLATION_2" disp="{{ claimReason(missing.reason) }}"/>. The groups synchronized from it are removed at each of them. </source>
@@ -65935,7 +67239,7 @@
     </unit>
     <unit id="user.no-groups">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:179,181</note>
+        <note category="location">src/app/features/users/user-detail.html:183,185</note>
       </notes>
       <segment>
         <source>This user is in no group.</source>
@@ -65944,7 +67248,7 @@
     </unit>
     <unit id="user.groups-caption">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:182,184</note>
+        <note category="location">src/app/features/users/user-detail.html:186,188</note>
       </notes>
       <segment>
         <source>Group memberships and their sources</source>
@@ -65953,7 +67257,7 @@
     </unit>
     <unit id="user.group">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:185,186</note>
+        <note category="location">src/app/features/users/user-detail.html:189,190</note>
       </notes>
       <segment>
         <source>Group</source>
@@ -65962,7 +67266,7 @@
     </unit>
     <unit id="user.source">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:186,187</note>
+        <note category="location">src/app/features/users/user-detail.html:190,191</note>
       </notes>
       <segment>
         <source>Source</source>
@@ -65971,7 +67275,7 @@
     </unit>
     <unit id="user.actions">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:187,188</note>
+        <note category="location">src/app/features/users/user-detail.html:191,192</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -65980,7 +67284,7 @@
     </unit>
     <unit id="user.remove-group">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:198,199</note>
+        <note category="location">src/app/features/users/user-detail.html:202,203</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -65989,7 +67293,7 @@
     </unit>
     <unit id="user.add-group">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:212,214</note>
+        <note category="location">src/app/features/users/user-detail.html:216,218</note>
       </notes>
       <segment>
         <source>Add to group</source>
@@ -65998,7 +67302,7 @@
     </unit>
     <unit id="user.add-group-submit">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:218,221</note>
+        <note category="location">src/app/features/users/user-detail.html:222,225</note>
       </notes>
       <segment>
         <source>Add</source>
@@ -66007,7 +67311,7 @@
     </unit>
     <unit id="user.tokens">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:232</note>
+        <note category="location">src/app/features/users/user-detail.html:236</note>
       </notes>
       <segment>
         <source>Tokens</source>
@@ -66016,7 +67320,7 @@
     </unit>
     <unit id="user.tokens-hint">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:233,234</note>
+        <note category="location">src/app/features/users/user-detail.html:237,238</note>
       </notes>
       <segment>
         <source>The personal tokens of this user.</source>
@@ -66025,7 +67329,7 @@
     </unit>
     <unit id="user.sessions">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:240</note>
+        <note category="location">src/app/features/users/user-detail.html:244</note>
       </notes>
       <segment>
         <source>Sessions</source>
@@ -66034,7 +67338,7 @@
     </unit>
     <unit id="user.sessions-hint">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:240,241</note>
+        <note category="location">src/app/features/users/user-detail.html:244,245</note>
       </notes>
       <segment>
         <source>Open sessions of this user.</source>
@@ -66043,7 +67347,7 @@
     </unit>
     <unit id="user.no-sessions">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:246,248</note>
+        <note category="location">src/app/features/users/user-detail.html:250,252</note>
       </notes>
       <segment>
         <source>No open session.</source>
@@ -66052,7 +67356,7 @@
     </unit>
     <unit id="user.end-sessions">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:262,264</note>
+        <note category="location">src/app/features/users/user-detail.html:266,268</note>
       </notes>
       <segment>
         <source>End all sessions</source>
@@ -66061,7 +67365,7 @@
     </unit>
     <unit id="user.advanced">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:275,276</note>
+        <note category="location">src/app/features/users/user-detail.html:279,280</note>
       </notes>
       <segment>
         <source>Advanced</source>
@@ -66070,7 +67374,7 @@
     </unit>
     <unit id="user.disable-note">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:285,287</note>
+        <note category="location">src/app/features/users/user-detail.html:289,291</note>
       </notes>
       <segment>
         <source>A disabled user can no longer sign in and their sessions end; you can also revoke their tokens.</source>
@@ -66079,7 +67383,7 @@
     </unit>
     <unit id="user.disable">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:288,289</note>
+        <note category="location">src/app/features/users/user-detail.html:292,293</note>
       </notes>
       <segment>
         <source>Disable</source>
@@ -66088,7 +67392,7 @@
     </unit>
     <unit id="user.enable">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:290,291</note>
+        <note category="location">src/app/features/users/user-detail.html:294,295</note>
       </notes>
       <segment>
         <source>Enable</source>
@@ -66097,7 +67401,7 @@
     </unit>
     <unit id="user.scim-enable">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:292,294</note>
+        <note category="location">src/app/features/users/user-detail.html:296,298</note>
       </notes>
       <segment>
         <source>The identity provider enables this user again.</source>
@@ -66106,7 +67410,7 @@
     </unit>
     <unit id="user.unlock-note">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:297,298</note>
+        <note category="location">src/app/features/users/user-detail.html:301,302</note>
       </notes>
       <segment>
         <source>The account is locked after failed sign-ins. Unlocking lets it sign in again at once.</source>
@@ -66115,7 +67419,7 @@
     </unit>
     <unit id="user.unlock">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:298,300</note>
+        <note category="location">src/app/features/users/user-detail.html:302,304</note>
       </notes>
       <segment>
         <source>Unlock</source>
@@ -66124,7 +67428,7 @@
     </unit>
     <unit id="user.delete-note">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:301,302</note>
+        <note category="location">src/app/features/users/user-detail.html:305,306</note>
       </notes>
       <segment>
         <source>Deleting the user removes their tokens and sessions. This cannot be undone.</source>
@@ -66133,7 +67437,7 @@
     </unit>
     <unit id="user.delete">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:302,304</note>
+        <note category="location">src/app/features/users/user-detail.html:306,308</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -66142,7 +67446,7 @@
     </unit>
     <unit id="user.self-guard">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:305,307</note>
+        <note category="location">src/app/features/users/user-detail.html:309,311</note>
       </notes>
       <segment>
         <source>You cannot disable or delete your own account.</source>
@@ -66151,7 +67455,7 @@
     </unit>
     <unit id="user.loading">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:311,313</note>
+        <note category="location">src/app/features/users/user-detail.html:315,317</note>
       </notes>
       <segment>
         <source>Loading the user.</source>
@@ -66160,7 +67464,7 @@
     </unit>
     <unit id="user.advanced-hint-tokens">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:98</note>
+        <note category="location">src/app/features/users/user-detail.ts:100</note>
       </notes>
       <segment>
         <source>Revoke all tokens, disable, unlock or delete this account.</source>
@@ -66169,7 +67473,7 @@
     </unit>
     <unit id="user.advanced-hint">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:99</note>
+        <note category="location">src/app/features/users/user-detail.ts:101</note>
       </notes>
       <segment>
         <source>Disable, unlock or delete this account.</source>
@@ -66178,7 +67482,7 @@
     </unit>
     <unit id="user.sessions-caption">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:110</note>
+        <note category="location">src/app/features/users/user-detail.ts:112</note>
       </notes>
       <segment>
         <source>Open sessions of this user</source>
@@ -66187,7 +67491,7 @@
     </unit>
     <unit id="user.session.created">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:113</note>
+        <note category="location">src/app/features/users/user-detail.ts:115</note>
       </notes>
       <segment>
         <source>Created</source>
@@ -66196,7 +67500,7 @@
     </unit>
     <unit id="user.session.last-seen">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:114</note>
+        <note category="location">src/app/features/users/user-detail.ts:116</note>
       </notes>
       <segment>
         <source>Last seen</source>
@@ -66205,7 +67509,7 @@
     </unit>
     <unit id="user.session.address">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:115</note>
+        <note category="location">src/app/features/users/user-detail.ts:117</note>
       </notes>
       <segment>
         <source>Address</source>
@@ -66214,7 +67518,7 @@
     </unit>
     <unit id="user.session.agent">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:118</note>
+        <note category="location">src/app/features/users/user-detail.ts:120</note>
       </notes>
       <segment>
         <source>Browser</source>
@@ -66223,7 +67527,7 @@
     </unit>
     <unit id="user.delete.helm">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:136</note>
+        <note category="location">src/app/features/users/user-detail.ts:138</note>
       </notes>
       <segment>
         <source>Declared in config.authz.role_bindings of the Helm configuration: remove it there first, then delete it here.</source>
@@ -66232,7 +67536,7 @@
     </unit>
     <unit id="user.external-system">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:166</note>
+        <note category="location">src/app/features/users/user-detail.ts:168</note>
       </notes>
       <segment>
         <source>The local administrator is never external.</source>
@@ -66241,7 +67545,7 @@
     </unit>
     <unit id="user.saved">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:240</note>
+        <note category="location">src/app/features/users/user-detail.ts:242</note>
       </notes>
       <segment>
         <source>User saved.</source>
@@ -66250,7 +67554,7 @@
     </unit>
     <unit id="user.external-saved">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:266</note>
+        <note category="location">src/app/features/users/user-detail.ts:268</note>
       </notes>
       <segment>
         <source>External flag saved.</source>
@@ -66259,7 +67563,7 @@
     </unit>
     <unit id="user.disable-title">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:272</note>
+        <note category="location">src/app/features/users/user-detail.ts:274</note>
       </notes>
       <segment>
         <source>Disable this user?</source>
@@ -66268,7 +67572,7 @@
     </unit>
     <unit id="user.disable-text">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:273</note>
+        <note category="location">src/app/features/users/user-detail.ts:275</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="user" disp="this.username()"/> can no longer sign in, and their sessions end.</source>
@@ -66277,7 +67581,7 @@
     </unit>
     <unit id="user.disable-confirm">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:274</note>
+        <note category="location">src/app/features/users/user-detail.ts:276</note>
       </notes>
       <segment>
         <source>Disable</source>
@@ -66286,7 +67590,7 @@
     </unit>
     <unit id="user.disable-revoke">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:275</note>
+        <note category="location">src/app/features/users/user-detail.ts:277</note>
       </notes>
       <segment>
         <source>Also revoke all tokens of this user</source>
@@ -66295,7 +67599,7 @@
     </unit>
     <unit id="user.disabled">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:281</note>
+        <note category="location">src/app/features/users/user-detail.ts:283</note>
       </notes>
       <segment>
         <source>User disabled.</source>
@@ -66304,7 +67608,7 @@
     </unit>
     <unit id="user.enabled">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:286</note>
+        <note category="location">src/app/features/users/user-detail.ts:288</note>
       </notes>
       <segment>
         <source>User enabled.</source>
@@ -66313,7 +67617,7 @@
     </unit>
     <unit id="user.unlocked">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:290</note>
+        <note category="location">src/app/features/users/user-detail.ts:292</note>
       </notes>
       <segment>
         <source>Account unlocked.</source>
@@ -66322,7 +67626,7 @@
     </unit>
     <unit id="user.remove-avatar-title">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:296</note>
+        <note category="location">src/app/features/users/user-detail.ts:298</note>
       </notes>
       <segment>
         <source>Remove the avatar of this user?</source>
@@ -66331,7 +67635,7 @@
     </unit>
     <unit id="user.remove-avatar-text">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:298</note>
+        <note category="location">src/app/features/users/user-detail.ts:300</note>
       </notes>
       <segment>
         <source>The avatar of <ph id="0" equiv="user" disp="this.username()"/> is removed and replaced by the generated one. The user can upload a new one.</source>
@@ -66340,7 +67644,7 @@
     </unit>
     <unit id="user.remove-avatar-confirm">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:300</note>
+        <note category="location">src/app/features/users/user-detail.ts:302</note>
       </notes>
       <segment>
         <source>Remove avatar</source>
@@ -66349,7 +67653,7 @@
     </unit>
     <unit id="user.avatar-removed">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:303</note>
+        <note category="location">src/app/features/users/user-detail.ts:305</note>
       </notes>
       <segment>
         <source>Avatar removed.</source>
@@ -66358,7 +67662,7 @@
     </unit>
     <unit id="user.delete-title">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:308</note>
+        <note category="location">src/app/features/users/user-detail.ts:310</note>
       </notes>
       <segment>
         <source>Delete this user?</source>
@@ -66367,7 +67671,7 @@
     </unit>
     <unit id="user.delete-text">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:309</note>
+        <note category="location">src/app/features/users/user-detail.ts:311</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="user" disp="this.username()"/> and their tokens and sessions are removed. This cannot be undone.</source>
@@ -66376,7 +67680,7 @@
     </unit>
     <unit id="user.delete-confirm">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:310</note>
+        <note category="location">src/app/features/users/user-detail.ts:312</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -66385,7 +67689,7 @@
     </unit>
     <unit id="user.deleted">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:316</note>
+        <note category="location">src/app/features/users/user-detail.ts:318</note>
       </notes>
       <segment>
         <source>User deleted.</source>
@@ -66394,7 +67698,7 @@
     </unit>
     <unit id="user.group-added">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:334</note>
+        <note category="location">src/app/features/users/user-detail.ts:336</note>
       </notes>
       <segment>
         <source>Group membership added.</source>
@@ -66403,7 +67707,7 @@
     </unit>
     <unit id="user.group-removed">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:342</note>
+        <note category="location">src/app/features/users/user-detail.ts:344</note>
       </notes>
       <segment>
         <source>Group membership removed.</source>
@@ -66412,7 +67716,7 @@
     </unit>
     <unit id="user.end-sessions-title">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:348</note>
+        <note category="location">src/app/features/users/user-detail.ts:350</note>
       </notes>
       <segment>
         <source>End all sessions of this user?</source>
@@ -66421,7 +67725,7 @@
     </unit>
     <unit id="user.end-sessions-text">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:349</note>
+        <note category="location">src/app/features/users/user-detail.ts:351</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="user" disp="this.username()"/> is signed out of every browser at once.</source>
@@ -66430,7 +67734,7 @@
     </unit>
     <unit id="user.end-sessions-confirm">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:350</note>
+        <note category="location">src/app/features/users/user-detail.ts:352</note>
       </notes>
       <segment>
         <source>End sessions</source>
@@ -66439,7 +67743,7 @@
     </unit>
     <unit id="user.sessions-ended">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:359</note>
+        <note category="location">src/app/features/users/user-detail.ts:361</note>
       </notes>
       <segment>
         <source>Sessions ended.</source>
@@ -66448,7 +67752,7 @@
     </unit>
     <unit id="user.source.manual">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:369</note>
+        <note category="location">src/app/features/users/user-detail.ts:371</note>
       </notes>
       <segment>
         <source>Manual</source>
@@ -66457,7 +67761,7 @@
     </unit>
     <unit id="user.source.auto">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:370</note>
+        <note category="location">src/app/features/users/user-detail.ts:372</note>
       </notes>
       <segment>
         <source>Auto-join</source>
@@ -66466,7 +67770,7 @@
     </unit>
     <unit id="user.source.provider">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:372</note>
+        <note category="location">src/app/features/users/user-detail.ts:374</note>
       </notes>
       <segment>
         <source>Identity provider</source>
@@ -66475,7 +67779,7 @@
     </unit>
     <unit id="user.claim-reason.wrong-type">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:377</note>
+        <note category="location">src/app/features/users/user-detail.ts:379</note>
       </notes>
       <segment>
         <source>a group claim of the wrong type</source>
@@ -66484,7 +67788,7 @@
     </unit>
     <unit id="user.claim-reason.overage">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:378</note>
+        <note category="location">src/app/features/users/user-detail.ts:380</note>
       </notes>
       <segment>
         <source>too many groups for the token</source>
@@ -66493,7 +67797,7 @@
     </unit>
     <unit id="user.claim-reason.absent">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:379</note>
+        <note category="location">src/app/features/users/user-detail.ts:381</note>
       </notes>
       <segment>
         <source>no group claim</source>
@@ -66502,7 +67806,7 @@
     </unit>
     <unit id="user.external-note">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:420</note>
+        <note category="location">src/app/features/users/user-detail.ts:422</note>
       </notes>
       <segment>
         <source>Sees only the projects it is a member of, what a policy grants it, and what is public. Internal projects and repositories stay hidden.</source>
@@ -71103,36 +72407,9 @@
         <target>Das Token konnte nicht kopiert werden. Zeigen Sie es an und kopieren Sie es von Hand.</target>
       </segment>
     </unit>
-    <unit id="token-table.scope.admin">
-      <notes>
-        <note category="location">src/app/shared/access/token-table.ts:16</note>
-      </notes>
-      <segment>
-        <source>Administrator: everything on this installation</source>
-        <target>Administrator: alles auf dieser Installation</target>
-      </segment>
-    </unit>
-    <unit id="token-table.scope.inherit">
-      <notes>
-        <note category="location">src/app/shared/access/token-table.ts:18</note>
-      </notes>
-      <segment>
-        <source>All repository permissions of the owner, without administration</source>
-        <target>Alle Repository-Rechte des Besitzers, ohne Administration</target>
-      </segment>
-    </unit>
-    <unit id="token-table.scope.none">
-      <notes>
-        <note category="location">src/app/shared/access/token-table.ts:23</note>
-      </notes>
-      <segment>
-        <source>No repository access</source>
-        <target>Kein Repository-Zugriff</target>
-      </segment>
-    </unit>
     <unit id="token-table.scope.grants">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:24</note>
+        <note category="location">src/app/shared/access/token-table.ts:25</note>
       </notes>
       <segment>
         <source>Repository grants: <ph id="0" equiv="count" disp="grants.length"/></source>
@@ -71141,7 +72418,7 @@
     </unit>
     <unit id="token-table.scope.system">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:28</note>
+        <note category="location">src/app/shared/access/token-table.ts:29</note>
       </notes>
       <segment>
         <source>system: <ph id="0" equiv="list" disp="system.join(&apos;, &apos;)"/></source>
@@ -71150,7 +72427,7 @@
     </unit>
     <unit id="token-table.name.upload">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:44</note>
+        <note category="location">src/app/shared/access/token-table.ts:45</note>
       </notes>
       <segment>
         <source>Upload from the screen</source>
@@ -71159,7 +72436,7 @@
     </unit>
     <unit id="token-table.name.npm-web-login">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:46</note>
+        <note category="location">src/app/shared/access/token-table.ts:47</note>
       </notes>
       <segment>
         <source>npm login on <ph id="0" equiv="time" disp="at"/></source>
@@ -71168,7 +72445,7 @@
     </unit>
     <unit id="token-table.name.device-login">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:48</note>
+        <note category="location">src/app/shared/access/token-table.ts:49</note>
       </notes>
       <segment>
         <source>Command-line login on <ph id="0" equiv="time" disp="at"/></source>
@@ -71177,7 +72454,7 @@
     </unit>
     <unit id="tokens.list.loading">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:81,82</note>
+        <note category="location">src/app/shared/access/token-table.ts:82,83</note>
       </notes>
       <segment>
         <source>Loading the tokens.</source>
@@ -71186,7 +72463,7 @@
     </unit>
     <unit id="token-table.admin-inactive">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:118,120</note>
+        <note category="location">src/app/shared/access/token-table.ts:119,121</note>
       </notes>
       <segment>
         <source>Administrator rights inactive: the owner is no administrator now</source>
@@ -71195,7 +72472,7 @@
     </unit>
     <unit id="token-table.unknown-endpoints">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:126,128</note>
+        <note category="location">src/app/shared/access/token-table.ts:127,129</note>
       </notes>
       <segment>
         <source>Bound to an endpoint that is not configured:</source>
@@ -71204,7 +72481,7 @@
     </unit>
     <unit id="token-table.soon">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:139,140</note>
+        <note category="location">src/app/shared/access/token-table.ts:140,141</note>
       </notes>
       <segment>
         <source>Expires soon</source>
@@ -71213,7 +72490,7 @@
     </unit>
     <unit id="token-table.never">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:143,145</note>
+        <note category="location">src/app/shared/access/token-table.ts:144,146</note>
       </notes>
       <segment>
         <source>Never</source>
@@ -71222,16 +72499,34 @@
     </unit>
     <unit id="token-table.not-used">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:150,152</note>
+        <note category="location">src/app/shared/access/token-table.ts:151,153</note>
       </notes>
       <segment>
         <source>Not used yet</source>
         <target>Noch nicht verwendet</target>
       </segment>
     </unit>
+    <unit id="token-table.check">
+      <notes>
+        <note category="location">src/app/shared/access/token-table.ts:165,166</note>
+      </notes>
+      <segment>
+        <source>Check access</source>
+        <target>Zugriff prüfen</target>
+      </segment>
+    </unit>
+    <unit id="token-table.explain">
+      <notes>
+        <note category="location">src/app/shared/access/token-table.ts:171,172</note>
+      </notes>
+      <segment>
+        <source>Explain</source>
+        <target>Erklären</target>
+      </segment>
+    </unit>
     <unit id="token-table.rotate">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:163,164</note>
+        <note category="location">src/app/shared/access/token-table.ts:177,178</note>
       </notes>
       <segment>
         <source>Rotate</source>
@@ -71240,7 +72535,7 @@
     </unit>
     <unit id="token-table.revoke">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:169,170</note>
+        <note category="location">src/app/shared/access/token-table.ts:183,184</note>
       </notes>
       <segment>
         <source>Revoke</source>
@@ -71249,7 +72544,7 @@
     </unit>
     <unit id="token-table.state.expired">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:175,177</note>
+        <note category="location">src/app/shared/access/token-table.ts:189,191</note>
       </notes>
       <segment>
         <source>Expired</source>
@@ -71258,7 +72553,7 @@
     </unit>
     <unit id="token-table.state.revoked">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:178,180</note>
+        <note category="location">src/app/shared/access/token-table.ts:192,194</note>
       </notes>
       <segment>
         <source>Revoked</source>
@@ -71267,7 +72562,7 @@
     </unit>
     <unit id="token-table.caption">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:206</note>
+        <note category="location">src/app/shared/access/token-table.ts:226</note>
       </notes>
       <segment>
         <source>Tokens</source>
@@ -71276,7 +72571,7 @@
     </unit>
     <unit id="token-table.rotate-tip">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:207</note>
+        <note category="location">src/app/shared/access/token-table.ts:227</note>
       </notes>
       <segment>
         <source>Rotate: a new value now, the old one ends after the overlap you choose</source>
@@ -71285,7 +72580,7 @@
     </unit>
     <unit id="token-table.select">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:217</note>
+        <note category="location">src/app/shared/access/token-table.ts:237</note>
       </notes>
       <segment>
         <source>Select</source>
@@ -71294,7 +72589,7 @@
     </unit>
     <unit id="token-table.token">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:219</note>
+        <note category="location">src/app/shared/access/token-table.ts:239</note>
       </notes>
       <segment>
         <source>Token</source>
@@ -71303,7 +72598,7 @@
     </unit>
     <unit id="token-table.owner">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:220</note>
+        <note category="location">src/app/shared/access/token-table.ts:240</note>
       </notes>
       <segment>
         <source>Owner</source>
@@ -71312,7 +72607,7 @@
     </unit>
     <unit id="token-table.scope">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:223</note>
+        <note category="location">src/app/shared/access/token-table.ts:243</note>
       </notes>
       <segment>
         <source>Scope</source>
@@ -71321,7 +72616,7 @@
     </unit>
     <unit id="token-table.help.scope">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:224</note>
+        <note category="location">src/app/shared/access/token-table.ts:244</note>
       </notes>
       <segment>
         <source>What the token may do: all permissions of its owner, or only the listed repository grants.</source>
@@ -71330,7 +72625,7 @@
     </unit>
     <unit id="token-table.expires">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:227</note>
+        <note category="location">src/app/shared/access/token-table.ts:247</note>
       </notes>
       <segment>
         <source>Expires</source>
@@ -71339,7 +72634,7 @@
     </unit>
     <unit id="token-table.last-used">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:230</note>
+        <note category="location">src/app/shared/access/token-table.ts:250</note>
       </notes>
       <segment>
         <source>Last used</source>
@@ -71348,7 +72643,7 @@
     </unit>
     <unit id="token-table.help.last-used">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:231</note>
+        <note category="location">src/app/shared/access/token-table.ts:251</note>
       </notes>
       <segment>
         <source>The last time the token authenticated a request. Not every use is recorded immediately.</source>
@@ -71357,7 +72652,7 @@
     </unit>
     <unit id="token-table.created">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:236</note>
+        <note category="location">src/app/shared/access/token-table.ts:256</note>
       </notes>
       <segment>
         <source>Created</source>
@@ -71366,7 +72661,7 @@
     </unit>
     <unit id="token-table.actions">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:238</note>
+        <note category="location">src/app/shared/access/token-table.ts:258</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -71375,7 +72670,7 @@
     </unit>
     <unit id="token-table.select-one">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:270</note>
+        <note category="location">src/app/shared/access/token-table.ts:290</note>
       </notes>
       <segment>
         <source>Select <ph id="0" equiv="description" disp="description"/></source>
