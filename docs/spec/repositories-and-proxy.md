@@ -1506,8 +1506,21 @@ patterns.
   manual claims (`PUT …/claims`) takes the same configuration lock as its first statement, before the repository row, so it and
   the auto claim of a first publish decide one after the other and the manual write's `claim_overlaps` sees a claim the publish
   committed.
-- Claims for names that do not exist yet are created explicitly; this reserves a scope or prefix
-  before its first publish.
+- Claims for names that do not exist yet are created explicitly; this keeps a scope or prefix from
+  the remote members before its first publish (resolution). Who may start a name under it is the
+  reservation's part, below.
+- **Reservations** (the owner's #32-D1, [authorization.md](authorization.md) R-AUTHZ-018 rule 1,
+  Q-AUTHZ-344). A manual claim may name owners, `"reservation": {"owners": ["group:team-web"]}`: then
+  only they, or a holder of `manage` or `content:bypass`, publish a new name under the pattern, and
+  the name is claimed for them. The claim keeps everything it does for resolution. The owners are
+  those of R-AUTHZ-018's table, at most 100; a new reservation needs one, a stored one may be written
+  with `[]` and stays closed, as one whose last owner was deleted does. A new reservation needs
+  `packageOwnership: enforce` (422 `not_applicable` at `/claims/<i>/reservation` otherwise); switching
+  ownership off answers the warning `reservations_inert` and keeps them, decided by nothing until it is
+  switched on again, and they may still be written with the other claims. A new reservation over names
+  that already have other owners answers the warning `reservation_names_owned` with their count; they
+  keep their owners. Every format whose local repositories hold claims gets reservations; a generic
+  repository has none (H-21).
 - **Claim scope.** Every claim has a scope. `members` (the default, and the only scope an auto
   claim gets) is in effect only in virtual repositories that contain the claiming repository,
   directly or through nesting. `global` is in effect in every virtual repository of the format and
@@ -1536,8 +1549,9 @@ patterns.
   format covers too, when either claim is `global` or the two repositories are members of one virtual
   repository (the text does not name the other repository, which the caller need not be able to read); under most-specific matching, a team that claims `@acme/billing-*` takes those
   names from a broader `@acme/*` claim. Who may publish a name is decided by package ownership
-  ([R-AUTHZ-018](authorization.md)); claims decide where a name resolves from; whether a first
-  publish may shadow a package that a remote member serves is decided by R-REPO-048.
+  ([R-AUTHZ-018](authorization.md)), a new name under a reservation by the reservation; claims decide
+  where a name resolves from; whether a first publish may shadow a package that a remote member
+  serves is decided by R-REPO-048.
 
 **Pin rules (virtual repositories).** `virtual.pinning.rules` is a list of
 `{"packages": [name patterns], "members": [member keys]}`.
@@ -1567,7 +1581,8 @@ confused dependency; such a caller receives 404 instead (H-7 names the remaining
 - On create or update of a virtual repository that has local and remote members, no pin rule, and
   local members without `autoClaim` and without claims, the response carries the warning
   `dependency_confusion_unprotected`.
-- **Across a restore.** A claim created or widened to `global`, the auto claim of a first publish included, is journaled with
+- **Across a restore.** A claim created or widened to `global`, the auto claim of a first publish included, a reservation created
+  and an owner removed from a reservation are journaled with
   `repository.claims_changed`; a pin rule added for a name, a member taken out of a rule and `autoClaim` switched on are
   journaled with `repository.narrowed`. A restore re-applies them, so a name that was claimed or pinned after the restore point
   does not fall through to a remote member again (R-REPO-061).
@@ -1582,8 +1597,24 @@ CREATE TABLE namespace_claims (
   scope      text NOT NULL DEFAULT 'members' CHECK (scope IN ('members', 'global')),
   created_at timestamptz NOT NULL DEFAULT now(),
   created_by uuid,
+  reserved   boolean NOT NULL DEFAULT false,  -- a reservation (R-AUTHZ-018 rule 1); stays when its last owner goes
   PRIMARY KEY (repo_id, pattern),
-  CHECK (source = 'manual' OR scope = 'members')
+  CHECK (source = 'manual' OR scope = 'members'),
+  CHECK (NOT reserved OR source = 'manual')
+);
+
+CREATE TABLE namespace_claim_owners (       -- the owners of a reservation, as package_owner holds an owner
+  id               uuid PRIMARY KEY,
+  repo_id          bigint NOT NULL,
+  pattern          text NOT NULL,
+  owner_kind       text NOT NULL CHECK (owner_kind IN ('principal', 'ci_repository')),
+  principal_id     uuid NULL REFERENCES principal (id) ON DELETE CASCADE,
+  ci_issuer_id     uuid NULL REFERENCES ci_issuers (id) ON DELETE CASCADE,
+  ci_repository_id text NULL CHECK (length(ci_repository_id) <= 256),
+  display          text NOT NULL,
+  added_by         uuid NULL REFERENCES principal (id) ON DELETE SET NULL,
+  added_at         timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (repo_id, pattern) REFERENCES namespace_claims (repo_id, pattern) ON DELETE CASCADE
 );
 
 CREATE TABLE virtual_pin_rules (
@@ -1606,8 +1637,8 @@ API:
 
 | Method and path | Body / response | Permission |
 |---|---|---|
-| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/claims` | 200 `{"claims": [{"pattern": "@acme/*", "source": "manual", "scope": "global", "createdAt": …}]}`, `ETag: "<claims_version>"` | `read` on the repository |
-| `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/claims` | `{"claims": [{"pattern": "@acme/*", "scope": "global"}]}`; `scope` defaults to `members`; replaces the manual claims; auto claims stay unless listed under `"removeAuto"`; `If-Match: "<claims_version>"` required → 200 with the new `ETag`; 412 `precondition_failed` when stale; 428 `precondition_required` without it | `manage` on the repository for `members` claims; `repositories:write-config` when the request adds, keeps, narrows or removes a `global` claim |
+| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/claims` | 200 `{"claims": [{"pattern": "@acme/*", "source": "manual", "scope": "global", "createdAt": …, "reservation": {"owners": [{"owner": "group:team-web", "display": "team-web", "addedAt": …, "addedBy": "user:lead-web"}]}}]}`, `reservation` `null` for a claim without one; `ETag: "<claims_version>"` | `read` on the repository |
+| `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/claims` | `{"claims": [{"pattern": "@acme/*", "scope": "global", "reservation": {"owners": ["group:team-web"]}}]}`; `scope` defaults to `members`, `reservation` to none; replaces the manual claims and their reservations; auto claims stay unless listed under `"removeAuto"`; `If-Match: "<claims_version>"` required → 200 with the new `ETag`; 412 `precondition_failed` when stale; 428 `precondition_required` without it | `manage` on the repository for `members` claims; `repositories:write-config` when the request adds, keeps, narrows or removes a `global` claim; through a session, recent authentication ([api-and-ui.md](api-and-ui.md) R-API-007) |
 | `PATCH /api/v1/projects/{projectKey}/repositories/{repoKey}` | `{"virtual": {"pinning": {"rules": [...]}}}` with `If-Match: "<config_version>"` (R-REPO-011) | as update |
 
 - The claims of a repository are one revisioned resource: `claims_version` increases with every
@@ -1629,7 +1660,7 @@ proxy:
 ```
 
 Limits: at most 1000 claims per repository and 200 pin rules per virtual repository; patterns at
-most 256 characters.
+most 256 characters; at most 100 owners per reservation.
 
 Acceptance criteria (counting stub upstream behind `npm-remote` and `nuget-remote`):
 
@@ -1660,6 +1691,11 @@ Acceptance criteria (counting stub upstream behind `npm-remote` and `nuget-remot
   `npm-all`. A holder of `deploy` on `npm-team-b` publishes `@acme/util@9.9.9` there: the publish
   succeeds, `GET …/repositories/npm-team-b/claims` lists no claim for `@acme/util`, and `npm view
   @acme/util versions --registry …/api/npm/web/npm-all/` lists only the versions in `npm-team-a`.
+- `npm-local` reserves `@acme/*` for `group:team-web`: `GET …/claims` lists its owner; a member of
+  `team-mobile` with `deploy` gets `E403` `name_reserved` on `npm publish` of `@acme/new`, a member of
+  `team-web` publishes it, and its owners read back `group:team-web` with the reason `reserved`
+  ([authorization.md](authorization.md) R-AUTHZ-018). `PUT …/claims` with the owner `user:ghost` answers
+  422 `unknown_principal` at `/claims/0/reservation/owners/0`.
 
 ### R-REPO-048 · Shadowing check on the first publish of a name
 Priority: **MVP** · Covers: BEYOND-028

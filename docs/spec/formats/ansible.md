@@ -4606,9 +4606,10 @@ requirements file has such entries; Quader can only document it.
 ### H-845 · Galaxy namespaces are not entities of Quader
 
 The public Galaxy requires a namespace to exist before a publish; Quader has no namespace object: the first publisher of `<ns>.<name>`
-claims the name by the repository's ownership rules (`autoClaim`, R-AUTHZ-018) and namespace claims (R-REPO-023) restrict who may. An
-operator who expects Galaxy's namespace-first workflow sets claims for the namespaces. Live today; a difference in workflow rather than a
-hole, recorded because the owner's current system may rely on it.
+claims the name by the repository's ownership rules (R-AUTHZ-018). A claim decides where a name resolves from (R-REPO-023); a claim
+with owners, `acme.*` reserved for the team, also decides who publishes a new name under it ([authorization.md](../authorization.md)
+R-AUTHZ-018 rule 1). An operator who expects Galaxy's namespace-first workflow reserves the namespaces. Live today; a difference in
+workflow rather than a hole, recorded because the owner's current system may rely on it.
 
 ### H-846 · The size of a full mirror of the public Galaxy is not measured
 

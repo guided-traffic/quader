@@ -80,7 +80,7 @@ When a virtual repository combines a local and a remote member, a public package
 
 | Defence | What it does |
 |---|---|
-| Namespace claim of a local repository | A claimed name resolves only from the claimant. Scope `members` acts in the virtual repositories that contain it, `global` in every virtual repository of the format and, by default, refuses the name at its remotes. By default the first publish of a name claims it |
+| Namespace claim of a local repository | A claimed name resolves only from the claimant: scope `members` in the virtual repositories containing it, `global` in all of the format, refusing it at its remotes. By default a first publish claims its name; a claim with owners lets only them and `manage` holders start names under it |
 | Shadowing check | A first publish of a name a remote member serves needs a claim or `manage` (`403 shadows_remote_package`). A change, switch-on or claim removal that shadows lists the names first, audited |
 | Pin rule of a virtual repository | Package names come only from the listed members |
 

@@ -79,6 +79,7 @@ Decisions this page takes:
 | Can an administrator keep a level to administrators? | Yes: the installation's restricted levels. Whoever does not hold `security-settings:write` cannot choose them for a project or a repository; an object that has one keeps it (Q-AUTHZ-283 to Q-AUTHZ-288). | R-AUTHZ-037, R-AUTHZ-038 |
 | What is the wiki, and what does a caller get who reads the artifacts but not the wiki? | The documentation Quader serves or shows apart from the files; a route that serves only wiki content refuses the read, a document that embeds it leaves the members out (Q-AUTHZ-270, Q-AUTHZ-271). | R-AUTHZ-034 |
 | Who may publish the next version of a package? | Its owners, or a holder of `manage` on it. The grants that allowed the first publish decide the owners. Ownership is enforced by default in new npm and NuGet local repositories (Q-AUTHZ-2). | R-AUTHZ-018 |
+| Who may publish a new name under a team's prefix? | Every holder of `deploy` on it, unless a reservation of the repository covers the name: a manual claim with owners. Then its owners or a holder of `manage`, and the name belongs to the reservation's owners (Q-AUTHZ-344). | R-AUTHZ-018, R-REPO-023 |
 | Whom does a writing CI inline grant make the owner? | The job's GitLab project (`bind_project`), unless the grant says `"ownership": "none"` (Q-AUTHZ-6). | R-AUTHZ-014 |
 | Which reads are audited by default? | Refused reads only; allowed reads with `authz.audit.reads: all` (Q-AUTHZ-5). | R-AUTHZ-029 |
 | Projects for delegated administration | MVP (beta phase 5a): every repository belongs to exactly one project and is addressed inside it; users and groups are members with the roles Reader, Developer, Maintainer and Owner; a project's policies, service accounts and CI mappings are named within it (Q-AUTHZ-206 to Q-AUTHZ-209, Q-REPO-212). Environments and sharing stay P2; CI delegations per issuer stay P1 (Q-AUTHZ-7). | R-AUTHZ-026 |
@@ -1855,7 +1856,7 @@ A refused request is answered as follows (first matching row wins):
 | Write-type request on an endpoint with exposure rules ([endpoints.md](endpoints.md) R-EP-013) | 403 `endpoint_read_only` |
 | Read on a remote repository that would need to populate, caller may read but not populate (R-AUTHZ-008) | 403 `populate_not_permitted` |
 | Write-type request without a required action | 403, naming the missing action |
-| Ownership refused (R-AUTHZ-018) | 403 `package_owned_by_other_owner` |
+| Ownership refused (R-AUTHZ-018) | 403 `package_owned_by_other_owner`; a new name under a reservation 403 `name_reserved` |
 | Shadowing check refused on the first version of a name ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-048, R-AUTHZ-007) | 403 `shadows_remote_package`; 503 `shadow_check_unavailable` with `Retry-After` while a remote member cannot be asked |
 | Management operation without the required capability | 403 |
 
@@ -1993,14 +1994,33 @@ Rules:
 
 1. **Mutating operations** (those marked "Ownership" in R-AUTHZ-007) on a package name in a
    checked domain require, besides the action, one of:
-   - the name is unclaimed (no claim, or released) and has no stored version; a publish claims it
-     (rule 2), any other operation leaves it unclaimed (Q-AUTHZ-154);
+   - the name is unclaimed (no claim, or released), has no stored version and lies under no
+     reservation; a publish claims it (rule 2), any other operation leaves it unclaimed
+     (Q-AUTHZ-154);
+   - the name is unclaimed, has no stored version and lies under a reservation, and one of the
+     subject's owner identities is an owner of the reservation;
    - one of the subject's owner identities is an owner of the name;
    - the subject holds `manage` on the coordinate;
    - the subject holds `content:bypass`.
 
-   Otherwise the operation gets 403 `package_owned_by_other_owner` (audit reason
-   `deny.ownership`).
+   Otherwise the operation gets 403 `package_owned_by_other_owner`, or 403 `name_reserved` for a
+   new name under a reservation (audit reason `deny.ownership`, with the reservation's pattern).
+
+   **Reservations** (the owner's #32-D1, [Q-AUTHZ-344](#q-authz-344--a-name-reservation-is-a-manual-claim-with-owners)).
+   A manual namespace claim of the repository may name owners
+   ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-023): `@acme/*`, `Acme.*`,
+   `team/**`, `acme.*`, `acme-*`. The most specific reserved claim that covers a name decides; a
+   claim without a reservation does not take part, however specific, so the auto claim of a
+   released name cannot reopen a reserved prefix. A reservation decides only names without owners
+   and without versions: an owned name keeps rule 1's owners, a name with versions rule 3. A
+   reservation whose last owner was deleted stays closed: only `manage` and `content:bypass` start
+   a name under it (rule 6, R-AUTHZ-031). A reservation never grants: its owners still need
+   `deploy`. It is read in the commit transaction with the ownership rows, so every format whose
+   writer asks the ownership check gets it with no code of its own; it is in force only while
+   `packageOwnership` is `enforce`. The text of `name_reserved` names the name, the pattern and the
+   repository, never an owner: "`@acme/new` lies under the reservation `@acme/*` of
+   web/npm-internal; an owner of the reservation or a holder of manage can publish it or add you."
+   A generic repository has no names, so no reservation (#32-D2, H-21).
 
    The first version of a name in a local repository must in addition pass the shadowing check of
    [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-048 (R-AUTHZ-007, "First version
@@ -2012,6 +2032,9 @@ Rules:
    by itself, and a refused write creates no ownership claim. From P1 the same applies to copy,
    move and trash-can restore targets.
 2. **Claim on first publish.** The owners of a newly claimed name are:
+   - if a reservation with owners covers the name: the reservation's owners, with the reason
+     `reserved`, whoever published it (a member of the owning group, a holder of `manage`,
+     `content:bypass`); a reservation without owners leaves the claim to the bullets below;
    - if a CI inline grant with `ownership: bind_project` allowed the write: the token's project
      identity only;
    - if `content:bypass` allowed it: the user or service account itself;
@@ -2078,7 +2101,7 @@ CREATE TABLE package_owner (
   ci_repository_id text NULL CHECK (length(ci_repository_id) <= 256),  -- ci_repository only: the repository of the
                                                                       -- normalised identity (ci-federation.md R-CI-031)
   display       text NOT NULL,            -- name, or the repository path of the latest publish
-  reason        text NOT NULL CHECK (reason IN ('first-publish', 'added', 'pre-assigned')),
+  reason        text NOT NULL CHECK (reason IN ('first-publish', 'added', 'pre-assigned', 'reserved')),
   added_by      uuid NULL REFERENCES principal (id) ON DELETE SET NULL,
   added_at      timestamptz NOT NULL DEFAULT now(),
   FOREIGN KEY (domain, format, package_name)
@@ -2116,6 +2139,12 @@ Acceptance criteria:
   (R-AUTHZ-019); the same publish is refused again with `shadows_remote_package`, because an owner
   record is not a namespace claim. After `lead-web` sets the manual namespace claim `lodash` on
   `npm-internal` (R-REPO-023), the publish succeeds.
+- `lead-web` (`manage` on `npm-internal`) reserves `@acme/*` for `group:team-web`. `team-mobile`,
+  holding `deploy` on `@acme/*`, gets `E403` `name_reserved` on `npm publish` of `@acme/new`,
+  directly and through `npm-all`; Dave of `team-web` publishes it, and its owners read back
+  `group:team-web` with the reason `reserved`; Alice of `team-web` publishes the next version.
+  After the reservation's last owner is deleted, `team-web`'s members get `name_reserved` and
+  `lead-web` still publishes.
 
 ### R-AUTHZ-019 · Package ownership API
 Priority: **MVP** · Covers: quader-only
@@ -2137,6 +2166,7 @@ an encoded `/` in that segment.
   "format": "npm",
   "package": "@acme/frontend",
   "state": "claimed",
+  "reservation": {"pattern": "@acme/*", "repository": "web/npm-internal"},
   "owners": [
     {
       "owner": "ci:gitlab-internal:project:4711",
@@ -2150,6 +2180,9 @@ an encoded `/` in that segment.
 ```
 
 - Add request: `{"owner": "group:team-web"}` or `{"owner": "ci:gitlab-internal:project:4712"}`.
+- `reservation` is the most specific reservation of the repository that covers the name, `null` for
+  none or while `packageOwnership` is `off`; an owner's `reason` is `first-publish`, `added`,
+  `pre-assigned` or `reserved` (R-AUTHZ-018 rule 2).
 - **An owner without the right to publish changes nothing.** An owner entry outlives the rights it came with (a member removed from the
   project, a policy entry removed, the repository moved), so the owner path also asks of the principal what a publish of the name asks,
   `deploy` on the coordinate, decided on the index of the change; a token's scope is asked as "An owner's narrowed token" below says.
@@ -7865,16 +7898,60 @@ development agent would revisit (a) of the second table if such grants turn out 
 `TestR_AUTHZ_005_ATokenScopeAndACIInlineGrantRefuseAPathPatternWherePackagesHaveNoPath`,
 `TestR_AUTHZ_005_EveryFormatSaysWhetherItsPackagesHaveAPath`, the defect `claims-no-document` of `TestR_ARCH_010_Defects`.
 
+### Q-AUTHZ-344 · A name reservation is a manual claim with owners
+
+Status: **Decided by the owner on 2026-12-06** (#32-D1 "Option A", #32-D2 "Option A"). The details of
+the second table are the development agent's; they stand until the owner objects.
+
+Context: H-21. A project role cannot be narrowed by name patterns (`project_role.go`), so every Developer
+of a project could start any new name, also under another team's prefix; a manual claim was already said
+to "reserve a scope or prefix before its first publish", but only for resolution (R-REPO-023).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A claim with owners (chosen) | A manual claim of a local repository may name owners: only they, or a holder of `manage`, publish a new name under it, and the name belongs to them; a claim without owners works as before | One object answers where a name resolves from and who starts names under it; the claim's grammar, API, journal and index are reused, and every format with claims gets it | Edited where the claims are, in the repository |
+| (b) A reservation beside the claims | Its own object, API and screen; creating one creates a claim | — | Two objects for one intent; a reservation without its claim leaves dependency confusion open |
+| (c) A reservation across the installation | nuget.org's model, set by an administrator | — | Crosses projects, the unit of delegated administration; the administrator becomes a bottleneck |
+
+For generic repositories the owner chose (a) of #32-D2: they stay out (H-21).
+
+| Question | Answer |
+|---|---|
+| Who writes a reservation | `manage` on the repository (`global` also `repositories:write-config`), with recent authentication: a reservation's owners decide who may publish, as an owner change does |
+| Whom a name under it belongs to | The reservation's owners, reason `reserved` (rule 2), also when `manage` or `content:bypass` published it; a reservation without owners leaves it to rule 2 |
+| Names already owned | Keep their owners; the write warns `reservation_names_owned` with the number of names under the pattern whose owners are not all the reservation's (no names: the caller need not read their owners) |
+| Several reservations over a name | The most specific reserved claim; an unreserved claim does not take part |
+| Last owner deleted | `reserved` is a column, so the reservation stays closed; it may be written back with `[]` |
+| `packageOwnership: off` | A new reservation is refused there (422 `not_applicable`); switching ownership off warns `reservations_inert`, the reservations stay and may be written with the other claims |
+| The owners | Those of R-AUTHZ-018's table, resolved as R-AUTHZ-019 resolves an owner (`unknown_principal`, `principal_not_allowed`, `principal_outside_project`, `principal_outside_repository`); at most 100 per reservation, a team being a group |
+| A restore | A reservation created and an owner removed are journaled with `repository.claims_changed` and re-applied (R-AUTHZ-031); a replay adds owners only to a claim that is no reservation in the restored database, and only owners whose principal or CI issuer it holds |
+| NuGet | A search result's `verified` is `true` for an ID claimed under a reservation that still covers it, the protocol's meaning ([formats/nuget.md](formats/nuget.md) R-NUGET-010) |
+| `GET …/owners` | Names the reservation that covers the name now |
+
+**Applied:** R-AUTHZ-018 (rules 1 and 2, the data model), R-AUTHZ-019, R-AUTHZ-016's table, H-21,
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-023, [formats/nuget.md](formats/nuget.md) R-NUGET-010,
+[formats/ansible.md](formats/ansible.md) H-845, [api-and-ui.md](api-and-ui.md) R-API-007. Code:
+[reservation.go](../../internal/authz/reservation.go), `judge` in [ownership.go](../../internal/authz/ownership.go),
+[reservations.go](../../internal/repository/reservations.go), [journal_replay_reservations.go](../../internal/repository/journal_replay_reservations.go),
+migration `00207_namespace_claim_reservations`. Tests: `TestR_AUTHZ_018_AReservationDecidesTheFirstPublishUnderItsPattern`,
+`TestR_AUTHZ_018_AClaimUnderAReservationRecordsItsOwners`, `TestR_REPO_023_AReservationIsAManualClaimWithOwners`,
+`TestR_NUGET_010_AReservedIDIsVerified`, and in the integration areas `TestR_AUTHZ_018_AReservationRefusesAndAdmits` (authz) and
+`TestR_NUGET_010_AnIDClaimedUnderAReservationIsVerified` (nuget).
+
 ## What this does not cover
 
-### H-21 · No reservation of name prefixes
+### H-21 · A generic repository has no reservation, and a reservation is per repository
 
-Ownership starts with the first publish or with an explicit pre-assignment of one exact name
-(R-AUTHZ-019). Within its grants, any principal holding `deploy` on a pattern can still claim a name
-that is not pre-assigned, including a name another team was about to use under the same prefix.
-Narrow name patterns per team and per CI project limit this, and `manage` holders can reassign
-owners afterwards. Reserving a whole prefix for an owner, comparable to NuGet's public ID prefix
-reservation, is not specified.
+Reservations (R-AUTHZ-018 rule 1, Q-AUTHZ-344) close the gap this entry named for every format with
+package names. Two parts stay, by the owner's #32-D1 and #32-D2 of 2026-12-06:
+
+- A generic repository has no package names, so no claim and no reservation: every Developer of the
+  project adds a new file anywhere in it. Replacing a file needs `overwrite` (Maintainer); a team's
+  area is a folder narrowed by a policy, or a repository of its own.
+- A reservation is a claim of one repository: it does not reach another repository, project or
+  installation the way nuget.org's ID prefix reservation does. A `global` claim keeps the name from
+  every remote of the format, but publishing into another local repository is that repository's
+  matter.
 
 ### H-22 · No two-person rule for permission changes
 

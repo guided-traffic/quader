@@ -436,6 +436,7 @@ stores whenever a local repository's document sets none (Q-AUTHZ-155,
 | owned, the subject is an owner (user, group, service account, CI mapping by principal ID) | change it | change it | — |
 | owned by others | — (403 `package_owned_by_other_owner`) | change it | — |
 | unclaimed or released, no stored version (`FirstVersion`) | change it | change it | yes, for the grants' principals |
+| the same, under a reservation | an owner of the reservation; anyone else 403 `name_reserved` | change it | yes, for the reservation's owners |
 | unclaimed or released, with versions | — | change it | yes |
 | claimed without owners | — | change it | yes |
 
@@ -443,6 +444,17 @@ stores whenever a local repository's document sets none (Q-AUTHZ-155,
 owners of a claim are the principals of every grant that allowed `deploy` on the coordinate (`factsOf`), so a group grant
 makes the group the owner. A publish that would claim with no such principal is refused rather than recording an empty
 claim.
+
+**Reservations** ([reservation.go](../../internal/authz/reservation.go), Q-AUTHZ-344). For a name without owners in an
+`enforce` repository, `readCheckState` also reads the repository's reserved claim patterns (`ReservedClaimPatterns`) and, for
+the most specific that covers the name (`coveringPattern`, the claims' order through `repository.MatchClaims`), its owners
+(`ClaimReservationOwners`), in the check's transaction and without a lock. `judge` takes the reservation: an unclaimed name
+without versions under it admits an owner of the reservation (`reservation.ownedBy`, the same identity test as an owner row,
+CI identities included) or `manage`; the refusal carries `Decision.reserved` and answers 403 `name_reserved` naming the
+pattern. `recordClaim` writes the reservation's owners with the reason `reserved` (`recordReservedOwner`) when a reservation
+with owners covers the name, whoever claimed; a reservation without owners leaves the claim to rule 2. The claims API resolves
+a reservation's owner references with `ResolveReservationOwner`, which the repository service calls in its write transaction
+(`repository.OwnerResolver`; the repository package cannot import authz). `Owners` names the covering reservation.
 
 **In the writer's transaction.** A writer decides the actions with `DecideOn` first, takes its package row lock, and then
 calls `EnforceTx(ctx, tx, idx, sub, c, OwnershipWrite{Publish, FirstVersion})` (or `CheckTx`, then `ClaimTx(ctx, tx, chk)`)

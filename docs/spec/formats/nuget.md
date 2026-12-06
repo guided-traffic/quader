@@ -1093,7 +1093,8 @@ package whose latest version under the filters is visible:
 | `description`, `summary`, `title`, `iconUrl`, `licenseUrl`, `projectUrl`, `tags`, `authors` | from the latest visible version |
 | `totalDownloads` | sum of `versions[].downloads` |
 | `packageTypes` | `[{"name": …}]` of the latest visible version; at least `Dependency` |
-| `owners`, `verified`, `deprecation`, `vulnerabilities` | omitted for local packages |
+| `verified` | `true` for a local package whose ID was claimed under a reservation of the repository that still covers it (an ID prefix reserved for its owners, [authorization.md](../authorization.md) R-AUTHZ-018 rule 1, Q-AUTHZ-344); omitted for every other local package |
+| `owners`, `deprecation`, `vulnerabilities` | omitted for local packages |
 
 - `downloads` come from R-STOR-015 (P1); until that ships they are 0. The protocol requires the
   property, not a value.
@@ -1105,7 +1106,8 @@ package whose latest version under the filters is visible:
   `nuget_version_latest`), tests the terms against that row (`search_doc`, the metadata fields, the
   ID for the substring tests) and ranks, counts and pages in SQL; no trigram index (Q-NUGET-12). The
   cost is linear in the packages of the repository, not in the matches: a term in the middle of a
-  word of a description matches nothing, a substring of the ID does (Q-NUGET-46).
+  word of a description matches nothing, a substring of the ID does (Q-NUGET-46). The `verified` flags of a page are one more
+  read of the page's IDs (`Store.VerifiedIDs`: the owners with the reason `reserved`, then the reservations of the repository).
 - **What the caller may read** is decided before anything is counted (R-AUTHZ-016), by the shape of
   the read the decision point reports for the repository (`Resolver.ReadScope`). A caller who reads
   the repository whole, of a repository without include and exclude patterns, is counted and paged
@@ -3007,8 +3009,8 @@ below the patch by the version order and forms no group of its own, and a pre-re
   remaining exposure is tracked where the mechanism lives: IDs that no claim in effect and no pin
   rule covers, `members` claims that do not protect virtual repositories without the claiming
   repository (H-9), and deliberate shadowing, by a publish or a confirmed configuration change (H-10), in
-  [repositories-and-proxy.md](../repositories-and-proxy.md); prefixes without an owner in
-  [authorization.md](../authorization.md) (H-21).
+  [repositories-and-proxy.md](../repositories-and-proxy.md). An ID prefix is reserved for its owners by a claim with owners
+  (`Acme.*`, [authorization.md](../authorization.md) R-AUTHZ-018 rule 1), per repository (H-21).
 - **Search terms leave the network.** With `forwardSearch` on, search terms typed by users go to
   the upstream (R-NUGET-016), except queries with a term that an exclude pattern, a claim or a pin
   rule protects, also when punctuation surrounds it (Q-NUGET-80). Free-text terms that no such

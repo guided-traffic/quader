@@ -806,6 +806,13 @@ their version. Every table is `transient` ([tables_runtimes.go](../../internal/m
 session of `auth_method = 'break_glass'` carries one. The challenge route writes no row: the challenge travels in a sealed cookie, and
 `ClaimBreakGlassChallenge` in [login.sql](../../internal/meta/postgres/queries/login.sql) inserts it once and deletes the expired rows in
 the same statement. Expand phase only.
+**00207_namespace_claim_reservations** ([authorization.md](../spec/authorization.md) R-AUTHZ-018 rule 1, Q-AUTHZ-344;
+[repositories-and-proxy.md](../spec/repositories-and-proxy.md) R-REPO-023): `namespace_claims.reserved` (a manual claim only, a
+partial index for the reserved claims of a repository), `namespace_claim_owners` (the owners of a reservation as `package_owner`
+holds an owner, export class `data`, cascading with its claim, its principal and its CI issuer, the `a_not_anonymous` trigger), and
+`package_owner.reason` admits `reserved` (the CHECK of 00015, `package_owner_reason_check`, replaced). Queries in
+[claims.sql](../../internal/meta/postgres/queries/claims.sql) and [ownership.sql](../../internal/meta/postgres/queries/ownership.sql).
+Expand phase only.
 
 ## The database's repository of the image scanning (00089)
 

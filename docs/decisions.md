@@ -6514,9 +6514,10 @@ CI grants (decided, [Q-AUTHZ-6](spec/authorization.md#q-authz-6--default-ownersh
 name slugs collide. A person or service account holding `deploy` on an overlapping pattern cannot
 publish the next version of a CI project's package. A group-wide mapping does not silently make all
 its projects co-owners. A grant to a single user makes that user the personal owner, and imported
-names need one owner assignment before anyone without `manage` publishes them. Name prefixes cannot
-be reserved by ownership alone ([H-21](spec/authorization.md#h-21--no-reservation-of-name-prefixes)); claims ([ADR-036](#adr-036--dependency-confusion-protection-through-namespace-claims-and-pin-rules)) decide resolution, ownership decides
-publishing.
+names need one owner assignment before anyone without `manage` publishes them. Claims ([ADR-036](#adr-036--dependency-confusion-protection-through-namespace-claims-and-pin-rules)) decide resolution, ownership decides
+publishing; a manual claim with owners reserves a prefix for both, its new names belonging to the reservation's owners
+([Q-AUTHZ-344](spec/authorization.md#q-authz-344--a-name-reservation-is-a-manual-claim-with-owners); what stays open:
+[H-21](spec/authorization.md#h-21--a-generic-repository-has-no-reservation-and-a-reservation-is-per-repository)).
 
 **Alternatives considered.** No ownership, only non-overlapping patterns: collisions go unnoticed.
 Administrator pre-registration only: administration for every new package. `off` by default: only
@@ -11145,10 +11146,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTHZ
 
-160 questions on [spec/authorization.md](spec/authorization.md).
+161 questions on [spec/authorization.md](spec/authorization.md).
 
 <details>
-<summary>Q-AUTHZ: 160 questions</summary>
+<summary>Q-AUTHZ: 161 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11312,6 +11313,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-341](spec/authorization.md#q-authz-341--a-member-a-bastion-does-not-distribute-takes-no-part-in-the-resolution-through-it) | A member a Bastion does not distribute takes no part in the resolution through it | Decided by the development agent on 2026-11-27 (W-41's plan, D14) | (a) The addressed repository and every member the resolution reads must be distributed; a member that is not takes no part, as a member the caller may not read | — |
 | [Q-AUTHZ-342](spec/authorization.md#q-authz-342--a-bastions-distribution-is-a-ceiling-in-the-decision-point-carried-by-the-subject) | A Bastion's distribution is a ceiling in the decision point, carried by the subject | Decided by the development agent on 2026-11-27 (W-41's plan, D16) | (a) `Subject.Bastion`, set by the one conversion from a recognized forward, by the check for its caller and by the catalogue's renderer; `Decide` applies the distribution beside the exposure, before `content:bypass`, on the addressed and the coordinate's repository; every action but `read` refused; the refusal the answer of a missing repository | — |
 | [Q-AUTHZ-343](spec/authorization.md#q-authz-343--a-path-pattern-that-restricts-is-refused-on-a-repository-whose-packages-have-no-path) | A path pattern that restricts is refused on a repository whose packages have no path | Decided by the owner on 2026-12-01 | (c), for every format whose packages have no path. | [ADR-174](#adr-174--the-format-contract-names-the-file-of-a-version-decides-many-paths-at-once-and-gives-formats-the-versions-a-caller-may-read) |
+| [Q-AUTHZ-344](spec/authorization.md#q-authz-344--a-name-reservation-is-a-manual-claim-with-owners) | A name reservation is a manual claim with owners | Decided by the owner on 2026-12-06 | (a) A claim with owners | [ADR-056](#adr-056--package-ownership-is-decided-by-the-first-publish) |
 
 </details>
 

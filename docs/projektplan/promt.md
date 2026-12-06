@@ -2111,6 +2111,23 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   loads (milliseconds on its 3 to 6 s), `TestBastionCommand` 7 subtests in `cmd/quader-bastion` (in process, tiny YAML, under 1 s; five
   of them moved from `cmd/quader`, which keeps one for the role until B); no data, no new leg. CI: `make build` links one more binary (seconds with a warm
   cache); with 25 formats constant.
+- **#32 A1 built (reservations, backend; the owner's #32-D1 "Option A" and #32-D2 "Option A" of 2026-12-06), in a builder's worktree,
+  landing pending.** A manual claim of a local repository may name owners ([Q-AUTHZ-344](../spec/authorization.md#q-authz-344--a-name-reservation-is-a-manual-claim-with-owners)):
+  a new name under it is published by its owners, `manage` or `content:bypass` (anyone else 403 `name_reserved`) and claimed for the
+  reservation's owners (reason `reserved`); the rule sits in `judge` behind the host seam, so npm, NuGet, OCI, Ansible Galaxy, Debian and
+  every later format with claims get it with no code of their own; generic stays out (H-21 rewritten to that remainder). Migration
+  `00207_namespace_claim_reservations` (`reserved` column, `namespace_claim_owners`, reason `reserved`; renumber at landing if another
+  lands first), claims GET/PUT with owners and `PUT …/claims` behind recent authentication (its OpenAPI is the first code commit, which A2
+  and X1 build on), the warnings `reservation_names_owned` and `reservations_inert`, the journal of a reservation created and an owner
+  removed with its replay, `GET …/owners` naming the covering reservation, the namespace page's claims with their owners, NuGet's
+  `verified`. Decided by the development agent (Q-AUTHZ-344's second table): at most 100 owners per reservation; `[]` keeps a stored
+  reservation closed; a claim under a reservation records its owners also when `manage` or `content:bypass` published. Tests: unit
+  `TestR_AUTHZ_018_AReservationDecidesTheFirstPublishUnderItsPattern` (11 cases) and `…AClaimUnderAReservationRecordsItsOwners`
+  (`internal/authz`, no data, 0.02 s), `TestR_REPO_023_AReservationIsAManualClaimWithOwners` (`internal/repository`, no data, 0.01 s),
+  `TestR_NUGET_010_AReservedIDIsVerified` (two hits, 0.01 s); integration `TestR_AUTHZ_018_AReservationRefusesAndAdmits` (area `authz`,
+  in process, no package bytes, 2.5 s) and `TestR_NUGET_010_AnIDClaimedUnderAReservationIsVerified` (area `nuget`, three SQL rows on the
+  search seed, 5 s with the seed). Per CI leg: unit +0.1 s, the shard of `authz` +2.5 s, the shard of `nuget` +5 s, web +0, e2e 0; with 25
+  formats the same. The screens are A3 and A4.
 - **The owner on W-82's preview (#82, the screens of the cleanup rules, the untagged images' retention, the remote cache cleanup),
   2026-12-06: "#82 freigeben"** — lands: W82-D (migration `00206`, `oci.untagged_manifest_retention` 90 days, a remote's cache cleanup,
   never by default) and W82-C (a repository's tab Cleanup with the previewing editor, a rule's page, the badge "Löschung geplant" with

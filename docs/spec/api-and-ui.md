@@ -366,7 +366,7 @@ operations that require it when called with a session; the OpenAPI document mark
 | Identities | Adding and removing members of a group or groups of a user (`patchGroupMembers`, `patchUserGroups`); changing a user (pending links, `external`) or a group (rename, return to synchronization, `membersExternal`); enabling a user or a service account of any tier; changing the actions of a repository's service account ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-016, R-AUTH-018, R-AUTH-020, R-AUTH-044, R-AUTH-046) |
 | Projects | Creating, replacing and deleting a project, adding a member, changing a member's role and removing a member ([authorization.md](authorization.md) R-AUTHZ-026); moving a repository to another project ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-060) |
 | Visibility | Setting a project's level, a repository write that raises a level, changing the installation's visibility settings ([authorization.md](authorization.md) R-AUTHZ-033, R-AUTHZ-037, R-API-056, R-API-057, R-API-075) |
-| Package ownership | Adding and removing package owners, releasing a name ([authorization.md](authorization.md) R-AUTHZ-019, Q-AUTHZ-157) |
+| Package ownership | Adding and removing package owners, releasing a name ([authorization.md](authorization.md) R-AUTHZ-019, Q-AUTHZ-157); writing a repository's claims, whose reservations decide who starts a name (`putRepositoryClaims`, R-AUTHZ-018 rule 1, Q-AUTHZ-344) |
 | CI identity | Creating, replacing and deleting CI issuers, identity mappings and delegations (R-API-035) |
 | Settings | Changing authentication settings (R-API-037); changing the mode or the block time of the download limits (`updateLimitSettings`, [usage-and-limits.md](usage-and-limits.md) R-LIM-026: the whole operation is marked, the block time with the mode, [Q-API-350](#q-api-350--the-settings-of-the-download-limits-need-recent-authentication-as-one-operation)) |
 | Repositories | Deleting a repository (R-API-022); setting and resetting the address and setting and removing the account of a well-known repository, and raising its level ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-073, R-API-083) |
@@ -13978,8 +13978,9 @@ description of its own. One screen for all formats."
   the members of its project, a link, and whoever a permission policy gives the right, a link), its package ownership in a sentence, its
   claims that cover names of the namespace (the pattern, every name or some names of it, in which virtual repositories, set by hand or by a
   first publish), and, where no claim covers every name, whether a first publish claims the new name. `GET /api/v1/packages/namespace`
-  answers it; `publishing` is `null` for any other reader, who sees the packages only. No principal is named and no repository the reader
-  may not read the configuration of is named or counted.
+  answers it; `publishing` is `null` for any other reader, who sees the packages only. No principal is named but the owners of a claim's
+  reservation (R-AUTHZ-018 rule 1), which the answer carries with the claim, and no repository the reader may not read the configuration of
+  is named or counted.
 - **No object.** The page has no description, logo, link or owner of its own: the name is no entity and has no permission of its own
   beside the claims (H-845 stands).
 - **Links to it** ([Q-UI-1293](#q-ui-1293--a-names-namespace-is-a-link-of-its-own-in-lists-hits-and-heads)): in the package list, in the
