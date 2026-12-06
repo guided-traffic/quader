@@ -28,6 +28,8 @@ type claimRep struct {
 	Source    string    `json:"source"`
 	Scope     string    `json:"scope"`
 	CreatedAt time.Time `json:"createdAt"`
+	// Reservation is the claim's reservation (R-AUTHZ-018 rule 1), null for a claim without one.
+	Reservation *gen.ClaimReservation `json:"reservation"`
 }
 
 // claimsRep is the representation of the claims resource.

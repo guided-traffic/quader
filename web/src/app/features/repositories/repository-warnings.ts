@@ -19,6 +19,10 @@ export function repositoryWarningText(w: RepositoryWarning, members: readonly st
       return $localize`:@@repo.warning.unscoped-only:The pattern * matches names without a scope only. Add @*/* for every scoped name, or use ** for every name.`;
     case 'claim_overlaps':
       return $localize`:@@repo.warning.claim-overlaps:A pattern overlaps a claim of another repository; the more specific claim decides where a name is resolved from.`;
+    case 'reservation_names_owned':
+      return $localize`:@@repo.warning.reservation-names-owned:Names under a reservation that already have other owners keep them; the reservation decides only who publishes a new name.`;
+    case 'reservations_inert':
+      return $localize`:@@repo.warning.reservations-inert:Package ownership is off, so the reservations of this repository decide nothing until it is switched on again.`;
     case 'deb_upstream_unverified':
       return $localize`:@@repo.warning.deb-unverified:The remote has no upstream keys: it stores what its upstream sends, and its clients verify it with their own keyrings.`;
     case 'plain_http_upstream':

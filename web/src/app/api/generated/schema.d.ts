@@ -4673,9 +4673,10 @@ export interface paths {
          *     packages are the list `GET /api/v1/packages?format=&namespace=`. `publishing` names the local repositories of the format
          *     (in `project` when it is given) whose configuration the caller may read: a holder of `repositories:read-config`, or an Owner
          *     of the repository's project (R-REPO-010); for each, its package ownership, whether its first publish of a name claims it, and
-         *     its claims that cover names of the namespace (R-REPO-023, R-AUTHZ-018). A repository whose configuration the caller may not
-         *     read is not named and not counted, and no principal is named: who may publish there is the role of the project's members
-         *     (R-AUTHZ-026) and its permission policies, which the screen links to. `publishing` is `null` for a caller who may read no
+         *     its claims that cover names of the namespace (R-REPO-023, R-AUTHZ-018), each with its reservation's owners. A repository whose
+         *     configuration the caller may not read is not named and not counted, and no principal is named but a reservation's owners:
+         *     who may publish there is the role of the project's members (R-AUTHZ-026) and its permission policies, which the screen links
+         *     to. `publishing` is `null` for a caller who may read no
          *     such configuration. A format without namespaces, or a text that is no namespace of the format, answers `404`.
          */
         get: operations["getPackageNamespace"];
@@ -5761,8 +5762,11 @@ export interface paths {
          *     which names the repository owns in the virtual repositories that contain it (scope `members`)
          *     or in every virtual repository of the format and, with remote refusal, in every remote
          *     repository (scope `global`). `source` is `manual` for a claim a person wrote and `auto` for the
-         *     exact claim the first publish of a name created. A repository that cannot hold claims (not local,
-         *     or a format without package names) answers an empty list. Needs `read` on the repository.
+         *     exact claim the first publish of a name created. `reservation` is the claim's reservation, `null`
+         *     for a claim without one: only its owners, or a holder of `manage` or `content:bypass`, publish a
+         *     new name under the pattern, and the name is claimed for them (R-AUTHZ-018 rule 1). A reservation
+         *     whose last owner was deleted lists no owners and stays closed. A repository that cannot hold claims
+         *     (not local, or a format without package names) answers an empty list. Needs `read` on the repository.
          */
         get: operations["getRepositoryClaims"];
         /**
@@ -5782,6 +5786,20 @@ export interface paths {
          *     covers is held by a local member of a virtual repository the claim was in effect in, answers
          *     `409 shadowing_unconfirmed` with the names that another member would then serve, and stores
          *     nothing, unless their confirmation is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502).
+         *
+         *     A manual claim may carry a reservation, `{"owners": [...]}` (R-AUTHZ-018 rule 1): the owner
+         *     identities of R-AUTHZ-018 (`user:`, `group:`, `sa:`, `ci:<issuer>/<mapping>`,
+         *     `ci:<issuer>:repo:<id>`), at most 100. Absent or `null` is a claim without one. A new reservation
+         *     needs an owner (`422 validation_failed`, `out_of_range` at `/claims/<i>/reservation/owners`); a
+         *     reservation already stored may be written with `[]`, which keeps it closed to all but `manage` and
+         *     `content:bypass`. An owner reference is resolved as R-AUTHZ-019 resolves one: `422`
+         *     `unknown_principal`, `principal_outside_project`, `principal_outside_repository` or
+         *     `principal_not_allowed` at `/claims/<i>/reservation/owners/<j>`. A new reservation in a repository
+         *     whose package ownership is `off` answers `422 not_applicable` at `/claims/<i>/reservation`; one
+         *     stored before it was switched off may be kept. A reservation over
+         *     names that already have other owners keeps them their owners and answers the warning
+         *     `reservation_names_owned` with their count. Through a session the write needs recent
+         *     authentication, since a reservation decides who may publish as an owner change does.
          */
         put: operations["putRepositoryClaims"];
         post?: never;
@@ -15329,7 +15347,7 @@ export interface components {
         /** @description A finding of a write that did not block it. A client matches on `code`; the screen says the warning per code in its own language (R-UI-214), and `detail` is the English sentence for a reader of the API. */
         RepositoryWarning: {
             /** @enum {string} */
-            code: "member_inactive" | "no_members" | "dependency_confusion_unprotected" | "pattern_unscoped_only" | "claim_overlaps" | "deb_upstream_unverified" | "plain_http_upstream" | "source_network_single_address" | "unused_cache_removed" | "mirror_unbounded" | "public_populates_remote" | "public_not_allowed_lowered";
+            code: "member_inactive" | "no_members" | "dependency_confusion_unprotected" | "pattern_unscoped_only" | "claim_overlaps" | "reservation_names_owned" | "reservations_inert" | "deb_upstream_unverified" | "plain_http_upstream" | "source_network_single_address" | "unused_cache_removed" | "mirror_unbounded" | "public_populates_remote" | "public_not_allowed_lowered";
             pointer?: string;
             detail: string;
         };
@@ -17128,6 +17146,23 @@ export interface components {
             scope: "members" | "global";
             /** Format: date-time */
             createdAt: string;
+            /** @description The claim's reservation (R-AUTHZ-018 rule 1); `null` for a claim without one. */
+            reservation: components["schemas"]["ClaimReservation"] | null;
+        };
+        /** @description A reservation of a manual claim (R-AUTHZ-018 rule 1, R-REPO-023): only its owners, or a holder of `manage` or `content:bypass`, publish a new name under the pattern, and the name is claimed for its owners. No owners: the reservation's last owner was deleted, or it was written with none; it stays closed. */
+        ClaimReservation: {
+            owners: components["schemas"]["ClaimReservationOwner"][];
+        };
+        /** @description One owner of a reservation. */
+        ClaimReservationOwner: {
+            /** @description The owner identity (R-AUTHZ-018). */
+            owner: string;
+            /** @description The name when the owner was recorded. */
+            display: string;
+            /** Format: date-time */
+            addedAt: string;
+            /** @description Who added the owner; null for a principal deleted since. */
+            addedBy: string | null;
         };
         RepositoryClaims: {
             claims: components["schemas"]["RepositoryClaim"][];
@@ -17143,9 +17178,15 @@ export interface components {
                  * @enum {string}
                  */
                 scope: "members" | "global";
+                /** @description The claim's reservation; absent or `null` for a claim without one. */
+                reservation?: components["schemas"]["ClaimReservationInput"] | null;
             }[];
             /** @description Patterns of automatic claims to remove. Automatic claims not listed here stay. */
             removeAuto?: string[];
+        };
+        ClaimReservationInput: {
+            /** @description The owner identities; `[]` only for a reservation already stored. */
+            owners: string[];
         };
         RepositoryResolution: {
             repository: string;
@@ -17188,6 +17229,8 @@ export interface components {
             repository: string;
             /** @description The ownership domain; the repository key while every repository is its own domain (R-AUTHZ-020 is P1). */
             domain: string;
+            /** @description The reservation of the repository that covers the name (R-AUTHZ-018 rule 1), the most specific; `null` when none does. Under one, a new name is published by the reservation's owners or a holder of `manage` and claimed for them. */
+            reservation: components["schemas"]["PackageReservation"] | null;
             format: string;
             /** @description The normalized package name. */
             package: string;
@@ -17195,14 +17238,23 @@ export interface components {
             state: "claimed" | "released" | "unclaimed";
             owners: components["schemas"]["PackageOwner"][];
         };
+        PackageReservation: {
+            /** @description The pattern of the reserved claim. */
+            pattern: string;
+            /** @description The repository whose claim it is, `<project>/<key>`. */
+            repository: string;
+        };
         /** @description One owner of a name. */
         PackageOwner: {
             /** @description The owner identity. */
             owner: string;
             /** @description The name when the owner was recorded, or the project path of a CI project owner. */
             display: string;
-            /** @enum {string} */
-            reason: "first-publish" | "added" | "pre-assigned";
+            /**
+             * @description How the owner came: the first publish (`first-publish`), added (`added`), named before the first publish (`pre-assigned`), or an owner of the reservation the first publish was made under (`reserved`, R-AUTHZ-018 rule 1).
+             * @enum {string}
+             */
+            reason: "first-publish" | "added" | "pre-assigned" | "reserved";
             /** Format: date-time */
             addedAt: string;
             /** @description Who added the owner; null for a claim by publish. */
@@ -17220,7 +17272,7 @@ export interface components {
             /** @enum {string} */
             state: "claimed" | "released";
             /** @enum {string} */
-            reason: "first-publish" | "added" | "pre-assigned";
+            reason: "first-publish" | "added" | "pre-assigned" | "reserved";
             /** Format: date-time */
             addedAt: string;
         };
@@ -22028,6 +22080,8 @@ export interface components {
              * @enum {string}
              */
             covers: "all" | "some";
+            /** @description The claim's reservation with its owners (R-AUTHZ-018 rule 1); `null` for a claim without one. */
+            reservation: components["schemas"]["ClaimReservation"] | null;
         };
         RepositorySuggestions: {
             items: components["schemas"]["RepositorySuggestion"][];
@@ -34291,7 +34345,17 @@ export interface operations {
                      *                 "pattern": "acme.*",
                      *                 "scope": "members",
                      *                 "source": "manual",
-                     *                 "covers": "all"
+                     *                 "covers": "all",
+                     *                 "reservation": {
+                     *                   "owners": [
+                     *                     {
+                     *                       "owner": "group:platform-team",
+                     *                       "display": "platform-team",
+                     *                       "addedAt": "2026-12-06T09:00:00Z",
+                     *                       "addedBy": "user:lead"
+                     *                     }
+                     *                   ]
+                     *                 }
                      *               }
                      *             ]
                      *           }
@@ -36222,13 +36286,24 @@ export interface operations {
                      *           "pattern": "@acme/*",
                      *           "source": "manual",
                      *           "scope": "global",
-                     *           "createdAt": "2026-10-30T09:00:00.000Z"
+                     *           "createdAt": "2026-10-30T09:00:00.000Z",
+                     *           "reservation": {
+                     *             "owners": [
+                     *               {
+                     *                 "owner": "group:team-web",
+                     *                 "display": "team-web",
+                     *                 "addedAt": "2026-10-30T09:00:00.000Z",
+                     *                 "addedBy": "user:lead-web"
+                     *               }
+                     *             ]
+                     *           }
                      *         },
                      *         {
                      *           "pattern": "left-pad",
                      *           "source": "auto",
                      *           "scope": "members",
-                     *           "createdAt": "2026-10-30T09:05:00.000Z"
+                     *           "createdAt": "2026-10-30T09:05:00.000Z",
+                     *           "reservation": null
                      *         }
                      *       ]
                      *     }
@@ -36277,7 +36352,12 @@ export interface operations {
                  *       "claims": [
                  *         {
                  *           "pattern": "@acme/*",
-                 *           "scope": "global"
+                 *           "scope": "global",
+                 *           "reservation": {
+                 *             "owners": [
+                 *               "group:team-web"
+                 *             ]
+                 *           }
                  *         },
                  *         {
                  *           "pattern": "@partner/*"
@@ -36514,6 +36594,7 @@ export interface operations {
                      *       "format": "npm",
                      *       "package": "@acme/frontend",
                      *       "state": "claimed",
+                     *       "reservation": null,
                      *       "owners": [
                      *         {
                      *           "owner": "group:team-web",

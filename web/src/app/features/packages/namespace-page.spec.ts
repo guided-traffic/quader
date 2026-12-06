@@ -169,7 +169,7 @@ describe('The page of a name (R-UI-220)', () => {
               key: 'collections',
               packageOwnership: 'enforce',
               autoClaim: true,
-              claims: [{ pattern: 'acme.*', scope: 'members', source: 'manual', covers: 'all' }],
+              claims: [{ pattern: 'acme.*', scope: 'members', source: 'manual', covers: 'all', reservation: null }],
             },
             { project: 'platform', key: 'sandbox', packageOwnership: 'off', autoClaim: true, claims: [] },
           ],

@@ -4116,6 +4116,7 @@ const (
 	OwnedPackageReasonAdded        OwnedPackageReason = "added"
 	OwnedPackageReasonFirstPublish OwnedPackageReason = "first-publish"
 	OwnedPackageReasonPreAssigned  OwnedPackageReason = "pre-assigned"
+	OwnedPackageReasonReserved     OwnedPackageReason = "reserved"
 )
 
 // Valid indicates whether the value is a known member of the OwnedPackageReason enum.
@@ -4126,6 +4127,8 @@ func (e OwnedPackageReason) Valid() bool {
 	case OwnedPackageReasonFirstPublish:
 		return true
 	case OwnedPackageReasonPreAssigned:
+		return true
+	case OwnedPackageReasonReserved:
 		return true
 	default:
 		return false
@@ -4392,6 +4395,7 @@ const (
 	PackageOwnerReasonAdded        PackageOwnerReason = "added"
 	PackageOwnerReasonFirstPublish PackageOwnerReason = "first-publish"
 	PackageOwnerReasonPreAssigned  PackageOwnerReason = "pre-assigned"
+	PackageOwnerReasonReserved     PackageOwnerReason = "reserved"
 )
 
 // Valid indicates whether the value is a known member of the PackageOwnerReason enum.
@@ -4402,6 +4406,8 @@ func (e PackageOwnerReason) Valid() bool {
 	case PackageOwnerReasonFirstPublish:
 		return true
 	case PackageOwnerReasonPreAssigned:
+		return true
+	case PackageOwnerReasonReserved:
 		return true
 	default:
 		return false
@@ -5698,6 +5704,8 @@ const (
 	PlainHttpUpstream              RepositoryWarningCode = "plain_http_upstream"
 	PublicNotAllowedLowered        RepositoryWarningCode = "public_not_allowed_lowered"
 	PublicPopulatesRemote          RepositoryWarningCode = "public_populates_remote"
+	ReservationNamesOwned          RepositoryWarningCode = "reservation_names_owned"
+	ReservationsInert              RepositoryWarningCode = "reservations_inert"
 	SourceNetworkSingleAddress     RepositoryWarningCode = "source_network_single_address"
 	UnusedCacheRemoved             RepositoryWarningCode = "unused_cache_removed"
 )
@@ -5724,6 +5732,10 @@ func (e RepositoryWarningCode) Valid() bool {
 	case PublicNotAllowedLowered:
 		return true
 	case PublicPopulatesRemote:
+		return true
+	case ReservationNamesOwned:
+		return true
+	case ReservationsInert:
 		return true
 	case SourceNetworkSingleAddress:
 		return true
@@ -14030,6 +14042,31 @@ type CiWarning struct {
 // CiWarningCode defines model for CiWarning.Code.
 type CiWarningCode string
 
+// ClaimReservation A reservation of a manual claim (R-AUTHZ-018 rule 1, R-REPO-023): only its owners, or a holder of `manage` or `content:bypass`, publish a new name under the pattern, and the name is claimed for its owners. No owners: the reservation's last owner was deleted, or it was written with none; it stays closed.
+type ClaimReservation struct {
+	Owners []ClaimReservationOwner `json:"owners"`
+}
+
+// ClaimReservationInput defines model for ClaimReservationInput.
+type ClaimReservationInput struct {
+	// Owners The owner identities; `[]` only for a reservation already stored.
+	Owners []string `json:"owners"`
+}
+
+// ClaimReservationOwner One owner of a reservation.
+type ClaimReservationOwner struct {
+	AddedAt time.Time `json:"addedAt"`
+
+	// AddedBy Who added the owner; null for a principal deleted since.
+	AddedBy *string `json:"addedBy"`
+
+	// Display The name when the owner was recorded.
+	Display string `json:"display"`
+
+	// Owner The owner identity (R-AUTHZ-018).
+	Owner string `json:"owner"`
+}
+
 // ClaimedNameMatch A public advisory for a name the installation treats as internal (R-VULN-010).
 type ClaimedNameMatch struct {
 	// Advisory The canonical identifier.
@@ -17620,8 +17657,11 @@ type NamespaceClaim struct {
 	// Covers Every name of the namespace (`all`), or some of them (`some`, a pattern of names inside it).
 	Covers  NamespaceClaimCovers `json:"covers"`
 	Pattern string               `json:"pattern"`
-	Scope   NamespaceClaimScope  `json:"scope"`
-	Source  NamespaceClaimSource `json:"source"`
+
+	// Reservation The claim's reservation with its owners (R-AUTHZ-018 rule 1); `null` for a claim without one.
+	Reservation *ClaimReservation    `json:"reservation"`
+	Scope       NamespaceClaimScope  `json:"scope"`
+	Source      NamespaceClaimSource `json:"source"`
 }
 
 // NamespaceClaimCovers Every name of the namespace (`all`), or some of them (`some`, a pattern of names inside it).
@@ -18472,11 +18512,13 @@ type PackageOwner struct {
 	Display string `json:"display"`
 
 	// Owner The owner identity.
-	Owner  string             `json:"owner"`
+	Owner string `json:"owner"`
+
+	// Reason How the owner came: the first publish (`first-publish`), added (`added`), named before the first publish (`pre-assigned`), or an owner of the reservation the first publish was made under (`reserved`, R-AUTHZ-018 rule 1).
 	Reason PackageOwnerReason `json:"reason"`
 }
 
-// PackageOwnerReason defines model for PackageOwner.Reason.
+// PackageOwnerReason How the owner came: the first publish (`first-publish`), added (`added`), named before the first publish (`pre-assigned`), or an owner of the reservation the first publish was made under (`reserved`, R-AUTHZ-018 rule 1).
 type PackageOwnerReason string
 
 // PackageOwnerInput defines model for PackageOwnerInput.
@@ -18493,9 +18535,12 @@ type PackageOwners struct {
 	Owners []PackageOwner `json:"owners"`
 
 	// Package The normalized package name.
-	Package    string             `json:"package"`
-	Repository string             `json:"repository"`
-	State      PackageOwnersState `json:"state"`
+	Package    string `json:"package"`
+	Repository string `json:"repository"`
+
+	// Reservation The reservation of the repository that covers the name (R-AUTHZ-018 rule 1), the most specific; `null` when none does. Under one, a new name is published by the reservation's owners or a holder of `manage` and claimed for them.
+	Reservation *PackageReservation `json:"reservation"`
+	State       PackageOwnersState  `json:"state"`
 }
 
 // PackageOwnersState defines model for PackageOwners.State.
@@ -18518,6 +18563,15 @@ type PackageReadme struct {
 // PackageReadmeContentType The type of the source: `text/markdown` is rendered, `text/html` is an upstream's HTML (an Ansible role's README, R-ANS-039,
 // R-ANS-056) sanitized as it is; `html` is always sanitized HTML.
 type PackageReadmeContentType string
+
+// PackageReservation defines model for PackageReservation.
+type PackageReservation struct {
+	// Pattern The pattern of the reserved claim.
+	Pattern string `json:"pattern"`
+
+	// Repository The repository whose claim it is, `<project>/<key>`.
+	Repository string `json:"repository"`
+}
 
 // PackageSuggestion defines model for PackageSuggestion.
 type PackageSuggestion struct {
@@ -20230,9 +20284,12 @@ type RepositoryClaim struct {
 	CreatedAt time.Time `json:"createdAt"`
 
 	// Pattern The claimed name or prefix, in the format's normalized form.
-	Pattern string                `json:"pattern"`
-	Scope   RepositoryClaimScope  `json:"scope"`
-	Source  RepositoryClaimSource `json:"source"`
+	Pattern string `json:"pattern"`
+
+	// Reservation The claim's reservation (R-AUTHZ-018 rule 1); `null` for a claim without one.
+	Reservation *ClaimReservation     `json:"reservation"`
+	Scope       RepositoryClaimScope  `json:"scope"`
+	Source      RepositoryClaimSource `json:"source"`
 }
 
 // RepositoryClaimScope defines model for RepositoryClaim.Scope.
@@ -20253,8 +20310,11 @@ type RepositoryClaims struct {
 type RepositoryClaimsInput struct {
 	// Claims The complete set of manual claims.
 	Claims []struct {
-		Pattern string                            `json:"pattern"`
-		Scope   *RepositoryClaimsInputClaimsScope `json:"scope,omitempty"`
+		Pattern string `json:"pattern"`
+
+		// Reservation The claim's reservation; absent or `null` for a claim without one.
+		Reservation *ClaimReservationInput            `json:"reservation,omitempty"`
+		Scope       *RepositoryClaimsInputClaimsScope `json:"scope,omitempty"`
 	} `json:"claims"`
 
 	// RemoveAuto Patterns of automatic claims to remove. Automatic claims not listed here stay.

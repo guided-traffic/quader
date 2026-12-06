@@ -42,8 +42,8 @@ describe('describeProblem', () => {
   // <<< M1 ui-b
 
   // >>> M2 ownership
-  it('R-UI-042 R-AUTHZ-019 the codes of package ownership and of the populate check are translated and known', () => {
-    for (const code of ['package_owned_by_other_owner', 'last_owner', 'populate_not_permitted']) {
+  it('R-UI-042 R-AUTHZ-019 R-AUTHZ-018 the codes of package ownership and of the populate check are translated and known', () => {
+    for (const code of ['package_owned_by_other_owner', 'name_reserved', 'last_owner', 'populate_not_permitted']) {
       const p = describeProblem(new ApiError(403, { code, detail: 'English detail' }, 'rid-1'));
       expect(p.known, code).toBe(true);
       expect(p.text, code).not.toBe('English detail');

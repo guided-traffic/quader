@@ -2187,7 +2187,7 @@
     <unit id="problem.unauthenticated">
       <notes>
         <note category="location">src/app/core/http/problem-messages.ts:47</note>
-        <note category="location">src/app/core/http/problem-messages.ts:237</note>
+        <note category="location">src/app/core/http/problem-messages.ts:239</note>
       </notes>
       <segment>
         <source>You are not signed in, or your session has ended.</source>
@@ -2204,7 +2204,7 @@
     <unit id="problem.forbidden">
       <notes>
         <note category="location">src/app/core/http/problem-messages.ts:51</note>
-        <note category="location">src/app/core/http/problem-messages.ts:239</note>
+        <note category="location">src/app/core/http/problem-messages.ts:241</note>
       </notes>
       <segment>
         <source>You do not have the permission for this.</source>
@@ -2221,7 +2221,7 @@
     <unit id="problem.not_found">
       <notes>
         <note category="location">src/app/core/http/problem-messages.ts:55</note>
-        <note category="location">src/app/core/http/problem-messages.ts:241</note>
+        <note category="location">src/app/core/http/problem-messages.ts:243</note>
       </notes>
       <segment>
         <source>This does not exist, or you may not see it.</source>
@@ -2294,7 +2294,7 @@
     <unit id="problem.payload_too_large">
       <notes>
         <note category="location">src/app/core/http/problem-messages.ts:73</note>
-        <note category="location">src/app/core/http/problem-messages.ts:245</note>
+        <note category="location">src/app/core/http/problem-messages.ts:247</note>
       </notes>
       <segment>
         <source>The request is too large.</source>
@@ -2524,9 +2524,17 @@
         <source>This package name belongs to other owners. Ask one of them, or someone who manages the repository, to add you.</source>
       </segment>
     </unit>
-    <unit id="problem.last_owner">
+    <unit id="problem.name_reserved">
       <notes>
         <note category="location">src/app/core/http/problem-messages.ts:138</note>
+      </notes>
+      <segment>
+        <source>This name lies under a reservation of the repository. Ask one of its owners, or someone who manages the repository, to publish it or to add you.</source>
+      </segment>
+    </unit>
+    <unit id="problem.last_owner">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages.ts:140</note>
       </notes>
       <segment>
         <source>This is the only owner of the package. Add the new owner first, or release the name.</source>
@@ -2534,7 +2542,7 @@
     </unit>
     <unit id="problem.populate_not_permitted">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:140</note>
+        <note category="location">src/app/core/http/problem-messages.ts:142</note>
       </notes>
       <segment>
         <source>This content is not in the cache, and you may not fetch it from the upstream.</source>
@@ -2542,7 +2550,7 @@
     </unit>
     <unit id="problem.rate_limited">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:212</note>
+        <note category="location">src/app/core/http/problem-messages.ts:214</note>
       </notes>
       <segment>
         <source>Too many requests. Wait a moment and try again.</source>
@@ -2550,7 +2558,7 @@
     </unit>
     <unit id="problem.rate_limited_wait_one">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:213</note>
+        <note category="location">src/app/core/http/problem-messages.ts:215</note>
       </notes>
       <segment>
         <source>Too many requests. Try again in 1 second.</source>
@@ -2558,7 +2566,7 @@
     </unit>
     <unit id="problem.rate_limited_wait">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:214</note>
+        <note category="location">src/app/core/http/problem-messages.ts:216</note>
       </notes>
       <segment>
         <source>Too many requests. Try again in <ph id="0" equiv="seconds" disp="seconds"/> seconds.</source>
@@ -2566,7 +2574,7 @@
     </unit>
     <unit id="problem.fault">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:225</note>
+        <note category="location">src/app/core/http/problem-messages.ts:227</note>
       </notes>
       <segment>
         <source>Something went wrong in this page. Try again; if it fails again, report it with the details below.</source>
@@ -2574,7 +2582,7 @@
     </unit>
     <unit id="problem.unreadable">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:228</note>
+        <note category="location">src/app/core/http/problem-messages.ts:230</note>
       </notes>
       <segment>
         <source>The server answered, but its answer could not be read.</source>
@@ -2582,7 +2590,7 @@
     </unit>
     <unit id="problem.network">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:232</note>
+        <note category="location">src/app/core/http/problem-messages.ts:234</note>
       </notes>
       <segment>
         <source>The server could not be reached. Check your connection and try again.</source>
@@ -2590,7 +2598,7 @@
     </unit>
     <unit id="problem.request_timeout">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:243</note>
+        <note category="location">src/app/core/http/problem-messages.ts:245</note>
       </notes>
       <segment>
         <source>The server waited too long for the request.</source>
@@ -2598,7 +2606,7 @@
     </unit>
     <unit id="problem.gateway">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:250</note>
+        <note category="location">src/app/core/http/problem-messages.ts:252</note>
       </notes>
       <segment>
         <source>The server did not answer through the gateway in front of it. It may be restarting or overloaded.</source>
@@ -2606,7 +2614,7 @@
     </unit>
     <unit id="problem.not_ready">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:253</note>
+        <note category="location">src/app/core/http/problem-messages.ts:255</note>
       </notes>
       <segment>
         <source>The server is not ready to answer. It may be starting or in maintenance.</source>
@@ -2614,7 +2622,7 @@
     </unit>
     <unit id="problem.server_failed">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:255</note>
+        <note category="location">src/app/core/http/problem-messages.ts:257</note>
       </notes>
       <segment>
         <source>The server failed to answer this request.</source>
@@ -2622,7 +2630,7 @@
     </unit>
     <unit id="problem.refused">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:256</note>
+        <note category="location">src/app/core/http/problem-messages.ts:258</note>
       </notes>
       <segment>
         <source>The server refused this request.</source>
@@ -2630,7 +2638,7 @@
     </unit>
     <unit id="problem.unexpected">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:257</note>
+        <note category="location">src/app/core/http/problem-messages.ts:259</note>
       </notes>
       <segment>
         <source>The server gave an answer this page did not expect.</source>
@@ -34694,9 +34702,25 @@
         <source>A pattern overlaps a claim of another repository; the more specific claim decides where a name is resolved from.</source>
       </segment>
     </unit>
-    <unit id="repo.warning.deb-unverified">
+    <unit id="repo.warning.reservation-names-owned">
       <notes>
         <note category="location">src/app/features/repositories/repository-warnings.ts:23</note>
+      </notes>
+      <segment>
+        <source>Names under a reservation that already have other owners keep them; the reservation decides only who publishes a new name.</source>
+      </segment>
+    </unit>
+    <unit id="repo.warning.reservations-inert">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-warnings.ts:25</note>
+      </notes>
+      <segment>
+        <source>Package ownership is off, so the reservations of this repository decide nothing until it is switched on again.</source>
+      </segment>
+    </unit>
+    <unit id="repo.warning.deb-unverified">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-warnings.ts:27</note>
       </notes>
       <segment>
         <source>The remote has no upstream keys: it stores what its upstream sends, and its clients verify it with their own keyrings.</source>
@@ -34704,7 +34728,7 @@
     </unit>
     <unit id="repo.warning.plain-http">
       <notes>
-        <note category="location">src/app/features/repositories/repository-warnings.ts:25</note>
+        <note category="location">src/app/features/repositories/repository-warnings.ts:29</note>
       </notes>
       <segment>
         <source>The upstream is reached over plain http: credentials and content cross the network unprotected.</source>
@@ -34712,7 +34736,7 @@
     </unit>
     <unit id="repo.warning.single-address">
       <notes>
-        <note category="location">src/app/features/repositories/repository-warnings.ts:27</note>
+        <note category="location">src/app/features/repositories/repository-warnings.ts:31</note>
       </notes>
       <segment>
         <source>The source network holds a single address, which fits one replica at most. Enter the network the replicas&apos; addresses come from.</source>
@@ -34720,7 +34744,7 @@
     </unit>
     <unit id="repo.warning.unused-cache-removed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-warnings.ts:29</note>
+        <note category="location">src/app/features/repositories/repository-warnings.ts:33</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:470,473</note>
       </notes>
       <segment>
@@ -34729,7 +34753,7 @@
     </unit>
     <unit id="repo.warning.mirror-unbounded">
       <notes>
-        <note category="location">src/app/features/repositories/repository-warnings.ts:31</note>
+        <note category="location">src/app/features/repositories/repository-warnings.ts:35</note>
       </notes>
       <segment>
         <source>The mirror has neither a scope with a fixed prefix nor a storage limit: it stores everything the upstream offers and the rules deliver.</source>
@@ -34737,7 +34761,7 @@
     </unit>
     <unit id="repo.warning.public-fills">
       <notes>
-        <note category="location">src/app/features/repositories/repository-warnings.ts:33</note>
+        <note category="location">src/app/features/repositories/repository-warnings.ts:37</note>
       </notes>
       <segment>
         <source>A request without a credential at this installation fills the cache of this repository, because filling it needs only the right to read; one through a Bastion never does. To let only a caller who may deploy fill it, set its cache fill action to deploy through the API.</source>

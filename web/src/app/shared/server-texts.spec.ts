@@ -46,6 +46,8 @@ function sentences(): [string, string][] {
       'dependency_confusion_unprotected',
       'pattern_unscoped_only',
       'claim_overlaps',
+      'reservation_names_owned',
+      'reservations_inert',
       'deb_upstream_unverified',
       'plain_http_upstream',
       'source_network_single_address',
@@ -158,7 +160,7 @@ function sentences(): [string, string][] {
 describe('A server text in the screen\'s language (R-UI-214)', () => {
   it('R-UI-214 every code the server sends has a sentence of the screen, and a German one in the German build', () => {
     const english = sentences();
-    expect(english.length).toBe(97);
+    expect(english.length).toBe(99);
     for (const [code, sentence] of english) {
       expect(sentence, code).not.toBe('');
       expect(sentence, code).not.toContain('the API sentence');

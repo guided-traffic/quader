@@ -134,6 +134,8 @@ export function describeProblem(error: ApiError): ProblemText {
     // >>> M2 ownership
     case 'package_owned_by_other_owner':
       return known($localize`:@@problem.package_owned_by_other_owner:This package name belongs to other owners. Ask one of them, or someone who manages the repository, to add you.`);
+    case 'name_reserved':
+      return known($localize`:@@problem.name_reserved:This name lies under a reservation of the repository. Ask one of its owners, or someone who manages the repository, to publish it or to add you.`);
     case 'last_owner':
       return known($localize`:@@problem.last_owner:This is the only owner of the package. Add the new owner first, or release the name.`);
     case 'populate_not_permitted':
