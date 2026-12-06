@@ -1,7 +1,7 @@
 # Backup and restore
 
-Status: implemented (phase 7), the restore onto an existing blob store (R-BAK-025) with it; where the deletion pause it leaves is seen
-and ended is built separately (D-R1, [ha-and-helm.md](ha-and-helm.md) R-HA-025)
+Status: implemented (phase 7), the restore onto an existing blob store (R-BAK-025) with it, and the deletion pause it leaves seen and
+ended on Settings › Storage (D-R1, [Q-BAK-130](#q-bak-130--the-deletion-pause-is-seen-by-every-reader-of-settings--storage-and-ended-there-by-an-instance-administrator))
 
 This page specifies Quader's own backup (INV-19): the commands of the `backup` role
 (`quader backup create`, `list`, `verify`, `delete` and `restore`), what a backup contains and how it
@@ -1775,10 +1775,12 @@ and a resumed restore with another value refuses (exit `6`).
 - **The finish leaves deletions paused.** Step 9's transaction sets the deletion pause of [ha-and-helm.md](ha-and-helm.md) R-HA-025 with
   the reason `restore of backup <id> onto existing blob stores (R-BAK-025)` (a pause already set keeps its own), and `system.restored`
   carries `existingBlobs`, `deletionsPaused`, step 3's counts (absent when an earlier pod ran it) and the walk's counts per connection
-  (`adopted`, `marked`, `orphans`, `orphanBytes`, `foreignKeys`; a resumed walk counts what it adopted itself). The summary prints them,
-  that nothing is deleted until an instance administrator resumes deletions (D-R1: on Settings › Storage, or
-  `quader admin maintenance resume-deletions`), that the orphan sweep then removes what the restored database does not reference, and
-  to resume only once the old installation is stopped for good. Nothing brings the orphans back: they have no rows in the restored
+  (`adopted`, `marked`, `orphans`, `orphanBytes`, `foreignKeys`; a resumed walk counts what it adopted itself). Beside a pause it set,
+  the transaction records the backup and the walk's orphans and their bytes summed over the connections
+  ([Q-BAK-131](#q-bak-131--the-restore-records-beside-its-pause-what-it-left-for-the-orphan-sweep)). The summary prints them,
+  that nothing is deleted until an instance administrator resumes deletions (D-R1, [Q-BAK-130](#q-bak-130--the-deletion-pause-is-seen-by-every-reader-of-settings--storage-and-ended-there-by-an-instance-administrator):
+  **Resume deletions** on Settings › Storage, or `quader admin maintenance resume-deletions`), that the orphan sweep then removes what
+  the restored database does not reference, and to resume only once the old installation is stopped for good (H-2800). Nothing brings the orphans back: they have no rows in the restored
   database (R-BAK-021).
 - The old installation MUST be stopped first: its garbage collection would delete objects the restored database references. The
   writer check sees uploads, not an idle installation's deletions (H-2750).
@@ -3652,6 +3654,64 @@ Status: **Decided by the development agent** — selected from the options below
 **Choice:** (a), the margin a constant. **Applied in the spec:** R-BAK-025. Code: `writerCheck` in
 [reuse.go](../../internal/backup/restore/reuse.go).
 
+### Q-BAK-130 · The deletion pause is seen by every reader of Settings › Storage and ended there by an instance administrator
+
+Status: **Decided by the development agent** — D-R1 of the restore onto existing blob stores, option (c), taken in the planning round of
+2026-12-06 ([promt.md](../projektplan/promt.md), "Valkey D1 presented"): "a restore onto existing blob stores leaves a visible deletion
+pause (Settings › Storage, a gauge, an alert after 24 h) that an instance administrator ends with a confirmed "Resume deletions"". The
+details below were decided by the development agent when it was built; they stand until the owner objects.
+
+Context: before this, the pause was set and cleared only by `quader admin maintenance` in a pod and shown nowhere (Q-OPS-208). With
+R-BAK-025 a pause becomes the normal end of a restore, and while it is set the cleanup rules, the untagged image retention and the remote
+cache cleanup that administrators configure in the admin area stop without a visible cause. The same flag is the pause of a post-restore
+([ha-and-helm.md](ha-and-helm.md) R-HA-025) and of `pause-deletions`, so everything below holds for every pause.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Read with `settings:read`, resume with the system role `admin` (chosen) | `GET /api/v1/system/maintenance/deletions` for every reader of Settings › Storage; `POST …/deletions/resume` for an instance administrator | The auditor and an administrator with a part of the capabilities see why their cleanup stopped; the act that lets deletions run again stays with the role that owns the installation, as `disable-all` of the cleanup rules does | Two permissions for one resource |
+| (b) Both with the system role `admin` | One permission | — | A reader of the page sees cleanup runs stop and the storage grow, and not why |
+| (c) Resume with `settings:write` | Wider | Every settings writer can end it | Resuming lets objects be deleted that a still running old installation needs; a capability holder is not the installation's owner |
+
+**Choice:** (a), with these details:
+
+- **The read** answers `paused`, and while it is set `since`, `reason` and, for a pause a restore onto existing blob stores set,
+  `restore` (Q-BAK-131). It is read from PostgreSQL (R-API-052); a pause written by hand with a time that is not RFC 3339 is paused without
+  `since`.
+- **The resume** is `ResumeAs` of [internal/maintenance](../../internal/maintenance/deletions.go), the package of the CLI: it clears the
+  pause and what was recorded with it and writes `system.deletions_resumed` (`pausedAt`, `reason`) as the calling administrator with the
+  request's source, subject `system/deletions`, in the transaction of the change. A pause that is not set answers `{"resumed": false}`
+  with `200` and writes nothing, so two screens may press it. It needs no recent authentication: the confirmation names the one condition
+  that matters (the old installation stopped), and the event names who resumed. It is a write like any other in read-only mode and is
+  refused there (R-OPS-024).
+- **Seen** on Settings › Storage ([api-and-ui.md](api-and-ui.md) R-UI-262), in the dashboard's instance bar (R-UI-266) and on a cleanup
+  run it stopped; the gauge `quader_deletions_paused_since_timestamp_seconds` on every `web` and `worker` replica and the alert
+  `QuaderDeletionsPaused` after 24 hours ([ha-and-helm.md](ha-and-helm.md) R-HA-045).
+
+**Applied in the spec:** R-BAK-025, [ha-and-helm.md](ha-and-helm.md) R-HA-025 and R-HA-045, Q-HA-271 (revisited),
+[operations-and-observability.md](operations-and-observability.md) R-OPS-008 and Q-OPS-208, [api-and-ui.md](api-and-ui.md) R-UI-262 and
+R-UI-266. Code: [system_deletions_api.go](../../internal/api/v1/system_deletions_api.go),
+[wire_deletions.go](../../internal/app/wire_deletions.go), [gauge.go](../../internal/maintenance/gauge.go),
+[deletions-section.ts](../../web/src/app/features/settings/storage/deletions-section.ts).
+
+### Q-BAK-131 · The restore records beside its pause what it left for the orphan sweep
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: the confirmation of D-R1 names "the restore's orphan count". The walk counts per connection the objects older than
+`storage.orphans.min_age` that the restored database does not reference (Q-BAK-122) and writes them into `system.restored` and the
+Job's log; neither is where Settings › Storage reads.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A `system_state` key `deletions_paused_restore` beside the pause, `{backupId, orphans, orphanBytes}` summed over the connections (chosen) | Written in the finishing transaction when the restore set the pause; cleared with it | One read with the pause; no migration (JSON in `system_state`, R-BAK-025's "no migration" stands) | A third key of the pause |
+| (b) Read the newest `system.restored` event | No new key | — | The audit trail is not a store of state; its retention and its partitions decide what the page shows |
+| (c) Count the orphans live | Always current | — | A listing of every connection per read; the sweep's own counts are what it will delete |
+
+**Choice:** (a). A pause that was set before the restore keeps its own time, reason and record (none). The figure is what the walk saw at
+the restore; objects uploaded later by a still running old installation are not in it (H-2800). **Applied in the spec:** R-BAK-025,
+Q-BAK-130. Code: `setPause` in [reuse.go](../../internal/backup/restore/reuse.go), `SetRestore` in
+[deletions.go](../../internal/maintenance/deletions.go), [maintenance.sql](../../internal/meta/postgres/queries/maintenance.sql).
+
 ## What this does not cover
 
 ### H-46 · Backup integrity is not authenticated
@@ -3749,3 +3809,15 @@ installation, or a GitOps controller that brings it back, still runs. What conta
 the old installation; the restored installation deletes nothing until an administrator resumes deletions; a referenced object that
 another installation deleted is found by the reads and the scrub (storage.md R-STOR-027) and repaired from another connection where one
 holds it, else it is lost until the backup is restored again.
+
+### H-2800 · Resume deletions does not check that the old installation is stopped
+
+Component: **Resume deletions** on Settings › Storage and `quader admin maintenance resume-deletions` (Q-BAK-130). Subject: the objects an
+old installation that still runs uploads into a reused connection after a restore onto existing blob stores. The resume ends the pause on
+the administrator's word; nothing checks that the installation that wrote the blob stores before is stopped. Once deletions run, the
+orphan sweep of the restored installation deletes every object of a blob family that its database does not reference and that is older
+than `storage.orphans.min_age`, so the old installation's newer uploads go, and its database then references objects that are missing.
+The restored installation's own data are not affected: the sweep never deletes the object of a blob its database references. Live when
+an administrator resumes while the old installation, or a GitOps controller that brings it back, still runs. What contains it: the
+confirmation names the condition and the pause's reason, the restore's summary says it, `system.deletions_resumed` names who resumed, and
+the alert after a day keeps the pause visible rather than urging the click.

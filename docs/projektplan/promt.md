@@ -2868,6 +2868,27 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   and 3 s are waits on the store's clock, which counts in seconds). The plan's unit test of the sweep's observer moved to the
   integration test (the sweep needs PostgreSQL); what the orphan sweep deletes after the resume is R-STOR-026's own test, not repeated.
   Per push: unit under 1 s, chart about +1 s, the integration shard of `backup` about +19 s; per format nothing.
+- **WR-B built (the deletion pause seen and ended, D-R1 (c) as the development agent decided it; plan `.dev/wrestore-plan.md`), in a
+  builder's worktree on WR-A's branch, landing pending.** Built: `GET /api/v1/system/maintenance/deletions` (`settings:read`: `paused`,
+  `since`, `reason`, a restore's `restore` with its backup and orphans) and `POST …/deletions/resume` (system role `admin`, audited
+  `system.deletions_resumed` as the administrator with the request's source, `{"resumed": false}` when none was set, refused in
+  read-only mode), both over `internal/maintenance` (`State`, `ResumeAs`; the CLI keeps `Resume` as `system:admin`); the restore's
+  finish records beside its pause the backup and the walk's orphans in the `system_state` key `deletions_paused_restore` (Q-BAK-131, no
+  migration), cleared with the pause; the gauge `quader_deletions_paused_since_timestamp_seconds` on every `web` and `worker` replica
+  through the database gauge source; `QuaderDeletionsPaused` (a day, warning, no `for`) in `_rules.tpl` with two rule tests, the alert
+  tables, the runbook row and the counts of the developer pages (67 alerts, 45 always; main's fix of the duplicated rows of WR-A's base
+  is cherry-picked first and falls away on landing); Settings › Storage's notice above the figures (since, why, what waits, help behind
+  an info sign) with **Resume deletions** for an instance administrator behind a dialog that sends the request with the spinner and
+  keeps a refusal (Q-UI-1830); the dashboard's instance bar says **Deletions paused** as a link to it; a cleanup run the pause stopped
+  says **Deletions paused** and links it. Decided by the development agent: the read for every reader of the page, the resume for the
+  system role `admin` and without recent authentication (Q-BAK-130). New gap H-2800 (the resume does not check that the old
+  installation is stopped). Tests: unit `TestR_HA_025_DeletionPauseOperations` (the handlers over an in-memory pause and the spec's
+  validator, about 0.1 s), `TestR_HA_025_PausedGauge` (ms); integration: one subtest more in `TestR_BAK_025_RestoreOntoAnExistingBlobStore`
+  (the record, the gauge, an administrator's resume and its event against the restore it already ran, under 1 s, no data); chart: two
+  rule tests (promtool, ms); Vitest `deletions-section.spec.ts` (7 cases, about 1.5 s), one case each in `dashboard.spec.ts` and
+  `cleanup.spec.ts`; renders: the states `deletions-paused` and `resume-deletions` of `admin-settings-storage` and `deletions-paused` of
+  `admin-dashboard` (three states, about 30 s of the UI layout part that holds them). Per push: unit under 1 s, integration under 1 s,
+  web about 2 s, one layout part about 30 s; per format nothing.
 - **The owner on the last administrator and the last Owner, 2026-12-06: "LastAdminGuard ist ein Konzept das ich ablehne. Es soll
   ausgebaut werden. Es ist möglich und teilweise auch Sinnvoll eine Instanz ohne Admin zu betreiben und den lokalen Admin nur auf
   verlangen über die Helm Values zu konfigurieren. Da wir hochverfügbarkeit unterstützen, kann der lokale Admin jederzeit ein oder

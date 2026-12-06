@@ -4,7 +4,8 @@ See whether every blob survives the loss of a store, what Quader encrypts, how s
 
 The connections are configuration, `config.storage.connections` ([Configuration keys](../reference/configuration.md#storage)); the page
 shows them and changes none. Its acts (**Count now**, **Run the reconciliation now**, **Scrub now**, **Check again**, **Acknowledge**)
-delete nothing and are audited. Adding, draining and removing a connection: [Maintenance](maintenance.md#object-store-connections).
+delete nothing and are audited; **Resume deletions** ends a [deletion pause](#deletions-paused). Adding, draining and removing a
+connection: [Maintenance](maintenance.md#object-store-connections).
 
 ## The summary
 
@@ -87,6 +88,15 @@ An object store reports no free space, so Quader guards the `capacity` you state
 
 Change the levels in the section, or declare `config.storage.capacity.warn_percent` and `limit_percent` in the values, which then win
 and are read-only. The gauge `quader_storage_quota_used_ratio` carries the share for alerts.
+## Deletions paused
+
+While deletions are paused, garbage collection, the orphan sweep, the cleanup rules, the untagged image retention and the remote cache
+cleanup delete nothing, and storage only grows. A restore onto existing blob stores, a point-in-time restore and
+`quader admin maintenance pause-deletions` pause them ([Backup and restore](backup-and-restore.md)). The page then opens with a notice:
+since when, why, and after a restore how many objects the restored database does not reference.
+
+An instance administrator ends the pause with **Resume deletions**; the orphan sweep then removes those objects. Resume only once the old
+installation is stopped for good, since the sweep also removes what it still uploads. `QuaderDeletionsPaused` fires after a day.
 
 ## Download links
 

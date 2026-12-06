@@ -180,7 +180,7 @@ window longer than the grace period without versioning stops the start. The dail
 4. If it reported missing blobs and the buckets are versioned, `quader admin storage restore-versions --before <t>` removes the newer
    delete markers.
 5. Upgrade with the normal values, which keep the new database host.
-6. Verify, then resume deletions:
+6. Verify, then resume deletions: **Resume deletions** on Settings › Storage, or
 
 ```shell
 # example: a worker pod holds the release's configuration

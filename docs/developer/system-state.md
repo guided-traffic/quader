@@ -6,7 +6,9 @@ read-only maintenance mode ([R-OPS-024](../spec/operations-and-observability.md)
 [Q-OPS-209](../spec/operations-and-observability.md#q-ops-209--the-settings-answer-422-with-the-member-that-is-wrong-take-no-if-match-and-report-maintenancemode-from-the-store).
 
 This is not the deletion pause of `quader admin maintenance pause-deletions` ([internal/maintenance](../../internal/maintenance/deletions.go), R-HA-025): that flag
-stops garbage collection only and a restore sets it.
+stops the deletions only, a restore sets it, and it has operations of its own (`/api/v1/system/maintenance/deletions`,
+[system_deletions_api.go](../../internal/api/v1/system_deletions_api.go)); it is read from PostgreSQL on every request and needs no
+propagation, since every deleter reads it before each batch.
 
 ## Files
 

@@ -6631,7 +6631,7 @@ Priority: **P1** · Covers: RET-011, RET-012, RET-018
   after at least 100 attempts. Every batch of `cleanup.batch_size` is a transaction of its own; what it removed stays removed and the
   next run evaluates from scratch.
 - **Before every batch** a run reads its status (a stop) and, when it removes, the deletion pause of R-STOR-024: while it is set, the
-  run ends `stopped` with `deletions_paused` and removes nothing more.
+  run ends `stopped` with `deletions_paused` and removes nothing more. Its row says **Deletions paused** and links the pause on Settings › Storage, where an instance administrator ends it ([backup-and-restore.md](backup-and-restore.md) Q-BAK-130).
 - **Drain and loss.** A drain releases the run's job; another worker continues the run with its counters and its first start. A run
   whose job ended or is gone while it runs (a lost worker, a restore) is failed `worker_lost` by the dispatch.
 

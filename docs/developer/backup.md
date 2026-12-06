@@ -62,6 +62,8 @@ internal/backup/gauges/   the shared reading of the job (ReadJobs, Overdue, Last
   gaugestest/             an in-memory backup.RunReader for tests
 internal/api/v1/backups_api.go  the four read-only operations and the backup block of /system/info
 internal/app/wire_backup_gauges.go  registers the lane's families, the gauge source and the API's sources
+internal/app/wire_deletions.go      the deletion pause's API and its gauge (R-HA-025, Q-BAK-130)
+internal/api/v1/system_deletions_api.go  GET /system/maintenance/deletions and POST …/resume
 ```
 
 ## Responsibilities
@@ -418,7 +420,7 @@ link them (`internal/backup/fixup` imports both, `internal/app` binds them).
 | [jobs/journal.go](../../internal/jobs/journal.go), [app/wire_journal.go](../../internal/app/wire_journal.go) | the job kind `revocation-journal-ship`, the timer that enqueues it, `journalTargets` (the connections without drain, each through its guard) and `journalConnections` (the label values of the backlog gauge) |
 | `journal_replay.go` in `internal/auth/token`, `internal/auth/principal`, `internal/authz`, `internal/project` | the handlers and comparators of the identity and authorization events |
 | [blob/restoreversions](../../internal/blob/restoreversions/restoreversions.go), [blob/s3/versions.go](../../internal/blob/s3/versions.go), [cmd/quader/admin_restoreversions.go](../../cmd/quader/admin_restoreversions.go) | `quader admin storage restore-versions`: finds the copies without an object on each connection (or the one `--connection` names), lists the versions of each such key on its connection, removes the delete markers younger than *t* |
-| [maintenance](../../internal/maintenance/deletions.go), [cmd/quader/admin_maintenance.go](../../cmd/quader/admin_maintenance.go), [queries/maintenance.sql](../../internal/meta/postgres/queries/maintenance.sql) | `quader admin maintenance pause-deletions` and `resume-deletions`: the deletion pause in `system_state`, one audit event per change |
+| [maintenance](../../internal/maintenance/deletions.go), [cmd/quader/admin_maintenance.go](../../cmd/quader/admin_maintenance.go), [queries/maintenance.sql](../../internal/meta/postgres/queries/maintenance.sql) | the deletion pause in `system_state` (with what a restore onto existing blob stores left for the sweep, `SetRestore`): `quader admin maintenance pause-deletions` and `resume-deletions`, `State` and `ResumeAs` behind `GET` and `POST /api/v1/system/maintenance/deletions[/resume]`, the gauge `quader_deletions_paused_since_timestamp_seconds` ([gauge.go](../../internal/maintenance/gauge.go)); one audit event per change |
 | [backup/postrestore](../../internal/backup/postrestore/postrestore.go), [cmd/quader/admin_postrestore.go](../../cmd/quader/admin_postrestore.go) | `quader admin post-restore`: replica rows, deletion pause, sessions, the fix-ups of orders jobs, system state and revisions, `restored_at`, replay, `system.restored` |
 
 After the audit of the journal: the reader returns every copy and every version (`journal.AllVersions`, `Object.Warning`), the replayer

@@ -3852,8 +3852,10 @@ keyspace.
    migration Job brings an older restored schema forward and writes everything the values declare over what the replay left (the
    role bindings, CI issuers, trust anchors, Bastion registrations and upstream accounts): the values in force, never older ones,
    since an older values file brings back what it declares ([Q-AUTHZ-235](authorization.md#q-authz-235--the-values-file-rules-what-it-declares-quader-migrate-applies-it-over-whatever-a-restore-left)).
-7. **Resume deletions** after verification: `quader admin maintenance resume-deletions`. It clears the pause, prints when and why
-   it had been set, and writes the audit event `system.deletions_resumed`; a repeat says that nothing changed and exits 0.
+7. **Resume deletions** after verification: `quader admin maintenance resume-deletions`, or **Resume deletions** on Settings › Storage
+   as an instance administrator (`POST /api/v1/system/maintenance/deletions/resume`, [backup-and-restore.md](backup-and-restore.md)
+   Q-BAK-130). Either clears the pause, says when and why it had been set, and writes the audit event `system.deletions_resumed` (as
+   `system:admin`, or as the administrator); a repeat says that nothing changed.
 
 Deletion pause (sketch; `system_state` is defined in R-OPS-024):
 
@@ -3871,6 +3873,11 @@ ALTER TABLE system_state
 - `quader admin maintenance pause-deletions --reason …` sets the pause by hand, for example
   before a planned restore drill. A pause that is already set keeps its time and reason; a change writes the audit event
   `system.deletions_paused`.
+- **The pause is visible** ([backup-and-restore.md](backup-and-restore.md) Q-BAK-130, D-R1 of R-BAK-025):
+  `GET /api/v1/system/maintenance/deletions` (`settings:read`) answers whether it is set, since when, why and, after a restore onto
+  existing blob stores, the orphans it left (Q-BAK-131); Settings › Storage shows it with **Resume deletions**, the dashboard's instance
+  bar and a cleanup run it stopped name it ([api-and-ui.md](api-and-ui.md) R-UI-262, R-UI-266); every `web` and `worker` replica exports
+  `quader_deletions_paused_since_timestamp_seconds`, and `QuaderDeletionsPaused` (R-HA-045) fires after a day.
 
 Acceptance criteria (point-in-time restore drill, part of R-HA-052, run weekly in CI):
 
@@ -6386,9 +6393,9 @@ Priority: **MVP** · Covers: HA-055
 which it stays silent per alert. It carries the eight alerts of the vulnerability scanning ([vulnerability-scanning.md](vulnerability-scanning.md)
 R-VULN-024, Q-VULN-55, Q-VULN-122): `QuaderVulnerabilityDataStale`, `QuaderVulnerabilitySyncFailing`, `QuaderVulnerabilityRecordsRejected` (warning), `QuaderVulnerabilityRecordsInvalid` (warning), `QuaderVulnerabilityMaliciousRecordRejected` (critical), `QuaderVulnerabilityClaimedNameMalicious`, `QuaderVulnerabilityImageScansFailing` and `QuaderVulnerabilityImageScannerUnavailable` (warning, R-VULN-041); the two of the
 mirror mode (R-OPS-046); `QuaderBlobMissing` (severity `critical`, summed over the replicas, [storage.md](storage.md)
-Q-STOR-152); and these nineteen rows of the table below: `QuaderReplicasNotReady`, `QuaderDatabaseUnreachable`, `QuaderObjectStoreUnreachable`,
+Q-STOR-152); and these twenty rows of the table below: `QuaderReplicasNotReady`, `QuaderDatabaseUnreachable`, `QuaderObjectStoreUnreachable`,
 `QuaderObjectStoreUnreachableSingleReplica`, `QuaderDatabasePoolSaturated`, `QuaderControlConnectionWaits`, `QuaderJobsStuck`, `QuaderLeaseLost`,
-`QuaderMixedVersions`, `QuaderSpoolNearlyFull`, `QuaderTLSCertificateExpiring`, `QuaderTLSCertificateExpired`, `QuaderGCStale`, `QuaderValkeyUnavailable`, `QuaderValkeyUnavailableSingleReplica`,
+`QuaderMixedVersions`, `QuaderSpoolNearlyFull`, `QuaderTLSCertificateExpiring`, `QuaderTLSCertificateExpired`, `QuaderGCStale`, `QuaderDeletionsPaused`, `QuaderValkeyUnavailable`, `QuaderValkeyUnavailableSingleReplica`,
 `QuaderValkeySentinelsDegraded`, `QuaderValkeyFailoverFlapping`, `QuaderValkeyPrimaryDisagreement` and `QuaderBastionCallersPooled`. The object-store alerts are per
 connection ([storage.md](storage.md) R-STOR-060, R-HA-072): `QuaderObjectStoreUnreachable` for every connection down on every replica,
 `QuaderObjectStoreConnectionUnreachable` for one of several (Q-HA-391), `QuaderObjectStoreUnreachableSingleReplica` per connection,
@@ -6476,6 +6483,7 @@ templates over metrics the MVP already exports, so the change adds no backend wo
 | `QuaderBlobMissing` | `increase(quader_storage_blobs_damaged_total{status="missing"}[1h]) > 0`: no connection holds the blob any more | 0m | critical |
 | `QuaderBlobCorrupt` | `increase(quader_storage_blobs_damaged_total{status="corrupt"}[1h]) > 0`: no connection holds the blob whole ([storage.md](storage.md) R-STOR-052) | 0m | critical |
 | `QuaderGCStale` | `time() - max(quader_gc_last_success_timestamp_seconds) > 172800` | 1h | warning |
+| `QuaderDeletionsPaused` | `time() - max(quader_deletions_paused_since_timestamp_seconds) > 86400`: the deletion pause (R-HA-025) has been set for a day, so nothing is deleted and storage only grows; the gauge has no series while deletions run, every `web` and `worker` replica reads it from PostgreSQL, and a pause whose time cannot be read reports 0 and fires ([backup-and-restore.md](backup-and-restore.md) Q-BAK-130). The time itself is the hold, so no `for` | 0m | warning |
 | `QuaderBackupCheckFailed` | `min(quader_backup_check_ok) == 0` | 1h | critical |
 | `QuaderRevocationJournalBacklog` | `max by (connection) (quader_revocation_journal_pending) > 0` (R-HA-054, per connection) | 15m | warning |
 | `QuaderRevocationJournalQuarantined` | `sum(increase(quader_revocation_journal_quarantined_total[1h])) > 0`: an outbox row that could not be encoded was set aside, so a change is missing from the journal (R-HA-054, Q-HA-162) | 0m | critical |
@@ -11017,7 +11025,7 @@ Context: R-HA-025 names `pause-deletions --reason` and `resume-deletions` and sa
 | (c) A management API endpoint | Reachable from the UI | Needs authorization design | The procedure runs while the replicas are held not ready (step 1 to 6) |
 
 **Choice:** (a). `pause-deletions --reason <text>` needs a reason; a pause that is already set keeps its time and reason and the command says so. `resume-deletions` clears both keys, prints when and why the pause had been set, and a repeat says that nothing changed and exits 0, so a runbook may run it twice. The events are `system.deletions_paused` (`reason`) and `system.deletions_resumed` (`pausedAt`, `reason`), written as the actor `system:admin` in the transaction of the change, and only when it changed something.
-**Rationale:** the pause protects objects a restore needs; clearing it is the step that lets the collector delete again. **Revisit:** when the management API gains a system-state area, the endpoint calls the same package.
+**Rationale:** the pause protects objects a restore needs; clearing it is the step that lets the collector delete again. **Revisit:** when the management API gains a system-state area, the endpoint calls the same package. *Revisited on 2026-12-07 ([backup-and-restore.md](backup-and-restore.md) Q-BAK-130, D-R1 of R-BAK-025): option (c) joined (a). The endpoint calls `ResumeAs` of the same package and writes the same event as the calling instance administrator; the commands stay for runbooks and the platform restore, whose roles are held not ready until step 6.*
 **Applied:** `internal/maintenance`, `internal/meta/postgres/queries/maintenance.sql`, `cmd/quader/admin_maintenance.go`, `internal/audit/events_maintenance.go`, `docs/spec/operations-and-observability.md` (audit catalog), `test/integration/restoreversions`.
 
 ### Q-HA-272 · The trusted CA bundle is mounted in every pod of the release, its files are appended to `ca_files`, and one file can be the object store's CA

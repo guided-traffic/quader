@@ -11386,10 +11386,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAK
 
-73 questions on [spec/backup-and-restore.md](spec/backup-and-restore.md).
+75 questions on [spec/backup-and-restore.md](spec/backup-and-restore.md).
 
 <details>
-<summary>Q-BAK: 73 questions</summary>
+<summary>Q-BAK: 75 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11466,6 +11466,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAK-121](spec/backup-and-restore.md#q-bak-121--the-restore-fills-the-sink-completely-and-keeps-an-encrypted-object-only-under-the-key-it-records) | The restore fills the sink completely and keeps an encrypted object only under the key it records | Decided by the development agent | (a) Every listed digest gets an object on the first connection without drain, kept or copied from the pool; an encrypted object is kept only under the key the fix-up records | — |
 | [Q-BAK-122](spec/backup-and-restore.md#q-bak-122--the-restore-walks-every-connection-with-deletions-forced-off-before-the-workers-start) | The restore walks every connection with deletions forced off before the workers start | Decided by the development agent | (a) The restore runs the orphan sweep of R-STOR-026 itself on every connection, on its session after the fix-ups, with the deletion pause forced on | — |
 | [Q-BAK-123](spec/backup-and-restore.md#q-bak-123--an-object-written-after-the-restores-own-writing-fails-the-restore) | An object written after the restore's own writing fails the restore | Decided by the development agent | (a), the margin a constant. | — |
+| [Q-BAK-130](spec/backup-and-restore.md#q-bak-130--the-deletion-pause-is-seen-by-every-reader-of-settings--storage-and-ended-there-by-an-instance-administrator) | The deletion pause is seen by every reader of Settings › Storage and ended there by an instance administrator | Decided by the development agent | (a), with these details: | — |
+| [Q-BAK-131](spec/backup-and-restore.md#q-bak-131--the-restore-records-beside-its-pause-what-it-left-for-the-orphan-sweep) | The restore records beside its pause what it left for the orphan sweep | Decided by the development agent | (a) A `system_state` key `deletions_paused_restore` beside the pause, `{backupId, orphans, orphanBytes}` summed over the connections | — |
 
 </details>
 
@@ -14350,6 +14352,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 911 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
+911 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+
+<details>
 <summary>Q-UI: 911 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
@@ -15291,6 +15296,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1810](spec/api-and-ui.md#q-ui-1810--explain-access-is-a-page-of-the-admin-area-whose-address-is-the-question) | Explain access is a page of the admin area whose address is the question | Decided by the development agent for the permission explainer's screens (2026-12-06, X2 of the plan of the explainer and delegated policy management), within the owner's rules "simple by default, details on demand" and "wherever a person is chosen, the person search" | (a) A page of the admin area, its address the question, linked filled in from the pages that name a principal or a token | — |
 | [Q-UI-1811](spec/api-and-ui.md#q-ui-1811--an-explanation-is-said-in-the-readers-words-and-the-trace-is-a-detail) | An explanation is said in the reader's words, and the trace is a detail | Decided by the development agent for the permission explainer's screens (2026-12-06, X2), within the owner's rules "simple by default, details on demand", "every load shows the spinner", "errors show all available info" and "no view needs a reload" | (a) The steps as sentences built from their codes, in the reader's language; the short form shows the deciding step and folds the trace | — |
 | [Q-UI-1820](spec/api-and-ui.md#q-ui-1820--a-delegated-manager-sees-every-entry-and-changes-those-within-its-rule) | A delegated manager sees every entry and changes those within its rule | Decided by the development agent on 2026-12-06 with R-AUTHZ-025 ([Q-AUTHZ-420](spec/authorization.md#q-authz-420--delegated-policy-management-is-one-fixed-rule-for-a-projects-policies)) | (a) Every entry shown; what the rule refuses read-only with its reason | — |
+| [Q-UI-1830](spec/api-and-ui.md#q-ui-1830--the-deletion-pause-is-a-notice-above-the-figures-and-its-resume-a-confirmation-that-sends-the-request) | The deletion pause is a notice above the figures, and its resume a confirmation that sends the request | Decided by the development agent under D-R1 of the restore onto existing blob stores ([backup-and-restore.md](spec/backup-and-restore.md) Q-BAK-130) and the owner's rules "errors show all available info", "every load shows the spinner" and "settings help behind an info sign" | (a) A warning notice above the figures line, only while the pause is set; the button on it; the dialog sends the request with the spinner and keeps a refusal | — |
 
 </details>
 

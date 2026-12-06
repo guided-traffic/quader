@@ -424,7 +424,13 @@ command removes those markers so the restored rows find their objects again.
   runtime database role; it is the step that lets the collector delete again, so it is run after the verification, and each change of the
   pause writes an audit event (`system.deletions_paused`, `system.deletions_resumed`), as does a repair that removed markers
   (`system.storage.versions_restored`) (`TestR_HA_025_ResumeDeletionsClearsThePauseOfAPostRestore`). Who may run the commands is whoever
-  can run the binary with the release's configuration; there is no API endpoint.
+  can run the binary with the release's configuration.
+- **Resume deletions on the screen is the instance administrator's.** Every reader of Settings › Storage (`settings:read`) sees the pause,
+  its reason and the restore's orphans (`GET /api/v1/system/maintenance/deletions`); ending it is `POST
+  /api/v1/system/maintenance/deletions/resume`, declared for the system role `admin`, not a capability, and refused in read-only mode
+  (backup-and-restore.md Q-BAK-130). It writes `system.deletions_resumed` as that administrator with the request's source
+  (`TestR_HA_025_DeletionPauseOperations`, `TestR_BAK_025_RestoreOntoAnExistingBlobStore`). Nothing checks that the old installation is
+  stopped (H-2800).
 
 ## What this does not cover
 
@@ -455,6 +461,8 @@ The mechanisms of this page add:
 - [H-567](../spec/backup-and-restore.md#h-567--hand-written-journal-objects-are-tried-at-replay-level-not-through-the-restore-job-on-a-cluster): hand-written journal objects are tried at replay level, not through the restore Job on a cluster.
 - [H-568](../spec/backup-and-restore.md#h-568--the-restore-across-releases-and-across-postgresql-major-versions-is-not-run-by-the-drill): the restore across releases and across PostgreSQL major versions is not run by the drill.
 - [H-2750](../spec/backup-and-restore.md#h-2750--a-restore-onto-existing-blob-stores-does-not-see-an-idle-old-installations-deletions-or-a-later-restart-of-it): a restore onto existing blob stores does not see an idle old installation's deletions or a later restart of it.
+- [H-2800](../spec/backup-and-restore.md#h-2800--resume-deletions-does-not-check-that-the-old-installation-is-stopped): Resume deletions
+  does not check that the old installation is stopped.
 
 ### H-569 · Upstream, storage and format settings of a repository come back with a restore
 

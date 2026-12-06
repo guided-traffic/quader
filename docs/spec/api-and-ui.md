@@ -12863,6 +12863,13 @@ connections belong on the page. ([ADR-316](../decisions.md#adr-316--one-page-for
   resolved", **Open** with the damaged copies open, **Ongoing** with what is unavailable or unreachable now; the acknowledged ones and the
   worst problem ("Worst: archive unreachable 1 h 12 min") muted under it. Every tile but Stored is a link to its section
   ([Q-UI-1581](#q-ui-1581--a-tile-is-a-link-to-its-section)).
+- **The deletion pause** ([backup-and-restore.md](backup-and-restore.md) Q-BAK-130, [Q-UI-1830](#q-ui-1830--the-deletion-pause-is-a-notice-above-the-figures-and-its-resume-a-confirmation-that-sends-the-request)):
+  while `GET /api/v1/system/maintenance/deletions` says it is set, a warning notice `#deletions` stands above the figures line: "Deletions
+  paused since 07.12.2026 09:12:40 (Mon.)" with its help behind an info sign, why (a restore onto existing blob stores in the reader's
+  language with its backup, any other reason as written), and what waits ("Nothing is deleted. 1,284 objects (6.8 GiB) the restored
+  database does not reference wait for the orphan sweep."). An instance administrator has **Resume deletions** on it, behind a
+  confirmation. Nothing while deletions run. The dashboard's instance bar (R-UI-266) and a cleanup run the pause stopped ("Deletions
+  paused", [storage.md](storage.md) R-STOR-040) lead to it.
 - **The sections, in the order of the owner's questions:** **Connections** and **Availability** (R-UI-263), **Encryption** (R-UI-264),
   **Integrity** and **Problems** (R-UI-265), **Download links** (R-UI-200). Each section's heading has a help button whose tooltip says at
   most two sentences and whose link opens the manual's section; no paragraph stands above a section.
@@ -12893,6 +12900,11 @@ the screens `admin-settings-storage`, `admin-settings-storage-read` and `admin-s
   for it anew ([problems-section.spec.ts](../../web/src/app/features/settings/storage/problems-section.spec.ts)).
 - The auditor reads the page and is offered no act; the administrator's **Count now** and **Run the reconciliation now** run their tasks.
 - The page reads again every 30 s while seen, every 3 s while its count runs, and not while hidden.
+- The deletion pause ([deletions-section.spec.ts](../../web/src/app/features/settings/storage/deletions-section.spec.ts), about 1.5 s):
+  nothing while deletions run; a restore's pause names since when, its backup and the orphans, above the figures; a pause set by hand
+  shows its reason as written; a reader who is no instance administrator sees it without **Resume deletions**; the confirmation names the
+  condition, resumes in the dialog and the notice goes; a refused resume stays in the dialog with its problem; the notice comes and goes
+  with the page's reads. Rendered as the walk states `deletions-paused` and `resume-deletions` of `admin-settings-storage`.
 
 ### R-UI-263 · The sections Connections and Availability
 Priority: **P1** · Covers: quader-only
@@ -13059,6 +13071,9 @@ Rewrites R-UI-197 (B.13, [Q-UI-1589](#q-ui-1589--the-dashboards-card-keeps-its-r
 - **The instance bar** words the storage from the overview's state of the connections: "No storage connection is reachable" (error) while
   it is `unreachable`; "A storage connection is unreachable" (warning) while it is `degraded` with a connection unreachable on a replica;
   "Storage degraded" (warning) while it is `degraded` otherwise (a detached connection). The page and the card cannot word one state twice.
+  For a holder of `settings:read` it says **Deletions paused** (warning) while the deletion pause is set, a link to its notice
+  `/admin/settings/storage#deletions` ([backup-and-restore.md](backup-and-restore.md) Q-BAK-130); "All roles ready" stays, since the
+  pause concerns no role.
 
 *Built on 2026-11-26 (W-37 P3):* [dashboard.ts](../../web/src/app/features/system/dashboard.ts) and its template.
 
@@ -36998,6 +37013,37 @@ unavailable check box drawn by Quader as a filled grey square, ticked with a whi
 ([_catalog-screens.scss](../../web/src/styles/_catalog-screens.scss)): a faded native box was hard to tell from a live one beside it, [project-policies.ts](../../web/src/app/features/projects/project-policies.ts),
 `projectEntries` of [navigation.ts](../../web/src/app/core/navigation.ts), `managesPolicy` of
 [session-store.ts](../../web/src/app/core/session-store.ts); the renders `policy-delegate-list`, `policy-delegate` and `policy-manager`.
+### Q-UI-1830 · The deletion pause is a notice above the figures, and its resume a confirmation that sends the request
+
+Status: **Decided by the development agent** under D-R1 of the restore onto existing blob stores ([backup-and-restore.md](backup-and-restore.md)
+Q-BAK-130) and the owner's rules "errors show all available info", "every load shows the spinner" and "settings help behind an info sign";
+it stands until the owner objects. R-UI-262, R-UI-266.
+
+D-R1 puts the pause on Settings › Storage with a confirmed **Resume deletions**; where on the page and in which shape was open.
+
+| Option | What | For | Against |
+|---|---|---|---|
+| (a) A warning notice above the figures line, only while the pause is set; the button on it; the dialog sends the request with the spinner and keeps a refusal (chosen) | The first thing the page shows | The state that stops every deletion is seen before the figures it explains; nothing to read while deletions run | One more read of the page |
+| (b) A seventh tile of the summary | A tile "Deletions" with Running or Paused | Fits the grid | A tile in green for "Running" would praise the normal state; a tile cannot hold the reason and the orphans |
+| (c) The shared confirmation of `Confirm` | One dialog for every act | Less code | It closes before the request, so a refusal (read-only mode, a lost session) would end as a toast away from what it refused |
+
+**Choice:** (a). The notice is a `section#deletions` with the shared `.banner-warning`, its heading "Deletions paused since …" through the
+one formatter (R-UI-250), the help of R-UI-267 behind an info sign (what stops deleting, and a link to the manual's
+[Deletions paused](../manual/operate/storage.md#deletions-paused)), why, and what waits. The reason of a restore onto existing blob stores
+is the screen's sentence with its backup; any other reason is the text as written, marked `translate="no"`. The dialog lists since, reason
+and waiting as facts, says what resumes, and in a warning the one condition (the old installation stopped for good, H-2800); its button
+is **Resume deletions** in the danger style. Its answer closes it, the page says "Deletions resumed. The next runs delete again." and reads
+the pause again; a pause another administrator ended meanwhile says "Deletions were not paused any more." The page reads the pause with
+its other reads, every 30 s while seen (R-UI-213), and shows the spinner until its first answer (R-UI-217). The dashboard's instance bar
+says **Deletions paused** as a link to `#deletions`; a cleanup run the pause stopped says **Deletions paused** in its status and links the
+notice for a reader who may open the page.
+
+Applied: [deletions-section.ts](../../web/src/app/features/settings/storage/deletions-section.ts),
+[resume-deletions-dialog.ts](../../web/src/app/features/settings/storage/resume-deletions-dialog.ts), `pauseReason` in
+[storage-model.ts](../../web/src/app/features/settings/storage/storage-model.ts), the page
+([storage-page.ts](../../web/src/app/features/settings/storage/storage-page.ts)), the dashboard
+([dashboard.ts](../../web/src/app/features/system/dashboard.ts)), `runStatusBadge` and `stoppedByPause` in
+[cleanup-model.ts](../../web/src/app/features/cleanup/cleanup-model.ts).
 
 ## What this does not cover
 
