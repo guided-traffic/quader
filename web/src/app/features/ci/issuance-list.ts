@@ -488,6 +488,9 @@ export class IssuanceList {
         this.notifier.status($localize`:@@ci.issuances.none-to-revoke:No active token matches the filters.`);
         return;
       }
+      // While the question stands nothing runs: the button waits for the reader, not for the server (R-UI-217), and its spinner, which
+      // never ends, kept the renders' walk waiting for the page's animations to end.
+      this.busy.set(false);
       // One token is a sentence of its own in both languages ("Revoke 1 tokens?" was the plural's).
       const answer = await this.confirmer.ask(
         count === 1
@@ -507,6 +510,7 @@ export class IssuanceList {
             },
       );
       if (answer === null) return;
+      this.busy.set(true);
       const revoked = await this.api.revokeIssuances(request);
       this.notifier.status(
         revoked === 1 ? $localize`:@@ci.issuances.revoked-one:1\u00a0token revoked.` : $localize`:@@ci.issuances.revoked:${revoked}:count:\u00a0tokens revoked.`,

@@ -84,7 +84,7 @@
           - 'button "1.0: Pull"'
       - row:
         - cell
-      - 'row "Show the versions of facts/web-api facts/web-api The web API of the portal, for six platforms. Show more of the description of facts/web-api 2.4.1 <time> 3 Grade N/A · Vulnerability scan running Being scanned for vulnerabilities, since <time>. Malware scan: No malware, under <time>''s signatures. Details 0 2.4.1: Pull"':
+      - 'row "Show the versions of facts/web-api facts/web-api The web API of the portal, for six platforms. Show more of the description of facts/web-api 2.4.1 <time> 3 Grade N/A · No vulnerability database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: No malware, under <time>''s signatures. Details 0 2.4.1: Pull"':
         - rowheader "Show the versions of facts/web-api facts/web-api The web API of the portal, for six platforms. Show more of the description of facts/web-api":
           - button "Show the versions of facts/web-api"
           - link "facts/web-api":
@@ -95,9 +95,9 @@
           - text: 2.4.1
           - time: <time>
         - cell "3"
-        - 'cell "Grade N/A · Vulnerability scan running Being scanned for vulnerabilities, since <time>. Malware scan: No malware, under <time>''s signatures. Details"':
-          - button "Grade N/A · Vulnerability scan running"
-          - text: Being scanned for vulnerabilities, since <time>.
+        - 'cell "Grade N/A · No vulnerability database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: No malware, under <time>''s signatures. Details"':
+          - button "Grade N/A · No vulnerability database"
+          - text: No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported.
           - 'button "Malware scan: No malware, under <time>''s signatures. Details"': No malware
         - cell "0"
         - 'cell "2.4.1: Pull"':

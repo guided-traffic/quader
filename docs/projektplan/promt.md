@@ -2505,6 +2505,13 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   `test/integration/login` (two replicas, about 15 Argon2id verifications, 19 s on the loaded host, bytes); chart: the two rule tests of the alert and
   the label check (promtool, about a second). CI: unit about +1 s, integration shard of `login` about +19 s, chart about +1 s; 0 per
   format.
+  **Fixed after the landing's full `make ui-renders` (2026-12-06), 9 screens red:** the walks took a control of the form the table hides
+  (both forms stand in each row): `package-npm-many` sorts by the visible one of **Vulnerabilities** and **Security**,
+  `grade-details-versions` and `java-archives-versions` open a visible grade (`:visible`), and `security-malware` and
+  `security-malware-limit` open a find by its own expander (`aria-controls` `find-…`, not `versions-…`); the manual's shot
+  `repository-images` was taken again (its image reads "No vulnerability database", as the seed leaves it). `admin-lists` never ended:
+  the issued tokens' **Revoke matching tokens** kept its spinner while its question stood, an animation that never ends, which the walk
+  waits for; the button is busy now while the count is read and while the tokens are revoked, not while the reader answers.
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
   `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,

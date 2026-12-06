@@ -95,7 +95,7 @@ export async function* gradeDetailsVersions(page: Page): AsyncGenerator<string> 
   await routeToday(page);
   await routePackageReport(page);
   await page.reload();
-  const grades = page.locator('main tbody button.grade');
+  const grades = page.locator('main tbody button.grade:visible');
   await expect(grades.first()).toBeVisible();
   yield '';
   await grades.nth(0).click();
@@ -181,7 +181,7 @@ export async function* javaArchivesVersions(page: Page): AsyncGenerator<string> 
     await route.fulfill({ response: res, body: JSON.stringify(body) });
   });
   await page.reload();
-  const grades = page.locator('main tbody button.grade');
+  const grades = page.locator('main tbody button.grade:visible');
   await expect(grades.first()).toBeVisible();
   await grades.nth(0).click();
   await expect(details(page).locator('[data-testid="grade-java-archives"]')).toBeVisible();

@@ -1274,10 +1274,12 @@ async function* versionsTable(page: Page): AsyncGenerator<string> {
   await expect(table.locator('tbody tr')).toHaveCount(12);
   yield 'filtered';
   await page.getByRole('searchbox', { name: 'Filter versions' }).fill('');
-  // Exact: the column's help button is named "About the column Security", which a name matched as a part also finds. The column of
-  // the grade and the malware scan sorts by the grade (H-2173).
-  await table.locator('th').getByRole('button', { name: 'Security', exact: true }).click();
-  await table.locator('th').getByRole('button', { name: 'Security', exact: true }).click();
+  // Whole names: the column's help button is named "About the column Security", which a name matched as a part also finds. The grade
+  // sorts in either form of the pair (Q-UI-1708): Vulnerabilities where the table shows it apart (1,440 px), Security where it shows
+  // them joined; the hidden form's header is no button a reader reaches, so the visible one is the one sort button that matches.
+  const byGrade = table.locator('th').getByRole('button', { name: /^(Vulnerabilities|Security)$/ });
+  await byGrade.click();
+  await byGrade.click();
   await expect(page).toHaveURL(/sort=-vulnerabilities/);
   yield 'by-grade';
 }
@@ -1724,10 +1726,10 @@ async function* malwareFinds(page: Page): AsyncGenerator<string> {
   await page.unroute(coverage);
   await page.reload();
   await expect(page.locator('main quader-malware-finds > quader-data-table tbody tr').first()).toBeVisible();
-  await page.locator('main .name-cell button[aria-controls^="versions-"][aria-expanded="false"]').first().click();
+  await page.locator('main .name-cell button[aria-controls^="find-"][aria-expanded="false"]').first().click();
   await expect(page.locator('main .collapse-region.open .find-items li').first()).toBeVisible();
   yield 'opened';
-  await page.locator('main .name-cell button[aria-controls^="versions-"][aria-expanded="true"]').first().click();
+  await page.locator('main .name-cell button[aria-controls^="find-"][aria-expanded="true"]').first().click();
   await page.locator('main .filter-toggle').first().click();
   const drawer = page.getByRole('dialog');
   await expect(drawer.locator('form.filter-form')).toBeVisible();
@@ -1786,11 +1788,11 @@ async function* malwareLimitFind(page: Page): AsyncGenerator<string> {
   // The finds' own table: the coverage's fold above it (W36-P6) holds a table of its own, closed.
   await expect(page.locator('main quader-malware-finds > quader-data-table tbody tr').first()).toBeVisible();
   yield '';
-  await page.locator('main .name-cell button[aria-controls^="versions-"][aria-expanded="false"]').first().click();
+  await page.locator('main .name-cell button[aria-controls^="find-"][aria-expanded="false"]').first().click();
   await page.locator('main .find-detail quader-technical-details button').first().click();
   await expect(page.locator('main .find-detail [data-testid="technical-details"]')).toBeVisible();
   yield 'opened';
-  await page.locator('main .name-cell button[aria-controls^="versions-"][aria-expanded="true"]').first().click();
+  await page.locator('main .name-cell button[aria-controls^="find-"][aria-expanded="true"]').first().click();
   await page.locator('main td.actions button').first().click();
   const dialog = page.locator('.cdk-overlay-container [role="dialog"]');
   await expect(dialog.locator('[data-testid="release-false-alarm"]')).toBeVisible();

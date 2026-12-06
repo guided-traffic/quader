@@ -12659,7 +12659,7 @@
     </unit>
     <unit id="ci.issuances.revoke-title-one">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:495</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:498</note>
       </notes>
       <segment>
         <source>Revoke 1 token?</source>
@@ -12668,7 +12668,7 @@
     </unit>
     <unit id="ci.issuances.revoke-text-one">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:497</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:500</note>
       </notes>
       <segment>
         <source>The active token that matches the applied filters stops working at once on every replica. A running job that uses it fails. This cannot be undone.</source>
@@ -12677,7 +12677,7 @@
     </unit>
     <unit id="ci.issuances.revoke-confirm-one">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:499</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:502</note>
       </notes>
       <segment>
         <source>Revoke 1 token</source>
@@ -12686,7 +12686,7 @@
     </unit>
     <unit id="ci.issuances.revoke-title">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:502</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:505</note>
       </notes>
       <segment>
         <source>Revoke <ph id="0" equiv="count" disp="count"/> tokens?</source>
@@ -12695,7 +12695,7 @@
     </unit>
     <unit id="ci.issuances.revoke-text">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:504</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:507</note>
       </notes>
       <segment>
         <source>The <ph id="0" equiv="count" disp="count"/> active tokens that match the applied filters stop working at once on every replica. Running jobs that use them fail. This cannot be undone.</source>
@@ -12704,7 +12704,7 @@
     </unit>
     <unit id="ci.issuances.revoke-confirm">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:506</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:509</note>
       </notes>
       <segment>
         <source>Revoke <ph id="0" equiv="count" disp="count"/> tokens</source>
@@ -12713,7 +12713,7 @@
     </unit>
     <unit id="ci.issuances.revoked-one">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:512</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:516</note>
       </notes>
       <segment>
         <source>1 token revoked.</source>
@@ -12722,7 +12722,7 @@
     </unit>
     <unit id="ci.issuances.revoked">
       <notes>
-        <note category="location">src/app/features/ci/issuance-list.ts:512</note>
+        <note category="location">src/app/features/ci/issuance-list.ts:516</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="revoked"/> tokens revoked.</source>
