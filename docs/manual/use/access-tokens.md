@@ -91,6 +91,22 @@ quader_curl --fail https://quader.example.com/api/v1/tokens/current   # example:
 The token operations, such as revoking the token of the request as a job's last step, are in the
 [API reference](../reference/api.md#tokens).
 
+### From a command-line tool, through the browser
+
+`npm login` opens a page of Quader in your browser. Check that you started the login, then **Approve**: npm receives a token of yours
+that lasts 30 days, or the shorter lifetime you choose; **Only this registry** narrows it to reading and publishing there. A script or
+another tool gets a token the same way through the device grant of RFC 8628:
+
+```shell
+curl --silent --data client_id=release-script https://quader.example.com/api/v1/auth/device/authorize
+# example answer: "user_code": "WDJB-MJHT", "verification_uri": "https://quader.example.com/ui/device", "device_code": "…"
+curl --silent --data grant_type=urn:ietf:params:oauth:grant-type:device_code --data device_code=<device_code> \
+  https://quader.example.com/api/v1/auth/device/token   # every 5 seconds until you approved the code in the browser
+```
+
+Approve only a login you just started: whoever made the page can receive the token. pnpm, Yarn and `npm login --auth-type=legacy`
+take an existing token as password instead.
+
 ## Personal and service-account tokens
 
 | | Personal token | Service-account token |

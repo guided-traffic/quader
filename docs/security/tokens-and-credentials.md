@@ -360,6 +360,17 @@ and one place it is read: the path of `/files/-/<link>/<name>`, where the stage 
 refused like a Bastion token before the cache and the table are asked. What it opens, its one refusal and its gaps are on
 [file-links.md](file-links.md).
 
+## Tokens a command-line login mints
+
+npm's web login and the device grant mint a PAT of the user who approved the login in a browser, at the client's poll, in the
+transaction that consumes the approval (R-AUTH-034, R-AUTH-036): `created_via` `npm-web-login` or `device-login`, no description,
+`auth.cli_login.token_ttl` (30 days) or the approver's shorter lifetime, capped by the personal token maximum at the offer and again at the
+mint, the approver's own rights unless the approver narrows them, and no refresh token. Every rule of a PAT applies (the limit of active
+tokens, `auth.tokens.pat.allowed_groups`, revocation, the last use); the approval checks them before it is recorded, so a login whose token
+cannot be created is refused on the page. npm's legacy login mints nothing: it hands back the token typed as the password, and npm logout
+revokes the presented token with the reason `npm-logout`. Who takes part, the address binding and the user code are on
+[command-line-login.md](command-line-login.md).
+
 ## Bastion tokens
 
 A Bastion token (`qdr_bst_`) has the format, the hashing and the cache of every token and belongs to a Bastion registration, a principal that

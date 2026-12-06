@@ -1,7 +1,7 @@
 # Identity and authentication
 
-Status: built, except R-AUTH-034 (npm web login), R-AUTH-035 (npm legacy login and logout), R-AUTH-036 (the browser login handoff for
-other command-line tools), R-AUTH-039 (SCIM 2.0 provisioning) and R-AUTH-047 (connected accounts at CI providers), all P1.
+Status: built, except R-AUTH-039 (SCIM 2.0 provisioning) and R-AUTH-047 (connected accounts at CI providers), both P1. The
+command-line login (R-AUTH-034, R-AUTH-035, R-AUTH-036) is built on the server; its approval pages are R-UI-004's.
 
 This page specifies how Quader establishes who is calling. It covers the browser login of humans
 through OpenID Connect, the server-side UI session, the local administrator, and the
@@ -3222,7 +3222,7 @@ endpoint routes themselves belong to the format pages.
 | npm, pnpm, Yarn 1 | `//quader.example.com/api/npm/web/npm-all/:_authToken=${QUADER_TOKEN}` in `.npmrc` ([npmrc auth settings](https://docs.npmjs.com/cli/configuring-npm/npmrc#auth-related-configuration)) | `Authorization: Bearer <token>` | yes |
 | npm, pnpm, Yarn 1 | `//quader.example.com/api/npm/web/npm-all/:_auth=<base64(any:token)>` | `Authorization: Basic …` | yes; the username is ignored |
 | Yarn 2+ | `npmAuthToken: ${QUADER_TOKEN}` or `npmAuthIdent: "any:${QUADER_TOKEN}"` in `.yarnrc.yml` | Bearer or Basic | yes |
-| npm interactive | `npm login --registry=https://quader.example.com/api/npm/web/npm-all/` | web login (R-AUTH-034) or legacy login (R-AUTH-035); stores `_authToken` | P1 |
+| npm interactive | `npm login --registry=https://quader.example.com/api/npm/web/npm-all/` | web login (R-AUTH-034) or legacy login (R-AUTH-035); stores `_authToken` | yes |
 | NuGet (dotnet, nuget.exe, Visual Studio) | `packageSourceCredentials` with `Username=<any>` and `ClearTextPassword=<token>` in `nuget.config` ([reference](https://learn.microsoft.com/en-us/nuget/reference/nuget-config-file#packagesourcecredentials)) | Basic after a 401 challenge ([authenticated feeds](https://learn.microsoft.com/en-us/nuget/consume-packages/consuming-packages-authenticated-feeds)) | yes |
 | NuGet push, delete, relist | `dotnet nuget push … --api-key <token>` or `nuget setapikey <user>:<token>` | `X-NuGet-ApiKey` ([publish resource](https://learn.microsoft.com/en-us/nuget/api/package-publish-resource)) | yes; rules below |
 | ansible-galaxy | `token=` in `ansible.cfg`, `ANSIBLE_GALAXY_SERVER_<NAME>_TOKEN` or `--token` ([formats/ansible.md](formats/ansible.md) R-ANS-006) | `Authorization: Token <token>`, on the routes that declare the scheme only; method `galaxy_token` | yes |
@@ -3339,9 +3339,13 @@ OIDC session.
 
 **Flow:**
 
-1. **Start.** `POST /api/npm/{projectKey}/{repoKey}/-/v1/login` needs no credential and is rate-limited
-   (R-AUTH-038). The repository must exist and have format npm; otherwise 404, which makes npm
-   fall back to legacy login. Quader creates a pending `cli_login` row (expiry
+1. **Start.** `POST /api/npm/{projectKey}/{repoKey}/-/v1/login` needs no credential and takes one start of `auth.flow_starts`
+   (R-AUTH-038). It is an identity route of the npm format: the dispatcher runs no coarse check, because the caller holds no right
+   on the repository yet, and the route answers through the format host's command-line login
+   ([Q-AUTH-640](#q-auth-640--npms-login-routes-are-identity-routes-of-the-format-the-repository-must-exist-and-no-right-on-it-is-checked),
+   [ADR-334](../decisions.md#adr-334--the-format-contract-gains-identity-routes-and-the-hosts-command-line-login)). The repository must
+   exist and have format npm, of any class; otherwise 404, which makes npm fall back to legacy login (that the answer tells a
+   repository key that exists from one that does not is H-2720). Quader creates a pending `cli_login` row (expiry
    `auth.cli_login.ttl`) and answers 200:
 
    ```json
@@ -3372,14 +3376,20 @@ OIDC session.
 
    `POST …/approve`, with an optional narrower `scope` or shorter `ttlSeconds`, or `POST …/deny`
    needs CSRF and recent authentication. Each answers 204. A decision is final and is bound to
-   the deciding user.
+   the deciding user. The record and both decisions take a UI session only (`403 session_required` for a token), and the local
+   administrator, who holds no tokens, gets `403 break_glass_restricted`
+   ([Q-AUTH-644](#q-auth-644--the-approval-api-takes-a-ui-session-only)). The token the approval mints has, unless the approver
+   narrows it, the approver's own rights; the page offers "only this registry" as the narrower choice
+   ([Q-AUTH-641](#q-auth-641--npms-login-mints-the-approvers-rights-and-offers-only-this-registry)). The approval checks the token's
+   creation at once, so a login whose token the client could not receive is refused on the page
+   ([Q-AUTH-643](#q-auth-643--the-approval-checks-the-tokens-creation-and-a-failure-at-the-poll-ends-the-clients-wait)).
 
 3. **Polling.** `GET /auth/cli/{pollSecret}` answers:
 
 | State | Response |
 |---|---|
 | Pending | 202, body `{}`, `Retry-After: 2`. npm parses the body as JSON before checking the status, so the body must be JSON. |
-| Approved | Mint the PAT (`createdVia: npm-web-login`, no description: the token lists word it "npm login on <time>" from `createdVia` and `createdAt`, Q-UI-1653), mark the row consumed, answer 200 `{"token": "qdr_pat_…"}`. The secret is generated at this moment and is never stored. |
+| Approved | Mint the PAT (`createdVia: npm-web-login`, no description: the token lists word it "npm login on <time>" from `createdVia` and `createdAt`, Q-UI-1653), mark the row consumed, answer 200 `{"token": "qdr_pat_…"}`. The secret is generated at this moment and is never stored. Its lifetime is the decided one, capped again by the personal token maximum in force ([Q-AUTH-647](#q-auth-647--the-tokens-lifetime-is-capped-by-the-personal-token-maximum-at-the-offer-and-at-the-mint)). |
 | Denied | 403 `{"error": "denied"}` |
 | Expired, consumed or unknown | 404 `{"error": "not_found"}` |
 
@@ -3519,18 +3529,24 @@ and of the web-login fallback type a username and, as password, an existing PAT 
 
 | Password | Response |
 |---|---|
-| A valid PAT or SAT | 201 `{"ok": true, "id": "org.couchdb.user:<name>", "token": "<the same token>"}`. The client stores it as `_authToken`. No new token is minted, so legacy login cannot create credentials. `name` is used only for the audit event. |
-| Anything else | 401 `{"ok": false, "error": "use an access token as password"}` |
+| A valid PAT or SAT | 201 `{"ok": true, "id": "org.couchdb.user:<name>", "token": "<the same token>"}`. The client stores it as `_authToken`. No new token is minted, so legacy login cannot create credentials. The name is not read. |
+| Anything else | 401 in npm's error shape ([formats/npm.md](formats/npm.md) R-NPM-005) with the text "use an access token as password" |
 
-Legacy login never answers 409 and never creates a user.
+Legacy login never answers 409 and never creates a user. Its route is an identity route like the start, and it is always reachable
+without a credential (R-AUTH-037): pnpm and Yarn send it without one, the password in the body being the token. A password that is no
+token counts against `auth.credential_failures` of the address, as a credential the authentication stage refuses does
+([Q-AUTH-645](#q-auth-645--a-refused-legacy-password-counts-as-a-refused-credential)). npm itself also sends the name and the password
+as Basic credentials, which the authentication stage reads first: a password that is no token is refused there with 401 before the
+route runs.
 
 **Logout.** `DELETE /api/npm/{projectKey}/{repoKey}/-/user/token/{token}` is what `npm logout` sends
 ([npm logout](https://docs.npmjs.com/cli/commands/npm-logout)):
 
 - If the path token equals the token that authenticates the request, and `npm_logout_revokes` is
   true, the token is revoked with reason `npm-logout`.
-- In every case the answer is 200 `{"ok": true}`. npm leaves the credential in `.npmrc` on any
-  error, and a no-op answer reveals nothing about other tokens.
+- In every case the route answers 200 `{"ok": true}`. npm leaves the credential in `.npmrc` on any
+  error, and a no-op answer reveals nothing about other tokens. A token that no longer authenticates (revoked, expired) is refused by
+  the authentication stage with 401 before the route runs, as on every route.
 - The path contains the token, so the redaction of R-AUTH-001 applies.
 
 Configuration:
@@ -3561,7 +3577,12 @@ the terminal they are looking at.
 | Method and path | Request | Response |
 |---|---|---|
 | `POST /api/v1/auth/device/authorize` | form fields `client_id=<tool name>` (free text, shown on the approval page), optional `scope` (JSON scope, R-AUTH-024), optional `self_rotatable=true` | 200 `{"device_code", "user_code": "WDJB-MJHT", "verification_uri": "<base>/ui/device", "verification_uri_complete": "<base>/ui/device?code=WDJB-MJHT", "expires_in": 600, "interval": 5}` |
-| `POST /api/v1/auth/device/token` | `grant_type=urn:ietf:params:oauth:grant-type:device_code&device_code=…` | 200 `{"access_token": "qdr_pat_…", "token_type": "Bearer", "expires_in": …}`; 400 `authorization_pending`, `slow_down`, `access_denied` or `expired_token` (§3.5) |
+| `POST /api/v1/auth/device/token` | `grant_type=urn:ietf:params:oauth:grant-type:device_code&device_code=…` | 200 `{"access_token": "qdr_pat_…", "token_type": "Bearer", "expires_in": …}`; 400 `authorization_pending`, `slow_down`, `access_denied` or `expired_token` (§3.5), `invalid_grant` for a device code that is unknown or whose token was collected ([Q-AUTH-646](#q-auth-646--an-unknown-or-collected-device-code-answers-invalid_grant)) |
+| `POST /api/v1/auth/device/verify` | JSON `{"userCode": "WDJB-MJHT"}` from the device page, with a UI session | 200 the login's record with the `publicId` the page addresses it by from now on ([Q-AUTH-642](#q-auth-642--the-device-page-addresses-a-login-by-a-public-id-the-typed-user-code-issues)); 404 for a wrong code, counted; 429 at the limit |
+
+Both device endpoints need no credential, ignore a session and answer in the OAuth error shape of RFC 6749 §5.2 with Quader's
+`requestId`, not problem details. The authorization takes one start of `auth.flow_starts` per address; over it, it answers 429
+`slow_down` with `Retry-After`.
 
 **Codes.** The user code has 8 characters from `BCDFGHJKLMNPQRSTVWXZ` (§6.1) and is compared
 case-insensitively. The device code is the `pollSecret`.
@@ -3767,8 +3788,10 @@ The per-node counting weakness of the catalog's suspension mechanism does not ap
 - `/auth/oidc/*/callback`, whose token request runs for every flow cookie that opens, in its own limiter
   `auth.flow_callbacks`. A callback over it answers 429 with `Retry-After` and leaves the flow cookie in place.
 
-A start writes no row (Q-AUTH-611), so there is no cap of pending flows: no number of addresses fills anything that the
-sign-in of others needs.
+A browser sign-in's start writes no row (Q-AUTH-611), so there is no cap of pending flows: no number of addresses fills anything that
+the sign-in of others needs. npm's login start and the device authorization each write a `cli_login` row; they are bounded per address
+by `auth.flow_starts` and expire after `auth.cli_login.ttl`, and there is no cap across addresses either, because a cap would let anyone
+block every command-line login (H-2721).
 
 **Client address.** It is determined per [architecture.md](architecture.md), with a trusted
 proxy list. Without that list, forwarded headers are ignored, so a spoofed `X-Forwarded-For`
@@ -4047,7 +4070,8 @@ API, retention and log emission (INV-16).
 **Warnings.** An event has no severity. `warning` is the one way the model says that something happened and that an
 administrator should look at it, and the outcome filter of the audit log lists all of it. The events recorded with it:
 `user.groups.claim_missing` and `user.groups.result_skipped` (R-AUTH-008); a sign-in with the local administrator, its lock
-and its unlock (R-AUTH-014, R-AUTH-038); and `system.backup.completed` of a run that ended `completed_with_warnings`
+and its unlock (R-AUTH-014, R-AUTH-038); `cli_login.poll_refused`, reason `address_binding` (R-AUTH-034); and
+`system.backup.completed` of a run that ended `completed_with_warnings`
 ([backup-and-restore.md](backup-and-restore.md) R-BAK-014).
 
 Secrets never appear in events: no token values, hashes, session secrets, passwords, ID tokens
@@ -4077,8 +4101,8 @@ or authorization codes.
 | `technicaltoken.created`, `technicaltoken.updated`, `technicaltoken.deleted` | R-AUTH-045: the account, the token's ID and name; `token.created` and `token.revoked` of its secrets carry `technicalToken` | yes |
 | `bastion.created`, `bastion.updated`, `bastion.disabled`, `bastion.enabled`, `bastion.deleted` | R-BAS-004 ([bastion.md](bastion.md)); the token events of a Bastion token (`token.created`, `token.revoked`) carry `resource_type` `bastion` | yes; `bastion.disabled` and `bastion.deleted` carry a journal entry (Q-BAS-145, R-BAS-133), `bastion.updated` one when it removed networks (R-BAS-017) |
 | `bastion.handover.enabled`, `bastion.handover.disabled` | R-BAS-071 ([bastion.md](bastion.md)): the switch of a registration's handover per blob | yes; `bastion.handover.disabled` carries a journal entry |
-| `cli_login.approved`, `cli_login.denied` | R-AUTH-034, R-AUTH-036 | yes |
-| `cli_login.poll_refused` | R-AUTH-034 address binding, with the refused and the requesting address | yes, once per change of the refused address within a login, decided under the row's lock (R-AUTH-034) |
+| `cli_login.approved`, `cli_login.denied` | R-AUTH-034, R-AUTH-036: `kind`, `client` or `registry`, the requesting address; an approval also `ttlSeconds`, `selfRotatable` and `scope`; the approver as actor | yes |
+| `cli_login.poll_refused` | R-AUTH-034 address binding, with the refused and the requesting address; outcome `warning` | yes, once per change of the refused address within a login, decided under the row's lock (R-AUTH-034) |
 | `settings.auth.changed` | R-AUTH-040 | yes |
 | `user.external_changed` | R-AUTH-044: the user's ID and name, `external` before and after | yes |
 | `group.external_changed` | R-AUTH-044: the group's ID and name, `membersExternal` before and after; the members are not each logged | yes |
@@ -4175,6 +4199,7 @@ is MVP. `quader admin post-restore` re-applies it after a platform restore (Q-HA
   group claim under `clear` or `keep`, also those that record no event because the identity's state did not change
   (R-AUTH-008, Q-AUTH-400)
 - `quader_auth_cli_poll_refused_total`
+- `quader_auth_cli_logins_total{kind,outcome}` (`kind` `npm` or `device`; `outcome` `started`, `approved`, `denied`, `issued`)
 
 Acceptance criteria:
 
@@ -7295,12 +7320,109 @@ Status: **Decided by the development agent** (W25 plan, 2026-12-06, and the buil
 
 **Applied in the spec:** R-AUTH-048.
 
+### Q-AUTH-640 · npm's login routes are identity routes of the format: the repository must exist, and no right on it is checked
+
+Status: **Decided by the development agent** (W-ID-A, 2026-12-06); it stands until the owner objects.
+
+npm sends its login start, its legacy login and its logout to the registry URL, so the routes lie below the format's prefix, where the
+dispatcher decides the route's action on the repository before any handler runs. A caller who logs in holds no right yet, and the
+repositories people log in to are rarely public.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Identity routes of the format: a route flag skips the coarse check, the format host's command-line login answers (chosen) | `formats.Route.Identity`, `Host.Logins` ([ADR-334](../decisions.md#adr-334--the-format-contract-gains-identity-routes-and-the-hosts-command-line-login)) | Every request below the prefix still passes the dispatcher, so the Bastion marking and the read-only doors of R-BAS-013 hold; npm's error shape; the repository is resolved once | A change of the frozen contract |
+| (b) Routes of the composition root beside the dispatcher | Handlers mounted at the three paths | No contract change | Breaks the rule that only the dispatcher serves below a package family (R-BAS-013) |
+| (c) The read right as the coarse check | As every read route | No exception | A login at a private repository answers 401, and npm can never log in where it is needed |
+
+**Choice:** (a). The repository must exist and be of the format, of any class; the existence check is the gap H-2720.
+
+**Applied in the spec:** R-AUTH-034, R-AUTH-035, [formats/npm.md](formats/npm.md) R-NPM-020, R-NPM-021, [architecture.md](architecture.md) R-ARCH-008.
+
+### Q-AUTH-641 · npm's login mints the approver's rights and offers "only this registry"
+
+Status: **Decided by the development agent** (planner's P9, W-ID plan, 2026-12-06); it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The approver's own rights by default, "only this registry" (`read` and `deploy` on the repository the login started at) as the narrower choice (chosen) | One click for a plain user, as a token of the profile page; the narrower choice covers install and publish | A default token reaches every repository the approver may read |
+| (b) "Only this registry" by default | Narrow | A team that installs from one registry and publishes to another needs two logins |
+
+**Choice:** (a). The approval API takes any `scope` the approver names (R-AUTH-024); a device keeps the scope it requested unless the
+approver names another.
+
+**Applied in the spec:** R-AUTH-034 step 2, R-AUTH-036.
+
+### Q-AUTH-642 · The device page addresses a login by a public ID the typed user code issues
+
+Status: **Decided by the development agent** (W-ID-A, 2026-12-06); it stands until the owner objects.
+
+Only hashes of a login's public ID are stored, so the server cannot hand a device login's ID to the page that types its code.
+`POST /api/v1/auth/device/verify` therefore issues a new public ID for the pending login of the code and answers it with the record;
+the page reads, approves or denies by it, as npm's page does by the ID in its `loginUrl`. A second verification of the same code issues
+another ID, and the earlier one stops working: the browser that typed the code last holds the login, which is the browser of the user
+who looks at the terminal unless the code was passed on (H-15).
+
+**Applied in the spec:** R-AUTH-036.
+
+### Q-AUTH-643 · The approval checks the token's creation, and a failure at the poll ends the client's wait
+
+Status: **Decided by the development agent** (W-ID-A, 2026-12-06); it stands until the owner objects.
+
+The token is minted at the poll, in the transaction that consumes the approval. The approval runs every check of a token creation
+that needs no transaction (scope, lifetime, `auth.tokens.pat.allowed_groups`) and refuses the approval with that problem, so the page
+says why. What can only fail at the mint (the limit of active tokens reached in between, the approver disabled) answers the poll: npm
+gets a 4xx, which ends its wait, the device the problem of the failure (a 4xx or 5xx, which ends a standard client's wait too); the approval stays and expires with the login.
+
+**Applied in the spec:** R-AUTH-034 steps 2 and 3, R-AUTH-036.
+
+### Q-AUTH-644 · The approval API takes a UI session only
+
+Status: **Decided by the development agent** (W-ID-A, 2026-12-06); it stands until the owner objects.
+
+The token an approval mints belongs to the person in the browser. A personal access token approving a login would mint a second
+token from the first without the derivation rule of R-AUTH-027 and without a recent sign-in. The record, the verification and both
+decisions therefore answer `403 session_required` to every credential but a UI session, as the connected accounts do (R-AUTH-047);
+the decisions also need a recent sign-in (R-API-007). The local administrator, who holds no tokens, gets `403 break_glass_restricted`.
+
+**Applied in the spec:** R-AUTH-034 step 2, R-AUTH-036, [api-and-ui.md](api-and-ui.md) R-API-007.
+
+### Q-AUTH-645 · A refused legacy password counts as a refused credential
+
+Status: **Decided by the development agent** (W-ID-A, 2026-12-06); it stands until the owner objects.
+
+npm's legacy login validates a token that arrives in a body, past the authentication stage, so it would otherwise be a way to try
+well-formed fake tokens against PostgreSQL that the failed-credential throttle does not see. The route validates the password with
+the throttle of the client's address (`auth.credential_failures`, R-AUTH-038): a refused password counts, and a throttled address
+gets 429 for a password the caches do not know.
+
+**Applied in the spec:** R-AUTH-035, R-AUTH-038.
+
+### Q-AUTH-646 · An unknown or collected device code answers invalid_grant
+
+Status: **Decided by the development agent** (W-ID-A, 2026-12-06); it stands until the owner objects.
+
+RFC 8628 §3.5 names `expired_token` for an expired device code and leaves an unknown one to RFC 6749's `invalid_grant`. A login row
+outlives its expiry until the cleanup deletes it (R-AUTH-043): while it exists the poll answers `expired_token`, afterwards, and for a
+device code that never existed or whose token was collected, `invalid_grant`. Every one of them ends a standard client's wait.
+
+**Applied in the spec:** R-AUTH-036.
+
+### Q-AUTH-647 · The token's lifetime is capped by the personal token maximum at the offer and at the mint
+
+Status: **Decided by the development agent** (W-ID-A, 2026-12-06); it stands until the owner objects.
+
+`auth.cli_login.token_ttl` (30 days) is offered unless the effective personal token maximum (R-AUTH-026, R-AUTH-040) is shorter; the
+record says when it cut the offer (`ttlCapped`). The approver may choose at least 60 seconds and at most the offer. At the mint the
+decided lifetime is capped again by the maximum then in force, so a maximum lowered between approval and poll holds.
+
+**Applied in the spec:** R-AUTH-034, R-AUTH-036.
+
 ## What this does not cover
 
 ### H-15 · Consent phishing of command-line browser login
 
-Dormant: neither npm's web login (R-AUTH-034) nor the device flow (R-AUTH-036) is built; npm's `/-/v1/login` is a deferred endpoint
-(R-NPM-043). Live once either is. npm's web login shows no code that ties the browser to the terminal. Someone who
+Live on every installation: npm's web login (R-AUTH-034) and the device flow (R-AUTH-036) are built and on by default. npm's web login
+shows no code that ties the browser to the terminal. Someone who
 starts a login and sends the `loginUrl` to a victim receives the victim's PAT if the victim
 approves. The approval page shows the requesting address and user agent and warns when the
 address differs, and R-AUTH-036's device flow requires a typed user code. Both reduce the risk
@@ -7358,8 +7480,8 @@ revoke-by-value (R-AUTH-029) limit the damage; they do not prevent use.
 
 ### H-20 · Command-line login secrets in URLs outside Quader
 
-Component: npm web login (R-AUTH-034). Subject: the poll secret in the `doneUrl` path. Dormant
-until R-AUTH-034 (P1) is enabled. npm requires the secret as part of a URL, so it passes through
+Component: npm web login (R-AUTH-034). Subject: the poll secret in the `doneUrl` path. Live while
+`auth.cli_login.npm_web_login` is on (the default). npm requires the secret as part of a URL, so it passes through
 every reverse proxy, ingress controller and egress proxy between the client and Quader, and their
 access logs are outside the redaction of R-AUTH-001. Address binding (R-AUTH-034, Q-AUTH-8)
 stops a log reader who polls from outside the network that started the login: by default
@@ -7373,3 +7495,23 @@ who polls through the same proxy instance, because every poll then carries the p
 (R-AUTH-034 rules, R-AUTH-040 warning). What makes it real: access logs that record request
 paths and that people other than the user can read while the 10-minute flow is open, for
 example through log streaming or shared dashboards.
+
+### H-2720 · The command-line login tells an unauthenticated caller whether a repository key exists
+
+Stage: npm's login start and legacy login (R-AUTH-034, R-AUTH-035). Subject: the key of a repository whose artifacts are not
+`public`. Live on every installation with `auth.cli_login.npm_web_login` or `auth.clients.npm_legacy_login` on (the defaults).
+
+The identity routes run without the coarse check, and the repository is resolved before them, so an unauthenticated caller gets 200
+from the start for a key that names an npm repository and 404 for one that does not, where every other route answers both with 401
+(R-AUTH-037). It learns names, never content. The start is bounded by `auth.flow_starts` (30 a minute per address), the legacy login by
+nothing of its own. What makes it real: repository keys that are themselves secret (a customer's name in a key).
+
+### H-2721 · Distributed starts fill cli_login without a cap
+
+Stage: npm's login start and the device authorization (R-AUTH-034, R-AUTH-036). Subject: the table `cli_login`. Live on every
+installation, as both are on by default.
+
+Each start writes one row without a credential. `auth.flow_starts` bounds one address at 30 a minute (an IPv6 `/64` as one), and rows
+expire after `auth.cli_login.ttl` (10 minutes) and are deleted in batches of 1,000 by session-cleanup (R-AUTH-043). Many addresses
+together can still keep tens of thousands of rows alive, which costs space and index work, not the sign-in of others. A cap across
+addresses is not built, because a full cap would block every command-line login of the installation.

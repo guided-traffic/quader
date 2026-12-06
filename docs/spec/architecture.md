@@ -1647,6 +1647,7 @@ type Route struct {
 	APIKey   bool     // the route accepts a credential in the format's API-key header besides Authorization (NuGet X-NuGet-ApiKey, R-NUGET-012); examined only there, first (Q-ARCH-266)
 	TokenScheme bool  // the route accepts "Authorization: Token <quader token>", the scheme the Galaxy clients send (R-ANS-006); examined only there, from the dispatcher's own match (Q-ANS-4, ADR-191)
 	Wiki     bool     // the route serves only wiki content (R-AUTHZ-034): the dispatcher's coarse check decides it with the part wiki; kit check 15 requires the kind Metadata or Computed and the action read
+	Identity bool     // a route of the client's own login command (npm login and logout, ADR-334): the dispatcher runs no coarse check, the handler answers through Host.Logins; Register requires the action read and the kind Volatile
 	ClientDigest ClientDigest // whether every client checks the body against a digest it knew (storage.md R-STOR-071); the zero value streams
 }
 
@@ -2318,6 +2319,18 @@ type Markup interface {
 // NoMarkup returns the Markup of a host that has not wired the renderer: it returns the empty string, never its input.
 func NoMarkup() Markup
 
+// CommandLineLogins is the login of a client's own login command (identity-and-authentication.md R-AUTH-034, R-AUTH-035, ADR-334): the
+// core owns the logins, the tokens and the approval; a format's identity routes read the protocol and write its answer.
+type CommandLineLogins interface {
+	StartWeb(ctx context.Context, rq *Request) (loginURL, doneURL string, err error) // a web login at rq's repository: the page to open and the address to poll
+	Legacy(ctx context.Context, rq *Request, password string) (string, error)        // the token a password is, unchanged; errs.Unauthenticated otherwise
+	Logout(ctx context.Context, rq *Request, token string)                           // revokes the token that authenticates rq when it is token; never fails the request
+}
+
+// NoCommandLineLogins returns the logins of a host that has not wired them: a start is not found, a legacy login refused, a logout
+// does nothing.
+func NoCommandLineLogins() CommandLineLogins
+
 // CapabilitiesOf reads the capabilities off a format: the one place that asserts to an interface of this package.
 func CapabilitiesOf(f Format) Capabilities
 
@@ -2948,6 +2961,7 @@ type Host interface {
 	// RecordRefusal records a refusal of a remote's delivery rules that reaches the client: the event, the metric and the count in
 	// the request list (remote-curation.md R-CUR-004). ServeRoute calls it once for the refusal a route answers; a format does not.
 	RecordRefusal(ctx context.Context, rq *Request, rf *rules.Refusal)
+	Logins() CommandLineLogins // the command-line login an identity route answers through (R-AUTH-034, R-AUTH-035, ADR-334); NoCommandLineLogins until wired
 }
 
 // MemberRules is the delivery rule set of a remote member of the request's virtual repository, which a format's merge filters that

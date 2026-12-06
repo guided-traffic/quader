@@ -418,6 +418,7 @@ Built families, all with the `quader_` prefix:
 | `quader_metrics_label_overflow_total` | `family`, `label` |
 | `quader_tracing_spans_dropped_total` | none |
 | `quader_auth_attempts_total`, `quader_auth_ratelimited_total`, `quader_auth_throttle_exempt_total`, `quader_auth_cache_bypassed_total`, `quader_auth_cache_invalidations_total`, `quader_auth_group_claim_missing_total`, `quader_auth_lastused_flush_failures_total` | the labels of `internal/auth/principal/gate.go` | yes |
+| `quader_auth_cli_logins_total`, `quader_auth_cli_poll_refused_total` | the labels of `internal/auth/clilogin/store.go` | yes |
 | `quader_auth_session_touch_failures_total`, `quader_auth_csrf_failures_total` | the labels of `internal/auth/session/metrics.go` | yes |
 | `quader_authz_decisions_total`, `quader_authz_evaluation_seconds`, `quader_authz_epoch`, `quader_authz_min_epoch_total`, `quader_authz_stale_waits_total`, `quader_authz_index_rebuilds_total`, `quader_authz_index_rebuild_seconds`, `quader_authz_index_staleness_seconds`, `quader_authz_index_builds_discarded_total`, `quader_exposure_rules`, `quader_exposure_hidden_total` | the labels of `internal/authz/metrics.go` | yes |
 | `quader_api_rate_limited_total`, `quader_ratelimit_decisions_total` | the labels of `internal/api/v1/ratelimit.go` and `internal/cluster/limiter.go` | yes |

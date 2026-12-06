@@ -1,6 +1,6 @@
 # npm registry
 
-Status: built, except R-NPM-020 and R-NPM-021 (web login, legacy login and logout), R-NPM-022 (trusted
+Status: built, except R-NPM-022 (trusted
 publishing), R-NPM-034 (the external dependency rewrite), R-NPM-035 (the recalculation of npm metadata), R-NPM-036 (a deploy of a
 tarball without the npm client), R-NPM-037 (search) and R-NPM-039 (the build-tool lookup); R-NPM-049 (the upstream catalogue and the
 delivery rules of a remote, [remote-curation.md](../remote-curation.md)) is built
@@ -123,9 +123,9 @@ before any lookup ([repositories-and-proxy.md](../repositories-and-proxy.md) R-R
 | GET | `-/package/{name}/dist-tags` | R-NPM-016 | yes | yes | merged |
 | PUT, DELETE | `-/package/{name}/dist-tags/{tag}` | R-NPM-016 | yes | 405 | deployment target |
 | GET | `-/ping`, `-/whoami` | R-NPM-019 | yes | yes | yes |
-| POST | `-/v1/login` | R-NPM-020 (P1) | yes | yes | yes |
-| PUT, GET | `-/user/org.couchdb.user:{username}` | R-NPM-021 (P1) | yes | yes | yes |
-| DELETE | `-/user/token/{token}` | R-NPM-021 (P1) | yes | yes | yes |
+| POST | `-/v1/login` | R-NPM-020 (identity route `npm.login.web`) | yes | yes | yes |
+| PUT, GET | `-/user/org.couchdb.user:{username}` | R-NPM-021 (identity routes `npm.login.legacy`, `npm.user.get`) | yes | yes | yes |
+| DELETE | `-/user/token/{token}` | R-NPM-021 (identity route `npm.logout`) | yes | yes | yes |
 | GET | `-/v1/search` | R-NPM-037 (P1) | yes | cached only | merged |
 | POST | `-/npm/v1/security/advisories/bulk` | R-NPM-038 | 501 | yes | via member |
 | POST | `-/npm/v1/security/audits/quick`, `-/npm/v1/security/audits` | R-NPM-038 | 501 | 501 | 501 |
@@ -1199,15 +1199,17 @@ The flow, its data model and its settings are
 [identity-and-authentication.md](../identity-and-authentication.md) R-AUTH-034. The npm side:
 
 - `POST -/v1/login` exists on every npm repository of every class and answers as R-AUTH-034 step 1
-  (`loginUrl` under `/ui/cli-login/`, `doneUrl` under `/auth/cli/`, both absolute `https`).
+  (`loginUrl` under `/ui/cli-login/`, `doneUrl` under `/auth/cli/`, both absolute `https`). It is an identity route
+  ([Q-AUTH-640](../identity-and-authentication.md#q-auth-640--npms-login-routes-are-identity-routes-of-the-format-the-repository-must-exist-and-no-right-on-it-is-checked)):
+  the dispatcher runs no coarse check, and a Bastion refuses it as a write (R-BAS-095), so no login reaches a Bastion.
 - With web login switched off, the start answers 404, which makes npm and pnpm fall back to the
   legacy flow (R-NPM-021); [npm-profile](https://github.com/npm/npm-profile/blob/main/lib/index.js)
   treats any 4xx or 500 on the start that way.
 - Yarn 2+ uses web login only with `--web-login` for registries other than the public ones; the
   same endpoints serve it.
 - The start, the approval page's requests and every poll are separate requests that the Service
-  spreads over the `web` replicas, and after the cut into roles over two roles (the start on `packages`, the approval
-  page and the poll on `api`; phase 6a) and their pools ([ha-and-helm.md](../ha-and-helm.md)
+  spreads over the replicas of two roles (the start on `packages`, the approval
+  page and the poll on `api`) and their pools ([ha-and-helm.md](../ha-and-helm.md)
   R-HA-062): the start lies below the registry URL, the poll under
   `/auth/cli/`. Their only shared state is the `cli_login` row in PostgreSQL (INV-18, R-AUTH-034),
   so each request may reach a different replica. The start is limited cluster-wide (R-AUTH-038,
@@ -1238,6 +1240,8 @@ revokes the token when it equals the presented credential and always answers 200
 - `GET -/user/org.couchdb.user:{name}` answers 200 `{"_id": "org.couchdb.user:<name>", "name":
   "<name>"}` only for the caller's own rendered name and 404 otherwise, so the endpoint cannot
   enumerate users.
+- The three routes and the start of R-NPM-020 are identity routes: no coarse check, the format host's command-line login answers
+  (ADR-334); the legacy `PUT` is reachable without a credential (R-AUTH-037).
 - `yarn npm login` (Yarn 2+ without `--web-login`) and pnpm's legacy login, which adds Basic
   credentials to the body, use the same route.
 - The logout path carries a token; its redaction is R-AUTH-001.
@@ -1246,8 +1250,9 @@ Acceptance criteria:
 
 - `yarn npm login` (Yarn 4) with any user name and a PAT as password writes `npmAuthToken`;
   `yarn npm whoami` prints the PAT's owner.
-- `npm login --auth-type=legacy` with a wrong password fails with `E401` and the error text
-  "use an access token as password".
+- `npm login --auth-type=legacy` with a wrong password fails with `E401` at once: npm sends the name and the password as Basic
+  credentials too, which the authentication stage refuses before the route runs. pnpm's and Yarn 4's login, which send the password
+  in the body only, fail with the error text "use an access token as password".
 - `npm logout` removes the token from `~/.npmrc`, and within 2 s the token answers 401 on every
   replica (R-AUTH-023, [architecture.md](../architecture.md) R-ARCH-018).
 

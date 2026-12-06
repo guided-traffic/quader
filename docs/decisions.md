@@ -3855,6 +3855,38 @@ version strings by the engine: every format's grammar in one place.
 
 **Spec:** [storage.md](spec/storage.md) R-STOR-037 to R-STOR-042; [operations-and-observability.md](spec/operations-and-observability.md) R-OPS-019 (`cleanup-dispatch`).
 
+### ADR-334 · The format contract gains identity routes and the host's command-line login
+
+**Status:** Decided by the development agent on 2026-12-06 in building W-ID-A (the command-line login, npm's web and legacy login plus the
+device grant, decided in the planning round of 2026-12-06). It adds to the frozen format contract and keeps `ContractVersion` 20.
+
+**Context.** npm sends its login start (`POST -/v1/login`), its legacy login (`PUT -/user/org.couchdb.user:<name>`), the user document
+and its logout to the registry URL, below the format's prefix, where the dispatcher decides the route's action on the repository before
+a handler runs (R-ARCH-011) and where only the dispatcher may serve (R-BAS-013). A caller who logs in holds no right yet, and the logins,
+the tokens and the approval belong to the core, which a format reaches only through the Host.
+
+**Decision.**
+- `formats.Route.Identity` marks a route of the client's own login command. The dispatcher runs no coarse check for it; it still resolves
+  the repository (404 for a key that names no repository of the format) and passes the Bastion marking. `Validate` refuses it on a route
+  whose action is not `read` or whose kind is not `Volatile`, so such a route serves no content and is no write of the repository. Kit
+  checks 3, 7 and 19 leave identity routes out: they address no path of the repository, serve no content, and a Bastion refuses them as
+  writes (R-BAS-095).
+- `formats.CommandLineLogins` (`StartWeb`, `Legacy`, `Logout`) is a service of the Host, `Host.Logins()`; `NoCommandLineLogins` answers a
+  host that has not wired it. The composition root builds it over `internal/auth/clilogin`.
+- npm's four routes `npm.login.web`, `npm.login.legacy`, `npm.user.get` and `npm.logout` are identity routes.
+
+**Consequences.** An addition: no format changes code to keep building. A future format whose client logs in through its registry adds
+identity routes and, if its protocol differs, a method of `CommandLineLogins`. The legacy login's `PUT` is reachable without a credential
+(R-AUTH-037). An unauthenticated caller learns from the start and the legacy login whether a repository key names an npm repository
+(H-2720).
+
+**Alternatives considered.** Handlers of the composition root beside the dispatcher: no contract change, but a route below a package
+family that the dispatcher does not serve breaks R-BAS-013 and its door check. The read right as the coarse check: a login at a private
+repository would answer 401, where it is needed most.
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-008; [identity-and-authentication.md](spec/identity-and-authentication.md)
+R-AUTH-034, R-AUTH-035, Q-AUTH-640; [formats/npm.md](spec/formats/npm.md) R-NPM-020, R-NPM-021.
+
 ### ADR-333 · The format contract gains how a format's client reads a dependency's range
 
 **Status:** Decided by the development agent on 2026-12-06 under the owner's task #111 ("Used-by marks whose range holds the version", one
@@ -11034,10 +11066,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTH
 
-115 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+123 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 115 questions</summary>
+<summary>Q-AUTH: 123 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11156,6 +11188,14 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-617](spec/identity-and-authentication.md#q-auth-617--a-refused-key-costs-no-lockout-count-and-no-verification-and-is-answered-as-a-wrong-password) | A refused key costs no lockout count and no verification, and is answered as a wrong password | Decided by the development agent | (a) The key first; a refused key is not counted and takes no Argon2id slot; one 401 `invalid_credentials` for either factor; user verification preferred, not required | — |
 | [Q-AUTH-618](spec/identity-and-authentication.md#q-auth-618--the-challenge-travels-sealed-in-a-cookie-and-an-accepted-challenge-is-claimed-in-postgresql) | The challenge travels sealed in a cookie, and an accepted challenge is claimed in PostgreSQL | Decided by the development agent | (a) The challenge sealed in a cookie; the accepted ones claimed in `break_glass_challenge_used`, before the password is verified | — |
 | [Q-AUTH-619](spec/identity-and-authentication.md#q-auth-619--the-relying-party-id-is-the-host-of-the-base-url-the-registration-page-is-public-and-a-removed-key-ends-its-sessions) | The relying party ID is the host of the base URL, the registration page is public, and a removed key ends its sessions | Decided by the development agent | (a) RP ID derived from `server.base_url`; registration page without a sign-in; a replica refuses a removed key's session and ends it at start | — |
+| [Q-AUTH-640](spec/identity-and-authentication.md#q-auth-640--npms-login-routes-are-identity-routes-of-the-format-the-repository-must-exist-and-no-right-on-it-is-checked) | npm's login routes are identity routes of the format: the repository must exist, and no right on it is checked | Decided by the development agent | (a) Identity routes of the format: a route flag skips the coarse check, the format host's command-line login answers | [ADR-334](#adr-334--the-format-contract-gains-identity-routes-and-the-hosts-command-line-login) |
+| [Q-AUTH-641](spec/identity-and-authentication.md#q-auth-641--npms-login-mints-the-approvers-rights-and-offers-only-this-registry) | npm's login mints the approver's rights and offers "only this registry" | Decided by the development agent | (a) The approver's own rights by default, "only this registry" (`read` and `deploy` on the repository the login started at) as the narrower choice | — |
+| [Q-AUTH-642](spec/identity-and-authentication.md#q-auth-642--the-device-page-addresses-a-login-by-a-public-id-the-typed-user-code-issues) | The device page addresses a login by a public ID the typed user code issues | Decided by the development agent | — | — |
+| [Q-AUTH-643](spec/identity-and-authentication.md#q-auth-643--the-approval-checks-the-tokens-creation-and-a-failure-at-the-poll-ends-the-clients-wait) | The approval checks the token's creation, and a failure at the poll ends the client's wait | Decided by the development agent | — | — |
+| [Q-AUTH-644](spec/identity-and-authentication.md#q-auth-644--the-approval-api-takes-a-ui-session-only) | The approval API takes a UI session only | Decided by the development agent | — | — |
+| [Q-AUTH-645](spec/identity-and-authentication.md#q-auth-645--a-refused-legacy-password-counts-as-a-refused-credential) | A refused legacy password counts as a refused credential | Decided by the development agent | — | — |
+| [Q-AUTH-646](spec/identity-and-authentication.md#q-auth-646--an-unknown-or-collected-device-code-answers-invalid_grant) | An unknown or collected device code answers invalid_grant | Decided by the development agent | — | — |
+| [Q-AUTH-647](spec/identity-and-authentication.md#q-auth-647--the-tokens-lifetime-is-capped-by-the-personal-token-maximum-at-the-offer-and-at-the-mint) | The token's lifetime is capped by the personal token maximum at the offer and at the mint | Decided by the development agent | — | — |
 
 </details>
 

@@ -11,7 +11,7 @@ This page lists what a user meets; the open gaps with their causes end each page
 |---|---|
 | Formats beyond generic files, npm, NuGet, container images, Debian, Ansible and ClamAV's databases (no Python, no Maven) | — |
 | Remote or virtual generic repositories | Local generic repositories |
-| `npm login`, `adduser`, `search`, `token`, `access`, `org`, `team`, staged and trusted publishing: `404`, or `501` for a `POST` | A Quader token in `.npmrc`, as **Set up client** shows |
+| npm's `adduser`, `search`, `token`, `access`, `org`, `team`, staged and trusted publishing: `404`, or `501` for a `POST` | A Quader token in `.npmrc`, as **Set up client** shows, or `npm login` |
 | npm 6's legacy audit (`501`) | npm 7 or later, pnpm, Yarn |
 | Uploading an npm tarball or a Debian package on the screen | `npm publish`; Debian's [upload through the API](../formats/apt-packages.md#upload-and-install) |
 | Giving an Ansible collection's signature on the screen | [Post it through the API](../formats/ansible-collections.md#sign-a-collection), from CI for example |

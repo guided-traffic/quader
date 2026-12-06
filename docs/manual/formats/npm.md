@@ -27,7 +27,7 @@ npmAlwaysAuth: true            # only when the repository is not public
 npmAuthToken: "${QUADER_TOKEN}"
 ```
 
-The credential line names the registry without its scheme, so the token goes to this repository only. Yarn needs `npmAlwaysAuth: true` (Classic: `always-auth=true`) for a repository that is not public, or it sends the token for scoped packages only; the snippets add it. To take one scope from Quader, write `@your-scope:registry=<address>` instead of `registry=` (Yarn Berry: `npmScopes`). `npm login` does not work: the token goes into the configuration. `npm whoami` prints your user name, `sa:<name>` for a service account.
+The credential line names the registry without its scheme, so the token goes to this repository only. Yarn needs `npmAlwaysAuth: true` (Classic: `always-auth=true`) for a repository that is not public, or it sends the token for scoped packages only; the snippets add it. To take one scope from Quader, write `@your-scope:registry=<address>` instead of `registry=` (Yarn Berry: `npmScopes`). `npm login` opens a page of Quader in your browser and stores the token you approve there; pnpm, Yarn and `npm login --auth-type=legacy` take an existing token as password ([From a command-line tool](../use/access-tokens.md#from-a-command-line-tool-through-the-browser)). `npm logout` revokes the token. `npm whoami` prints your user name, `sa:<name>` for a service account.
 
 ## Install, publish and maintain
 

@@ -2634,6 +2634,36 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   does as well); the runtimes of the details were a second list whose values did not share the column of the sources
   (now one grid); an ended verdict wrapped as a status (now a phrase in the warning's colour). The docs shot `advisory-sources` is
   taken again (its new row).
+- **W-ID-A built (the command-line login, server: npm's web and legacy login plus the device grant on one approval, decided in the
+  planning round of 2026-12-06; `.dev/widentity-plan.md`), in a builder's worktree, landing pending.** identity-and-authentication.md
+  R-AUTH-034 to R-AUTH-036 built on the server: `internal/auth/clilogin` over the existing `cli_login` table (no migration); npm's
+  `POST -/v1/login`, `PUT` and `GET -/user/org.couchdb.user:<name>` and `DELETE -/user/token/<token>` leave the deferred list as
+  identity routes of the format (ADR-334: `formats.Route.Identity` skips the coarse check, `Host.Logins` answers; the contract stays at
+  version 20); the poll `GET /auth/cli/{pollSecret}` with the address binding, the refused-poll record and `cli_login.poll_refused` under
+  the row's lock and the consumption in the minting transaction; `POST /api/v1/auth/device/authorize` and `…/token` (RFC 8628, OAuth
+  error shape, `slow_down` within 5 s in one statement); the approval API `GET /api/v1/auth/cli-logins/{publicId}`, `POST
+  /api/v1/auth/device/verify`, `…/approve`, `…/deny` (UI session only, recent sign-in for the decisions); `auth.cli_login.*` and
+  `auth.clients.npm_legacy_login`, `npm_logout_revokes` with the start-up checks; the limiter `auth.device_code_failures`; the
+  settings status `clients.npmLegacyLogin`, `npmLogoutRevokes` and `cliLogin` with the warnings `poll_binding_off` and
+  `no_trusted_proxies`; the events `cli_login.approved`, `.denied`, `.poll_refused`; the metrics `quader_auth_cli_logins_total` and
+  `quader_auth_cli_poll_refused_total`. The OpenAPI change is its own first code commit, for W-ID-B. Decided by the development agent
+  (Q-AUTH-640 to Q-AUTH-647): identity routes inside the dispatcher, not handlers beside it (R-BAS-013); the approver's rights by
+  default with "only this registry" (`read`, `deploy`) offered; the device page gets a new public ID from the typed code; the approval
+  runs the token creation's checks at once; the approval API takes a UI session only; a refused legacy password counts against
+  `auth.credential_failures`; an unknown or collected device code is `invalid_grant`; the lifetime is capped by the personal token
+  maximum at the offer and at the mint. Spec written back: the legacy refusal is npm's error shape, npm's own wrong password is refused
+  by the stage's Basic check first, R-AUTH-038's "a start writes no row" holds for the browser sign-in only. H-15 and H-20 are live; new
+  gaps H-2720 (the start and the legacy login tell whether a repository key exists) and H-2721 (no cap of pending logins across
+  addresses); new security page `command-line-login.md`. Not built here: the screens `/ui/cli-login/{publicId}` and `/ui/device`
+  (W-ID-B), npm's web login in the e2e set (the protocol is the integration test's; the e2e login case now holds the legacy login of
+  npm, pnpm and Yarn 4 with a token and its immediate refusal of a password; not run locally, the npm leg of the next push runs it).
+  Tests: unit `TestR_AUTH_034_*`, `TestR_AUTH_036_*` in `internal/auth/clilogin` (binding table, user code, pace, lifetime, bytes,
+  under 0.5 s), `internal/config` (the ranges' start-up checks, 0.2 s), `internal/formats/npm` (the identity routes over a fake, ms),
+  `internal/auth` (the legacy PUT always open, ms), the Bastion engine's write refusal with the three login paths (+12 cases, ms);
+  integration `test/integration/login/cli_login_test.go` (two replicas with Valkey, `golang.org/x/oauth2` `DeviceAuth`, now a direct
+  test requirement, about 25 s, 5 of them the device grant's first interval, bytes); e2e: npm's `login` case of each npm, pnpm and
+  Yarn 4 row (two PTY runs of a few seconds each, replacing the three to five refusal runs it held). CI: unit +1 s, the integration
+  shard holding `login` +25 s, the npm e2e leg about ±0 s; 0 per other format.
 - **W25-A built (#25, the server of the local administrator's second factor; the owner's #25-D1 (a) with several keys and #25-D2 (a)
   of 2026-12-06), in a builder's worktree, landing pending.** identity-and-authentication.md R-AUTH-048: security keys or passkeys
   declared by their public keys in `auth.break_glass.security_keys` (named, at most 16, P-256, Ed25519 or RSA of 2048 bits and more;
