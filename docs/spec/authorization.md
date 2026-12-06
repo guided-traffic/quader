@@ -1,7 +1,7 @@
 # Authorization
 
-Status: built, except R-AUTHZ-024 (effective permissions and the decision explanation), R-AUTHZ-025 (delegated policy management) and
-R-AUTHZ-027 (build resources), all P1.
+Status: built, except the decision explanation of R-AUTHZ-024 (`POST /authz/explain`; its effective read is built, Q-AUTHZ-360),
+R-AUTHZ-025 (delegated policy management) and R-AUTHZ-027 (build resources), all P1.
 
 This page specifies how Quader decides whether a request may go ahead once the caller is known.
 It covers the principals, the resources a grant can name, the package-name and path patterns that
@@ -2448,12 +2448,51 @@ Acceptance criteria: for Alice the example returns `[true, false, true]`; for Ca
 ### R-AUTHZ-024 · Effective permissions and decision explanation
 Priority: **P1** · Covers: IAM-030, ART-031
 
-- `GET /api/v1/authz/effective?repository={projectKey}/{repoKey}&package={name}` (or `&path={path}`) lists every
+The effective read is built (#113, Q-AUTHZ-360); the explanation is not (Q-AUTHZ-27).
+
+- `GET /api/v1/authz/effective?repository={projectKey}/{repoKey}&package={name}` (or `&path={path}`, or
+  `&namespace={namespace}`, or none of the three for the repository itself) lists every
   principal that holds actions on the coordinate, with the actions and the policies that grant
   them; the members of the repository's project are listed with their role as the source
   (`role:<projectKey>:<role>`, R-AUTHZ-026). CI mappings whose inline grant templates could render to the coordinate are listed with
   `"conditional": true` and the template, because their tokens' grants depend on claims. Required:
   `policies:read`, or `manage` on the coordinate (the answer is then limited to that coordinate).
+- **The answer** (Q-AUTHZ-360) is read from the replica's grant index (`epoch`) and, in one read-only transaction, from the
+  ownership rows, the repository's reserved claims and the principals' rows:
+
+```json
+{
+  "repository": "web/npm-internal", "format": "npm", "class": "local",
+  "package": "@acme/ui", "path": null, "namespace": null, "visibility": "private", "epoch": 1842,
+  "ownership": {"checked": true, "state": "unclaimed", "versions": false, "owners": [],
+                "reservation": {"pattern": "@acme/*", "owners": [{"owner": "group:team-web", "reason": "reserved", "…": "…"}]}},
+  "principals": [
+    {"principal": "group:team-web", "kind": "group", "name": "team-web", "id": null, "displayName": null, "avatarUrl": null,
+     "project": null, "actions": ["annotate", "deploy", "read"],
+     "sources": [{"kind": "policy", "name": "team-web-publish", "project": "web"}, {"kind": "role", "project": "web", "role": "developer"}],
+     "publish": "owner", "covers": null, "conditional": false}
+  ]
+}
+```
+
+  - `sources` name a policy (its name within its project), a project role, the repository's own service account (`account`,
+    R-AUTHZ-039), a system role that holds `content:bypass` (`system-role`), or a CI mapping's inline grant (`ci-inline` with its
+    ordinal, and its selectors and patterns as `template` where they render from a job's claims).
+  - `publish`, for a local repository, applies R-AUTHZ-018 and the reservation to what the principal holds, in the order of rule 1:
+    `bypass` (`content:bypass`), `none` (no `deploy`), `manage` (`deploy` and `manage`), `free` (ownership not checked, or a name
+    nobody owns or reserves), `owner` (an owner of the name, or of the reservation that decides a name without owners and versions,
+    itself or through an owning group it is a member of), `not-owner` (the name has other owners, lies under another's
+    reservation, or needs `manage`: claimed without owners, or versions without a claim). `null` for a remote or virtual repository.
+  - `namespace` (a namespace of the format, as the page of a name names it, R-UI-220) asks for a new name of it: `ownership`
+    carries the most specific reservation that covers every name of it, and each principal's `covers` says whether its actions
+    reach every name (`all`, proven) or only some (`some`: a pattern that narrows inside it, or one that cannot be proven to cover
+    it). A format without namespaces, or a text that is no namespace of it, answers 404.
+  - `visibility` is the level of the repository's artifacts (R-AUTHZ-033): a level reads for more than the listed principals. A
+    token's scope can narrow its holder further. Disabled principals hold no working credential and are left out.
+  - A caller without `policies:read` gets the refusal of a read of the coordinate first (404 where the repository hides,
+    R-AUTHZ-016), then 403 naming `manage`. At most one of `package`, `path` and `namespace` (400 otherwise). A path is decided on
+    the package its format gives it, as R-AUTHZ-023's check does. An answer records no audit event, as no read of the policies
+    does; a refusal is audited as every refused decision (R-AUTHZ-029).
 - `POST /api/v1/authz/explain` evaluates a decision for a principal or a token ID and returns the
   trace:
 
@@ -2488,7 +2527,10 @@ Priority: **P1** · Covers: IAM-030, ART-031
 Acceptance criteria: the explanation of trace row 7 of R-AUTHZ-015 names reason `deny.scope`. The
 effective permissions of `web/npm-internal` / `@web/button` list `group:team-web` with `annotate`,
 `deploy` and `read` from `team-web-publish`, and a `developer` of `web` with `annotate`, `deploy` and `read` from
-`role:web:developer`.
+`role:web:developer`. With `@acme/*` reserved for `group:team-web` (R-AUTHZ-018), the effective read of `@acme/new` gives
+`group:team-web`, and a user granted `deploy` who is a member of it, `publish: owner`; `group:team-mobile` holding `deploy` on
+`@acme/*` `not-owner`; a holder of `manage` `manage`; an `admin` `bypass`. `team-mobile` itself gets 403, a caller who may not
+read the repository 404.
 
 ### R-AUTHZ-025 · Delegated policy management
 Priority: **P1** · Covers: IAM-029
@@ -4598,7 +4640,8 @@ The beta plan lists "Permission policy editor with 'why can X do Y' explainer" u
 
 **Rationale:** building to a P1 requirement with a partial trace would be rewritten when ownership and CI templates arrive. The development agent would revisit this at the walkthrough.
 
-**Applied in the spec:** none.
+**Applied in the spec:** none. The effective read of R-AUTHZ-024 was built for #113 on 2026-12-06 (Q-AUTHZ-360); the explainer
+stays not built.
 
 ### Q-AUTHZ-28 · The shapes the requirements leave open
 
@@ -7981,6 +8024,33 @@ and `ProjectOwnerCount` removed, `checkLastOwner` removed from [members.go](../.
 `TestR_AUTH_021_DormancyDisablesTheLastAdministrator`, `TestR_AUTHZ_026_AProjectMayHaveNoOwner`, and the subtests on the last
 admin binding of `TestR_AUTHZ_022_RolesAndBindingsOverHTTP` and `TestR_AUTHZ_022_RoleBindings`.
 
+### Q-AUTHZ-360 · The shape of the effective read
+
+Status: **Decided by the development agent** for #113 (2026-12-06), within the owner's #32-D1 "Option A"; it stands until the owner
+objects.
+
+Context: H-2151. The page of a name and a package's details must say who may publish there (R-UI-220, R-API-048); R-AUTHZ-024
+named the effective read's list and gate but not how ownership, a reservation and a namespace enter it.
+
+| Question | Answer |
+|---|---|
+| Who may publish, per principal | `publish`, R-AUTHZ-018 rule 1 applied to the principal's actions with the name's owners and the reservation that decides it: `bypass`, `none`, `manage`, `free`, `owner`, `not-owner` (R-AUTHZ-024); `null` outside a local repository, where nothing is published |
+| A user who owns through a group | Counts as `owner`: the read asks the memberships of the listed users and service accounts in the owning groups in one query, as a session carries its groups |
+| The page of a name | `namespace` (the namespace as R-UI-220 names it) instead of a package: the verdict is the one of a new name of it under the most specific reservation that covers every name; a reservation that covers some names decides only those, and the read does not list it |
+| Whether a principal reaches the whole namespace | `covers`: `all` only where proven (a pattern that is a literal with one trailing wildcard and covers the prefix, as a claim's `Within`), `some` where a pattern may narrow inside it or a path pattern applies |
+| CI mappings | Every enabled mapping of the system tier, and of the repository's project, whose inline grant reaches the coordinate; a grant whose selectors or patterns hold a template is `conditional` with its `template` |
+| What is not listed | A disabled principal; the local administrator, which holds `admin` while it is switched on and is no principal a grant names; `content:metadata-read`, which reads metadata and never an artifact; the members of a group, and a CI mapping that carries a group's grants, which are listed through the group |
+| The level | `visibility`, once: a level reads for every internal subject or every request, no principal of its own |
+| Paging, audit | No paging: the principals of one repository are its policies' entries, its project's members, its accounts and the role bindings with `content:bypass`. No audit event for an answer, as for every read of the policies; a refusal is audited as every refused decision |
+| The gate | R-AUTHZ-024's: `policies:read`, or `manage` on the coordinate (a namespace: on the repository), after a read of it so that a hidden repository answers as a missing one |
+
+**Applied:** R-AUTHZ-024, [api-and-ui.md](api-and-ui.md) R-API-034 and H-2151. Code: [holders.go](../../internal/authz/holders.go)
+(`Engine.HoldersOn`), [effective.go](../../internal/authz/effective.go) (`Ownership.Effective`),
+[effective_api.go](../../internal/api/v1/effective_api.go). Tests: `TestR_AUTHZ_024_TheHoldersOfACoordinate`,
+`TestR_AUTHZ_024_ThePublishVerdict`, `TestR_AUTHZ_024_HowAGrantPatternCoversANamespace`,
+`TestR_AUTHZ_024_TheEffectiveReadTakesOneCoordinate` (unit) and
+`TestR_AUTHZ_024_EffectiveReadGate` (integration, authz).
+
 ## What this does not cover
 
 ### H-21 · A generic repository has no reservation, and a reservation is per repository
@@ -8045,3 +8115,17 @@ stale `If-Match`, a repository or service account that remains). A crash of the 
 milliseconds between the policy deletions and the closing transaction, leaves the project with fewer policies than it had; every
 deletion is audited and journaled as any policy deletion, and nothing grants. The delete answers 409 or 5xx and can be
 repeated; the policies are not restored.
+
+### H-2650 · The effective read cannot say which CI job owns a name
+
+A writing CI inline grant with `ownership: bind_project` claims a name for the job's project identity (`ci:<issuer>:repo:<id>`,
+R-CI-015), which is no principal: the effective read (R-AUTHZ-024) lists the mapping, but its `publish` is `owner` only where the
+mapping itself owns the name. Where a project identity owns it, the mapping reads `not-owner`, although the jobs of that one project
+may publish. Live for every name a CI pipeline published under `bind_project`; the name's `ownership.owners` names the identity.
+
+### H-2651 · The effective read names a group, not its members
+
+A principal that holds actions through a group is listed as the group (R-AUTHZ-024, Q-AUTHZ-360), as the policies name it; who is in
+the group at the moment, and which CI mappings carry its grants, the group's page and the CI view say. An owning group's members
+that hold `deploy` themselves are listed with `publish: owner`. Live for every group with actions on a repository; a reader who
+wants the people opens the group.

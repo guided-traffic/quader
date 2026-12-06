@@ -2165,6 +2165,23 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   OCI leg only; **not run locally**, it shows what docker prints). CI: unit under 1 s, integration shard b about 14 s, the OCI leg about
   10 s, no other leg; 25 formats add one table row each. **Measurement** (`TestMeasureTheProjectSum`, skipped without
   `QUADER_TEST_MEASURE_QUOTA`): the admission with a project quota, median 0.06 ms at 1 repository, 0.18 ms at 50, 1.4 ms at 500.
+- **#113 A2 built (who may publish under a name: the effective read of R-AUTHZ-024, backend; on A1), in a builder's worktree,
+  landing pending.** `GET /api/v1/authz/effective?repository=&package=|path=|namespace=` ([Q-AUTHZ-360](../spec/authorization.md#q-authz-360--the-shape-of-the-effective-read))
+  names every principal that holds actions on a coordinate, or on the names of a namespace as the page of a name names it, with its
+  actions and sources (a policy, a project role, the repository's service account, a system role with `content:bypass`, a CI mapping's
+  inline grant, `conditional` with its template where it renders from a job's claims), and per principal in a local repository its
+  `publish` verdict (`bypass`, `manage`, `owner` also through an owning group, `free`, `not-owner`, `none`) with the name's owners and
+  the reservation that decides it; for a namespace `covers` says whether a principal reaches every name. Gate: `policies:read`, or
+  `manage` on the coordinate, after a read of it (a hidden repository answers 404). Read from the index (`Engine.HoldersOn`, a new
+  `holders.go`) plus one read-only transaction (`Ownership.Effective`); no migration. Decided by the development agent
+  (Q-AUTHZ-360): disabled principals, the local administrator and `content:metadata-read` are not listed, a group is listed as the
+  group, no paging, no audit event for an answer. Open: a CI project identity that owns a name is not matched to a mapping
+  (H-2650); a group's members are not expanded (H-2651); H-2151 stays open for the screens (A4). The explainer stays not built
+  (Q-AUTHZ-27). Tests: unit `TestR_AUTHZ_024_TheHoldersOfACoordinate`, `TestR_AUTHZ_024_ThePublishVerdict` (`internal/authz`, an index
+  fixture, no data, under 0.01 s) and `TestR_AUTHZ_024_HowAGrantPatternCoversANamespace` (`internal/repository`, no data, under
+  0.01 s), `TestR_AUTHZ_024_TheEffectiveReadTakesOneCoordinate` (`internal/api/v1`, the parameters, under 0.01 s); integration `TestR_AUTHZ_024_EffectiveReadGate` (area `authz`, in process, no package bytes: its six reads 0.13 s, the
+  two-replica world it builds 11.4 s on the loaded machine of 2026-12-06, about 2 s unloaded). Per CI leg: unit +0.01 s, the shard of
+  `authz` +2 s, web +0, e2e 0; with 25 formats the same. The screens are A4.
 - **The owner on W-82's preview (#82, the screens of the cleanup rules, the untagged images' retention, the remote cache cleanup),
   2026-12-06: "#82 freigeben"** — lands: W82-D (migration `00206`, `oci.untagged_manifest_retention` 90 days, a remote's cache cleanup,
   never by default) and W82-C (a repository's tab Cleanup with the previewing editor, a rule's page, the badge "Löschung geplant" with

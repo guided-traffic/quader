@@ -9,9 +9,9 @@ deletion hook ([below](#package-ownership)). The callers are the remote engine's
 [formathost/remote.go](../../internal/formathost/remote.go), the virtual engine's `MemberUsableOn` ([virtual/engine.go](../../internal/virtual/engine.go)),
 and the format writers' ownership check in their commit ([formathost/writer.go](../../internal/formathost/writer.go)). Phase 5a adds
 projects ([below](#projects)), phase 5 the CI inline grants and the CI project owner
-([ci.go](../../internal/authz/ci.go), [ownership_ci.go](../../internal/authz/ownership_ci.go)). Not built yet: delegated managers of single
-policies (R-AUTHZ-025), and the effective-permissions and explain operations of R-AUTHZ-024,
-which are P1 (Q-AUTHZ-27).
+([ci.go](../../internal/authz/ci.go), [ownership_ci.go](../../internal/authz/ownership_ci.go)); #113 the effective read of R-AUTHZ-024
+([below](#the-effective-read)). Not built yet: delegated managers of single policies (R-AUTHZ-025), and the explain operation of
+R-AUTHZ-024, which are P1 (Q-AUTHZ-27).
 
 The specification is [authorization.md](../spec/authorization.md); this page says where each rule lives in the code. The
 security view is [permissions.md](../security/permissions.md).
@@ -76,6 +76,7 @@ security view is [permissions.md](../security/permissions.md).
 | [reach.go](../../internal/authz/reach.go) | `Reacher` and `Engine.ReachOn`: the read shape of a repository for a Bastion, full, partial or none with the refusal a read gets ([Read shapes](#read-shapes)) |
 | [reach_package.go](../../internal/authz/reach_package.go) | `PackageReacher` and `Engine.PackageReachOn`: the read shape of packages of one repository for a Bastion, full or partial ([Read shapes](#read-shapes), R-BAS-080) |
 | [ownership.go](../../internal/authz/ownership.go) | Package ownership: `Ownership` with `CheckTx`, `ClaimTx`, `EnforceTx` for writers, `PrecheckWrite` (the same rule read-only, in a transaction of its own, for a writer that decides before it reads a body; Q-ARCH-226), the owner operations `Owners`, `AddOwner`, `RemoveOwner`, `OwnedBy` (`changeAllowed`: an owner, `manage` or `content:bypass`; an owner's token whose scope does not inherit passes the owner path only where `scopeReachesName` finds `manage` on the name in the scope, Q-AUTHZ-240), and `OwnershipHook` for the repository deletion |
+| [holders.go](../../internal/authz/holders.go), [effective.go](../../internal/authz/effective.go), [authz_effective.sql](../../internal/meta/postgres/queries/authz_effective.sql) | The effective read of R-AUTHZ-024 ([below](#the-effective-read)): `Engine.HoldersOn` lists the holders of a coordinate or a namespace on the index, `Ownership.Effective` adds the gate, the ownership rows, the reservation, the CI mappings' inline grants, the principals' rows and the publish verdict |
 | [ownership.sql](../../internal/meta/postgres/queries/ownership.sql) | The statements of ownership: the locked read of a claim, the claim (`INSERT … ON CONFLICT DO NOTHING`), owners, release, the deletion of a domain, the list by owner |
 | [audit.go](../../internal/authz/audit.go), [events_authz.go](../../internal/audit/events_authz.go) | The decision audit, the event registry entries |
 | [metrics.go](../../internal/authz/metrics.go) | The `quader_authz_*` families |
@@ -85,6 +86,7 @@ security view is [permissions.md](../security/permissions.md).
 | [authorize.go](../../internal/api/v1/authorize.go), [access.go](../../internal/api/v1/access.go), [subject.go](../../internal/api/v1/subject.go) | The declaration forms of `x-quader-permission` and the step that begins the request's index for them; `NewAccess` over the `Decider` and `requestHolder` for a handler that decides; the conversion `Principal` to `Subject` |
 | [authz_api.go](../../internal/api/v1/authz_api.go) | The handlers of the permission operations, thin over `Service` and `Engine` |
 | [ownership_api.go](../../internal/api/v1/ownership_api.go) | The handlers of the ownership operations, thin over `Ownership` on the request's holder |
+| [effective_api.go](../../internal/api/v1/effective_api.go) | `GET /authz/effective`: the parameters (at most one of `package`, `path`, `namespace`; a path completed to its package with `checkedPath`), then `Ownership.Effective` on the request's holder |
 
 ## The model
 
@@ -501,6 +503,34 @@ engine of step 8 and the database (the engine's recorder records the events); `a
 `AuthzServices.Owners`, and `wireFormats` binds it as `formathost.Deps.Ownership` (`ownershipSeam`), which the package writer and
 the files seam share. `ownershipHook` is the last entry of the hook list in `wireRepository`.
 
+## The effective read
+
+R-AUTHZ-024's `GET /authz/effective` (#113, Q-AUTHZ-360) answers who holds actions on a coordinate, or on the names of a namespace,
+and who of them may publish there. It is the inverse of a decision and reads the same index; nothing of it is a second
+evaluator.
+
+- **The holders** ([holders.go](../../internal/authz/holders.go)). `Engine.HoldersOn(idx, HoldersQuery, mappings)` makes one pass over
+  what grants on the repository: `idx.accounts[repoID]` (the repository's service accounts), `idx.grants[repoID]` (each policy
+  grant whose resource set reaches the query: `resourceSet.matchesIn` for a coordinate, completed with `atPackage` as a decision
+  is; `resourceSet.within` for a namespace), the project's `members` with `roleActions`, `idx.bindings` with a role that holds
+  `content:bypass` (`Holder.Bypass`), and the CI mappings' inline grants the caller passes (`CIMappingGrants`, read from the
+  database: the index holds no mapping's inline grants). A grant whose selectors or patterns hold `{{` is `Conditional` and
+  carries its text. For a namespace each source records the actions that reach every name (`Holder.all`); `Covers` is `all` when
+  they are every action of the holder.
+- **Proving a namespace.** `resourceSet.within` asks each name pattern `repository.Pattern.Within`, the counterpart of
+  `ClaimPattern.Within`: `all` only for a literal with one trailing wildcard that the prefix starts with (and `**` where names
+  below the prefix may hold a `/`), `some` where the pattern's literal lead and the prefix meet, `""` where they part. An exclude
+  that covers it all takes the grant out; a path dimension with patterns leaves `some`.
+- **The read** ([effective.go](../../internal/authz/effective.go)). `Ownership.Effective` refuses an anonymous caller, normalizes the
+  name, and gates: `HoldsOn(policies:read)`, else `DecideOn` a metadata read of the coordinate (its refusal is the 404 of a hidden
+  repository) and then `manage`. One transaction reads the name's state and owners and the covering reservation
+  (`readCheckState` without a lock), `OwnershipHasVersions`, for a namespace `repository.CoveringAll` over
+  `ReservedClaimPatterns`, the mappings (`AuthzEffectiveCIMappings`), the principals' rows (`AuthzEffectivePrincipals`; a row
+  that is not active and the local administrator are left out) and the memberships of the holders in the owning groups
+  (`AuthzEffectiveMemberships`, only where a group owns). `publishVerdict` applies `judge`'s order to each holder.
+- **Cost.** The pass is linear in the repository's grants, members and bindings; the transaction holds at most eight statements (five for
+  a namespace). Nothing is cached, nothing audited.
+
 ## Configuration
 
 | Key | Default | Meaning |
@@ -595,6 +625,7 @@ idempotent policy create answers the epoch of the first answer (`Outcome.Finish`
 | `unbindRole` | `DELETE /role-bindings/{role}/{principalRef}` | `roles:write` | `204`, also for the last `admin` binding (Q-AUTHZ-360); `404`; `409 role_binding_managed_by_configuration` |
 | `getAuthzMe` | `GET /authz/me` | any authenticated caller | roles, capabilities, principals (never `authenticated`), `internal` (R-AUTHZ-030), memberships, scope summary, epoch |
 | `checkPermissions` | `POST /authz/check` | any authenticated caller | up to 100 checks, one index; nothing is audited |
+| `getAuthzEffective` | `GET /authz/effective` | authenticated; `policies:read`, or `manage` on the coordinate in the handler | the holders of a coordinate or a namespace with their sources and `publish` verdicts (R-AUTHZ-024); 404 where the caller may not read the coordinate; an answer is not audited |
 | `getPackageOwners` | `GET /repositories/{repoKey}/packages/{packageName}/owners` | action `read` on the repository; `read` on the package in the handler | `state` `claimed`, `released` or `unclaimed`; 404 for a caller without `read` and where ownership does not exist |
 | `addPackageOwner` | `POST /repositories/{repoKey}/packages/{packageName}/owners` | authenticated; an owner, `manage` or `content:bypass` | `Idempotency-Key` optional; `201` with `Location`; pre-assigns an unclaimed name; `403` (also `ci_token_restricted`), `409 already_exists`, `422 unknown_principal`; recent sign-in |
 | `removePackageOwner` | `DELETE /repositories/{repoKey}/packages/{packageName}/owners/{owner}` | authenticated; as adding, `release=true` needs `manage` | `204`; `403`; `404`; `409 last_owner`; recent sign-in |

@@ -11330,6 +11330,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-343](spec/authorization.md#q-authz-343--a-path-pattern-that-restricts-is-refused-on-a-repository-whose-packages-have-no-path) | A path pattern that restricts is refused on a repository whose packages have no path | Decided by the owner on 2026-12-01 | (c), for every format whose packages have no path. | [ADR-174](#adr-174--the-format-contract-names-the-file-of-a-version-decides-many-paths-at-once-and-gives-formats-the-versions-a-caller-may-read) |
 | [Q-AUTHZ-344](spec/authorization.md#q-authz-344--a-name-reservation-is-a-manual-claim-with-owners) | A name reservation is a manual claim with owners | Decided by the owner on 2026-12-06 | (a) A claim with owners | [ADR-056](#adr-056--package-ownership-is-decided-by-the-first-publish) |
 | [Q-AUTHZ-360](spec/authorization.md#q-authz-360--an-installation-may-run-without-an-administrator-and-a-project-without-an-owner) | An installation may run without an administrator, and a project without an Owner | Decided by the owner on 2026-12-06 | (b) No guard | — |
+| [Q-AUTHZ-360](spec/authorization.md#q-authz-360--the-shape-of-the-effective-read) | The shape of the effective read | Decided by the development agent for #113 (2026-12-06), within the owner's #32-D1 "Option A" | — | — |
 
 </details>
 

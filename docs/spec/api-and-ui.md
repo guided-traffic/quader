@@ -4,6 +4,8 @@ Status: built, except R-API-017 (response compression, the 30 s bound of a synch
 quick setup; their keys are reserved), R-API-024 (the reindex of npm and NuGet), R-API-026 (deploy by checksum, item properties),
 R-API-027 (copy, move, trash can), R-API-028 (`property`; the search itself is built), R-API-029 (the README cache table), R-API-034 (effective permissions
 and explanation), R-API-036 (format helper operations), R-API-041 (webhooks), R-API-042 (build information), R-API-043 (retention
+R-API-027 (copy, move, trash can), R-API-028 (artifact search), R-API-029 (the README cache table), R-API-034 (the explanation;
+the effective read is built), R-API-036 (format helper operations), R-API-041 (webhooks), R-API-042 (build information), R-API-043 (retention
 policies), R-API-044 (configuration as code), R-API-045 (diagnostics), R-API-046 (SCIM), R-API-048 (the owners on the package page;
 the operations are built), R-UI-002 (the session expiry warning), R-UI-008 (images embedded in a README), R-UI-011 (the control that
 invalidates a cache), R-UI-013 (copy and move dialog), R-UI-014 (trash can), R-UI-023 (quick setup),
@@ -3406,7 +3408,7 @@ Owned by [authorization.md](authorization.md) (R-AUTHZ-024):
 
 | Method | Path | Purpose | Permission |
 |---|---|---|---|
-| GET | `/api/v1/authz/effective?repository=&package=` or `&path=` (`repository` is the qualified name `<projectKey>/<repoKey>`) | Every principal holding actions on a coordinate, members of the repository's project by their role included, with the granting policies; CI mappings whose templates could render to it marked `conditional` | `policies:read`, or `manage` on the coordinate |
+| GET | `/api/v1/authz/effective?repository=&package=`, `&path=` or `&namespace=` (`repository` is the qualified name `<projectKey>/<repoKey>`) | Every principal holding actions on a coordinate or on the names of a namespace, members of the repository's project by their role included, with the granting policies and, in a local repository, whether each may publish (`publish`, R-AUTHZ-018 with the name's reservation); CI mappings whose templates could render to it marked `conditional`. Built (Q-AUTHZ-360) | `policies:read`, or `manage` on the coordinate |
 | POST | `/api/v1/authz/explain` | Decision trace for a principal or token on a coordinate | `policies:read` (plus `tokens:read` for a token) |
 
 The UI explainer (R-UI-028) and the effective permissions in the Details of a file's page (R-UI-010, P1) render these answers.
@@ -36646,8 +36648,10 @@ one. Dormant: it needs a version that two repositories hold, both without docume
 ### H-2151 · The page of a name names no principal who may publish
 
 Who may publish into a namespace is said as the project's roles and its permission policies, both links (R-UI-220); the principals a policy
-grants and the owners of each package (R-AUTHZ-018) are not listed, because the effective permissions of a coordinate (R-AUTHZ-024) are not
-built. Live for every reader of the configuration who wants the names; the policies' page answers it one policy at a time.
+grants and the owners of each package (R-AUTHZ-018) are not listed on the page. The API answers them since #113: the effective read of
+R-AUTHZ-024 (`GET /api/v1/authz/effective?namespace=`, Q-AUTHZ-360) names every principal with its actions, its sources and whether it may
+publish a new name, to a holder of `policies:read` or of `manage` on the repository; the page and the package's details do not render it
+yet. Live for every reader of the configuration who wants the names; the policies' page answers it one policy at a time.
 
 ### H-2152 · The page of a name shows the claims of the repositories whose configuration the reader may read
 

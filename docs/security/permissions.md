@@ -419,6 +419,17 @@ the owner's names to another principal. A session and an inheriting token keep t
 may read. The package name and an owner reference are single path segments with an encoded `/`; the router matches escaped
 segments, so `@acme%2F..%2Fx` is one name and never a path (`TestR_AUTHZ_019_OwnershipOperationsOverHTTP`).
 
+## Who holds actions on a coordinate
+
+`GET /api/v1/authz/effective` (R-AUTHZ-024, Q-AUTHZ-360) names the principals that hold actions on a coordinate or a namespace, with
+their sources and whether each may publish. It reveals who has access, so it answers a holder of `policies:read`, who reads every
+policy anyway, or a holder of `manage` on the coordinate, who administers it; anyone else gets the refusal of a read of the
+coordinate first, so a repository the caller may not see answers as a missing one, and then 403 naming `manage`
+(`TestR_AUTHZ_024_EffectiveReadGate`). A user's row carries what a member's row of a project shows (name, display name, avatar),
+never an e-mail address or a sign-in time. It changes nothing; an answer records no audit event, as no read of the policies does, and a refusal is audited as every refused
+decision. A
+verdict is a reading of the index, not a decision: the publish itself is decided again, under the name's row lock, when it happens.
+
 ## Projects and project policies
 
 Every repository belongs to a project (R-AUTHZ-026). A member's role and a project's policies reach the project's repositories and
