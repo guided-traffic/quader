@@ -11146,10 +11146,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTHZ
 
-161 questions on [spec/authorization.md](spec/authorization.md).
+162 questions on [spec/authorization.md](spec/authorization.md).
 
 <details>
-<summary>Q-AUTHZ: 161 questions</summary>
+<summary>Q-AUTHZ: 162 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
