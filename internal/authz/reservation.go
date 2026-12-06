@@ -66,7 +66,12 @@ func readReservation(ctx context.Context, qs *q.Queries, k ownKey) (*reservation
 	if pattern == "" {
 		return nil, nil
 	}
-	rows, err := qs.ClaimReservationOwners(ctx, q.ClaimReservationOwnersParams{RepoIds: []int64{k.repo.ID}, Pattern: pattern})
+	return readReservationOwners(ctx, qs, k.repo.ID, pattern)
+}
+
+// readReservationOwners reads the owners of one reserved pattern of a repository into its reservation.
+func readReservationOwners(ctx context.Context, qs *q.Queries, repoID int64, pattern string) (*reservation, error) {
+	rows, err := qs.ClaimReservationOwners(ctx, q.ClaimReservationOwnersParams{RepoIds: []int64{repoID}, Pattern: pattern})
 	if err != nil {
 		return nil, err
 	}

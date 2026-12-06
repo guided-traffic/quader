@@ -37,7 +37,10 @@ func integrationFormats() *catalog.Registry {
 	all := []catalog.Class{catalog.Local, catalog.Remote, catalog.Virtual}
 	if _, ok := r.Lookup("npm"); !ok { // the registered npm format has the same case-sensitive names
 		r.Register(catalog.Entry{
-			Facts: catalog.Facts{ID: "npm", Classes: all, Layout: "npm", PatternSubject: catalog.SubjectName, PackageNames: true},
+			Facts: catalog.Facts{
+				ID: "npm", Classes: all, Layout: "npm", PatternSubject: catalog.SubjectName, PackageNames: true,
+				Namespaces: &catalog.NamespaceRule{Kind: catalog.NamespaceScope, Separator: "/", Marker: "@"},
+			},
 			Names: exactNames{},
 		})
 	}

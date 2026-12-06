@@ -1,0 +1,158 @@
+package authz
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/ci/claims"
+	"github.com/guided-traffic/quader/internal/repository"
+)
+
+// holdersFixture: npm-internal (project it) with ownership enforced. team-web holds read and deploy on @acme/** through a policy,
+// developers (idDevs) read and deploy on every name but @acme/secret, bob read alone through a policy narrowed to @tools/*, carol is
+// a Maintainer of the project, the repository's own account deploys, platform-admins hold admin. npm-other is another repository of
+// the project, which only the role reaches.
+func holdersFixture() *fixture {
+	return newFixture().
+		repo("npm-internal", "local", "npm", `{"local":{"packageOwnership":"enforce"}}`).
+		repo("npm-other", "local", "npm", "").
+		policy(policyDef{name: "team-web-publish", selectors: []string{"npm-internal"}, pkgInc: []string{"@acme/**"}, entries: map[string][]string{idWeb: {"read", "deploy"}}}).
+		policy(policyDef{name: "devs", selectors: []string{"npm-internal"}, pkgExc: []string{"@acme/secret"}, entries: map[string][]string{idDevs: {"read", "deploy"}}}).
+		policy(policyDef{name: "bob-tools", selectors: []string{"npm-internal"}, pkgInc: []string{"@tools/*"}, entries: map[string][]string{idBob: {"read"}}}).
+		member("project-it", idCarol, "maintainer").
+		accountGrant("npm-internal", idRepoBot, "it/npm-internal/ci", "read", "deploy").
+		bind(RoleAdmin, idOps)
+}
+
+func holderOf(hs []Holder, id string) *Holder {
+	for i := range hs {
+		if hs[i].PrincipalID == id {
+			return &hs[i]
+		}
+	}
+	return nil
+}
+
+// TestR_AUTHZ_024_TheHoldersOfACoordinate: the effective read lists every principal that holds actions on a package, with the
+// actions and the sources (a policy, a role, the repository's account, a system role, a CI inline grant), leaves out a principal
+// whose patterns miss the package, and marks a CI grant that renders from a job's claims conditional. On a namespace it says
+// whether each principal's actions reach every name of it. Unit tier, an index fixture, no data, < 100 ms.
+func TestR_AUTHZ_024_TheHoldersOfACoordinate(t *testing.T) {
+	e := newTestEngine(t, holdersFixture(), nil)
+	idx := e.Index()
+	mappings := []CIMappingGrants{
+		{PrincipalID: idMapAcm, Inline: []claims.InlineGrant{
+			{Repositories: []string{"it/npm-internal"}, Packages: &claims.PatternSet{Include: []string{"@acme/*"}}, Actions: []claims.Action{claims.Read, claims.Deploy}},
+			{Repositories: []string{"it/{{ project_path }}"}, Packages: &claims.PatternSet{Include: []string{"@acme/*"}}, Actions: []claims.Action{claims.Deploy}},
+			{Repositories: []string{"it/npm-other"}, Actions: []claims.Action{claims.Deploy}},
+		}},
+		{PrincipalID: "ci-other-project", ProjectID: "project-shop", ProjectKey: "shop", Inline: []claims.InlineGrant{
+			{Repositories: []string{"*"}, Actions: []claims.Action{claims.Deploy}},
+		}},
+	}
+
+	t.Run("a package: every source that reaches it, none that misses it", func(t *testing.T) {
+		hs, ok := e.HoldersOn(idx, HoldersQuery{Repository: qr("npm-internal"), Package: "@acme/ui"}, mappings)
+		if !ok {
+			t.Fatal("the repository is unknown")
+		}
+		want := map[string]struct {
+			actions ActionSet
+			kind    HolderSourceKind
+		}{
+			idWeb:     {SetOf(Read, Deploy), HolderPolicy},
+			idDevs:    {SetOf(Read, Deploy), HolderPolicy},
+			idCarol:   {ProjectRoleMaintainer.Actions(), HolderRole},
+			idRepoBot: {SetOf(Read, Deploy), HolderAccount},
+			idOps:     {everyAction, HolderSystemRole},
+			idMapAcm:  {SetOf(Read, Deploy), HolderCIInline},
+		}
+		if len(hs) != len(want) {
+			t.Fatalf("holders %+v", hs)
+		}
+		for id, w := range want {
+			h := holderOf(hs, id)
+			if h == nil || h.Actions != w.actions || !slices.ContainsFunc(h.Sources, func(s HolderSource) bool { return s.Kind == w.kind }) {
+				t.Fatalf("%s: %+v", id, h)
+			}
+		}
+		if h := holderOf(hs, idOps); !h.Bypass || h.Sources[0].SystemRole != RoleAdmin {
+			t.Fatalf("admin %+v", h)
+		}
+		if h := holderOf(hs, idCarol); h.Sources[0].Project != "it" || h.Sources[0].Role != "maintainer" {
+			t.Fatalf("role %+v", h.Sources)
+		}
+		if h := holderOf(hs, idWeb); h.Sources[0].Policy != "team-web-publish" || h.Sources[0].Project != "" {
+			t.Fatalf("policy %+v", h.Sources)
+		}
+		ci := holderOf(hs, idMapAcm)
+		if !ci.Conditional || len(ci.Sources) != 2 || ci.Sources[0].Template != nil || ci.Sources[1].Ordinal != 1 ||
+			!slices.Contains(ci.Sources[1].Template, "it/{{ project_path }}") {
+			t.Fatalf("CI mapping %+v", ci)
+		}
+	})
+
+	t.Run("an exclude and a narrower include leave the principal out", func(t *testing.T) {
+		hs, _ := e.HoldersOn(idx, HoldersQuery{Repository: qr("npm-internal"), Package: "@acme/secret"}, nil)
+		if holderOf(hs, idDevs) != nil || holderOf(hs, idBob) != nil || holderOf(hs, idWeb) == nil {
+			t.Fatalf("holders %+v", hs)
+		}
+	})
+
+	t.Run("a namespace: all where every action reaches every name, some where a pattern narrows inside it", func(t *testing.T) {
+		hs, _ := e.HoldersOn(idx, HoldersQuery{Repository: qr("npm-internal"), Namespace: "@acme/"}, mappings)
+		for id, covers := range map[string]string{
+			idWeb: repository.CoversAll, idDevs: repository.CoversSome, idCarol: repository.CoversAll, idOps: repository.CoversAll,
+			idMapAcm: repository.CoversAll,
+		} {
+			if h := holderOf(hs, id); h == nil || h.Covers != covers {
+				t.Fatalf("%s: %+v", id, h)
+			}
+		}
+		if holderOf(hs, idBob) != nil {
+			t.Fatal("a grant narrowed to another scope reaches no name of the namespace")
+		}
+	})
+
+	t.Run("the repository itself: every grant of it, a CI mapping of another project none", func(t *testing.T) {
+		hs, _ := e.HoldersOn(idx, HoldersQuery{Repository: qr("npm-other")}, mappings)
+		if len(hs) != 3 || holderOf(hs, idCarol) == nil || holderOf(hs, idOps) == nil || holderOf(hs, idMapAcm) == nil {
+			t.Fatalf("holders %+v", hs)
+		}
+		if _, ok := e.HoldersOn(idx, HoldersQuery{Repository: qr("npm-missing")}, nil); ok {
+			t.Fatal("a repository the index does not hold has holders")
+		}
+	})
+}
+
+// TestR_AUTHZ_024_ThePublishVerdict: each holder's verdict applies R-AUTHZ-018 and the reservation in judge's order. Unit tier, no
+// data, < 10 ms.
+func TestR_AUTHZ_024_ThePublishVerdict(t *testing.T) {
+	deploy := Holder{PrincipalID: idAlice, Actions: SetOf(Read, Deploy)}
+	team := Owner{principalID: idWeb}
+	for _, c := range []struct {
+		name     string
+		h        Holder
+		own      EffectiveOwnership
+		inGroups map[string]bool
+		want     string
+	}{
+		{"bypass", Holder{Bypass: true, Actions: everyAction}, EffectiveOwnership{Checked: true, Owners: []Owner{team}}, nil, PublishBypass},
+		{"no deploy", Holder{Actions: SetOf(Read)}, EffectiveOwnership{}, nil, PublishNone},
+		{"manage", Holder{Actions: SetOf(Deploy, Manage)}, EffectiveOwnership{Checked: true, Owners: []Owner{team}}, nil, PublishManage},
+		{"not checked", deploy, EffectiveOwnership{}, nil, PublishFree},
+		{"owner directly", Holder{PrincipalID: idWeb, Actions: SetOf(Deploy)}, EffectiveOwnership{Checked: true, Owners: []Owner{team}}, nil, PublishOwner},
+		{"owner through a group", deploy, EffectiveOwnership{Checked: true, Owners: []Owner{team}}, map[string]bool{idWeb: true}, PublishOwner},
+		{"other owners", deploy, EffectiveOwnership{Checked: true, Owners: []Owner{team}}, nil, PublishNotOwner},
+		{"claimed without owners", deploy, EffectiveOwnership{Checked: true, State: StateClaimed}, nil, PublishNotOwner},
+		{"versions without a claim", deploy, EffectiveOwnership{Checked: true, State: StateUnclaimed, Versions: true}, nil, PublishNotOwner},
+		{"reservation of the group", deploy, EffectiveOwnership{Checked: true, State: StateUnclaimed, Reservation: &EffectiveReservation{Owners: []Owner{team}}}, map[string]bool{idWeb: true}, PublishOwner},
+		{"reservation of others", deploy, EffectiveOwnership{Checked: true, State: StateReleased, Reservation: &EffectiveReservation{Owners: []Owner{team}}}, nil, PublishNotOwner},
+		{"reservation without owners", deploy, EffectiveOwnership{Checked: true, Reservation: &EffectiveReservation{}}, nil, PublishNotOwner},
+		{"free", deploy, EffectiveOwnership{Checked: true, State: StateReleased}, nil, PublishFree},
+	} {
+		if got := publishVerdict(c.h, c.own, c.inGroups); got != c.want {
+			t.Errorf("%s: %s, want %s", c.name, got, c.want)
+		}
+	}
+}

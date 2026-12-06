@@ -44,6 +44,48 @@ func (p ClaimPattern) Within(prefix string, deep bool) string {
 	return ""
 }
 
+// Within says how a name pattern of a grant (R-AUTHZ-005) covers the names that start with prefix, as [ClaimPattern.Within] says it
+// of a claim: [CoversAll] only where it is proven (a literal followed by one trailing "*" or "**" that the prefix starts with),
+// [CoversSome] where some name of the namespace may match it, "" where none can (the pattern's literal lead and the prefix part
+// ways). A path pattern answers "": it says nothing about names. The effective read of a namespace asks it (authz, R-AUTHZ-024).
+func (p *Pattern) Within(prefix string, deep bool) string {
+	if p == nil || p.subject != SubjectName {
+		return ""
+	}
+	if lit, ok := p.Literal(); ok {
+		return ClaimPattern{literal: lit, kind: claimExact}.Within(prefix, deep)
+	}
+	if lit, ok := p.prefixLiteral(); ok {
+		kind := claimStar
+		if toks := p.segs[0].toks; toks[len(toks)-1].kind == tokAny {
+			kind = claimGlobstar
+		}
+		return ClaimPattern{literal: lit, kind: kind}.Within(prefix, deep)
+	}
+	if strings.HasPrefix(prefix, p.lead) || strings.HasPrefix(p.lead, prefix) {
+		return CoversSome
+	}
+	return ""
+}
+
+// CoveringAll is the most specific of the claim patterns that covers every name of the namespace with the prefix ([ClaimPattern.Within]
+// answers [CoversAll]), by the claims' order (R-REPO-023 "most specific wins"); "" when none does. A pattern that does not parse covers
+// nothing. The effective read of a namespace takes the reservation that decides a new name of it with it (authz, R-AUTHZ-024).
+func CoveringAll(patterns []string, prefix string, deep bool) string {
+	var best *ClaimPattern
+	out := ""
+	for _, raw := range patterns {
+		p, err := ParseClaimPattern(raw)
+		if err != nil || p.Within(prefix, deep) != CoversAll {
+			continue
+		}
+		if best == nil || p.moreSpecific(*best) {
+			best, out = &p, p.String()
+		}
+	}
+	return out
+}
+
 // NamespaceClaim is a claim of a repository that covers names of a namespace.
 type NamespaceClaim struct {
 	Pattern string
