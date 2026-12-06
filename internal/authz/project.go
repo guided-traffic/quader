@@ -40,6 +40,25 @@ func (p *projectInfo) roleOf(sub Subject) ProjectRole {
 	return role
 }
 
+// roleVia is roleOf with the members whose membership gives the highest role: the subject's user ID, the IDs of its groups, or
+// both (R-AUTHZ-024). The explanation asks it; a decision asks roleOf, which allocates nothing.
+func (p *projectInfo) roleVia(sub Subject) (ProjectRole, []string) {
+	role := p.roleOf(sub)
+	if role == ProjectRoleNone {
+		return role, nil
+	}
+	var via []string
+	if sub.ID != "" && p.members[sub.ID] == role {
+		via = append(via, sub.ID)
+	}
+	for _, g := range sub.Groups {
+		if p.members[g.ID] == role && !slices.Contains(via, g.ID) {
+			via = append(via, g.ID)
+		}
+	}
+	return role, via
+}
+
 // subjectRoles are the roles of one subject, one per project it is a member of: the highest over its user
 // and its groups (R-AUTHZ-026). A decision derives them once (evalState) and asks them per repository.
 type subjectRoles struct {

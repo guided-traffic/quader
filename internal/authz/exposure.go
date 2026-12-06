@@ -341,6 +341,33 @@ func explainItem(rules []*compiledRule, it exposureItem, v catalog.Versioning) (
 	return false, "", reasonOfStage(best)
 }
 
+// explainAt names the rule that exposes the item on the endpoint and why it is exposed or hidden, as the exposure check of the
+// endpoints operations names it (explainItem): mode all exposes everything, a write on an endpoint with rules is read-only, an
+// unknown repository and a format that is not exposable have no rule.
+func (ec *ExposureCeiling) explainAt(x *Index, endpoint string, c Coordinate, a Action) (rule, reason string) {
+	if ec.Mode(endpoint) == ExposureModeAll {
+		return "", ExposureExposed
+	}
+	if a != Read {
+		return "", ""
+	}
+	addressed := c.Addressed
+	if addressed.IsZero() {
+		addressed = c.Repository
+	}
+	r := x.repo(addressed)
+	if r == nil {
+		return "", ExposureNoRule
+	}
+	f := ec.exposure(r.Format)
+	var rules []*compiledRule
+	if ee := x.exposure[endpoint]; ee != nil && f.Exposable {
+		rules = ee.byRepo[r.ID]
+	}
+	_, rule, reason = explainItem(rules, exposureItem{pkg: c.Package, path: c.Path, version: c.Version}.spelled(r), f.Versioning)
+	return rule, reason
+}
+
 // fingerprint is the exposure fingerprint of R-EP-018: SHA-256 over the mode and
 // the ID, revision and enabled flag of every rule of the endpoint for the
 // addressed repository, in ID order; a constant for mode all.

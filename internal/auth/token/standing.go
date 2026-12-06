@@ -17,11 +17,24 @@ import (
 // caller reads the principal, whose cache keeps the revocation bound of R-AUTH-023. The scope and a CI token's frozen bundle are parsed
 // as the validation parses them, and a row that does not parse is an error, never a token without its ceiling.
 func (s *Service) Standing(ctx context.Context, id string) (Info, error) {
-	if !principal.IsID(id) {
-		return Info{}, ErrUnknown
+	info, revoked, err := s.Explained(ctx, id)
+	switch {
+	case err != nil:
+		return Info{}, err
+	case revoked:
+		return Info{}, ErrRevoked
 	}
-	var info Info
-	err := s.o.DB.Read(ctx, func(db q.DBTX) error {
+	return info, nil
+}
+
+// Explained reads a token by its ID for an explanation (authz R-AUTHZ-024): the row as Standing reads it, a revoked token included,
+// whose facts the explanation names with its state. A token that no longer exists answers [ErrUnknown]. It never returns the token's
+// value, which the row does not hold.
+func (s *Service) Explained(ctx context.Context, id string) (info Info, revoked bool, err error) {
+	if !principal.IsID(id) {
+		return Info{}, false, ErrUnknown
+	}
+	err = s.o.DB.Read(ctx, func(db q.DBTX) error {
 		rows, err := q.New(db).IdentityTokenRow(ctx, id)
 		if err != nil {
 			return err
@@ -30,21 +43,22 @@ func (s *Service) Standing(ctx context.Context, id string) (Info, error) {
 			return ErrUnknown
 		}
 		r := rows[0]
-		if r.RevokedAt.Valid {
-			return ErrRevoked
-		}
-		sc, err := scope.ParseStored(r.Scope)
-		if err != nil {
-			return fmt.Errorf("token %s: stored scope: %w", r.ID, err)
-		}
 		info = Info{
-			ID: r.ID, Type: Type(r.Type), Scope: sc,
+			ID: r.ID, Type: Type(r.Type),
 			Owner: principal.Principal{ID: r.OwnerID, Kind: principal.KindFromRow(r.OwnerKind, false), Name: r.OwnerName},
 		}
 		if r.ExpiresAt.Valid {
 			t := r.ExpiresAt.Time
 			info.ExpiresAt = &t
 		}
+		if revoked = r.RevokedAt.Valid; revoked {
+			return nil // a revoked token grants nothing: its owner, type and expiry are all an answer names of it
+		}
+		sc, err := scope.ParseStored(r.Scope)
+		if err != nil {
+			return fmt.Errorf("token %s: stored scope: %w", r.ID, err)
+		}
+		info.Scope = sc
 		if info.Type == TypeCIT {
 			ci, err := decodeCIContext(r.CiContext)
 			if err != nil {
@@ -56,11 +70,11 @@ func (s *Service) Standing(ctx context.Context, id string) (Info, error) {
 	})
 	switch {
 	case err == nil:
-		return info, nil
-	case errors.Is(err, ErrUnknown), errors.Is(err, ErrRevoked):
-		return Info{}, err
+		return info, revoked, nil
+	case errors.Is(err, ErrUnknown):
+		return Info{}, false, err
 	}
-	return Info{}, principal.DBErr("token.standing", err)
+	return Info{}, false, principal.DBErr("token.standing", err)
 }
 
 // Held reads the token id again in the transaction of db and holds its row until the transaction ends (file-transfer.md, R-STOR-018): a

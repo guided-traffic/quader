@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
+	"github.com/guided-traffic/quader/internal/auth"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/ci"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
@@ -141,5 +142,10 @@ func (a *App) readScoper() authz.ReadScoper {
 // use; a member is nil on a replica without the authz area.
 func (a *App) authzServices() v1.AuthzServices {
 	az := part[authzArea](a.parts)
-	return v1.AuthzServices{Policies: az.service, Engine: az.engine, Owners: part[ownershipArea](a.parts).service, Projects: az.projects, Visibility: az.visibility}
+	out := v1.AuthzServices{Policies: az.service, Engine: az.engine, Owners: part[ownershipArea](a.parts).service, Projects: az.projects, Visibility: az.visibility}
+	if id := part[identityArea](a.parts); id.principals != nil && id.tokens != nil {
+		// The decision explanation resolves a principal or a token as the authentication stage reads them (R-AUTHZ-024).
+		out.Explain = auth.NewExplainResolver(id.principals, id.tokens)
+	}
+	return out
 }

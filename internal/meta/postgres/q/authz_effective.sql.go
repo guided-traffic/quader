@@ -157,3 +157,50 @@ func (q *Queries) AuthzEffectivePrincipals(ctx context.Context, ids []string) ([
 	}
 	return items, nil
 }
+
+const authzExplainCIMapping = `-- name: AuthzExplainCIMapping :many
+SELECT m.id::text AS id, m.tier, coalesce(m.project_id::text, '')::text AS project_id, coalesce(pr.key, '')::text AS project_key,
+       m.enabled, m.grants
+  FROM ci_mappings m
+  LEFT JOIN project pr ON pr.id = m.project_id
+ WHERE m.principal_id = $1::text::uuid
+`
+
+type AuthzExplainCIMappingRow struct {
+	ID         string
+	Tier       string
+	ProjectID  string
+	ProjectKey string
+	Enabled    bool
+	Grants     json.RawMessage
+}
+
+// The CI mapping of a principal, for the explanation of the mapping without a token (R-AUTHZ-024): its tier, the project of a
+// project's tier, whether it is enabled and its stored grants (claims.Spec: the groups by ID, the inline grants, templates
+// unrendered). At most one row: a mapping has one principal of its own (principal_id is unique).
+func (q *Queries) AuthzExplainCIMapping(ctx context.Context, principalID string) ([]AuthzExplainCIMappingRow, error) {
+	rows, err := q.db.Query(ctx, authzExplainCIMapping, principalID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AuthzExplainCIMappingRow{}
+	for rows.Next() {
+		var i AuthzExplainCIMappingRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Tier,
+			&i.ProjectID,
+			&i.ProjectKey,
+			&i.Enabled,
+			&i.Grants,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

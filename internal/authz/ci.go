@@ -163,18 +163,27 @@ func (c *ciContribution) admits(a Action) bool {
 }
 
 // ciGrantedBy is `granted` of R-AUTHZ-015 for a CI subject: the sources of every grant of every contribution that
-// gives the action on the coordinate.
-func (e *Engine) ciGrantedBy(g CIGrantSet, idx *Index, a Action, r *repoInfo, repoLevel bool, pkg, path string) []string {
+// gives the action on the coordinate. t, when set, records each source and each contribution its caps keep from the
+// action (R-AUTHZ-024).
+func (e *Engine) ciGrantedBy(g CIGrantSet, idx *Index, a Action, r *repoInfo, repoLevel bool, pkg, path string, t *trace) []string {
 	var out []string
 	for i := range g.contributions {
 		c := &g.contributions[i]
 		if !c.admits(a) {
+			t.ciCaps(a, c)
 			continue
 		}
-		out = append(out, c.principalGrants(idx, a, r, repoLevel, pkg, path, nil)...)
+		var claimer func(string, string)
+		if t != nil {
+			claimer = func(id, policy string) { t.source(policySource(policy, id)) }
+		}
+		out = append(out, c.principalGrants(idx, a, r, repoLevel, pkg, path, claimer)...)
 		for n, ig := range c.inlineFor(r) {
 			if e.inlineAllows(qname.Context{}, ig, a, r, repoLevel, pkg, path) {
 				out = append(out, ciInlineSource(c.name, n))
+				if t != nil {
+					t.source(inlineSource(c, n, ig))
+				}
 			}
 		}
 	}
@@ -182,8 +191,8 @@ func (e *Engine) ciGrantedBy(g CIGrantSet, idx *Index, a Action, r *repoInfo, re
 }
 
 // principalGrants lists the policies of the mapping principal and of its groups that give the action; claimer,
-// when set, is told the principal of each.
-func (c *ciContribution) principalGrants(idx *Index, a Action, r *repoInfo, repoLevel bool, pkg, path string, claimer func(principalID string)) []string {
+// when set, is told the principal and the policy of each.
+func (c *ciContribution) principalGrants(idx *Index, a Action, r *repoInfo, repoLevel bool, pkg, path string, claimer func(principalID, policy string)) []string {
 	var out []string
 	ids := append([]string{c.pid}, c.groups...)
 	for _, id := range ids {
@@ -197,7 +206,7 @@ func (c *ciContribution) principalGrants(idx *Index, a Action, r *repoInfo, repo
 			if gr.actions.Has(a) && gr.res.matchesIn(r, repoLevel, pkg, path) {
 				out = append(out, gr.policy)
 				if claimer != nil {
-					claimer(id)
+					claimer(id, gr.policy)
 				}
 			}
 		}
@@ -387,7 +396,7 @@ func (e *Engine) ciWriteOf(g CIGrantSet, idx *Index, r *repoInfo, c Coordinate) 
 		if !cb.admits(Deploy) {
 			continue
 		}
-		cb.principalGrants(idx, Deploy, r, repoLevel, c.Package, c.Path, func(id string) {
+		cb.principalGrants(idx, Deploy, r, repoLevel, c.Package, c.Path, func(id, _ string) {
 			if !slices.Contains(w.principals, id) {
 				w.principals = append(w.principals, id)
 			}

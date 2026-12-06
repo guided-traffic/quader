@@ -50,6 +50,7 @@ func TestR_CI_015_APackageIsBoundToTheProjectThatFirstPublishesIt(t *testing.T) 
 	lead := e.stack.User("lead")
 	e.stack.Policy("lead", []string{"read", "deploy", "manage"}, []string{"npm-internal"}, lead)
 	leadTok := e.stack.Token(lead, scope.Default())
+	explainedMapping(e, m) // what the subtests of R-AUTHZ-024 ask about the mapping without a token
 	a, b := e.web("web-a"), e.web("web-b")
 	billing := func(projectID, path string) ciToken {
 		return e.issue(a, e.bundle(projectID, path, m.contribution(nil,
@@ -73,6 +74,10 @@ func TestR_CI_015_APackageIsBoundToTheProjectThatFirstPublishesIt(t *testing.T) 
 		if tok := e.text(`SELECT details->>'tokenId' FROM audit_event WHERE action = 'ci.package_ownership.conflict'`); tok != projectB.id {
 			t.Errorf("the conflict names token %q, want %q", tok, projectB.id)
 		}
+	})
+
+	t.Run("R-AUTHZ-024 the explanation of the tokens and of their mapping", func(t *testing.T) {
+		explainACIToken(t, e, a, m, projectA, projectB, billing("303", "acme-billing/gone"))
 	})
 
 	t.Run("R-CI-015 after a rename of project A its next publish succeeds and the owner shows the new path", func(t *testing.T) {

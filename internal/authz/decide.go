@@ -210,6 +210,9 @@ type evalState struct {
 	// member says the subject may hold a project role: it carries roles (Q-AUTHZ-215) and its user or one
 	// of its groups is a member of some project. A subject that is none skips every role lookup.
 	member bool
+	// trace records the checks of the evaluation for an explanation (R-AUTHZ-024, explain.go); nil on every decision a
+	// request asks, which then pays one nil check per step and records nothing.
+	trace *trace
 }
 
 // roleIn is the subject's role in the project of a repository, the highest over its user and its groups
@@ -336,16 +339,25 @@ func (st *evalState) grantedBy(a Action, r *repoInfo, repoLevel bool, pkg, path 
 		// A repository's service account holds its actions on every coordinate of its repository, without patterns
 		// (R-AUTHZ-039); the explanation names it first, account:sa:<project>/<repository>/<name>.
 		out = append(out, g.source)
+		if st.trace != nil {
+			st.trace.source(accountSource(g.source))
+		}
 	}
 	for _, p := range st.pset {
 		for _, g := range st.idx.grantsFor(r.ID, p) {
 			if g.actions.Has(a) && g.res.matchesIn(r, repoLevel, pkg, path) {
 				out = append(out, g.policy)
+				if st.trace != nil {
+					st.trace.source(policySource(g.policy, p))
+				}
 			}
 		}
 	}
 	if role := st.roleIn(r.proj); role != ProjectRoleNone && roleActions(role, r).Has(a) {
 		out = append(out, r.proj.source(role))
+		if st.trace != nil {
+			st.trace.roleSources(r.proj, st.sub, role)
+		}
 	}
 	return out
 }
@@ -365,17 +377,24 @@ func roleActions(role ProjectRole, r *repoInfo) ActionSet {
 // repository up: content:bypass, then the grants intersected with the token
 // scope. The reason is the one of R-AUTHZ-029.
 func (e *Engine) allowedAction(st *evalState, a Action, r *repoInfo, c Coordinate) (ok bool, reason string, sources []string) {
+	t := st.trace
 	if st.bypass {
+		t.bypass(a, st)
 		return true, ReasonAllowRole, []string{"role:admin"}
 	}
 	repoLevel := c.Package == "" && c.Path == ""
 	unlisted := false
-	if lv, ok := leveledBy(st, a, r, c); ok && e.levelAdmits(st, lv, r, repoLevel, c) {
+	lv, leveled := leveledBy(st, a, r, c)
+	if leveled && e.levelAdmits(st, lv, r, repoLevel, c) {
 		if !r.unlisted || unlistedReads(c) {
+			t.level(a, lv, ResultAllow, st.sub)
 			return true, ReasonAllowVisibility, []string{"visibility:" + lv.String()}
 		}
 		// The level reads the repository but not this listing (R-GENERIC-018): a grant, a role or a capability may still.
 		unlisted = true
+		t.level(a, lv, ResultInfo, st.sub)
+	} else if t != nil && a == Read {
+		t.level(a, levelOf(r, c), ResultSkip, st.sub)
 	}
 	if st.metadata && a == Read && metadataKind(c.Kind) &&
 		(e.scopeAdmits(st.sub.Scope, a, r, repoLevel, c.Package, c.Path) || e.scopeAdmitsThrough(st, a, r, repoLevel, c)) {
@@ -383,25 +402,35 @@ func (e *Engine) allowedAction(st *evalState, a Action, r *repoInfo, c Coordinat
 		// repository, under the token's repository scope like a grant
 		// (R-AUTHZ-013). An artifact, a write and a coordinate without a kind
 		// fall through to the grants.
+		t.metadataRead(a)
 		return true, ReasonAllowRole, []string{"capability:" + string(ContentMetadataRead)}
 	}
+	t.beginGrants()
 	var by []string
 	if st.isCI {
-		by = e.ciGrantedBy(st.ci, st.idx, a, r, repoLevel, c.Package, c.Path)
+		by = e.ciGrantedBy(st.ci, st.idx, a, r, repoLevel, c.Package, c.Path, t)
 	} else {
 		by = st.grantedBy(a, r, repoLevel, c.Package, c.Path)
 	}
 	switch {
 	case len(by) == 0 && unlisted:
+		t.grants(a, ResultDeny, ReasonUnlisted)
 		return false, ReasonUnlisted, nil
 	case len(by) == 0:
+		t.grants(a, ResultDeny, ReasonNoGrant)
 		return false, ReasonNoGrant, nil
 	}
+	t.grants(a, ResultAllow, ReasonAllowGrant)
 	if !e.scopeAdmits(st.sub.Scope, a, r, repoLevel, c.Package, c.Path) && !e.scopeAdmitsThrough(st, a, r, repoLevel, c) {
+		reason := ReasonScope
 		if unlisted {
-			return false, ReasonUnlisted, nil
+			reason = ReasonUnlisted
 		}
-		return false, ReasonScope, nil
+		t.scope(a, ResultDeny, reason)
+		return false, reason, nil
+	}
+	if st.sub.Scope != nil {
+		t.scope(a, ResultAllow, "")
 	}
 	return true, ReasonAllowGrant, by
 }
@@ -555,8 +584,10 @@ func (e *Engine) evaluateWith(idx *Index, sub Subject, st *evalState, c Coordina
 		// R-AUTHZ-009 rule 6: the anonymous subject reads through a virtual repository only when it and every member, recursively,
 		// have public artifacts.
 		if r.artifacts != LevelPublic {
+			st.tracer().anonymousVirtual(ReasonUnauthenticated)
 			return deny(DenyUnauthenticated, ReasonUnauthenticated, Read)
 		}
+		st.tracer().anonymousVirtual(ReasonAnonymousPartialVirtual)
 		return deny(DenyUnauthenticated, ReasonAnonymousPartialVirtual, Read)
 	}
 	if st == nil {
@@ -569,13 +600,17 @@ func (e *Engine) evaluateWith(idx *Index, sub Subject, st *evalState, c Coordina
 	if r.Class == repository.Virtual {
 		// The gate carries the request kind, so content:metadata-read opens it for
 		// metadata and search and never for an artifact (Q-AUTHZ-172).
+		st.trace.mute(true)
 		ok, reason, by := e.allowedAction(st, Read, r, Coordinate{Repository: c.Repository, Addressed: c.Addressed, Kind: c.Kind})
+		st.trace.mute(false)
 		if !ok {
 			if reason == ReasonNoGrant || reason == ReasonScope {
 				reason = ReasonVirtualGate
 			}
+			st.trace.gate(ResultDeny, reason)
 			return e.refusal(sub, c, r, reason, Read, epoch)
 		}
+		st.trace.gate(ResultAllow, reason)
 		sources = append(sources, by...)
 		gateWhy = reason
 		if c.Kind == KindWrite && writesContent(actions) {
@@ -583,6 +618,7 @@ func (e *Engine) evaluateWith(idx *Index, sub Subject, st *evalState, c Coordina
 			// (R-AUTHZ-009 rule 5). manage on the virtual repository itself
 			// (invalidating its merged-metadata cache) is not a content write.
 			target = idx.repo(r.deployTarget)
+			st.trace.deployTarget(r.deployTarget, target != nil)
 			if target == nil {
 				return deny(DenyVisible, ReasonNoGrant, first)
 			}
@@ -595,6 +631,7 @@ func (e *Engine) evaluateWith(idx *Index, sub Subject, st *evalState, c Coordina
 			// The gate above was this very check: content is decided on the
 			// member that holds it (R-AUTHZ-009 rule 2), not on the virtual
 			// repository.
+			st.trace.readThroughGate()
 			continue
 		}
 		ok, why, by := e.allowedAction(st, a, target, c)

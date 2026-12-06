@@ -1,0 +1,81 @@
+package auth
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/guided-traffic/quader/internal/auth/principal"
+	"github.com/guided-traffic/quader/internal/auth/token"
+	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/errs"
+)
+
+// TokenExplained reads a token by its ID for an explanation, a revoked one included ([token.Service.Explained]).
+type TokenExplained interface {
+	Explained(ctx context.Context, id string) (token.Info, bool, error)
+}
+
+// ExplainResolver resolves who a decision explanation is about (authz R-AUTHZ-024): a principal by its reference, or a token by its ID
+// with its owner as the principal is now. It reads what a request's authentication reads, without a secret: the principal, its groups
+// and its external status from the principal cache (R-AUTH-023), and the token's row from PostgreSQL. It decides nothing; the
+// decision point builds the subject from the answer and decides on it. *ExplainResolver implements [authz.WhoResolver].
+type ExplainResolver struct {
+	principals principal.Store
+	tokens     TokenExplained
+}
+
+// NewExplainResolver creates the resolver.
+func NewExplainResolver(principals principal.Store, tokens TokenExplained) *ExplainResolver {
+	return &ExplainResolver{principals: principals, tokens: tokens}
+}
+
+// Principal implements [authz.WhoResolver]: a reference that names no principal is 422 unknown_principal at /principal.
+func (r *ExplainResolver) Principal(ctx context.Context, ref authz.Ref) (authz.Who, error) {
+	p, err := r.principals.ByName(ctx, ref.Kind, ref.Name)
+	switch {
+	case errors.Is(err, principal.ErrNotFound):
+		return authz.Who{}, errs.E(errs.Invalid, errs.CodeValidation, "The principal does not exist.",
+			errs.WithFields(errs.FieldError{Pointer: "/principal", Code: errs.CodeUnknownPrincipal, Detail: fmt.Sprintf("no principal %s exists", ref)}))
+	case err != nil:
+		return authz.Who{}, unavailable(err)
+	}
+	return r.who(ctx, p)
+}
+
+// Token implements [authz.WhoResolver]: a token that does not exist is 404; a revoked one resolves with its owner and its state.
+func (r *ExplainResolver) Token(ctx context.Context, id string) (authz.Who, error) {
+	info, revoked, err := r.tokens.Explained(ctx, id)
+	switch {
+	case errors.Is(err, token.ErrUnknown):
+		return authz.Who{}, authz.NotFound()
+	case err != nil:
+		return authz.Who{}, unavailable(err)
+	}
+	t := &authz.WhoToken{ID: info.ID, Type: string(info.Type), ExpiresAt: info.ExpiresAt, Revoked: revoked, Scope: info.Scope, CI: info.CI}
+	p, err := r.principals.ByID(ctx, info.Owner.ID)
+	switch {
+	case errors.Is(err, principal.ErrNotFound):
+		// The owner is gone: the token authenticates nothing, and the explanation names it as the row recorded it.
+		return authz.Who{Kind: info.Owner.Kind, ID: info.Owner.ID, Name: info.Owner.Name, Token: t}, nil
+	case err != nil:
+		return authz.Who{}, unavailable(err)
+	}
+	w, err := r.who(ctx, p)
+	w.Token = t
+	return w, err
+}
+
+// who is the principal with its groups now; a CI mapping is no group's member.
+func (r *ExplainResolver) who(ctx context.Context, p principal.Principal) (authz.Who, error) {
+	w := authz.Who{Kind: p.Kind, ID: p.ID, Name: p.Name, Active: p.Status == principal.StatusActive, External: p.External}
+	if p.Kind == principal.KindCI || p.Kind == principal.KindGroup {
+		return w, nil
+	}
+	groups, err := r.principals.Groups(ctx, p.ID)
+	if err != nil && !errors.Is(err, principal.ErrNotFound) {
+		return authz.Who{}, unavailable(err)
+	}
+	w.Groups = groups
+	return w, nil
+}

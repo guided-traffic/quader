@@ -41,6 +41,9 @@ type AuthzServices struct {
 	// Visibility is the installation's default level behind /settings/visibility (visibility_api.go, R-API-056); nil answers
 	// the two operations with 503.
 	Visibility *visibility.Service
+	// Explain resolves the principal or the token a decision explanation is about (authz_explain_api.go, R-AUTHZ-024,
+	// auth.ExplainResolver); nil answers the operation with 503.
+	Explain authz.WhoResolver
 }
 
 func (s *Server) policies() (*authz.Service, error) {
