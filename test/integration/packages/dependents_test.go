@@ -76,7 +76,9 @@ func TestR_API_086_UsedByListsThePackagesTheCallerMayReadThatDependOnAPackage(t 
 		return strings.Join(parts, "; ")
 	}
 
-	at := func(v string) string { return "/api/v1/packages/" + id + "/versions/" + url.PathEscape(v) + "/dependents" }
+	at := func(v string) string {
+		return "/api/v1/packages/" + id + "/versions/" + url.PathEscape(v) + "/dependents"
+	}
 	const appA = "app-a@1.1.0 (dependencies ^1.4.0 yes, peerDependencies >=1 yes)"
 	t.Run("a reader of both repositories sees every dependent, each by its newest version that holds the version, marked", func(t *testing.T) {
 		d := read(e.tokE, at("1.4.0"))
