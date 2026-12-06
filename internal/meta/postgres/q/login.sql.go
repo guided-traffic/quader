@@ -244,7 +244,8 @@ func (q *Queries) EndBreakGlassSessions(ctx context.Context, reason string) ([]E
 const endBreakGlassSessionsOfUndeclaredKeys = `-- name: EndBreakGlassSessionsOfUndeclaredKeys :many
 UPDATE ui_session SET ended_at = now(), end_reason = 'revoked', withdrawn_at = now()
  WHERE auth_method = 'break_glass' AND ended_at IS NULL
-   AND NOT coalesce(break_glass_key = ANY($1::text[]), cardinality($1::text[]) = 0)
+   AND CASE WHEN break_glass_key IS NULL THEN cardinality($1::text[]) > 0
+            ELSE NOT (break_glass_key = ANY($1::text[])) END
 RETURNING id::text AS id, encode(secret_sha256, 'hex')::text AS secret_sha256_hex
 `
 
@@ -256,7 +257,8 @@ type EndBreakGlassSessionsOfUndeclaredKeysRow struct {
 // Every open break-glass session that the declared security keys no longer admit (R-AUTH-048) ends with reason revoked, which
 // withdraws it: one opened with a key that is not declared, and one opened with the password alone while any key is. A replica runs
 // it at start, after the break-glass principal's row lock; WithdrawEndedBreakGlassSessionsOfUndeclaredKeys then marks the ones that
-// had ended already (Q-AUTHZ-262).
+// had ended already (Q-AUTHZ-262). A session without a key is decided by the list's length alone: x = ANY of an empty array is
+// false even for a null x, so a password session would otherwise end at every start of a replica that declares no key.
 func (q *Queries) EndBreakGlassSessionsOfUndeclaredKeys(ctx context.Context, keys []string) ([]EndBreakGlassSessionsOfUndeclaredKeysRow, error) {
 	rows, err := q.db.Query(ctx, endBreakGlassSessionsOfUndeclaredKeys, keys)
 	if err != nil {
@@ -1512,7 +1514,8 @@ func (q *Queries) WithdrawEndedBreakGlassSessions(ctx context.Context) ([]string
 const withdrawEndedBreakGlassSessionsOfUndeclaredKeys = `-- name: WithdrawEndedBreakGlassSessionsOfUndeclaredKeys :many
 UPDATE ui_session SET withdrawn_at = now()
  WHERE auth_method = 'break_glass' AND ended_at IS NOT NULL AND withdrawn_at IS NULL
-   AND NOT coalesce(break_glass_key = ANY($1::text[]), cardinality($1::text[]) = 0)
+   AND CASE WHEN break_glass_key IS NULL THEN cardinality($1::text[]) > 0
+            ELSE NOT (break_glass_key = ANY($1::text[])) END
 RETURNING id::text AS id
 `
 
