@@ -2069,6 +2069,12 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   before; S3 reports no free space); (b) #79 a scheduled `backup verify --latest` (H-555); (c) Galaxy's rest, #118 and #125; (d) none.
   **The owner's answer: "Dann bitte #68".** Next: a planner works #68 out against main; every choice it finds that his rules do not
   answer is presented to him one at a time before the build.
+- **The next decision presented, 2026-12-06:** which parked feature next — (a) #68 storage quotas (R-STOR-029: a repository's and a
+  project's quota answering `507`, a cross-replica bound per principal on uploads and staged bytes, a mirror's capacity guard; H-14,
+  H-156, H-506, H-590), recommended as the continuation of #82 (cleanup frees space afterwards, nothing bounds a team or a CI loop
+  before; S3 reports no free space); (b) #79 a scheduled `backup verify --latest` (H-555); (c) Galaxy's rest, #118 and #125; (d) none.
+  **The owner's answer: "Dann bitte #68".** Next: a planner works #68 out against main; every choice it finds that his rules do not
+  answer is presented to him one at a time before the build.
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
   `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,
