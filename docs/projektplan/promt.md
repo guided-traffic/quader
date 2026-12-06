@@ -2688,6 +2688,24 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   ms), `plugn` 63 ms with 50 rows (before 891 ms and nothing); the package list for `plugn` 162 ms (its statement 47 ms), its
   suggestions 92 ms. Tests: 2 unit tests (`textfold`: whole words, one word; `items`: the steps of a text of several words), the
   integration tests unchanged in time and data.
+- **WS-B built (the file search's screens, R-UI-015), in a builder's worktree on WS-A's branch, landing after WS-A.** The field's filter
+  **Files** after **Packages** and the group **Files** under **All** (a generic file by name, every file by checksum, Q-API-501), an entry
+  with the file's icon, the match bold and **Similar name** where the API's `match` is `similar`; the results page's tab **Files**: the
+  top bar's text searches by checksum when it has a checksum's form, else by name; the drawer holds Path, Project, Repository, Format,
+  Created, Last change, Last download and Not downloaded since, each a parameter of the address and a chip; the rows are a folder's
+  columns with **Where**, the folder, the size and the package's version under the name, and one download act for every format; **Name** and **Last change** sort; "Type a name, a
+  checksum or a path." for a search with nothing selective and for `filter_required`; an empty answer says what was searched and offers
+  **Clear all filters** or what finds a file. A folder's partial filter links to **Search every file in this folder** (Q-UI-513
+  revisited). The results page is live: the shown tab reads its rows again every 30 s (the plan's gap "the other tabs are not live" is
+  closed with it). Decided by the development agent: Q-UI-1760 (the top bar's text, by content or name; no `class`, no checksum field),
+  Q-UI-1761 (what matched, **Similar name**), Q-UI-1762 (the folder's link), Q-UI-1763 (the page live), Q-UI-1764 (the size under the
+  name and one act for every format: with a folder's columns the hits stood as blocks at 1,024 px). New gaps: H-2690 (a disabled
+  repository's file offers its address in the search), H-2691 (the drawer lists every readable repository). Tests (web unit, fakes, no
+  data beyond fixtures of a few rows): `search-files.spec.ts` 11 cases, 0.8 s; one case more in `search-field.spec.ts` (0.3 s), the
+  filter **Files** and a file's entry in every persona's walk of `search-gate.spec.ts` (5.5 s in all, about 1 s more), one assertion in
+  `repository-files.spec.ts`; the job web gains about 2 s. Renders (the job ui-layout's legs, over all parts): 9 English cases of screen and kind and 5
+  German ones, measured 1.7 minutes for the 8 cases of the tab Files on two workers, so about 2 minutes more over the parts; the seed
+  gains 7 generic files of bytes (`e2e/renders/search-files.ts`); the manual one shot of 250 px (its shots were 6,067 KiB of their 6 MiB). A format adds nothing: no case and no seed per format.
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
   `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,

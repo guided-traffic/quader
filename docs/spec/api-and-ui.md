@@ -6,7 +6,7 @@ R-API-027 (copy, move, trash can), R-API-028 (`property`; the search itself is b
 and explanation), R-API-036 (format helper operations), R-API-041 (webhooks), R-API-042 (build information), R-API-043 (retention
 policies), R-API-044 (configuration as code), R-API-045 (diagnostics), R-API-046 (SCIM), R-API-048 (the owners on the package page;
 the operations are built), R-UI-002 (the session expiry warning), R-UI-008 (images embedded in a README), R-UI-011 (the control that
-invalidates a cache), R-UI-013 (copy and move dialog), R-UI-014 (trash can), R-UI-015 (the file search's screens; its API is built), R-UI-023 (quick setup),
+invalidates a cache), R-UI-013 (copy and move dialog), R-UI-014 (trash can), R-UI-023 (quick setup),
 R-UI-028 (explainer), R-UI-032 (the page `/admin/settings/sign-in`), R-UI-034 (trash can and offline mode in the storage settings),
 R-UI-039 (webhooks), R-UI-040 (builds) and R-UI-279 to R-UI-281 (the CI view, connected accounts, picking a pipeline); the decision blocks record the state at the time of their decision.
 
@@ -5044,19 +5044,51 @@ Acceptance criteria:
 ### R-UI-015 · Search
 Priority: **P1** · Covers: UI-019, UI-020, SRCH-048, SRCH-058
 
-- The header search is R-UI-095 to R-UI-099. What stays here is the file search: R-API-028 and the suggestions' kind `file` are built
-  (the API), and **Files** becomes a kind of the field's filter, Enter under it opening the file search form below.
-- File search form: name, path glob, checksum, property, repositories, date ranges, "not downloaded
-  since"; each field maps to one parameter of R-API-028 and to the URL.
-- Results table: path, repository, size, modified; actions "show in its folder" (the folder's page of R-UI-010), download,
-  copy URL.
-- From a folder of a repository's page, a search starts scoped to that repository and folder (a removable scope
-  chip).
+The header search is R-UI-095 to R-UI-099. This is the file search's part of it, over R-API-028 and the suggestions' kind `file`. Built
+in [search-files.ts](../../web/src/app/features/search/search-files.ts), [file-search.ts](../../web/src/app/features/search/file-search.ts)
+and [search-model.ts](../../web/src/app/features/search/search-model.ts); nothing differs by format.
+
+- **The field.** **Files** is a kind of the field's filter, after **Packages** (R-UI-095). Under **All** the group **Files** follows
+  **Packages** with five entries: the files of a format without package names by name, and every file whose checksum the text is
+  (Q-API-501); under **Files** ten files of every format. An entry shows the file's icon, its name with the match bold, "· <project> /
+  <repository>" muted, and **Similar name** where its name only resembles the text; it opens the file's page (R-UI-010). **All files
+  for "<text>"** and Enter under **Files** open `/search?q=<text>&kind=file`.
+- **The tab Files** of the results page (R-UI-098), after **Packages**: the top bar's text searches by content when it is a checksum
+  (32, 40, 64 or 128 hexadecimal digits, `sha256:<hex>`, `sha512-` or `sha1-` with base64) and by name otherwise; the page has no
+  field of its own ([Q-UI-1760](#q-ui-1760--the-tab-files-searches-the-top-bars-text-by-content-or-by-name-and-keeps-every-other-filter-in-the-drawer)).
+  The rows come in the API's order; a hit's matched part is bold, and a hit by a similar spelling carries **Similar name** with its
+  reason on hover ([Q-UI-1761](#q-ui-1761--a-hit-shows-what-matched-and-a-similar-name-says-so)).
+- **Filters** (R-UI-100, R-UI-101): **Path** (a glob: `*` within a folder, `**` across folders, `?` one character), **Project**,
+  **Repository** (repeatable), **Format**, **Created**, **Last change** and **Last download** (each a range of days, the last day
+  included) and **Not downloaded since** (a day). Each field is one parameter of R-API-028 and of the address, named as the API names it
+  (`pathGlob`, `repository`, `project`, `format`, `createdFrom` … `notDownloadedSince`; days as `2026-12-06`), and a chip while it is set.
+  `class` and `property` are not offered (Q-UI-1760).
+- **Rows**, a folder's columns with where each file is (R-UI-010, R-UI-098): **Name** (the file's icon and name; under it its folder
+  as a link, "show in its folder", its size, and `· <package> <version>` as a link to the version where the file belongs to one),
+  **Where** (`<project>/<repository>`, each part a link), **Malware scan** (R-UI-255), **Last change** (relative, the reader's form of
+  the time as its title, R-UI-250) and the row's act: the terminal sign (H-2173) with the file's download address and the clients'
+  commands that fetch it by its path, the same in every row whatever the format (R-GENERIC-017, R-API-025), none in a system repository
+  (Q-UI-898). The size stands under the name, not in a column, so that the hits stay a table at 1,024 px with the side bar pinned
+  ([Q-UI-1764](#q-ui-1764--a-file-hit-is-a-table-row-at-1024-px-its-size-under-its-name-and-one-act-for-every-format)).
+  **Name** sorts by the name and, chosen again, returns to the best match; **Last change** sorts newest first, then oldest first
+  (Q-API-503). 25 rows at a time with **Load more**.
+- **States.** A load shows the spinner with "Searching." (R-UI-217); without a name of two characters, a checksum or a path the tab says
+  "Type a name, a checksum or a path." and asks nothing, and the server's `filter_required` says the same, not an error. An empty answer
+  says what was searched ("Nothing you may read matches "<text>".", "No file you may read has the checksum "<text>".", "No file you
+  may read lies at "<path>".") and offers the next step: **Clear all filters** while a filter is set, else what finds a file. The tab
+  reads itself again every 30 s while it is seen (R-UI-213).
+- **From a folder.** While a folder's filter has not seen every entry (Q-UI-513), its note links to **Search every file in this
+  folder**: the tab Files with the filter's text, the repository and `pathGlob=<folder>/**` as removable chips
+  ([Q-UI-1762](#q-ui-1762--a-folders-filter-leads-to-the-file-search-of-that-folder)). The Bastion's folders have no such link
+  (Q-API-503).
 
 Acceptance criteria:
 
-- Searching files by the SHA-256 of a known tarball, under the field's kind **Files**, lists it with a working "show in
-  browser" link.
+- Searching files by the SHA-256 of a known tarball, under the field's kind **Files**, lists every readable copy with a working "show
+  in its folder" link (`search-files.spec.ts`).
+- `setup` lists `setup`, `setup-guide.pdf`, `readme-setup.txt`, `QuaderSetup.msi`, `settup.exe` in this order, `setup` bold in the first
+  four and **Similar name** at the last; a filter of the address reaches the API and stands as a chip; a new file appears within 30 s
+  without a reload.
 - With shortcuts off, typing `/` in the page body does not move focus.
 
 ### R-UI-016 · Client setup
@@ -8044,7 +8076,8 @@ search of the UI.
   button (`filter_list`, accessible name "Filter: <kind>"); while a kind is chosen, a chip with the kind's name and a remove button at
   the field's start. The field fills the top bar's middle column up to 40 rem.
 - **The filter** ([Q-UI-402](#q-ui-402--the-filter-is-a-menu-button-at-the-fields-end-and-the-chosen-kind-a-chip-at-its-start)). A
-  menu of radio items: **All** (the default), **Repositories**, **Packages**, **Projects**, and for an instance administrator
+  menu of radio items: **All** (the default), **Repositories**, **Packages**, **Files** (R-UI-015), **Projects**, **Documentation**,
+  and for an instance administrator
   (R-UI-099), after a divider, **Users** and **Groups**, each marked **Admin area**. Backspace in an empty field, or the chip's remove
   button, returns to **All**. The kind lasts until the page is reloaded and is part of the results page's address (R-UI-098).
 - **Keyboard** ([Q-UI-401](#q-ui-401--slash-focuses-the-field-and-is-on-by-default-the-preference-turns-it-off)). `/` moves the
@@ -8125,17 +8158,20 @@ Priority: **MVP** · Covers: quader-only
   the filter; a request a newer text supersedes is cancelled; the answers of the last ten texts are reused for 30 s while the list is
   open. Below the minimum the list shows R-UI-096.
 - **Groups and order** ([Q-UI-407](#q-ui-407--the-main-areas-groups-come-first-and-the-admin-areas-last-five-in-each)).
-  Repositories, Packages, Projects, Documentation (the entries of collections, R-ANS-058), Pages; then, for an instance administrator
+  Repositories, Packages, Files (R-UI-015), Projects, Documentation (the entries of collections, R-ANS-058), Pages; then, for an
+  instance administrator
   only and after a divider, Admin pages, Users and
   Groups, each group heading and each entry marked **Admin area** (R-UI-099). Five per group, three for Pages and Admin pages; with a
   kind chosen, that group alone with ten. A group without a match is left out. A group of the main area whose answer says `more` ends
   with **All repositories for "<text>"** (packages, projects), which opens the results page on that tab (R-UI-098).
 - **An entry** shows: a repository the format's icon, the key and "· <project key>" muted; a package the format's icon, the name
-  and "· <project key> / <repository key>" muted; a project the letter mark, the display name and "· <key>" muted; a page its
+  and "· <project key> / <repository key>" muted; a file the file's icon, the name, "· <project key> / <repository key>" muted and
+  **Similar name** where it only resembles the text (R-UI-015); a project the letter mark, the display name and "· <key>" muted; a page its
   side-bar icon and label; a user the avatar (R-UI-002), the display name or the username, "· <username>" muted and **Disabled**
   where it is; a group the `group` icon and the name. Keys and names carry `translate="no"`.
 - **Where it leads**: a repository `/projects/<project>/repositories/<key>`; a package its page in the project of the answer's
-  repository (`/projects/<project>/packages/<format>/<name>`); an entry of the documentation its collection's page with
+  repository (`/projects/<project>/packages/<format>/<name>`); a file its page in its repository's files
+  (`/projects/<project>/repositories/<key>/files/<path>`); an entry of the documentation its collection's page with
   `?doc=<type>/<name>` (the `menu_book` icon, the entry's name, "· <type> · <collection> <version>" muted); a project `/projects/<key>`; a page its route; a user
   `/admin/users/<username>`; a group `/admin/groups/<name>`.
 - **Pages** are matched in the browser, in the UI's language, by the project rule of R-API-062 over the labels of the Places of
@@ -8189,7 +8225,7 @@ the reader did not choose.
 
 - **Header**: the `<h1>` **Search** and the description "What you may read that matches "<text>"." The top bar's field keeps the text
   while the page is open; the page has no field of its own.
-- **Tabs**: **Repositories**, **Packages**, **Projects**, **Documentation**, without counts. `kind` chooses the tab; without it, or with `user` or
+- **Tabs**: **Repositories**, **Packages**, **Files** (R-UI-015), **Projects**, **Documentation**, without counts. `kind` chooses the tab; without it, or with `user` or
   `group`, the tab is the first group that had a suggestion when Enter was pressed, else **Repositories**. The tab is part of the
   address.
 - **A tab is the list of its kind with `q`**, 25 rows at a time with **Load more** (R-API-010): Repositories, `GET
@@ -8197,6 +8233,7 @@ the reader did not choose.
   ([Q-UI-430](#q-ui-430--the-searchs-repository-rows-are-built-from-the-parts-of-the-repository-list): the format's icon, the key
   with its description, the project by its mark and its name, visibility and class, R-UI-020; no address and no copy button, Q-UI-426);
   Packages, `GET /api/v1/packages?q=`, with the columns of Q-UI-314 and **Where**;
+  Files, `GET /api/v1/search/items` with its filters (R-UI-015);
   Projects, `GET /api/v1/projects?q=`, with the start page's columns (Q-UI-311), the project's mark before its name;
   Documentation, `GET /api/v1/search/documentation?q=` ([formats/ansible.md](formats/ansible.md) R-ANS-058): the entry with its type and
   short description, the collection (its name with its namespace as a link) and version, and **Where**. A row leads to
@@ -8211,7 +8248,9 @@ the reader did not choose.
   1,024 px ([Q-UI-1702](#q-ui-1702--a-list-of-packages-has-no-columns-format-and-updated)); **Latest** sorts nothing there, the hits'
   order is the best match or the grade.
 - **Empty**: "Nothing you may read matches "<text>"." on the tab. A text of fewer than two characters shows "Type at least two
-  characters." and asks nothing.
+  characters." and asks nothing (the tab Files: "Type a name, a checksum or a path.").
+- **Live** (R-UI-213, [Q-UI-1763](#q-ui-1763--the-results-page-reads-its-shown-tab-again-every-30-s)): the tab shown reads its rows
+  again in place every 30 s while the page is seen; a tab not shown reads nothing.
 - The page has no users, groups or admin pages and no link into the admin area. It takes over the page of the stopgap that replaced
   `/admin/repositories?q=` ([Q-UI-415](#q-ui-415--the-stopgaps-results-page-becomes-r-ui-098s)).
 
@@ -10652,7 +10691,8 @@ shows state the server changes without the viewer's own act reads it again by it
     keep the rule of the window too: a job's progress (`JobProgress`) and the tab Downloads (R-CUR-018) read nothing while the
     window is hidden and read at once when it is seen again (both read on in a hidden window until 2026-11-25: the tab Downloads
     24 reads a minute with a running queue, a running job 30);
-  - **30 s** (`LIVE_SLOW_MS`) for a list that a client's push or pull, a scan, the queue or another person's act changes: a list of
+  - **30 s** (`LIVE_SLOW_MS`) for a list that a client's push or pull, a scan, the queue or another person's act changes (among them
+    the search's results, the tab shown, R-UI-098): a list of
     events or findings others write never waits longer (the audit log, the security dashboard's findings, Q-UI-1216);
   - **60 s** (`LIVE_IDLE_MS`) for a page or a summary that changes in minutes: a version's page, a package's page, the tab Upstream,
     the security dashboards' summary, trend and sources, the ClamAV databases;
@@ -22633,6 +22673,10 @@ has no name filter.
 while a filter is typed and the list has more. **Rationale:** a folder is browsed by its order; a search by name across a large
 folder is the file search's job (R-UI-015, R-API-028, P1). The development agent revisits (b) when the file search is built or if a
 folder of many entries is a common place to look a name up.
+
+*Revisited on 2026-12-06*, as promised, when the file search was built: (a) stays. The note links to the file search of the folder
+([Q-UI-1762](#q-ui-1762--a-folders-filter-leads-to-the-file-search-of-that-folder)), which finds a name in every file below it at once,
+so (b) is not needed.
 
 **Applied in the spec:** R-UI-010. Code: `FILES_PAGE` in
 [repository-files.ts](../../web/src/app/features/repositories/content/repository-files.ts). Test: "R-UI-010 a folder with 450 entries shows the first 200" in
@@ -36411,7 +36455,83 @@ of life"; which runtime a row's version needs is its card's and its details'. Th
 life** (endoflife.date), the button **Refresh the end-of-life data now** (`vuln-sync-eol`), the sentence when the source is off, and in
 mode `repository` the commands, whose download names its file (`curl -fsSL -o products-full.json …`): the address names none.
 
+### Q-UI-1760 · The tab Files searches the top bar's text by content or by name, and keeps every other filter in the drawer
+
+Status: **Decided by the development agent** on 2026-12-06 (plan of the file search, §2.5, under "simple by default, details on
+demand"); it stands until the owner objects. R-UI-015.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The top bar's text is the search: a checksum's form searches by content, any other text by name; path, project, repository, format and the dates in the drawer (chosen) | One field for the plain path, the form detected as the API detects it | A pasted SHA-256 just works; nothing to choose before searching; the page keeps R-UI-098's rule of no field of its own | A name of 32, 40, 64 or 128 hexadecimal digits is searched as a checksum |
+| (b) A form of its own: name, checksum, path and the rest as fields of the page | R-UI-015's first text | Every field visible | A second search field under the top bar's, and a form before the first hit |
+| (c) A checksum field in the drawer beside the name | Explicit | No guess | The checksum, the most exact search, hidden behind **Filters** |
+
+**Choice:** (a). `class` is not offered (a remote's cached files are found anyway, and the plan named no such field), nor `property`
+(R-API-026 is not built; no screen offers a field that answers 422). Dates are days in the reader's time zone, "To (included)", sent as
+the start of the day after (the API's ranges are `[from, to)`).
+
+### Q-UI-1761 · A hit shows what matched, and a similar name says so
+
+Status: **Decided by the development agent** on 2026-12-06, from the owner's "die best mögliche Suche" (Q-API-274); it stands until the
+owner objects. R-UI-015, R-UI-097.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The text bold where the name holds it (Q-UI-409), and the mark **Similar name** with its reason on hover where the API's `match` is `similar` (chosen) | The rung a reader needs: why this hit | A typo's hit does not read as a bug; the exact hits look exact | One more word in a row |
+| (b) The rung of every row as a word (Exact, Prefix, Word, Part, Similar) | Complete | Every rung named | Four of the five say what the bold already shows |
+| (c) Nothing | Quiet | — | A similar name stands unexplained among exact ones |
+
+**Choice:** (a), in the field's entries and in the tab's rows alike.
+
+### Q-UI-1762 · A folder's filter leads to the file search of that folder
+
+Status: **Decided by the development agent** on 2026-12-06 (plan of the file search, §2.12; Q-UI-513 revisited); it stands until the
+owner objects. R-UI-015, R-UI-010.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The note "The filter searches the N entries loaded so far" gains **Search every file in this folder**: the tab Files with the filter's text, `repository` and `pathGlob=<folder>/**` (chosen) | One link where the filter falls short | The reader goes from a partial filter to every file below the folder in one step; the chips show and remove the scope | The search's ladder, not the filter's substring, decides what it finds |
+| (b) A button **Search files** on every folder's toolbar | Always there | Found without typing | A second search beside the filter on every folder, also where the filter sees everything |
+| (c) No link | — | — | The filter's note stays a dead end on a folder of thousands |
+
+**Choice:** (a). At the root the link names the repository alone. The Bastion's folders have none: it has no file search (Q-API-503).
+
+### Q-UI-1763 · The results page reads its shown tab again every 30 s
+
+Status: **Decided by the development agent** on 2026-12-06 under the owner's rule "no view needs a reload" (2026-11-24); it stands until
+the owner objects. R-UI-098, R-UI-213.
+
+The results page read each tab once. Every tab now reads its rows again in place every 30 s (`LIVE_SLOW_MS`) while the page is seen and
+the tab shown, as a list a push, a scan or another person's act changes: one request per 25 rows shown every 30 s. A tab not shown reads
+nothing; a text of fewer than two characters, and the tab Files without a name, a checksum or a path, read nothing.
+
+### Q-UI-1764 · A file hit is a table row at 1,024 px: its size under its name, and one act for every format
+
+Status: **Decided by the development agent** on 2026-12-06, from the renders of the tab Files; it stands until the owner objects.
+R-UI-015, Q-UI-969.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The size on the name's second line with the folder; the act the terminal sign of a list's row for every file (chosen) | Name, Where, Malware scan, Last change and the act | A table at 1,024 px with the side bar pinned (Q-UI-969); every row's act built one way (`row-actions`); every format's file downloads by its path anyway | The size is not a column of its own |
+| (b) A folder's columns as they are, Size among them, a generic file's **Download** menu and another format's copy button | The folder's look | The same as a folder | The hits stood as blocks at 1,024 px, and the rows' acts were built two ways |
+
+**Choice:** (a).
+
 ## What this does not cover
+
+### H-2690 · A file of a disabled repository offers its address in the search
+
+Stage: R-UI-015, the tab Files. A disabled repository answers every download by path 404, so its folder offers no file's address
+(Q-UI-965); a row of the file search does not know that its repository is disabled (`FileHit` carries no such member) and offers the
+address or the clients' commands, which then answer 404. Live for every disabled repository's files a reader may still list. What would
+end it: a member `disabled` of `FileHit`, or the scope leaving disabled repositories out.
+
+### H-2691 · The drawer's repositories are a list of every readable repository
+
+Stage: R-UI-015, the filter **Repository** of the tab Files: every repository the reader may read is a check box, read when the drawer
+opens (`GET /api/v1/repositories`, every page). Live; it grows with the installation: at hundreds of repositories the list is long and
+its read costs one page per 100 of them. The project filter narrows the search without it. What would end it: the person search's pattern
+(a field that lists the matching repositories, R-UI-150).
 
 ### H-2610 · An image's layer found by its checksum is its blob row, not the images that use it
 

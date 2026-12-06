@@ -1,6 +1,6 @@
 # Search
 
-Find the repositories, packages and projects you may read from the field in the top bar.
+Find the repositories, packages, files and projects you may read from the field in the top bar.
 
 ![The opened search field before you type: places and the repositories and projects you visit most](../shots/search-open.light.png)
 
@@ -17,13 +17,13 @@ Find the repositories, packages and projects you may read from the field in the 
 | When | The list |
 |---|---|
 | Before you type | **Places** (Projects, Repositories, Guides, Profile, Personal tokens, and for auditors and administrators the **Security dashboard**), up to five repositories and five projects you visit most, **View all my projects** |
-| From two characters | The best matches, grouped as **Repositories**, **Packages**, **Projects**, **Documentation** (of Ansible collections) and **Pages**, each with where it lives (`npm-vendor · web-frontend`); a group with more ends with **All … for "…"** |
+| From two characters | The best matches, grouped as **Repositories**, **Packages**, **Files**, **Projects**, **Documentation** (of Ansible collections) and **Pages**, each with where it lives (`npm-vendor · web-frontend`); a group with more ends with **All … for "…"** |
 
 Your visits stay in this browser and for your sign-in only; an entry you can no longer read is left out.
 
 Arrow keys move, Enter opens, Escape closes the list, a second Escape empties the field. **Too many searches** asks you to wait and
 says when suggestions return. The filter button at the end of the field narrows the search to **Repositories**, **Packages**,
-**Projects** or **Documentation**; × on the chip returns to **All**.
+**Files**, **Projects** or **Documentation**; × on the chip returns to **All**.
 
 ## How a name is matched
 
@@ -34,9 +34,22 @@ found.
 
 ## The results page
 
-Enter without a chosen entry opens **Search** in the area you work in: the tabs **Repositories**, **Packages**, **Projects** and
-**Documentation**, 25 rows at a time with **Load more**. A package or an entry of documentation says **Where** it is as
-`<project>/<repository>`, each part a link.
+Enter without a chosen entry opens **Search** in the area you work in: the tabs **Repositories**, **Packages**, **Files**, **Projects**
+and **Documentation**, 25 rows at a time with **Load more**. A hit says **Where** it is as `<project>/<repository>`, each part a link.
+The tab you look at updates itself every 30 seconds.
+
+## Find a file
+
+**Files** finds every file you may read, of every format, by the text in the top bar. A checksum (SHA-256, SHA-1, MD5, SHA-512, or
+npm's `sha512-…`) finds every copy of that content; any other text finds the names in the order above. The matched part is bold; a name
+found by a similar spelling says **Similar name**. Under each name stand its folder, its size and, for a package's file, its
+version; the terminal sign at the row's end shows its download address and commands.
+
+![The tab Files for setup: the closest names first, the match bold, each with its folder, size, where it is and its malware scan](../shots/search-files.light.png)
+
+**Filters** narrows by **Path** (`*` within a folder, `**` across folders), project, repository, format and dates; each filter is a chip
+you remove with ×. The headers **Name** and **Last change** sort. A folder's filter that has not seen every entry offers **Search every
+file in this folder**.
 
 ## For administrators
 

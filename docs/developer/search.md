@@ -54,6 +54,31 @@ GET /api/v1/search/items?name=setup
   at most 10,000 rows while it skips hidden ones, in chunks that double from `limit + 1` to 5,000.
 - **No per-format code.** A file's package comes from `items.version_id`; a format adds nothing to the search or its tests.
 
+## The screens
+
+The top bar's field and the results page are the web UI's ([R-UI-095 to R-UI-099](../spec/api-and-ui.md#r-ui-095--one-search-field-in-the-top-bar-for-every-caller),
+[R-UI-015](../spec/api-and-ui.md#r-ui-015--search)); files are one more kind of both, with nothing per format.
+
+| File | Responsibility |
+|---|---|
+| [search-model.ts](../../web/src/app/features/search/search-model.ts) | The kinds of a filter (`kindsOf`: under **All** `file` after `package`), the group **Files** and its entries, `gate` |
+| [search-files.ts](../../web/src/app/features/search/search-files.ts) | The tab Files: its list head and drawer, the rows (the size under the name, one act for every format, Q-UI-1764), the empty and `filter_required` states, the sort, `live()` every 30 s |
+| [file-search.ts](../../web/src/app/features/search/file-search.ts) | The address's filters to the API's parameters: `isChecksum` (the server's `parseChecksum` forms), days to RFC 3339 (`To` included, `[from, to)`), `fileSortOf` |
+| [search-results.ts](../../web/src/app/features/search/search-results.ts) | The tabs; the filters of the tab Files as inputs of the address; `live()` of the other tabs' shown list |
+| [folder-view.ts](../../web/src/app/views/files/folder-view.ts) | `searchFiles`: the filter's note links to the tab Files for this repository and folder (the main application only) |
+
+- **Checksum or name.** The tab sends the top bar's text as `checksum` when `isChecksum` says it is one, else as `name` (from 2
+  characters); with neither and no path it sends nothing and says what to type. A `400` with the field error `filter_required` (an
+  unselective glob) is that same state, not an error notice (`filterRequired`).
+- **What matched.** A row's name is bold where it holds the text (`highlight`, the suggestions' function), except a row whose `match` is
+  `similar`, which carries **Similar name** instead. The field's file entries do the same (`SearchEntry.similar`).
+- **Live.** Each tab reads its shown rows again in place every `LIVE_SLOW_MS` while seen (`PagedResource.refresh`); a tab not shown is
+  not rendered (`<quader-tab-group>`), so it reads nothing.
+- **Tests.** `search-files.spec.ts` (the tab, the forms of a checksum, the days, the chips, the sort, live), the kind in
+  `search-field.spec.ts` and `search-gate.spec.ts` (every way out of the field, the filter **Files** among them), the folder's link in
+  `repository-files.spec.ts`; renders `search-results-files*` and `search-field-files` over the seed of
+  [search-files.ts](../../web/e2e/renders/search-files.ts).
+
 ## The package searches
 
 - **Suggestions** ([suggest.go](../../internal/packages/view/suggest.go) `suggestStatements`): statement A (prefix), B (words), and C
@@ -125,3 +150,6 @@ them (84 and 37 µs a row); the trigger alone added about 12 % in the comparison
 - The similar rung follows the 8 words of all names most like the text, readable or not
   ([H-2616](../spec/api-and-ui.md#h-2616--the-similar-rung-follows-the-8-words-of-all-names-most-like-the-text-readable-or-not)).
 - `property` of R-API-028 (R-API-026 is not built) and the file search on a Bastion (Q-API-503).
+- The tab Files offers a disabled repository's file address
+  ([H-2690](../spec/api-and-ui.md#h-2690--a-file-of-a-disabled-repository-offers-its-address-in-the-search)), and its drawer lists every
+  readable repository ([H-2691](../spec/api-and-ui.md#h-2691--the-drawers-repositories-are-a-list-of-every-readable-repository)).

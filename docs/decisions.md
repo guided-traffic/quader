@@ -14274,6 +14274,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 <details>
 <summary>Q-UI: 910 questions</summary>
+912 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+
+<details>
+<summary>Q-UI: 912 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15187,6 +15191,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1708](spec/api-and-ui.md#q-ui-1708--a-list-shows-vulnerabilities-and-malware-scan-apart-where-it-has-the-room-and-joined-where-it-has-not-each-line-naming-its-subject) | A list shows Vulnerabilities and Malware scan apart where it has the room and joined where it has not, each line naming its subject | Decided by the owner on 2026-12-06 | — | — |
 | [Q-UI-1709](spec/api-and-ui.md#q-ui-1709--used-by-marks-only-a-range-that-does-not-hold-the-version-or-cannot-be-read) | Used by marks only a range that does not hold the version or cannot be read | Decided by the development agent on 2026-12-06 | (a) A mark only for the exceptions: **other version**, a neutral badge, where the range does not hold; **range not read**, muted, where it cannot be told; nothing where it holds; the sentence with both values on hover and focus | — |
 | [Q-UI-1710](spec/api-and-ui.md#q-ui-1710--a-runtime-a-version-declares-is-a-fact-of-its-card-and-its-details-and-its-end-of-life-a-part-of-every-lists-statement) | A runtime a version declares is a fact of its card and its details, and its end of life a part of every list's statement | Decided by the development agent under the owner's rules "a pattern decided at one format holds for every format" and "column help never row-specific" | (a) The card's line of facts names every runtime with its verdict, the details list them with the source; a list says "runtime end of life" as it says "OS end of life", also beside N/A | — |
+| [Q-UI-1760](spec/api-and-ui.md#q-ui-1760--the-tab-files-searches-the-top-bars-text-by-content-or-by-name-and-keeps-every-other-filter-in-the-drawer) | The tab Files searches the top bar's text by content or by name, and keeps every other filter in the drawer | Decided by the development agent on 2026-12-06 (plan of the file search, §2.5, under "simple by default, details on demand") | (a) The top bar's text is the search: a checksum's form searches by content, any other text by name; path, project, repository, format and the dates in the drawer | — |
+| [Q-UI-1761](spec/api-and-ui.md#q-ui-1761--a-hit-shows-what-matched-and-a-similar-name-says-so) | A hit shows what matched, and a similar name says so | Decided by the development agent on 2026-12-06, from the owner's "die best mögliche Suche" (Q-API-274) | (a), in the field's entries and in the tab's rows alike. | — |
+| [Q-UI-1762](spec/api-and-ui.md#q-ui-1762--a-folders-filter-leads-to-the-file-search-of-that-folder) | A folder's filter leads to the file search of that folder | Decided by the development agent on 2026-12-06 (plan of the file search, §2.12; Q-UI-513 revisited) | (a) The note "The filter searches the N entries loaded so far" gains **Search every file in this folder**: the tab Files with the filter's text, `repository` and `pathGlob=<folder>/**` | — |
+| [Q-UI-1763](spec/api-and-ui.md#q-ui-1763--the-results-page-reads-its-shown-tab-again-every-30-s) | The results page reads its shown tab again every 30 s | Decided by the development agent on 2026-12-06 under the owner's rule "no view needs a reload" (2026-11-24) | — | — |
+| [Q-UI-1764](spec/api-and-ui.md#q-ui-1764--a-file-hit-is-a-table-row-at-1024-px-its-size-under-its-name-and-one-act-for-every-format) | A file hit is a table row at 1,024 px: its size under its name, and one act for every format | Decided by the development agent on 2026-12-06, from the renders of the tab Files | (a) The size on the name's second line with the folder; the act the terminal sign of a list's row for every file | — |
 
 </details>
 

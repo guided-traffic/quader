@@ -1,0 +1,176 @@
+- button "Filters"
+- table "Files":
+  - caption: Files
+  - rowgroup:
+    - row "Name Where Malware scan About the column Malware scan Last change Actions":
+      - columnheader "Name":
+        - button "Name"
+      - columnheader "Where"
+      - columnheader "Malware scan About the column Malware scan":
+        - text: Malware scan
+        - button "About the column Malware scan"
+      - columnheader "Last change":
+        - button "Last change"
+      - columnheader "Actions"
+  - rowgroup:
+    - 'row "setup Show in its folder installers · <n> <unit> web-frontend / assets Malware scan: Unchecked. Details <time> setup: Download"':
+      - rowheader "setup Show in its folder installers · <n> <unit>":
+        - link "setup":
+          - /url: /ui/projects/web-frontend/repositories/assets/files/installers/setup
+        - link "Show in its folder installers":
+          - /url: /ui/projects/web-frontend/repositories/assets/files/installers
+          - text: installers/
+        - text: · <n> <unit>
+      - cell "web-frontend / assets":
+        - link "web-frontend":
+          - /url: /ui/projects/web-frontend
+        - text: /
+        - link "assets":
+          - /url: /ui/projects/web-frontend/repositories/assets
+      - 'cell "Malware scan: Unchecked. Details"':
+        - 'button "Malware scan: Unchecked. Details"': Unchecked
+      - cell "<time>":
+        - time: <time>
+      - 'cell "setup: Download"':
+        - 'button "setup: Download"'
+    - 'row "setup-guide.pdf Show in its folder installers · <n> <unit> web-frontend / assets Malware scan: Unchecked. Details <time> setup-guide.pdf: Download"':
+      - rowheader "setup-guide.pdf Show in its folder installers · <n> <unit>":
+        - link "setup-guide.pdf":
+          - /url: /ui/projects/web-frontend/repositories/assets/files/installers/setup-guide.pdf
+        - link "Show in its folder installers":
+          - /url: /ui/projects/web-frontend/repositories/assets/files/installers
+          - text: installers/
+        - text: · <n> <unit>
+      - cell "web-frontend / assets":
+        - link "web-frontend":
+          - /url: /ui/projects/web-frontend
+        - text: /
+        - link "assets":
+          - /url: /ui/projects/web-frontend/repositories/assets
+      - 'cell "Malware scan: Unchecked. Details"':
+        - 'button "Malware scan: Unchecked. Details"': Unchecked
+      - cell "<time>":
+        - time: <time>
+      - 'cell "setup-guide.pdf: Download"':
+        - 'button "setup-guide.pdf: Download"'
+    - 'row "legacy-agent-setup.msi Show in its folder quarantine · <n> <unit> web-frontend / assets Malware scan: Not checkable. Details <time> legacy-agent-setup.msi: Download"':
+      - rowheader "legacy-agent-setup.msi Show in its folder quarantine · <n> <unit>":
+        - link "legacy-agent-setup.msi":
+          - /url: /ui/projects/web-frontend/repositories/assets/files/quarantine/legacy-agent-setup.msi
+        - link "Show in its folder quarantine":
+          - /url: /ui/projects/web-frontend/repositories/assets/files/quarantine
+          - text: quarantine/
+        - text: · <n> <unit>
+      - cell "web-frontend / assets":
+        - link "web-frontend":
+          - /url: /ui/projects/web-frontend
+        - text: /
+        - link "assets":
+          - /url: /ui/projects/web-frontend/repositories/assets
+      - 'cell "Malware scan: Not checkable. Details"':
+        - 'button "Malware scan: Not checkable. Details"': Not checkable
+      - cell "<time>":
+        - time: <time>
+      - 'cell "legacy-agent-setup.msi: Download"':
+        - 'button "legacy-agent-setup.msi: Download"'
+    - 'row "portal-setup-<n>msi Show in its folder downloads/portal-setup · <n> <unit> web-frontend / assets Malware scan: Unchecked. Details <time> portal-setup-<n>msi: Download"':
+      - rowheader "portal-setup-<n>msi Show in its folder downloads/portal-setup · <n> <unit>":
+        - link "portal-setup-<n>msi":
+          - /url: /ui/projects/web-frontend/repositories/assets/files/downloads/portal-setup/portal-setup-<n>msi
+        - link "Show in its folder downloads/portal-setup":
+          - /url: /ui/projects/web-frontend/repositories/assets/files/downloads/portal-setup
+          - text: downloads/portal-setup/
+        - text: · <n> <unit>
+      - cell "web-frontend / assets":
+        - link "web-frontend":
+          - /url: /ui/projects/web-frontend
+        - text: /
+        - link "assets":
+          - /url: /ui/projects/web-frontend/repositories/assets
+      - 'cell "Malware scan: Unchecked. Details"':
+        - 'button "Malware scan: Unchecked. Details"': Unchecked
+      - cell "<time>":
+        - time: <time>
+      - 'cell "portal-setup-<n>msi: Download"':
+        - 'button "portal-setup-<n>msi: Download"'
+    - 'row "readme-setup.txt Show in its folder installers · <n> <unit> web-frontend / assets Malware scan: Unchecked. Details <time> readme-setup.txt: Download"':
+      - rowheader "readme-setup.txt Show in its folder installers · <n> <unit>":
+        - link "readme-setup.txt":
+          - /url: /ui/projects/web-frontend/repositories/assets/files/installers/readme-setup.txt
+        - link "Show in its folder installers":
+          - /url: /ui/projects/web-frontend/repositories/assets/files/installers
+          - text: installers/
+        - text: · <n> <unit>
+      - cell "web-frontend / assets":
+        - link "web-frontend":
+          - /url: /ui/projects/web-frontend
+        - text: /
+        - link "assets":
+          - /url: /ui/projects/web-frontend/repositories/assets
+      - 'cell "Malware scan: Unchecked. Details"':
+        - 'button "Malware scan: Unchecked. Details"': Unchecked
+      - cell "<time>":
+        - time: <time>
+      - 'cell "readme-setup.txt: Download"':
+        - 'button "readme-setup.txt: Download"'
+    - 'row "QuaderSetup-customer-portal-frontend-offline-installer-for-windows-x<n>-with-every-language-pack.msi Show in its folder installers/<n>-<n> · <n> <unit> web-frontend / assets Malware scan: Unchecked. Details <time> QuaderSetup-customer-portal-frontend-offline-installer-for-windows-x<n>-with-every-language-pack.msi: Download"':
+      - rowheader "QuaderSetup-customer-portal-frontend-offline-installer-for-windows-x<n>-with-every-language-pack.msi Show in its folder installers/<n>-<n> · <n> <unit>":
+        - link "QuaderSetup-customer-portal-frontend-offline-installer-for-windows-x<n>-with-every-language-pack.msi":
+          - /url: /ui/projects/web-frontend/repositories/assets/files/installers/<n>-<n>/QuaderSetup-customer-portal-frontend-offline-installer-for-windows-x<n>-with-every-language-pack.msi
+        - link "Show in its folder installers/<n>-<n>":
+          - /url: /ui/projects/web-frontend/repositories/assets/files/installers/<n>-<n>
+          - text: installers/<n>-<n>/
+        - text: · <n> <unit>
+      - cell "web-frontend / assets":
+        - link "web-frontend":
+          - /url: /ui/projects/web-frontend
+        - text: /
+        - link "assets":
+          - /url: /ui/projects/web-frontend/repositories/assets
+      - 'cell "Malware scan: Unchecked. Details"':
+        - 'button "Malware scan: Unchecked. Details"': Unchecked
+      - cell "<time>":
+        - time: <time>
+      - 'cell "QuaderSetup-customer-portal-frontend-offline-installer-for-windows-x<n>-with-every-language-pack.msi: Download"':
+        - 'button "QuaderSetup-customer-portal-frontend-offline-installer-for-windows-x<n>-with-every-language-pack.msi: Download"'
+    - 'row "QuaderSetup.msi Show in its folder installers/<n> · <n> <unit> web-frontend / assets Malware scan: Unchecked. Details <time> QuaderSetup.msi: Download"':
+      - rowheader "QuaderSetup.msi Show in its folder installers/<n> · <n> <unit>":
+        - link "QuaderSetup.msi":
+          - /url: /ui/projects/web-frontend/repositories/assets/files/installers/<n>/QuaderSetup.msi
+        - link "Show in its folder installers/<n>":
+          - /url: /ui/projects/web-frontend/repositories/assets/files/installers/<n>
+          - text: installers/<n>/
+        - text: · <n> <unit>
+      - cell "web-frontend / assets":
+        - link "web-frontend":
+          - /url: /ui/projects/web-frontend
+        - text: /
+        - link "assets":
+          - /url: /ui/projects/web-frontend/repositories/assets
+      - 'cell "Malware scan: Unchecked. Details"':
+        - 'button "Malware scan: Unchecked. Details"': Unchecked
+      - cell "<time>":
+        - time: <time>
+      - 'cell "QuaderSetup.msi: Download"':
+        - 'button "QuaderSetup.msi: Download"'
+    - 'row "settup.exe Similar name Show in its folder installers · <n> <unit> web-frontend / assets Malware scan: Unchecked. Details <time> settup.exe: Download"':
+      - rowheader "settup.exe Similar name Show in its folder installers · <n> <unit>":
+        - link "settup.exe":
+          - /url: /ui/projects/web-frontend/repositories/assets/files/installers/settup.exe
+        - text: Similar name
+        - link "Show in its folder installers":
+          - /url: /ui/projects/web-frontend/repositories/assets/files/installers
+          - text: installers/
+        - text: · <n> <unit>
+      - cell "web-frontend / assets":
+        - link "web-frontend":
+          - /url: /ui/projects/web-frontend
+        - text: /
+        - link "assets":
+          - /url: /ui/projects/web-frontend/repositories/assets
+      - 'cell "Malware scan: Unchecked. Details"':
+        - 'button "Malware scan: Unchecked. Details"': Unchecked
+      - cell "<time>":
+        - time: <time>
+      - 'cell "settup.exe: Download"':
+        - 'button "settup.exe: Download"'
