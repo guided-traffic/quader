@@ -2054,6 +2054,15 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   both are clean, two only when one of them has something; (c) back to two columns. **The owner, 2026-12-06: "Option A"** — built for
   every place that shows the cell (project, repository, namespace, search, Upstream registries, Bastion, the version tables), and for
   the words of the same states wherever a list shows only one of the two (the owner's rule of 2026-11-19); preview before landing.
+- **The owner, right after, 2026-12-06: "Du hast das zusammengefasst wegen Platz Problemen richtig? Können wir nicht auch wenn der Platz
+  nicht ausreicht eine Spalte anzeigen, es bei ausreichend großem Monitor dann aber in getrennten Spalten darstellen? (Die mit Option A
+  entschiedene Umbenennung soll weiter durchgeführt werden"** — yes, #114 joined the two columns because the version tables did not
+  fit at 1,024 px. Options put to him: (a) the table decides by its own room, as it already measures whether it fits before it stacks
+  (`data-table.ts`): two columns Vulnerabilities and Malware scan where both fit, the joint column Security where they do not, stacked
+  rows where that does not fit either; recommended, since a table is often narrower than the screen (pinned side bar, search, Bastion)
+  and German words are longer; (b) a fixed screen width (two columns from 1,440 px). **The owner, 2026-12-06: "a"** — built with the
+  words of Option A in every form (split, joint, stacked), sorting by the grade in Vulnerabilities or Security, for every list that shows
+  the cell.
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
   `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,
