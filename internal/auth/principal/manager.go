@@ -831,8 +831,9 @@ func (m *Manager) EnableUser(ctx context.Context, c Caller, name string) error {
 	return DBErr("principal.EnableUser", err)
 }
 
-// enableUserTx is [Manager.EnableUser] inside tx. A user of origin scim is enabled by the identity provider alone (409
-// managed_by_scim): an administrator's enable would give access back that the provider took (R-AUTH-039, Q-AUTH-663).
+// enableUserTx is [Manager.EnableUser] inside tx. A user of origin scim that SCIM or the dormancy disabled is enabled by the
+// identity provider alone (409 managed_by_scim): an administrator's enable would give access back that the provider took. One an
+// administrator disabled is an administrator's to enable, since SCIM never lifts that disable (R-AUTH-039, Q-AUTH-663).
 func (m *Manager) enableUserTx(ctx context.Context, tx meta.Tx, c Caller, name string) error {
 	qs := Queries(tx)
 	pr, err := qs.IdentityPrincipalByName(ctx, q.IdentityPrincipalByNameParams{Kind: string(KindUser), Name: name})
@@ -843,7 +844,7 @@ func (m *Manager) enableUserTx(ctx context.Context, tx meta.Tx, c Caller, name s
 		return NotFound("The user")
 	}
 	id := pr[0].ID
-	if err := guardSCIMUser(ctx, qs, c, id); err != nil {
+	if err := guardSCIMEnable(ctx, qs, c, id); err != nil {
 		return err
 	}
 	if err := guardRoleHolder(ctx, qs, c, id); err != nil {

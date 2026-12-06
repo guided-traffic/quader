@@ -1129,8 +1129,9 @@ export interface paths {
         /**
          * Enable a user
          * @description Enables a disabled user. Tokens revoked by the disable stay revoked (R-AUTH-016). The user's kept tokens and roles act
-         *     again, so a session needs recent authentication (`401 reauthentication_required`, R-API-007). A user of origin `scim` answers
-         *     `409 managed_by_scim`: the identity provider enables it (R-AUTH-039).
+         *     again, so a session needs recent authentication (`401 reauthentication_required`, R-API-007). A user of origin `scim` that
+         *     SCIM or the dormancy disabled answers `409 managed_by_scim`: the identity provider enables it; one an administrator disabled is
+         *     enabled here, since SCIM never lifts that disable (R-AUTH-039, Q-AUTH-663).
          */
         post: operations["enableUser"];
         delete?: never;

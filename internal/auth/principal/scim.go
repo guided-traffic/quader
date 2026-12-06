@@ -31,8 +31,8 @@ func scimConnectorNotGroupable() error {
 }
 
 // guardSCIMUser refuses an administrator's change of what the identity provider owns of a user of origin scim: its name, e-mail
-// address, display name, identity links and an enable answer 409 managed_by_scim (Q-AUTH-663). Disable and delete stay, so that
-// taking access away is never blocked; the SCIM caller passes.
+// address, display name and identity links answer 409 managed_by_scim (Q-AUTH-663; an enable is guardSCIMEnable's). Disable and
+// delete stay, so that taking access away is never blocked; the SCIM caller passes.
 func guardSCIMUser(ctx context.Context, qs *q.Queries, c Caller, id string) error {
 	if c.SCIM {
 		return nil
@@ -42,7 +42,22 @@ func guardSCIMUser(ctx context.Context, qs *q.Queries, c Caller, id string) erro
 		return err
 	}
 	return errs.E(errs.Conflict, errs.CodeManagedBySCIM,
-		"The user is provisioned by the identity provider through SCIM: its name, e-mail address, display name, identity links and enabling are changed there. Disabling and deleting stay possible here.")
+		"The user is provisioned by the identity provider through SCIM: its name, e-mail address, display name and identity links are changed there. Disabling and deleting stay possible here.")
+}
+
+// guardSCIMEnable refuses an administrator's enable of a user of origin scim unless an administrator disabled it (Q-AUTH-663):
+// giving back what the identity provider or the dormancy took is the provider's (409 managed_by_scim), while an administrator's own
+// disable is an administrator's to lift, since SCIM's active:true never lifts it. The SCIM caller passes.
+func guardSCIMEnable(ctx context.Context, qs *q.Queries, c Caller, id string) error {
+	if c.SCIM {
+		return nil
+	}
+	rows, err := qs.ScimUserState(ctx, id)
+	if err != nil || len(rows) == 0 || rows[0].Origin != "scim" || rows[0].DisabledReason == "admin" {
+		return err
+	}
+	return errs.E(errs.Conflict, errs.CodeManagedBySCIM,
+		"The user is provisioned by the identity provider through SCIM, which disabled it: the identity provider enables it again. An administrator enables only a user an administrator disabled.")
 }
 
 // SCIMFilter is the one filter of a SCIM list: an attribute (userName, externalId, id; for groups displayName, externalId, id)

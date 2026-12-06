@@ -254,7 +254,7 @@ func TestR_AUTH_039_SCIMProvisioning(t *testing.T) {
 		}
 	})
 
-	t.Run("R-AUTH-039 an administrator disables and deletes a SCIM user, never edits or enables it", func(t *testing.T) {
+	t.Run("R-AUTH-039 an administrator disables and deletes a SCIM user, never edits it, and enables only its own disable", func(t *testing.T) {
 		want(t, sa.call(http.MethodPatch, "/api/v1/users/carol", fx.adminToken, map[string]any{"displayName": "C"}, "If-Match", "*"), 409, "managed_by_scim")
 		want(t, sa.call(post, "/api/v1/users/bob/enable", fx.adminToken, nil), 409, "managed_by_scim")
 		if rp := sa.call(post, "/api/v1/users/carol/disable", fx.adminToken, nil); rp.Status != http.StatusNoContent && rp.Status != http.StatusOK {
@@ -263,6 +263,10 @@ func TestR_AUTH_039_SCIMProvisioning(t *testing.T) {
 		// SCIM's active:true lifts its own disable, not an administrator's.
 		carolID := e.scalarText(`SELECT id::text FROM principal WHERE name = 'carol' AND kind = 'user'`)
 		scimWant(t, sb.scimCall(http.MethodPatch, "/Users/"+carolID, tok, `{"Operations":[{"op":"replace","path":"active","value":true}]}`), 409, "")
+		// The administrator's own disable is the administrator's to lift (Q-AUTH-663): nobody else could.
+		if rp := sa.call(post, "/api/v1/users/carol/enable", fx.adminToken, nil); rp.Status != http.StatusNoContent && rp.Status != http.StatusOK {
+			t.Fatalf("the administrator's enable after its own disable: %d %s", rp.Status, rp.Body)
+		}
 		scimWant(t, sb.scimCall(http.MethodPatch, "/Users/"+bobID, tok, `{"Operations":[{"op":"replace","path":"active","value":true}]}`), 200, "")
 		scimWant(t, sb.scimCall(http.MethodDelete, "/Groups/"+webID, tok, ""), 204, "")
 		scimWant(t, sb.scimCall(http.MethodDelete, "/Users/"+bobID, tok, ""), 204, "")
