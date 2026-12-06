@@ -11373,6 +11373,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-360](spec/authorization.md#q-authz-360--an-installation-may-run-without-an-administrator-and-a-project-without-an-owner) | An installation may run without an administrator, and a project without an Owner | Decided by the owner on 2026-12-06 | (b) No guard | — |
 | [Q-AUTHZ-361](spec/authorization.md#q-authz-361--the-shape-of-the-effective-read) | The shape of the effective read | Decided by the development agent for #113 (2026-12-06), within the owner's #32-D1 "Option A" | — | — |
 | [Q-AUTHZ-380](spec/authorization.md#q-authz-380--the-identity-provider-reaches-every-user-but-the-local-administrator-through-scim) | The identity provider reaches every user but the local administrator through SCIM | Decided by the owner on 2026-12-06 | (a), with exactly one exception: the local administrator, which SCIM never sees (`404` on every route) and never changes. | — |
+| [Q-AUTHZ-360](spec/authorization.md#q-authz-360--the-shape-of-the-effective-read) | The shape of the effective read | Decided by the development agent for #113 (2026-12-06), within the owner's #32-D1 "Option A" | — | — |
+| [Q-AUTHZ-400](spec/authorization.md#q-authz-400--the-shape-of-the-decision-explanation) | The shape of the decision explanation | Decided by the development agent for the permission explainer (2026-12-06, the plan of the explainer and delegated policy management, X1) | — | — |
+| [Q-AUTHZ-401](spec/authorization.md#q-authz-401--who-may-ask-an-explanation-about-whom) | Who may ask an explanation about whom | Decided by the development agent for the permission explainer (2026-12-06, X1) | — | — |
 
 </details>
 

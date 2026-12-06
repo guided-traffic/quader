@@ -430,6 +430,27 @@ never an e-mail address or a sign-in time. It changes nothing; an answer records
 decision. A
 verdict is a reading of the index, not a decision: the publish itself is decided again, under the name's row lock, when it happens.
 
+## Why a subject can or cannot act
+
+`POST /api/v1/authz/explain` (R-AUTHZ-024, Q-AUTHZ-400) shows the decision of a request and every check behind it, so what it may
+show depends on who asks about whom ([Q-AUTHZ-401](../spec/authorization.md#q-authz-401--who-may-ask-an-explanation-about-whom)):
+
+| Caller | About | Guarded by |
+|---|---|---|
+| Any signed-in caller | Itself and its own tokens by ID; a narrowed token only itself | A repository it may not read answers as a missing one, byte for byte: the coordinate is decided with no repository (`traceMissing`), so neither the steps nor the class and format tell a hidden repository from a missing one (`TestR_AUTHZ_024_ExplainGate`); a name's owners are named only where it may read the package (`finish`, `TestR_AUTHZ_024_ExplainOwnership`) |
+| `policies:read` and `identities:read` | Any principal | The answer names the principal's groups; `identities:read` is asked as well because a token's scope can carry `policies:read` alone |
+| … and `tokens:read` | Any token by ID | The answer names the scope as a summary and a CI token's project identity, never a token value or a claim beyond the issuance record (R-CI-020) |
+| Anyone else | Another principal or token | 403 before the reference is resolved, the same for a token that does not exist, so a refused caller learns nothing of who exists |
+| A CI token | — | 403 `ci_token_restricted`, as on the rest of the management API (Q-CI-18) |
+
+The explanation is the evaluator's own trace: the evaluation state of an explanation carries a trace, a request's carries none, and
+the property test `TestR_AUTHZ_024_TheExplanationIsTheDecision` holds the decision of every explained action to the decision of the
+request over random policies and scopes, so the page never shows an allow that the enforcement refuses. It changes nothing, contacts
+no upstream (the shadowing check is stated, not probed), records no audit event (as no read of the policies does, Q-AUTHZ-360) and is not
+counted in `quader_authz_decisions`; its ownership step reads the name's rows without the precheck's count and audit. One explanation
+is bounded: six evaluations of the subject on the index, one principal or token lookup, two read-only transactions. The Bastion never
+serves it: it serves no path below `/api/v1/` and imports no part of the decision point (the architecture checks of R-BAS-001).
+
 ## Projects and project policies
 
 Every repository belongs to a project (R-AUTHZ-026). A member's role and a project's policies reach the project's repositories and
@@ -533,6 +554,8 @@ The gaps of the spec pages whose mechanism this page describes:
   repository has no reservation, and a reservation does not reach beyond its repository.
 - [H-22](../spec/authorization.md#h-22--no-two-person-rule-for-permission-changes): no two-person rule for permission changes.
 - [H-45](../spec/api-and-ui.md#h-45--hiding-unauthorized-resources-is-not-timing-safe): hiding unauthorized resources is not timing-safe.
+- [H-2740](../spec/authorization.md#h-2740--the-explanation-of-a-group-answers-for-a-member-that-is-not-external): the explanation of
+  a group that marks its members external reports the level `internal` as read; it widens the answer, never a request.
 
 ### H-102 · A caller that decides several coordinates without `Begin` can straddle an index swap
 

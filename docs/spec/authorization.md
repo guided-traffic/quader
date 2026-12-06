@@ -2,6 +2,7 @@
 
 Status: built, except the decision explanation of R-AUTHZ-024 (`POST /authz/explain`; its effective read is built, Q-AUTHZ-361),
 R-AUTHZ-025 (delegated policy management) and R-AUTHZ-027 (build resources), all P1.
+Status: built, except R-AUTHZ-025 (delegated policy management) and R-AUTHZ-027 (build resources), both P1.
 
 This page specifies how Quader decides whether a request may go ahead once the caller is known.
 It covers the principals, the resources a grant can name, the package-name and path patterns that
@@ -1609,8 +1610,8 @@ Acceptance criteria:
   `@acme/ui-kit`.
 - Removing a mapping from a policy's entries makes `npm install` with an already issued token of
   that mapping fail on every replica within the bound of R-AUTHZ-028, without a new exchange.
-- `POST /api/v1/authz/explain` for a CI token lists its inline grants with
-  `"source": {"kind": "ci-inline", "ordinal": …}`.
+- `POST /api/v1/authz/explain` for a CI token lists its inline grants among the sources of a grant step,
+  `{"kind": "ci-inline", "ordinal": …, "ownership": …}`.
 - A system-tier mapping saved with the inline grant `{"repositories": ["web/npm-internal"], "packages":
   {"include": ["@acme/tools"]}, "actions": ["read", "deploy"]}` reads back with `"ownership":
   "bind_project"`; a read-only inline grant reads back with `"ownership": "none"`. Two GitLab
@@ -2452,6 +2453,7 @@ Acceptance criteria: for Alice the example returns `[true, false, true]`; for Ca
 Priority: **P1** · Covers: IAM-030, ART-031
 
 The effective read is built (#113, Q-AUTHZ-361); the explanation is not (Q-AUTHZ-27).
+Both halves are built: the effective read (#113, Q-AUTHZ-360) and the explanation (Q-AUTHZ-400, Q-AUTHZ-401).
 
 - `GET /api/v1/authz/effective?repository={projectKey}/{repoKey}&package={name}` (or `&path={path}`, or
   `&namespace={namespace}`, or none of the three for the repository itself) lists every
@@ -2496,38 +2498,83 @@ The effective read is built (#113, Q-AUTHZ-361); the explanation is not (Q-AUTHZ
     R-AUTHZ-016), then 403 naming `manage`. At most one of `package`, `path` and `namespace` (400 otherwise). A path is decided on
     the package its format gives it, as R-AUTHZ-023's check does. An answer records no audit event, as no read of the policies
     does; a refusal is audited as every refused decision (R-AUTHZ-029).
-- `POST /api/v1/authz/explain` evaluates a decision for a principal or a token ID and returns the
-  trace:
+- `POST /api/v1/authz/explain` answers why a subject can or cannot take actions on a coordinate: the decision for each action,
+  with the trace of the evaluator that enforces it (R-AUTHZ-015), run in trace mode; nothing of the rules is written for display
+  (R-API-034). The question:
+
+```json
+{"principal": "user:alice", "repository": "web/npm-internal", "package": "@acme/frontend", "actions": ["deploy"], "endpoint": null}
+```
+
+  - **Who**: `principal` (a reference of R-AUTHZ-002: a user; a group, as what its membership gives; a service account; a CI
+    mapping, as its policy grants and its inline grants, a grant that renders from a job's claims `conditional`; or `anonymous`),
+    or `token` (the ID of a personal, technical or CI token: its owner as it is now, with the token's scope and a CI token's frozen
+    grants), or neither, the caller's own credential as it authenticated the request. At most one of the two.
+  - **Where**: `repository` and at most one of `package` and `path`; a path is decided on the package its format gives it, as the
+    check of R-AUTHZ-023 decides it. `endpoint` applies the exposure rules of a configured endpoint and names the rule that admits
+    or the reason that hides; without it the exposure of no endpoint is applied, which the answer says.
+  - **What**: `actions`, one to six of R-AUTHZ-006, each explained in full: a read as a metadata read, any other action as a write,
+    as R-AUTHZ-023's check decides them.
+
+  The answer:
 
 ```json
 {
-  "decision": "deny",
-  "reason": "deny.ownership",
-  "status": 403,
-  "subject": {
-    "principals": ["ci:gitlab-internal/acme-publish"],
-    "projectIdentity": "ci:gitlab-internal:project:4712",
-    "capabilities": [],
-    "scope": { "inherit": true }
-  },
-  "coordinate": {
-    "repository": "web/npm-internal", "class": "local", "format": "npm",
-    "package": "@acme/frontend", "path": null, "actions": ["deploy"]
-  },
+  "decision": "deny", "reason": "deny.ownership", "status": 403, "conditional": false,
+  "subject": {"principal": "user:alice", "kind": "user", "principals": ["user:alice", "group:team-web"], "internal": true,
+              "projectRole": {"project": "web", "role": "developer", "via": ["group:team-web"]},
+              "capabilities": [], "scope": null, "token": null, "projectIdentity": null},
+  "coordinate": {"repository": "web/npm-internal", "class": "local", "format": "npm", "package": "@acme/frontend", "path": null,
+                 "actions": ["deploy"], "endpoint": null},
   "steps": [
-    { "check": "grant", "action": "deploy", "result": "allow",
-      "source": { "kind": "ci-inline", "ordinal": 1, "ownership": "bind_project" } },
-    { "check": "ownership", "result": "deny", "owners": ["ci:gitlab-internal:project:4711"] }
+    {"check": "principal", "action": null, "result": "allow", "decides": false, "detail": "The principal is active.", "…": "…"},
+    {"check": "grant", "action": "deploy", "result": "allow", "decides": false, "reason": "allow.grant",
+     "sources": [{"kind": "role", "project": "web", "role": "developer", "via": "group:team-web"},
+                 {"kind": "policy", "name": "team-web-publish", "project": "web", "via": "group:team-web"}]},
+    {"check": "ownership", "action": "deploy", "result": "deny", "decides": true, "reason": "deny.ownership",
+     "ownership": {"state": "claimed", "versions": true, "verdict": "not-owner",
+                   "owners": [{"owner": "group:team-pay", "…": "…"}], "reservation": null}},
+    {"check": "shadowing", "action": "deploy", "result": "info", "decides": false, "…": "…"}
   ],
   "epoch": 1842
 }
 ```
 
-  Required: `policies:read`, plus `tokens:read` when a token ID is given. Explanations contain no
-  token values and no claims beyond the issuance record (R-CI-020). A step that a project role allowed names
-  `"source": {"kind": "role", "project": "web", "role": "developer"}`.
+  - `decision`, `reason` and `status` are those a request for the actions gets: the first refused action in the order asked, or
+    the allow of them all; `status` is 200, 401, 403 or 404 (R-AUTHZ-016).
+  - `steps` are the checks in evaluation order: `principal` or `credential` (the state of the principal or the token), then per
+    action `exposure` (only with an endpoint), `repository` (unknown), `anonymous-virtual`, `virtual-gate`, `deploy-target`
+    (`repository` names it, and the steps decided on it), `bypass` (`content:bypass`), `level` (the level and whether it reads for
+    the subject), `metadata-read`, `grant` (every source that gives the action, also after the first: `policy` with `via`, the
+    principal of the set its entry names; `role` with `via`, the member it came through; `account`, the repository's own service
+    account, R-AUTHZ-039; `ci-inline` with its `ordinal` and `ownership` mode), `scope` (a token's ceiling, R-AUTHZ-013), `ci-caps`
+    (what a CI token's caps keep from it), and for `deploy` on a name of a local repository `ownership` (state, versions, owners,
+    the reservation and its owners, and the verdict in the words of the effective read's `publish`, R-AUTHZ-018) and `shadowing`
+    (stated, never probed: it may ask an upstream, R-REPO-048); for a read of a remote repository `populate` (its
+    `cacheFillAction`; it decides no asked action, and the explanation does not read an endpoint's `cache_fill`).
+  - `result` is `allow`, `deny`, `skip` (the check does not apply here), `info` or `conditional` (only a CI job whose claims render
+    to the coordinate holds the action); the step that decided carries `decides`, one per allowed action and the one refusal.
+  - `conditional` is true where an inline grant of a CI mapping explained without a token may give a refused action to some of its
+    jobs; the answer for one job needs one of its tokens.
+  - A principal that is not active, and a token that is revoked or expired, answer `status` 401 with the one step that says so: it
+    holds no working credential.
+  - **Who may ask about whom** (Q-AUTHZ-401). Every signed-in caller explains its own credential and its own tokens by ID (a
+    session or an inheriting token any of its tokens, a narrowed token only itself, as it sees only its line, R-AUTH-029).
+    Naming another principal needs `policies:read` and `identities:read` (the answer names the principal's groups); naming another
+    principal's token needs `tokens:read` as well. Any other caller gets 403 naming those permissions before the reference is
+    resolved, the same for a token that does not exist. A CI token is refused with 403 `ci_token_restricted`, as on every operation
+    of the management API that is not of the action form (Q-CI-18). A caller who explains itself gets, for a repository it may not
+    read, the answer of a missing repository, byte for byte (R-AUTHZ-016), and the owners of a name only where it may read the
+    package (R-API-048); a reservation's pattern is named, as the 403 of a publish names it.
+  - Explanations contain no token values and no claims beyond the issuance record (R-CI-020). An explanation contacts no
+    upstream, records no audit event and is not counted in `quader_authz_decisions`; its ownership step reads without the
+    precheck's count and audit. The work of one is bounded: at most six evaluations of the subject on the replica's index, one
+    principal or token lookup, and at most two read-only transactions of at most seven statements.
 
-Acceptance criteria: the explanation of trace row 7 of R-AUTHZ-015 names reason `deny.scope`. The
+Acceptance criteria: the explanation of trace row 7 of R-AUTHZ-015 names reason `deny.scope`; the explanation of a CI token by
+its ID names its inline grant by ordinal with `ownership: bind_project`, and another project's token for a name the first claimed is
+refused by the name's owners with `deny.ownership`; the explanation of every subject, coordinate and action has the decision the
+enforcement gives. The
 effective permissions of `web/npm-internal` / `@web/button` list `group:team-web` with `annotate`,
 `deploy` and `read` from `team-web-publish`, and a `developer` of `web` with `annotate`, `deploy` and `read` from
 `role:web:developer`. With `@acme/*` reserved for `group:team-web` (R-AUTHZ-018), the effective read of `@acme/new` gives
@@ -2652,8 +2699,9 @@ of its partners without a system administrator. Delegation per policy (`manage`,
 - A user's role in a project is the highest role among its own membership and the memberships of its groups (R-AUTHZ-002,
   resolved when the request is evaluated); a user that is no member and in no member group has no role there. The role's
   actions are decided from the membership, never from a stored grant; they add to what global and project policies grant
-  (the union, R-AUTHZ-015), and the explanation names them as source `role:<projectKey>:<role>` (R-AUTHZ-024). A `deploy`
-  through a role makes the publishing identity the owner as a grant does (R-AUTHZ-018).
+  (the union, R-AUTHZ-015), and the explanation names them as the source `{"kind": "role", "project", "role", "via"}`
+  with the member the role came through (R-AUTHZ-024). A `deploy` through a role makes the publishing identity the owner as a
+  grant does (R-AUTHZ-018).
 - A role reaches every credential through which the member acts as itself, the UI session and its personal access tokens,
   intersected with the token's scope like any grant (R-AUTHZ-013). Outside the content, a token is a member, with its role,
   only of the projects its scope reaches: every project for `inherit`, `admin: true` or the system item `projects:read`,
@@ -3543,8 +3591,8 @@ rights as a set of actions on its own repository, stored at the account
   Nothing on any other repository; no system capability; no project role.
 - **In the decision** (R-AUTHZ-015): the compiled grant index holds, per repository, the actions of its accounts; `granted` admits
   an action when the subject's service account is an account of the coordinate's repository and its set holds the action, after the
-  token's scope and before the policies. The explanation (R-AUTHZ-024) names the source `account:<reference>`
-  (`account:sa:web/npm-local/ci`).
+  token's scope and before the policies. The explanation (R-AUTHZ-024) names the source as the account
+  (`{"kind": "account", "name": "web/npm-local/ci"}`), the decision's sources as `account:sa:web/npm-local/ci`.
 - **Where it cannot be named** (422): as an entry of any policy, global or of a project (`principal_outside_repository`), as a group
   member (`project_account_not_groupable`), as a project member (`principal_not_allowed`), as a role binding (`role_not_allowed`), as a
   package owner outside its repository (`principal_outside_repository`).
@@ -4645,6 +4693,8 @@ The beta plan lists "Permission policy editor with 'why can X do Y' explainer" u
 
 **Applied in the spec:** none. The effective read of R-AUTHZ-024 was built for #113 on 2026-12-06 (Q-AUTHZ-361); the explainer
 stays not built.
+**Applied in the spec:** none. The effective read of R-AUTHZ-024 was built for #113 on 2026-12-06 (Q-AUTHZ-360), the explainer on
+the same day for its screens (Q-AUTHZ-400, Q-AUTHZ-401); this entry stands for the record.
 
 ### Q-AUTHZ-28 · The shapes the requirements leave open
 
@@ -8081,6 +8131,61 @@ The SCIM caller passes no `roles:write` check; the binding of a role to a SCIM g
 **Applied:** R-AUTHZ-011 (Q-AUTHZ-69's note); [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-039. Code:
 [scim.go](../../internal/auth/principal/scim.go) (`Caller.SCIM`), [service.go](../../internal/scim/service.go). Test:
 `TestR_AUTH_039_SCIMProvisioning`, the subtest under D2.
+### Q-AUTHZ-400 · The shape of the decision explanation
+
+Status: **Decided by the development agent** for the permission explainer (2026-12-06, the plan of the explainer and delegated
+policy management, X1); it stands until the owner objects.
+
+Context: R-AUTHZ-024 named the explanation's question, its gate and a few steps; the screens of R-UI-028, the policy editor's "Test
+this policy" (R-UI-027), the no-access state (R-UI-003) and a package's own-verdict line need the whole trace, and R-API-034 says
+the trace must be the evaluator's own.
+
+| Question | Answer |
+|---|---|
+| How the trace is made | The evaluator records its checks into a trace that only an explanation's evaluation state carries; every decision of a request carries none and pays one nil check per step. The decision of each action is the evaluator's, and a property test over random policies, memberships, account grants and token scopes holds it to the decision of a request (`TestR_AUTHZ_024_TheExplanationIsTheDecision`) |
+| Every action, or up to the first refusal | Every action is explained in full, each alone as R-AUTHZ-023's check decides it (a read as a metadata read, any other action as a write); the decision is the first refused action's in the order asked. A "why not" that stopped at `read` would hide the `deploy` that was asked |
+| Ownership | For `deploy` on a name of a local repository where ownership is checked: the rule of R-AUTHZ-018 as a publish of the next version meets it, read without a lock and without the precheck's count and audit, in the effective read's words (`bypass`, `owner`, `manage`, `free`, `not-owner`) |
+| The shadowing check | Stated, never probed: it may ask an upstream (R-REPO-048), and an explanation contacts none |
+| The populate check | Named for a read of a remote repository; it decides no asked action. An endpoint's `cache_fill` is not read: a question with an endpoint is answered as on one that fills caches |
+| An endpoint | Optional; without one no exposure is applied and the answer says so (`coordinate.endpoint: null`); an endpoint the configuration does not hold is 422 |
+| A group | What membership in the group gives: its grants, its project role and its system roles, as a member that is no external user; the level `internal` is reported for such a member (H-2740) |
+| A CI mapping without a token | Its policy grants, directly and through its groups, are definite; an inline grant whose selectors or patterns render from a job's claims is a `conditional` source, and a refused action it may give is `conditional`. A publish under a `bind_project` grant claims for the job's project, which only a token names: a refusal for that alone is `conditional` |
+| A principal or a token without a working credential | A disabled or locked principal, a revoked or expired token: status 401 with the one step that says so |
+| The words of a step | Each step carries a short English sentence (`detail`) besides its codes, for a copy as text and a client without the screens |
+| Audit and metrics | None: an explanation reads the policies as the effective read does (Q-AUTHZ-360), and counting it would falsify `quader_authz_decisions` |
+| Bound | At most six actions, each one decision's work on the index; one principal or token lookup; at most two read-only transactions |
+
+**Applied:** R-AUTHZ-024, [api-and-ui.md](api-and-ui.md) R-API-034, [endpoints.md](endpoints.md) R-EP-013. Code:
+[explain.go](../../internal/authz/explain.go) (the trace, `Engine.traceActions`), [explain_service.go](../../internal/authz/explain_service.go)
+(`Ownership.Explain`), [explain_subject.go](../../internal/auth/explain_subject.go) (`auth.ExplainResolver`),
+[authz_explain_api.go](../../internal/api/v1/authz_explain_api.go). Tests: `TestR_AUTHZ_024_ExplainTheWorkedTrace`,
+`TestR_AUTHZ_024_TheExplanationIsTheDecision`, `TestR_AUTHZ_024_ExplainOwnership`, `TestR_AUTHZ_024_ExplainSources`,
+`TestR_AUTHZ_024_ExplainGate`, `TestR_AUTHZ_024_TheExplanationTakesOneQuestion` (unit) and the subtests R-AUTHZ-024 of
+`TestR_CI_015_APackageIsBoundToTheProjectThatFirstPublishesIt` (integration, ci: `explainACIToken`).
+
+### Q-AUTHZ-401 · Who may ask an explanation about whom
+
+Status: **Decided by the development agent** for the permission explainer (2026-12-06, X1); it stands until the owner objects.
+
+Context: R-AUTHZ-024 required `policies:read` for every explanation; the screens of R-UI-003 and a package's own-verdict line
+explain the caller to itself, and an explanation of another principal names that principal's groups.
+
+| Caller | May ask about | What the answer names |
+|---|---|---|
+| Every signed-in caller | Itself (neither `principal` nor `token`), and its own tokens by ID; a narrowed token only itself (R-AUTH-029) | Its own principal set and project role, the policies that grant it, its token's scope. A repository it may not read answers as a missing one, byte for byte (R-AUTHZ-016); the owners of a name only where it may read the package (R-API-048) |
+| `policies:read` and `identities:read` (admin, security-admin, auditor) | Any principal | Everything, the principal's groups included |
+| … and `tokens:read` | Any token | Everything; without `tokens:read` a foreign token answers 403 |
+| Anyone else naming a principal or a token not its own | — | 403 naming the permissions, before the reference is resolved; the same for a token that does not exist |
+| A CI token | — | 403 `ci_token_restricted` (Q-CI-18); a job's refusal is explained by a holder of `tokens:read` with the token's ID |
+
+`identities:read` beside `policies:read`: every role that holds `policies:read` holds `identities:read` too, but a token's scope can
+carry `policies:read` alone, and the explanation of a person names the person's groups, which only `identities:read` reads
+(R-AUTH-018). A project's Owner or Maintainer reads who holds what on a coordinate through the effective read (Q-AUTHZ-360) and does
+not explain a person: that would name its groups (H-392 is not widened).
+
+**Applied:** R-AUTHZ-024, [api-and-ui.md](api-and-ui.md) R-API-034, the security page
+[permissions.md](../security/permissions.md#why-a-subject-can-or-cannot-act). Test: `TestR_AUTHZ_024_ExplainGate` (unit) and the
+subtests R-AUTHZ-024 of `TestR_CI_015_APackageIsBoundToTheProjectThatFirstPublishesIt` (integration, ci).
 
 ## What this does not cover
 
@@ -8153,6 +8258,15 @@ A writing CI inline grant with `ownership: bind_project` claims a name for the j
 R-CI-015), which is no principal: the effective read (R-AUTHZ-024) lists the mapping, but its `publish` is `owner` only where the
 mapping itself owns the name. Where a project identity owns it, the mapping reads `not-owner`, although the jobs of that one project
 may publish. Live for every name a CI pipeline published under `bind_project`; the name's `ownership.owners` names the identity.
+
+### H-2740 · The explanation of a group answers for a member that is not external
+
+Stage: R-AUTHZ-024's explanation of a principal `group:<name>` (Q-AUTHZ-400). Subject: a group whose switch marks its members
+external (R-AUTH-044). The explanation decides on a subject whose one group is the group, which is internal, so it reports that the
+level `internal` reads for a member; a member of such a group is external and reads no `internal` level. Live for every group that
+marks its members external and every repository whose level is `internal`. The error widens what the answer says, never what a
+request may do: the decision of a member's own request is made on its own subject, and the explanation of the member (`user:<name>`)
+says `internal: false`.
 
 ### H-2651 · The effective read names a group, not its members
 

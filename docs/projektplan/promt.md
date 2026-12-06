@@ -2221,6 +2221,29 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   reservation of three owners; both schemes, 1,440, 1,024 and 390 px, English and German, seeded by
   [owners.ts](../../web/e2e/renders/owners.ts) (one npm publish of under 1 KiB and four owner writes). Per CI leg: web unit +1.5 s, the
   render legs +5 screens, the shard of `authz` +0 s, unit 0, e2e 0; with 25 formats the same.
+- **X1 built (the permission explainer's API, the rest of R-AUTHZ-024; on #113 A1 to A4), in a builder's worktree, landing
+  pending.** `POST /api/v1/authz/explain` ([Q-AUTHZ-400](../spec/authorization.md#q-authz-400--the-shape-of-the-decision-explanation))
+  answers why the caller, one of its tokens, another principal (a user, a group as what its membership gives, a service account, a CI
+  mapping without a token, `anonymous`) or another's token can or cannot take one to six actions on a coordinate, an endpoint's exposure
+  optional: per action the checks of R-AUTHZ-015 in order (exposure, the virtual gate and deploy target, `content:bypass`, the level,
+  `content:metadata-read`, every grant with the principal of the set it came through, the token's scope, a CI token's caps), for
+  `deploy` on a local name the ownership check with owners and reservation and the shadowing check stated, for a remote's read the
+  populate check; the step that decided is marked. The evaluator records the trace itself (`evalState.trace`, nil on every request; the
+  decision benchmarks keep their allocations), so nothing of the rules is written twice. Gate
+  ([Q-AUTHZ-401](../spec/authorization.md#q-authz-401--who-may-ask-an-explanation-about-whom)): everyone about itself and its own
+  tokens, another principal with `policies:read` and `identities:read`, another's token with `tokens:read` as well, 403 before
+  resolution otherwise; a caller about itself gets a hidden repository as a missing one, byte for byte, and owners only with `read` on
+  the package; a CI token `403 ci_token_restricted`. The OpenAPI question and answer are their own commit, for X2's client. New: the
+  query `AuthzExplainCIMapping`, `token.Service.Explained`, `auth.ExplainResolver`; no migration, no new error code. Decided by the
+  development agent: `identities:read` beside `policies:read` (a token's scope can carry `policies:read` alone), CI tokens stay closed
+  (Q-CI-18), each step carries an English `detail`. Open: the explanation of a group that marks its members external reports `internal`
+  as read (H-2740). Tests: unit `TestR_AUTHZ_024_ExplainTheWorkedTrace`, `TestR_AUTHZ_024_ExplainOwnership`,
+  `TestR_AUTHZ_024_ExplainSources`, `TestR_AUTHZ_024_ExplainGate` (`internal/authz`, an index fixture and a fake resolver, no data, each
+  under 0.01 s), `TestR_AUTHZ_024_TheExplanationIsTheDecision` (the property over 24 random fixtures, 16,128 decisions, 0.12 s),
+  `TestR_AUTHZ_024_TheExplanationTakesOneQuestion` (`internal/api/v1`, under 0.01 s); integration: three subtests R-AUTHZ-024 inside
+  `TestR_CI_015_APackageIsBoundToTheProjectThatFirstPublishesIt` (area `ci`, on its installation, nine requests, no package bytes of
+  their own, 0.14 s). Per CI leg: unit +0.15 s, the shard of `ci` +0.15 s, `authz` +0 s, web +0, e2e 0; with 25 formats the same. The
+  screens are X2.
 - **The owner on W-82's preview (#82, the screens of the cleanup rules, the untagged images' retention, the remote cache cleanup),
   2026-12-06: "#82 freigeben"** — lands: W82-D (migration `00206`, `oci.untagged_manifest_retention` 90 days, a remote's cache cleanup,
   never by default) and W82-C (a repository's tab Cleanup with the previewing editor, a rule's page, the badge "Löschung geplant" with

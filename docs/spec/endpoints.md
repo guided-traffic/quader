@@ -1024,7 +1024,8 @@ func Allowed(sub Subject, idx *Index, a Action, c Coordinate) bool {
     orders it;
   - `hideExistence: false` (R-AUTHZ-017, P1) never applies to exposure: a refused read stays `404`.
 - `reasonFor` of R-AUTHZ-015 returns `deny.exposure` and `deny.endpoint_read_only`. The decision
-  explanation (R-AUTHZ-024, P1) names the endpoint and the rules it considered.
+  explanation (R-AUTHZ-024, Q-AUTHZ-400), asked with an endpoint, names the endpoint, the rule that exposes the item or the
+  reason that hides it, as the exposure check of the endpoint names them; asked without one, it applies no exposure and says so.
 - **Performance.** With 1,000 rules on an endpoint, the 1 ms p99 target of R-AUTHZ-015 holds for
   one `Decide` call including the ceiling. Matching a rule allocates nothing
   ([Q-EP-64](#q-ep-64--pattern-matching-in-the-decision-path-allocates-nothing-and-a-literal-lead-refuses-before-any-state-is-built)):
