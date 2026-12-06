@@ -1,5 +1,5 @@
 // Package runtimes keeps the runtimes package versions declare (vulnerability-scanning.md R-VULN-038, Q-VULN-304): one row of the table
-// package_runtimes (migration 00207) per runtime a stored version declares, by the product of the end-of-life data (internal/vuln/runtimeeol)
+// package_runtimes (migration 00209) per runtime a stored version declares, by the product of the end-of-life data (internal/vuln/runtimeeol)
 // and the declaration as the version writes it. A format's extractor reads them from the format's own stored rows where those are written
 // (a local publish's commit, a remote's fill or describe) and hands them to [Put]; the task describe's entry [Fill] reads what was stored
 // before, from the same rows, without reading an archive. The grades read them (VulnRuntimeNeeds) and judge them against the release lines.

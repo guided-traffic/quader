@@ -2427,7 +2427,7 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   formats). Built: the source `eol` (`vulnerabilities.sources.eol.{mode,url,repository}`, task `vuln-sync-eol` `29 */6 * * *`, mirror path
   `eol/products-full.json`, fixed bounds 64 MiB, 2,000 products, 1,000 lines of a kept product; every run, a `304` and the mode `off`
   included, compares the ended lines with the day and makes npm's and NuGet's packages due for `vuln-grade`, R-VULN-056); migration
-  `00207_runtime_end_of_life` (`runtime_eol_line`, `vuln_source_state.ended_digest`, `package_runtimes`, `package_runtime_reads`, the
+  `00209_runtime_end_of_life` (`runtime_eol_line`, `vuln_source_state.ended_digest`, `package_runtimes`, `package_runtime_reads`, the
   trigger to `package_grade_due`; the number is the next free one on origin/main at the commit, whoever lands later renumbers); the
   extractors (npm `engines.node`, NuGet's target frameworks of its folders else of its groups, also after `nuget-contents`, Ansible
   `requires_ansible`) and the task describe's `runtimes.Fill`; the leaf `internal/vuln/runtimeeol` (the products' table, the verdict, the
@@ -2449,7 +2449,7 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   unit job gains well under a second, the integration shard d (`vuln*`) about 12 s, the web unit job nothing measurable. No e2e: no
   client behaves differently. A new format adds one row and one extractor case, milliseconds.
 - **W43-B built (#43, runtimes' end of life in the grade, web), in a builder's worktree on W43-A, landing pending with it.** Decided by
-  the development agent as [Q-UI-1709](../spec/api-and-ui.md#q-ui-1709--a-runtime-a-version-declares-is-a-fact-of-its-card-and-its-details-and-its-end-of-life-a-part-of-every-lists-statement)
+  the development agent as [Q-UI-1710](../spec/api-and-ui.md#q-ui-1710--a-runtime-a-version-declares-is-a-fact-of-its-card-and-its-details-and-its-end-of-life-a-part-of-every-lists-statement)
   (the image's pattern carried over): the grade card's line of facts names every runtime a version declares with the server's verdict
   ("Runtime Node.js ^14: end of life since 30.04.2023" in the warning colour, "Runtime Node.js >=18: supported", "Runtime .NET net6.0:
   supported by a newer release, net6.0 ended 12.11.2024", "end of life not known"; the day in the reader's form of a date, read in UTC),
@@ -2481,7 +2481,7 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   declared by their public keys in `auth.break_glass.security_keys` (named, at most 16, P-256, Ed25519 or RSA of 2048 bits and more;
   any one signs in; the RP ID is the host of `server.base_url`); `POST /auth/local/challenge` (origin check, `auth.flow_starts`, sealed
   cookie `__Secure-qdr_local_challenge`, no row); the key checked before the password, a refused key answered as a wrong password,
-  not counted and given no Argon2id slot; an accepted challenge claimed once in `break_glass_challenge_used` (migration `00207`, with
+  not counted and given no Argon2id slot; an accepted challenge claimed once in `break_glass_challenge_used` (migration `00210`, with
   `ui_session.break_glass_key`); a removed key's sessions refused on every replica and ended at a replica's start; without a key the
   password alone signs in. Status (`status.breakGlass.rpId`, `securityKeys`), `LoginOptions.localLoginSecurityKey`,
   `credential.securityKey` of whoami, `quader admin break-glass status`, the audit details `securityKey`, `factor`, `check`, the error

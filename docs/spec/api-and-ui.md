@@ -7923,7 +7923,7 @@ repository with its details, as cogpit's card:
   format each runtime the version declares with the server's verdict (`runtimes`, R-VULN-038), "Runtime Node.js ^14: end of life since
   30.04.2023" with the verdict in the warning colour, "Runtime Node.js >=18: supported", "Runtime .NET net6.0: supported by a newer
   release, net6.0 ended 12.11.2024", "Runtime Node.js >=40: end of life not known", the day in the reader's form of a date (R-UI-250)
-  ([Q-UI-1709](#q-ui-1709--a-runtime-a-version-declares-is-a-fact-of-its-card-and-its-details-and-its-end-of-life-a-part-of-every-lists-statement)), then
+  ([Q-UI-1710](#q-ui-1710--a-runtime-a-version-declares-is-a-fact-of-its-card-and-its-details-and-its-end-of-life-a-part-of-every-lists-statement)), then
   **Checked** with the time of the advisory data it was checked against ("Checked 3 min ago (…)", Q-VULN-156); the time is
   `<quader-time-ago>`, one relative time ("just now", "3 min ago", "1 h ago", "4 d ago") with the absolute time after a dot
   ([Q-UI-378](#q-ui-378--a-time-on-the-grade-card-is-one-relative-time-with-the-absolute-time-in-brackets-from-one-component),
@@ -8745,7 +8745,7 @@ reader sees the two one after the other ([Q-UI-556](#q-ui-556--a-repositorys-lis
   the total of the open findings and how many have a fix ("1,145 findings · 112 fixable"), "no findings" without one, "not scanned"
   for N/A, and "OS end of life" last for an image whose OS is ("OS end of life" alone when it has no finding), "runtime end of life"
   last for a package that runs on no supported release of its runtime, beside N/A too ("Not scanned · runtime end of life",
-  [Q-UI-1709](#q-ui-1709--a-runtime-a-version-declares-is-a-fact-of-its-card-and-its-details-and-its-end-of-life-a-part-of-every-lists-statement)). The letter stands on
+  [Q-UI-1710](#q-ui-1710--a-runtime-a-version-declares-is-a-fact-of-its-card-and-its-details-and-its-end-of-life-a-part-of-every-lists-statement)). The letter stands on
   the shield only (R-UI-091, revised 2026-11-18); a screen reader hears "Grade E · 1,145 findings · 112 fixable". Its tooltip is the
   rule of the letter and every count.
 - It stands in the column **Vulnerabilities** of a repository's list of packages and of the versions an opened row lists, in the
@@ -8754,7 +8754,7 @@ reader sees the two one after the other ([Q-UI-556](#q-ui-556--a-repositorys-lis
 - A count stays with its word (a no-break space) and the dot leads the part after it, so that a wrapped line starts "· 112 fixable";
   where the cell is narrow, the statement breaks between its parts, and a phrase ("runtime end of life", German "Support-Ende der
   Laufzeit") between its words where the cell is narrower than it: on one line, it stacked a German repository's list at 1,024 px
-  ([Q-UI-1709](#q-ui-1709--a-runtime-a-version-declares-is-a-fact-of-its-card-and-its-details-and-its-end-of-life-a-part-of-every-lists-statement)).
+  ([Q-UI-1710](#q-ui-1710--a-runtime-a-version-declares-is-a-fact-of-its-card-and-its-details-and-its-end-of-life-a-part-of-every-lists-statement)).
 
 Acceptance criteria:
 
@@ -36285,7 +36285,7 @@ stacked joined; stable at a width; the cells' forms, the span, the stacked names
 **Applied in the spec:** R-UI-094, R-UI-110, R-UI-112, R-UI-143, R-UI-174, R-UI-255; Q-UI-1510; H-2173; malware-scanning.md R-MAL-003
 and the section Scanning.
 
-### Q-UI-1709 · A runtime a version declares is a fact of its card and its details, and its end of life a part of every list's statement
+### Q-UI-1710 · A runtime a version declares is a fact of its card and its details, and its end of life a part of every list's statement
 
 Status: **Decided by the development agent** under the owner's rules "a pattern decided at one format holds for every format" and
 "column help never row-specific"; it stands until the owner objects. R-UI-093, R-UI-143, R-UI-094, R-VULN-038, R-VULN-056 (W43-B).

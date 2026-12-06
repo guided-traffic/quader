@@ -2,7 +2,7 @@ package postgres
 
 import "github.com/guided-traffic/quader/internal/backup/tables"
 
-// Registration of the tables of 00207_runtime_end_of_life (vulnerability-scanning.md R-VULN-038, R-VULN-056, R-VULN-026, R-BAK-004):
+// Registration of the tables of 00209_runtime_end_of_life (vulnerability-scanning.md R-VULN-038, R-VULN-056, R-VULN-026, R-BAK-004):
 //
 //   - runtime_eol_line: transient. Public data of the source eol, which the next run of vuln-sync-eol fetches again.
 //   - package_runtimes, package_runtime_reads: transient. Both are derived from the formats' stored rows (npm_versions, nuget_version,

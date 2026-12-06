@@ -48,7 +48,7 @@ const packageRuntimesClear = `-- name: PackageRuntimesClear :exec
 DELETE FROM package_runtimes WHERE version_id = $1::bigint
 `
 
-// The runtimes package versions declare (vulnerability-scanning.md R-VULN-038): the writes of package_runtimes (migration 00207), which a
+// The runtimes package versions declare (vulnerability-scanning.md R-VULN-038): the writes of package_runtimes (migration 00209), which a
 // format's extractor fills where the version's facts are written (internal/packages/runtimes), and the selection of the task describe's
 // entry that fills it for what was stored before. The read of the grades is VulnRuntimeNeeds (queries/vuln_api.sql).
 // The rows of a version before its extractor writes them again: a version's runtimes are replaced, never merged.

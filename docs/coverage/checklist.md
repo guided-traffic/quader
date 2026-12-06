@@ -15,10 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 806 specified, 1,433 open. 1,458 spec requirements:
-817 cover catalog features, 641 cover none (`quader-only`, [listed at the
-**Totals.** 2,239 catalog features on 60 pages: 807 specified, 1,432 open. 1,458 spec requirements:
-818 cover catalog features, 640 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 807 specified, 1,432 open. 1,459 spec requirements:
+818 cover catalog features, 641 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
