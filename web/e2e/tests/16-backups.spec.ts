@@ -9,7 +9,7 @@ import { applyFilters, expect, expectAccessible, openFilters, signInLocal, signO
 // component tier with fixtures (web/src/app/features/system/backups/backups-page.spec.ts); the scenarios that produce those
 // states on a cluster (drain during a run, kill -9) belong to the backup suite of test/e2e.
 
-test('R-UI-048 R-UI-164 the tab Backups shows the status, the runs, the stored backups and the command, and sends only GET requests', async ({ page, context }) => {
+test('R-UI-048 R-UI-164 the tab Backups shows the status, the verification, the runs, the stored backups and the command, and sends only GET requests', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await signInLocal(page);
   const methods: string[] = [];
@@ -29,6 +29,14 @@ test('R-UI-048 R-UI-164 the tab Backups shows the status, the runs, the stored b
     await expect(status.getByText('Expected interval')).toBeVisible();
     await expect(status.getByText('Last success')).toBeVisible();
     await expect(status.getByText(/ago|No backup yet/).first()).toBeVisible();
+  });
+
+  await test.step('the verification of the target stands beside the status, its list under the runs (R-BAK-019)', async () => {
+    const card = page.getByRole('region', { name: 'Verification', exact: true });
+    await expect(card.getByText('Last verification')).toBeVisible();
+    await expect(card.getByText(/ago|Never verified/).first()).toBeVisible();
+    const list = page.getByRole('region', { name: 'Verifications', exact: true });
+    await expect(list.getByRole('table', { name: 'Verifications of the target, newest first' }).or(list.getByText('There is no verification yet.'))).toBeVisible();
   });
 
   await test.step('the runs are filtered by operation and state in the drawer, and a set filter is a chip', async () => {
@@ -72,6 +80,7 @@ test('R-UI-048 R-UI-164 the tab Backups shows the status, the runs, the stored b
     expect(methods.length).toBeGreaterThan(0);
     expect(methods.filter((m) => !m.startsWith('GET ') && !m.startsWith('HEAD '))).toEqual([]);
     expect(methods.some((m) => m === 'GET /api/v1/system/backups/summary')).toBe(true);
+    expect(methods.some((m) => m === 'GET /api/v1/system/backups/verifications')).toBe(true);
     expect(methods.some((m) => m.startsWith('GET /api/v1/system/backups') && m !== 'GET /api/v1/system/backups/summary')).toBe(true);
   });
 

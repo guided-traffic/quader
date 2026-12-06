@@ -1,11 +1,13 @@
+import { Page, Route, expect } from '@playwright/test';
 import { lit, psql } from './seed';
 
 /**
  * The backup runs of the renders (R-UI-048, R-API-050): the profile runs no backup lane, so its Backups tab and the documentation's shot of
  * it showed only "No backup yet". The seed writes the runs a week of a nightly schedule leaves: the last create completed three hours ago and
  * listed the target (its retention and the three backups it kept), the one before completed with a warning, one failed for a stalled copy
- * (older than the last success, so the status names no failure); a verification is no run (backup_verification). Times are relative to the seed's clock; the IDs
- * are fixed, so a second run replaces the rows.
+ * (older than the last success, so the status names no failure). A verification is no run: the seed writes three into backup_verification
+ * (R-BAK-019), the newest clean, the one before with findings, the oldest failed, and the walks below answer the summary in the browser for
+ * the card's other states. Times are relative to the seed's clock; the IDs are fixed, so a second run replaces the rows.
  */
 
 interface BackupRunSeed {
@@ -140,6 +142,10 @@ export function seedBackupRuns(): void {
   psql(
     [
       'BEGIN;',
+      'DELETE FROM backup_verification;',
+      `INSERT INTO backup_verification (id, trigger, scope, deep, target, pod, job_name, quader_version, state, newest_backup_id,
+                                       newest_snapshot_at, complete_backups, findings_count, result, error, started_at, finished_at)
+       VALUES ${verificationRows().join(',\n              ')};`,
       'DELETE FROM backup_run;',
       `INSERT INTO backup_run (id, operation, backup_id, state, hold, trigger, target, pod, quader_version, snapshot_at, progress, result,
                               error, started_at, heartbeat_at, lease_expires_at, finished_at, job_name)
@@ -147,4 +153,131 @@ export function seedBackupRuns(): void {
       'COMMIT;',
     ].join('\n'),
   );
+}
+
+interface VerificationSeed {
+  readonly id: string;
+  readonly state: 'completed' | 'failed';
+  /** Hours before the seed when it started, and seconds it took. */
+  readonly startedHoursAgo: number;
+  readonly seconds: number;
+  readonly pod: string;
+  /** The kept backup (its place in `kept`) that was the newest in the target then; null where the run did not get as far. */
+  readonly newest: number | null;
+  readonly findings: number;
+  readonly error: Record<string, unknown> | null;
+}
+
+/**
+ * The verifications of the renders (R-BAK-019): the CronJob's last three, the newest clean, the one before finding three pool objects of
+ * its backup missing, the oldest failed because the target did not answer.
+ */
+const verifications: readonly VerificationSeed[] = [
+  { id: '01938f2a-6c10-7a00-8000-0000000000c1', state: 'completed', startedHoursAgo: 2, seconds: 191, pod: 'quader-backup-verify-29912700-k2m4p', newest: 0, findings: 0, error: null },
+  { id: '01938f2a-6c10-7a00-8000-0000000000c2', state: 'completed', startedHoursAgo: 26, seconds: 174, pod: 'quader-backup-verify-29911260-r8t3w', newest: 1, findings: 3, error: null },
+  {
+    id: '01938f2a-6c10-7a00-8000-0000000000c3',
+    state: 'failed',
+    startedHoursAgo: 50,
+    seconds: 31,
+    pod: 'quader-backup-verify-29909820-b6n1c',
+    newest: null,
+    findings: 0,
+    error: { code: 'temporary', message: 'list s3://quader-backups/quader/backups/: dial tcp 10.0.4.7:443: i/o timeout' },
+  },
+];
+
+/** The digest of a missing pool object of the seed's findings, `n` its place. */
+const missingDigest = (n: number): string => `sha256:${(0x5e1d00 + n).toString(16).padStart(64, '0')}`;
+
+/** The rows of backup_verification, as SQL values. */
+function verificationRows(): string[] {
+  return verifications.map((v) => {
+    const started = ago(v.startedHoursAgo);
+    const finished = `${started} + make_interval(secs => ${v.seconds})`;
+    const k = v.newest === null ? null : kept[v.newest]!;
+    const snapshot = k === null ? 'NULL' : `${ago(k.hoursAgo + 0.25)} + interval '1 minute'`;
+    const id = k === null ? 'NULL' : backupId(snapshot, k.suffix);
+    const findings = Array.from(
+      { length: v.findings },
+      (_, i) => `jsonb_build_object('kind', 'missing', 'backupId', ${id}, 'object', ${lit(missingDigest(i))})`,
+    );
+    const result =
+      v.state === 'failed'
+        ? 'NULL'
+        : `jsonb_build_object('verified', jsonb_build_array(${id}), 'findings', jsonb_build_array(${findings.join(', ')}), ` +
+          `'findingsTruncated', false, 'notAuthenticated', 0, 'superseded', '[]'::jsonb)`;
+    return (
+      `(${lit(v.id)}, 'schedule', 'latest', false, ${lit(target)}, ${lit(v.pod)}, ${lit(v.pod.replace(/-[a-z0-9]{5}$/, ''))}, ` +
+      `${lit(version)}, ${lit(v.state)}, ${id}, ${snapshot}, ${k === null ? 0 : kept.length}, ${v.findings}, ${result}, ` +
+      `${v.error === null ? 'NULL' : `${lit(JSON.stringify(v.error))}::jsonb`}, ${started}, ${finished})`
+    );
+  });
+}
+
+type Summary = Record<string, unknown> & { verification: Record<string, unknown> & { last: Record<string, unknown> | null } };
+
+const SUMMARY = '**/api/v1/system/backups/summary';
+
+/** Answers the backup summary in the browser with the seed's, changed by `change`. */
+async function answerSummary(page: Page, change: (s: Summary) => Summary): Promise<void> {
+  await page.route(SUMMARY, async (route: Route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const res = await route.fetch();
+    await route.fulfill({ response: res, body: JSON.stringify(change((await res.json()) as Summary)) });
+  });
+}
+
+/** The summary with the newest verification finding `count` pool objects missing, and the target's newest backup older than the bound. */
+function withFindings(s: Summary, count: number): Summary {
+  return { ...s, verification: { ...s.verification, targetBehind: true, last: { ...s.verification.last!, findingsCount: count } } };
+}
+
+/** The summary as after a failed verification: the seed's oldest, whose target did not answer. */
+function withFailure(s: Summary): Summary {
+  const last = { ...s.verification.last!, state: 'failed', findingsCount: 0, newestBackup: null, error: verifications[2]!.error };
+  return { ...s, verification: { ...s.verification, last } };
+}
+
+/** The summary of an installation never verified, whose backup holds the replicas' database login. */
+function neverVerified(s: Summary): Summary {
+  return { ...s, verification: { ...s.verification, last: null, overdue: null, targetBehind: null, backupLoginSeparate: false } };
+}
+
+/**
+ * The card Verification and the list Verifications of the Backups tab (R-UI-048, R-BAK-019): the seed's findings and failure opened in
+ * their rows; then the card as the summary answers after a verification with findings and a target behind its backup, after a failed
+ * one, and on an installation never verified whose backup holds the replicas' login. The controls are found by their place, so the walk
+ * runs in German too.
+ */
+export async function* backupVerifications(page: Page): AsyncGenerator<string> {
+  const card = page.locator('main [data-testid="verification-card"]');
+  const rows = page.locator('main [data-testid="verification-rows"] tbody tr:not(.expansion)');
+  await expect(rows).toHaveCount(verifications.length);
+  await rows.nth(1).locator('button[aria-expanded]').click();
+  await rows.nth(2).locator('button[aria-expanded]').click();
+  await expect(page.locator('main [data-testid="verification-detail"]')).toHaveCount(2);
+  yield 'opened';
+
+  const states: readonly (readonly [string, (s: Summary) => Summary, string])[] = [
+    ['findings', (s) => withFindings(s, 3), '.badge.bad'],
+    ['failed', withFailure, 'quader-technical-details'],
+    ['never', neverVerified, 'button.help-sign'],
+  ];
+  for (const [state, change, mark] of states) {
+    await answerSummary(page, change);
+    await page.reload();
+    await expect(card.locator(mark).first()).toBeVisible();
+    yield state;
+    await page.unroute(SUMMARY);
+  }
+}
+
+/** The dashboard's row Last backup with the newest verification's findings beside it (R-UI-165, Q-UI-1742). */
+export async function* dashboardVerification(page: Page): AsyncGenerator<string> {
+  await answerSummary(page, (s) => withFindings(s, 3));
+  await page.reload();
+  await expect(page.locator('main [data-testid="verification-mark"]')).toBeVisible();
+  yield 'backup-verification';
+  await page.unroute(SUMMARY);
 }

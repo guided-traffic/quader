@@ -10,7 +10,8 @@ import { SessionStore } from '../../core/session-store';
 import { ErrorNotice } from '../../shared/error-notice';
 import { failureOf, valueOf } from '../../shared/paged-resource';
 import { formatSize } from '../packages/format-size';
-import { CheckSummary, checkSummary, lastBackup, roleLoad, share } from './dashboard-model';
+import { CheckSummary, VerificationMark, checkSummary, lastBackup, roleLoad, share } from './dashboard-model';
+import { findingsText } from './backups/backups-model';
 import { REFRESH_INTERVAL_MS } from './system-status';
 import { alarms, roleGroups, serviceStatus } from './system-status-model';
 import { StorageSummary } from '../settings/storage/storage-summary';
@@ -72,6 +73,10 @@ export class Dashboard {
     const summary = valueOf(this.backup);
     return summary ? lastBackup(summary) : null;
   });
+  /** "3 findings" of the verification's mark (Q-UI-1742). */
+  protected verificationFindings(mark: VerificationMark | null): string {
+    return mark?.kind === 'findings' ? findingsText(mark.count) : '';
+  }
   protected readonly paused = signal(false);
   /**
    * The classes as the repository screens show them, in their order (Q-UI-1203): the server counts a repository of a system-only format

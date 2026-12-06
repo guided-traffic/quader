@@ -4,13 +4,14 @@ import {
   BackupRunFilters,
   BackupsApi,
   BackupSummary,
+  BackupVerification,
 } from '../backups-api';
 import { Page, PageFetcher } from '../pagination';
 import { ApiError } from '../problem';
 
 /*
  * In-memory fake of the backup API (R-API-050, R-UI-047 component tier). It filters the runs by operation and state, pages them
- * with a numeric cursor, and answers a run or the summary from fields a spec sets. Like the real API it has no write method.
+ * and the verifications with a numeric cursor, and answers a run or the summary from fields a spec sets. Like the real API it has no write method.
  */
 
 export const RUN_ACTIVE = '01933c4e-2f10-7b3a-9c1d-5e8f7a6b4c21';
@@ -48,6 +49,37 @@ export function sampleRun(over: Partial<BackupRun> = {}): BackupRun {
       warnings: [],
     },
     error: null,
+    ...over,
+  };
+}
+
+export const VERIFICATION_CLEAN = '01933d61-0a2c-7f10-8e4b-3c5d6e7f8a90';
+export const VERIFICATION_FINDINGS = '01933c10-0a2c-7f10-8e4b-3c5d6e7f8a91';
+export const VERIFICATION_FAILED = '01933ab0-0a2c-7f10-8e4b-3c5d6e7f8a92';
+
+/** A finding as the record stores it (R-BAK-019): a pool object the newest backup lists and the target does not hold. */
+export function sampleFinding(n: number): Record<string, unknown> {
+  return { kind: 'missing', backupId: '20261026T020000Z-0b2e', object: `sha256:${n.toString(16).padStart(64, '0')}` };
+}
+
+export function sampleVerification(over: Partial<BackupVerification> = {}): BackupVerification {
+  return {
+    id: VERIFICATION_CLEAN,
+    trigger: 'schedule',
+    scope: 'latest',
+    deep: false,
+    target: 's3://quader-backups/quader',
+    pod: 'quader-backup-verify-29884740-k2m4p',
+    jobName: 'quader-backup-verify-29884740',
+    quaderVersion: '0.4.0',
+    state: 'completed',
+    newestBackup: { id: '20261027T020000Z-1c9e', snapshotAt: '2026-10-27T02:00:08.913Z' },
+    completeBackups: 7,
+    findingsCount: 0,
+    result: { verified: ['20261027T020000Z-1c9e'], findings: [], findingsTruncated: false, notAuthenticated: 0, superseded: [] },
+    error: null,
+    startedAt: '2026-10-27T07:00:03.120Z',
+    finishedAt: '2026-10-27T07:03:12.554Z',
     ...over,
   };
 }
@@ -114,6 +146,23 @@ export class FakeBackupsApi extends BackupsApi {
     }),
   ];
   summaryResult: BackupSummary = sampleSummary();
+  verificationList: BackupVerification[] = [
+    sampleVerification(),
+    sampleVerification({
+      id: VERIFICATION_FINDINGS,
+      newestBackup: { id: '20261026T020000Z-0b2e', snapshotAt: '2026-10-26T02:00:07.120Z' },
+      findingsCount: 2,
+      result: {
+        verified: ['20261026T020000Z-0b2e'],
+        findings: [sampleFinding(1), sampleFinding(2)],
+        findingsTruncated: false,
+        notAuthenticated: 0,
+        superseded: [],
+      },
+      startedAt: '2026-10-26T07:00:03.120Z',
+      finishedAt: '2026-10-26T07:02:41.300Z',
+    }),
+  ];
   /** Set to make the next calls fail with this error. */
   failure: ApiError | null = null;
   filterCalls: BackupRunFilters[] = [];
@@ -129,6 +178,15 @@ export class FakeBackupsApi extends BackupsApi {
       const start = cursor === null ? 0 : Number(cursor);
       const end = start + limit;
       return { items: all.slice(start, end), nextCursor: end < all.length ? String(end) : null };
+    };
+  }
+
+  override verifications(): PageFetcher<BackupVerification> {
+    return async (cursor, limit): Promise<Page<BackupVerification>> => {
+      if (this.failure) throw this.failure;
+      const start = cursor === null ? 0 : Number(cursor);
+      const end = start + limit;
+      return { items: this.verificationList.slice(start, end), nextCursor: end < this.verificationList.length ? String(end) : null };
     };
   }
 

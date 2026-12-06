@@ -1,5 +1,6 @@
 import { sampleInfo, sampleReplica, sampleRuntime } from '../../api/testing/fakes';
-import { checkSummary, lastBackup, roleLoad, share } from './dashboard-model';
+import { checkSummary, lastBackup, roleLoad, share, verificationMark } from './dashboard-model';
+import { sampleSummary } from '../../api/testing/fakes-backups';
 import { roleGroups } from './system-status-model';
 
 describe('Admin dashboard model (R-UI-038)', () => {
@@ -56,9 +57,29 @@ describe('Admin dashboard model (R-UI-038)', () => {
   });
 
   it('R-UI-165 the last backup is its time, overdue by the summary\'s rule, or none yet', () => {
-    expect(lastBackup({ lastSuccessAt: '2026-11-18T02:00:00Z', overdue: false })).toEqual({ kind: 'ok', at: '2026-11-18T02:00:00Z' });
-    expect(lastBackup({ lastSuccessAt: '2026-11-10T02:00:00Z', overdue: true })).toEqual({ kind: 'overdue', at: '2026-11-10T02:00:00Z' });
-    expect(lastBackup({ lastSuccessAt: null, overdue: null })).toEqual({ kind: 'none' });
+    const verification = sampleSummary().verification;
+    expect(lastBackup({ lastSuccessAt: '2026-11-18T02:00:00Z', overdue: false, verification })).toEqual({
+      kind: 'ok',
+      at: '2026-11-18T02:00:00Z',
+      verification: null,
+    });
+    expect(lastBackup({ lastSuccessAt: '2026-11-10T02:00:00Z', overdue: true, verification })).toEqual({
+      kind: 'overdue',
+      at: '2026-11-10T02:00:00Z',
+      verification: null,
+    });
+    expect(lastBackup({ lastSuccessAt: null, overdue: null, verification })).toEqual({ kind: 'none' });
+  });
+
+  it('R-UI-165 R-BAK-019 the verification beside the last backup is its worst: findings, then not verified, then a target behind', () => {
+    const base = sampleSummary().verification;
+    const last = base.last!;
+    expect(verificationMark(base)).toBeNull();
+    expect(verificationMark({ ...base, targetBehind: true, overdue: true, last: { ...last, findingsCount: 3 } })).toEqual({ kind: 'findings', count: 3 });
+    expect(verificationMark({ ...base, last: null, overdue: null, targetBehind: null })).toEqual({ kind: 'unverified' });
+    expect(verificationMark({ ...base, overdue: true, targetBehind: true })).toEqual({ kind: 'unverified' });
+    expect(verificationMark({ ...base, last: { ...last, state: 'failed', error: { code: 'temporary' } } })).toEqual({ kind: 'unverified' });
+    expect(verificationMark({ ...base, targetBehind: true })).toEqual({ kind: 'behind' });
   });
 
   it('R-UI-038 a share is bounded and needs a known whole', () => {

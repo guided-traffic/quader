@@ -1,4 +1,4 @@
-import { BackupRun, BackupSummary, BACKUP_ACTIVE_STATES } from '../../../api/backups-api';
+import { BackupRun, BackupSummary, BackupVerification, BACKUP_ACTIVE_STATES } from '../../../api/backups-api';
 
 /** How a status badge looks: the class of `.badge`, the Material icon and the word (R-UI-048: icon and text). */
 export interface StateView {
@@ -70,8 +70,6 @@ export function operationText(operation: string): string {
       return $localize`:@@backups.op.create:Create`;
     case 'delete':
       return $localize`:@@backups.op.delete:Delete`;
-    case 'verify':
-      return $localize`:@@backups.op.verify:Verify`;
     default:
       return operation;
   }
@@ -138,4 +136,110 @@ export function manualRunCommand(manualRun: BackupSummary['manualRun'], unixSeco
   const room = Math.max(1, JOB_NAME_MAX - suffix.length);
   const base = cronJob.length > room ? cronJob.slice(0, room).replace(/(?<![^a-z0-9])[^a-z0-9]+$/, '') : cronJob;
   return `kubectl -n ${namespace} create job --from=cronjob/${cronJob} ${base}${suffix}`;
+}
+
+/** A count in the viewer's language, with grouping: "12,345". */
+export function grouped(n: number): string {
+  return new Intl.NumberFormat(($localize as { locale?: string }).locale || 'en-US').format(n);
+}
+
+/** "1 finding", "12,345 findings": a count of findings in the viewer's language. */
+export function findingsText(count: number): string {
+  if (count === 1) return $localize`:@@backups.verify.one-finding:1\u00a0finding`;
+  const n = grouped(count);
+  return $localize`:@@backups.verify.findings:${n}:count:\u00a0findings`;
+}
+
+/**
+ * The badge of a verification (R-UI-048, R-BAK-019, Q-UI-1740): what it says about the target, not only whether it ran. Green only for a
+ * verification that ended and found nothing; one that found something is red with its count, because the target does not hold what a
+ * backup lists; one that could not end is red; one interrupted by a drain is neutral, as a run's (R-BAK-012): it says nothing about the
+ * target.
+ */
+export function verificationView(state: string, findingsCount: number): StateView {
+  switch (state) {
+    case 'completed':
+      return findingsCount === 0
+        ? { tone: 'ok', icon: 'check_circle', text: $localize`:@@backups.verify.clean:No findings`, hint: null }
+        : { tone: 'bad', icon: 'error', text: findingsText(findingsCount), hint: null };
+    case 'failed':
+      return { tone: 'bad', icon: 'error', text: $localize`:@@backups.state.failed:Failed`, hint: null };
+    case 'interrupted':
+      return {
+        tone: '',
+        icon: 'pause_circle',
+        text: $localize`:@@backups.state.interrupted:Interrupted`,
+        hint: $localize`:@@backups.verify.interrupted-hint:Interrupted by a drain or eviction; it says nothing about the target.`,
+      };
+    default:
+      return { tone: '', icon: 'help', text: state, hint: null };
+  }
+}
+
+/** The translated name of what started a verification (`schedule`: the CronJob or a Job made from it, R-BAK-019). */
+export function triggerText(trigger: string): string {
+  switch (trigger) {
+    case 'schedule':
+      return $localize`:@@backups.trigger.schedule:Scheduled`;
+    case 'manual':
+      return $localize`:@@backups.trigger.manual:Manual`;
+    default:
+      return trigger;
+  }
+}
+
+/** The translated name of a finding's kind (R-BAK-019). */
+export function findingKindText(kind: string): string {
+  switch (kind) {
+    case 'missing':
+      return $localize`:@@backups.finding.missing:Missing`;
+    case 'size_mismatch':
+      return $localize`:@@backups.finding.size-mismatch:Wrong size`;
+    case 'digest_mismatch':
+      return $localize`:@@backups.finding.digest-mismatch:Wrong content`;
+    case 'file_checksum_mismatch':
+      return $localize`:@@backups.finding.file-checksum-mismatch:Wrong checksum`;
+    default:
+      return kind;
+  }
+}
+
+/** One finding of a verification's stored result (R-BAK-019). */
+export interface VerificationFinding {
+  readonly kind: string;
+  readonly backupId: string;
+  readonly object: string;
+  /** The server's English words where the kind does not say it all; shown under **Technical details** (R-UI-214). */
+  readonly detail: string | null;
+}
+
+/** The findings the record stores (at most the first 1,000, R-BAK-019); an entry that is no object is left out. */
+export function verificationFindings(v: BackupVerification): readonly VerificationFinding[] {
+  const list = v.result?.['findings'];
+  if (!Array.isArray(list)) return [];
+  return list.flatMap((f: unknown) => {
+    if (typeof f !== 'object' || f === null) return [];
+    const r = f as Record<string, unknown>;
+    const str = (k: string): string => (typeof r[k] === 'string' ? (r[k] as string) : '');
+    return [{ kind: str('kind'), backupId: str('backupId'), object: str('object'), detail: str('detail') || null }];
+  });
+}
+
+/** The backup IDs a verification's result lists under `key`: the backups it verified, or those retention deleted meanwhile. */
+export function resultIds(v: BackupVerification, key: 'verified' | 'superseded'): readonly string[] {
+  const list = v.result?.[key];
+  return Array.isArray(list) ? list.filter((id): id is string => typeof id === 'string') : [];
+}
+
+/** The seconds a verification took, or `null` for a timestamp that does not parse. */
+export function verificationSeconds(v: Pick<BackupVerification, 'startedAt' | 'finishedAt'>): number | null {
+  const start = Date.parse(v.startedAt);
+  const end = Date.parse(v.finishedAt);
+  return Number.isNaN(start) || Number.isNaN(end) ? null : Math.max(0, (end - start) / 1000);
+}
+
+/** The server's English `message` of a stored problem object, for **Technical details** (R-UI-214), or `null`. */
+export function errorMessage(error: Readonly<Record<string, unknown>> | null): string | null {
+  const m = error?.['message'];
+  return typeof m === 'string' && m !== '' ? m : null;
 }

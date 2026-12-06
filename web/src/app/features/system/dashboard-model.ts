@@ -92,9 +92,26 @@ export function share(part: number, whole: number | null): number | null {
  * The state of the backup in the dashboard's card Operations (R-UI-165, Q-UI-654): the time of the last success, overdue or not by
  * the summary's own rule (R-API-050: older than 1.5 times the expected interval), or none yet.
  */
-export type LastBackup = { readonly kind: 'none' } | { readonly kind: 'ok' | 'overdue'; readonly at: string };
+export type LastBackup =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'ok' | 'overdue'; readonly at: string; readonly verification: VerificationMark | null };
 
-export function lastBackup(summary: Pick<BackupSummary, 'lastSuccessAt' | 'overdue'>): LastBackup {
+/**
+ * The worst thing the newest verification of the target says beside the last backup (R-UI-165, R-BAK-019, Q-UI-1742), or `null` when
+ * it says nothing is wrong: findings (red, with their count), not verified (never, overdue, or the newest one failed), or the newest
+ * backup in the target older than the backup's own bound (`targetBehind`).
+ */
+export type VerificationMark = { readonly kind: 'findings'; readonly count: number } | { readonly kind: 'unverified' | 'behind' };
+
+export function verificationMark(v: BackupSummary['verification']): VerificationMark | null {
+  const last = v.last;
+  if (last && last.state === 'completed' && last.findingsCount > 0) return { kind: 'findings', count: last.findingsCount };
+  if (!last || v.overdue || last.state !== 'completed') return { kind: 'unverified' };
+  if (v.targetBehind) return { kind: 'behind' };
+  return null;
+}
+
+export function lastBackup(summary: Pick<BackupSummary, 'lastSuccessAt' | 'overdue' | 'verification'>): LastBackup {
   if (!summary.lastSuccessAt) return { kind: 'none' };
-  return { kind: summary.overdue ? 'overdue' : 'ok', at: summary.lastSuccessAt };
+  return { kind: summary.overdue ? 'overdue' : 'ok', at: summary.lastSuccessAt, verification: verificationMark(summary.verification) };
 }

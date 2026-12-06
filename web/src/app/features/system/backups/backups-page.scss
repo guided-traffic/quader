@@ -29,6 +29,7 @@
 
 .cards .card {
   margin-block: 0;
+  container: backup-card / inline-size;
 }
 
 .block {
@@ -94,4 +95,83 @@ progress {
 :not(.badge, .btn, span:is(.ok, .warn, .bad)) > .material-icons {
   vertical-align: top;
   margin-block: calc((var(--quader-line) - 1em) / 2);
+}
+
+// An opened verification (R-BAK-019): its facts in one column of names, its findings a list that grows the page (R-UI-215).
+tr.expansion > td {
+  padding: 0;
+  border-block-end: 0;
+}
+
+.row-detail {
+  padding: var(--quader-space-2) var(--quader-space-4) var(--quader-space-4);
+
+  container: verification-detail / inline-size;
+
+  .reason {
+    margin: 0 0 var(--quader-space-1);
+  }
+
+  dl.facts {
+    grid-template-columns: 14rem minmax(0, 1fr);
+    margin-block-end: var(--quader-space-3);
+  }
+}
+
+// Narrow, each fact's name stands above its value, so a value has the detail's width.
+@container verification-detail (max-width: 30rem) {
+  .row-detail dl.facts {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0;
+
+    dd + dt {
+      margin-block-start: var(--quader-space-2);
+    }
+  }
+}
+
+.detail-title {
+  margin: 0 0 var(--quader-space-1);
+  font-size: var(--quader-text-size);
+  font-weight: 600;
+}
+
+.findings {
+  margin: 0 0 var(--quader-space-2);
+  padding-inline-start: var(--quader-space-5);
+
+  li {
+    overflow-wrap: anywhere;
+  }
+
+  // The kind, the object and the backup of a finding, apart.
+  li > :is(span, code) + :is(span, code) {
+    margin-inline-start: var(--quader-space-2);
+  }
+
+  .kind {
+    font-weight: 600;
+  }
+
+  .muted {
+    color: var(--quader-text-muted);
+  }
+}
+
+.hint {
+  margin: var(--quader-space-1) 0 0;
+  color: var(--quader-text-muted);
+}
+
+// A narrow card (a phone, three cards side by side) puts each fact's name above its value: "Newest backup in the target" beside a
+// time left the time 35 px past the card's edge at 390 px. It stands after the page's dl, which it overrides.
+@container backup-card (max-width: 26rem) {
+  dl {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0;
+
+    dd + dt {
+      margin-block-start: var(--quader-space-2);
+    }
+  }
 }

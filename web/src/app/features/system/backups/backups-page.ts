@@ -8,6 +8,7 @@ import {
   BACKUP_STATES,
   BackupRun,
   BackupsApi,
+  BackupVerification,
 } from '../../../api/backups-api';
 import { describeBackupProblem } from '../../../core/http/problem-messages-backup';
 import { SelectField, SelectOption } from '../../../shared/access/fields';
@@ -22,14 +23,25 @@ import { REFRESH_INTERVAL_MS } from '../system-status';
 import { BackupState } from './backup-state';
 import { durationText } from '../../../shared/duration-text';
 import {
+  VerificationFinding,
   errorCode,
+  errorMessage,
+  findingKindText,
+  grouped,
   operationText,
   phaseText,
   resultNumber,
   resultWarnings,
+  resultIds,
   runSeconds,
   stateView,
+  triggerText,
+  verificationFindings,
+  verificationSeconds,
+  verificationView,
 } from './backups-model';
+import { Help } from '../../../shared/ui/help';
+import { TechnicalDetails } from '../../../shared/technical-details';
 import { ManualRunPanel } from './manual-run-panel';
 import { SystemRefresh } from '../system-refresh';
 import { Loading } from '../../../shared/ui/loading';
@@ -39,6 +51,12 @@ import { docHref } from '../../../core/help-topics';
 
 /** Runs per page of the list; the automatic refresh keeps the first page current and leaves a longer list alone. */
 export const RUNS_PAGE_SIZE = 25;
+
+/** Verifications per page of their list, as the runs. */
+export const VERIFICATIONS_PAGE_SIZE = 25;
+
+/** The findings an opened verification shows before **Show all**; all of them grow the page, never a box of its own (R-UI-215). */
+export const FINDINGS_SHOWN = 20;
 
 /**
  * The tab Backups of the page System status (R-UI-048, R-UI-164, R-API-050): the status of the backup job, the run in progress,
@@ -62,7 +80,9 @@ export const RUNS_PAGE_SIZE = 25;
     NoValue,
     SelectField,
     BackupState,
+    Help,
     ManualRunPanel,
+    TechnicalDetails,
   ],
   templateUrl: './backups-page.html',
   styleUrl: './backups-page.scss',
@@ -138,6 +158,41 @@ export class BackupsPage {
   protected readonly selectedId = signal<string | null>(null);
 
   protected readonly runs = new PagedResource<BackupRun>(RUNS_PAGE_SIZE);
+  protected readonly verifications = new PagedResource<BackupVerification>(VERIFICATIONS_PAGE_SIZE);
+
+  protected readonly triggerText = triggerText;
+  protected readonly findingKindText = findingKindText;
+  protected readonly errorMessage = errorMessage;
+  protected readonly resultIds = resultIds;
+  protected readonly verificationView = verificationView;
+  protected readonly findingsShown = FINDINGS_SHOWN;
+  protected readonly verificationHeading = $localize`:@@backups.verify.heading:Verification`;
+  /** Where the backup holds the replicas' login, it could write the verification's record too (H-555, Q-BAK-85). */
+  protected readonly loginNote = $localize`:@@backups.verify.login-note:The backup uses the replicas' database login (database.backup_role is empty), so it could write this record too.`;
+  protected readonly verificationsCaption = $localize`:@@backups.verifications.caption:Verifications of the target, newest first`;
+  protected readonly noVerification = $localize`:@@backups.verifications.empty:There is no verification yet.`;
+  /** The verifications' columns (R-UI-048, R-UI-174): the help of a column says what it means for every row (Q-UI-1500). */
+  protected readonly verificationColumns: readonly TableColumn[] = [
+    { id: 'started', label: $localize`:@@backups.col.started:Started` },
+    { id: 'trigger', label: $localize`:@@backups.col.trigger:Trigger` },
+    { id: 'pod', label: $localize`:@@backups.col.pod:Pod` },
+    {
+      id: 'state',
+      label: $localize`:@@backups.col.state:State`,
+      help: $localize`:@@backups.verifications.state-help:What the verification found in the target, or that it could not end.`,
+    },
+    {
+      id: 'backup',
+      label: $localize`:@@backups.col.backup-verified:Newest backup`,
+      help: $localize`:@@backups.verifications.backup-help:The newest complete backup the target held when the verification ran, which it checked.`,
+    },
+    { id: 'findings', label: $localize`:@@backups.col.findings:Findings`, numeric: true },
+    { id: 'duration', label: $localize`:@@backups.col.duration:Duration` },
+    { id: 'actions', label: $localize`:@@repo.col.actions:Actions`, hideLabel: true },
+  ];
+  /** The verifications opened in their rows, and those whose findings show all. */
+  private readonly openVerifications = signal<ReadonlySet<string>>(new Set());
+  private readonly allFindings = signal<ReadonlySet<string>>(new Set());
 
   /** The summary and, while a run is active, that run with its progress: one load, so the two never disagree. */
   protected readonly status = resource({
@@ -170,6 +225,16 @@ export class BackupsPage {
     return failure.code ? (describeBackupProblem(failure.code) ?? null) : null;
   });
   protected readonly storedAsOf = computed(() => this.summary()?.storedBackups ?? null);
+  /** The verification of the target (R-BAK-019): the newest that ended, its age, and its badge. */
+  protected readonly verification = computed(() => this.summary()?.verification ?? null);
+  protected readonly lastVerificationAge = computed(() => {
+    const at = this.verification()?.last?.finishedAt;
+    return at ? durationText(Math.max(0, (this.now() - Date.parse(at)) / 1000)) : null;
+  });
+  protected readonly lastVerificationView = computed(() => {
+    const last = this.verification()?.last;
+    return last ? verificationView(last.state, last.findingsCount) : null;
+  });
 
   private readonly appliedOperation = computed(() => (this.operations as readonly string[]).includes(this.operation() ?? '') ? this.operation()! : '');
   private readonly appliedState = computed(() => (this.states as readonly string[]).includes(this.state() ?? '') ? this.state()! : '');
@@ -196,6 +261,7 @@ export class BackupsPage {
     });
     // Read again while the page is seen and not paused, at once when it is seen again (R-UI-213).
     live({ reload: () => this.refresh(), every: () => REFRESH_INTERVAL_MS, when: () => !this.pageRefresh.paused() });
+    void this.verifications.start(this.api.verifications());
   }
 
   private loadRuns(): void {
@@ -211,6 +277,67 @@ export class BackupsPage {
     if (this.selectedId() !== null) this.detail.reload();
     // The runs shown are read again in place: the rows, the open run and what **Load more** added stay (R-UI-213).
     void this.runs.refresh().catch(() => undefined);
+    void this.verifications.refresh().catch(() => undefined);
+  }
+
+  /** The verifications' notice's Retry, as the runs' (R-UI-216). */
+  protected retryVerifications(): void {
+    void (this.verifications.loaded() ? this.verifications.more() : this.verifications.reload());
+  }
+
+  protected isOpen(v: BackupVerification): boolean {
+    return this.openVerifications().has(v.id);
+  }
+
+  protected toggle(v: BackupVerification): void {
+    this.openVerifications.update((open) => toggled(open, v.id));
+  }
+
+  protected openLabel(v: BackupVerification): string {
+    return $localize`:@@backups.verifications.open:Details of the verification of pod ${v.pod}:pod:`;
+  }
+
+  /** The findings an opened verification shows: the first `FINDINGS_SHOWN`, or every one the record stores after **Show all**. */
+  protected shownFindings(v: BackupVerification): readonly VerificationFinding[] {
+    const all = verificationFindings(v);
+    return this.allFindings().has(v.id) ? all : all.slice(0, FINDINGS_SHOWN);
+  }
+
+  protected storedFindings(v: BackupVerification): number {
+    return verificationFindings(v).length;
+  }
+
+  protected showAll(v: BackupVerification): void {
+    this.allFindings.update((all) => new Set(all).add(v.id));
+  }
+
+  protected showingAll(v: BackupVerification): boolean {
+    return this.allFindings().has(v.id) || verificationFindings(v).length <= FINDINGS_SHOWN;
+  }
+
+  /** The findings the record does not keep (beyond the first 1,000, R-BAK-019): counted, never listed. */
+  protected unstoredFindings(v: BackupVerification): number {
+    return Math.max(0, v.findingsCount - verificationFindings(v).length);
+  }
+
+  protected showAllLabel(v: BackupVerification): string {
+    const n = grouped(this.storedFindings(v));
+    return $localize`:@@backups.verifications.show-all:Show all findings (${n}:count:)`;
+  }
+
+  protected unstoredText(v: BackupVerification): string {
+    const n = grouped(this.unstoredFindings(v));
+    return $localize`:@@backups.verifications.unstored:Findings the record does not keep: ${n}:count:. quader backup verify prints every one.`;
+  }
+
+  protected verificationDuration(v: BackupVerification): string {
+    const seconds = verificationSeconds(v);
+    return seconds === null ? '' : durationText(seconds);
+  }
+
+  protected notAuthenticated(v: BackupVerification): number {
+    const n = v.result?.['notAuthenticated'];
+    return typeof n === 'number' ? n : 0;
   }
 
   /**
@@ -276,4 +403,11 @@ export class BackupsPage {
   protected detailLabel(run: BackupRun): string {
     return $localize`:@@backups.details.label:Details of the run of pod ${run.pod}:pod:`;
   }
+}
+
+/** A copy of `set` with `id` added, or removed where it was there. */
+function toggled(set: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  const next = new Set(set);
+  if (!next.delete(id)) next.add(id);
+  return next;
 }

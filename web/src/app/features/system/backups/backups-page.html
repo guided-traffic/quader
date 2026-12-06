@@ -62,6 +62,82 @@
       </dl>
     </section>
 
+    <!-- The verification of the target beside the run table's status (R-BAK-019, Q-BAK-85, Q-UI-1740): its own record, which the
+         backup's login cannot write where database.backup_role is set; the note behind the sign says so where it is not. -->
+    @let v = s.verification;
+    <section class="card" aria-labelledby="bk-verification" data-testid="verification-card">
+      <h2>
+        <span id="bk-verification" class="help-anchor" i18n="@@backups.verify.heading">Verification</span>
+        @if (!v.backupLoginSeparate) {
+          <quader-help [text]="loginNote" [about]="verificationHeading" />
+        }
+      </h2>
+      <dl>
+        <dt i18n="@@backups.verify.last">Last verification</dt>
+        <dd>
+          @if (v.last; as last) {
+            <time [attr.datetime]="last.finishedAt">{{ last.finishedAt | time }}</time>
+            (<ng-container i18n="@@backups.status.age">{{ lastVerificationAge() }} ago</ng-container>)
+            @if (v.overdue) {
+              &ngsp;<span class="badge warn">
+                <span class="material-icons" aria-hidden="true">warning</span>
+                <ng-container i18n="@@backups.status.overdue">Overdue</ng-container>
+              </span>
+            }
+          } @else {
+            <span class="badge warn">
+              <span class="material-icons" aria-hidden="true">warning</span>
+              <ng-container i18n="@@backups.verify.never">Never verified</ng-container>
+            </span>
+          }
+        </dd>
+        @if (v.last; as last) {
+          <dt i18n="@@backups.verify.result">Result</dt>
+          <dd>
+            @if (lastVerificationView(); as view) {
+              <span class="badge" [class]="view.tone">
+                <span class="material-icons" aria-hidden="true">{{ view.icon }}</span>
+                {{ view.text }}
+              </span>
+            }
+            @if (last.state === 'failed') {
+              @let code = errorCode(last.error);
+              @if (describeBackupProblem(code); as text) {
+                <span class="reason">{{ text }}</span>
+              }
+              @if (code) {
+                <code translate="no">{{ code }}</code>
+              }
+              <quader-technical-details [text]="errorMessage(last.error)" />
+            }
+          </dd>
+          <dt i18n="@@backups.verify.newest">Newest backup in the target</dt>
+          <dd>
+            @if (last.newestBackup; as b) {
+              <code translate="no">{{ b.id }}</code> ·
+              <time [attr.datetime]="b.snapshotAt">{{ b.snapshotAt | time }}</time>
+              @if (v.targetBehind) {
+                &ngsp;<span class="badge warn">
+                  <span class="material-icons" aria-hidden="true">warning</span>
+                  <ng-container i18n="@@backups.verify.behind">Older than expected</ng-container>
+                </span>
+              }
+            } @else if (last.state === 'completed') {
+              <ng-container i18n="@@backups.verify.no-backup">The target held no complete backup.</ng-container>
+            } @else {
+              <quader-no-value />
+            }
+          </dd>
+          <dt i18n="@@backups.detail.trigger">Trigger</dt>
+          <dd>{{ triggerText(last.trigger) }}</dd>
+          <dt i18n="@@backups.col.pod">Pod</dt>
+          <dd translate="no">{{ last.pod }}</dd>
+        }
+        <dt i18n="@@backups.status.interval">Expected interval</dt>
+        <dd translate="no">{{ durationText(v.expectedIntervalSeconds) }}</dd>
+      </dl>
+    </section>
+
     @if (s.active; as running) {
       <section class="card" aria-labelledby="bk-active">
         <h2 id="bk-active" i18n="@@backups.active.heading">Run in progress</h2>
@@ -273,6 +349,160 @@
       }
     </section>
   }
+
+  <!-- The verifications of the target (R-BAK-019, Q-UI-1741): no run of the backup, a record of their own. An opened row shows the
+       first findings and grows the page with the rest; nothing in it scrolls by itself (R-UI-215). -->
+  <section class="block" aria-labelledby="bk-verifications">
+    <h2 id="bk-verifications" i18n="@@backups.verifications.heading">Verifications</h2>
+    <quader-data-table
+      data-testid="verification-rows"
+      [caption]="verificationsCaption"
+      [columns]="verificationColumns"
+      [loaded]="verifications.loaded()"
+      [loading]="verifications.loading()"
+      loadingText="Loading the verifications."
+      i18n-loadingText="@@backups.verifications.loading"
+      [error]="verifications.error()"
+      [empty]="verifications.items().length === 0"
+      [emptyText]="noVerification"
+      [hasMore]="verifications.hasMore()"
+      (more)="verifications.more()"
+      (retry)="retryVerifications()"
+    >
+      @for (v of verifications.items(); track v.id) {
+        @let view = verificationView(v.state, v.findingsCount);
+        <tr>
+          <th scope="row">
+            <time [attr.datetime]="v.startedAt">{{ v.startedAt | time }}</time>
+          </th>
+          <td>{{ triggerText(v.trigger) }}</td>
+          <td translate="no">{{ v.pod }}</td>
+          <td>
+            <span class="badge" [class]="view.tone">
+              <span class="material-icons" aria-hidden="true">{{ view.icon }}</span>
+              {{ view.text }}
+            </span>
+          </td>
+          <td translate="no">
+            @if (v.newestBackup; as b) {
+              {{ b.id }}
+            } @else {
+              <quader-no-value />
+            }
+          </td>
+          <td class="num" translate="no">{{ v.findingsCount }}</td>
+          <td translate="no">
+            @if (verificationDuration(v); as d) {
+              {{ d }}
+            } @else {
+              <quader-no-value />
+            }
+          </td>
+          <td>
+            <button
+              class="btn btn-tertiary"
+              type="button"
+              [attr.aria-expanded]="isOpen(v)"
+              [attr.aria-controls]="'bv-' + v.id"
+              [attr.aria-label]="openLabel(v)"
+              (click)="toggle(v)"
+            >
+              <ng-container i18n="@@backups.details">
+                Details
+              </ng-container>
+              <span class="material-icons expand-chevron" aria-hidden="true">expand_more</span>
+            </button>
+          </td>
+        </tr>
+        <tr class="expansion">
+          <td [attr.colspan]="verificationColumns.length">
+            <div [id]="'bv-' + v.id" class="collapse-region" [class.open]="isOpen(v)">
+              <div>
+                @if (isOpen(v)) {
+                  <div class="row-detail" data-testid="verification-detail">
+                    @if (view.hint; as hint) {
+                      <p class="hint">{{ hint }}</p>
+                    }
+                    @if (v.error; as error) {
+                      @let code = errorCode(error);
+                      <p class="reason">
+                        @if (describeBackupProblem(code); as text) {
+                          {{ text }}
+                        }
+                        @if (code) {
+                          <code translate="no">{{ code }}</code>
+                        }
+                      </p>
+                      <quader-technical-details [text]="errorMessage(error)" />
+                    }
+                    <dl class="facts">
+                      <dt i18n="@@backups.verifications.id">Verification ID</dt>
+                      <dd translate="no">{{ v.id }}</dd>
+                      <dt i18n="@@backups.detail.target">Target</dt>
+                      <dd translate="no">{{ v.target }}</dd>
+                      <dt i18n="@@backups.verifications.complete">Complete backups in the target</dt>
+                      <dd translate="no">{{ v.completeBackups }}</dd>
+                      @if (v.newestBackup; as b) {
+                        <dt i18n="@@backups.col.snapshot">Snapshot</dt>
+                        <dd><time [attr.datetime]="b.snapshotAt">{{ b.snapshotAt | time }}</time></dd>
+                      }
+                      <dt i18n="@@backups.verifications.depth">Depth</dt>
+                      <dd>
+                        @if (v.deep) {
+                          <ng-container i18n="@@backups.verifications.deep">Every object downloaded and hashed (--deep)</ng-container>
+                        } @else {
+                          <ng-container i18n="@@backups.verifications.shallow">Checksums of the files, size of every object</ng-container>
+                        }
+                      </dd>
+                      @if (notAuthenticated(v) > 0) {
+                        <dt i18n="@@backups.verifications.not-authenticated">Not authenticated</dt>
+                        <dd translate="no">{{ notAuthenticated(v) }}</dd>
+                      }
+                      @if (resultIds(v, 'superseded').length > 0) {
+                        <dt i18n="@@backups.verifications.superseded">Deleted by retention meanwhile</dt>
+                        <dd translate="no">{{ resultIds(v, 'superseded').join(', ') }}</dd>
+                      }
+                      @if (v.jobName; as job) {
+                        <dt i18n="@@backups.verifications.job">Job</dt>
+                        <dd translate="no">{{ job }}</dd>
+                      }
+                      <dt i18n="@@backups.detail.version">Quader version</dt>
+                      <dd translate="no">{{ v.quaderVersion }}</dd>
+                      <dt i18n="@@backups.detail.finished">Finished</dt>
+                      <dd><time [attr.datetime]="v.finishedAt">{{ v.finishedAt | time }}</time></dd>
+                    </dl>
+                    @if (v.findingsCount > 0) {
+                      <h3 class="detail-title" i18n="@@backups.verifications.findings">Findings</h3>
+                      <ul class="findings" data-testid="verification-findings">
+                        @for (f of shownFindings(v); track $index) {
+                          <li>
+                            <span class="kind">{{ findingKindText(f.kind) }}</span>
+                            <code translate="no">{{ f.object }}</code>
+                            @if (f.backupId) {
+                              <span class="muted" translate="no">{{ f.backupId }}</span>
+                            }
+                            @if (f.detail) {
+                              <quader-technical-details [text]="f.detail" [code]="f.kind" />
+                            }
+                          </li>
+                        }
+                      </ul>
+                      @if (!showingAll(v)) {
+                        <button class="btn btn-default btn-sm" type="button" (click)="showAll(v)">{{ showAllLabel(v) }}</button>
+                      }
+                      @if (unstoredFindings(v) > 0) {
+                        <p class="hint">{{ unstoredText(v) }}</p>
+                      }
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+          </td>
+        </tr>
+      }
+    </quader-data-table>
+  </section>
 
 @if (summary(); as s) {
   <section class="card" aria-labelledby="bk-stored">

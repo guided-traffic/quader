@@ -8,17 +8,21 @@ import {
   FakeBackupsApi,
   RUN_ACTIVE,
   RUN_FAILED,
+  VERIFICATION_FAILED,
+  VERIFICATION_FINDINGS,
+  sampleFinding,
   sampleRun,
   sampleSummary,
+  sampleVerification,
 } from '../../../api/testing/fakes-backups';
 import { problemInterceptor } from '../../../core/http/interceptors';
 import { describeBackupProblem } from '../../../core/http/problem-messages-backup';
 import { SessionStore } from '../../../core/session-store';
 import { Router } from '@angular/router';
-import { applyFilters, button, chipTexts, expectAccessible, openFilters, renderScreen, settle, text, type } from '../../../testing/screen';
+import { applyFilters, button, chipTexts, expectAccessible, helpSigns, openFilters, renderScreen, settle, text, type } from '../../../testing/screen';
 import { REFRESH_INTERVAL_MS } from '../system-status';
 import { BackupsPage } from './backups-page';
-import { JOB_NAME_MAX, manualRunCommand, stateView } from './backups-model';
+import { JOB_NAME_MAX, manualRunCommand, stateView, verificationView } from './backups-model';
 import { durationText } from '../../../shared/duration-text';
 import { SystemRefresh } from '../system-refresh';
 
@@ -367,8 +371,185 @@ describe('The backups screen: stored backups, the manual command and a restore (
   });
 });
 
+describe('The backups screen: the verification of the target (R-UI-048, R-BAK-019)', () => {
+  afterEach(() => vi.useRealTimers());
+
+  const card = (root: Element) => root.querySelector('section[aria-labelledby="bk-verification"]')!;
+  const rows = (root: Element) => [...root.querySelectorAll('section[aria-labelledby="bk-verifications"] tbody tr:not(.expansion)')];
+  const verification = (over: Partial<ReturnType<typeof sampleSummary>['verification']>) =>
+    sampleSummary({ verification: { ...sampleSummary().verification, ...over } });
+
+  it('R-UI-048 R-BAK-019 the card beside Status names the last verification, a green "No findings", the newest backup in the target, the trigger and the pod', async () => {
+    const { root } = await renderScreen(BackupsPage);
+    const t = text(card(root));
+    expect(t).toContain('Last verification');
+    expect(t).toMatch(/ago|yesterday|last /);
+    expect(text(card(root).querySelector('.badge.ok')!)).toBe('check_circle No findings');
+    expect(t).toContain('Newest backup in the target20261027T020000Z-1c9e');
+    expect(t).toContain('TriggerScheduled');
+    expect(t).toContain('quader-backup-verify-29884740-k2m4p');
+    expect(t).toContain('Expected interval1 d');
+    expect(t).not.toContain('Overdue');
+    expect(card(root).querySelector('.badge.warn, .badge.bad')).toBeNull();
+    // The backup has a login of its own: nothing to note.
+    expect(helpSigns(card(root))).toEqual([]);
+  });
+
+  it('R-UI-048 R-BAK-019 findings are red with their count, an old verification is overdue, and a target behind its backup is a warning', async () => {
+    const { root } = await renderScreen(BackupsPage, {
+      setup: (get) =>
+        (fake(get).summaryResult = verification({
+          overdue: true,
+          targetBehind: true,
+          last: { ...sampleSummary().verification.last!, findingsCount: 1234 },
+        })),
+    });
+    expect(text(card(root).querySelector('.badge.bad')!)).toBe('error 1,234 findings');
+    expect([...card(root).querySelectorAll('.badge.warn')].map((b) => text(b))).toEqual(['warningOverdue', 'warningOlder than expected']);
+    expect(card(root).querySelector('.badge.ok')).toBeNull();
+  });
+
+  it('R-UI-048 R-UI-042 a failed verification is red with the sentence of its code, the code and the server\'s message under Technical details', async () => {
+    const { root } = await renderScreen(BackupsPage, {
+      setup: (get) =>
+        (fake(get).summaryResult = verification({
+          last: {
+            ...sampleSummary().verification.last!,
+            state: 'failed',
+            newestBackup: null,
+            error: { code: 'temporary', message: 'list s3://quader-backups/quader/backups/: dial tcp 10.0.4.7:443: i/o timeout' },
+          },
+        })),
+    });
+    const t = text(card(root));
+    expect(text(card(root).querySelector('.badge.bad')!)).toBe('error Failed');
+    expect(t).toContain('The database or the target was not reachable. The Job retries the run.');
+    expect(t).toContain('temporary');
+    expect(card(root).querySelector('quader-technical-details')).toBeTruthy();
+    expect(t).not.toContain('No findings');
+  });
+
+  it('R-UI-048 R-BAK-019 an installation never verified says so as a warning, and a backup holding the replicas\' login has the note behind the sign', async () => {
+    const { root } = await renderScreen(BackupsPage, {
+      setup: (get) => (fake(get).summaryResult = verification({ last: null, overdue: null, targetBehind: null, backupLoginSeparate: false })),
+    });
+    expect(text(card(root).querySelector('.badge.warn')!)).toBe('warningNever verified');
+    expect(text(card(root))).not.toContain('Result');
+    expect(helpSigns(card(root))).toEqual([
+      ['About Verification', "The backup uses the replicas' database login (database.backup_role is empty), so it could write this record too."],
+    ]);
+  });
+
+  it('R-UI-048 uses green only for a verification that ended without a finding', () => {
+    expect(verificationView('completed', 0).tone).toBe('ok');
+    expect(verificationView('completed', 1).tone).toBe('bad');
+    expect(verificationView('failed', 0).tone).toBe('bad');
+    expect(verificationView('interrupted', 0).tone).toBe('');
+  });
+
+  it('R-UI-048 R-BAK-019 lists the verifications with start, trigger, pod, state, the backup verified, findings and duration', async () => {
+    const { root } = await renderScreen(BackupsPage);
+    const list = rows(root).map((r) => text(r));
+    expect(list).toHaveLength(2);
+    expect(list[0]).toContain('Scheduled');
+    expect(list[0]).toContain('quader-backup-verify-29884740-k2m4p');
+    expect(list[0]).toContain('No findings');
+    expect(list[0]).toContain('20261027T020000Z-1c9e');
+    expect(list[0]).toContain('3 min');
+    expect(list[1]).toContain('2 findings');
+    // The column help says what a column means for every row (Q-UI-1500).
+    expect(helpSigns(root.querySelector('section[aria-labelledby="bk-verifications"] thead')!).map(([name]) => name)).toEqual([
+      'About the column State',
+      'About the column Newest backup',
+    ]);
+  });
+
+  it('R-UI-048 R-UI-215 an opened verification shows the first 20 findings, Show all grows the page with the rest, and the findings the record does not keep are a count', async () => {
+    const { root, fixture } = await renderScreen(BackupsPage, {
+      setup: (get) =>
+        (fake(get).verificationList = [
+          sampleVerification({
+            id: VERIFICATION_FINDINGS,
+            findingsCount: 1_500,
+            result: {
+              verified: ['20261026T020000Z-0b2e'],
+              findings: Array.from({ length: 25 }, (_, i) => sampleFinding(i)),
+              findingsTruncated: true,
+              notAuthenticated: 0,
+              superseded: [],
+            },
+          }),
+        ]),
+    });
+    const toggle = rows(root)[0]!.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    toggle.click();
+    await settle(fixture);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    const detail = root.querySelector('[data-testid="verification-detail"]')!;
+    expect(detail.querySelectorAll('[data-testid="verification-findings"] li')).toHaveLength(20);
+    expect(text(detail)).toContain('Missing');
+    expect(text(detail)).toContain('Findings the record does not keep: 1,475. quader backup verify prints every one.');
+    button(detail, 'Show all findings (25)').click();
+    await settle(fixture);
+    expect(detail.querySelectorAll('[data-testid="verification-findings"] li')).toHaveLength(25);
+    expect([...detail.querySelectorAll('button')].some((b) => /Show all/.test(text(b)))).toBe(false);
+    // Nothing in the opened row scrolls by itself (R-UI-215): the list is no box with an overflow of its own.
+    expect(getComputedStyle(detail.querySelector('ul')!).overflowY).not.toMatch(/auto|scroll/);
+  });
+
+  it('R-UI-048 R-UI-042 an opened failed verification shows the sentence, the code and the server\'s message', async () => {
+    const { root, fixture } = await renderScreen(BackupsPage, {
+      setup: (get) =>
+        (fake(get).verificationList = [
+          sampleVerification({
+            id: VERIFICATION_FAILED,
+            state: 'failed',
+            newestBackup: null,
+            completeBackups: 0,
+            result: null,
+            error: { code: 'stalled', message: 'no progress for 30m0s' },
+          }),
+        ]),
+    });
+    expect(text(rows(root)[0]!)).toContain('Failed');
+    rows(root)[0]!.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+    await settle(fixture);
+    const detail = text(root.querySelector('[data-testid="verification-detail"]')!);
+    expect(detail).toContain('The run made no progress for the stall timeout and was stopped.');
+    expect(detail).toContain('stalled');
+    expect(detail).toContain('Technical details');
+  });
+
+  it('R-UI-048 R-UI-213 reads the verifications again with the status, without a reload', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { root, fixture, get } = await renderScreen(BackupsPage);
+    fake(get).verificationList = [sampleVerification({ id: VERIFICATION_FAILED, state: 'failed', error: { code: 'stalled' } }), ...fake(get).verificationList];
+    vi.advanceTimersByTime(REFRESH_INTERVAL_MS);
+    await settle(fixture, 10);
+    expect(rows(root)).toHaveLength(3);
+    expect(text(rows(root)[0]!)).toContain('Failed');
+  });
+
+  it('R-UI-048 the runs\' operation filter has no Verify: a verification is no run', async () => {
+    const { root, fixture } = await renderScreen(BackupsPage);
+    const drawer = await openFilters(fixture, root.querySelector('section[aria-labelledby="bk-runs"]')!);
+    const options = [...drawer.querySelectorAll<HTMLSelectElement>('select')[0]!.options].map((o) => o.value);
+    expect(options).toEqual(['', 'create', 'delete']);
+  });
+
+  it('R-UI-044 passes the accessibility check with a verification opened', async () => {
+    const { root, fixture } = await renderScreen(BackupsPage, {
+      setup: (get) => (fake(get).summaryResult = verification({ backupLoginSeparate: false })),
+    });
+    rows(root)[1]!.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+    await settle(fixture, 10);
+    await expectAccessible(root);
+  });
+});
+
 describe('The backup service (R-API-050)', () => {
-  it('R-UI-048 sends GET requests only: the runs, one run and the summary', async () => {
+  it('R-UI-048 sends GET requests only: the runs, one run, the summary and the verifications', async () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
@@ -400,6 +581,12 @@ describe('The backup service (R-API-050)', () => {
     expect(summaryReq.request.method).toBe('GET');
     summaryReq.flush(sampleSummary());
     await summary;
+
+    const verifications = api.verifications()(null, 25);
+    const verificationsReq = http.expectOne((r) => r.url === '/api/v1/system/backups/verifications');
+    expect(verificationsReq.request.method).toBe('GET');
+    verificationsReq.flush({ items: [sampleVerification()], nextCursor: null });
+    expect((await verifications).items).toHaveLength(1);
     http.verify();
   });
 });
@@ -412,7 +599,7 @@ describe('The failure codes of the backup job (R-UI-042)', () => {
     'deletion_not_allowed', 'key_ring_mismatch', 'journal_unavailable', 'format_unknown', 'schema_step_mismatch',
     'database_not_empty', 'blob_prefix_not_empty', 'owner_privilege_missing', 'backup_grant_missing',
     'target_same_bucket', 'encryption_mismatch', 'database_in_recovery', 'migration_wait', 'table_lock_timeout',
-    'catalog_changed', 'missing_pool_object',
+    'catalog_changed', 'missing_pool_object', 'identity_mismatch', 'record_refused',
   ];
 
   it('R-UI-042 every failure code of the job has a translated sentence', () => {

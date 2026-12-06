@@ -40,6 +40,8 @@ export function describeBackupProblem(code: string | null): string | null {
       return $localize`:@@problem.backup.deletion-not-allowed:The deletion was refused: the only complete backup is not deleted without saying so.`;
     case 'key_ring_mismatch':
       return $localize`:@@problem.backup.key-ring-mismatch:The key files of this installation do not match the key IDs of the backup.`;
+    case 'identity_mismatch':
+      return $localize`:@@problem.backup.identity-mismatch:The age identity that was given does not open the backup, which is encrypted for another recipient.`;
     case 'journal_unavailable':
       return $localize`:@@problem.backup.journal-unavailable:The revocation journal could not be read or written.`;
     case 'format_unknown':
@@ -66,6 +68,8 @@ export function describeBackupProblem(code: string | null): string | null {
       return $localize`:@@problem.backup.table-lock-timeout:A table stayed locked for longer than the run waits for it. The Job retries the run.`;
     case 'catalog_changed':
       return $localize`:@@problem.backup.catalog-changed:The schema changed while the run exported it.`;
+    case 'record_refused':
+      return $localize`:@@problem.backup.record-refused:The verification's database login may not write its record. It must be the replicas' login, not the backup's.`;
     case 'missing_pool_object':
       return $localize`:@@problem.backup.missing-pool-object:A blob that the backup lists is missing in the target.`;
     default:

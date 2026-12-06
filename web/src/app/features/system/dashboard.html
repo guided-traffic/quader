@@ -462,6 +462,26 @@
                     ><ng-container i18n="@@dashboard.backup.overdue">Overdue</ng-container></span
                   >
                 }
+                <!-- The worst the newest verification of the target says (R-BAK-019, Q-UI-1742), from the same summary. -->
+                @switch (b.verification?.kind) {
+                  @case ('findings') {
+                    <span class="state bad" data-testid="verification-mark"
+                      ><span class="material-icons" aria-hidden="true">error</span>{{ verificationFindings(b.verification) }}</span
+                    >
+                  }
+                  @case ('unverified') {
+                    <span class="state warn" data-testid="verification-mark"
+                      ><span class="material-icons" aria-hidden="true">warning</span
+                      ><ng-container i18n="@@dashboard.backup.unverified">Not verified</ng-container></span
+                    >
+                  }
+                  @case ('behind') {
+                    <span class="state warn" data-testid="verification-mark"
+                      ><span class="material-icons" aria-hidden="true">warning</span
+                      ><ng-container i18n="@@dashboard.backup.behind">Target behind</ng-container></span
+                    >
+                  }
+                }
               }
             </dd>
           </div>

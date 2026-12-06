@@ -1,5 +1,6 @@
 import { Locator, Page, Route, expect } from '@playwright/test';
 import { expandHoldsColumns } from './expand-holds';
+import { backupVerifications, dashboardVerification } from './backups';
 import { locale } from './paths';
 import { ui } from '../texts';
 import {
@@ -1105,7 +1106,10 @@ async function* storagePage(page: Page): AsyncGenerator<string> {
   for (const url of [overview, connections, damaged, history, problems, findings]) await page.unroute(url);
 }
 
-/** The dashboard (R-UI-266): as it opens, then the card Storage with the plan's two connections, one unreachable on a replica. */
+/**
+ * The dashboard (R-UI-266): as it opens, then the card Storage with the plan's two connections, one unreachable on a replica; then the
+ * row Last backup with the newest verification's findings beside it (R-UI-165).
+ */
 async function* dashboardStorage(page: Page): AsyncGenerator<string> {
   yield '';
   const overview = '**/api/v1/storage/overview**';
@@ -1113,6 +1117,7 @@ async function* dashboardStorage(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main section[aria-labelledby="dash-s3"] quader-storage-summary .tile')).toHaveCount(6);
   yield 'storage';
   await page.unroute(overview);
+  yield* dashboardVerification(page);
 }
 
 /** Opens every folded section of the explanation; false where there is none. */
@@ -4940,6 +4945,9 @@ export const screens: readonly Screen[] = [
   { id: 'admin-system-read', path: '/ui/admin/system', kinds: ['auditor'] },
   { id: 'admin-system-jobs', path: '/ui/admin/system/jobs', kinds: admins, de: true },
   { id: 'admin-system-backups', path: '/ui/admin/system/backups', kinds: admins },
+  // The verification of the target (R-BAK-019): the seed's findings and failure opened in their rows, then the card after a verification
+  // with findings, after a failed one, and on an installation never verified (renders/backups.ts).
+  { id: 'admin-system-backups-verification', path: '/ui/admin/system/backups', kinds: admins, walk: backupVerifications, de: true },
   // In German: the longest word of a heading, "Authentifizierungseinstellungen", which broke inside itself at 390 px (Q-UI-1091).
   { id: 'admin-settings-auth', path: '/ui/admin/settings/auth', kinds: admins, de: true },
   { id: 'admin-settings-general', path: '/ui/admin/settings/general', kinds: admins, walk: restrictedLevels },

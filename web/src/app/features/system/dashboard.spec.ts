@@ -218,6 +218,26 @@ describe('Admin dashboard (R-UI-038)', () => {
       expect(await seriousViolations(none.root)).toEqual([]);
     });
 
+    it('R-UI-165 R-BAK-019 the worst the newest verification says stands beside the last backup: findings red, not verified and a target behind as warnings', async () => {
+      const base = sampleSummary().verification;
+      const findings = await render(installation, (b) => (b.summaryResult = sampleSummary({ verification: { ...base, last: { ...base.last!, findingsCount: 2 } } })));
+      expect(text(backupRow(findings.root)!.querySelector('.state.bad')!)).toBe('error2 findings');
+      TestBed.resetTestingModule();
+
+      const never = await render(installation, (b) => (b.summaryResult = sampleSummary({ verification: { ...base, last: null, overdue: null, targetBehind: null } })));
+      expect(text(backupRow(never.root)!.querySelector('[data-testid="verification-mark"]')!)).toBe('warningNot verified');
+      TestBed.resetTestingModule();
+
+      const behind = await render(installation, (b) => (b.summaryResult = sampleSummary({ verification: { ...base, targetBehind: true } })));
+      expect(text(backupRow(behind.root)!.querySelector('.state.warn')!)).toBe('warningTarget behind');
+      expect(await seriousViolations(behind.root)).toEqual([]);
+      TestBed.resetTestingModule();
+
+      // No backup yet says it all: no verification's mark beside it.
+      const none = await render(installation, (b) => (b.summaryResult = sampleSummary({ lastSuccessAt: null, overdue: null, verification: { ...base, last: null } })));
+      expect(backupRow(none.root)!.querySelector('[data-testid="verification-mark"]')).toBeNull();
+    });
+
     it('R-UI-165 a summary the caller may not read leaves the row and the link out, and no error', async () => {
       const { root } = await render(installation, (b) => (b.failure = new ApiError(403, { code: 'forbidden' }, null)));
       expect(backupRow(root)).toBeNull();
