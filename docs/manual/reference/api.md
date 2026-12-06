@@ -765,6 +765,28 @@ Files and folders of a repository, their listing, statistics and deletion.
 
 </details>
 
+## `properties`
+
+Properties of files and folders (key and values, also set at deploy) and the administrator's property sets the editor offers.
+
+<details>
+<summary>10 operations</summary>
+
+| Summary | Operation | Permission |
+|---|---|---|
+| Read the properties of a file or folder | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/properties` | `read` on the repository |
+| Set and remove properties of a file or folder | `PATCH` `/api/v1/projects/{projectKey}/repositories/{repoKey}/properties` | `read` on the repository |
+| Remove properties of a file or folder | `DELETE` `/api/v1/projects/{projectKey}/repositories/{repoKey}/properties` | `read` on the repository |
+| List the property sets of a repository | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets` | `read` on the repository |
+| Choose the property sets of a repository | `PUT` `/api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets` | `manage` on the repository |
+| List the property sets | `GET` `/api/v1/property-sets` | `repositories:read-config` |
+| Create a property set | `POST` `/api/v1/property-sets` | `repositories:write-config` |
+| Read a property set | `GET` `/api/v1/property-sets/{name}` | `repositories:read-config` |
+| Replace a property set | `PUT` `/api/v1/property-sets/{name}` | `repositories:write-config` |
+| Delete a property set | `DELETE` `/api/v1/property-sets/{name}` | `repositories:write-config` |
+
+</details>
+
 ## `files`
 
 Raw file transfer below `/files/<projectKey>/<repoKey>/` (PUT, GET, HEAD, DELETE), without a format protocol, and the same transfer for the UI below `/api/v1/projects/{projectKey}/repositories/{repoKey}/content/` (GET, HEAD, PUT), which the session cookie authenticates.

@@ -5509,6 +5509,27 @@ func (e ProjectRole) Valid() bool {
 	}
 }
 
+// Defines values for PropertyDefinitionValueType.
+const (
+	PropertyDefinitionValueTypeAny    PropertyDefinitionValueType = "any"
+	PropertyDefinitionValueTypeMulti  PropertyDefinitionValueType = "multi"
+	PropertyDefinitionValueTypeSingle PropertyDefinitionValueType = "single"
+)
+
+// Valid indicates whether the value is a known member of the PropertyDefinitionValueType enum.
+func (e PropertyDefinitionValueType) Valid() bool {
+	switch e {
+	case PropertyDefinitionValueTypeAny:
+		return true
+	case PropertyDefinitionValueTypeMulti:
+		return true
+	case PropertyDefinitionValueTypeSingle:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RemoteDownloadDelivery.
 const (
 	DownloadDeliveryBlocked      RemoteDownloadDelivery = "blocked"
@@ -17565,6 +17586,22 @@ type ItemContentStatus string
 // ItemKind defines model for Item.Kind.
 type ItemKind string
 
+// ItemProperties The properties of a file or folder (R-STOR-020).
+type ItemProperties struct {
+	// Path The item's path.
+	Path string `json:"path"`
+
+	// Properties Each key with its values, in byte order; the keys below a reserved namespace included.
+	Properties map[string][]string `json:"properties"`
+
+	// ReservedPrefixes The namespaces Quader and the formats write (`quader.` and every format's, such as `npm.`): a key below one is shown and never
+	// written by a client.
+	ReservedPrefixes []string `json:"reservedPrefixes"`
+
+	// ResolvedFrom Through a virtual repository, the member that holds the item (as `Quader-Resolved-From` names it); absent otherwise.
+	ResolvedFrom *string `json:"resolvedFrom,omitempty"`
+}
+
 // ItemStats defines model for ItemStats.
 type ItemStats struct {
 	Downloads      int        `json:"downloads"`
@@ -21083,6 +21120,73 @@ type ProjectVisibilityResult struct {
 	Project Project `json:"project"`
 }
 
+// PropertiesPatch A JSON merge patch of an item's properties (RFC 7396): a string sets the key to that one value, an array of strings to those
+// values (an empty one removes the key), `null` removes the key. A key is 1 to 255 characters without control characters and
+// without `= , ; |`.
+type PropertiesPatch map[string]*PropertiesPatch_AdditionalProperties
+
+// PropertiesPatch0 defines model for PropertiesPatch.0.
+type PropertiesPatch0 = string
+
+// PropertiesPatch1 defines model for PropertiesPatch.1.
+type PropertiesPatch1 = []string
+
+// PropertiesPatch_AdditionalProperties defines model for PropertiesPatch.AdditionalProperties.
+type PropertiesPatch_AdditionalProperties struct {
+	union json.RawMessage
+}
+
+// PropertyDefinition One property of a set, as the editor offers it (R-STOR-021).
+type PropertyDefinition struct {
+	// AllowedValues The choice of a `single` or `multi` property; empty for `any`.
+	AllowedValues []string `json:"allowedValues"`
+
+	// DefaultValue The value the editor puts into the field; one of `allowedValues` where there are some; `null` for none.
+	DefaultValue *string `json:"defaultValue"`
+
+	// Property The property key.
+	Property string `json:"property"`
+
+	// ValueType `any`: a free value; `single`: one of `allowedValues`; `multi`: several of them.
+	ValueType PropertyDefinitionValueType `json:"valueType"`
+}
+
+// PropertyDefinitionValueType `any`: a free value; `single`: one of `allowedValues`; `multi`: several of them.
+type PropertyDefinitionValueType string
+
+// PropertySet A property set (R-STOR-021).
+type PropertySet struct {
+	CreatedAt   time.Time            `json:"createdAt"`
+	Description string               `json:"description"`
+	Name        string               `json:"name"`
+	Properties  []PropertyDefinition `json:"properties"`
+
+	// Repositories The repositories the set is assigned to, `<projectKey>/<repoKey>`, in byte order.
+	Repositories []string `json:"repositories"`
+
+	// Revision The revision, the ETag's value; an assignment through a repository raises it too.
+	Revision  int64     `json:"revision"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// PropertySetInput A property set as a create or a replace writes it (R-STOR-021).
+type PropertySetInput struct {
+	// Description What the set is for, shown in the editor; empty for none.
+	Description *string `json:"description,omitempty"`
+
+	// Name The set's name; a replace keeps the name of its path.
+	Name       string               `json:"name"`
+	Properties []PropertyDefinition `json:"properties"`
+
+	// Repositories The repositories the set is assigned to, `<projectKey>/<repoKey>`, local or remote; absent is none.
+	Repositories *[]string `json:"repositories,omitempty"`
+}
+
+// PropertySetList defines model for PropertySetList.
+type PropertySetList struct {
+	Items []PropertySet `json:"items"`
+}
+
 // PublicObjects The projects and the repositories whose artifacts are `public`, at most 100 of each in key order (R-API-056).
 type PublicObjects struct {
 	Projects []string `json:"projects"`
@@ -22064,6 +22168,12 @@ type RepositoryList_Items_Item struct {
 // malware_weakening_refused` for a project Owner). An absent member is the default.
 type RepositoryMalwareSettings struct {
 	OnlyChecked *bool `json:"onlyChecked,omitempty"`
+}
+
+// RepositoryPropertySetsInput The sets a repository has (R-STOR-021).
+type RepositoryPropertySetsInput struct {
+	// Sets The names of the sets; an empty list removes every set.
+	Sets []string `json:"sets"`
 }
 
 // RepositoryRead The answer of a read, by the caller's view.
@@ -29377,6 +29487,39 @@ type RemovePackageOwnerParams struct {
 	Release *bool `form:"release,omitempty" json:"release,omitempty"`
 }
 
+// DeleteItemPropertiesParams defines parameters for DeleteItemProperties.
+type DeleteItemPropertiesParams struct {
+	// Keys A key to remove; repeat the parameter for several (R-API-011).
+	Keys []string `form:"keys" json:"keys"`
+
+	// Recursive Remove the keys from every item below the path as well.
+	Recursive *bool `form:"recursive,omitempty" json:"recursive,omitempty"`
+
+	// Path The canonical path of a file or folder, without a leading or trailing slash. The repository root has no properties
+	// (`400 invalid_path`).
+	Path string `form:"path" json:"path"`
+}
+
+// GetItemPropertiesParams defines parameters for GetItemProperties.
+type GetItemPropertiesParams struct {
+	// Keys A key to read; repeat the parameter for several (R-API-011). Absent reads every key.
+	Keys *[]string `form:"keys,omitempty" json:"keys,omitempty"`
+
+	// Path The canonical path of a file or folder, without a leading or trailing slash. The repository root has no properties
+	// (`400 invalid_path`).
+	Path string `form:"path" json:"path"`
+}
+
+// PatchItemPropertiesParams defines parameters for PatchItemProperties.
+type PatchItemPropertiesParams struct {
+	// Recursive Apply the change to every item below the path as well.
+	Recursive *bool `form:"recursive,omitempty" json:"recursive,omitempty"`
+
+	// Path The canonical path of a file or folder, without a leading or trailing slash. The repository root has no properties
+	// (`400 invalid_path`).
+	Path string `form:"path" json:"path"`
+}
+
 // ReindexRepositoryParams defines parameters for ReindexRepository.
 type ReindexRepositoryParams struct {
 	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
@@ -29703,6 +29846,18 @@ type GetProjectUsageSubjectParamsPeriod string
 
 // SetProjectVisibilityParams defines parameters for SetProjectVisibility.
 type SetProjectVisibilityParams struct {
+	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
+	IfMatch IfMatch `json:"If-Match"`
+}
+
+// DeletePropertySetParams defines parameters for DeletePropertySet.
+type DeletePropertySetParams struct {
+	// IfMatch The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012).
+	IfMatch *IfMatchOptional `json:"If-Match,omitempty"`
+}
+
+// ReplacePropertySetParams defines parameters for ReplacePropertySet.
+type ReplacePropertySetParams struct {
 	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
 	IfMatch IfMatch `json:"If-Match"`
 }
@@ -31027,6 +31182,12 @@ type SetPackageDeprecationJSONRequestBody = PackageDeprecationInput
 // AddPackageOwnerJSONRequestBody defines body for AddPackageOwner for application/json ContentType.
 type AddPackageOwnerJSONRequestBody = PackageOwnerInput
 
+// PatchItemPropertiesApplicationMergePatchPlusJSONRequestBody defines body for PatchItemProperties for application/merge-patch+json ContentType.
+type PatchItemPropertiesApplicationMergePatchPlusJSONRequestBody = PropertiesPatch
+
+// SetRepositoryPropertySetsJSONRequestBody defines body for SetRepositoryPropertySets for application/json ContentType.
+type SetRepositoryPropertySetsJSONRequestBody = RepositoryPropertySetsInput
+
 // CreateRepositoryServiceAccountJSONRequestBody defines body for CreateRepositoryServiceAccount for application/json ContentType.
 type CreateRepositoryServiceAccountJSONRequestBody = NewRepositoryServiceAccount
 
@@ -31083,6 +31244,12 @@ type TestUpstreamJSONRequestBody = UpstreamTestRequest
 
 // SetProjectVisibilityJSONRequestBody defines body for SetProjectVisibility for application/json ContentType.
 type SetProjectVisibilityJSONRequestBody = ProjectVisibilityRequest
+
+// CreatePropertySetJSONRequestBody defines body for CreatePropertySet for application/json ContentType.
+type CreatePropertySetJSONRequestBody = PropertySetInput
+
+// ReplacePropertySetJSONRequestBody defines body for ReplacePropertySet for application/json ContentType.
+type ReplacePropertySetJSONRequestBody = PropertySetInput
 
 // CreateScimGroupJSONRequestBody defines body for CreateScimGroup for application/json ContentType.
 type CreateScimGroupJSONRequestBody = ScimDocument
@@ -31735,6 +31902,68 @@ func (t LimitWho) MarshalJSON() ([]byte, error) {
 }
 
 func (t *LimitWho) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsPropertiesPatch0 returns the union data inside the PropertiesPatch_AdditionalProperties as a PropertiesPatch0
+func (t PropertiesPatch_AdditionalProperties) AsPropertiesPatch0() (PropertiesPatch0, error) {
+	var body PropertiesPatch0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPropertiesPatch0 overwrites any union data inside the PropertiesPatch_AdditionalProperties as the provided PropertiesPatch0
+func (t *PropertiesPatch_AdditionalProperties) FromPropertiesPatch0(v PropertiesPatch0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergePropertiesPatch0 performs a merge with any union data inside the PropertiesPatch_AdditionalProperties, using the provided PropertiesPatch0
+func (t *PropertiesPatch_AdditionalProperties) MergePropertiesPatch0(v PropertiesPatch0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsPropertiesPatch1 returns the union data inside the PropertiesPatch_AdditionalProperties as a PropertiesPatch1
+func (t PropertiesPatch_AdditionalProperties) AsPropertiesPatch1() (PropertiesPatch1, error) {
+	var body PropertiesPatch1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPropertiesPatch1 overwrites any union data inside the PropertiesPatch_AdditionalProperties as the provided PropertiesPatch1
+func (t *PropertiesPatch_AdditionalProperties) FromPropertiesPatch1(v PropertiesPatch1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergePropertiesPatch1 performs a merge with any union data inside the PropertiesPatch_AdditionalProperties, using the provided PropertiesPatch1
+func (t *PropertiesPatch_AdditionalProperties) MergePropertiesPatch1(v PropertiesPatch1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t PropertiesPatch_AdditionalProperties) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *PropertiesPatch_AdditionalProperties) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
@@ -33063,6 +33292,21 @@ type ServerInterface interface {
 	// RemovePackageOwner Remove an owner, or release the name with its last owner
 	// (DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/owners/{owner})
 	RemovePackageOwner(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, packageName string, owner string, params RemovePackageOwnerParams)
+	// DeleteItemProperties Remove properties of a file or folder
+	// (DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/properties)
+	DeleteItemProperties(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, params DeleteItemPropertiesParams)
+	// GetItemProperties Read the properties of a file or folder
+	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/properties)
+	GetItemProperties(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, params GetItemPropertiesParams)
+	// PatchItemProperties Set and remove properties of a file or folder
+	// (PATCH /api/v1/projects/{projectKey}/repositories/{repoKey}/properties)
+	PatchItemProperties(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, params PatchItemPropertiesParams)
+	// ListRepositoryPropertySets List the property sets of a repository
+	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets)
+	ListRepositoryPropertySets(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string)
+	// SetRepositoryPropertySets Choose the property sets of a repository
+	// (PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets)
+	SetRepositoryPropertySets(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string)
 	// ReindexRepository Rebuild the derived metadata of a repository
 	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/reindex)
 	ReindexRepository(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey, params ReindexRepositoryParams)
@@ -33237,6 +33481,21 @@ type ServerInterface interface {
 	// SetProjectVisibility Set the visibility level of a project
 	// (PUT /api/v1/projects/{projectKey}/visibility)
 	SetProjectVisibility(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, params SetProjectVisibilityParams)
+	// ListPropertySets List the property sets
+	// (GET /api/v1/property-sets)
+	ListPropertySets(w http.ResponseWriter, r *http.Request)
+	// CreatePropertySet Create a property set
+	// (POST /api/v1/property-sets)
+	CreatePropertySet(w http.ResponseWriter, r *http.Request)
+	// DeletePropertySet Delete a property set
+	// (DELETE /api/v1/property-sets/{name})
+	DeletePropertySet(w http.ResponseWriter, r *http.Request, name string, params DeletePropertySetParams)
+	// GetPropertySet Read a property set
+	// (GET /api/v1/property-sets/{name})
+	GetPropertySet(w http.ResponseWriter, r *http.Request, name string)
+	// ReplacePropertySet Replace a property set
+	// (PUT /api/v1/property-sets/{name})
+	ReplacePropertySet(w http.ResponseWriter, r *http.Request, name string, params ReplacePropertySetParams)
 	// ListRepositories List repositories
 	// (GET /api/v1/repositories)
 	ListRepositories(w http.ResponseWriter, r *http.Request, params ListRepositoriesParams)
@@ -48962,6 +49221,281 @@ func (siw *ServerInterfaceWrapper) RemovePackageOwner(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// DeleteItemProperties operation middleware
+func (siw *ServerInterfaceWrapper) DeleteItemProperties(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteItemPropertiesParams
+
+	// ------------- Required query parameter "keys" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "keys", r.URL.Query(), &params.Keys, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "keys"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "keys", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "recursive" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "recursive", r.URL.Query(), &params.Recursive, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "recursive"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "recursive", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteItemProperties(w, r, projectKey, repoKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetItemProperties operation middleware
+func (siw *ServerInterfaceWrapper) GetItemProperties(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetItemPropertiesParams
+
+	// ------------- Optional query parameter "keys" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "keys", r.URL.Query(), &params.Keys, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "keys"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "keys", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetItemProperties(w, r, projectKey, repoKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PatchItemProperties operation middleware
+func (siw *ServerInterfaceWrapper) PatchItemProperties(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PatchItemPropertiesParams
+
+	// ------------- Optional query parameter "recursive" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "recursive", r.URL.Query(), &params.Recursive, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "recursive"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "recursive", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PatchItemProperties(w, r, projectKey, repoKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRepositoryPropertySets operation middleware
+func (siw *ServerInterfaceWrapper) ListRepositoryPropertySets(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRepositoryPropertySets(w, r, projectKey, repoKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetRepositoryPropertySets operation middleware
+func (siw *ServerInterfaceWrapper) SetRepositoryPropertySets(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetRepositoryPropertySets(w, r, projectKey, repoKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ReindexRepository operation middleware
 func (siw *ServerInterfaceWrapper) ReindexRepository(w http.ResponseWriter, r *http.Request) {
 
@@ -52182,6 +52716,164 @@ func (siw *ServerInterfaceWrapper) SetProjectVisibility(w http.ResponseWriter, r
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetProjectVisibility(w, r, projectKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPropertySets operation middleware
+func (siw *ServerInterfaceWrapper) ListPropertySets(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPropertySets(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreatePropertySet operation middleware
+func (siw *ServerInterfaceWrapper) CreatePropertySet(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreatePropertySet(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeletePropertySet operation middleware
+func (siw *ServerInterfaceWrapper) DeletePropertySet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeletePropertySetParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatchOptional
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeletePropertySet(w, r, name, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPropertySet operation middleware
+func (siw *ServerInterfaceWrapper) GetPropertySet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPropertySet(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplacePropertySet operation middleware
+func (siw *ServerInterfaceWrapper) ReplacePropertySet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReplacePropertySetParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplacePropertySet(w, r, name, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -59777,6 +60469,16 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/ci/issuances", wrapper.ListProjectCiIssuances)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/items", wrapper.DeleteItem)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/items", wrapper.GetItem)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/properties", wrapper.DeleteItemProperties)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/properties", wrapper.GetItemProperties)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/properties", wrapper.PatchItemProperties)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets", wrapper.ListRepositoryPropertySets)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets", wrapper.SetRepositoryPropertySets)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/property-sets", wrapper.ListPropertySets)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/property-sets", wrapper.CreatePropertySet)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/property-sets/{name}", wrapper.DeletePropertySet)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/property-sets/{name}", wrapper.GetPropertySet)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/property-sets/{name}", wrapper.ReplacePropertySet)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/links", wrapper.ListFileLinks)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/links", wrapper.CreateFileLink)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/links/{linkId}", wrapper.RevokeFileLink)

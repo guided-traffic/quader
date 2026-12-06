@@ -4778,6 +4778,163 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/properties": {
+        parameters: {
+            query: {
+                /**
+                 * @description The canonical path of a file or folder, without a leading or trailing slash. The repository root has no properties
+                 *     (`400 invalid_path`).
+                 */
+                path: string;
+            };
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                repoKey: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read the properties of a file or folder
+         * @description The properties of the item at `path` (R-STOR-020, R-API-026): each key with its values, in byte order, `{}` when it has none;
+         *     with `keys`, only the keys named (repeat the parameter per key; a comma cannot occur in a key, so `keys=a,b` answers `400`).
+         *     The keys below a reserved namespace are shown with the others: `reservedPrefixes` names the namespaces (`quader.` and every
+         *     format's, `npm.` and so on), whose keys Quader writes and no client does. Through a virtual repository the answer is the
+         *     properties of the item it serves, from the first member that holds the path and that the caller may read (the local members
+         *     in order, then the remote members' caches; no upstream is asked), named by `resolvedFrom`. Needs `read` on the path; a path the
+         *     caller may not read answers `404`, like a missing one.
+         */
+        get: operations["getItemProperties"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove properties of a file or folder
+         * @description Removes the keys named by `keys` (at least one; repeat the parameter per key), with all their values, from the item and, with
+         *     `recursive=true`, from every item below it (R-STOR-020, R-API-026). The same as a merge patch that sets each key to `null`:
+         *     the same permission, refusals and audit event.
+         */
+        delete: operations["deleteItemProperties"];
+        options?: never;
+        head?: never;
+        /**
+         * Set and remove properties of a file or folder
+         * @description A JSON merge patch (RFC 7396) of the item's properties (R-STOR-020, R-API-026): a string sets the key to that one value, an
+         *     array of strings to those values (an empty array removes the key), `null` removes the key, and a key the body does not name
+         *     stays. A key is 1 to 255 characters without control characters and without `= , ; |`; a value at most 2,400 characters without
+         *     control characters but tab (`422 validation_failed`, one entry per offender). A key below a reserved namespace answers
+         *     `422 reserved_property`. With `recursive=true` the change applies to the item and every item below it in one transaction; the
+         *     files Quader generates are left as they are. Needs `annotate` on the path and, with `recursive`, on every item it changes,
+         *     decided before anything changes (`403` and nothing changes otherwise); the declaration below decides `read`, so that a caller
+         *     who reads a virtual repository learns `405`: a virtual repository's properties are read only, change them in the member that
+         *     holds the item. An item Quader generates answers `409 generated_item`. More items than `storage.properties.max_recursive_items`
+         *     (100,000 by default) answer `422 property_subtree_too_large`, an item past `storage.properties.max_values_per_item` (1,000 by
+         *     default) `422 property_values_exceeded`; nothing changes then. A storage quota never refuses it. Writes one
+         *     `artifact.properties_changed` for the request, whatever the number of items.
+         */
+        patch: operations["patchItemProperties"];
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                repoKey: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the property sets of a repository
+         * @description The property sets assigned to the repository, with their definitions, by name (R-STOR-021): what the editor of an item's
+         *     properties offers. A virtual repository has none. Needs `read` on the repository.
+         */
+        get: operations["listRepositoryPropertySets"];
+        /**
+         * Choose the property sets of a repository
+         * @description Replaces the sets assigned to the repository by the names given (R-STOR-021); an empty list removes every set. A name no set
+         *     has answers `422` at its entry, a virtual repository `405`. Each set added or removed takes a new revision and writes
+         *     `property_set.repositories_changed`. Needs `manage` on the repository (an instance administrator holds it everywhere). Answers
+         *     the repository's sets as `GET` does.
+         */
+        put: operations["setRepositoryPropertySets"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/property-sets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the property sets
+         * @description Every property set of the installation with its definitions and the repositories it is assigned to, by name (R-STOR-021).
+         *     Needs `repositories:read-config`.
+         */
+        get: operations["listPropertySets"];
+        put?: never;
+        /**
+         * Create a property set
+         * @description Stores a property set (R-STOR-021): a name of 1 to 64 letters, digits, dots, hyphens and underscores, a description, its
+         *     definitions in the editor's order and the repositories it is assigned to (`<projectKey>/<repoKey>`, local or remote). A
+         *     definition names a property key (the rules of a key; never below a reserved namespace, `422 reserved_property` at its entry),
+         *     its `valueType` (`any`: a free value; `single`: one of `allowedValues`; `multi`: several of them), and a `defaultValue` the
+         *     editor puts into the field (one of the allowed values where there are some). At most 200 definitions, 1,000 allowed values
+         *     each, 1,000 repositories. The server does not enforce a set: it is what the editor offers. A name a set has answers
+         *     `409 already_exists`. Writes `property_set.created` and, for its repositories, `property_set.repositories_changed`. Needs
+         *     `repositories:write-config`.
+         */
+        post: operations["createPropertySet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/property-sets/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The set's name. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a property set
+         * @description The set with its definitions and repositories (R-STOR-021). Needs `repositories:read-config`.
+         */
+        get: operations["getPropertySet"];
+        /**
+         * Replace a property set
+         * @description Replaces the set's description, definitions and repositories (R-STOR-021), with the rules of `createPropertySet`; the name
+         *     stays (a `name` in the body is ignored). An assignment made through a repository's settings raises the set's revision too, so
+         *     the editor never overwrites one it has not seen. Writes `property_set.updated` and, when the repositories change,
+         *     `property_set.repositories_changed`. Needs `repositories:write-config`.
+         */
+        put: operations["replacePropertySet"];
+        post?: never;
+        /**
+         * Delete a property set
+         * @description Deletes the set (R-STOR-021). A set assigned to a repository answers `409 property_set_in_use`, whose member `repositories`
+         *     names them: remove it from them first. Honours `If-Match` when sent. Writes `property_set.deleted`. Needs
+         *     `repositories:write-config`.
+         */
+        delete: operations["deletePropertySet"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{projectKey}/repositories/{repoKey}/links": {
         parameters: {
             query?: never;
@@ -4958,6 +5115,11 @@ export interface paths {
          *     an existing folder). A path names a file or a folder, never both (`409 path_conflict`). The
          *     answer is the item description, sent only after the object is durable in the object store and
          *     the item committed.
+         *     Properties of the file come with the header `Quader-Properties` or as matrix parameters directly
+         *     after the repository key, `PUT /files/web/generic-local;build.number=17;targets=linux,darwin/app.tgz`
+         *     (R-STOR-009): a value list separated by `,` and a key named again give several values, keys and
+         *     values are percent-decoded once, and only that segment is read, so a file name with `;` keeps its
+         *     name. Both need `annotate` besides `deploy`.
          */
         put: operations["deployFile"];
         post?: never;
@@ -17039,6 +17201,79 @@ export interface components {
             sha512?: string;
             sha1?: string;
             md5?: string;
+        };
+        /** @description The properties of a file or folder (R-STOR-020). */
+        ItemProperties: {
+            /** @description The item's path. */
+            path: string;
+            /** @description Each key with its values, in byte order; the keys below a reserved namespace included. */
+            properties: {
+                [key: string]: string[];
+            };
+            /**
+             * @description The namespaces Quader and the formats write (`quader.` and every format's, such as `npm.`): a key below one is shown and never
+             *     written by a client.
+             */
+            reservedPrefixes: string[];
+            /** @description Through a virtual repository, the member that holds the item (as `Quader-Resolved-From` names it); absent otherwise. */
+            resolvedFrom?: string;
+        };
+        /**
+         * @description A JSON merge patch of an item's properties (RFC 7396): a string sets the key to that one value, an array of strings to those
+         *     values (an empty one removes the key), `null` removes the key. A key is 1 to 255 characters without control characters and
+         *     without `= , ; |`.
+         */
+        PropertiesPatch: {
+            [key: string]: string | string[] | null;
+        };
+        /** @description One property of a set, as the editor offers it (R-STOR-021). */
+        PropertyDefinition: {
+            /** @description The property key. */
+            property: string;
+            /**
+             * @description `any`: a free value; `single`: one of `allowedValues`; `multi`: several of them.
+             * @enum {string}
+             */
+            valueType: "any" | "single" | "multi";
+            /** @description The value the editor puts into the field; one of `allowedValues` where there are some; `null` for none. */
+            defaultValue: string | null;
+            /** @description The choice of a `single` or `multi` property; empty for `any`. */
+            allowedValues: string[];
+        };
+        /** @description A property set as a create or a replace writes it (R-STOR-021). */
+        PropertySetInput: {
+            /** @description The set's name; a replace keeps the name of its path. */
+            name: string;
+            /** @description What the set is for, shown in the editor; empty for none. */
+            description?: string;
+            properties: components["schemas"]["PropertyDefinition"][];
+            /** @description The repositories the set is assigned to, `<projectKey>/<repoKey>`, local or remote; absent is none. */
+            repositories?: string[];
+        };
+        /** @description A property set (R-STOR-021). */
+        PropertySet: {
+            name: string;
+            description: string;
+            properties: components["schemas"]["PropertyDefinition"][];
+            /** @description The repositories the set is assigned to, `<projectKey>/<repoKey>`, in byte order. */
+            repositories: string[];
+            /**
+             * Format: int64
+             * @description The revision, the ETag's value; an assignment through a repository raises it too.
+             */
+            revision: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        PropertySetList: {
+            items: components["schemas"]["PropertySet"][];
+        };
+        /** @description The sets a repository has (R-STOR-021). */
+        RepositoryPropertySetsInput: {
+            /** @description The names of the sets; an empty list removes every set. */
+            sets: string[];
         };
         /** @description The description of a file or folder (R-STOR-016, R-STOR-007). */
         Item: {
@@ -35611,6 +35846,466 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
+    getItemProperties: {
+        parameters: {
+            query: {
+                /**
+                 * @description The canonical path of a file or folder, without a leading or trailing slash. The repository root has no properties
+                 *     (`400 invalid_path`).
+                 */
+                path: string;
+                /** @description A key to read; repeat the parameter for several (R-API-011). Absent reads every key. */
+                keys?: string[];
+            };
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                repoKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The properties. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "path": "tools/widget/2.3/widget-2.3.bin",
+                     *       "properties": {
+                     *         "build.number": [
+                     *           "17"
+                     *         ],
+                     *         "qa.status": [
+                     *           "passed"
+                     *         ],
+                     *         "targets": [
+                     *           "darwin",
+                     *           "linux"
+                     *         ]
+                     *       },
+                     *       "reservedPrefixes": [
+                     *         "ansible.",
+                     *         "clamav.",
+                     *         "deb.",
+                     *         "npm.",
+                     *         "nuget.",
+                     *         "oci.",
+                     *         "quader."
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ItemProperties"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deleteItemProperties: {
+        parameters: {
+            query: {
+                /**
+                 * @description The canonical path of a file or folder, without a leading or trailing slash. The repository root has no properties
+                 *     (`400 invalid_path`).
+                 */
+                path: string;
+                /** @description A key to remove; repeat the parameter for several (R-API-011). */
+                keys: string[];
+                /** @description Remove the keys from every item below the path as well. */
+                recursive?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                repoKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The properties are removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description A virtual repository: its properties are read only (`Allow: GET`). */
+            405: {
+                headers: {
+                    Allow?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    patchItemProperties: {
+        parameters: {
+            query: {
+                /**
+                 * @description The canonical path of a file or folder, without a leading or trailing slash. The repository root has no properties
+                 *     (`400 invalid_path`).
+                 */
+                path: string;
+                /** @description Apply the change to every item below the path as well. */
+                recursive?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                repoKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "qa.status": "passed",
+                 *       "targets": [
+                 *         "linux",
+                 *         "darwin"
+                 *       ],
+                 *       "obsolete": null
+                 *     }
+                 */
+                "application/merge-patch+json": components["schemas"]["PropertiesPatch"];
+            };
+        };
+        responses: {
+            /** @description The properties are changed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description A virtual repository: its properties are read only (`Allow: GET`). */
+            405: {
+                headers: {
+                    Allow?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listRepositoryPropertySets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                repoKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The repository's sets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PropertySetList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    setRepositoryPropertySets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                repoKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "sets": [
+                 *         "build",
+                 *         "release"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["RepositoryPropertySetsInput"];
+            };
+        };
+        responses: {
+            /** @description The repository's sets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PropertySetList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description A virtual repository: its properties are read only, so it takes no sets (`Allow: GET`). */
+            405: {
+                headers: {
+                    Allow?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listPropertySets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PropertySetList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    createPropertySet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "build",
+                 *       "description": "What the CI records about a build.",
+                 *       "properties": [
+                 *         {
+                 *           "property": "build.number",
+                 *           "valueType": "any",
+                 *           "defaultValue": null,
+                 *           "allowedValues": []
+                 *         },
+                 *         {
+                 *           "property": "qa.status",
+                 *           "valueType": "single",
+                 *           "defaultValue": "pending",
+                 *           "allowedValues": [
+                 *             "pending",
+                 *             "passed",
+                 *             "failed"
+                 *           ]
+                 *         }
+                 *       ],
+                 *       "repositories": [
+                 *         "web/generic-local"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["PropertySetInput"];
+            };
+        };
+        responses: {
+            /** @description The set. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PropertySet"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getPropertySet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The set's name. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The set. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PropertySet"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    replacePropertySet: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012). */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description The set's name. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PropertySetInput"];
+            };
+        };
+        responses: {
+            /** @description The set. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PropertySet"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deletePropertySet: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012). */
+                "If-Match"?: components["parameters"]["IfMatchOptional"];
+            };
+            path: {
+                /** @description The set's name. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The set is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
     listFileLinks: {
         parameters: {
             query?: {
@@ -35973,6 +36668,14 @@ export interface operations {
                 "Repr-Digest"?: string;
                 /** @description `*` makes the deploy create-only. */
                 "If-None-Match"?: string;
+                /**
+                 * @description Properties of the deployed file (R-STOR-009): a structured-field dictionary (RFC 8941) of strings or inner lists of strings,
+                 *     `ci.run="8812", targets=("linux" "darwin")`, with display strings (RFC 9651, `%"caf%c3%a9"`) for other characters. They need
+                 *     `annotate` besides `deploy`, decided before the body is read (`403` and nothing stored). A key named here replaces that
+                 *     key's values; the file keeps its other properties on an overwrite. A key below a reserved namespace answers
+                 *     `422 reserved_property`, a malformed field `400 invalid_header`. A folder is created without properties.
+                 */
+                "Quader-Properties"?: string;
             };
             path: {
                 /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
@@ -36033,6 +36736,7 @@ export interface operations {
             409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
             413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -36221,6 +36925,14 @@ export interface operations {
                 "Repr-Digest"?: string;
                 /** @description `*` makes the deploy create-only. */
                 "If-None-Match"?: string;
+                /**
+                 * @description Properties of the deployed file (R-STOR-009): a structured-field dictionary (RFC 8941) of strings or inner lists of strings,
+                 *     `ci.run="8812", targets=("linux" "darwin")`, with display strings (RFC 9651, `%"caf%c3%a9"`) for other characters. They need
+                 *     `annotate` besides `deploy`, decided before the body is read (`403` and nothing stored). A key named here replaces that
+                 *     key's values; the file keeps its other properties on an overwrite. A key below a reserved namespace answers
+                 *     `422 reserved_property`, a malformed field `400 invalid_header`. A folder is created without properties.
+                 */
+                "Quader-Properties"?: string;
             };
             path: {
                 /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
@@ -36279,6 +36991,7 @@ export interface operations {
             409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
             413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

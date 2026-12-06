@@ -575,6 +575,21 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/children` | `listChildren` | action `read` on `path.projectKey`/`path.repoKey` |
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/stats` | `getItemStats` | action `read` on `path.projectKey`/`path.repoKey` |
 
+**properties**
+
+| Method and path | Operation | Permission |
+|---|---|---|
+| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/properties` | `getItemProperties` | action `read` on `path.projectKey`/`path.repoKey`; through a virtual repository the serving member's item ([R-STOR-020](../spec/storage.md#r-stor-020--item-properties)) |
+| `PATCH /api/v1/projects/{projectKey}/repositories/{repoKey}/properties` | `patchItemProperties` | action `read` on `path.projectKey`/`path.repoKey`; the files service decides `annotate` on the path and, with `recursive`, on every item below it (a virtual repository answers `405`) |
+| `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/properties` | `deleteItemProperties` | action `read` on `path.projectKey`/`path.repoKey`; `annotate` as the merge patch |
+| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets` | `listRepositoryPropertySets` | action `read` on `path.projectKey`/`path.repoKey` |
+| `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets` | `setRepositoryPropertySets` | action `manage` on `path.projectKey`/`path.repoKey` |
+| `GET /api/v1/property-sets` | `listPropertySets` | `repositories:read-config` |
+| `POST /api/v1/property-sets` | `createPropertySet` | `repositories:write-config` |
+| `GET /api/v1/property-sets/{name}` | `getPropertySet` | `repositories:read-config` |
+| `PUT /api/v1/property-sets/{name}` | `replacePropertySet` | `repositories:write-config` |
+| `DELETE /api/v1/property-sets/{name}` | `deletePropertySet` | `repositories:write-config`; `409 property_set_in_use` while assigned |
+
 **files**
 
 | Method and path | Operation | Permission |

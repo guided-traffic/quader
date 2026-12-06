@@ -157,6 +157,8 @@ tags:
   # >>> M1 files
   - name: items
     description: Files and folders of a repository, their listing, statistics and deletion.
+  - name: properties
+    description: Properties of files and folders (key and values, also set at deploy) and the administrator's property sets the editor offers.
   - name: files
     description: Raw file transfer below `/files/<projectKey>/<repoKey>/` (PUT, GET, HEAD, DELETE), without a format protocol, and the same transfer for the UI below `/api/v1/projects/{projectKey}/repositories/{repoKey}/content/` (GET, HEAD, PUT), which the session cookie authenticates.
   # <<< M1 files
@@ -12748,6 +12750,521 @@ paths:
           $ref: "#/components/responses/Internal"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /api/v1/projects/{projectKey}/repositories/{repoKey}/properties:
+    parameters:
+      - $ref: "#/components/parameters/ProjectKey"
+      - name: repoKey
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: path
+        in: query
+        required: true
+        description: |
+          The canonical path of a file or folder, without a leading or trailing slash. The repository root has no properties
+          (`400 invalid_path`).
+        schema:
+          type: string
+    get:
+      operationId: getItemProperties
+      tags: [properties]
+      summary: Read the properties of a file or folder
+      description: |
+        The properties of the item at `path` (R-STOR-020, R-API-026): each key with its values, in byte order, `{}` when it has none;
+        with `keys`, only the keys named (repeat the parameter per key; a comma cannot occur in a key, so `keys=a,b` answers `400`).
+        The keys below a reserved namespace are shown with the others: `reservedPrefixes` names the namespaces (`quader.` and every
+        format's, `npm.` and so on), whose keys Quader writes and no client does. Through a virtual repository the answer is the
+        properties of the item it serves, from the first member that holds the path and that the caller may read (the local members
+        in order, then the remote members' caches; no upstream is asked), named by `resolvedFrom`. Needs `read` on the path; a path the
+        caller may not read answers `404`, like a missing one.
+      x-quader-permission:
+        action: read
+        repository: path.repoKey
+        project: path.projectKey
+        path: query.path
+      parameters:
+        - name: keys
+          in: query
+          required: false
+          description: A key to read; repeat the parameter for several (R-API-011). Absent reads every key.
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
+      responses:
+        "200":
+          description: The properties.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemProperties"
+              example:
+                path: tools/widget/2.3/widget-2.3.bin
+                properties:
+                  build.number: ["17"]
+                  qa.status: [passed]
+                  targets: [darwin, linux]
+                reservedPrefixes: [ansible., clamav., deb., npm., nuget., oci., quader.]
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    patch:
+      operationId: patchItemProperties
+      tags: [properties]
+      summary: Set and remove properties of a file or folder
+      description: |
+        A JSON merge patch (RFC 7396) of the item's properties (R-STOR-020, R-API-026): a string sets the key to that one value, an
+        array of strings to those values (an empty array removes the key), `null` removes the key, and a key the body does not name
+        stays. A key is 1 to 255 characters without control characters and without `= , ; |`; a value at most 2,400 characters without
+        control characters but tab (`422 validation_failed`, one entry per offender). A key below a reserved namespace answers
+        `422 reserved_property`. With `recursive=true` the change applies to the item and every item below it in one transaction; the
+        files Quader generates are left as they are. Needs `annotate` on the path and, with `recursive`, on every item it changes,
+        decided before anything changes (`403` and nothing changes otherwise); the declaration below decides `read`, so that a caller
+        who reads a virtual repository learns `405`: a virtual repository's properties are read only, change them in the member that
+        holds the item. An item Quader generates answers `409 generated_item`. More items than `storage.properties.max_recursive_items`
+        (100,000 by default) answer `422 property_subtree_too_large`, an item past `storage.properties.max_values_per_item` (1,000 by
+        default) `422 property_values_exceeded`; nothing changes then. A storage quota never refuses it. Writes one
+        `artifact.properties_changed` for the request, whatever the number of items.
+      x-quader-permission:
+        action: read
+        repository: path.repoKey
+        project: path.projectKey
+        path: query.path
+      parameters:
+        - name: recursive
+          in: query
+          required: false
+          description: Apply the change to every item below the path as well.
+          schema:
+            type: boolean
+            default: false
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/PropertiesPatch"
+            example:
+              qa.status: passed
+              targets: [linux, darwin]
+              obsolete: null
+      responses:
+        "204":
+          description: The properties are changed.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "405":
+          description: 'A virtual repository: its properties are read only (`Allow: GET`).'
+          headers:
+            Allow:
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    delete:
+      operationId: deleteItemProperties
+      tags: [properties]
+      summary: Remove properties of a file or folder
+      description: |
+        Removes the keys named by `keys` (at least one; repeat the parameter per key), with all their values, from the item and, with
+        `recursive=true`, from every item below it (R-STOR-020, R-API-026). The same as a merge patch that sets each key to `null`:
+        the same permission, refusals and audit event.
+      x-quader-permission:
+        action: read
+        repository: path.repoKey
+        project: path.projectKey
+        path: query.path
+      parameters:
+        - name: keys
+          in: query
+          required: true
+          description: A key to remove; repeat the parameter for several (R-API-011).
+          style: form
+          explode: true
+          schema:
+            type: array
+            minItems: 1
+            items:
+              type: string
+        - name: recursive
+          in: query
+          required: false
+          description: Remove the keys from every item below the path as well.
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "204":
+          description: The properties are removed.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "405":
+          description: 'A virtual repository: its properties are read only (`Allow: GET`).'
+          headers:
+            Allow:
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets:
+    parameters:
+      - $ref: "#/components/parameters/ProjectKey"
+      - name: repoKey
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listRepositoryPropertySets
+      tags: [properties]
+      summary: List the property sets of a repository
+      description: |
+        The property sets assigned to the repository, with their definitions, by name (R-STOR-021): what the editor of an item's
+        properties offers. A virtual repository has none. Needs `read` on the repository.
+      x-quader-permission:
+        action: read
+        repository: path.repoKey
+        project: path.projectKey
+      responses:
+        "200":
+          description: The repository's sets.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PropertySetList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    put:
+      operationId: setRepositoryPropertySets
+      tags: [properties]
+      summary: Choose the property sets of a repository
+      description: |
+        Replaces the sets assigned to the repository by the names given (R-STOR-021); an empty list removes every set. A name no set
+        has answers `422` at its entry, a virtual repository `405`. Each set added or removed takes a new revision and writes
+        `property_set.repositories_changed`. Needs `manage` on the repository (an instance administrator holds it everywhere). Answers
+        the repository's sets as `GET` does.
+      x-quader-permission:
+        action: manage
+        repository: path.repoKey
+        project: path.projectKey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RepositoryPropertySetsInput"
+            example:
+              sets: [build, release]
+      responses:
+        "200":
+          description: The repository's sets.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PropertySetList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "405":
+          description: 'A virtual repository: its properties are read only, so it takes no sets (`Allow: GET`).'
+          headers:
+            Allow:
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/property-sets:
+    get:
+      operationId: listPropertySets
+      tags: [properties]
+      summary: List the property sets
+      description: |
+        Every property set of the installation with its definitions and the repositories it is assigned to, by name (R-STOR-021).
+        Needs `repositories:read-config`.
+      x-quader-permission:
+        permission: repositories:read-config
+      responses:
+        "200":
+          description: The sets.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PropertySetList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    post:
+      operationId: createPropertySet
+      tags: [properties]
+      summary: Create a property set
+      description: |
+        Stores a property set (R-STOR-021): a name of 1 to 64 letters, digits, dots, hyphens and underscores, a description, its
+        definitions in the editor's order and the repositories it is assigned to (`<projectKey>/<repoKey>`, local or remote). A
+        definition names a property key (the rules of a key; never below a reserved namespace, `422 reserved_property` at its entry),
+        its `valueType` (`any`: a free value; `single`: one of `allowedValues`; `multi`: several of them), and a `defaultValue` the
+        editor puts into the field (one of the allowed values where there are some). At most 200 definitions, 1,000 allowed values
+        each, 1,000 repositories. The server does not enforce a set: it is what the editor offers. A name a set has answers
+        `409 already_exists`. Writes `property_set.created` and, for its repositories, `property_set.repositories_changed`. Needs
+        `repositories:write-config`.
+      x-quader-permission:
+        permission: repositories:write-config
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PropertySetInput"
+            example:
+              name: build
+              description: What the CI records about a build.
+              properties:
+                - {property: build.number, valueType: any, defaultValue: null, allowedValues: []}
+                - {property: qa.status, valueType: single, defaultValue: pending, allowedValues: [pending, passed, failed]}
+              repositories: [web/generic-local]
+      responses:
+        "201":
+          description: The set.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PropertySet"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/property-sets/{name}:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        description: The set's name.
+        schema:
+          type: string
+    get:
+      operationId: getPropertySet
+      tags: [properties]
+      summary: Read a property set
+      description: The set with its definitions and repositories (R-STOR-021). Needs `repositories:read-config`.
+      x-quader-permission:
+        permission: repositories:read-config
+      responses:
+        "200":
+          description: The set.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PropertySet"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    put:
+      operationId: replacePropertySet
+      tags: [properties]
+      summary: Replace a property set
+      description: |
+        Replaces the set's description, definitions and repositories (R-STOR-021), with the rules of `createPropertySet`; the name
+        stays (a `name` in the body is ignored). An assignment made through a repository's settings raises the set's revision too, so
+        the editor never overwrites one it has not seen. Writes `property_set.updated` and, when the repositories change,
+        `property_set.repositories_changed`. Needs `repositories:write-config`.
+      x-quader-permission:
+        permission: repositories:write-config
+      x-quader-if-match: required
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PropertySetInput"
+      responses:
+        "200":
+          description: The set.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PropertySet"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    delete:
+      operationId: deletePropertySet
+      tags: [properties]
+      summary: Delete a property set
+      description: |
+        Deletes the set (R-STOR-021). A set assigned to a repository answers `409 property_set_in_use`, whose member `repositories`
+        names them: remove it from them first. Honours `If-Match` when sent. Writes `property_set.deleted`. Needs
+        `repositories:write-config`.
+      x-quader-permission:
+        permission: repositories:write-config
+      parameters:
+        - $ref: "#/components/parameters/IfMatchOptional"
+      responses:
+        "204":
+          description: The set is deleted.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /api/v1/projects/{projectKey}/repositories/{repoKey}/links:
     parameters:
       - $ref: "#/components/parameters/ProjectKey"
@@ -13287,6 +13804,11 @@ paths:
         an existing folder). A path names a file or a folder, never both (`409 path_conflict`). The
         answer is the item description, sent only after the object is durable in the object store and
         the item committed.
+        Properties of the file come with the header `Quader-Properties` or as matrix parameters directly
+        after the repository key, `PUT /files/web/generic-local;build.number=17;targets=linux,darwin/app.tgz`
+        (R-STOR-009): a value list separated by `,` and a key named again give several values, keys and
+        values are percent-decoded once, and only that segment is read, so a file name with `;` keeps its
+        name. Both need `annotate` besides `deploy`.
       x-quader-permission:
         action: deploy
         repository: path.repoKey
@@ -13301,6 +13823,16 @@ paths:
         - name: If-None-Match
           in: header
           description: "`*` makes the deploy create-only."
+          schema:
+            type: string
+        - name: Quader-Properties
+          in: header
+          description: |
+            Properties of the deployed file (R-STOR-009): a structured-field dictionary (RFC 8941) of strings or inner lists of strings,
+            `ci.run="8812", targets=("linux" "darwin")`, with display strings (RFC 9651, `%"caf%c3%a9"`) for other characters. They need
+            `annotate` besides `deploy`, decided before the body is read (`403` and nothing stored). A key named here replaces that
+            key's values; the file keeps its other properties on an overwrite. A key below a reserved namespace answers
+            `422 reserved_property`, a malformed field `400 invalid_header`. A folder is created without properties.
           schema:
             type: string
       requestBody:
@@ -13357,6 +13889,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
@@ -13593,6 +14127,16 @@ paths:
           description: "`*` makes the deploy create-only."
           schema:
             type: string
+        - name: Quader-Properties
+          in: header
+          description: |
+            Properties of the deployed file (R-STOR-009): a structured-field dictionary (RFC 8941) of strings or inner lists of strings,
+            `ci.run="8812", targets=("linux" "darwin")`, with display strings (RFC 9651, `%"caf%c3%a9"`) for other characters. They need
+            `annotate` besides `deploy`, decided before the body is read (`403` and nothing stored). A key named here replaces that
+            key's values; the file keeps its other properties on an overwrite. A key below a reserved namespace answers
+            `422 reserved_property`, a malformed field `400 invalid_header`. A folder is created without properties.
+          schema:
+            type: string
       requestBody:
         required: false
         content:
@@ -13647,6 +14191,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
@@ -36808,6 +37354,144 @@ components:
         md5:
           type: string
           pattern: "^[0-9a-f]{32}$"
+    ItemProperties:
+      type: object
+      description: The properties of a file or folder (R-STOR-020).
+      required: [path, properties, reservedPrefixes]
+      properties:
+        path:
+          type: string
+          description: The item's path.
+        properties:
+          type: object
+          description: Each key with its values, in byte order; the keys below a reserved namespace included.
+          additionalProperties:
+            type: array
+            items:
+              type: string
+        reservedPrefixes:
+          type: array
+          description: |
+            The namespaces Quader and the formats write (`quader.` and every format's, such as `npm.`): a key below one is shown and never
+            written by a client.
+          items:
+            type: string
+        resolvedFrom:
+          type: string
+          description: Through a virtual repository, the member that holds the item (as `Quader-Resolved-From` names it); absent otherwise.
+    PropertiesPatch:
+      type: object
+      description: |
+        A JSON merge patch of an item's properties (RFC 7396): a string sets the key to that one value, an array of strings to those
+        values (an empty one removes the key), `null` removes the key. A key is 1 to 255 characters without control characters and
+        without `= , ; |`.
+      additionalProperties:
+        oneOf:
+          - type: string
+            maxLength: 2400
+          - type: array
+            items:
+              type: string
+              maxLength: 2400
+          - type: "null"
+    PropertyDefinition:
+      type: object
+      description: One property of a set, as the editor offers it (R-STOR-021).
+      required: [property, valueType, defaultValue, allowedValues]
+      properties:
+        property:
+          type: string
+          maxLength: 255
+          description: The property key.
+        valueType:
+          type: string
+          enum: [any, single, multi]
+          description: "`any`: a free value; `single`: one of `allowedValues`; `multi`: several of them."
+        defaultValue:
+          type: [string, "null"]
+          maxLength: 2400
+          description: The value the editor puts into the field; one of `allowedValues` where there are some; `null` for none.
+        allowedValues:
+          type: array
+          maxItems: 1000
+          description: The choice of a `single` or `multi` property; empty for `any`.
+          items:
+            type: string
+            maxLength: 2400
+    PropertySetInput:
+      type: object
+      description: A property set as a create or a replace writes it (R-STOR-021).
+      required: [name, properties]
+      properties:
+        name:
+          type: string
+          pattern: "^[A-Za-z0-9._-]{1,64}$"
+          maxLength: 64
+          description: The set's name; a replace keeps the name of its path.
+        description:
+          type: string
+          maxLength: 1024
+          description: What the set is for, shown in the editor; empty for none.
+        properties:
+          type: array
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/PropertyDefinition"
+        repositories:
+          type: array
+          maxItems: 1000
+          description: The repositories the set is assigned to, `<projectKey>/<repoKey>`, local or remote; absent is none.
+          items:
+            type: string
+            maxLength: 65
+    PropertySet:
+      type: object
+      description: A property set (R-STOR-021).
+      required: [name, description, properties, repositories, revision, createdAt, updatedAt]
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        properties:
+          type: array
+          items:
+            $ref: "#/components/schemas/PropertyDefinition"
+        repositories:
+          type: array
+          description: The repositories the set is assigned to, `<projectKey>/<repoKey>`, in byte order.
+          items:
+            type: string
+        revision:
+          type: integer
+          format: int64
+          description: The revision, the ETag's value; an assignment through a repository raises it too.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    PropertySetList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PropertySet"
+    RepositoryPropertySetsInput:
+      type: object
+      description: The sets a repository has (R-STOR-021).
+      required: [sets]
+      properties:
+        sets:
+          type: array
+          maxItems: 1000
+          description: The names of the sets; an empty list removes every set.
+          items:
+            type: string
+            maxLength: 64
     Item:
       type: object
       description: The description of a file or folder (R-STOR-016, R-STOR-007).

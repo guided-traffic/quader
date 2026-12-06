@@ -48,6 +48,10 @@ var ifMatchExempt = map[string]string{
 	"patchScimUser":    "SCIM, ETag advertised as unsupported (R-AUTH-039)",
 	"replaceScimGroup": "SCIM, ETag advertised as unsupported (R-AUTH-039)",
 	"patchScimGroup":   "SCIM, ETag advertised as unsupported (R-AUTH-039)",
+	// R-STOR-020: a merge patch of an item's properties names the keys it changes and leaves the others; R-STOR-021: a repository's
+	// choice of sets is one list of names, and each set it adds or removes takes a new revision for the set's own editor.
+	"patchItemProperties":       "a delta of the keys it names (R-API-012, R-STOR-020)",
+	"setRepositoryPropertySets": "sets one list of one repository; the last write wins and a repeat changes nothing (R-STOR-021)",
 }
 
 // ifMatchOnReplace are the PUT operations that create a resource where none exists and replace it where one does (Q-API-354):
