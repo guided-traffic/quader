@@ -375,7 +375,9 @@ at most about nine layers of about 142 MB (141,735,981 bytes on 2026-11-20). A r
 which layer is good. A layer that the run stored and whose archive then failed the checks of R-VULN-035 (`archive_limit`) stays, and the
 next build's run does the same. What makes it real: a publisher that ships broken builds for days, one stored layer per build, four a day,
 until a run succeeds and the trim takes them two days after they were stored. A repository of the installation's own keeps every layer it
-holds: that is its operator's to keep, and the general cache cleanup of R-REPO-046, which would apply an own remote's period, is not built.
+holds unless its operator gives it a period: without `remote.cache.unusedRetentionHours` a remote keeps everything (D11), and with one the
+general cache cleanup of R-REPO-046 (the task `remote-cache-cleanup` of
+[R-STOR-045](../spec/storage.md#r-stor-045--unused-remote-cache-expiry), built on 2026-12-05) lets the unused layers go, never the layer in use.
 
 ### H-1181 · A scanner pod whose own process is taken over answers every detection it serves
 

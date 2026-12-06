@@ -105,7 +105,7 @@ func TestR_AUTHZ_026_AnOwnerWritesRemoteRepositoriesWithinTheRules(t *testing.T)
 			t.Fatalf("%d repositories", n)
 		}
 	})
-	t.Run("R-REPO-037 an Owner chooses no outbound path of its own", func(t *testing.T) {
+	t.Run("R-REPO-024 R-REPO-037-unbuilt an Owner chooses no outbound path of its own", func(t *testing.T) {
 		wantProblem(t, f.do(f.alice, "POST", repos,
 			remote("owner-net", map[string]any{"url": upstream, "sourceNetwork": "10.99.0.0/24"}, nil)), 422, "outbound_path_restricted")
 		wantProblem(t, f.do(f.alice, "POST", repos,
@@ -123,7 +123,7 @@ func TestR_AUTHZ_026_AnOwnerWritesRemoteRepositoriesWithinTheRules(t *testing.T)
 		wantStatus(t, f.do(f.alice, "POST", probe, map[string]any{"format": "npm", "remote": map[string]any{"url": upstream}}), 200, "")
 		wantStatus(t, f.do(f.admin, "POST", probe, map[string]any{"format": "npm", "remote": reference}), 200, "")
 	})
-	t.Run("R-REPO-037 an administrator creates the same repositories", func(t *testing.T) {
+	t.Run("R-REPO-024 R-REPO-037-unbuilt an administrator creates the same repositories", func(t *testing.T) {
 		wantStatus(t, f.do(f.admin, "POST", repos, remote("admin-ref", reference, nil)), 201, "")
 		routed := map[string]any{"url": upstream, "sourceNetwork": "10.99.0.0/24", "outboundProxy": map[string]any{"mode": "direct"}}
 		wantStatus(t, f.do(f.admin, "POST", repos, remote("admin-net", routed, nil)), 201, "")

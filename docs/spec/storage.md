@@ -9,6 +9,9 @@ R-STOR-043 and R-STOR-045
 cleanup rules (R-STOR-037 to R-STOR-042) are built; there are no repository caps beside them, a rule's `keepNewest` bounds what a
 repository keeps ([Q-STOR-643](#q-stor-643--no-repository-caps-a-cleanup-rules-keepnewest-is-the-one-way-to-bound-versions), the
 owner's O1 of 2026-12-06).
+R-STOR-043 and R-STOR-044 (build cleanup, repository caps) and R-STOR-034's `proxy_credentials_file`, which a replica refuses at
+start; the format hook `VersionGroup` is not in the contract (below). The cleanup rules (R-STOR-037 to R-STOR-042) and the
+unused remote-cache expiry (R-STOR-045, its cached files; the metadata entries are H-2583) are built.
 
 This page specifies how Quader keeps package content and the metadata that describes it: the
 content-addressed blob store on one or several S3-compatible object-store connections (INV-4,

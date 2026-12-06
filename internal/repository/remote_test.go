@@ -361,7 +361,7 @@ func TestRemoteNotApplicable(t *testing.T) {
 			t.Fatalf("a remote that keeps everything warns: %+v", v.warnings)
 		}
 	})
-	t.Run("R-REPO-037 the direct proxy mode is built", func(t *testing.T) {
+	t.Run("R-REPO-024 R-REPO-037-unbuilt the direct proxy mode is built", func(t *testing.T) {
 		d, v := validateRemoteDoc(t, `{"outboundProxy":{"mode":"direct"}}`)
 		if err := v.err(); err != nil {
 			t.Fatal(err)

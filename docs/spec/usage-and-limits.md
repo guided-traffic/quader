@@ -1,9 +1,9 @@
 # Usage and limits
 
 Status: specification of walk item W-26 (the owner's decisions of 2026-11-19); built. A Bastion as a place of the rules (W-34, the owner's
-decisions 24 to 28 of 2026-11-26, R-LIM-043 to R-LIM-046, Q-LIM-300 to Q-LIM-309) is specified in [A Bastion as a place](#a-bastion-as-a-place) and **not built**; it
+decisions 24 to 28 of 2026-11-26, R-LIM-043 to R-LIM-046, Q-LIM-300 to Q-LIM-309) is specified in [A Bastion as a place](#a-bastion-as-a-place) and built on 2026-11-26 (W-34's packages E8, E9b and E12); it
 revises in place R-LIM-001, R-LIM-011, R-LIM-013, R-LIM-018, R-LIM-026, R-LIM-027, R-LIM-029, R-LIM-030 and the list Later, each with a
-marked sentence of what the code does until its package lands. The code is described in
+marked sentence of what the code does. The code is described in
 [docs/developer/usage-and-limits.md](../developer/usage-and-limits.md); what it does not do yet is named on
 [security/usage-and-limits.md](../security/usage-and-limits.md) and below.
 
@@ -96,7 +96,7 @@ unit a person asked for (an image with all its parts, an install), never a singl
 | 23 | "Option A, default darf aber großzügiger sein als 2, wir bauen hier enterprise software für große firmen": the limit of parallel downloads counts every transfer in progress, as before, and is named what it is, `parallelTransfers`, "parallel transfers", wherever a person or a client reads it, with what one pull or install costs; the built-in values are generous, sized for large companies | R-LIM-004, R-LIM-007, R-LIM-010, R-LIM-024, R-LIM-041, [Q-LIM-293](#q-lim-293--the-limit-counts-transfers-and-is-named-parallel-transfers), [Q-LIM-294](#q-lim-294--the-built-in-parallel-transfers-are-set-from-a-measurement-of-the-clients) |
 
 The owner decided five more on 2026-11-26 in his working paper of W-34 and W-35 (stored at 11:51), for a Bastion; the paper's ids are in
-brackets. They are specified and not built ([A Bastion as a place](#a-bastion-as-a-place)):
+brackets. They are specified and built ([A Bastion as a place](#a-bastion-as-a-place)):
 
 | # | Decision of the owner, 2026-11-26 | Where |
 |---|---|---|
@@ -121,7 +121,7 @@ every built-in figure that bounds normal use, and tells him so. No built-in figu
 | Window | The time a figure counts over: one second (with a burst, so the window of the request figure is `burst ÷ rate` seconds), one hour, one day. Windows are rolling (R-LIM-018). |
 | Profile | A named set of every figure (R-LIM-010); an empty figure is unlimited. Built-in profiles: Unlimited, Standard, Technical, Restricted, Anonymous; an instance administrator adds own ones. |
 | Assignment (rule) | A place, a "who" (a single user, a single technical token, a CI project, an address or address range, a group, or every caller of a kind), a profile and optional overrides of single figures (R-LIM-011). |
-| Place | Where a rule is set and where its budget counts: the instance, a project, or a repository; and a Bastion (R-LIM-043, specified on 2026-11-26, not built). |
+| Place | Where a rule is set and where its budget counts: the instance, a project, or a repository; and a Bastion (R-LIM-043, specified and built on 2026-11-26). |
 | Budget key | A subject together with the place whose rule applied to a request (R-LIM-014). Every counter of a subject is a counter of one budget key. |
 | Ceiling | A remote repository's limit for a class of callers taken together: all anonymous callers, or all signed-in callers (R-LIM-015). |
 | Mode | `audit` or `enforce`, one setting of the instance (R-LIM-026). In Audit every decision is computed and recorded, none applied. |
@@ -2356,7 +2356,7 @@ Not part of this step, named by the owner on 2026-11-19 or by this page:
 - **The storage quota** of a repository and of a project ([storage.md](storage.md) R-STOR-029, R-STOR-049). *Taken up by the owner on 2026-12-06 (#68) and built there; it is no figure of a profile here.*
 - **The Bastion's own limits**: what a Bastion serves from its cache is not counted on the main installation; the Bastion keeps its
   blocking stages ([bastion.md](bastion.md)). *Taken up by the owner on 2026-11-26 (decisions 24 to 28) and specified in [A Bastion as a place](#a-bastion-as-a-place),
-  not built.*
+  built the same day.*
 - **A monthly window.**
 
 ## Security notes

@@ -158,7 +158,7 @@ func TestHopPolicy(t *testing.T) {
 		}
 	})
 
-	t.Run("R-REPO-036 a rotated secret applies to the next request", func(t *testing.T) {
+	t.Run("R-REPO-033 R-REPO-036-unbuilt a rotated secret applies to the next request", func(t *testing.T) {
 		origin, _, atOrigin, _ := redirectPair(t)
 		p := policyFor(t, origin, false)
 		cur := "one"

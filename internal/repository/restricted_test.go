@@ -68,26 +68,26 @@ func TestR_AUTHZ_026_RestrictedRemoteRules(t *testing.T) {
 			map[string]string{"/remote/password": "secret_value_required"},
 		},
 		{
-			"R-REPO-037 a create chooses no outbound path", "", routed,
+			"R-REPO-024 R-REPO-037-unbuilt a create chooses no outbound path", "", routed,
 			map[string]string{"/remote/sourceNetwork": "outbound_path_restricted", "/remote/outboundProxy/mode": "outbound_path_restricted"},
 		},
-		{"R-REPO-037 the stored path stays with url and hosts", routed, routed, nil},
+		{"R-REPO-024 R-REPO-037-unbuilt the stored path stays with url and hosts", routed, routed, nil},
 		{
-			"R-REPO-037 the stored path does not follow a new url", routed,
+			"R-REPO-024 R-REPO-037-unbuilt the stored path does not follow a new url", routed,
 			`{` + elsewhr + `,"sourceNetwork":"10.99.0.0/24","outboundProxy":{"mode":"direct"},"extraHosts":[{"pattern":"cdn.example.test"}]}`,
 			map[string]string{"/remote/sourceNetwork": "outbound_path_restricted", "/remote/outboundProxy/mode": "outbound_path_restricted"},
 		},
 		{
-			"R-REPO-037 nor a new extra host", routed,
+			"R-REPO-024 R-REPO-037-unbuilt nor a new extra host", routed,
 			`{"url":"https://partner.example.test/","sourceNetwork":"10.99.0.0/24","outboundProxy":{"mode":"direct"},"extraHosts":[{"pattern":"cdn.example.test"},{"pattern":"*"}]}`,
 			map[string]string{"/remote/sourceNetwork": "outbound_path_restricted", "/remote/outboundProxy/mode": "outbound_path_restricted"},
 		},
 		{
-			"R-REPO-037 another source network", routed,
+			"R-REPO-024 R-REPO-037-unbuilt another source network", routed,
 			`{"url":"https://partner.example.test/","sourceNetwork":"10.98.0.0/24","outboundProxy":{"mode":"direct"},"extraHosts":[{"pattern":"cdn.example.test"}]}`,
 			map[string]string{"/remote/sourceNetwork": "outbound_path_restricted"},
 		},
-		{"R-REPO-037 the defaults are always allowed", routed, `{` + elsewhr + `,"sourceNetwork":null,"outboundProxy":{"mode":"default"}}`, nil},
+		{"R-REPO-024 R-REPO-037-unbuilt the defaults are always allowed", routed, `{` + elsewhr + `,"sourceNetwork":null,"outboundProxy":{"mode":"default"}}`, nil},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

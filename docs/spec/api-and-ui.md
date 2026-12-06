@@ -12,6 +12,13 @@ R-UI-028 (explainer), R-UI-032 (the page `/admin/settings/sign-in`), R-UI-034 (t
 invalidates a cache), R-UI-013 (copy and move dialog), R-UI-014 (trash can), R-UI-015 (file search), R-UI-023 (quick setup),
 R-UI-028 (the explainer's entry points in a file's Details, the no-access state and the claim tester), R-UI-032 (the page `/admin/settings/sign-in`), R-UI-034 (trash can and offline mode in the storage settings),
 R-UI-039 (webhooks), R-UI-040 (builds) and R-UI-279 to R-UI-281 (the CI view, connected accounts, picking a pipeline); the decision blocks record the state at the time of their decision.
+R-API-027 (copy, move, trash can), R-API-028 (artifact search), R-API-029 (the README cache table), R-API-034 (effective permissions
+and explanation), R-API-036 (format helper operations), R-API-041 (webhooks), R-API-042 (build information), R-API-043 (the
+cleanup rules of build records and one stop of every open run; the cleanup rules' operations are built), R-API-044 (configuration as
+code), R-API-045 (diagnostics), R-API-046 (SCIM), R-API-048 (the owners on the package page; the operations are built), R-UI-002 (the session expiry warning), R-UI-008 (images embedded in a README), R-UI-011 (the control that
+invalidates a cache), R-UI-013 (copy and move dialog), R-UI-014 (trash can), R-UI-015 (file search), R-UI-023 (quick setup),
+R-UI-028 (explainer), R-UI-032 (the page `/admin/settings/sign-in`), R-UI-034 (trash can and offline mode in the storage settings),
+R-UI-039 (webhooks) and R-UI-040 (builds); the decision blocks record the state at the time of their decision.
 
 This page specifies Quader's management HTTP API and the Angular UI built on it. Part A fixes the
 conventions every management endpoint follows: base path and versioning, the OpenAPI 3.1 contract,
@@ -1323,7 +1330,7 @@ Priority: **MVP** · Covers: quader-only
 | `/api/v1/storage/…` (summary, damaged-blobs; storage tasks run through `/api/v1/system/tasks/…`) | Garbage collection, orphan sweep, scrub, storage summary, damaged blobs | R-API-040 | [storage.md](storage.md) |
 | `/api/v1/webhooks…` | Webhooks (P1) | R-API-041 | [operations-and-observability.md](operations-and-observability.md) |
 | `/api/v1/builds…` | Build information (P1) | R-API-042 | the page `builds.md` (prefix `R-BLD`), written before P1 build work starts (Q-API-5) |
-| `/api/v1/retention/…` | Retention and cleanup (P1) | R-API-043 | [storage.md](storage.md) |
+| `/api/v1/cleanup-rules…`, `/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules…`, `/api/v1/cleanup-runs…`, `/api/v1/cleanup-marks/…` | Cleanup rules and runs (P1) | R-API-043 | [storage.md](storage.md) |
 | `/api/v1/config/…` | Configuration as code (P1) | R-API-044 | [operations-and-observability.md](operations-and-observability.md) |
 | `/api/v1/scim/v2/…` | SCIM (P1) | R-API-046 | [identity-and-authentication.md](identity-and-authentication.md) |
 | `/api/v1/projects`, `/api/v1/projects/{projectKey}`, `…/members…`, `…/principals` | Projects and their members; what a project holds is listed in the rows of its family above | R-API-047 | [authorization.md](authorization.md) |
@@ -3714,20 +3721,25 @@ Acceptance criteria:
 - Uploading a build record for run `42` and then `GET …/runs/latest/artifacts` lists the record's
   artifacts with download URLs that resolve.
 
-### R-API-043 · Retention and cleanup policies
+### R-API-043 · Cleanup rules and runs
 Priority: **P1** · Covers: ADMAPI-085, ADMAPI-086, ADMAPI-088
 
-Owned by [storage.md](storage.md): `/api/v1/retention/policies` (list, create),
-`/api/v1/retention/policies/{key}` (read, replace, delete), `…/enable`, `…/disable`,
-`…/runs` (start with `dryRun`), `/api/v1/retention/policies/disable-all`,
-`/api/v1/retention/runs` (list and filters), `/api/v1/retention/runs/{runId}` with `…/stop`,
-`…/report` (`text/csv`) and `…/items`, and `/api/v1/retention/runs/stop-all`. Permissions on the
-owning page.
+Owned by [storage.md](storage.md#r-stor-037--cleanup-rule-model-and-lifecycle), whose R-STOR-037 table holds every operation and its
+permission: a repository's rules under `/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules` and the instance-wide
+ones under `/api/v1/cleanup-rules` (list, create, read, replace, delete, `…/preview`, `…/{ruleKey}/runs` with `{"dryRun": true}` for a
+preview, `…/execute`, `…/marks`, `…/exceptions`), `POST /api/v1/cleanup-rules/disable-all`, the runs under `/api/v1/cleanup-runs`
+(list, read, `…/items`, `…/report` as `text/csv`, `…/stop`) and `POST /api/v1/cleanup-marks/{markId}/keep`. A rule is enabled and
+disabled by its member `enabled` in a replace. Built ([cleanup_api.go](../../internal/api/v1/cleanup_api.go), tag `cleanup`).
+
+Not built: the rules of build records, which wait for the build records of R-STOR-043, and one operation that stops every open
+run at once (`disable-all` lets the open runs finish, R-STOR-041; each run stops by its own `…/stop`).
 
 Acceptance criteria:
 
-- A dry run of a policy "keep the last 2 versions" on a package with 5 versions reports 3
-  candidates and deletes nothing; the real run deletes 3.
+- A rule `{"conditions": {"keepNewest": 2}}` with `"action": "delete"` over a package with four versions removes the older two and
+  keeps the newest two; a preview (`{"dryRun": true}`) selects without removing anything, and its report lists every selected
+  version (`TestR_STOR_040_DeleteRulesTimesAndTheGate`, `TestR_STOR_041_PreviewMarkKeepExecute`,
+  [test/integration/cleanup](../../test/integration/cleanup/cleanup_test.go)).
 
 ### R-API-044 · Configuration as code
 Priority: **P1** · Covers: ADMAPI-072, ADMAPI-073, ADMAPI-084

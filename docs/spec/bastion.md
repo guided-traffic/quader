@@ -23,15 +23,12 @@ R-BAS-023, R-BAS-034, R-BAS-040, R-BAS-052, R-BAS-054, R-BAS-058, R-BAS-073, R-B
 H-1242, and takes the interface's version 5, so that the handover takes 6. The owner's decisions of 2026-11-26 on a Bastion's limits, its
 configuration from the main installation, the throughput between the two and a Bastion that names nothing of the main installation (W-34)
 are specified in [Limits, configuration and throughput from the main installation](#limits-configuration-and-throughput-from-the-main-installation) (R-BAS-093 to R-BAS-099,
-Q-BAS-320 to Q-BAS-339) and **not built**, except the rows of R-BAS-099 that package E16 built (Q-BAS-425 to Q-BAS-428), the anonymous
-token and the anonymous documents of R-BAS-094 that package E14a built (Q-BAS-435 to Q-BAS-437), the addresses a Bastion connects
-from (R-BAS-017, the member `egress` of R-BAS-093, package E13, built on 2026-11-26 with Q-BAS-430 to Q-BAS-433) and the refusal of
-writes at the Bastion in the five error shapes (R-BAS-095, package E15, built on 2026-11-26 with Q-BAS-450 to Q-BAS-453), and the
-registry token's payload version 2 (row 8 of R-BAS-099, package E17, built on 2026-11-26 with W-35's P8: R-BAS-114 and R-BAS-115, the
-inventory of what a forward relays in R-BAS-029, Q-BAS-385 to Q-BAS-389); they revise in place R-BAS-002, R-BAS-009, R-BAS-010, R-BAS-014 to R-BAS-017, R-BAS-023,
+Q-BAS-320 to Q-BAS-339) and built on 2026-11-26 in W-34's packages (E17 with W-35's P8: R-BAS-114 and R-BAS-115, the
+inventory of what a forward relays in R-BAS-029, Q-BAS-385 to Q-BAS-389), except the anonymous `/v2/_catalog`, which is forwarded
+under the ceiling until W-35's public catalogue answers it (R-BAS-094, row 14 of R-BAS-099); they revise in place R-BAS-002, R-BAS-009, R-BAS-010, R-BAS-014 to R-BAS-017, R-BAS-023,
 R-BAS-025, R-BAS-029, R-BAS-031, R-BAS-035 to R-BAS-038, R-BAS-046, R-BAS-051, R-BAS-052, R-BAS-054, R-BAS-058, R-BAS-059, R-BAS-071,
 R-BAS-074, Q-BAS-15, Q-BAS-21, Q-BAS-38, Q-BAS-43, Q-BAS-74, Q-BAS-88, Q-BAS-116, Q-BAS-118, Q-BAS-123, Q-BAS-315, H-388, H-1244, H-2272,
-H-2273 and H-2277, each with a marked sentence of what the code does until its package lands. The owner's wish of 2026-11-26 that a Bastion stays connected
+H-2273 and H-2277, each with a marked sentence of what the code does. The owner's wish of 2026-11-26 that a Bastion stays connected
 after a fresh database is specified and built in [A registration the configuration declares](#a-registration-the-configuration-declares)
 (R-BAS-127, Q-BAS-465 to Q-BAS-469, H-2366 and H-2367). The documentation of a Bastion's web interface (the owner's B.5 of W-35) is
 specified and built in [The documentation of the Bastion's web interface](#the-documentation-of-the-bastions-web-interface) (R-BAS-124
