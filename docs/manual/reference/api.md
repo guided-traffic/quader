@@ -451,7 +451,7 @@ The caller's UI preferences.
 Permission policies, system roles and role bindings, and the permission checks of the caller.
 
 <details>
-<summary>20 operations</summary>
+<summary>21 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -475,6 +475,7 @@ Permission policies, system roles and role bindings, and the permission checks o
 | What the caller may do | `GET` `/api/v1/authz/me` | Signed in |
 | Check repository actions for the caller | `POST` `/api/v1/authz/check` | Signed in |
 | Who holds actions on a coordinate, and who may publish there | `GET` `/api/v1/authz/effective` | Signed in |
+| Why a principal can or cannot act on a coordinate | `POST` `/api/v1/authz/explain` | Signed in |
 
 </details>
 

@@ -3271,6 +3271,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/authz/explain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Why a principal can or cannot act on a coordinate
+         * @description The decision explanation of R-AUTHZ-024: the decision for each asked action on a coordinate of a repository, with the trace of
+         *     the evaluator that enforces it (R-AUTHZ-015), run in trace mode. The trace names, in evaluation order, the state of the principal
+         *     or the token, the endpoint's exposure rule (only when `endpoint` is named), the repository, the gate of a virtual repository and
+         *     its deploy target, and per action `content:bypass`, the visibility level, `content:metadata-read`, every source that grants it
+         *     (a policy with the principal of the set it names, a project role with the member it came through, the repository's own service
+         *     account, a CI mapping's inline grant), the token's scope, a CI token's caps, and for `deploy` on a name of a local repository the
+         *     package ownership with the name's owners and reservation (R-AUTHZ-018). `decision`, `reason` and `status` are those the
+         *     enforcement gives a request for the first refused action in the order asked; the step that decided carries `decides`.
+         *
+         *     Who is explained: `principal` (a user, a group as what its membership gives, a service account, a CI mapping as its policy
+         *     grants and its inline grants, a template `conditional`, or `anonymous`), or `token` (a personal, technical or CI token by its
+         *     ID, with its scope and a CI token's frozen grants), or neither: the caller's own credential. Naming a principal needs
+         *     `policies:read` and `identities:read`; naming a token needs `tokens:read` as well, except the caller's own token (a session or
+         *     an inheriting token names any of its own tokens, a narrowed token only itself). Every other caller gets 403 before the
+         *     reference is resolved. A CI token is refused with 403 `ci_token_restricted`, as on every operation of the management API
+         *     that is not of the action form (Q-CI-18); a job's refusal is explained by a holder of `tokens:read` with the token's ID. The
+         *     caller's own explanation answers a repository it may not read exactly as a missing one, and names a name's owners only where it
+         *     may read the package. An explanation contains no token value and no claim beyond the issuance record (R-CI-020), contacts no
+         *     upstream, records no audit event and counts no decision. The work is bounded: at most six evaluations of the subject on the
+         *     index, one principal or token lookup, and at most two read-only transactions of a few statements (a CI mapping's row; a name's ownership).
+         */
+        post: operations["explainPermissions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/formats": {
         parameters: {
             query?: never;
@@ -15849,6 +15888,166 @@ export interface components {
             ordinal?: number;
             /** @description The grant's repository selectors and package or path patterns as the mapping writes them. */
             template?: string[];
+        };
+        /** @description The question of an explanation (R-AUTHZ-024): who, where and which actions. At most one of `principal` and `token`; neither explains the caller's own credential. At most one of `package` and `path`; a path is decided on the package its format gives it. */
+        PermissionExplainRequest: {
+            /** @description A principal reference (R-AUTHZ-002): `user:<name>`, `group:<name>`, `sa:<name>`, `sa:<projectKey>/<name>`, `sa:<projectKey>/<repositoryKey>/<name>`, `ci:<issuer>/<mapping>`, `ci:<issuer>/<projectKey>/<mapping>` or `anonymous`. */
+            principal?: string;
+            /**
+             * Format: uuid
+             * @description The ID of a personal, technical or CI token; never its value.
+             */
+            token?: string;
+            /** @description The repository, `<projectKey>/<repoKey>`. */
+            repository: string;
+            /** @description A package name, as the format spells it; the answer names it normalized. */
+            package?: string;
+            /** @description A canonical path in the repository; it is decided on the package its format gives it. */
+            path?: string;
+            /** @description The actions to explain, each one in full; the decision is the one of the first refused action in this order. */
+            actions: ("read" | "annotate" | "deploy" | "overwrite" | "delete" | "manage")[];
+            /** @description A configured endpoint whose exposure rules (R-EP-013) are applied and explained; without it the exposure of no endpoint is applied, which the answer says with `coordinate.endpoint: null`. */
+            endpoint?: string;
+        };
+        /** @description The decision and its trace (R-AUTHZ-024). */
+        PermissionExplanation: {
+            /** @enum {string} */
+            decision: "allow" | "deny";
+            /** @description The reason code of R-AUTHZ-029 the enforcement gives (`allow.grant`, `deny.scope`, `deny.ownership`, …). */
+            reason: string;
+            /**
+             * @description The status a request for the actions would get; 404 where the refusal hides the repository (R-AUTHZ-016).
+             * @enum {integer}
+             */
+            status: 200 | 401 | 403 | 404;
+            /** @description A CI mapping explained without a token: an inline grant whose selectors or patterns render from a job's claims may give a refused action to some of its jobs. The answer for one job needs one of its tokens. */
+            conditional: boolean;
+            subject: components["schemas"]["ExplanationSubject"];
+            coordinate: components["schemas"]["ExplanationCoordinate"];
+            /** @description The checks in evaluation order; per action from `bypass` on. */
+            steps: components["schemas"]["ExplanationStep"][];
+            /**
+             * Format: int64
+             * @description The epoch of the index that answered (R-AUTHZ-032).
+             */
+            epoch: number;
+        };
+        /** @description Who was explained, as the decision point sees it. */
+        ExplanationSubject: {
+            /** @description The principal reference; a token's owner for a token, `group:<name>` for a group. */
+            principal: string;
+            /**
+             * @description `other` is a subject a fixed rule decides (a system subject, the certificate subject, a link).
+             * @enum {string}
+             */
+            kind: "user" | "group" | "service_account" | "ci_mapping" | "anonymous" | "other";
+            /** @description The principal set (R-AUTHZ-002) the grants are looked up for. */
+            principals: string[];
+            /** @description The subject reads the level `internal` (R-AUTHZ-030); for a group, whether an internal member does. */
+            internal: boolean;
+            /** @description The role in the repository's project, with the members it came through (the user, a group); `null` for none. */
+            projectRole: components["schemas"]["ExplanationProjectRole"] | null;
+            /** @description The system capabilities the credential exercises (R-AUTHZ-010). */
+            capabilities: string[];
+            /** @description The token's scope as a ceiling (R-AUTHZ-013); `null` for a session or a principal without a token. */
+            scope: components["schemas"]["ScopeSummary"] | null;
+            /** @description The token explained; `null` without one. */
+            token: components["schemas"]["ExplanationToken"] | null;
+            /** @description A CI token's project identity `ci:<issuer>:repo:<id>` (R-CI-015), from its issuance record; `null` otherwise. */
+            projectIdentity: string | null;
+        };
+        ExplanationProjectRole: {
+            project: string;
+            /** @enum {string} */
+            role: "reader" | "developer" | "maintainer" | "owner";
+            /** @description The members whose membership gives the role, the user and its groups. */
+            via: string[];
+        };
+        ExplanationToken: {
+            /** Format: uuid */
+            id: string;
+            /** @description The token type (R-AUTH-024). */
+            type: string;
+            /** Format: date-time */
+            expiresAt: string | null;
+        };
+        /** @description What was asked. `class` and `format` are `null` where the repository is unknown to the index, or hidden from a caller who explains itself (R-AUTHZ-016). */
+        ExplanationCoordinate: {
+            repository: string;
+            class: ("local" | "remote" | "virtual") | null;
+            format: string | null;
+            /** @description The package name, normalized with the format's name rule where the repository is known. */
+            package: string | null;
+            path: string | null;
+            actions: ("read" | "annotate" | "deploy" | "overwrite" | "delete" | "manage")[];
+            /** @description The endpoint whose exposure was applied; `null` for none. */
+            endpoint: string | null;
+        };
+        /** @description One check of the evaluation (R-AUTHZ-015). `check` names it: `principal` and `credential` (the state of the principal and the token), `exposure` (the endpoint's rules), `repository`, `anonymous-virtual`, `virtual-gate`, `deploy-target`, then per action `bypass`, `level`, `metadata-read`, `grant`, `scope`, `ci-caps`, `ownership`, `shadowing` (stated, never probed) and `populate` (a remote's cache fill, which decides no asked action). */
+        ExplanationStep: {
+            /** @enum {string} */
+            check: "principal" | "credential" | "exposure" | "repository" | "anonymous-virtual" | "virtual-gate" | "deploy-target" | "bypass" | "level" | "metadata-read" | "grant" | "scope" | "ci-caps" | "ownership" | "shadowing" | "populate";
+            /** @description The action the step decides; `null` for a step of the whole coordinate. */
+            action: ("read" | "annotate" | "deploy" | "overwrite" | "delete" | "manage") | null;
+            /**
+             * @description `skip`: the check does not apply here (no level reads, ownership is not checked); `info`: a fact that decides nothing; `conditional`: only a CI job whose claims render to the coordinate holds the action.
+             * @enum {string}
+             */
+            result: "allow" | "deny" | "skip" | "info" | "conditional";
+            /** @description This step decided the answer; for an allowed answer, the step that allowed each action. */
+            decides: boolean;
+            /** @description The reason code of R-AUTHZ-029 the step gives. */
+            reason: string | null;
+            /** @description The step in one English sentence. */
+            detail: string;
+            /** @description The repository the step is decided on where it is not the coordinate's own (a virtual repository's deploy target). */
+            repository: string | null;
+            /** @description The visibility level of a `level` step. */
+            level: components["schemas"]["VisibilityLevel"] | null;
+            endpoint: string | null;
+            /** @description The exposure rule that exposes the item, by name. */
+            rule: string | null;
+            /** @description Why the endpoint exposes or hides the item, as `POST /api/v1/endpoints/{name}/exposure/check` names it. */
+            exposure: string | null;
+            sources: components["schemas"]["ExplanationSource"][];
+            ownership: components["schemas"]["ExplanationOwnership"] | null;
+            /** @description The `cacheFillAction` of a remote repository in a `populate` step. */
+            cacheFillAction: string | null;
+        };
+        /** @description One source of an action: `policy` (its `name` within its `project`), `role` (`project` and `role`), `account` (the repository's own service account `name`), `system-role` (`role`, a system role with `content:bypass`), `capability` (`name`, `content:metadata-read`), `visibility` (`name`, the level), `ci-inline` (the `ordinal` of a CI mapping's inline grant with its `ownership` mode and, where it renders from a job's claims, its `template` and `conditional`), `ownership` (the subject is an owner of the name or of its reservation). `via` is the principal of the set the source names. */
+        ExplanationSource: {
+            /** @enum {string} */
+            kind: "policy" | "role" | "account" | "system-role" | "capability" | "visibility" | "ci-inline" | "ownership";
+            name?: string;
+            project?: string;
+            role?: string;
+            via?: string;
+            ordinal?: number;
+            /** @enum {string} */
+            ownership?: "none" | "bind_project";
+            template?: string[];
+            conditional?: boolean;
+        };
+        /** @description Package ownership of the name for a publish of its next version (R-AUTHZ-018). */
+        ExplanationOwnership: {
+            /** @enum {string} */
+            state: "claimed" | "released" | "unclaimed";
+            /** @description The name holds a live version, so a name without owners needs `manage` (rule 3). */
+            versions: boolean;
+            /**
+             * @description What the check makes of the subject, in the words of the effective read's `publish`.
+             * @enum {string}
+             */
+            verdict: "bypass" | "owner" | "manage" | "free" | "not-owner";
+            /** @description The name's owners; `null` where the caller explains itself and may not read the package (R-API-048). */
+            owners: components["schemas"]["PackageOwner"][] | null;
+            /** @description The reservation that decides a name without owners (R-AUTHZ-018 rule 1); `null` for none. */
+            reservation: components["schemas"]["ExplanationReservation"] | null;
+        };
+        ExplanationReservation: {
+            pattern: string;
+            /** @description Its owners; `null` where the caller explains itself and may not read the package. */
+            owners: components["schemas"]["PackageOwner"][] | null;
         };
         FormatDescriptor: {
             name: string;
@@ -32216,6 +32415,168 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    explainPermissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "principal": "user:alice",
+                 *       "repository": "web/npm-internal",
+                 *       "package": "@acme/frontend",
+                 *       "actions": [
+                 *         "deploy"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["PermissionExplainRequest"];
+            };
+        };
+        responses: {
+            /** @description The explanation. A refusal is an answer of its own (`decision`, `reason`, `status`), not an error. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "decision": "deny",
+                     *       "reason": "deny.ownership",
+                     *       "status": 403,
+                     *       "conditional": false,
+                     *       "subject": {
+                     *         "principal": "user:alice",
+                     *         "kind": "user",
+                     *         "principals": [
+                     *           "user:alice",
+                     *           "group:team-web"
+                     *         ],
+                     *         "internal": true,
+                     *         "projectRole": {
+                     *           "project": "web",
+                     *           "role": "developer",
+                     *           "via": [
+                     *             "group:team-web"
+                     *           ]
+                     *         },
+                     *         "capabilities": [],
+                     *         "scope": null,
+                     *         "token": null,
+                     *         "projectIdentity": null
+                     *       },
+                     *       "coordinate": {
+                     *         "repository": "web/npm-internal",
+                     *         "class": "local",
+                     *         "format": "npm",
+                     *         "package": "@acme/frontend",
+                     *         "path": null,
+                     *         "actions": [
+                     *           "deploy"
+                     *         ],
+                     *         "endpoint": null
+                     *       },
+                     *       "steps": [
+                     *         {
+                     *           "check": "principal",
+                     *           "action": null,
+                     *           "result": "allow",
+                     *           "decides": false,
+                     *           "reason": null,
+                     *           "detail": "user:alice is active.",
+                     *           "repository": null,
+                     *           "level": null,
+                     *           "endpoint": null,
+                     *           "rule": null,
+                     *           "exposure": null,
+                     *           "sources": [],
+                     *           "ownership": null,
+                     *           "cacheFillAction": null
+                     *         },
+                     *         {
+                     *           "check": "grant",
+                     *           "action": "deploy",
+                     *           "result": "allow",
+                     *           "decides": false,
+                     *           "reason": "allow.role",
+                     *           "detail": "deploy is granted by 2 sources.",
+                     *           "repository": null,
+                     *           "level": null,
+                     *           "endpoint": null,
+                     *           "rule": null,
+                     *           "exposure": null,
+                     *           "sources": [
+                     *             {
+                     *               "kind": "role",
+                     *               "project": "web",
+                     *               "role": "developer",
+                     *               "via": "group:team-web"
+                     *             },
+                     *             {
+                     *               "kind": "policy",
+                     *               "name": "team-web-publish",
+                     *               "project": "web",
+                     *               "via": "group:team-web"
+                     *             }
+                     *           ],
+                     *           "ownership": null,
+                     *           "cacheFillAction": null
+                     *         },
+                     *         {
+                     *           "check": "ownership",
+                     *           "action": "deploy",
+                     *           "result": "deny",
+                     *           "decides": true,
+                     *           "reason": "deny.ownership",
+                     *           "detail": "@acme/frontend has owners, and user:alice is none of them and holds no manage on it.",
+                     *           "repository": null,
+                     *           "level": null,
+                     *           "endpoint": null,
+                     *           "rule": null,
+                     *           "exposure": null,
+                     *           "sources": [],
+                     *           "ownership": {
+                     *             "state": "claimed",
+                     *             "versions": true,
+                     *             "verdict": "not-owner",
+                     *             "owners": [
+                     *               {
+                     *                 "owner": "group:team-pay",
+                     *                 "display": "team-pay",
+                     *                 "reason": "first-publish",
+                     *                 "addedAt": "2026-11-02T10:00:00Z",
+                     *                 "addedBy": null
+                     *               }
+                     *             ],
+                     *             "reservation": null
+                     *           },
+                     *           "cacheFillAction": null
+                     *         }
+                     *       ],
+                     *       "epoch": 1842
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PermissionExplanation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];

@@ -348,6 +348,7 @@ operation in this one table.
 | `GET /api/v1/authz/me` | `getAuthzMe` | authenticated |
 | `POST /api/v1/authz/check` | `checkPermissions` | authenticated |
 | `GET /api/v1/authz/effective` | `getAuthzEffective` | authenticated; `policies:read`, or `manage` on the coordinate, decided in the handler |
+| `POST /api/v1/authz/explain` | `explainPermissions` | authenticated; another principal needs `policies:read` and `identities:read`, a token not the caller's `tokens:read` as well, decided in the handler |
 
 **projects**
 

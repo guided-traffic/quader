@@ -753,19 +753,19 @@ func (e BastionRepositoryReadRead) Valid() bool {
 
 // Defines values for BastionRepositoryReadStatus.
 const (
-	N401 BastionRepositoryReadStatus = 401
-	N403 BastionRepositoryReadStatus = 403
-	N404 BastionRepositoryReadStatus = 404
+	BastionRepositoryReadStatusN401 BastionRepositoryReadStatus = 401
+	BastionRepositoryReadStatusN403 BastionRepositoryReadStatus = 403
+	BastionRepositoryReadStatusN404 BastionRepositoryReadStatus = 404
 )
 
 // Valid indicates whether the value is a known member of the BastionRepositoryReadStatus enum.
 func (e BastionRepositoryReadStatus) Valid() bool {
 	switch e {
-	case N401:
+	case BastionRepositoryReadStatusN401:
 		return true
-	case N403:
+	case BastionRepositoryReadStatusN403:
 		return true
-	case N404:
+	case BastionRepositoryReadStatusN404:
 		return true
 	default:
 		return false
@@ -2980,6 +2980,330 @@ func (e EndpointRateLimitKey) Valid() bool {
 	}
 }
 
+// Defines values for ExplanationCoordinateActions.
+const (
+	ExplanationCoordinateActionsAnnotate  ExplanationCoordinateActions = "annotate"
+	ExplanationCoordinateActionsDelete    ExplanationCoordinateActions = "delete"
+	ExplanationCoordinateActionsDeploy    ExplanationCoordinateActions = "deploy"
+	ExplanationCoordinateActionsManage    ExplanationCoordinateActions = "manage"
+	ExplanationCoordinateActionsOverwrite ExplanationCoordinateActions = "overwrite"
+	ExplanationCoordinateActionsRead      ExplanationCoordinateActions = "read"
+)
+
+// Valid indicates whether the value is a known member of the ExplanationCoordinateActions enum.
+func (e ExplanationCoordinateActions) Valid() bool {
+	switch e {
+	case ExplanationCoordinateActionsAnnotate:
+		return true
+	case ExplanationCoordinateActionsDelete:
+		return true
+	case ExplanationCoordinateActionsDeploy:
+		return true
+	case ExplanationCoordinateActionsManage:
+		return true
+	case ExplanationCoordinateActionsOverwrite:
+		return true
+	case ExplanationCoordinateActionsRead:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExplanationCoordinateClass.
+const (
+	ExplanationCoordinateClassLocal   ExplanationCoordinateClass = "local"
+	ExplanationCoordinateClassRemote  ExplanationCoordinateClass = "remote"
+	ExplanationCoordinateClassVirtual ExplanationCoordinateClass = "virtual"
+)
+
+// Valid indicates whether the value is a known member of the ExplanationCoordinateClass enum.
+func (e ExplanationCoordinateClass) Valid() bool {
+	switch e {
+	case ExplanationCoordinateClassLocal:
+		return true
+	case ExplanationCoordinateClassRemote:
+		return true
+	case ExplanationCoordinateClassVirtual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExplanationOwnershipState.
+const (
+	ExplanationOwnershipStateClaimed   ExplanationOwnershipState = "claimed"
+	ExplanationOwnershipStateReleased  ExplanationOwnershipState = "released"
+	ExplanationOwnershipStateUnclaimed ExplanationOwnershipState = "unclaimed"
+)
+
+// Valid indicates whether the value is a known member of the ExplanationOwnershipState enum.
+func (e ExplanationOwnershipState) Valid() bool {
+	switch e {
+	case ExplanationOwnershipStateClaimed:
+		return true
+	case ExplanationOwnershipStateReleased:
+		return true
+	case ExplanationOwnershipStateUnclaimed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExplanationOwnershipVerdict.
+const (
+	ExplanationOwnershipVerdictBypass   ExplanationOwnershipVerdict = "bypass"
+	ExplanationOwnershipVerdictFree     ExplanationOwnershipVerdict = "free"
+	ExplanationOwnershipVerdictManage   ExplanationOwnershipVerdict = "manage"
+	ExplanationOwnershipVerdictNotOwner ExplanationOwnershipVerdict = "not-owner"
+	ExplanationOwnershipVerdictOwner    ExplanationOwnershipVerdict = "owner"
+)
+
+// Valid indicates whether the value is a known member of the ExplanationOwnershipVerdict enum.
+func (e ExplanationOwnershipVerdict) Valid() bool {
+	switch e {
+	case ExplanationOwnershipVerdictBypass:
+		return true
+	case ExplanationOwnershipVerdictFree:
+		return true
+	case ExplanationOwnershipVerdictManage:
+		return true
+	case ExplanationOwnershipVerdictNotOwner:
+		return true
+	case ExplanationOwnershipVerdictOwner:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExplanationProjectRoleRole.
+const (
+	ExplanationProjectRoleRoleDeveloper  ExplanationProjectRoleRole = "developer"
+	ExplanationProjectRoleRoleMaintainer ExplanationProjectRoleRole = "maintainer"
+	ExplanationProjectRoleRoleOwner      ExplanationProjectRoleRole = "owner"
+	ExplanationProjectRoleRoleReader     ExplanationProjectRoleRole = "reader"
+)
+
+// Valid indicates whether the value is a known member of the ExplanationProjectRoleRole enum.
+func (e ExplanationProjectRoleRole) Valid() bool {
+	switch e {
+	case ExplanationProjectRoleRoleDeveloper:
+		return true
+	case ExplanationProjectRoleRoleMaintainer:
+		return true
+	case ExplanationProjectRoleRoleOwner:
+		return true
+	case ExplanationProjectRoleRoleReader:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExplanationSourceKind.
+const (
+	ExplanationSourceKindAccount    ExplanationSourceKind = "account"
+	ExplanationSourceKindCapability ExplanationSourceKind = "capability"
+	ExplanationSourceKindCiInline   ExplanationSourceKind = "ci-inline"
+	ExplanationSourceKindOwnership  ExplanationSourceKind = "ownership"
+	ExplanationSourceKindPolicy     ExplanationSourceKind = "policy"
+	ExplanationSourceKindRole       ExplanationSourceKind = "role"
+	ExplanationSourceKindSystemRole ExplanationSourceKind = "system-role"
+	ExplanationSourceKindVisibility ExplanationSourceKind = "visibility"
+)
+
+// Valid indicates whether the value is a known member of the ExplanationSourceKind enum.
+func (e ExplanationSourceKind) Valid() bool {
+	switch e {
+	case ExplanationSourceKindAccount:
+		return true
+	case ExplanationSourceKindCapability:
+		return true
+	case ExplanationSourceKindCiInline:
+		return true
+	case ExplanationSourceKindOwnership:
+		return true
+	case ExplanationSourceKindPolicy:
+		return true
+	case ExplanationSourceKindRole:
+		return true
+	case ExplanationSourceKindSystemRole:
+		return true
+	case ExplanationSourceKindVisibility:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExplanationSourceOwnership.
+const (
+	ExplanationSourceOwnershipBindProject ExplanationSourceOwnership = "bind_project"
+	ExplanationSourceOwnershipNone        ExplanationSourceOwnership = "none"
+)
+
+// Valid indicates whether the value is a known member of the ExplanationSourceOwnership enum.
+func (e ExplanationSourceOwnership) Valid() bool {
+	switch e {
+	case ExplanationSourceOwnershipBindProject:
+		return true
+	case ExplanationSourceOwnershipNone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExplanationStepAction.
+const (
+	ExplanationStepActionAnnotate  ExplanationStepAction = "annotate"
+	ExplanationStepActionDelete    ExplanationStepAction = "delete"
+	ExplanationStepActionDeploy    ExplanationStepAction = "deploy"
+	ExplanationStepActionManage    ExplanationStepAction = "manage"
+	ExplanationStepActionOverwrite ExplanationStepAction = "overwrite"
+	ExplanationStepActionRead      ExplanationStepAction = "read"
+)
+
+// Valid indicates whether the value is a known member of the ExplanationStepAction enum.
+func (e ExplanationStepAction) Valid() bool {
+	switch e {
+	case ExplanationStepActionAnnotate:
+		return true
+	case ExplanationStepActionDelete:
+		return true
+	case ExplanationStepActionDeploy:
+		return true
+	case ExplanationStepActionManage:
+		return true
+	case ExplanationStepActionOverwrite:
+		return true
+	case ExplanationStepActionRead:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExplanationStepCheck.
+const (
+	ExplanationStepCheckAnonymousVirtual ExplanationStepCheck = "anonymous-virtual"
+	ExplanationStepCheckBypass           ExplanationStepCheck = "bypass"
+	ExplanationStepCheckCiCaps           ExplanationStepCheck = "ci-caps"
+	ExplanationStepCheckCredential       ExplanationStepCheck = "credential"
+	ExplanationStepCheckDeployTarget     ExplanationStepCheck = "deploy-target"
+	ExplanationStepCheckExposure         ExplanationStepCheck = "exposure"
+	ExplanationStepCheckGrant            ExplanationStepCheck = "grant"
+	ExplanationStepCheckLevel            ExplanationStepCheck = "level"
+	ExplanationStepCheckMetadataRead     ExplanationStepCheck = "metadata-read"
+	ExplanationStepCheckOwnership        ExplanationStepCheck = "ownership"
+	ExplanationStepCheckPopulate         ExplanationStepCheck = "populate"
+	ExplanationStepCheckPrincipal        ExplanationStepCheck = "principal"
+	ExplanationStepCheckRepository       ExplanationStepCheck = "repository"
+	ExplanationStepCheckScope            ExplanationStepCheck = "scope"
+	ExplanationStepCheckShadowing        ExplanationStepCheck = "shadowing"
+	ExplanationStepCheckVirtualGate      ExplanationStepCheck = "virtual-gate"
+)
+
+// Valid indicates whether the value is a known member of the ExplanationStepCheck enum.
+func (e ExplanationStepCheck) Valid() bool {
+	switch e {
+	case ExplanationStepCheckAnonymousVirtual:
+		return true
+	case ExplanationStepCheckBypass:
+		return true
+	case ExplanationStepCheckCiCaps:
+		return true
+	case ExplanationStepCheckCredential:
+		return true
+	case ExplanationStepCheckDeployTarget:
+		return true
+	case ExplanationStepCheckExposure:
+		return true
+	case ExplanationStepCheckGrant:
+		return true
+	case ExplanationStepCheckLevel:
+		return true
+	case ExplanationStepCheckMetadataRead:
+		return true
+	case ExplanationStepCheckOwnership:
+		return true
+	case ExplanationStepCheckPopulate:
+		return true
+	case ExplanationStepCheckPrincipal:
+		return true
+	case ExplanationStepCheckRepository:
+		return true
+	case ExplanationStepCheckScope:
+		return true
+	case ExplanationStepCheckShadowing:
+		return true
+	case ExplanationStepCheckVirtualGate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExplanationStepResult.
+const (
+	ExplanationStepResultAllow       ExplanationStepResult = "allow"
+	ExplanationStepResultConditional ExplanationStepResult = "conditional"
+	ExplanationStepResultDeny        ExplanationStepResult = "deny"
+	ExplanationStepResultInfo        ExplanationStepResult = "info"
+	ExplanationStepResultSkip        ExplanationStepResult = "skip"
+)
+
+// Valid indicates whether the value is a known member of the ExplanationStepResult enum.
+func (e ExplanationStepResult) Valid() bool {
+	switch e {
+	case ExplanationStepResultAllow:
+		return true
+	case ExplanationStepResultConditional:
+		return true
+	case ExplanationStepResultDeny:
+		return true
+	case ExplanationStepResultInfo:
+		return true
+	case ExplanationStepResultSkip:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExplanationSubjectKind.
+const (
+	ExplanationSubjectKindAnonymous      ExplanationSubjectKind = "anonymous"
+	ExplanationSubjectKindCiMapping      ExplanationSubjectKind = "ci_mapping"
+	ExplanationSubjectKindGroup          ExplanationSubjectKind = "group"
+	ExplanationSubjectKindOther          ExplanationSubjectKind = "other"
+	ExplanationSubjectKindServiceAccount ExplanationSubjectKind = "service_account"
+	ExplanationSubjectKindUser           ExplanationSubjectKind = "user"
+)
+
+// Valid indicates whether the value is a known member of the ExplanationSubjectKind enum.
+func (e ExplanationSubjectKind) Valid() bool {
+	switch e {
+	case ExplanationSubjectKindAnonymous:
+		return true
+	case ExplanationSubjectKindCiMapping:
+		return true
+	case ExplanationSubjectKindGroup:
+		return true
+	case ExplanationSubjectKindOther:
+		return true
+	case ExplanationSubjectKindServiceAccount:
+		return true
+	case ExplanationSubjectKindUser:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ExposureCheckMode.
 const (
 	ExposureCheckModeAll   ExposureCheckMode = "all"
@@ -5032,6 +5356,78 @@ func (e PermissionCheckItemAction) Valid() bool {
 	case PermissionCheckItemActionOverwrite:
 		return true
 	case PermissionCheckItemActionRead:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PermissionExplainRequestActions.
+const (
+	PermissionExplainRequestActionsAnnotate  PermissionExplainRequestActions = "annotate"
+	PermissionExplainRequestActionsDelete    PermissionExplainRequestActions = "delete"
+	PermissionExplainRequestActionsDeploy    PermissionExplainRequestActions = "deploy"
+	PermissionExplainRequestActionsManage    PermissionExplainRequestActions = "manage"
+	PermissionExplainRequestActionsOverwrite PermissionExplainRequestActions = "overwrite"
+	PermissionExplainRequestActionsRead      PermissionExplainRequestActions = "read"
+)
+
+// Valid indicates whether the value is a known member of the PermissionExplainRequestActions enum.
+func (e PermissionExplainRequestActions) Valid() bool {
+	switch e {
+	case PermissionExplainRequestActionsAnnotate:
+		return true
+	case PermissionExplainRequestActionsDelete:
+		return true
+	case PermissionExplainRequestActionsDeploy:
+		return true
+	case PermissionExplainRequestActionsManage:
+		return true
+	case PermissionExplainRequestActionsOverwrite:
+		return true
+	case PermissionExplainRequestActionsRead:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PermissionExplanationDecision.
+const (
+	PermissionExplanationDecisionAllow PermissionExplanationDecision = "allow"
+	PermissionExplanationDecisionDeny  PermissionExplanationDecision = "deny"
+)
+
+// Valid indicates whether the value is a known member of the PermissionExplanationDecision enum.
+func (e PermissionExplanationDecision) Valid() bool {
+	switch e {
+	case PermissionExplanationDecisionAllow:
+		return true
+	case PermissionExplanationDecisionDeny:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PermissionExplanationStatus.
+const (
+	PermissionExplanationStatusN200 PermissionExplanationStatus = 200
+	PermissionExplanationStatusN401 PermissionExplanationStatus = 401
+	PermissionExplanationStatusN403 PermissionExplanationStatus = 403
+	PermissionExplanationStatusN404 PermissionExplanationStatus = 404
+)
+
+// Valid indicates whether the value is a known member of the PermissionExplanationStatus enum.
+func (e PermissionExplanationStatus) Valid() bool {
+	switch e {
+	case PermissionExplanationStatusN200:
+		return true
+	case PermissionExplanationStatusN401:
+		return true
+	case PermissionExplanationStatusN403:
+		return true
+	case PermissionExplanationStatusN404:
 		return true
 	default:
 		return false
@@ -16325,6 +16721,175 @@ type ExaminationDiscarded struct {
 	Versions []string `json:"versions"`
 }
 
+// ExplanationCoordinate What was asked. `class` and `format` are `null` where the repository is unknown to the index, or hidden from a caller who explains itself (R-AUTHZ-016).
+type ExplanationCoordinate struct {
+	Actions []ExplanationCoordinateActions `json:"actions"`
+	Class   *ExplanationCoordinateClass    `json:"class"`
+
+	// Endpoint The endpoint whose exposure was applied; `null` for none.
+	Endpoint *string `json:"endpoint"`
+	Format   *string `json:"format"`
+
+	// Package The package name, normalized with the format's name rule where the repository is known.
+	Package    *string `json:"package"`
+	Path       *string `json:"path"`
+	Repository string  `json:"repository"`
+}
+
+// ExplanationCoordinateActions defines model for ExplanationCoordinate.Actions.
+type ExplanationCoordinateActions string
+
+// ExplanationCoordinateClass defines model for ExplanationCoordinate.Class.
+type ExplanationCoordinateClass string
+
+// ExplanationOwnership Package ownership of the name for a publish of its next version (R-AUTHZ-018).
+type ExplanationOwnership struct {
+	// Owners The name's owners; `null` where the caller explains itself and may not read the package (R-API-048).
+	Owners *[]PackageOwner `json:"owners"`
+
+	// Reservation The reservation that decides a name without owners (R-AUTHZ-018 rule 1); `null` for none.
+	Reservation *ExplanationReservation   `json:"reservation"`
+	State       ExplanationOwnershipState `json:"state"`
+
+	// Verdict What the check makes of the subject, in the words of the effective read's `publish`.
+	Verdict ExplanationOwnershipVerdict `json:"verdict"`
+
+	// Versions The name holds a live version, so a name without owners needs `manage` (rule 3).
+	Versions bool `json:"versions"`
+}
+
+// ExplanationOwnershipState defines model for ExplanationOwnership.State.
+type ExplanationOwnershipState string
+
+// ExplanationOwnershipVerdict What the check makes of the subject, in the words of the effective read's `publish`.
+type ExplanationOwnershipVerdict string
+
+// ExplanationProjectRole defines model for ExplanationProjectRole.
+type ExplanationProjectRole struct {
+	Project string                     `json:"project"`
+	Role    ExplanationProjectRoleRole `json:"role"`
+
+	// Via The members whose membership gives the role, the user and its groups.
+	Via []string `json:"via"`
+}
+
+// ExplanationProjectRoleRole defines model for ExplanationProjectRole.Role.
+type ExplanationProjectRoleRole string
+
+// ExplanationReservation defines model for ExplanationReservation.
+type ExplanationReservation struct {
+	// Owners Its owners; `null` where the caller explains itself and may not read the package.
+	Owners  *[]PackageOwner `json:"owners"`
+	Pattern string          `json:"pattern"`
+}
+
+// ExplanationSource One source of an action: `policy` (its `name` within its `project`), `role` (`project` and `role`), `account` (the repository's own service account `name`), `system-role` (`role`, a system role with `content:bypass`), `capability` (`name`, `content:metadata-read`), `visibility` (`name`, the level), `ci-inline` (the `ordinal` of a CI mapping's inline grant with its `ownership` mode and, where it renders from a job's claims, its `template` and `conditional`), `ownership` (the subject is an owner of the name or of its reservation). `via` is the principal of the set the source names.
+type ExplanationSource struct {
+	Conditional *bool                       `json:"conditional,omitempty"`
+	Kind        ExplanationSourceKind       `json:"kind"`
+	Name        *string                     `json:"name,omitempty"`
+	Ordinal     *int                        `json:"ordinal,omitempty"`
+	Ownership   *ExplanationSourceOwnership `json:"ownership,omitempty"`
+	Project     *string                     `json:"project,omitempty"`
+	Role        *string                     `json:"role,omitempty"`
+	Template    *[]string                   `json:"template,omitempty"`
+	Via         *string                     `json:"via,omitempty"`
+}
+
+// ExplanationSourceKind defines model for ExplanationSource.Kind.
+type ExplanationSourceKind string
+
+// ExplanationSourceOwnership defines model for ExplanationSource.Ownership.
+type ExplanationSourceOwnership string
+
+// ExplanationStep One check of the evaluation (R-AUTHZ-015). `check` names it: `principal` and `credential` (the state of the principal and the token), `exposure` (the endpoint's rules), `repository`, `anonymous-virtual`, `virtual-gate`, `deploy-target`, then per action `bypass`, `level`, `metadata-read`, `grant`, `scope`, `ci-caps`, `ownership`, `shadowing` (stated, never probed) and `populate` (a remote's cache fill, which decides no asked action).
+type ExplanationStep struct {
+	// Action The action the step decides; `null` for a step of the whole coordinate.
+	Action *ExplanationStepAction `json:"action"`
+
+	// CacheFillAction The `cacheFillAction` of a remote repository in a `populate` step.
+	CacheFillAction *string              `json:"cacheFillAction"`
+	Check           ExplanationStepCheck `json:"check"`
+
+	// Decides This step decided the answer; for an allowed answer, the step that allowed each action.
+	Decides bool `json:"decides"`
+
+	// Detail The step in one English sentence.
+	Detail   string  `json:"detail"`
+	Endpoint *string `json:"endpoint"`
+
+	// Exposure Why the endpoint exposes or hides the item, as `POST /api/v1/endpoints/{name}/exposure/check` names it.
+	Exposure *string `json:"exposure"`
+
+	// Level The visibility level of a `level` step.
+	Level     *VisibilityLevel      `json:"level"`
+	Ownership *ExplanationOwnership `json:"ownership"`
+
+	// Reason The reason code of R-AUTHZ-029 the step gives.
+	Reason *string `json:"reason"`
+
+	// Repository The repository the step is decided on where it is not the coordinate's own (a virtual repository's deploy target).
+	Repository *string `json:"repository"`
+
+	// Result `skip`: the check does not apply here (no level reads, ownership is not checked); `info`: a fact that decides nothing; `conditional`: only a CI job whose claims render to the coordinate holds the action.
+	Result ExplanationStepResult `json:"result"`
+
+	// Rule The exposure rule that exposes the item, by name.
+	Rule    *string             `json:"rule"`
+	Sources []ExplanationSource `json:"sources"`
+}
+
+// ExplanationStepAction defines model for ExplanationStep.Action.
+type ExplanationStepAction string
+
+// ExplanationStepCheck defines model for ExplanationStep.Check.
+type ExplanationStepCheck string
+
+// ExplanationStepResult `skip`: the check does not apply here (no level reads, ownership is not checked); `info`: a fact that decides nothing; `conditional`: only a CI job whose claims render to the coordinate holds the action.
+type ExplanationStepResult string
+
+// ExplanationSubject Who was explained, as the decision point sees it.
+type ExplanationSubject struct {
+	// Capabilities The system capabilities the credential exercises (R-AUTHZ-010).
+	Capabilities []string `json:"capabilities"`
+
+	// Internal The subject reads the level `internal` (R-AUTHZ-030); for a group, whether an internal member does.
+	Internal bool `json:"internal"`
+
+	// Kind `other` is a subject a fixed rule decides (a system subject, the certificate subject, a link).
+	Kind ExplanationSubjectKind `json:"kind"`
+
+	// Principal The principal reference; a token's owner for a token, `group:<name>` for a group.
+	Principal string `json:"principal"`
+
+	// Principals The principal set (R-AUTHZ-002) the grants are looked up for.
+	Principals []string `json:"principals"`
+
+	// ProjectIdentity A CI token's project identity `ci:<issuer>:repo:<id>` (R-CI-015), from its issuance record; `null` otherwise.
+	ProjectIdentity *string `json:"projectIdentity"`
+
+	// ProjectRole The role in the repository's project, with the members it came through (the user, a group); `null` for none.
+	ProjectRole *ExplanationProjectRole `json:"projectRole"`
+
+	// Scope The token's scope as a ceiling (R-AUTHZ-013); `null` for a session or a principal without a token.
+	Scope *ScopeSummary `json:"scope"`
+
+	// Token The token explained; `null` without one.
+	Token *ExplanationToken `json:"token"`
+}
+
+// ExplanationSubjectKind `other` is a subject a fixed rule decides (a system subject, the certificate subject, a link).
+type ExplanationSubjectKind string
+
+// ExplanationToken defines model for ExplanationToken.
+type ExplanationToken struct {
+	ExpiresAt *time.Time         `json:"expiresAt"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// Type The token type (R-AUTH-024).
+	Type string `json:"type"`
+}
+
 // ExposureCheck defines model for ExposureCheck.
 type ExposureCheck struct {
 	// DistTags The tags the repository stores of the package, sorted by name, and whether each is visible; formats with tags only, and empty when no package is named or the repository does not list its tags.
@@ -19991,6 +20556,64 @@ type PermissionCheckResponse struct {
 type PermissionCheckResult struct {
 	Allowed bool `json:"allowed"`
 }
+
+// PermissionExplainRequest The question of an explanation (R-AUTHZ-024): who, where and which actions. At most one of `principal` and `token`; neither explains the caller's own credential. At most one of `package` and `path`; a path is decided on the package its format gives it.
+type PermissionExplainRequest struct {
+	// Actions The actions to explain, each one in full; the decision is the one of the first refused action in this order.
+	Actions []PermissionExplainRequestActions `json:"actions"`
+
+	// Endpoint A configured endpoint whose exposure rules (R-EP-013) are applied and explained; without it the exposure of no endpoint is applied, which the answer says with `coordinate.endpoint: null`.
+	Endpoint *string `json:"endpoint,omitempty"`
+
+	// Package A package name, as the format spells it; the answer names it normalized.
+	Package *string `json:"package,omitempty"`
+
+	// Path A canonical path in the repository; it is decided on the package its format gives it.
+	Path *string `json:"path,omitempty"`
+
+	// Principal A principal reference (R-AUTHZ-002): `user:<name>`, `group:<name>`, `sa:<name>`, `sa:<projectKey>/<name>`, `sa:<projectKey>/<repositoryKey>/<name>`, `ci:<issuer>/<mapping>`, `ci:<issuer>/<projectKey>/<mapping>` or `anonymous`.
+	Principal *string `json:"principal,omitempty"`
+
+	// Repository The repository, `<projectKey>/<repoKey>`.
+	Repository string `json:"repository"`
+
+	// Token The ID of a personal, technical or CI token; never its value.
+	Token *openapi_types.UUID `json:"token,omitempty"`
+}
+
+// PermissionExplainRequestActions defines model for PermissionExplainRequest.Actions.
+type PermissionExplainRequestActions string
+
+// PermissionExplanation The decision and its trace (R-AUTHZ-024).
+type PermissionExplanation struct {
+	// Conditional A CI mapping explained without a token: an inline grant whose selectors or patterns render from a job's claims may give a refused action to some of its jobs. The answer for one job needs one of its tokens.
+	Conditional bool `json:"conditional"`
+
+	// Coordinate What was asked. `class` and `format` are `null` where the repository is unknown to the index, or hidden from a caller who explains itself (R-AUTHZ-016).
+	Coordinate ExplanationCoordinate         `json:"coordinate"`
+	Decision   PermissionExplanationDecision `json:"decision"`
+
+	// Epoch The epoch of the index that answered (R-AUTHZ-032).
+	Epoch int64 `json:"epoch"`
+
+	// Reason The reason code of R-AUTHZ-029 the enforcement gives (`allow.grant`, `deny.scope`, `deny.ownership`, …).
+	Reason string `json:"reason"`
+
+	// Status The status a request for the actions would get; 404 where the refusal hides the repository (R-AUTHZ-016).
+	Status PermissionExplanationStatus `json:"status"`
+
+	// Steps The checks in evaluation order; per action from `bypass` on.
+	Steps []ExplanationStep `json:"steps"`
+
+	// Subject Who was explained, as the decision point sees it.
+	Subject ExplanationSubject `json:"subject"`
+}
+
+// PermissionExplanationDecision defines model for PermissionExplanation.Decision.
+type PermissionExplanationDecision string
+
+// PermissionExplanationStatus The status a request for the actions would get; 404 where the refusal hides the repository (R-AUTHZ-016).
+type PermissionExplanationStatus int
 
 // PermissionPolicy A permission policy (R-AUTHZ-021). `inert` is true when no selector is left (a key selector goes with its repository); the policy stays and grants nothing. `warnings` are `path_patterns_on_package_format`, and `selector_matches_nothing`; a move that would leave a key selector of a project policy behind is refused with `409 repository_in_use`. `version` is the ETag source.
 type PermissionPolicy struct {
@@ -30096,6 +30719,9 @@ type ExchangeCiTokenFormdataRequestBody = CiExchangeRequest
 // CheckPermissionsJSONRequestBody defines body for CheckPermissions for application/json ContentType.
 type CheckPermissionsJSONRequestBody = PermissionCheckRequest
 
+// ExplainPermissionsJSONRequestBody defines body for ExplainPermissions for application/json ContentType.
+type ExplainPermissionsJSONRequestBody = PermissionExplainRequest
+
 // ValidatePermissionPolicyJSONRequestBody defines body for ValidatePermissionPolicy for application/json ContentType.
 type ValidatePermissionPolicyJSONRequestBody = PermissionPolicyInput
 
@@ -31556,6 +32182,9 @@ type ServerInterface interface {
 	// GetAuthzEffective Who holds actions on a coordinate, and who may publish there
 	// (GET /api/v1/authz/effective)
 	GetAuthzEffective(w http.ResponseWriter, r *http.Request, params GetAuthzEffectiveParams)
+	// ExplainPermissions Why a principal can or cannot act on a coordinate
+	// (POST /api/v1/authz/explain)
+	ExplainPermissions(w http.ResponseWriter, r *http.Request)
 	// GetAuthzMe What the caller may do
 	// (GET /api/v1/authz/me)
 	GetAuthzMe(w http.ResponseWriter, r *http.Request)
@@ -34202,6 +34831,20 @@ func (siw *ServerInterfaceWrapper) GetAuthzEffective(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAuthzEffective(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExplainPermissions operation middleware
+func (siw *ServerInterfaceWrapper) ExplainPermissions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExplainPermissions(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -58981,6 +59624,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/authz/me", wrapper.GetAuthzMe)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/authz/check", wrapper.CheckPermissions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/authz/effective", wrapper.GetAuthzEffective)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/authz/explain", wrapper.ExplainPermissions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/formats", wrapper.ListFormats)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects", wrapper.ListProjects)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects", wrapper.CreateProject)

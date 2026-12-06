@@ -51,7 +51,9 @@ var ownerRightsExempt = map[string]string{
 	"clearPackageDeprecation": "as setPackageDeprecation",
 	"cancelJob": "settings:write through the decision point, with the scope; the starter's path admits a session and an " +
 		"inheriting token only (mayCancel, Q-API-215)",
-	"checkPermissions":                         "computes the answers for the presenting credential, its scope included; writes nothing",
+	"checkPermissions": "computes the answers for the presenting credential, its scope included; writes nothing",
+	"explainPermissions": "explains the presenting credential, or another principal or token for a holder of policies:read and " +
+		"identities:read (tokens:read for a token) through the decision point, the scope included; writes nothing (R-AUTHZ-024)",
 	"validatePermissionPolicy":                 "validates a policy document for a caller the decision point admits (mayValidate); writes nothing",
 	"createToken":                              "the derivation rule (R-AUTH-027): the new token is derived from the presenting one, within its scope and expiry",
 	"createServiceAccountTechnicalToken":       "an administrator through the decision point, or a token of the account under the derivation rule (R-AUTH-027, R-AUTH-045)",
