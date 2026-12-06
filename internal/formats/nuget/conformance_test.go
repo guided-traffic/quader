@@ -254,6 +254,16 @@ func conformance(f *Format) formattest.Fixture {
 				"1.2.0": {Major: "1", Minor: "2", Patch: "0"}, "2.0.0-beta.1": {Major: "2", Minor: "0", Patch: "0"},
 				"2.0.0": {Major: "2", Minor: "0", Patch: "0"},
 			},
+			// How NuGet's restore reads a dependency's range (R-API-086, Q-API-490): intervals, a bare minimum, a pre-release only for
+			// a range with a pre-release bound.
+			Ranges: []formattest.RangeCase{
+				{Range: "[1.0,2.0)", Version: "1.10.0", Want: formats.RangeHolds},
+				{Range: "[1.0,2.0)", Version: "2.0.0-beta.1", Want: formats.RangeOutside},
+				{Range: "[2.0.0-beta.0,3.0)", Version: "2.0.0-beta.1", Want: formats.RangeHolds},
+				{Range: "2.0", Version: "1.2.0", Want: formats.RangeOutside},
+				{Range: "", Version: "1.0.0", Want: formats.RangeHolds},
+				{Range: "1.*", Version: "1.0.0", Want: formats.RangeUnknown},
+			},
 			Seed: seedVersions("view.sample", "1.0.0", "1.10.0", "1.2.0", "2.0.0-beta.1", "2.0.0"),
 		},
 		OptionNames: []string{"--password", "--store-password-in-clear-text", "-Password", "ClearTextPassword", " password: ", "QUADER_TOKEN"},

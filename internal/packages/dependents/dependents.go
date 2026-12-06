@@ -7,7 +7,6 @@ package dependents
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -18,19 +17,12 @@ import (
 )
 
 // Reader is the version of the extractors: a version whose dependencies an older one read is read again by the task describe.
-// Raise it when an extractor reads more or other names.
-const Reader = 1
+// Raise it when an extractor reads more or other names. 2: a Debian version's versioned Provides keeps the version alone ("2.0", not
+// "= 2.0"), which the marks of "Used by" hold a dependent's constraint against (Q-API-490).
+const Reader = 2
 
-// formats returns the formats whose versions name dependencies the table holds: npm, NuGet, Debian and Ansible Galaxy. An OCI image names
-// none (its base image is no dependency the format states), a Helm chart's dependencies name a chart and a repository address, which
-// no stored package matches by its name alone (Q-API-455, H-2221), and generic files and ClamAV definitions have none.
-func formats() []string { return []string{"ansible", "deb", "npm", "nuget"} }
-
-// Formats returns the formats whose versions name dependencies, sorted.
-func Formats() []string { return formats() }
-
-// Has reports whether a format's versions name dependencies.
-func Has(format string) bool { return slices.Contains(formats(), format) }
+// Which formats name dependencies is the format's declaration (formats.DependencyRanges, R-API-086, Q-API-490), which this domain
+// package does not import: a format that declares it has a [Source] in the task describe's wiring, which a test of internal/app holds.
 
 // The bounds of a row (the table's checks) and of a version: a name or a kind beyond them is no name of a package or a kind of a format,
 // and is not kept; a range is cut at a character boundary.

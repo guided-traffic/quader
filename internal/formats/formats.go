@@ -395,6 +395,9 @@ type Capabilities struct {
 	// CleanupProtector names the versions a cleanup rule never removes beyond the core's protections (ADR-331); nil for a format that
 	// protects none of its own.
 	CleanupProtector CleanupProtector
+	// DependencyRanges reads a dependency's range as the format's client does (R-API-086, Q-API-490); nil for a format whose versions
+	// name no dependencies on its own packages, which has no "Used by".
+	DependencyRanges DependencyRanges
 }
 
 // CapabilitiesOf reads the capabilities off a format. It is the one function of the
@@ -458,6 +461,9 @@ func CapabilitiesOf(f Format) Capabilities {
 	}
 	if cp, ok := f.(CleanupProtector); ok {
 		c.CleanupProtector = cp
+	}
+	if dr, ok := f.(DependencyRanges); ok {
+		c.DependencyRanges = dr
 	}
 	if ra := f.Remote(); ra != nil {
 		c.Remote.Discovery, _ = ra.(Discoverer)
@@ -655,12 +661,17 @@ func checkSystemOnly(f Format, d Descriptor) error {
 }
 
 // checkView holds a format with a package view to what the view rests on: package names, the identity of a package, and the rule of
-// what a fetch of a version is, by which the screens count its downloads (R-API-079). A format without a view has no version line.
+// what a fetch of a version is, by which the screens count its downloads (R-API-079). A format without a view has no version line and
+// no dependencies.
 func checkView(f Format, d Descriptor) error {
 	if f.View() == nil {
 		// The cleanup rules order a version line by the view adapter's Compare (ADR-331): a format whose versions nothing orders has none.
 		if CapabilitiesOf(f).VersionLine != nil {
 			return fmt.Errorf("%q reads a version line and has no package view that orders its versions", d.ID)
+		}
+		// "Used by" stands on a version's page (R-API-086): a format without one has no version a range could hold.
+		if CapabilitiesOf(f).DependencyRanges != nil {
+			return fmt.Errorf("%q reads dependency ranges and has no package view whose versions they could hold", d.ID)
 		}
 		return nil
 	}

@@ -11,9 +11,9 @@ import (
 )
 
 // allClasses is the format as it will be with every class registered: the adapters are placeholders that only make the format
-// whole for formats.Validate, which holds the complete route table to the ambiguity check of R-ARCH-010 (check 1).
+// whole for formats.Validate (the local class's view adapter, which the format's dependency ranges need), which holds the complete route table to the ambiguity check of R-ARCH-010 (check 1).
 func allClasses() *Format {
-	f := &Format{classes: []formats.Class{formats.Local, formats.Remote, formats.Virtual}}
+	f := &Format{classes: []formats.Class{formats.Local, formats.Remote, formats.Virtual}, view: viewAdapter{}}
 	f.remote = remoteAdapter{f: f}
 	f.virtual = struct{ formats.VirtualAdapter }{}
 	f.routes = f.buildRoutes()

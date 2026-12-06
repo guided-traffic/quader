@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -21,10 +20,10 @@ func TestR_ANS_060_ACollectionIsDeprecatedThroughTheManagementAPIAndServed(t *te
 	e.mustPublish("1.1.0")
 	// The management operation and the screens' reads go to a replica of the role api, which serves no package protocol (R-ARCH-001).
 	m := e.st.Start(t, testenv.ReplicaOptions{Name: "api-a", Role: "api"})
-	// The publishes wrote who depends on what (api-and-ui.md R-API-086): acme.tools uses community.general, by its newest version, read
-	// on the replica of the role api.
-	if ans := e.st.Do(m, "GET", "/api/v1/packages/"+view.ID("ansible", "community.general")+"/dependents", e.tokC, nil); ans.Status != 200 ||
-		!strings.Contains(string(ans.Body), `"relations":[{"kind":"","range":"\u003e=1.0.0","via":"community.general"}],"version":"1.1.0"`) {
+	// The publishes wrote who depends on what (api-and-ui.md R-API-086): acme.tools uses community.general, which the list filtered by
+	// dependsOn shows on the replica of the role api (no version of community.general is held, so none has a page with "Used by").
+	if ans := e.st.Do(m, "GET", "/api/v1/packages?format=ansible&dependsOn=community.general", e.tokC, nil); ans.Status != 200 ||
+		!strings.Contains(string(ans.Body), `"name":"acme.tools"`) {
 		t.Errorf("the users of community.general: %d %s", ans.Status, ans.Body)
 	}
 	const op = "/api/v1/projects/" + project + "/repositories/" + repo + "/packages/acme.tools/deprecation"

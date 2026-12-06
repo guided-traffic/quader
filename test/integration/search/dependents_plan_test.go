@@ -29,7 +29,8 @@ func viewStatement(t *testing.T, name string) string {
 
 // TestR_API_086_TheReadOfDependentsWalksTheIndexOfTheRepositoriesTheCallerMayRead: the statements of "Used by" and of the list's filter
 // dependsOn reach the rows of package_dependencies through package_dependencies_by_name, an index on (repo_id, name), with the
-// repositories the caller may read as its first condition (Q-API-458): a repository the caller may not read is not walked. The plans are
+// repositories the caller may read as its first condition (Q-API-458): a repository the caller may not read is not walked. The marks'
+// statements (Q-API-490) find the shown dependents by their key in those repositories and read relations by the primary key. The plans are
 // those the server runs (a prepared statement under force_custom_plan, enable_seqscan off as the other plan assertions of the area), on
 // 4,000 packages of two repositories of which 400 depend on one name. Integration, area search, rows written by SQL; about a second.
 func TestR_API_086_TheReadOfDependentsWalksTheIndexOfTheRepositoriesTheCallerMayRead(t *testing.T) {
@@ -85,4 +86,20 @@ func TestR_API_086_TheReadOfDependentsWalksTheIndexOfTheRepositoriesTheCallerMay
 			}
 		})
 	}
+	// The marks of Q-API-490 read the versions of the dependents a page shows, found by the package's key (repo_id, name) in the
+	// repositories given, and their relations by the primary key; the provided names of the version on the page by the primary key.
+	t.Run("R-API-086 PackageViewDependentRanges reads the shown dependents by their key in the repositories it is given", func(t *testing.T) {
+		// names, repos, dependents, withheld, whole, rows, readable
+		plan := explain(t, viewStatement(t, "PackageViewDependentRanges"), `'{lib}', '`+one+`', '{pkg-10,pkg-20}', '{}', '`+one+`', '{}', '{}'`)
+		if !strings.Contains(plan, "packages_repo_id_name_key") || !strings.Contains(plan, "package_dependencies_pkey") ||
+			!regexp.MustCompile(`Index Cond: \(\(.*repo_id = ANY`).MatchString(plan) {
+			t.Fatalf("the plan does not find the dependents by their key and their relations by the primary key:\n%s", plan)
+		}
+	})
+	t.Run("R-API-086 PackageViewProvidedBy reads the version's rows by the primary key", func(t *testing.T) {
+		plan := explain(t, viewStatement(t, "PackageViewProvidedBy"), `'{1,2}'`)
+		if !strings.Contains(plan, "package_dependencies_pkey") {
+			t.Fatalf("the plan does not walk the primary key:\n%s", plan)
+		}
+	})
 }

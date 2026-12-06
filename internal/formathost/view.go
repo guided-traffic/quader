@@ -37,7 +37,7 @@ func NewViewAdapters(fs []formats.Format, ports formats.DataPorts) *ViewAdapters
 			id := string(f.Descriptor().ID)
 			b := viewBridge{
 				a: a, ports: ports, fetch: f.Descriptor().VersionFetch, dep: formats.CapabilitiesOf(f).Deprecations, rank: formats.CapabilitiesOf(f).ViewRanker,
-				emb: formats.CapabilitiesOf(f).ViewEmbedder,
+				emb: formats.CapabilitiesOf(f).ViewEmbedder, ranges: formats.CapabilitiesOf(f).DependencyRanges,
 			}
 			v.bridges[id] = b
 			v.by[id] = b
@@ -90,9 +90,30 @@ type viewBridge struct {
 	rank formats.ViewRanker
 	// emb reads the files a version's package embeds (formats.ViewEmbedder), nil for a format whose packages embed none.
 	emb formats.ViewEmbedder
+	// ranges reads a dependency's range as the format's client does (formats.DependencyRanges), nil for a format whose versions name no
+	// dependencies.
+	ranges formats.DependencyRanges
 }
 
-var _ view.Embedder = viewBridge{}
+var (
+	_ view.Embedder    = viewBridge{}
+	_ view.RangeReader = viewBridge{}
+)
+
+// RangeHolds says whether a dependency's range holds a version as the format's client reads it (R-API-086, Q-API-490); a format whose
+// versions name no dependencies reads no range.
+func (b viewBridge) RangeHolds(rng, v string) view.Holds {
+	if b.ranges == nil {
+		return view.HoldsUnknown
+	}
+	switch b.ranges.RangeHolds(rng, v) {
+	case formats.RangeHolds:
+		return view.HoldsYes
+	case formats.RangeOutside:
+		return view.HoldsNo
+	}
+	return view.HoldsUnknown
+}
 
 // Embedded reads a file a version's package embeds (R-NUGET-038); a format whose packages embed none has none.
 func (b viewBridge) Embedded(ctx context.Context, v view.Version, file string) ([]byte, bool, error) {

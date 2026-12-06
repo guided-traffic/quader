@@ -149,6 +149,7 @@ func viewFixture(a *memView, versions ...string) formattest.Fixture {
 	fx.Skip = nil
 	fx.View = &formattest.ViewFixture{
 		Versions: versions, Package: "view-sample", Prereleases: []string{"1"}, NoVersionLine: "the test format has no version line",
+		NoDependencies: "the test format's versions name no dependencies",
 		Seed: func(*formattest.Host) error {
 			a.arrived = slices.Clone(versions)
 			return nil
@@ -321,6 +322,79 @@ func TestR_ARCH_010_Check11VersionLine(t *testing.T) {
 		fx = viewFixture(a, versions...)
 		if got := messages(formattest.Evaluate(f, fx), formattest.CheckView); !strings.Contains(got, "names the Lines") {
 			t.Fatalf("a line and a reason: %q", got)
+		}
+	})
+}
+
+// rangedFormat is a view format with the optional DependencyRanges (R-API-086, Q-API-490): a range is the lowest version a dependency
+// takes ("" any), "?" is no range; the flag reads "?" against the fixture.
+type rangedFormat struct {
+	viewFormat
+	unknownAsOutside bool
+}
+
+func (r rangedFormat) RangeHolds(rng, v string) formats.RangeVerdict {
+	switch {
+	case rng == "?" && r.unknownAsOutside:
+		return formats.RangeOutside
+	case rng == "?":
+		return formats.RangeUnknown
+	case rng == "" || rng <= v:
+		return formats.RangeHolds
+	}
+	return formats.RangeOutside
+}
+
+// TestR_API_086_Check11DependencyRanges: check 11 holds a format to how its client reads a dependency's range (Q-API-490): a format
+// with DependencyRanges names cases of each verdict and of the range "" and answers each, a format without it names why its versions
+// name no dependencies, and each defect fails the check. Unit, microseconds.
+func TestR_API_086_Check11DependencyRanges(t *testing.T) {
+	versions := []string{"2", "1", "3"}
+	cases := []formattest.RangeCase{
+		{Range: "1", Version: "2", Want: formats.RangeHolds},
+		{Range: "3", Version: "2", Want: formats.RangeOutside},
+		{Range: "?", Version: "2", Want: formats.RangeUnknown},
+		{Range: "", Version: "1", Want: formats.RangeHolds},
+	}
+	run := func(cs []formattest.RangeCase, unknownAsOutside bool) string {
+		a := &memView{flags: map[string]bool{}}
+		f := rangedFormat{viewFormat: viewFormat{Format: testformat.New(), a: a}, unknownAsOutside: unknownAsOutside}
+		fx := viewFixture(a, versions...)
+		fx.View.Ranges, fx.View.NoDependencies = cs, ""
+		return messages(formattest.Evaluate(f, fx), formattest.CheckView)
+	}
+	t.Run("R-API-086 conforming ranges pass check 11", func(t *testing.T) {
+		if got := run(cases, false); got != "" {
+			t.Fatalf("check 11: %s", got)
+		}
+	})
+	for _, c := range []struct {
+		name             string
+		cs               []formattest.RangeCase
+		unknownAsOutside bool
+		want             string
+	}{
+		{"a range read against the fixture", cases, true, `RangeHolds("?", "2")`},
+		{"no case of a verdict", cases[:2], false, "no case answered unknown"},
+		{`no case of the range ""`, cases[:3], false, `no case of the range ""`},
+	} {
+		t.Run("R-API-086 "+c.name+" fails check 11", func(t *testing.T) {
+			if got := run(c.cs, c.unknownAsOutside); !strings.Contains(got, c.want) {
+				t.Fatalf("%q does not say %q", got, c.want)
+			}
+		})
+	}
+	t.Run("R-API-086 check 11 needs the ranges or why the format has none", func(t *testing.T) {
+		a := &memView{}
+		fx := viewFixture(a, versions...)
+		fx.View.NoDependencies = ""
+		if got := messages(formattest.Evaluate(viewFormat{Format: testformat.New(), a: a}, fx), formattest.CheckView); !strings.Contains(got, "NoDependencies") {
+			t.Fatalf("no ranges, no reason: %q", got)
+		}
+		f := rangedFormat{viewFormat: viewFormat{Format: testformat.New(), a: a}}
+		fx = viewFixture(a, versions...)
+		if got := messages(formattest.Evaluate(f, fx), formattest.CheckView); !strings.Contains(got, "names its Ranges") {
+			t.Fatalf("ranges and a reason: %q", got)
 		}
 	})
 }

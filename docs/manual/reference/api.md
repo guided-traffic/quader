@@ -762,7 +762,7 @@ Packages across repositories, their versions, files and rendered READMEs; the cl
 | Who may publish into a namespace | `GET` `/api/v1/packages/namespace` | Anyone |
 | Resolve a package name | `GET` `/api/v1/packages/lookup` | Anyone |
 | Read a package | `GET` `/api/v1/packages/{packageId}` | Anyone |
-| List the packages that depend on a package | `GET` `/api/v1/packages/{packageId}/dependents` | Anyone |
+| List the packages that depend on a package, marked for one of its versions | `GET` `/api/v1/packages/{packageId}/versions/{version}/dependents` | Anyone |
 | List the versions of a package | `GET` `/api/v1/packages/{packageId}/versions` | Anyone |
 | Read a version of a package | `GET` `/api/v1/packages/{packageId}/versions/{version}` | Anyone |
 | Read the rendered README of a version | `GET` `/api/v1/packages/{packageId}/versions/{version}/readme` | Anyone |

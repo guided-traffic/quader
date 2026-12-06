@@ -1210,6 +1210,47 @@ SELECT pg.name, pg.display_name, pg.version::text AS version, pg.version_id, pg.
  GROUP BY pg.name, pg.display_name, pg.version, pg.version_id, pg.repo_id, pg.total
  ORDER BY pg.name;
 
+-- name: PackageViewProvidedBy :many
+-- The names the rows of one version provide, with the version each names (Debian's versioned Provides keeps it alone, "" for a name
+-- provided without one): the marks of "Used by" hold a dependent's constraint on a provided name against it (R-API-086, Q-API-490).
+-- version_ids are the rows of the version on the page the caller may read; the primary key is walked by them.
+SELECT d.name::text AS name, d.range::text AS version
+  FROM package_dependencies d
+ WHERE d.version_id = ANY(sqlc.arg(version_ids)::bigint[]) AND d.provides
+ ORDER BY 1, 2
+ LIMIT 256;
+
+-- name: PackageViewDependentRanges :many
+-- The versions of the dependents on a page of "Used by" that the marks choose from (R-API-086, Q-API-456 as revised, Q-API-490): for
+-- each dependent package of dependents and each distinct relation (kind, name asked for, range) its visible versions carry, the newest
+-- version that carries it, and every relation of those versions to names, newest version first per package (a release before a
+-- pre-release, the highest key, then the newest). The newest version whose range holds the version on the page is among them: a newer one
+-- with the same relation would hold it too. repos are the repositories of the format the caller may read; each dependent's package is
+-- found by the unique index (repo_id, name), its versions by package, their relations by the primary key, so the walk reads the
+-- versions of the ≤ 50 dependents of the page and nothing of a package the page does not show. The visibility is the list's.
+WITH vis AS (
+  SELECT d.version_id, d.name AS via, d.kind, d.range, pv.version, pv.sort_key, pv.created_at, COALESCE(pv.prerelease, false) AS prerelease,
+         (p.name COLLATE "C")::text AS name, p.repo_id
+    FROM packages p
+    JOIN package_versions pv ON pv.package_id = p.id AND pv.trashed_at IS NULL
+    JOIN package_dependencies d ON d.version_id = pv.id AND NOT d.provides AND d.name = ANY(sqlc.arg(names)::text[])
+   WHERE p.repo_id = ANY(sqlc.arg(repos)::bigint[]) AND p.name = ANY(sqlc.arg(dependents)::text[])
+     AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
+     AND (p.repo_id = ANY(sqlc.arg(whole)::bigint[])
+          OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[])
+          OR p.id IN (SELECT readable_packages(sqlc.arg(readable)::jsonb))
+          OR (sqlc.arg(readable)::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+              AND row_readable(p.repo_id, p.name, pv.version, sqlc.arg(readable)::jsonb)))
+), carriers AS (
+  SELECT DISTINCT ON (v.name, v.kind, v.via, v.range) v.version_id
+    FROM vis v
+   ORDER BY v.name, v.kind, v.via, v.range, v.prerelease, v.sort_key DESC NULLS LAST, v.created_at DESC, v.version_id DESC
+)
+SELECT v.name, v.version::text AS version, v.version_id, v.repo_id, v.kind::text AS kind, v.range::text AS range, v.via::text AS via
+  FROM vis v
+ WHERE v.version_id IN (SELECT c.version_id FROM carriers c)
+ ORDER BY v.name, v.prerelease, v.sort_key DESC NULLS LAST, v.created_at DESC, v.version_id DESC, v.kind, v.via, v.range;
+
 -- name: PackageViewDependentVersions :many
 -- The versions in the repositories repos that depend on one of names, a package's own version excepted: the filter dependsOn of the
 -- package list (R-API-086) keeps a package with a visible version among them, as the filter keyword does. The same walk as

@@ -3,9 +3,13 @@
 package deblocal
 
 import (
+	"fmt"
+	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/test/debstub/debgen"
 )
 
@@ -187,6 +191,40 @@ func TestR_API_086_AnArchitecturesFileThatGoesTakesItsRelationsAlong(t *testing.
 	}
 	if got := names(); got != "libfoo1" {
 		t.Errorf("after the arm64 file went, the version's relations = %q", got)
+	}
+}
+
+// TestR_API_086_AProvidedNameHoldsTheVersionItsProvidesNames: "Used by" of a Debian version marks a relation on a name it provides
+// against the version its Provides names (Q-API-490, Debian Policy 7.5): a versioned Provides holds a constraint its version meets, a
+// name provided without a version holds no constraint, and a constraint on the package's own name is held against the version itself;
+// a version the reader may not read answers 404. Integration, area deblocal, two generated packages of a few hundred bytes; about one
+// second.
+func TestR_API_086_AProvidedNameHoldsTheVersionItsProvidesNames(t *testing.T) {
+	e := newEnv(t)
+	e.mustUpload(e.tokA, "quader-mta_2.1-1_amd64.deb", build(t, "quader-mta", "2.1-1", func(s *debgen.Spec) {
+		s.Provides = "mail-transport-agent (= 2.1), smtp-server"
+	}), 201, []string{"stable"})
+	e.mustUpload(e.tokA, "quader-mailer_1.0_amd64.deb", build(t, "quader-mailer", "1.0", func(s *debgen.Spec) {
+		s.Depends = "mail-transport-agent (>= 2.0), smtp-server (>= 1.0), quader-mta (>= 3)"
+	}), 201, []string{"stable"})
+	id := view.ID("deb", "quader-mta")
+	a := e.st.Do(e.r, "GET", "/api/v1/packages/"+url.PathEscape(id)+"/versions/2.1-1/dependents", e.tokC, nil)
+	var got []string
+	items, _ := a.JSON(t)["items"].([]any)
+	for _, it := range items {
+		m, _ := it.(map[string]any)
+		rels, _ := m["relations"].([]any)
+		for _, r := range rels {
+			rel, _ := r.(map[string]any)
+			got = append(got, fmt.Sprintf("%v@%v %v %v %v", m["name"], m["version"], rel["via"], rel["range"], rel["holds"]))
+		}
+	}
+	want := "quader-mailer@1.0 mail-transport-agent >= 2.0 yes; quader-mailer@1.0 quader-mta >= 3 no; quader-mailer@1.0 smtp-server >= 1.0 no"
+	if a.Status != http.StatusOK || strings.Join(got, "; ") != want {
+		t.Errorf("the users of quader-mta 2.1-1: %d %q\nwant %q", a.Status, got, want)
+	}
+	if a := e.st.Do(e.r, "GET", "/api/v1/packages/"+url.PathEscape(id)+"/versions/9.9/dependents", e.tokC, nil); a.Status != http.StatusNotFound {
+		t.Errorf("a version the repository does not hold: %d %s", a.Status, a.Body)
 	}
 }
 

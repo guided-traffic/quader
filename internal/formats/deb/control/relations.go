@@ -136,6 +136,11 @@ func parseRelation(s string) (Relation, error) {
 	return r, nil
 }
 
+// ReadConstraint reads a version constraint as a relation writes it inside its parentheses, "op version" (">= 2.0", "<< 3"), the
+// form package_dependencies keeps a relation's range in (api-and-ui.md R-API-086): the operator (<<, <=, =, >= or >>; the obsolete
+// "<" and ">" read as "<=" and ">=") and the version, which it does not validate.
+func ReadConstraint(s string) (op, version string, err error) { return constraint(s) }
+
 // constraint reads "op version"; the obsolete "<" and ">" read as "<=" and ">=", as dpkg reads them.
 func constraint(s string) (string, string, error) {
 	s = strings.TrimSpace(s)

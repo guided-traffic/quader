@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -54,7 +55,29 @@ func TestMeasureUsedBy(t *testing.T) {
 	         SELECT pv.id, p.repo_id,
 	                CASE WHEN r.key = 'npm-closed' OR p.id % 10 = 0 THEN 'lib' ELSE 'other-' || (p.id % 50) END, 'dependencies', '^1.0.0'
 	           FROM package_versions pv JOIN packages p ON p.id = pv.package_id JOIN repositories r ON r.id = p.repo_id`)
-	st.Exec(`INSERT INTO package_dependency_reads (version_id, reader) SELECT id, 1 FROM package_versions`)
+	// The package depended on, at the version whose page reads "Used by" (Q-API-490), and one of the 5,000 dependents with 300
+	// versions in three ranges, the newest of which does not hold it: the marks walk its versions to the newest that does.
+	st.Exec(`INSERT INTO packages (repo_id, name, display_name) SELECT id, 'lib', 'lib' FROM repositories WHERE key = 'npm-open'`)
+	st.Exec(`INSERT INTO package_versions (package_id, version, display_version, sort_key, prerelease)
+	         SELECT p.id, '1.0.0', '1.0.0', $1, $2 FROM packages p WHERE p.name = 'lib'`, key, pre)
+	many := make([]string, 300)
+	for i := range many {
+		many[i] = "1.0." + strconv.Itoa(i+1)
+	}
+	keys, pres := testenv.VersionKeys(t, "npm", many)
+	big := st.Text(`SELECT p.name FROM packages p JOIN package_dependencies d ON d.repo_id = p.repo_id
+	                 JOIN package_versions pv ON pv.id = d.version_id AND pv.package_id = p.id
+	                WHERE d.name = 'lib' ORDER BY p.id LIMIT 1`)
+	st.Exec(`INSERT INTO package_versions (package_id, version, display_version, sort_key, prerelease)
+	         SELECT p.id, v, v, k, pr FROM packages p, unnest($2::text[], $3::bytea[], $4::bool[]) AS u(v, k, pr) WHERE p.name = $1`,
+		big, many, keys, pres)
+	st.Exec(`INSERT INTO package_dependencies (version_id, repo_id, name, kind, range)
+	         SELECT pv.id, p.repo_id, 'lib', 'dependencies',
+	                CASE WHEN split_part(pv.version, '.', 3)::int <= 100 THEN '^0.9.0'
+	                     WHEN split_part(pv.version, '.', 3)::int <= 200 THEN '^1.0.0' ELSE '^2.0.0' END
+	           FROM package_versions pv JOIN packages p ON p.id = pv.package_id
+	          WHERE p.name = $1 AND pv.version <> '1.0.0'`, big)
+	st.Exec(`INSERT INTO package_dependency_reads (version_id, reader) SELECT id, 2 FROM package_versions`)
 	st.Exec(`ANALYZE packages, package_versions, package_dependencies, package_dependency_reads`)
 	st.FoldText() // the rows went in by SQL: `quader migrate` folds their names (Q-HA-511)
 	r := st.Start(t, testenv.ReplicaOptions{Name: "web-measure"})
@@ -95,7 +118,16 @@ func TestMeasureUsedBy(t *testing.T) {
 			"repos": "'" + whole + "'::bigint[]", "names": "'{lib}'::text[]", "self": "'lib'", "withheld": "'{}'::bigint[]",
 			"whole": "'" + whole + "'::bigint[]", "rows": "'{}'::text[]", "readable": "'{}'", "max_rows": "50",
 		})
-		for _, s := range []struct{ what, sql string }{{"the list statement with dependsOn", sql}, {"the versions of dependsOn", versions}, {"used by", users}} {
+		shown := st.Text(`SELECT array_agg(name ORDER BY name)::text FROM (SELECT DISTINCT p.name COLLATE "C" AS name FROM package_dependencies d
+		                   JOIN package_versions pv ON pv.id = d.version_id JOIN packages p ON p.id = pv.package_id
+		                  WHERE d.name = 'lib' AND d.repo_id = ANY($1::bigint[]) ORDER BY 1 LIMIT 50) s`, whole)
+		marks := testenv.QueryText(t, "package_view.sql", "PackageViewDependentRanges", map[string]string{
+			"names": "'{lib}'::text[]", "repos": "'" + whole + "'::bigint[]", "dependents": "'" + shown + "'::text[]", "withheld": "'{}'::bigint[]",
+			"whole": "'" + whole + "'::bigint[]", "rows": "'{}'::text[]", "readable": "'{}'",
+		})
+		for _, s := range []struct{ what, sql string }{
+			{"the list statement with dependsOn", sql}, {"the versions of dependsOn", versions}, {"used by", users}, {"the marks' versions", marks},
+		} {
 			var lines []string
 			st.Query("EXPLAIN (ANALYZE, BUFFERS) "+s.sql, func(rows pgx.Rows) error {
 				for rows.Next() {
@@ -113,7 +145,7 @@ func TestMeasureUsedBy(t *testing.T) {
 	id := view.ID("npm", "lib")
 	for _, c := range []struct{ who, token string }{{"admin, both repositories", admin}, {"reader of npm-open", reader}} {
 		ms := func(d time.Duration) string { return d.Round(100 * time.Microsecond).String() }
-		used, usedMax, s1 := median(c.token, "/api/v1/packages/"+id+"/dependents")
+		used, usedMax, s1 := median(c.token, "/api/v1/packages/"+id+"/versions/1.0.0/dependents")
 		filtered, filteredMax, s2 := median(c.token, "/api/v1/packages?format=npm&dependsOn="+url.QueryEscape("lib")+"&limit=25")
 		bare, bareMax, s3 := median(c.token, "/api/v1/packages?format=npm&limit=25")
 		t.Logf("MEASURE %s (median, slowest of 12): used by %s, %s (%d); list dependsOn=lib %s, %s (%d); list without the filter %s, %s (%d)",

@@ -360,6 +360,18 @@ type ViewFixture struct {
 	// question open.
 	Lines         map[string]Line
 	NoVersionLine string
+	// Ranges are dependency ranges as the format's formats.DependencyRanges reads them (api-and-ui.md R-API-086, Q-API-490): at least
+	// one case of each verdict and one of the range "" (a dependency without a range); NoDependencies says why the format's versions
+	// name no dependencies on its own packages, so that it has no "Used by". Exactly one of the two is set: a format with versions
+	// cannot leave the question open, and a new format's cost is these few lines and a method over its range parser.
+	Ranges         []RangeCase
+	NoDependencies string
+}
+
+// RangeCase is one case of ViewFixture.Ranges: RangeHolds(Range, Version) answers Want.
+type RangeCase struct {
+	Range, Version string
+	Want           formats.RangeVerdict
 }
 
 // Line is a version's line as formats.VersionLiner reads it; the zero value is a version that is in no line (ok false).

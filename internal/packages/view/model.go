@@ -56,6 +56,23 @@ type Sizer interface {
 	Sizes(ctx context.Context, vs []Version) (map[int64]Size, error)
 }
 
+// RangeReader is the optional part of an Adapter whose format's versions name dependencies (formats.DependencyRanges, R-API-086,
+// Q-API-490): RangeHolds reads a dependency's range as the format's client does and says whether it holds the version v (v "" a name
+// provided without a version).
+type RangeReader interface {
+	RangeHolds(rng, v string) Holds
+}
+
+// Holds is the answer of a [RangeReader]: the words of the API's `holds`.
+type Holds string
+
+// The answers; HoldsUnknown for a text the format's grammar does not read.
+const (
+	HoldsYes     Holds = "yes"
+	HoldsNo      Holds = "no"
+	HoldsUnknown Holds = "unknown"
+)
+
 // Size is a version's size as a Sizer reports it (R-API-080): Bytes, which counts only part of the version when Partial, or no
 // number when Unknown.
 type Size struct {

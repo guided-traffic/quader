@@ -145,6 +145,8 @@ func conformance() formattest.Fixture {
 				"1.0": {Major: "1", Minor: "0", Patch: "0"}, "1.0-alpine": {Major: "1", Minor: "0", Patch: "0", Line: "alpine"},
 				"2.0-rc.1": {Major: "2", Minor: "0", Patch: "0"}, "2.0": {Major: "2", Minor: "0", Patch: "0"}, "3.0": {Major: "3", Minor: "0", Patch: "0"},
 			},
+			// Q-API-455: a base image is no dependency the format states; a Helm chart's dependencies name an address (H-2221).
+			NoDependencies: "an image names no dependency on another image of the format; a Helm chart's dependencies name a repository address (H-2221)",
 			Seed: func(h *formattest.Host) error {
 				bind(h)
 				h.PutItem(BlobPath("app", sha(seedConfig)), "application/octet-stream", seedConfig)

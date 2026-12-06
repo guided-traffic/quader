@@ -42,7 +42,13 @@ func relationRows(value, kind string, provides bool) []dependents.Dependency {
 	for _, g := range groups {
 		for _, r := range g {
 			rng := ""
-			if r.Op != "" && r.Version != "" {
+			switch {
+			case provides && r.Op == "=" && r.Version != "":
+				// A versioned Provides names the version the name is provided at (Debian Policy 7.5): kept alone, so that "Used by"
+				// holds a dependent's constraint against it (Q-API-490). Policy allows "=" only; any other operator provides no version.
+				rng = r.Version
+			case provides:
+			case r.Op != "" && r.Version != "":
 				rng = r.Op + " " + r.Version
 			}
 			out = append(out, dependents.Dependency{Name: r.Name, Kind: kind, Range: rng, Provides: provides})

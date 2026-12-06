@@ -69,9 +69,10 @@ func conformance() formattest.Fixture {
 		NoContent:  map[string]string{RouteLocal: "the .cld route answers 404 for every caller: the repository stores signed containers only (R-CLAMAV-004)"},
 		View: &formattest.ViewFixture{
 			Versions: []string{"9", "28189", "28190"}, Package: "daily",
-			NoPrereleases: "a definitions database's version is the number of its build (api-and-ui.md Q-API-434)",
-			NoVersionLine: "a definitions database's version is the number of its build, and the system repository takes no cleanup rule (R-MAL-034)",
-			Seed:          func(h *formattest.Host) error { return seedInUse("daily", false, 9, 28189, 28190)(h) },
+			NoPrereleases:  "a definitions database's version is the number of its build (api-and-ui.md Q-API-434)",
+			NoVersionLine:  "a definitions database's version is the number of its build, and the system repository takes no cleanup rule (R-MAL-034)",
+			NoDependencies: "a definitions database depends on no other database",
+			Seed:           func(h *formattest.Host) error { return seedInUse("daily", false, 9, 28189, 28190)(h) },
 		},
 		Skip: map[formattest.Check]string{
 			formattest.CheckRewrite:         "local class only: no remote adapter (R-CLAMAV-008)",

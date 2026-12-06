@@ -113,8 +113,9 @@ func bound(s string) (*Version, error) {
 }
 
 // Satisfies reports whether v lies inside the range. Build metadata does not take part, and a
-// pre-release version satisfies a range like any other version (floating ranges, the only
-// place where NuGet treats pre-releases differently, are not accepted).
+// pre-release version satisfies a range like any other version: the interval alone, as NuGet's
+// VersionRange.Satisfies reads it. NuGet's restore takes a pre-release only for a range that
+// [Range.AdmitsPrerelease]; [Range.Resolves] is the two together.
 func (r Range) Satisfies(v Version) bool {
 	if r.Min != nil {
 		c := Compare(v, *r.Min)
@@ -129,6 +130,20 @@ func (r Range) Satisfies(v Version) bool {
 		}
 	}
 	return true
+}
+
+// AdmitsPrerelease reports whether NuGet's restore takes a pre-release for a dependency on the
+// range: only when one of its bounds is a pre-release (verified with the .NET SDK 10.0.403:
+// `[1.0,2.0)`, `1.0` and a dependency without a range refuse 1.5.0-beta with NU1103 "Unable to
+// find a stable package", `[1.0,2.0-0)` and `[1.0-0,2.0)` take it).
+func (r Range) AdmitsPrerelease() bool {
+	return (r.Min != nil && r.Min.IsPrerelease()) || (r.Max != nil && r.Max.IsPrerelease())
+}
+
+// Resolves reports whether NuGet's restore would take v for a dependency on the range: v lies
+// inside it, and a pre-release only where the range admits one.
+func (r Range) Resolves(v Version) bool {
+	return r.Satisfies(v) && (!v.IsPrerelease() || r.AdmitsPrerelease())
 }
 
 // IsSemver2 reports whether one of the bounds is itself SemVer 2.0.0-specific, which makes the

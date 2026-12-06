@@ -30,7 +30,4 @@ func TestR_API_086_ARowIsKeptOnceWithinTheBoundsOfTheTable(t *testing.T) {
 	if n := len(clean(many)); n != maxPerItem {
 		t.Fatalf("%d rows, want %d", n, maxPerItem)
 	}
-	if !Has("deb") || Has("oci") || Has("generic") {
-		t.Fatal("the formats with dependencies are npm, NuGet, Debian and Ansible Galaxy")
-	}
 }

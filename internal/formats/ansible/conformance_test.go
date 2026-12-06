@@ -107,6 +107,16 @@ func conformance(t testing.TB) formattest.Fixture {
 				"1.0.0": {Major: "1", Minor: "0", Patch: "0"}, "1.1.0": {Major: "1", Minor: "1", Patch: "0"},
 				"2.0.0-beta.1": {Major: "2", Minor: "0", Patch: "0"}, "2.0.0": {Major: "2", Minor: "0", Patch: "0"},
 			},
+			// How ansible-galaxy reads a requirement (R-API-086, Q-API-490): comma-joined operators, loose versions, a pre-release
+			// only where pinned, nothing trimmed.
+			Ranges: []formattest.RangeCase{
+				{Range: ">=1.0,<2.0", Version: "1.1.0", Want: formats.RangeHolds},
+				{Range: "*", Version: "2.0.0-beta.1", Want: formats.RangeOutside},
+				{Range: "2.0.0-beta.1", Version: "2.0.0-beta.1", Want: formats.RangeHolds},
+				{Range: "!=1.1.0", Version: "1.1.0", Want: formats.RangeOutside},
+				{Range: "", Version: "1.0.0", Want: formats.RangeUnknown},
+				{Range: ">= 1.0", Version: "1.0.0", Want: formats.RangeUnknown},
+			},
 			Seed: func(h *formattest.Host) error { return seed(versions...)(h) },
 		},
 	}

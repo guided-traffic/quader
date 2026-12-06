@@ -4147,6 +4147,27 @@ func (e PackageChangelogFile) Valid() bool {
 	}
 }
 
+// Defines values for PackageDependentRelationHolds.
+const (
+	PackageDependentRelationHoldsNo      PackageDependentRelationHolds = "no"
+	PackageDependentRelationHoldsUnknown PackageDependentRelationHolds = "unknown"
+	PackageDependentRelationHoldsYes     PackageDependentRelationHolds = "yes"
+)
+
+// Valid indicates whether the value is a known member of the PackageDependentRelationHolds enum.
+func (e PackageDependentRelationHolds) Valid() bool {
+	switch e {
+	case PackageDependentRelationHoldsNo:
+		return true
+	case PackageDependentRelationHoldsUnknown:
+		return true
+	case PackageDependentRelationHoldsYes:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PackageDeprecationScope.
 const (
 	PackageDeprecationScopePackage PackageDeprecationScope = "package"
@@ -17855,7 +17876,8 @@ type PackageCopyright struct {
 	Truncated bool   `json:"truncated"`
 }
 
-// PackageDependent A package that depends on another (R-API-086), by its newest visible version that does. Its texts are a publisher's.
+// PackageDependent A package that depends on another (R-API-086), by its newest visible version whose range holds the version asked about, else by
+// its newest visible version that depends. Its texts are a publisher's.
 type PackageDependent struct {
 	Format string `json:"format"`
 
@@ -17874,6 +17896,10 @@ type PackageDependent struct {
 
 // PackageDependentRelation defines model for PackageDependentRelation.
 type PackageDependentRelation struct {
+	// Holds Whether `range` holds the version asked about as the format's client reads it when it resolves (Q-API-490): `unknown` for a
+	// text the format's grammar does not read. On a provided name, the version the asked version's `Provides` names.
+	Holds PackageDependentRelationHolds `json:"holds"`
+
 	// Kind The kind as the format names it (`dependencies`, `devDependencies`, `Depends`, `Recommends`); empty for a format with one list.
 	Kind string `json:"kind"`
 
@@ -17883,6 +17909,10 @@ type PackageDependentRelation struct {
 	// Via The name the version asks for, the package's own or a name the package provides.
 	Via string `json:"via"`
 }
+
+// PackageDependentRelationHolds Whether `range` holds the version asked about as the format's client reads it when it resolves (Q-API-490): `unknown` for a
+// text the format's grammar does not read. On a provided name, the version the asked version's `Provides` names.
+type PackageDependentRelationHolds string
 
 // PackageDependents The packages that depend on a package (R-API-086), at most 50, and how many there are.
 type PackageDependents struct {
@@ -26323,7 +26353,7 @@ type ListPackagesParams struct {
 	// DependsOn A package name of the one `format` asked (R-API-086): only the packages with a visible version that depends on it, or on a
 	// name it provides (Debian's `Provides`), in any kind (a development dependency too). The name is read by the format's name
 	// rule (NuGet's ID without case). It needs exactly one `format` whose versions name dependencies (`npm`, `nuget`, `deb`,
-	// `ansible`); otherwise `400 malformed_request`. What `GET /api/v1/packages/{packageId}/dependents` lists past its bound.
+	// `ansible`); otherwise `400 malformed_request`. What `GET /api/v1/packages/{packageId}/versions/{version}/dependents` lists past its bound.
 	DependsOn *string `form:"dependsOn,omitempty" json:"dependsOn,omitempty"`
 
 	// Name Package names of the one `format` asked (R-API-029), each read by the format's name rule (NuGet's ID without case): only
@@ -26383,12 +26413,6 @@ type GetPackageNamespaceParams struct {
 type GetPackageParams struct {
 	// IfNoneMatch An ETag the client holds; a match answers `304` (R-API-012).
 	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
-}
-
-// ListPackageDependentsParams defines parameters for ListPackageDependents.
-type ListPackageDependentsParams struct {
-	// Project A project key; only the packages of the physical repositories of that project count, as in the package list.
-	Project *string `form:"project,omitempty" json:"project,omitempty"`
 }
 
 // ListPackageVersionsParams defines parameters for ListPackageVersions.
@@ -26452,6 +26476,12 @@ type GetPackageVersionContentsParams struct {
 
 	// IfNoneMatch An ETag the client holds; a match answers `304` (R-API-012).
 	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+}
+
+// ListPackageVersionDependentsParams defines parameters for ListPackageVersionDependents.
+type ListPackageVersionDependentsParams struct {
+	// Project A project key; only the packages of the physical repositories of that project count, as in the package list.
+	Project *string `form:"project,omitempty" json:"project,omitempty"`
 }
 
 // GetPackageVersionDocsParams defines parameters for GetPackageVersionDocs.
@@ -30301,9 +30331,6 @@ type ServerInterface interface {
 	// GetPackage Read a package
 	// (GET /api/v1/packages/{packageId})
 	GetPackage(w http.ResponseWriter, r *http.Request, packageId PackageId, params GetPackageParams)
-	// ListPackageDependents List the packages that depend on a package
-	// (GET /api/v1/packages/{packageId}/dependents)
-	ListPackageDependents(w http.ResponseWriter, r *http.Request, packageId PackageId, params ListPackageDependentsParams)
 	// ListPackageVersions List the versions of a package
 	// (GET /api/v1/packages/{packageId}/versions)
 	ListPackageVersions(w http.ResponseWriter, r *http.Request, packageId PackageId, params ListPackageVersionsParams)
@@ -30313,6 +30340,9 @@ type ServerInterface interface {
 	// GetPackageVersionContents Read what Quader read from a version's package file
 	// (GET /api/v1/packages/{packageId}/versions/{version}/contents)
 	GetPackageVersionContents(w http.ResponseWriter, r *http.Request, packageId PackageId, version PackageVersionPath, params GetPackageVersionContentsParams)
+	// ListPackageVersionDependents List the packages that depend on a package, marked for one of its versions
+	// (GET /api/v1/packages/{packageId}/versions/{version}/dependents)
+	ListPackageVersionDependents(w http.ResponseWriter, r *http.Request, packageId PackageId, version PackageVersionPath, params ListPackageVersionDependentsParams)
 	// GetPackageVersionDocs Read the documentation tree of a version
 	// (GET /api/v1/packages/{packageId}/versions/{version}/docs)
 	GetPackageVersionDocs(w http.ResponseWriter, r *http.Request, packageId PackageId, version PackageVersionPath, params GetPackageVersionDocsParams)
@@ -37862,48 +37892,6 @@ func (siw *ServerInterfaceWrapper) GetPackage(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
-// ListPackageDependents operation middleware
-func (siw *ServerInterfaceWrapper) ListPackageDependents(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "packageId" -------------
-	var packageId PackageId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "packageId", r.PathValue("packageId"), &packageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "packageId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListPackageDependentsParams
-
-	// ------------- Optional query parameter "project" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "project", r.URL.Query(), &params.Project, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "project"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListPackageDependents(w, r, packageId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // ListPackageVersions operation middleware
 func (siw *ServerInterfaceWrapper) ListPackageVersions(w http.ResponseWriter, r *http.Request) {
 
@@ -38198,6 +38186,57 @@ func (siw *ServerInterfaceWrapper) GetPackageVersionContents(w http.ResponseWrit
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetPackageVersionContents(w, r, packageId, version, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPackageVersionDependents operation middleware
+func (siw *ServerInterfaceWrapper) ListPackageVersionDependents(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "packageId" -------------
+	var packageId PackageId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "packageId", r.PathValue("packageId"), &packageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "packageId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "version" -------------
+	var version PackageVersionPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "version", r.PathValue("version"), &version, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListPackageVersionDependentsParams
+
+	// ------------- Optional query parameter "project" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "project", r.URL.Query(), &params.Project, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "project"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPackageVersionDependents(w, r, packageId, version, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -56237,7 +56276,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/namespace", wrapper.GetPackageNamespace)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/lookup", wrapper.LookupPackage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}", wrapper.GetPackage)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}/dependents", wrapper.ListPackageDependents)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}/versions/{version}/dependents", wrapper.ListPackageVersionDependents)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}/versions", wrapper.ListPackageVersions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}/versions/{version}", wrapper.GetPackageVersion)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}/versions/{version}/readme", wrapper.GetPackageVersionReadme)

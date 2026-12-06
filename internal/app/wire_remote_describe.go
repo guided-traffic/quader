@@ -80,10 +80,7 @@ func (a *App) startRemoteDescribe(ctx context.Context, in infra, ports map[forma
 			// Who depends on what (R-API-086): the rows of package_dependencies of every version stored before the table existed, after a
 			// restore (the table is derived and not exported) or read by an older extractor, from the formats' stored rows. It queues no
 			// job and has no kind: it writes in the run, a batch per transaction.
-			{Port: dependents.Fill{DB: in.db, Sources: map[string]dependents.Source{
-				string(npmformat.ID): npmdata.DependencySource, string(nugetformat.ID): nugetdata.DependencySource,
-				string(debformat.ID): debdata.DependencySource, string(ansibleformat.ID): ansibledata.DependencySource,
-			}}},
+			{Port: dependents.Fill{DB: in.db, Sources: dependencySources()}},
 			// The file lists of NuGet packages a local or a remote repository stored before the ingestion read them: the frameworks of
 			// their folders and the files that run code when a project uses them (R-NUGET-038, R-NUGET-039).
 			{Kind: nugetdata.ContentsJobKind, Port: nugetdata.ContentsPort{S: nuget}},
@@ -151,4 +148,14 @@ func debBlobs(s *blob.Store) debdata.BlobRanges {
 
 func (b npmBlobReader) Open(ctx context.Context, sha256 [32]byte, size int64) (io.ReadCloser, error) {
 	return b.s.Open(ctx, blob.Digest(sha256), size, blob.OpenOptions{})
+}
+
+// dependencySources are the readers of the task describe's entry for the table package_dependencies (R-API-086), one per format whose
+// versions name dependencies: exactly the formats that declare formats.DependencyRanges, which
+// TestR_API_086_EveryFormatWithDependenciesHasItsRangeAndItsSource holds.
+func dependencySources() map[string]dependents.Source {
+	return map[string]dependents.Source{
+		string(npmformat.ID): npmdata.DependencySource, string(nugetformat.ID): nugetdata.DependencySource,
+		string(debformat.ID): debdata.DependencySource, string(ansibleformat.ID): ansibledata.DependencySource,
+	}
 }

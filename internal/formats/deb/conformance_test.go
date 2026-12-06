@@ -202,6 +202,15 @@ func conformance(t testing.TB) formattest.Fixture {
 			NoPrereleases: "Debian has no notion of a pre-release version",
 			// The owner's answer "a" to O3 of W-82 (ADR-331).
 			NoVersionLine: "the upstream part of a Debian version is free text (2024a, a date 20230311): its leading numbers are no reliable major and minor",
+			// How APT reads a relation's constraint (R-API-086, Q-API-490): dpkg's order; v "" a name provided without a version.
+			Ranges: []formattest.RangeCase{
+				{Range: ">= 2.0", Version: "2.10-3", Want: formats.RangeHolds},
+				{Range: "<< 2.0", Version: "2.0~rc1", Want: formats.RangeHolds},
+				{Range: "= 2.10-3", Version: "1:2.10-3", Want: formats.RangeOutside},
+				{Range: "", Version: "2.10-3", Want: formats.RangeHolds},
+				{Range: ">= 1.0", Version: "", Want: formats.RangeOutside},
+				{Range: "2.0", Version: "2.0", Want: formats.RangeUnknown},
+			},
 			Seed: func(h *formattest.Host) error {
 				for _, v := range versions {
 					if err := upload(v, "stable")(h); err != nil {

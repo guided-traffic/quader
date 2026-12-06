@@ -38,6 +38,7 @@ func (r *run) view() {
 	r.viewSortKey(a, v.Versions)
 	r.viewPrerelease(a, v)
 	r.viewLines(a, v)
+	r.viewRanges(v)
 	r.viewEmpty(a)
 	if v.Seed == nil {
 		r.failf("the View fixture has no Seed: Stored cannot be checked over a package")
@@ -193,6 +194,41 @@ func (r *run) viewLines(a formats.ViewAdapter, v *ViewFixture) {
 				r.failf("%q has a lower major or minor than %q in one line, but Compare(%q, %q) = %d", x, y, x, y, a.Compare(x, y))
 			}
 		}
+	}
+}
+
+// viewRanges checks that the format declares how its client reads a dependency's range or why its versions name no dependencies
+// (api-and-ui.md R-API-086, Q-API-490): the fixture names cases or the reason, exactly as the format implements
+// formats.DependencyRanges or does not; the cases hold one of each verdict and the range "" (a dependency without one), and the format
+// answers each as the fixture says.
+func (r *run) viewRanges(v *ViewFixture) {
+	dr := formats.CapabilitiesOf(r.f).DependencyRanges
+	switch {
+	case dr == nil && (v.NoDependencies == "" || len(v.Ranges) > 0):
+		r.failf("the format has no DependencyRanges: the View fixture names why its versions name no dependencies (NoDependencies) and no Ranges")
+		return
+	case dr == nil:
+		return
+	case v.NoDependencies != "" || len(v.Ranges) == 0:
+		r.failf("the format has DependencyRanges: the View fixture names its Ranges and no NoDependencies")
+		return
+	}
+	seen := map[formats.RangeVerdict]bool{}
+	empty := false
+	for _, c := range v.Ranges {
+		seen[c.Want] = true
+		empty = empty || c.Range == ""
+		if got := dr.RangeHolds(c.Range, c.Version); got != c.Want {
+			r.failf("RangeHolds(%q, %q) = %v; the fixture says %v", c.Range, c.Version, got, c.Want)
+		}
+	}
+	for _, w := range []formats.RangeVerdict{formats.RangeHolds, formats.RangeOutside, formats.RangeUnknown} {
+		if !seen[w] {
+			r.failf("the View fixture's Ranges have no case answered %v: one of each verdict says how the format reads a range", w)
+		}
+	}
+	if !empty {
+		r.failf(`the View fixture's Ranges have no case of the range "": a dependency without a range is answered too`)
 	}
 }
 

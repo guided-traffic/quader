@@ -69,6 +69,94 @@ func (q *Queries) PackageViewCandidates(ctx context.Context, arg PackageViewCand
 	return items, nil
 }
 
+const packageViewDependentRanges = `-- name: PackageViewDependentRanges :many
+WITH vis AS (
+  SELECT d.version_id, d.name AS via, d.kind, d.range, pv.version, pv.sort_key, pv.created_at, COALESCE(pv.prerelease, false) AS prerelease,
+         (p.name COLLATE "C")::text AS name, p.repo_id
+    FROM packages p
+    JOIN package_versions pv ON pv.package_id = p.id AND pv.trashed_at IS NULL
+    JOIN package_dependencies d ON d.version_id = pv.id AND NOT d.provides AND d.name = ANY($1::text[])
+   WHERE p.repo_id = ANY($2::bigint[]) AND p.name = ANY($3::text[])
+     AND NOT (pv.id = ANY($4::bigint[]))
+     AND (p.repo_id = ANY($5::bigint[])
+          OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($6::text[])
+          OR p.id IN (SELECT readable_packages($7::jsonb))
+          OR ($7::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+              AND row_readable(p.repo_id, p.name, pv.version, $7::jsonb)))
+), carriers AS (
+  SELECT DISTINCT ON (v.name, v.kind, v.via, v.range) v.version_id
+    FROM vis v
+   ORDER BY v.name, v.kind, v.via, v.range, v.prerelease, v.sort_key DESC NULLS LAST, v.created_at DESC, v.version_id DESC
+)
+SELECT v.name, v.version::text AS version, v.version_id, v.repo_id, v.kind::text AS kind, v.range::text AS range, v.via::text AS via
+  FROM vis v
+ WHERE v.version_id IN (SELECT c.version_id FROM carriers c)
+ ORDER BY v.name, v.prerelease, v.sort_key DESC NULLS LAST, v.created_at DESC, v.version_id DESC, v.kind, v.via, v.range
+`
+
+type PackageViewDependentRangesParams struct {
+	Names      []string
+	Repos      []int64
+	Dependents []string
+	Withheld   []int64
+	Whole      []int64
+	Rows       []string
+	Readable   json.RawMessage
+}
+
+type PackageViewDependentRangesRow struct {
+	Name      string
+	Version   string
+	VersionID int64
+	RepoID    int64
+	Kind      string
+	Range     string
+	Via       string
+}
+
+// The versions of the dependents on a page of "Used by" that the marks choose from (R-API-086, Q-API-456 as revised, Q-API-490): for
+// each dependent package of dependents and each distinct relation (kind, name asked for, range) its visible versions carry, the newest
+// version that carries it, and every relation of those versions to names, newest version first per package (a release before a
+// pre-release, the highest key, then the newest). The newest version whose range holds the version on the page is among them: a newer one
+// with the same relation would hold it too. repos are the repositories of the format the caller may read; each dependent's package is
+// found by the unique index (repo_id, name), its versions by package, their relations by the primary key, so the walk reads the
+// versions of the ≤ 50 dependents of the page and nothing of a package the page does not show. The visibility is the list's.
+func (q *Queries) PackageViewDependentRanges(ctx context.Context, arg PackageViewDependentRangesParams) ([]PackageViewDependentRangesRow, error) {
+	rows, err := q.db.Query(ctx, packageViewDependentRanges,
+		arg.Names,
+		arg.Repos,
+		arg.Dependents,
+		arg.Withheld,
+		arg.Whole,
+		arg.Rows,
+		arg.Readable,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PackageViewDependentRangesRow{}
+	for rows.Next() {
+		var i PackageViewDependentRangesRow
+		if err := rows.Scan(
+			&i.Name,
+			&i.Version,
+			&i.VersionID,
+			&i.RepoID,
+			&i.Kind,
+			&i.Range,
+			&i.Via,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const packageViewDependentVersions = `-- name: PackageViewDependentVersions :many
 SELECT DISTINCT d.version_id
   FROM package_dependencies d
@@ -1512,6 +1600,42 @@ func (q *Queries) PackageViewProvided(ctx context.Context, arg PackageViewProvid
 			return nil, err
 		}
 		items = append(items, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const packageViewProvidedBy = `-- name: PackageViewProvidedBy :many
+SELECT d.name::text AS name, d.range::text AS version
+  FROM package_dependencies d
+ WHERE d.version_id = ANY($1::bigint[]) AND d.provides
+ ORDER BY 1, 2
+ LIMIT 256
+`
+
+type PackageViewProvidedByRow struct {
+	Name    string
+	Version string
+}
+
+// The names the rows of one version provide, with the version each names (Debian's versioned Provides keeps it alone, "" for a name
+// provided without one): the marks of "Used by" hold a dependent's constraint on a provided name against it (R-API-086, Q-API-490).
+// version_ids are the rows of the version on the page the caller may read; the primary key is walked by them.
+func (q *Queries) PackageViewProvidedBy(ctx context.Context, versionIds []int64) ([]PackageViewProvidedByRow, error) {
+	rows, err := q.db.Query(ctx, packageViewProvidedBy, versionIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PackageViewProvidedByRow{}
+	for rows.Next() {
+		var i PackageViewProvidedByRow
+		if err := rows.Scan(&i.Name, &i.Version); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

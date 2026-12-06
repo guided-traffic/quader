@@ -37,6 +37,7 @@ formats.CacheStatus: field Stored bool
 formats.CacheStatus: field TTL time.Duration
 formats.Capabilities: field AttestationReferrer AttestationReferrer
 formats.Capabilities: field CleanupProtector CleanupProtector
+formats.Capabilities: field DependencyRanges DependencyRanges
 formats.Capabilities: field Deprecations DeprecationFinder
 formats.Capabilities: field Deprecator Deprecator
 formats.Capabilities: field DocumentRewriter DocumentRewriter
@@ -111,6 +112,7 @@ formats.CredentialExchanger: method ExchangeRequest(context.Context, RemoteConte
 formats.CredentialExchanger: method ReadExchange(context.Context, RemoteContext, int, []byte) (string, time.Duration, error)
 formats.Currency: type uint8
 formats.DataPorts: method FormatData(ID) any
+formats.DependencyRanges: method RangeHolds(string, string) RangeVerdict
 formats.Deprecation: field Alternate *DeprecationAlternate
 formats.Deprecation: field Message string
 formats.Deprecation: field Package bool
@@ -405,6 +407,8 @@ formats.QueryResult: field Cached bool
 formats.QueryResult: field Collapsed bool
 formats.QueryResult: field ContentType string
 formats.QueryResult: field FetchedAt time.Time
+formats.RangeVerdict: method String() string
+formats.RangeVerdict: type uint8
 formats.RankedVersion: field ID VersionID
 formats.RankedVersion: field Rank int
 formats.ReadScope: method CompileRows(qname.Repo) (rowfilter.Repo, bool)
@@ -851,6 +855,9 @@ formats.PathMetadata: value = (repeated, place 1 of its group)
 formats.PathVolatile: value = (repeated, place 3 of its group)
 formats.ProtectedDistTag: value = "dist-tag"
 formats.ProtectedSuiteNewest: value = "suite-newest"
+formats.RangeHolds: value = (repeated, place 1 of its group)
+formats.RangeOutside: value = (repeated, place 2 of its group)
+formats.RangeUnknown: value RangeVerdict = iota (place 0 of its group)
 formats.ReadAll: value = (repeated, place 1 of its group)
 formats.ReadNone: value ReadShape = iota (place 0 of its group)
 formats.ReadRows: value = (repeated, place 2 of its group)

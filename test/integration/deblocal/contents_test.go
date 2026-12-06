@@ -64,26 +64,22 @@ func TestR_DEB_038_039_AnUploadedPackageShowsWhatItTellsAboutItself(t *testing.T
 	if long := jsonOf(t, md["longDescription"]); !strings.Contains(long, `"verbatim":true`) || !strings.Contains(long, "The first paragraph.") {
 		t.Errorf("longDescription %s", long)
 	}
-	// Who uses what (api-and-ui.md R-API-086, Q-API-457): a package that depends on a name quader-docs provides uses quader-docs, and the
-	// upload of quader-docs uses python3 (its qualifier ":any" dropped) or python3-minimal.
+	// Who uses what (api-and-ui.md R-API-086, Q-API-457): a package that depends on a name quader-docs provides uses quader-docs, held
+	// without a range by a name provided without a version (Q-API-490); the upload of quader-docs uses python3 (its qualifier ":any"
+	// dropped) or python3-minimal, which the list filtered by dependsOn shows (no version of python3 is held, so none has a page).
 	viewer := build(t, "quader-viewer", "1.0", func(s *debgen.Spec) { s.Depends = "quader-doc-reader" })
 	e.mustUpload(e.tokA, "quader-viewer_1.0_amd64.deb", viewer, http.StatusCreated, []string{"stable"}, "main")
 	// Each member on its own: the answer carries more members (the malware state since W-36's P3) between them.
-	for _, c := range []struct {
-		of   string
-		want []string
-	}{
-		{"quader-docs", []string{`"key":"quader-viewer"`, `"name":"quader-viewer","packageId":"` + view.ID("deb", "quader-viewer") + `","relations":[{"kind":"Depends","range":"","via":"quader-doc-reader"}],"version":"1.0"}`}},
-		{"python3", []string{`"key":"quader-docs"`, `"name":"quader-docs","packageId":"` + view.ID("deb", "quader-docs") + `","relations":[{"kind":"Depends","range":"","via":"python3"}],"version":"1.2.0-1"}`}},
-	} {
-		a := e.st.Do(apiRep, "GET", "/api/v1/packages/"+view.ID("deb", c.of)+"/dependents", e.tokA, nil)
-		ok := a.Status == http.StatusOK
-		for _, w := range c.want {
-			ok = ok && strings.Contains(string(a.Body), w)
+	users := e.st.Do(apiRep, "GET", "/api/v1/packages/"+url.PathEscape(id)+"/versions/1.2.0-1/dependents", e.tokA, nil)
+	for _, w := range []string{`"key":"quader-viewer"`, `"name":"quader-viewer","packageId":"` + view.ID("deb", "quader-viewer") +
+		`","relations":[{"holds":"yes","kind":"Depends","range":"","via":"quader-doc-reader"}],"version":"1.0"}`} {
+		if users.Status != http.StatusOK || !strings.Contains(string(users.Body), w) {
+			t.Errorf("the users of quader-docs: %d %s", users.Status, users.Body)
 		}
-		if !ok {
-			t.Errorf("the users of %s: %d %s", c.of, a.Status, a.Body)
-		}
+	}
+	if a := e.st.Do(apiRep, "GET", "/api/v1/packages?format=deb&dependsOn=python3", e.tokA, nil); a.Status != http.StatusOK ||
+		!strings.Contains(string(a.Body), `"name":"quader-docs"`) {
+		t.Errorf("the list filtered by dependsOn=python3: %d %s", a.Status, a.Body)
 	}
 	if a := e.st.Do(apiRep, "GET", "/api/v1/packages?format=deb&dependsOn=quader-docs", e.tokA, nil); a.Status != http.StatusOK ||
 		!strings.Contains(string(a.Body), `"name":"quader-viewer"`) || strings.Contains(string(a.Body), `"name":"quader-docs"`) {

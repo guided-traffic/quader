@@ -259,6 +259,14 @@ func conformance(t *testing.T) formattest.Fixture {
 				"1.2.0": {Major: "1", Minor: "2", Patch: "0"}, "2.0.0-beta.1": {Major: "2", Minor: "0", Patch: "0"},
 				"2.0.0": {Major: "2", Minor: "0", Patch: "0"},
 			},
+			// How npm reads a dependency's range when it installs (R-API-086, Q-API-490): loose ranges, its pre-release rule, a tag.
+			Ranges: []formattest.RangeCase{
+				{Range: "^1.2.0", Version: "1.10.0", Want: formats.RangeHolds},
+				{Range: "^2.0.0", Version: "1.10.0", Want: formats.RangeOutside},
+				{Range: "^2.0.0", Version: "2.0.0-beta.1", Want: formats.RangeOutside},
+				{Range: "", Version: "1.0.0", Want: formats.RangeHolds},
+				{Range: "latest", Version: "2.0.0", Want: formats.RangeUnknown},
+			},
 			Seed: publishAll("view-sample", "1.0.0", "1.10.0", "1.2.0", "2.0.0-beta.1", "2.0.0"),
 		},
 		OptionNames: []string{"_authToken", "npmAuthToken", "QUADER_TOKEN"},
