@@ -3919,6 +3919,27 @@ as its bare version (`dependents.Reader` 2), so the task `describe` reads every 
 grammars. Ranges parsed in the core per format name: every format's grammar in one place, against the contract's rule that behaviour of
 a format is the format's. A mark computed at the write and stored: the version on the page is not known at the write.
 
+### ADR-334 · The format catalogue carries each format's property namespace
+
+**Status:** Decided by the development agent on 2026-12-06 under the owner's choice of the global features of 2026-12-06 ("properties on
+files and packages, property sets and properties at deploy", R-STOR-009, R-STOR-020, R-STOR-021). It adds to the frozen format contract and
+keeps `ContractVersion` 20.
+
+**Context.** A client's property below a format's namespace (`npm.`, `oci.`, …) would be deleted by the format's next write of the item
+and could state a fact the format states ([storage.md](spec/storage.md) Q-STOR-620). The namespace is the descriptor's `PropertyPrefix`,
+which the generic layer, the item store and the property sets cannot read: they are below `internal/formats`.
+
+**Decision.** `catalog.Entry.PropertyPrefix` is derived by `formats.CatalogEntry` from the descriptor, and `catalog.Registry.PropertyPrefixes`
+lists them by format; `properties.NewReserved` reads it, so `quader.` and every registered format's namespace are refused to a client
+(`422 reserved_property`).
+
+**Consequences.** An addition: no format changes code. A new format reserves its namespace by declaring `PropertyPrefix`, which it does
+already for its own writes.
+
+**Alternatives considered.** A second registry of prefixes filled by `formats.Register`: a mirror of a format's fact outside the catalogue,
+which the catalogue's rule forbids. The prefixes passed in by the composition root: every builder of a files service (tests included) would
+have to remember them, and one that forgets reserves only `quader.`.
+
 **Spec:** [api-and-ui.md](spec/api-and-ui.md) R-API-086, Q-API-490; [architecture.md](spec/architecture.md) R-ARCH-008.
 
 ### ADR-311 · The scan controller addresses each malware scanner replica
@@ -10744,6 +10765,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-501](spec/api-and-ui.md#q-api-501--a-file-is-suggested-by-its-name-beside-packages-only-when-its-format-has-no-package-names) | A file is suggested by its name beside packages only when its format has no package names | Decided by the development agent on 2026-12-06 (plan of the file search, §2.4) | (a) The kind `file` alone suggests every file; asked together with `package`, files of a format with package names (`catalog.PackageNames`) are suggested by checksum only, a generic file also by its name | — |
 | [Q-API-502](spec/api-and-ui.md#q-api-502--a-file-is-found-when-the-caller-may-list-it-never-because-it-may-fetch-it-by-its-path) | A file is found when the caller may list it, never because it may fetch it by its path | Decided by the development agent on 2026-12-06 | (a) The Files listing's decision: `ReadScopeOn` per repository, `ReadAll` whole, `ReadRows` per row with `PathsAllowed` on `KindMetadata, Listing: true` and the format's `Classify` | — |
 | [Q-API-503](spec/api-and-ui.md#q-api-503--the-file-search-needs-a-name-a-checksum-or-a-selective-glob-and-sorts-by-the-ladder-the-name-or-the-last-change) | The file search needs a name, a checksum or a selective glob, and sorts by the ladder, the name or the last change | Decided by the development agent on 2026-12-06 (plan of the file search, §2.7, §2.8) | (a) `name`, `checksum` or a glob with a literal (a whole first segment with `repository`, or 3 characters in its last segment) required; dates and the scope only narrow; `sort` `relevance` (default), `name`, `modifiedAt`, `-modifiedAt` | — |
+| [Q-API-490](spec/api-and-ui.md#q-api-490--a-dependencys-range-is-read-as-the-formats-client-reads-it-and-what-it-cannot-read-is-unknown) | A dependency's range is read as the format's client reads it, and what it cannot read is unknown | Decided by the development agent on 2026-12-06 (#111, the planner's choices of W111) | (a) Each format reads its ranges as its client does when it resolves, through an optional interface of the format contract (`formats.DependencyRanges`, ADR-333), and answers `unknown` for a text its grammar does not read | [ADR-333](#adr-333--the-format-contract-gains-how-a-formats-client-reads-a-dependencys-range), [ADR-334](#adr-334--the-format-catalogue-carries-each-formats-property-namespace) |
 
 </details>
 
@@ -14046,6 +14068,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 <details>
 <summary>Q-STOR: 279 questions</summary>
+281 questions on [spec/storage.md](spec/storage.md).
+
+<details>
+<summary>Q-STOR: 281 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14328,6 +14354,14 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-603](spec/storage.md#q-stor-603--a-syncs-look-stays-bounded-a-bulk-names-its-storage-bound) | A sync's look stays `bounded`; a bulk names its storage bound | Decided by the development agent while building W68-B (2026-12-06) | (a) A sync's look ends `bounded` for its own `maxBytes`, the project's quota and the warning level alike; a bulk's expansion ends with `bulk_quota` or `bulk_capacity` | — |
 | [Q-STOR-604](spec/storage.md#q-stor-604--quota-watch-records-the-guards-state-in-its-own-system_state-key) | quota-watch records the guard's state in its own system_state key | Decided by the development agent while building W68-B (2026-12-06) | — | — |
 | [Q-STOR-605](spec/storage.md#q-stor-605--the-administrators-notice-is-its-own-line-above-the-content) | The administrators' notice is its own line above the content | Decided by the development agent under the plan's P16 of #68 while building W68-B (2026-12-06) | — | — |
+| [Q-STOR-620](spec/storage.md#q-stor-620--a-formats-property-namespace-is-reserved-like-quader) | A format's property namespace is reserved like quader. | Decided by the development agent | (a) Every registered format's namespace is reserved as `quader.` is, read from the catalogue | [ADR-334](#adr-334--the-format-catalogue-carries-each-formats-property-namespace) |
+| [Q-STOR-621](spec/storage.md#q-stor-621--a-versions-properties-are-its-lead-files-the-root-has-none) | A version's properties are its lead file's, the root has none | Decided by the development agent | (a) A version's properties are those of its lead item; the root has none | — |
+| [Q-STOR-622](spec/storage.md#q-stor-622--patch-and-delete-of-properties-answer-204) | PATCH and DELETE of properties answer 204 | Decided by the development agent | `204`, as R-STOR-020 and every other write of the API that returns no representation; R-API-026's criterion is corrected. | — |
+| [Q-STOR-623](spec/storage.md#q-stor-623--one-audit-event-per-change-of-properties-not-one-per-item) | One audit event per change of properties, not one per item | Decided by the development agent | (a) One `artifact.properties_changed` per request, with the path, `recursive`, the number of items, the keys set with their values and the keys removed | — |
+| [Q-STOR-624](spec/storage.md#q-stor-624--properties-are-no-condition-of-the-cleanup-rules) | Properties are no condition of the cleanup rules | Decided by the development agent | the sentence goes; the conditions stay the owner's set (no invented options). | — |
+| [Q-STOR-625](spec/storage.md#q-stor-625--a-sets-repositories-are-part-of-its-document-a-repository-chooses-its-own-sets) | A set's repositories are part of its document, a repository chooses its own sets | Decided by the development agent | (a) The set's document carries its repositories, under its `If-Match`; a repository's settings choose its sets with `manage` on it (`PUT …/repositories/{repoKey}/property-sets`), raising each set's revision | — |
+| [Q-STOR-626](spec/storage.md#q-stor-626--a-virtual-repositorys-properties-are-its-serving-members-read-only) | A virtual repository's properties are its serving member's, read only | Decided by the development agent | (a) The read answers the properties of the item the virtual repository serves: the routing's members, local first, then the remote members' caches, the first that holds the path and that the caller may read, named by `resolvedFrom`; no upstream is asked; a write is `405` | — |
+| [Q-STOR-627](spec/storage.md#q-stor-627--the-header-quader-properties-is-strict-rfc-8941-with-numbers-and-tokens-as-text) | The header Quader-Properties is strict RFC 8941, with numbers and tokens as text | Decided by the development agent | (a) RFC 8941's dictionary: lower-case keys, strings and inner lists of strings, RFC 9651 display strings; an integer, a decimal or a token taken as its text; parameters, booleans, byte sequences and dates refused | — |
 
 </details>
 

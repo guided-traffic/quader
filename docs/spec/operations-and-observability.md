@@ -2559,10 +2559,13 @@ asynchronous. "Hook" marks events that webhooks may select (R-OPS-037).
 | `oci.reinstate` | T | — | `quader admin oci reinstate` put back a manifest that a journal replay had withheld ([formats/oci.md](formats/oci.md) R-OCI-033); not journaled, because it restores access rather than removing it | `name`, `digest` |
 | `npm.reinstate` | T | — | `quader admin npm reinstate` put back a version that a journal replay had withheld ([formats/npm.md](formats/npm.md) R-NPM-044, R-NPM-047); not journaled, because it restores access rather than removing it | `package`, `version`, `integrity`, `journal_entry` (the entry that withheld it) |
 | `package.metadata_changed` | T | yes | Deprecate, undeprecate, unlist, relist, dist-tag set or removed | `package`, `version` (absent for a whole package: an Ansible collection), `change`; a deprecation's `reasons`, `message` (at most 1,024 characters) and `alternatePackage` (R-API-085) |
-| `artifact.deployed` | T | yes | A file was stored in a local repository by any upload path | `path`, `sha256`, `size`, `overwritten`; from 2026-11-26 `package`, `version` and `unit` where the format names them (R-OPS-056) |
+| `artifact.deployed` | T | yes | A file was stored in a local repository by any upload path | `path`, `sha256`, `size`, `overwritten`; from 2026-11-26 `package`, `version` and `unit` where the format names them (R-OPS-056) ; `properties` where the deploy carried any ([storage.md](storage.md) R-STOR-009), `propertiesTruncated` past the bound of Q-STOR-623 |
 | `artifact.deleted` | T | yes | A file was removed | `path`, `sha256`, `size`; from 2026-11-26 `package`, `version` and `unit` where the format names them (R-OPS-056); from 2026-12-04 `job` for a removal of a run of the system (R-OPS-056) |
 | `artifact.delete_stopped` | A | — | The job of a large delete stopped because a batch was refused or the subject that asked was withdrawn ([storage.md](storage.md) R-STOR-018, Q-STOR-193); the subject as actor, the reason code as `reason`, outcome `denied`; what earlier batches removed stays removed | `path` (the root the request named), `reason`, `job`, `removed` |
 | `artifact.downloaded` | A | — | Only with `audit.record_downloads`, one per item served (R-OPS-054) | `path`, `sha256`; from 2026-11-26 `size`, and `package`, `version` and `unit` where the format names them (R-OPS-054); `delivery` (`link`) and `linkExpiresAt` for a download handed to a signed link of the object store ([storage.md](storage.md) R-STOR-073); `delivery` (`handover`), `linkExpiresAt`, `bastion`, `connection` and `encrypted` for one handed over to a Bastion (R-STOR-095). A download through a link to a stored file has the actor type `link`, the link's ID as `token_id` and its hint as the name ([storage.md](storage.md) R-STOR-113) |
+| `artifact.properties_changed` | T | yes | The properties of a file or folder changed through the API, once per request whatever the number of items ([storage.md](storage.md) R-STOR-020, Q-STOR-623), or a deploy carried properties to a file whose content did not change (R-STOR-009) | `path`, `recursive`, `items`, `set` (each key with its values), `removed`; `deploy` for a deploy; `truncated` when the data hold less than the change wrote |
+| `property_set.created`, `property_set.updated`, `property_set.deleted` | T | — | An administrator created, replaced or deleted a property set (R-STOR-021) | `name` |
+| `property_set.repositories_changed` | T | — | The repositories a property set is assigned to changed, through the set or through a repository's settings (R-STOR-021, Q-STOR-625) | `name`, `added`, `removed` (qualified names) |
 | `file.link.created`, `file.link.revoked` | T | — | A link to a stored file was created, or revoked by its publisher (`reason` `revoked`) or by the delete of its file (`file_deleted`, written in the removing transaction for the links of the removed files) ([storage.md](storage.md) R-STOR-112); `resource_type` `link`; `file.link.revoked` carries the journal flag with the links' IDs; no event names the link itself | `linkId`, `hint`, `path`; `linkIds`, `reason` |
 | `system.config_applied` | T | — | Configuration document applied (R-OPS-030, R-OPS-031) | `document`, `digest`, `summary`, `source` |
 | `system.config_exported` | A | — | R-OPS-032 | `kinds` |
@@ -2645,7 +2648,7 @@ asynchronous. "Hook" marks events that webhooks may select (R-OPS-037).
 </details>
 
 P1 features add their events when they ship, under R-OPS-014: `artifact.cached` (webhook only, no
-audit), `artifact.copied`, `artifact.moved`, `artifact.property_set`, `artifact.property_deleted`,
+audit), `artifact.copied`, `artifact.moved`,
 `container.tag_pushed`, `container.tag_deleted`, `build.uploaded`, `build.deleted`,
 `build.promoted`, and the retention events of [storage.md](storage.md).
 
@@ -4510,7 +4513,7 @@ selects them.
 | `artifact.deleted` | A file is removed | path | `path`, `name`, `sha256`, `size` | P1 |
 | `artifact.cached` | A remote repository stores a file fetched from its upstream | path | `path`, `name`, `sha256`, `size`, `upstreamUrl` (without credentials) | P1 |
 | `artifact.copied`, `artifact.moved` | A file is copied or moved (ART-032, ART-033) | source path | `source{repository,path}`, `target{repository,path}`, `sha256`, `size` | with copy and move |
-| `artifact.property_set`, `artifact.property_deleted` | A property is set or removed (ART-021 to ART-025) | path | `path`, `property{key,values}` | with properties |
+| `artifact.properties_changed` | Properties are set or removed (ART-021 to ART-025); one per request ([storage.md](storage.md) Q-STOR-623) | path | `path`, `recursive`, `items`, `set{key:[values]}`, `removed[keys]` | built |
 | `container.tag_pushed`, `container.tag_deleted` | A Docker or OCI tag is created or deleted | image name | `image`, `tag`, `digest`, `mediaType`, `platforms[{os,architecture,variant}]` | with Docker and OCI |
 | `build.uploaded`, `build.deleted`, `build.promoted` | Build information is stored, deleted or promoted | build name | `build{name,number,startedAt}`, promotion target | with build information |
 

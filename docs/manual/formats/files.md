@@ -55,6 +55,7 @@ FILE="https://quader.example.com/files/web/assets/releases/app-1.2.0.tar.gz"   #
 quader_curl --fail --location --output app-1.2.0.tar.gz "$FILE"
 quader_curl --fail --continue-at - --output app-1.2.0.tar.gz "$FILE"            # resume
 quader_curl --fail --upload-file app-1.2.0.tar.gz --header "If-None-Match: *" "$FILE"
+quader_curl --fail --upload-file app-1.2.0.tar.gz --header 'Quader-Properties: ci.run="8812"' "$FILE"   # with a property
 quader_curl --fail "https://quader.example.com/files/web/assets/releases/?limit=100"
 ```
 
@@ -62,6 +63,7 @@ quader_curl --fail "https://quader.example.com/files/web/assets/releases/?limit=
 - **Upload.** `201` stores a new or replaced file, `200` finds the same bytes. `If-None-Match: *` never replaces a file (`412` when the path exists); a `Repr-Digest` header has Quader check your SHA-256 (`409` if it differs).
 - **Media type.** Without `Content-Type`, Markdown, text, JSON, YAML, TOML and CSV are recognized by their extension, anything else is `application/octet-stream`. Every file is served as a download, never as a page.
 - **List.** A page holds 1,000 entries (`limit` up to 10,000); `nextCursor` goes on as `cursor`.
+- **Properties.** The header `Quader-Properties` or `;key=value` right after the repository key (`/files/web/assets;build.number=17/…`) stores [properties](../use/properties.md) with the file; this needs **annotate** too.
 
 | Status | Code | Meaning |
 |---|---|---|
@@ -70,6 +72,7 @@ quader_curl --fail "https://quader.example.com/files/web/assets/releases/?limit=
 | 404 | `not_found` | The file, repository or project does not exist, or you may not read it |
 | 409 | `conflict`, `path_conflict` | Bytes differ from the `Repr-Digest`; a file where a folder is, or the other way round |
 | 413 | `payload_too_large` | Larger than the installation's or the repository's limit |
+| 422 | `reserved_property` | A property key below `quader.` or a format's namespace |
 
 The other codes are in [Error codes](../reference/error-codes.md).
 

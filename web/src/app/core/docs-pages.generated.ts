@@ -42,6 +42,7 @@ export interface DocPages {
     | 'deprecated-and-unlisted-versions'
     | 'the-command-of-a-version'
     | 'the-packages-list';
+  'use/properties': 'property-sets' | 'rules' | 'who-may';
   'use/status-badges': 'copy-a-badge' | 'what-a-badge-says' | 'which-address-the-snippet-names';
   'use/access-tokens':
     | 'choose-the-scope'
@@ -552,6 +553,7 @@ export interface DocPages {
     | 'permissions'
     | 'preferences'
     | 'projects'
+    | 'properties'
     | 'remote-curation'
     | 'repositories'
     | 'scim'

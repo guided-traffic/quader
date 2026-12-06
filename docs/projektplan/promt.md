@@ -2474,6 +2474,32 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   list for later). Decided by the development agent in the same plan: checksum files get no `checksumPolicy` setting; every checksum
   file is answered from Quader's own digests and an uploaded one that differs is refused with 409; the setting comes only if Maven's
   planner finds a client that needs it (the owner's rule: no knob unasked).
+- **WS-A built (2026-12-06), in a builder's worktree, landing pending: properties of files and folders, properties at deploy and property
+  sets, server** ([R-STOR-009](../spec/storage.md#r-stor-009--properties-attached-at-deploy-time),
+  [R-STOR-020](../spec/storage.md#r-stor-020--item-properties), [R-STOR-021](../spec/storage.md#r-stor-021--property-sets), R-API-026,
+  R-OPS-016; plan `.dev/wstorage-plan.md`, package WS-A; the storage O1 above changes nothing here). `GET/PATCH/DELETE
+  …/repositories/{repoKey}/properties` (merge patch, `204`, `recursive`, `keys` repeated), `/api/v1/property-sets` (list, create, read,
+  replace with `If-Match`, delete with `409 property_set_in_use`) and `GET/PUT …/repositories/{repoKey}/property-sets` (`read`,
+  `manage`): the OpenAPI is the commit WS-B's screens build on. `internal/properties` (rules, `Reserved` from the catalogue's new
+  `PropertyPrefix`, ADR-334, merge patch, the header `Quader-Properties` as RFC 8941 with display strings, fuzzed, the matrix parameters of a
+  `/files/` PUT), `internal/properties/sets`, migration `00223_property_sets` (the lead renumbers it at landing), audit
+  `artifact.properties_changed` (one per request), `property_set.*`, `artifact.deployed` with `properties`, four problem codes
+  (`reserved_property`, `property_values_exceeded`, `property_subtree_too_large`, `property_set_in_use`). The header works on every
+  format's upload through the format host (spool, link, commit); `annotate` is decided before a body is read. The spec contradictions
+  the plan named are resolved: `204` (R-API-026's `200` corrected, Q-STOR-622), no root properties (R-STOR-016, Q-STOR-621), properties
+  feed no cleanup condition (Q-STOR-624). The annotate action's help on the policy editor says what it does now ("Set and remove the
+  properties of files and folders."). **Decided by the development agent** (recorded in storage.md, one line each): every format's
+  namespace is reserved like `quader.` (Q-STOR-620); a version's properties are its lead file's (Q-STOR-621); one audit event per request,
+  bounded to 1,000 keys of 1,000 values (Q-STOR-623); a set's repositories are part of its document and a repository chooses its own sets
+  with `manage` (Q-STOR-625, replacing R-STOR-021's `PUT …/{name}/repositories`); a virtual repository's read is its serving member's
+  without asking an upstream, its write `405`, the operations declaring `read` so that the class shows (Q-STOR-626); the header is strict
+  RFC 8941 with numbers and tokens taken as text (Q-STOR-627); a recursive change leaves generated files as they are; a folder is created
+  without properties at deploy (`400`). Gaps: H-2810 (no matrix parameters in a registry address), H-2811 (a version without a lead file),
+  H-2812 (a property is as readable as its item). **Tests:** unit `internal/properties` (rules, reserved, merge patch, `keys`, header with
+  six fuzz seeds, matrix; strings, under 1 s); integration `TestR_STOR_020_ItemProperties` (area `files`, one replica, three files of a few
+  bytes, bounds set to 3 items and 5 values, the API, deploy by header and matrix, `annotate` refused, a virtual repository, the sets;
+  about 6 s). Per CI leg: unit +1 s, the shard of `files` +6 s, web +0 (only the generated types, the fixture and five audit names),
+  e2e 0; with 25 formats the same, since a format adds nothing.
 - **Search D-S1 presented, 2026-12-06 (find a piece inside a word, "setup" in `QuaderSetup.msi`):** (a) yes, with PostgreSQL's
   extension `pg_trgm` (trusted in the pinned `postgres:18.6`), recommended — Q-API-274 (the development agent's own rule of no
   extension) named this as its reason to reconsider; (b) an index Quader builds itself; (c) no, whole name or start of a word. **The

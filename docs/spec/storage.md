@@ -1,7 +1,7 @@
 # Storage
 
-Status: built, except R-STOR-009 (properties at deploy time), R-STOR-010 (the client checksum policy and digest sidecars), R-STOR-019
-(copy and move), R-STOR-020 and R-STOR-021 (item properties and property sets), R-STOR-022 and R-STOR-023 (the trash can), R-STOR-029's
+Status: built, except R-STOR-010 (the client checksum policy and digest sidecars), R-STOR-019
+(copy and move), R-STOR-022 and R-STOR-023 (the trash can), R-STOR-029's
 capacity thresholds (and with them the member `quota` of the storage summary, Q-STOR-370; its repository and project quotas are built),
 R-STOR-043 to R-STOR-045
 (build cleanup, repository caps, the unused remote-cache expiry) and R-STOR-034's `proxy_credentials_file`, which a replica refuses at
@@ -44,7 +44,7 @@ OPS-067 from [operations-and-monitoring.md](../features/operations-and-monitorin
 | Item | Anything addressable by repository (project key and repository key) and path: a file or a folder. A file item references exactly one blob. |
 | Reference | A row in any table that points at a blob through a `blob_sha256` foreign key (file items, including items in the trash can; stored run reports; cached documents of other subsystems). |
 | Package, version | The logical unit a format defines (an npm package and its versions, a NuGet package id and its versions). A version groups one or more file items. |
-| Lead item | The file item whose timestamps, downloads and properties stand for its whole version in retention decisions (npm: the tarball; NuGet: the `.nupkg`). |
+| Lead item | The file item whose timestamps and downloads stand for its whole version in retention decisions, and whose properties are the version's (R-STOR-020) (npm: the tarball; NuGet: the `.nupkg`). |
 | Spool | Scratch space of one pod (an `emptyDir` or a generic ephemeral volume, never shared and never persistent, INV-13) that holds an upload for the duration of one request or job while it is hashed and before it is written to S3. |
 | Upload session | The state of one blob uploaded over several requests: a PostgreSQL row and an S3 multipart upload, so that any replica continues it (R-STOR-011, INV-18). |
 | Hold | A running backup's protection of the blobs it still has to copy from garbage collection ([backup-and-restore.md](backup-and-restore.md) R-BAK-007). |
@@ -903,12 +903,25 @@ Priority: **P1** · Covers: ART-003
   unambiguous: the keys end at the first `;`, and only the parameters after it are percent-decoded; file names that contain `;` stay legal and
   are never parsed. This position also serves build tools that template a deploy base URL and
   append the artifact path (Maven distribution URLs).
-- Alternatively the header `Quader-Properties` carries a structured-field dictionary of string
-  or inner-list values (`Quader-Properties: ci.run="8812", targets=("linux" "darwin")`
-  *(example)*).
-- Deploy-time properties are written in the commit transaction and follow the property model
-  (R-STOR-020); they require `annotate` in addition to `deploy`. Without `annotate` the deploy
-  fails with `403` and nothing is stored.
+- Matrix parameters are read on `PUT` only; every other method keeps the answer of a key with `;`, which is no key (`404`), so
+  neither a read nor a Bastion's classification of a `/files/` path changes.
+- Alternatively, and on **every format's upload** (the format host reads it in its spool and commit, so a format adds nothing for
+  it), the header `Quader-Properties` carries a structured-field dictionary ([RFC 8941](https://www.rfc-editor.org/rfc/rfc8941))
+  of string or inner-list values (`Quader-Properties: ci.run="8812", targets=("linux" "darwin")` *(example)*), with RFC 9651 display
+  strings (`%"caf%c3%a9"`) for a value outside printable ASCII. An integer, a decimal or a token is taken as the text it is written
+  as (`build.number=17`). Its keys follow RFC 8941 (lower case); a key with upper-case letters goes through the API or the matrix
+  parameters. A key named twice takes its last value; parameters, booleans, byte sequences and dates are refused (`400
+  invalid_header`) ([Q-STOR-627](#q-stor-627--the-header-quader-properties-is-strict-rfc-8941-with-numbers-and-tokens-as-text)).
+  Header and matrix parameters together: a key both name takes the values of both.
+- Deploy-time properties are held to R-STOR-020's rules (`400` for a malformed key or value, `422 reserved_property` below a
+  reserved namespace), written in the commit transaction to the deployed file (each key named replaces that key's values; an
+  overwrite keeps the file's other properties) and named in its `artifact.deployed` (member `properties`). They require `annotate`
+  in addition to `deploy`, decided before the body is read: without `annotate` the deploy fails with `403`, nothing is spooled and
+  nothing is stored. A format's upload decides `annotate` on every coordinate the format authorized the write on. An identical
+  re-upload writes them and records `artifact.properties_changed` (`deploy: true`). A folder (`PUT …/dir/`) is created without
+  properties (`400`). A request that stores no file ignores the header.
+- Matrix parameters in the registry addresses of the formats whose clients cannot send a header (npm, NuGet, OCI, Ansible Galaxy,
+  Debian) are not read: H-2810.
 
 Acceptance criteria:
 
@@ -2140,7 +2153,7 @@ Acceptance criteria:
 Priority: **MVP** · Covers: ART-027, ART-001
 
 `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/items?path={path}` returns the metadata of a file or folder
-(an empty `path` addresses the repository root).
+(an empty `path` addresses the repository root, which is described without an item row and has no properties, R-STOR-020).
 
 ```json
 {
@@ -2393,70 +2406,100 @@ Acceptance criteria:
 ### R-STOR-020 · Item properties
 Priority: **P1** · Covers: ART-021, ART-022, ART-023, ART-024, ART-025
 
-- Properties are string key/value annotations on files, folders and the repository root; a key
-  holds a set of values. Keys: 1–255 characters, no control characters and none of `= , ; |`.
-  Values: up to 2,400 characters, no control characters except tab. At most
-  `storage.properties.max_values_per_item` values per item.
-- Keys starting with `quader.` are reserved for system-maintained properties and cannot be
-  written by clients.
-- Writable in local repositories and remote caches; readable but not writable through virtual
-  repositories (`405`).
+- Properties are string key/value annotations on files and folders of local and remote repositories; a key holds a set of values.
+  The repository root has no item row and no properties (`400 invalid_path`). Keys: 1–255 characters, no control characters and
+  none of `= , ; |`. Values: up to 2,400 characters, no control characters except tab; the empty string is a value. At most
+  `storage.properties.max_values_per_item` values per item, every key counted.
+- **Reserved namespaces** ([Q-STOR-620](#q-stor-620--a-formats-property-namespace-is-reserved-like-quader)): keys below `quader.` and
+  below the namespace of every registered format (its `PropertyPrefix` in the format catalogue: `ansible.`, `clamav.`, `deb.`, `npm.`,
+  `nuget.`, `oci.`) are written by Quader and the formats alone. A client's write of one answers `422 reserved_property`, naming the
+  key and the namespace; a read shows them with the others and `reservedPrefixes` names the namespaces. A new format reserves its own
+  by declaring it.
+- Writable in local repositories and remote caches. Through a virtual repository the read answers the properties of the item it
+  serves: the first member the routing admits for the path (local members in order, then the remote members' caches; no upstream is
+  asked) that holds the path and whose item the caller may read, named by `resolvedFrom`; a write answers `405` with `Allow: GET`
+  ([Q-STOR-626](#q-stor-626--a-virtual-repositorys-properties-are-its-serving-members-read-only)). A file Quader generates from rows
+  answers `409 generated_item`.
+- A package version's properties are those of its lead item (`package_versions.lead_item_id`): the version page edits the lead file's
+  path; there are no package-wide properties ([Q-STOR-621](#q-stor-621--a-versions-properties-are-its-lead-files-the-root-has-none)).
 - API (permission: `read` for reading, `annotate` for writing):
 
   | Method | Path | Body | Result |
   |---|---|---|---|
-  | `GET` | `/api/v1/projects/{projectKey}/repositories/{repoKey}/properties?path=&keys=a&keys=b` | — | `200 {"properties": {"stage": ["qa"]}}`; `{}` when none |
-  | `PATCH` | `/api/v1/projects/{projectKey}/repositories/{repoKey}/properties?path=&recursive=false` | `application/merge-patch+json` ([RFC 7396](https://www.rfc-editor.org/rfc/rfc7396)): `{"stage": "qa", "targets": ["linux", "darwin"], "obsolete": null}` | `204`; a string or array replaces the key's values, `null` removes the key, absent keys stay |
+  | `GET` | `/api/v1/projects/{projectKey}/repositories/{repoKey}/properties?path=&keys=a&keys=b` | — | `200 {"path": …, "properties": {"stage": ["qa"]}, "reservedPrefixes": [...]}`; `properties` is `{}` when none |
+  | `PATCH` | `/api/v1/projects/{projectKey}/repositories/{repoKey}/properties?path=&recursive=false` | `application/merge-patch+json` ([RFC 7396](https://www.rfc-editor.org/rfc/rfc7396)): `{"stage": "qa", "targets": ["linux", "darwin"], "obsolete": null}` | `204`; a string or array replaces the key's values (an empty array removes the key), `null` removes the key, absent keys stay |
   | `DELETE` | `/api/v1/projects/{projectKey}/repositories/{repoKey}/properties?path=&keys=a&keys=b&recursive=false` | — | `204` |
 
 - `keys` is repeated once per key (`keys=qa.status&keys=build.number`), the multi-value rule of
   [api-and-ui.md](api-and-ui.md) R-API-011 as settled in R-API-026. A comma-separated list is not
   accepted: `,` cannot occur in a key, so `keys=a,b` answers `400`.
-
-- A recursive change applies to the item and every item below it in one transaction and is
-  refused with `422` when the subtree exceeds `storage.properties.max_recursive_items`.
-- Property changes update `items.updated_at`, emit an audit event and feed retention
-  conditions (R-STOR-038).
+- The operations declare `read` on the path; the files service decides `annotate` on the path and, with `recursive`, on every item
+  it changes, all before a row changes (`403` naming the path the request named). Declaring `read` lets a caller who reads a virtual
+  repository learn its `405` instead of a `403`.
+- A recursive change applies to the item and every item below it in one transaction, leaving the files Quader generates as they are,
+  and is refused with `422 property_subtree_too_large` (members `items`, `limit`) when the subtree exceeds
+  `storage.properties.max_recursive_items`; an item past the values bound rolls the change back with `422 property_values_exceeded`
+  (members `path`, `limit`).
+- A change moves `items.updated_at` and nothing else: no package revision and no format document changes (the formats' own writes
+  below their namespace, `packages.Writer.SetProperties`, do). A storage quota never refuses it (R-STOR-029). It writes one
+  `artifact.properties_changed` per request, whatever the number of items
+  ([Q-STOR-623](#q-stor-623--one-audit-event-per-change-of-properties-not-one-per-item)). Properties do not feed the cleanup
+  rules' conditions (R-STOR-038, [Q-STOR-624](#q-stor-624--properties-are-no-condition-of-the-cleanup-rules)).
+- A Bastion shows and carries no properties ([bastion.md](bastion.md) Q-BAS-338: a Bastion reveals nothing of the main installation).
+- Search by property is R-API-028's (`property=key=value`), which reads `item_properties` directly; reserved keys are searchable.
+- Visibility: whoever reads an item reads its properties, by the repository's visibility level too
+  ([docs/security/item-properties.md](../security/item-properties.md)).
 
 Configuration:
 
 ```yaml
 storage:
   properties:
-    max_values_per_item: 1000   # default (proposed)
-    max_recursive_items: 100000 # default (proposed)
+    max_values_per_item: 1000   # default
+    max_recursive_items: 100000 # default
 ```
 
 Acceptance criteria:
 
 - `curl -X PATCH -H 'Content-Type: application/merge-patch+json' -d '{"stage":"qa"}' "…/properties?path=tools/widget.bin"`
-  answers `204`; `GET` returns `{"properties":{"stage":["qa"]}}`.
+  answers `204`; `GET` returns `{"properties":{"stage":["qa"]}, …}`.
 - With `stage` and `targets` set, `GET "…/properties?path=tools/widget.bin&keys=stage&keys=targets"`
   returns both keys, and `keys=stage,targets` answers `400`.
-- Setting a property on a virtual repository path answers `405`.
+- Setting a property on a virtual repository path answers `405`; reading it there names the member in `resolvedFrom`.
+- `{"npm.deprecated":"x"}` answers `422 reserved_property`; a recursive change over more items than the bound changes nothing.
 
 ### R-STOR-021 · Property sets
 Priority: **P1** · Covers: ART-026
 
-- A property set is an administrator-defined, named list of property definitions (name, value
-  type `any` | `single` | `multi`, optional default, allowed values) assigned to repositories.
-  The UI offers the assigned sets when annotating items; the server does not enforce them.
-- API (permission: system administrator; assigning to a repository also allowed with `manage`
-  on that repository):
+- A property set is an administrator-defined, named list of property definitions (key, value type `any` | `single` | `multi`,
+  optional default, allowed values) assigned to local and remote repositories. The UI offers the assigned sets when annotating items;
+  the server does not enforce them. A definition's key follows R-STOR-020 and is never below a reserved namespace; `single` and
+  `multi` offer at least one allowed value, `any` none; a default is one of the allowed values where there are some. Bounds
+  (constants): 200 definitions per set, 1,000 allowed values per definition, 1,000 repositories per write, a description of 1,024
+  characters.
+- API ([Q-STOR-625](#q-stor-625--a-sets-repositories-are-part-of-its-document-a-repository-chooses-its-own-sets)):
 
-  | Method | Path | Notes |
-  |---|---|---|
-  | `GET`, `POST` | `/api/v1/property-sets` | list, create |
-  | `GET`, `PUT`, `DELETE` | `/api/v1/property-sets/{name}` | `DELETE` answers `409` while repositories are assigned |
-  | `PUT` | `/api/v1/property-sets/{name}/repositories` | body: list of qualified repository names (`web/generic-local`) |
+  | Method | Path | Permission | Notes |
+  |---|---|---|---|
+  | `GET`, `POST` | `/api/v1/property-sets` | `repositories:read-config`, `repositories:write-config` | list, create (`409 already_exists` for a name a set has) |
+  | `GET`, `PUT`, `DELETE` | `/api/v1/property-sets/{name}` | `repositories:read-config`, `repositories:write-config` | the set's body carries its `repositories` (`<projectKey>/<repoKey>`); `PUT` needs `If-Match`; `DELETE` answers `409 property_set_in_use` (member `repositories`) while repositories are assigned |
+  | `GET` | `/api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets` | `read` on the repository | the repository's sets with their definitions, for the editor |
+  | `PUT` | `/api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets` | `manage` on the repository | `{"sets": [names]}` replaces the repository's choice; each set added or removed takes a new revision; a virtual repository answers `405` |
+
+- Audit: `property_set.created`, `property_set.updated`, `property_set.deleted`, `property_set.repositories_changed` (R-OPS-016).
 
 ```sql
 CREATE TABLE property_sets (
     name        text PRIMARY KEY CHECK (name ~ '^[A-Za-z0-9._-]{1,64}$'),
-    description text NOT NULL DEFAULT ''
+    description text NOT NULL DEFAULT '',
+    revision    bigint NOT NULL DEFAULT 1,       -- the ETag; a revision column (R-BAK-022)
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    updated_at  timestamptz NOT NULL DEFAULT now(),
+    updated_by  uuid REFERENCES principal (id) ON DELETE SET NULL
 );
 CREATE TABLE property_set_entries (
     set_name       text NOT NULL REFERENCES property_sets (name) ON DELETE CASCADE,
+    position       int NOT NULL,                   -- the editor's order
     property       text NOT NULL,
     value_type     text NOT NULL CHECK (value_type IN ('any', 'single', 'multi')),
     default_value  text,
@@ -12505,6 +12548,115 @@ objects. Built: [capacity-notice.ts](../../web/src/app/shared/capacity-notice.ts
 - It is not the administrator's own banner (`/api/v1/system/banner`), which nobody has to write, and not a message to every user: a user
   meets the refusal's own sentence when an upload is refused.
 - Read every 30 s while the screen is seen (R-UI-213), from `GET /api/v1/settings/storage`; a failed read keeps what is shown.
+### Q-STOR-620 · A format's property namespace is reserved like quader.
+
+Status: **Decided by the development agent** (the plan of W-STOR, P1); it stands until the owner objects. Built:
+[R-STOR-020](#r-stor-020--item-properties), [properties.go](../../internal/properties/properties.go) (`Reserved`), the catalogue's
+`PropertyPrefix` ([decisions.md](../decisions.md) ADR-334).
+
+Context: every format writes its facts below its own namespace (`npm.`, `nuget.`, `oci.`, `ansible.`, `deb.`, `clamav.`) and replaces
+them on its next write of the item (`packages.Writer.SetProperties` deletes the keys below its prefix first); R-STOR-020 reserved only
+`quader.`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every registered format's namespace is reserved as `quader.` is, read from the catalogue (chosen) | A client's key is never deleted by the format's next write, and no client states a fact a format states; a new format reserves its own by declaring it | A team that used `npm.` for its own notes picks another prefix |
+| (b) Only `quader.` | Fewer refusals | A client's `npm.reviewed` vanishes at the next publish of the item; a forged `npm.` key reads as the format's |
+
+**Applied in the spec:** R-STOR-020 (the reserved namespaces, `422 reserved_property`, `reservedPrefixes` in the read), R-STOR-021 (a
+set defines no reserved key).
+
+### Q-STOR-621 · A version's properties are its lead file's, the root has none
+
+Status: **Decided by the development agent** (the plan of W-STOR, P2 and P3); it stands until the owner objects. Built:
+[R-STOR-020](#r-stor-020--item-properties).
+
+Context: R-STOR-020 named "the repository root" among the items that carry properties, and R-STOR-016 described the root without an item
+row; the version page wants properties, and a version has no row of its own in `item_properties`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A version's properties are those of its lead item; the root has none (chosen) | No new table, no new API: the version page edits the lead file's path; the model is the item's as the spec says | A version without a lead item (a remote OCI tag) shows none (H-2811) |
+| (b) Package- and root-wide properties in tables of their own | A property per package | Two more models, two more APIs, and the search would read three tables; nobody asked for it (no invented options) |
+
+**Applied in the spec:** R-STOR-016 (the root has no properties), R-STOR-020.
+
+### Q-STOR-622 · PATCH and DELETE of properties answer 204
+
+Status: **Decided by the development agent** (the plan of W-STOR, P5); it stands until the owner objects. Built:
+`patchItemProperties`, `deleteItemProperties` (api/openapi.yaml).
+
+Context: R-STOR-020 answered `204`, the acceptance criterion of R-API-026 `200` for the same request.
+
+**Choice:** `204`, as R-STOR-020 and every other write of the API that returns no representation; R-API-026's criterion is corrected.
+A client reads the properties with `GET` when it wants them.
+
+### Q-STOR-623 · One audit event per change of properties, not one per item
+
+Status: **Decided by the development agent** (the plan of W-STOR, P4); it stands until the owner objects. Built:
+`artifact.properties_changed` ([events_properties.go](../../internal/audit/events_properties.go)).
+
+Context: R-OPS-016 named `artifact.property_set` and `artifact.property_deleted`, one per path and key.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One `artifact.properties_changed` per request, with the path, `recursive`, the number of items, the keys set with their values and the keys removed (chosen) | A recursive change of 100,000 items writes one row; one event says what the request did | The event does not list the items below the path; the subtree at that time is not recorded |
+| (b) The two names of R-OPS-016, one per path and key | Each item's change is a row | A recursive change writes up to 100,000 × keys rows in its transaction |
+
+The data hold at most 1,000 keys with 1,000 values each (R-OPS-014's bound of an array), and each key its first ten values past 256 KiB,
+with `truncated`. **Applied in the spec:** R-STOR-020, R-OPS-016 (the row replaces the two names; `artifact.deployed` gains `properties`).
+
+### Q-STOR-624 · Properties are no condition of the cleanup rules
+
+Status: **Decided by the development agent** (the plan of W-STOR, P6); it stands until the owner objects.
+
+Context: R-STOR-020 said that properties "feed retention conditions (R-STOR-038)"; the conditions the owner chose for #82 (R-STOR-038)
+have none.
+
+**Choice:** the sentence goes; the conditions stay the owner's set (no invented options). A condition on a property comes back to him as a
+question if someone asks for one. **Applied in the spec:** R-STOR-020, the glossary's lead item.
+
+### Q-STOR-625 · A set's repositories are part of its document, a repository chooses its own sets
+
+Status: **Decided by the development agent** (the plan of W-STOR, P8, and the API's form); it stands until the owner objects. Built:
+[R-STOR-021](#r-stor-021--property-sets), [sets.go](../../internal/properties/sets/sets.go).
+
+Context: R-STOR-021 assigned repositories by `PUT /property-sets/{name}/repositories`, open to an administrator and to a holder of
+`manage` on "that repository"; one list of a set's repositories cannot be written by someone who manages only some of them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The set's document carries its repositories, under its `If-Match`; a repository's settings choose its sets with `manage` on it (`PUT …/repositories/{repoKey}/property-sets`), raising each set's revision (chosen) | Each writer changes only what it holds; the administrator's editor never overwrites an assignment it has not seen | Two ways to the same rows |
+| (b) R-STOR-021's list endpoint, open to `manage` | One endpoint | A manager of one repository replaces the whole list of a set |
+
+**Applied in the spec:** R-STOR-021 (the table of operations, `409 property_set_in_use` naming the repositories, a virtual repository
+refused).
+
+### Q-STOR-626 · A virtual repository's properties are its serving member's, read only
+
+Status: **Decided by the development agent** (the plan of W-STOR, 2.1); it stands until the owner objects. Built:
+[properties.go](../../internal/files/properties.go) (`servingMember`).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The read answers the properties of the item the virtual repository serves: the routing's members, local first, then the remote members' caches, the first that holds the path and that the caller may read, named by `resolvedFrom`; no upstream is asked; a write is `405` (chosen) | What a client of the virtual repository gets is what the read describes; a read never causes a fetch | An item only an upstream holds has no properties through the virtual repository until it is cached |
+| (b) `404` for every read through a virtual repository | Nothing to resolve | The version page of a virtual repository shows nothing |
+
+The operations declare `read` and the files service decides `annotate`, so that a caller who reads the virtual repository is told `405`,
+not `403`. **Applied in the spec:** R-STOR-020.
+
+### Q-STOR-627 · The header Quader-Properties is strict RFC 8941, with numbers and tokens as text
+
+Status: **Decided by the development agent**; it stands until the owner objects. Built:
+[header.go](../../internal/properties/header.go), fuzzed.
+
+| Option | For | Against |
+|---|---|---|
+| (a) RFC 8941's dictionary: lower-case keys, strings and inner lists of strings, RFC 9651 display strings; an integer, a decimal or a token taken as its text; parameters, booleans, byte sequences and dates refused (chosen) | Every structured-field library writes it; `build.number=17` from a shell works; one refusal names the place | A key with upper-case letters goes through the API or the matrix parameters |
+| (b) Strings only | Nothing read twice | `ci.run=8812` refused, the commonest hand-written form |
+| (c) A lenient parser of its own grammar | Upper-case keys | A header no library writes and the next reader parses otherwise |
+
+**Applied in the spec:** R-STOR-009.
 
 ## What this does not cover
 
@@ -12610,3 +12762,18 @@ document clients ask for every minute would read as unused and be evicted, and o
 task removes cached files only; a document stays until its own revalidation replaces it. What makes it real: a remote of many packages
 that clients stopped asking for, whose documents keep their bytes in the store; the files are the bulk of a cache, the documents a small
 part. Closed when the batched write of a document's use (R-REPO-046) is built and the task reads it.
+
+### H-2810 · Properties at deploy through a registry address need the header
+
+Component: the deploy routes of npm, NuGet, OCI, Ansible Galaxy and Debian (R-STOR-009). Subject: a CI job whose client cannot send a
+request header (`npm publish`, `dotnet nuget push`, `docker push`, `ansible-galaxy collection publish`). Live today: these clients can
+annotate what they upload only afterwards, through `PATCH …/properties`, or through a proxy that adds `Quader-Properties`. Matrix
+parameters are read only in the repository-key segment of `/files/` on `PUT`: those routes build absolute addresses from the request
+into the documents they serve (a packument, a registration, a service index), and a parameter echoed into such a document is a risk the
+week of W-STOR did not take. Closed when matrix parameters are read in a format's registry address without reaching what it renders.
+
+### H-2811 · A version without a lead file has no properties
+
+Component: the properties of a package version (R-STOR-020, Q-STOR-621). Subject: a tag of a remote OCI repository, which owns no
+version row and therefore no lead item. Live today: the version page offers no properties for such a tag; its manifest's file has its
+own (`…/properties?path=<the manifest's path>`). What makes it real: a team that annotates images pulled through a remote by their tag.

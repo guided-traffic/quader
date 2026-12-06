@@ -1308,7 +1308,7 @@ Priority: **MVP** · Covers: quader-only
 |---|---|---|---|
 | `/api/v1/auth/whoami`, `/api/v1/auth/login-options`, `/api/v1/authz/me`, `/api/v1/authz/check`, `/api/v1/users/me…` | Current caller | R-API-021 | [identity-and-authentication.md](identity-and-authentication.md), [authorization.md](authorization.md) |
 | `/api/v1/formats`, `/api/v1/repositories` (the instance-wide list), `/api/v1/projects/{projectKey}/repositories…`, `/api/v1/projects/{projectKey}/upstream-tests` | Repositories | R-API-022 to R-API-024, R-API-030, R-API-053 | [repositories-and-proxy.md](repositories-and-proxy.md), [architecture.md](architecture.md) |
-| `/api/v1/projects/{projectKey}/repositories/{repoKey}/items`, `/children`, `/stats`, `/properties`, `/content/…`; `/files/{projectKey}/{repoKey}/…` | Items and files | R-API-025, R-API-026 | [storage.md](storage.md) |
+| `/api/v1/projects/{projectKey}/repositories/{repoKey}/items`, `/children`, `/stats`, `/properties`, `/property-sets`, `/content/…`; `/files/{projectKey}/{repoKey}/…`; `/api/v1/property-sets…` | Items, files, properties and property sets | R-API-025, R-API-026 | [storage.md](storage.md) |
 | `/api/v1/content/…`, `/api/v1/trash-can/…` | Copy, move, trash | R-API-027 | [storage.md](storage.md) |
 | `/api/v1/search/…` | Search: the suggestions of the search field (R-API-060 to R-API-064) and the items search (R-API-028) | R-API-028, R-API-060 to R-API-064 | this page; indexes in [storage.md](storage.md) |
 | `/api/v1/packages…` | Packages across repositories; from M4b also the sub-resources `…/{packageId}/vulnerabilities` and `…/{packageId}/versions/{version}/vulnerabilities` | R-API-029; [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-020 | this page; package metadata in [storage.md](storage.md) and format pages |
@@ -1576,9 +1576,12 @@ Owned by [storage.md](storage.md):
 | Method | Path | Purpose | Permission |
 |---|---|---|---|
 | PUT | `/files/{projectKey}/{repoKey}/{path}` with `Quader-Deploy-By-Checksum: ?1` and `Repr-Digest`, empty body | Create a file from content already stored; 404 when the content is unknown **or** not readable by the caller (R-STOR-008) | `deploy` on the target and `read` on an item holding the content |
-| GET | `/api/v1/projects/{projectKey}/repositories/{repoKey}/properties?path=&keys=` | Read properties | `read` |
-| PATCH | `/api/v1/projects/{projectKey}/repositories/{repoKey}/properties?path=&recursive=` | Merge patch of properties | `annotate` |
-| DELETE | `/api/v1/projects/{projectKey}/repositories/{repoKey}/properties?path=&keys=&recursive=` | Remove properties | `annotate` |
+| GET | `/api/v1/projects/{projectKey}/repositories/{repoKey}/properties?path=&keys=` | Read properties (through a virtual repository: the serving member's, `resolvedFrom`) | `read` |
+| PATCH | `/api/v1/projects/{projectKey}/repositories/{repoKey}/properties?path=&recursive=` | Merge patch of properties; `204` | `annotate` (a virtual repository `405`) |
+| DELETE | `/api/v1/projects/{projectKey}/repositories/{repoKey}/properties?path=&keys=&recursive=` | Remove properties; `204` | `annotate` (a virtual repository `405`) |
+| GET, POST | `/api/v1/property-sets` | List and create property sets (R-STOR-021) | `repositories:read-config`, `repositories:write-config` |
+| GET, PUT, DELETE | `/api/v1/property-sets/{name}` | Read, replace (`If-Match`), delete a set | `repositories:read-config`, `repositories:write-config` |
+| GET, PUT | `/api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets` | A repository's sets, and its choice of them | `read`, `manage` |
 
 `keys` follows the repeated-parameter rule of R-API-011 (`keys=qa.status&keys=build.number`), like
 every other multi-value parameter, so one parser and the generated clients' array form (OpenAPI
@@ -1587,7 +1590,7 @@ every other multi-value parameter, so one parser and the generated clients' arra
 Acceptance criteria:
 
 - `curl -X PATCH -H 'Content-Type: application/merge-patch+json' -d '{"qa.status": "passed"}' "$QUADER_URL/api/v1/projects/web/repositories/generic-local/properties?path=app/1.0/app.tgz"`
-  answers 200, and `GET /api/v1/search/items?property=qa.status%3Dpassed` finds the file.
+  answers 204 ([storage.md](storage.md) Q-STOR-622), and `GET /api/v1/search/items?property=qa.status%3Dpassed` finds the file.
 - A user without read on any item holding the content gets 404 for a deploy by checksum, and the
   same answer for a random digest.
 
@@ -4968,8 +4971,8 @@ own and no tree across the repositories of a project.
   and so never name the token ([Q-UI-1336](#q-ui-1336--a-command-keeps-its-credential-off-the-command-line-where-the-client-can-and-says-so-where-it-cannot)). A file of a disabled
   repository, which answers every download 404 (R-REPO-005), has no **Download**, no download address and no download with `curl`;
   one muted sentence says why where the address stood, and its folder's rows have no address to copy and no image or version a
-  button **Pull** or **Install** ([Q-UI-965](#q-ui-965--a-disabled-repository-offers-no-download-address-or-command-and-says-why-once)). Properties (P1, R-API-026)
-  and Effective permissions (P1, R-API-034) are not built yet. The link from a file to its package version appears when the API
+  button **Pull** or **Install** ([Q-UI-965](#q-ui-965--a-disabled-repository-offers-no-download-address-or-command-and-says-why-once)). Properties (R-API-026: the API is built, the
+  file page's block is not yet) and Effective permissions (P1, R-API-034) are not built yet. The link from a file to its package version appears when the API
   reports one; it reports none today (`package` is always null).
 - What a plain reader sees: the list, a folder, a file, Download and the copy buttons. Every operation of R-UI-011 is offered only to
   the caller who may use it there ([Q-UI-512](#q-ui-512--the-operations-stand-where-they-act-and-only-for-who-may-use-them)).

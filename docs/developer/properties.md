@@ -1,0 +1,66 @@
+# Item properties and property sets
+
+Key and values on a file or folder ([storage.md R-STOR-020](../spec/storage.md#r-stor-020--item-properties)), set at deploy
+([R-STOR-009](../spec/storage.md#r-stor-009--properties-attached-at-deploy-time)), and the administrator's property sets the editor
+offers ([R-STOR-021](../spec/storage.md#r-stor-021--property-sets)). The security view is [item-properties.md](../security/item-properties.md).
+
+| What | Where it lives |
+|---|---|
+| The properties | `item_properties` (migration `00002`), one row per key and value; a format's own keys below its namespace (`npm.`), written by `packages.Writer.SetProperties` |
+| The property sets | `property_sets`, `property_set_entries`, `property_set_repositories` (migration `00223_property_sets`) |
+| The bounds | `storage.properties.max_values_per_item` (1,000), `storage.properties.max_recursive_items` (100,000), both `# default` |
+
+## The paths of a write
+
+```text
+PATCH/DELETE …/properties ──► v1/properties_api.go ──► files.ChangeProperties ──► items.ChangeProperties (one transaction)
+                               ParsePatch / ParseKeys     annotate on the path      count ≤ bound, Check: annotate on each item,
+                                                          405 virtual, reserved     write rows, values ≤ bound, updated_at, event
+
+PUT /files/…;k=v (header)  ──► rawfiles: CutMatrix, ParseHeader ──► files.Deploy: deploy+annotate before the body ─┐
+format upload (header)     ──► formathost Spool/Link/commit: ParseHeader, annotate on the format's write targets ──┴─► CommitSpec.Properties
+                                                                                                                       written after Extra,
+                                                                                                                       named in artifact.deployed
+```
+
+- **One model, no store** ([internal/properties](../../internal/properties)): `CheckKey`, `CheckValue`, `Reserved` (`quader.` and every
+  format's `PropertyPrefix`, read from the catalogue's `Entry.PropertyPrefix`, ADR-334), `ParsePatch` (RFC 7396), `ParseKeys`,
+  `ParseHeader` (RFC 8941 with RFC 9651 display strings, fuzzed: `FuzzR_STOR_009_Header`), `CutMatrix`, `Merge`.
+- **The decisions** ([files/properties.go](../../internal/files/properties.go)): a read decides `read` like the item's description; a
+  write decides `annotate` on the path, then on every item of a recursive change inside the store's transaction (`Check`). A virtual
+  repository's read walks `servingMember` (the routing's members, local first, then the remotes' caches, no upstream); its write is `405`.
+- **The rows** ([items/properties.go](../../internal/items/properties.go)): `ChangeProperties` counts the subtree before it opens the
+  transaction (`CountSubtree`), reads it again inside, skips generated files, removes the named keys and adds the set values in two
+  statements for all items, refuses an item past the values bound, and moves `updated_at`. No package's `rev_seq` and no document
+  change. `deployProperties` is the commit's step.
+- **Audit**: `artifact.properties_changed` once per request; `artifact.deployed` names a deploy's properties
+  ([events_properties.go](../../internal/audit/events_properties.go)).
+- **The sets** ([properties/sets/sets.go](../../internal/properties/sets/sets.go)): create, replace (`If-Match`), delete (`409` while
+  assigned), a repository's choice (`AssignRepository`, raising each changed set's revision). Wired in
+  [wire_property_sets.go](../../internal/app/wire_property_sets.go).
+
+## The files
+
+| File | Responsibility |
+|---|---|
+| [properties.go](../../internal/properties/properties.go) | key and value rules, `Set`, `Reserved` and its `422 reserved_property` |
+| [patch.go](../../internal/properties/patch.go) | the merge patch, `Change`, the `keys` parameter |
+| [header.go](../../internal/properties/header.go) | `Quader-Properties` |
+| [matrix.go](../../internal/properties/matrix.go) | matrix parameters of a `/files/` address, `Merge` |
+| [files/properties.go](../../internal/files/properties.go) | the read, the write, the virtual read |
+| [items/properties.go](../../internal/items/properties.go) | the rows, the bounds, the event |
+| [formathost/properties.go](../../internal/formathost/properties.go) | the header on every format's upload |
+| [v1/properties_api.go](../../internal/api/v1/properties_api.go) | the ten operations of the tag `properties` |
+| [queries/properties.sql](../../internal/meta/postgres/queries/properties.sql) | every statement |
+
+## Tests
+
+| Tier | What | Data | Time |
+|---|---|---|---|
+| unit `internal/properties` | key and value rules, reserved namespaces, merge patch, `keys`, header (with the fuzz seeds), matrix | strings | < 1 s |
+| integration `test/integration/files` `TestR_STOR_020_ItemProperties` | the API, `recursive` against bounds of 3 items and 5 values, reserved keys, deploy by header and matrix, `annotate` refused, a virtual repository's read and `405`, the property sets | three files of a few bytes | about 6 s |
+
+## What a new format adds
+
+Nothing: the API addresses items by path, the header is read by the format host, and the format's namespace is reserved by declaring
+`PropertyPrefix`.

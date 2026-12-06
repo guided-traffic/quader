@@ -1,0 +1,43 @@
+# Properties
+
+A property is a key with one or more values on a file or folder, which your builds and reviews set and read.
+
+```mermaid
+flowchart LR
+  accTitle: Where properties come from
+  accDescr: A CI job sets properties when it uploads a file, through the header Quader-Properties or matrix parameters, or later through the properties API; a person changes them in the API. Quader and the formats write their own keys below reserved namespaces. Whoever reads the file reads its properties.
+  D["Upload with properties"] --> F["File or folder"]
+  A["Properties API"] --> F
+  Q["Quader and the formats (quader., npm., …)"] --> F
+  F --> R["Everyone who reads the file"]
+```
+
+| What | How |
+|---|---|
+| Read | `GET …/repositories/<repository>/properties?path=<path>`; `keys=a&keys=b` for some of them |
+| Set, replace, remove | `PATCH …/properties?path=<path>` with a merge patch: `{"qa.status": "passed", "targets": ["linux", "darwin"], "old": null}` |
+| A whole folder | add `recursive=true`: the folder and everything below it, in one step |
+| At upload | the header `Quader-Properties: ci.run="8812", targets=("linux" "darwin")` on any upload, or `/files/<project>/<repository>;build.number=17/<path>` |
+
+## Who may
+
+- Everyone who may read a file reads its properties, an anonymous reader of a public repository too. Never put a secret into one.
+- Setting them needs the permission **annotate**, which the roles Developer, Maintainer and Owner hold. An upload with properties needs it
+  besides **deploy**; without it the upload is refused and nothing is stored.
+
+## Rules
+
+- A key is up to 255 characters without `=`, `,`, `;` or `|`; a value up to 2,400 characters.
+- Keys below `quader.` and below a format's own namespace (`npm.`, `nuget.`, `oci.`, `deb.`, `ansible.`, `clamav.`) are Quader's: you see
+  them and cannot change them.
+- Through a virtual repository you read the properties of the member's file it serves; change them in that member.
+- A package version's properties are those of its main file (the npm tarball, the NuGet package).
+- One file holds up to 1,000 values, and one change reaches up to 100,000 files (the defaults; the administrator can raise both).
+
+## Property sets
+
+An administrator defines property sets (`/api/v1/property-sets`): the keys a team uses, each free, one of a list, or several of a
+list, with a default. A repository's manager chooses its sets (`PUT …/repositories/<repository>/property-sets`). A set checks nothing on
+its own; the screens that offer its keys while you edit are not built yet.
+
+The API is in the reference ([properties](../reference/api.md#properties)), the codes in [Error codes](../reference/error-codes.md).

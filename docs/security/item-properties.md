@@ -1,0 +1,45 @@
+# Item properties: who reads them, who writes them
+
+Status: built on 2026-12-06 ([storage.md](../spec/storage.md) R-STOR-009, R-STOR-020, R-STOR-021,
+[api-and-ui.md](../spec/api-and-ui.md) R-API-026).
+
+The perspective of this page is what a property is in terms of access: who reads the keys and values on a file or folder, who may write
+them, what a writer cannot reach, and what the bounds keep a writer from doing to the installation.
+
+## Who reads and who writes
+
+| Fact | Where it holds |
+|---|---|
+| Whoever reads an item reads its properties: `read` on the item's coordinate, so a repository's visibility level counts as it counts for the item; an anonymous reader of a public repository reads them (the plan's P12) | [files/properties.go](../../internal/files/properties.go) `Properties`; [visibility.md](visibility.md) |
+| A write needs `annotate` on the path and, with `recursive`, on every item it changes, decided in the change's transaction before a row changes; the `403` names the path the request named, never an item below it the caller may not read | `ChangeProperties`, [items/properties.go](../../internal/items/properties.go) |
+| Properties at deploy need `annotate` besides `deploy`, decided before the body is read: a refusal spools nothing. Through a format's upload `annotate` is decided on every coordinate the format authorized the write on | [files/deploy.go](../../internal/files/deploy.go) `actions`, [formathost/properties.go](../../internal/formathost/properties.go) |
+| The namespaces of Quader and of every format (`quader.`, `npm.`, `oci.`, …) are written by them alone: a client's key there is `422 reserved_property`, so no client forges a fact a format states or loses a key to the format's next write | [properties.go](../../internal/properties/properties.go) `Reserved`, the catalogue's `PropertyPrefix` |
+| A virtual repository is read only; its read decides `read` on the serving member's path for the caller and asks no upstream | `servingMember` |
+| A Bastion shows and carries no properties ([bastion.md](../spec/bastion.md) Q-BAS-338) | nothing of `item_properties` is in a Bastion's feed or catalogue |
+| A property set is an administrator's (`repositories:write-config`); a repository's choice of sets is `manage` on it; reading a repository's sets is `read` on it. A set enforces nothing | [sets.go](../../internal/properties/sets/sets.go) |
+| Every write is audited in its transaction: `artifact.properties_changed` once per request, `artifact.deployed` with the deploy's properties, `property_set.*` | [events_properties.go](../../internal/audit/events_properties.go) |
+
+## Bounds
+
+| Bound | Value | What it keeps |
+|---|---|---|
+| A key, a value | 255 and 2,400 characters, no control characters (a value may hold a tab) | the index of `item_properties` and the search's `key=value` form |
+| Values per item | `storage.properties.max_values_per_item`, 1,000 by default | one item's rows; a change past it is rolled back (`422 property_values_exceeded`) |
+| Items of a recursive change | `storage.properties.max_recursive_items`, 100,000 by default | one transaction's size; counted before a row is read (`422 property_subtree_too_large`) |
+| A merge patch's body | `api.max_request_body_bytes` (1 MiB by default) | the request; the event's data keep at most 1,000 keys of 1,000 values |
+| The header `Quader-Properties` | the listener's header bound | the request |
+
+## What this does not cover
+
+- [H-2810](../spec/storage.md#h-2810--properties-at-deploy-through-a-registry-address-need-the-header): properties at deploy through a
+  registry address need the header.
+- [H-2811](../spec/storage.md#h-2811--a-version-without-a-lead-file-has-no-properties): a version without a lead file has no properties.
+
+### H-2812 · A property is as readable as its item, whatever it holds
+
+Component: item properties (R-STOR-020). Subject: every writer of a property and every reader of the item, an anonymous one of a public
+repository included. Live today: a value is stored and shown as it was written; nothing looks for a credential in it, and properties have
+no visibility of their own. What makes it real: a CI job that writes a token, an internal address or a person's name into a property of a
+file in a public or internal repository; every reader of the file reads it, through the API and the file's page. A secret that was written
+is removed with `DELETE …/properties?keys=` and rotated; the audit event of the write keeps the value unless the scrub of every event's
+data (R-OPS-013) recognised its form, a Quader token or a URL's credentials among them.
