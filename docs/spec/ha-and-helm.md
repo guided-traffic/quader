@@ -5307,6 +5307,20 @@ bastions:
   #      existingSecret: quader-bastion-token   # required; the Secret the Bastion's chart names in secrets.mainToken
   #      key: token                     # default token
 
+# ── SCIM provisioning (docs/spec/identity-and-authentication.md R-AUTH-039) ──────────────
+# The identity provider (Entra ID, Okta) creates, disables and deletes users and fills its groups at <base_url>/api/v1/scim/v2 with the
+# token of the SCIM connector, the service account scim that the migration Job creates while config.auth.scim.enabled is true (with
+# config.auth.scim.login_provider, link_by and external_id_claim). Its token is issued on Admin area > Settings > Authentication, or
+# declared here: an existing Secret of the release namespace whose key holds a service-account token (qdr_sat_, 57 characters with its
+# checksum; make one with `quader admin scim token generate`, which needs no database). Only the migration Job mounts it, read-only, at
+# /var/run/secrets/quader/scim-token/token; the database keeps its hash. Declared, it is the connector's one token: the settings page
+# issues none, a new value in the Secret replaces it at the next rollout, and taking the Secret out of the values revokes it. A missing
+# Secret or a value that is not a service-account token stops the migration Job naming auth.scim.token_file.
+scim:
+  token:
+    existingSecret: ""                  # empty = the token is issued on the settings page; example: quader-scim-token
+    key: token                          # default token
+
 # ── Quader's signing identity (R-HA-071, docs/spec/signatures.md R-SIG-046) ──────────────
 # One identity per installation: an ECDSA P-256 key with a code-signing certificate of the company's CA, with which Quader signs as a
 # registry and issues its attestations. At most one source. The Secret (tls.crt: the leaf and its intermediates, tls.key: the key,
