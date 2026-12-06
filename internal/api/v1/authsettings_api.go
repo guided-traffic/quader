@@ -3,6 +3,7 @@ package v1
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
@@ -57,6 +58,12 @@ func (s *Server) authSettings(r *http.Request, row token.Settings) (gen.AuthSett
 		return gen.AuthSettings{}, err
 	}
 	st.BreakGlass.PasswordStatus = gen.AuthSettingsStatusBreakGlassPasswordStatus(pw)
+	if err := breakGlassKeys(&st.BreakGlass.SecurityKeys, cfg.BreakGlass); err != nil {
+		return gen.AuthSettings{}, err
+	}
+	if s.o.Auth.Login != nil {
+		st.BreakGlass.RpId = optString(s.o.Auth.Login.BreakGlassRPID())
+	}
 	if cfg.BreakGlass.Enabled && s.o.Auth.Manager != nil {
 		u, err := s.o.Auth.Manager.GetUser(r.Context(), cfg.BreakGlass.Username)
 		switch {
@@ -72,6 +79,22 @@ func (s *Server) authSettings(r *http.Request, row token.Settings) (gen.AuthSett
 	st.Sessions.RecentAuthWindowSeconds = seconds(cfg.Sessions.RecentAuthWindow)
 	st.Clients.BasicEnabled = cfg.Clients.Basic.Enabled
 	return out, nil
+}
+
+// breakGlassKeys lists the declared security keys of the local administrator (R-AUTH-048), read-only: their names, credential IDs
+// and algorithms, never more than the values file holds.
+func breakGlassKeys(out *[]gen.BreakGlassSecurityKey, cfg config.AuthBreakGlass) error {
+	keys, err := cfg.ParsedSecurityKeys()
+	if err != nil {
+		return errs.Wrap(err, "api.settings")
+	}
+	*out = make([]gen.BreakGlassSecurityKey, 0, len(keys))
+	for _, k := range keys {
+		*out = append(*out, gen.BreakGlassSecurityKey{
+			Name: k.Name, CredentialId: base64.RawURLEncoding.EncodeToString(k.CredentialID), Algorithm: gen.BreakGlassSecurityKeyAlgorithm(k.Algorithm),
+		})
+	}
+	return nil
 }
 
 // breakGlassPassword is the state of the break-glass password: the login

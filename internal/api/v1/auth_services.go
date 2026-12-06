@@ -86,6 +86,8 @@ type LoginService interface {
 	// BreakGlassPassword says whether the replica can verify the break-glass
 	// password; the settings status shows it (R-AUTH-040).
 	BreakGlassPassword(ctx context.Context) (oidc.PasswordStatus, error)
+	// BreakGlassRPID is the relying party ID of the local administrator's security keys, the host of server.base_url (R-AUTH-048).
+	BreakGlassRPID() string
 }
 
 // identityReady answers 503 and reports false when the replica has no identity

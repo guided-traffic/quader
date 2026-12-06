@@ -49,8 +49,11 @@ const HeaderAPIKey = "X-NuGet-ApiKey" //nolint:gosec // G101: a header name, not
 type Credential struct {
 	Method    Method
 	SessionID string
-	TokenID   string
-	TokenType token.Type
+	// SecurityKey is the name of the declared security key a local administrator session was opened with (R-AUTH-048); "" for
+	// every other credential and for a session opened with the password alone.
+	SecurityKey string
+	TokenID     string
+	TokenType   token.Type
 	// TechnicalTokenID is the technical token of a service-account token (R-AUTH-045), from the token cache entry; empty for
 	// every other credential.
 	TechnicalTokenID string

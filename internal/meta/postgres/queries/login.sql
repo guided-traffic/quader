@@ -26,6 +26,7 @@ SELECT s.id::text AS id, s.csrf_sha256, s.principal_id::text AS principal_id,
        p.kind AS principal_kind, p.name AS principal_name, p.status AS principal_status,
        coalesce(u.is_break_glass, false)::bool AS is_break_glass,
        s.auth_method, coalesce(s.provider_id, '')::text AS provider_id,
+       coalesce(s.break_glass_key, '')::text AS break_glass_key,
        s.authenticated_at, (s.ended_at IS NOT NULL)::bool AS ended,
        extract(epoch FROM now() - s.last_seen_at)::float8 AS seen_ago_s,
        extract(epoch FROM s.idle_timeout)::float8 AS idle_s,
@@ -123,13 +124,14 @@ RETURNING id::text AS id, encode(secret_sha256, 'hex')::text AS secret_sha256_he
 
 -- name: InsertSession :exec
 INSERT INTO ui_session (id, secret_sha256, csrf_sha256, principal_id, auth_method, provider_id, idp_sid, id_token,
-                        authenticated_at, idle_timeout, absolute_expires_at, created_addr, user_agent, break_glass_generation)
+                        authenticated_at, idle_timeout, absolute_expires_at, created_addr, user_agent, break_glass_generation,
+                        break_glass_key)
 VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(secret_sha256)::bytea, sqlc.arg(csrf_sha256)::bytea,
         sqlc.arg(principal_id)::text::uuid, sqlc.arg(auth_method)::text,
         NULLIF(sqlc.arg(provider_id)::text, ''), NULLIF(sqlc.arg(idp_sid)::text, ''), NULLIF(sqlc.arg(id_token)::text, ''),
         now(), make_interval(secs => sqlc.arg(idle_s)::float8), now() + make_interval(secs => sqlc.arg(absolute_s)::float8),
         NULLIF(sqlc.arg(created_addr)::text, '')::inet, NULLIF(sqlc.arg(user_agent)::text, ''),
-        NULLIF(sqlc.arg(break_glass_generation)::bigint, 0));
+        NULLIF(sqlc.arg(break_glass_generation)::bigint, 0), NULLIF(sqlc.arg(break_glass_key)::text, ''));
 
 -- name: SessionForLogout :many
 -- Logout reads the row in any state: it is idempotent (R-AUTH-013).
@@ -178,6 +180,23 @@ RETURNING id::text AS id, encode(secret_sha256, 'hex')::text AS secret_sha256_he
 -- ended already, also one that ended while the first statement waited for it (Q-AUTHZ-262).
 UPDATE ui_session SET withdrawn_at = now()
  WHERE auth_method = 'break_glass' AND ended_at IS NOT NULL AND withdrawn_at IS NULL
+RETURNING id::text AS id;
+
+-- name: EndBreakGlassSessionsOfUndeclaredKeys :many
+-- Every open break-glass session that the declared security keys no longer admit (R-AUTH-048) ends with reason revoked, which
+-- withdraws it: one opened with a key that is not declared, and one opened with the password alone while any key is. A replica runs
+-- it at start, after the break-glass principal's row lock; WithdrawEndedBreakGlassSessionsOfUndeclaredKeys then marks the ones that
+-- had ended already (Q-AUTHZ-262).
+UPDATE ui_session SET ended_at = now(), end_reason = 'revoked', withdrawn_at = now()
+ WHERE auth_method = 'break_glass' AND ended_at IS NULL
+   AND NOT coalesce(break_glass_key = ANY(sqlc.arg(keys)::text[]), cardinality(sqlc.arg(keys)::text[]) = 0)
+RETURNING id::text AS id, encode(secret_sha256, 'hex')::text AS secret_sha256_hex;
+
+-- name: WithdrawEndedBreakGlassSessionsOfUndeclaredKeys :many
+-- The second statement of that end, in the same transaction after the first (Q-AUTHZ-262).
+UPDATE ui_session SET withdrawn_at = now()
+ WHERE auth_method = 'break_glass' AND ended_at IS NOT NULL AND withdrawn_at IS NULL
+   AND NOT coalesce(break_glass_key = ANY(sqlc.arg(keys)::text[]), cardinality(sqlc.arg(keys)::text[]) = 0)
 RETURNING id::text AS id;
 
 -- name: EndSessionsOfRemovedProviders :many
@@ -389,3 +408,15 @@ UPDATE ui_session SET withdrawn_at = now()
  WHERE principal_id = sqlc.arg(principal_id)::text::uuid AND ended_at IS NOT NULL AND withdrawn_at IS NULL
    AND id <> sqlc.arg(keep_id)::text::uuid
 RETURNING id::text AS id;
+
+-- name: ClaimBreakGlassChallenge :many
+-- A local administrator sign-in whose security-key assertion was accepted claims its challenge (R-AUTH-048, Q-AUTH-618): one row
+-- comes back for the first claim, none for an assertion that was used already, on whichever replica. The expired claims are
+-- deleted in the same statement, so the table holds at most the challenges of the last two minutes.
+WITH expired AS (
+    DELETE FROM break_glass_challenge_used WHERE expires_at < now()
+)
+INSERT INTO break_glass_challenge_used (challenge_sha256, expires_at)
+VALUES (sqlc.arg(challenge_sha256)::bytea, sqlc.arg(expires_at)::timestamptz)
+ON CONFLICT (challenge_sha256) DO NOTHING
+RETURNING challenge_sha256;

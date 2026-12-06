@@ -106,6 +106,7 @@ type Store struct {
 	csrfLast map[string]time.Time // auth.csrf_failed de-duplication per session, per replica
 
 	providers map[string]bool // Options.Providers
+	keys      map[string]bool // the names of Options.BreakGlass.SecurityKeys (R-AUTH-048)
 }
 
 // unlisted reports whether the session came from a login provider this replica does not list (R-AUTH-009). Such a session is refused
@@ -113,6 +114,20 @@ type Store struct {
 // the newer one; quader migrate ends the sessions of a removed provider.
 func (s *Store) unlisted(e *entry) bool {
 	return e.authMethod == MethodOIDC && !s.providers[e.providerID]
+}
+
+// keyUndeclared reports whether a local administrator session is one the declared security keys no longer admit (R-AUTH-048): opened
+// with a key that is not declared, or with the password alone while any key is. Such a session is refused here and not ended: during a
+// rolling update that declares a key, a replica of the older configuration must not end the sessions the newer one opened; a replica
+// ends them at start ([Store.EndBreakGlassOfUndeclaredKeys]).
+func (s *Store) keyUndeclared(e *entry) bool {
+	if !e.breakGlass {
+		return false
+	}
+	if e.breakGlassKey == "" {
+		return len(s.keys) > 0
+	}
+	return !s.keys[e.breakGlassKey]
 }
 
 var _ Validator = (*Store)(nil)
@@ -144,10 +159,13 @@ func New(o Options) (*Store, error) {
 	}
 	s := &Store{
 		o: o, log: log.With("component", "session"), m: m, flights: map[string]*flight{}, csrfLast: map[string]time.Time{},
-		providers: make(map[string]bool, len(o.Providers)),
+		providers: make(map[string]bool, len(o.Providers)), keys: make(map[string]bool, len(o.BreakGlass.SecurityKeys)),
 	}
 	for _, p := range o.Providers {
 		s.providers[p] = true
+	}
+	for _, k := range o.BreakGlass.SecurityKeys {
+		s.keys[k.Name] = true
 	}
 	if o.Caches != nil {
 		s.cache = registerCache(o.Caches, o.CacheTTL, o.MaxCacheEntries)
@@ -161,7 +179,7 @@ func New(o Options) (*Store, error) {
 type entry struct {
 	id, principalID, principalName, principalStatus, principalKind string
 	breakGlass                                                     bool
-	authMethod, providerID                                         string
+	authMethod, providerID, breakGlassKey                          string
 	csrf                                                           []byte
 	authenticatedAt                                                time.Time // as stored
 	authLocal                                                      time.Time
@@ -196,7 +214,7 @@ func (e *entry) info() Info {
 	return Info{
 		ID:         e.id,
 		Principal:  principal.Principal{ID: e.principalID, Kind: kind, Name: e.principalName, Status: principal.Status(e.principalStatus)},
-		AuthMethod: e.authMethod, ProviderID: e.providerID, AuthenticatedAt: e.authenticatedAt,
+		AuthMethod: e.authMethod, ProviderID: e.providerID, BreakGlassKey: e.breakGlassKey, AuthenticatedAt: e.authenticatedAt,
 		csrf: e.csrf, authLocal: e.authLocal,
 	}
 }
@@ -215,7 +233,7 @@ func entryFrom(r q.SessionBySecretRow, at time.Time) (*entry, error) {
 	return &entry{
 		id: r.ID, principalID: r.PrincipalID, principalName: r.PrincipalName, principalStatus: r.PrincipalStatus,
 		principalKind: r.PrincipalKind, breakGlass: r.IsBreakGlass, authMethod: r.AuthMethod, providerID: r.ProviderID,
-		csrf: r.CsrfSha256, authenticatedAt: r.AuthenticatedAt.Time,
+		breakGlassKey: r.BreakGlassKey, csrf: r.CsrfSha256, authenticatedAt: r.AuthenticatedAt.Time,
 		authLocal:   at.Add(-seconds(r.AuthenticatedAgoS)),
 		absDeadline: at.Add(seconds(r.AbsoluteLeftS)),
 		idle:        seconds(r.IdleS),
@@ -255,7 +273,7 @@ func (s *Store) Validate(ctx context.Context, cookie string) (Info, error) {
 		}
 		return Info{}, ErrInvalid
 	}
-	if s.unlisted(e) {
+	if s.unlisted(e) || s.keyUndeclared(e) {
 		return Info{}, ErrInvalid
 	}
 	s.touch(ctx, e)
@@ -294,7 +312,7 @@ func (s *Store) Peek(ctx context.Context, cookie string) (Info, error) {
 		}
 		e = fresh
 	}
-	if (e.breakGlass && !s.o.BreakGlass.Enabled) || s.unlisted(e) {
+	if (e.breakGlass && !s.o.BreakGlass.Enabled) || s.unlisted(e) || s.keyUndeclared(e) {
 		return Info{}, ErrInvalid
 	}
 	return e.info(), nil
@@ -526,7 +544,10 @@ type NewSession struct {
 	// BreakGlassGeneration is the generation of the password a break-glass session
 	// is opened with (Q-AUTH-610); Create refuses it unless it is the newest.
 	BreakGlassGeneration int64
-	ProviderID           string
+	// BreakGlassKey is the name of the declared security key a break-glass session is opened with (R-AUTH-048); "" for one opened
+	// with the password alone.
+	BreakGlassKey string
+	ProviderID    string
 	// IDPSID is the sid claim; IDToken the raw ID token kept for id_token_hint
 	// (R-AUTH-013). Neither is ever returned by an API.
 	IDPSID  string
@@ -629,7 +650,7 @@ func (s *Store) Create(ctx context.Context, n NewSession) (Created, error) {
 			ID: c.ID, SecretSha256: Hash(c.Secret), CsrfSha256: Hash(c.CSRF), PrincipalID: n.PrincipalID,
 			AuthMethod: method, ProviderID: n.ProviderID, IdpSid: n.IDPSID, IDToken: n.IDToken,
 			IdleS: idle.Seconds(), AbsoluteS: absolute.Seconds(), CreatedAddr: n.ClientAddr, UserAgent: truncate(n.UserAgent, 512),
-			BreakGlassGeneration: breakGlassGeneration(n),
+			BreakGlassGeneration: breakGlassGeneration(n), BreakGlassKey: breakGlassKey(n),
 		}); err != nil {
 			return err
 		}
@@ -701,6 +722,14 @@ func breakGlassGeneration(n NewSession) int64 {
 		return 0
 	}
 	return n.BreakGlassGeneration
+}
+
+// breakGlassKey is the security key a session row stores: "" (NULL) for an OIDC session and for one opened with the password alone.
+func breakGlassKey(n NewSession) string {
+	if !n.BreakGlass {
+		return ""
+	}
+	return n.BreakGlassKey
 }
 
 func truncate(s string, n int) string {

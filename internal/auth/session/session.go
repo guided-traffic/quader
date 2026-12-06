@@ -26,6 +26,9 @@ type Info struct {
 	// of an OIDC session.
 	AuthMethod string
 	ProviderID string
+	// BreakGlassKey is the name of the declared security key a local administrator session was opened with (R-AUTH-048); "" for
+	// one opened with the password alone and for every other session.
+	BreakGlassKey string
 	// AuthenticatedAt is the last interactive authentication (R-AUTH-011), as the
 	// row stores it.
 	AuthenticatedAt time.Time

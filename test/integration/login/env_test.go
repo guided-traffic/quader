@@ -345,6 +345,7 @@ func (e *env) newReplica(name string, auth config.Auth, wait bool) *replica {
 	rep.mux.HandleFunc(loginapi.RouteCallback, edge.HandleCallback)
 	rep.mux.HandleFunc(loginapi.RouteLogout, edge.HandleLogout)
 	rep.mux.HandleFunc(loginapi.RouteLocalLogin, edge.HandleLocalLogin)
+	rep.mux.HandleFunc(loginapi.RouteLocalChallenge, edge.HandleLocalChallenge)
 	if e.realAPI {
 		h := e.apiHandler(name, db, changes, caches, reg, store, svc, authMetrics, auth)
 		rep.mux.Handle("/api/v1/", h)
@@ -358,7 +359,9 @@ func (e *env) newReplica(name string, auth config.Auth, wait bool) *replica {
 				errs.Write(w, r, session.Problem(err), "", quiet)
 				return
 			}
-			writeJSON(w, map[string]any{"id": si.Principal.ID, "name": si.Principal.Name, "kind": si.Principal.Kind, "session": si.ID})
+			writeJSON(w, map[string]any{
+				"id": si.Principal.ID, "name": si.Principal.Name, "kind": si.Principal.Kind, "session": si.ID, "securityKey": si.BreakGlassKey,
+			})
 		})
 		rep.mux.HandleFunc("POST /api/v1/tokens", func(w http.ResponseWriter, r *http.Request) {
 			si, err := store.Validate(r.Context(), session.CookieValue(r, session.CookieSession))

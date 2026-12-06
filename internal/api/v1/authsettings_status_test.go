@@ -18,6 +18,7 @@ import (
 type fakeLogin struct{ password oidc.PasswordStatus }
 
 func (fakeLogin) LoginOptions(bool) oidc.LoginOptions { return oidc.LoginOptions{} }
+func (fakeLogin) BreakGlassRPID() string              { return "quader.example.com" }
 func (f fakeLogin) BreakGlassPassword(context.Context) (oidc.PasswordStatus, error) {
 	return f.password, nil
 }
@@ -74,6 +75,29 @@ func TestR_AUTH_040_BreakGlassStatusNamesTheMissingPassword(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestR_AUTH_048_TheStatusListsTheDeclaredSecurityKeys(t *testing.T) {
+	cfg := config.AuthBreakGlass{Enabled: true, Username: "admin", PasswordFile: "/run/secrets/bg", SecurityKeys: []config.AuthSecurityKey{{
+		Name: "safe-a", CredentialID: "AAEC", PublicKey: "MCowBQYDK2VwAyEAGb9ECWmEzf6FQbrBZ9w7lshQhqowtrbLDFw4rXAxZuE=",
+	}}}
+	t.Run("R-AUTH-048 the RP ID and each key's name, credential ID and algorithm, and nothing else of the key", func(t *testing.T) {
+		got := breakGlassStatus(t, cfg, fakeLogin{password: oidc.PasswordOK})
+		keys, _ := got["securityKeys"].([]any)
+		if got["rpId"] != "quader.example.com" || len(keys) != 1 {
+			t.Fatalf("%v", got)
+		}
+		k := keys[0].(map[string]any)
+		if k["name"] != "safe-a" || k["credentialId"] != "AAEC" || k["algorithm"] != "EdDSA" || len(k) != 3 {
+			t.Fatalf("%v", k)
+		}
+	})
+	t.Run("R-AUTH-048 without a key the list is empty, never null", func(t *testing.T) {
+		got := breakGlassStatus(t, config.AuthBreakGlass{Enabled: true, Username: "admin"}, nil)
+		if keys, ok := got["securityKeys"].([]any); !ok || len(keys) != 0 || got["rpId"] != nil {
+			t.Fatalf("%v", got)
+		}
+	})
 }
 
 func TestR_AUTH_040_TheETagFollowsTheStatusAndAWriteTakesOnlyTheRevision(t *testing.T) {

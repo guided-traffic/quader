@@ -97,6 +97,47 @@ func TestR_AUTH_014_LocalLoginEdge(t *testing.T) {
 	})
 }
 
+func TestR_AUTH_048_LocalChallengeEdge(t *testing.T) {
+	h := handler()
+	post := func(origin string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodPost, "/auth/local/challenge", nil)
+		if origin != "" {
+			r.Header.Set("Origin", origin)
+		}
+		rec := httptest.NewRecorder()
+		h.HandleLocalChallenge(rec, r)
+		return rec
+	}
+	t.Run("R-AUTH-048 R-AUTH-012 a challenge for another origin, or for none, is refused with csrf_failed", func(t *testing.T) {
+		for _, origin := range []string{"https://evil.test", ""} {
+			if rec := post(origin); rec.Code != http.StatusForbidden {
+				t.Fatalf("%q: %d", origin, rec.Code)
+			} else if _, code := problemOf(t, rec); code != errs.CodeCSRFFailed {
+				t.Fatalf("%q: %s", origin, code)
+			}
+		}
+	})
+	t.Run("R-AUTH-048 a disabled local login answers 403 local_login_disabled and sets no cookie", func(t *testing.T) {
+		rec := post("https://quader.test")
+		if _, code := problemOf(t, rec); rec.Code != http.StatusForbidden || code != errs.CodeLocalLoginDisabled {
+			t.Fatalf("%d %q", rec.Code, code)
+		}
+		if rec.Header().Get("Set-Cookie") != "" {
+			t.Fatalf("a refused challenge set a cookie: %q", rec.Header().Get("Set-Cookie"))
+		}
+	})
+	t.Run("R-AUTH-048 a sign-in that presents a challenge cookie removes it, whatever its answer", func(t *testing.T) {
+		r := httptest.NewRequest(http.MethodPost, "/auth/local/login", strings.NewReader(`{}`))
+		r.Header.Set("Origin", "https://quader.test")
+		r.AddCookie(&http.Cookie{Name: oidc.ChallengeCookieName, Value: "k1:abc"})
+		rec := httptest.NewRecorder()
+		h.HandleLocalLogin(rec, r)
+		if c := rec.Header().Get("Set-Cookie"); !strings.Contains(c, oidc.ChallengeCookieName+"=;") || !strings.Contains(c, "Max-Age=0") {
+			t.Fatalf("Set-Cookie %q", c)
+		}
+	})
+}
+
 func TestR_AUTH_006_ErrorPage(t *testing.T) {
 	cases := []struct {
 		name string

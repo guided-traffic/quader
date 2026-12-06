@@ -535,6 +535,11 @@ type BlobReleasedCopy struct {
 	ReleasedAt   pgtype.Timestamptz
 }
 
+type BreakGlassChallengeUsed struct {
+	ChallengeSha256 []byte
+	ExpiresAt       pgtype.Timestamptz
+}
+
 type BreakGlassFingerprintKey struct {
 	Singleton bool
 	SealedKey string
@@ -2304,6 +2309,7 @@ type UiSession struct {
 	WithdrawnAt          pgtype.Timestamptz
 	SuccessorID          pgtype.UUID
 	BreakGlassGeneration pgtype.Int8
+	BreakGlassKey        pgtype.Text
 }
 
 type UploadSession struct {

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"fmt"
 	"log/slog"
 	"maps"
@@ -144,11 +145,31 @@ type BreakGlassStatus struct {
 	// PasswordFirstSeenAt is when a replica first mounted the newest password (Q-AUTH-610); null before the first.
 	PasswordFirstSeenAt *time.Time `json:"passwordFirstSeenAt"`
 	LiveSessions        int64      `json:"liveSessions"`
+	// RPID is the relying party ID the security keys answer to, the host of server.base_url; "" when it names none (R-AUTH-048).
+	RPID string `json:"rpId"`
+	// SecurityKeys are the declared security keys; empty: the password alone signs in (R-AUTH-048).
+	SecurityKeys []BreakGlassKeyStatus `json:"securityKeys"`
+}
+
+// BreakGlassKeyStatus is one declared security key in the output of quader admin break-glass status (R-AUTH-048).
+type BreakGlassKeyStatus struct {
+	Name         string `json:"name"`
+	CredentialID string `json:"credentialId"`
+	Algorithm    string `json:"algorithm"`
 }
 
 func breakGlassStatus(ctx context.Context, env *adminEnv, s streams) error {
 	bg := env.cfg.Auth.BreakGlass
-	st := BreakGlassStatus{Enabled: bg.Enabled, Username: bg.Username}
+	st := BreakGlassStatus{Enabled: bg.Enabled, Username: bg.Username, RPID: oidc.RPID(env.cfg.Server.BaseURL), SecurityKeys: []BreakGlassKeyStatus{}}
+	keys, err := bg.ParsedSecurityKeys()
+	if err != nil {
+		return err
+	}
+	for _, k := range keys {
+		st.SecurityKeys = append(st.SecurityKeys, BreakGlassKeyStatus{
+			Name: k.Name, CredentialID: base64.RawURLEncoding.EncodeToString(k.CredentialID), Algorithm: k.Algorithm,
+		})
+	}
 	var rows []q.GetLockoutRow
 	if err := env.db.Read(ctx, func(db q.DBTX) error {
 		var err error

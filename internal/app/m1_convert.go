@@ -58,9 +58,11 @@ func principalFromResult(r auth.Result) httpserver.Principal {
 		Credential: httpserver.Credential{
 			Method:    httpserver.AuthMethod(r.Credential.Method),
 			SessionID: r.Credential.SessionID,
-			TokenID:   r.Credential.TokenID,
-			ExpiresAt: r.Credential.ExpiresAt,
-			TokenType: httpserver.TokenType(r.Credential.TokenType),
+			// The security key of a local administrator session (R-AUTH-048), for whoami.
+			SecurityKey: r.Credential.SecurityKey,
+			TokenID:     r.Credential.TokenID,
+			ExpiresAt:   r.Credential.ExpiresAt,
+			TokenType:   httpserver.TokenType(r.Credential.TokenType),
 			// The subject of the request's budget for a technical token (R-AUTH-045, R-LIM-001).
 			TechnicalTokenID: r.Credential.TechnicalTokenID,
 			BasicUsername:    r.Credential.BasicUsername,

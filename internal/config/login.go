@@ -1,6 +1,15 @@
 package config
 
 import (
+	"crypto"
+	"crypto/ecdsa"
+	"crypto/ed25519"
+	"crypto/elliptic"
+	"crypto/rsa"
+	"crypto/x509"
+	"encoding/base64"
+	"errors"
+	"fmt"
 	"net"
 	"net/url"
 	"regexp"
@@ -397,6 +406,111 @@ type AuthBreakGlass struct {
 	MaxConcurrentVerifications int           `yaml:"max_concurrent_verifications" default:"2" validate:"min=1,max=64"`
 	Lockout                    AuthLockout   `yaml:"lockout"`
 	CheckInterval              time.Duration `yaml:"check_interval" default:"10s" validate:"min=1s,max=5m" doc:"How often a replica of role api (or web, all) looks at the password file for a rotation."`
+	// SecurityKeys are the second factor of the local administrator (R-AUTH-048): the public keys of WebAuthn security keys or
+	// passkeys. Public material, declared here only; the API and the UI show it read-only. A list of structs is one key: in the
+	// environment it is JSON (QUADER_AUTH_BREAK_GLASS_SECURITY_KEYS).
+	SecurityKeys []AuthSecurityKey `yaml:"security_keys" default:"[]" doc:"The security keys or passkeys of the local administrator (R-AUTH-048), at most 16; with one or more the local sign-in needs the password and an assertion of any one of them, and a key taken out ends the sessions it opened. Empty: the password alone signs in. Each entry has name (^[a-z0-9]+(-[a-z0-9]+)*$, at most 64 characters, unique), credential_id (base64url, unique) and public_key (base64 of the SubjectPublicKeyInfo: P-256, Ed25519 or RSA of at least 2048 bits), as the page /ui/login/security-key writes them. Needs server.base_url: its host is the relying party ID."`
+}
+
+// AuthSecurityKey is one entry of auth.break_glass.security_keys (R-AUTH-048): a WebAuthn credential of the local administrator,
+// by its public key only.
+type AuthSecurityKey struct {
+	Name         string `yaml:"name" json:"name"`
+	CredentialID string `yaml:"credential_id" json:"credential_id"`
+	PublicKey    string `yaml:"public_key" json:"public_key"`
+}
+
+// The algorithms of a declared security key (R-AUTH-048), named as WebAuthn's COSE algorithms are: the key's type decides it.
+const (
+	SecurityKeyES256 = "ES256"
+	SecurityKeyEdDSA = "EdDSA"
+	SecurityKeyRS256 = "RS256"
+)
+
+// The bounds of auth.break_glass.security_keys (R-AUTH-048). A WebAuthn credential ID is at most 1023 bytes (WebAuthn Level 3,
+// credential ID).
+const (
+	MaxSecurityKeys          = 16
+	maxSecurityKeyName       = 64
+	maxSecurityCredentialID  = 1023
+	minSecurityKeyRSABits    = 2048
+	securityKeyNameRule      = `^[a-z0-9]+(-[a-z0-9]+)*$`
+	securityKeyNameRuleWords = "must match " + securityKeyNameRule + " with at most 64 characters"
+)
+
+var securityKeyNamePattern = regexp.MustCompile(securityKeyNameRule)
+
+// ParsedSecurityKey is a declared security key with its material decoded.
+type ParsedSecurityKey struct {
+	Name         string
+	CredentialID []byte
+	// Key is an *ecdsa.PublicKey on P-256, an ed25519.PublicKey or an *rsa.PublicKey of at least 2048 bits.
+	Key       crypto.PublicKey
+	Algorithm string
+}
+
+// Parse decodes the key: the credential ID from base64url (with or without padding) and the public key from base64 of its
+// SubjectPublicKeyInfo, of the types R-AUTH-048 admits.
+func (k AuthSecurityKey) Parse() (ParsedSecurityKey, error) {
+	out := ParsedSecurityKey{Name: k.Name}
+	id, err := base64.RawURLEncoding.DecodeString(strings.TrimRight(k.CredentialID, "="))
+	switch {
+	case k.CredentialID == "":
+		return out, errors.New("credential_id is empty")
+	case err != nil:
+		return out, errors.New("credential_id is not base64url")
+	case len(id) > maxSecurityCredentialID:
+		return out, fmt.Errorf("credential_id is %d bytes, more than WebAuthn's %d", len(id), maxSecurityCredentialID)
+	}
+	out.CredentialID = id
+	der, err := base64.StdEncoding.DecodeString(strings.TrimSpace(k.PublicKey))
+	if err != nil || len(der) == 0 {
+		return out, errors.New("public_key is not the base64 of a SubjectPublicKeyInfo")
+	}
+	pub, err := x509.ParsePKIXPublicKey(der)
+	if err != nil {
+		return out, fmt.Errorf("public_key is not a SubjectPublicKeyInfo: %w", err)
+	}
+	switch key := pub.(type) {
+	case *ecdsa.PublicKey:
+		if key.Curve != elliptic.P256() {
+			return out, fmt.Errorf("public_key is an ECDSA key on %s; only P-256 (ES256) is admitted", key.Curve.Params().Name)
+		}
+		out.Algorithm = SecurityKeyES256
+	case ed25519.PublicKey:
+		out.Algorithm = SecurityKeyEdDSA
+	case *rsa.PublicKey:
+		if key.N.BitLen() < minSecurityKeyRSABits {
+			return out, fmt.Errorf("public_key is an RSA key of %d bits; at least %d are required", key.N.BitLen(), minSecurityKeyRSABits)
+		}
+		out.Algorithm = SecurityKeyRS256
+	default:
+		return out, fmt.Errorf("public_key is a %T; admitted are P-256 (ES256), Ed25519 (EdDSA) and RSA (RS256)", pub)
+	}
+	out.Key = pub
+	return out, nil
+}
+
+// ParsedSecurityKeys decodes every declared key; [AuthBreakGlass.Validate] has refused a configuration where one fails.
+func (b *AuthBreakGlass) ParsedSecurityKeys() ([]ParsedSecurityKey, error) {
+	out := make([]ParsedSecurityKey, 0, len(b.SecurityKeys))
+	for i, k := range b.SecurityKeys {
+		p, err := k.Parse()
+		if err != nil {
+			return nil, fmt.Errorf("auth.break_glass.security_keys[%d] (%s): %w", i, k.Name, err)
+		}
+		out = append(out, p)
+	}
+	return out, nil
+}
+
+// SecurityKeyNames are the names of the declared keys, in the order of the configuration.
+func (b *AuthBreakGlass) SecurityKeyNames() []string {
+	out := make([]string, 0, len(b.SecurityKeys))
+	for _, k := range b.SecurityKeys {
+		out = append(out, k.Name)
+	}
+	return out
 }
 
 // AuthLockout is auth.break_glass.lockout (R-AUTH-038).
@@ -416,5 +530,39 @@ func (b *AuthBreakGlass) Validate(r *Report) {
 	}
 	if b.IdleTimeout > b.AbsoluteTimeout {
 		r.Add("idle_timeout", "(%s) must not exceed absolute_timeout (%s)", b.IdleTimeout, b.AbsoluteTimeout)
+	}
+	b.validateSecurityKeys(r)
+}
+
+// validateSecurityKeys checks the declared security keys (R-AUTH-048): at most 16; each with a name of the rule, a credential ID and a
+// public key of an admitted type; no name and no credential ID twice. Every violation names its key.
+func (b *AuthBreakGlass) validateSecurityKeys(r *Report) {
+	if n := len(b.SecurityKeys); n > MaxSecurityKeys {
+		r.Add("security_keys", "declares %d keys; at most %d are allowed", n, MaxSecurityKeys)
+	}
+	names, ids := map[string]int{}, map[string]int{}
+	for i, k := range b.SecurityKeys {
+		at := fmt.Sprintf("security_keys[%d]", i)
+		if k.Name != "" {
+			at += " (" + k.Name + ")"
+		}
+		if !securityKeyNamePattern.MatchString(k.Name) || len(k.Name) > maxSecurityKeyName {
+			r.Add(at+".name", "%q %s", k.Name, securityKeyNameRuleWords)
+		} else if j, dup := names[k.Name]; dup {
+			r.Add(at+".name", "%q is the name of security_keys[%d] too; names are unique", k.Name, j)
+		} else {
+			names[k.Name] = i
+		}
+		p, err := k.Parse()
+		if err != nil {
+			r.Add(at, "%v", err)
+			continue
+		}
+		id := string(p.CredentialID)
+		if j, dup := ids[id]; dup {
+			r.Add(at+".credential_id", "is the credential ID of security_keys[%d] too; one key is declared once", j)
+			continue
+		}
+		ids[id] = i
 	}
 }

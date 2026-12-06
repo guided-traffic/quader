@@ -128,6 +128,11 @@ const (
 	CodeBreakGlassRotating       = "break_glass_rotating"
 	CodeLocalLoginDisabled       = "local_login_disabled"
 	CodeBreakGlassLocked         = "break_glass_locked"
+	// CodeSecurityKeyRequired: a security key is declared for the local administrator and the sign-in carries no assertion
+	// (R-AUTH-048, 401).
+	CodeSecurityKeyRequired = "security_key_required"
+	// CodeSecurityKeyNotDeclared: a challenge was asked for while no security key is declared (R-AUTH-048, 409).
+	CodeSecurityKeyNotDeclared = "security_key_not_declared"
 )
 
 // Codes of connected accounts at CI providers (identity-and-authentication.md R-AUTH-047).
@@ -997,6 +1002,8 @@ var registry = []CodeInfo{
 	{CodeBreakGlassRotating, Unavailable, "The local administrator's password is being rotated", "The local administrator's password was rotated and the server that answered does not hold the new one yet; local login resumes once it does, so retry after the Retry-After period."},
 	{CodeLocalLoginDisabled, Forbidden, "Local login disabled", "The local administrator is disabled or has no password configured."},
 	{CodeBreakGlassLocked, RateLimited, "Local administrator locked", "Too many failed local logins; the account is locked until the Retry-After period has passed or an administrator unlocks it."},
+	{CodeSecurityKeyRequired, Unauthenticated, "Security key required", "A security key is declared for the local administrator: the sign-in needs the password and the assertion of a declared key, from POST /auth/local/challenge and the browser's security-key step."},
+	{CodeSecurityKeyNotDeclared, Conflict, "No security key declared", "No security key is declared for the local administrator, so there is no challenge to answer; sign in with the password alone."},
 	{CodeSessionRequired, Forbidden, "Session required", "The operation acts on a connected account's access, which is sealed with the browser session's cookie: sign in in the browser. A personal access token, a service-account token or a CI token never reaches it."},
 	{CodeCIProviderTokenOnly, Conflict, "Connect with a token", "The provider connection has no app registration: paste a token with read access instead."},
 	{CodeCIProviderAppOnly, Conflict, "Connect through the app", "The provider connection has an app registration: connect through it instead of pasting a token."},

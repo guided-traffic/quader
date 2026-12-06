@@ -23,17 +23,19 @@ import (
 )
 
 // The browser routes of the login (R-AUTH-005, R-AUTH-006, R-AUTH-013,
-// R-AUTH-014). They lie outside /api/v1/ in the ui family of R-EP-005; the
+// R-AUTH-014, R-AUTH-048). They lie outside /api/v1/ in the ui family of R-EP-005; the
 // composition root registers them through [Handler.Register].
 const (
-	RouteStart      = "GET /auth/oidc/{providerId}/start"
-	RouteCallback   = "GET /auth/oidc/{providerId}/callback"
-	RouteLogout     = "POST /auth/logout"
-	RouteLocalLogin = "POST /auth/local/login"
+	RouteStart          = "GET /auth/oidc/{providerId}/start"
+	RouteCallback       = "GET /auth/oidc/{providerId}/callback"
+	RouteLogout         = "POST /auth/logout"
+	RouteLocalLogin     = "POST /auth/local/login"
+	RouteLocalChallenge = "POST /auth/local/challenge"
 )
 
-// maxLoginBody bounds the local-login request.
-const maxLoginBody = 8 << 10
+// maxLoginBody bounds the local-login request: a username, a password and a security key's assertion, whose credential ID alone
+// may be 1023 bytes and whose RSA signature 512 (R-AUTH-048).
+const maxLoginBody = 16 << 10
 
 // Options configure a [Handler]. Every field is optional: the defaults read what
 // the endpoint's chain stored in the request context, which is what the
@@ -86,13 +88,14 @@ func New(svc *oidc.Service, sessions *session.Store, o Options) *Handler {
 	return &Handler{svc: svc, sessions: sessions, o: o}
 }
 
-// Register puts the six routes on an endpoint's router. They belong to the ui
+// Register puts the seven routes on an endpoint's router. They belong to the ui
 // family, so an endpoint whose surface lacks ui drops them (R-EP-005).
 func (h *Handler) Register(router *httpserver.Router) {
 	router.HandleFunc(RouteStart, h.HandleStart)
 	router.HandleFunc(RouteCallback, h.HandleCallback)
 	router.HandleFunc(RouteLogout, h.HandleLogout)
 	router.HandleFunc(RouteLocalLogin, h.HandleLocalLogin)
+	router.HandleFunc(RouteLocalChallenge, h.HandleLocalChallenge)
 	router.HandleFunc(RouteConnectStart, h.HandleConnectStart)
 	router.HandleFunc(RouteConnectCallback, h.HandleConnectCallback)
 }
@@ -192,20 +195,50 @@ func (h *Handler) HandleLogout(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]string{"redirectTo": out.RedirectTo})
 }
 
-// loginRequest is the body of POST /auth/local/login.
+// loginRequest is the body of POST /auth/local/login: the password and, with a security key declared, the assertion of one
+// (R-AUTH-048).
 type loginRequest struct {
-	Username string `json:"username"`
-	Password string `json:"password"`
+	Username    string                     `json:"username"`
+	Password    string                     `json:"password"`
+	SecurityKey *oidc.SecurityKeyAssertion `json:"securityKey"`
 }
 
-// HandleLocalLogin is POST /auth/local/login (R-AUTH-014). It answers 204 with
-// the session cookies, 401 invalid_credentials, 403 local_login_disabled, 429
+// HandleLocalChallenge is POST /auth/local/challenge (R-AUTH-048): the challenge of a local sign-in with a security key. It passes
+// the origin check, the flow-start limit and the usable-account check of the local login, writes no row, and answers 200 with
+// {challenge, rpId, timeoutMs, keys} and the sealed challenge cookie; 409 security_key_not_declared while no key is declared.
+func (h *Handler) HandleLocalChallenge(w http.ResponseWriter, r *http.Request) {
+	if !session.SameOrigin(r, h.o.Origin(r)) {
+		httpserver.Problem(w, r, errs.E(errs.Forbidden, errs.CodeCSRFFailed, "The local login must come from the Quader UI (Origin or Sec-Fetch-Site)."))
+		return
+	}
+	if err := h.svc.AdmitLocalLogin(r.Context(), h.o.ClientAddr(r)); err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	out, err := h.svc.LocalChallenge()
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	http.SetCookie(w, out.Cookie)
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(out)
+}
+
+// HandleLocalLogin is POST /auth/local/login (R-AUTH-014, R-AUTH-048). It answers 204 with
+// the session cookies, 401 invalid_credentials (whichever factor failed) or security_key_required, 403 local_login_disabled, 429
 // for the lockout or the flow-start limit, and 503 while the replica holds a
-// replaced password or the verification slots are taken.
+// replaced password or the verification slots are taken. A presented challenge cookie is removed whatever the outcome: the
+// browser runs a new challenge for the next attempt.
 func (h *Handler) HandleLocalLogin(w http.ResponseWriter, r *http.Request) {
 	if !session.SameOrigin(r, h.o.Origin(r)) {
 		httpserver.Problem(w, r, errs.E(errs.Forbidden, errs.CodeCSRFFailed, "The local login must come from the Quader UI (Origin or Sec-Fetch-Site)."))
 		return
+	}
+	challenge := session.CookieValue(r, oidc.ChallengeCookieName)
+	if challenge != "" {
+		http.SetCookie(w, oidc.ClearingChallengeCookie())
 	}
 	addr := h.o.ClientAddr(r)
 	if err := h.svc.AdmitLocalLogin(r.Context(), addr); err != nil {
@@ -216,11 +249,11 @@ func (h *Handler) HandleLocalLogin(w http.ResponseWriter, r *http.Request) {
 	dec := json.NewDecoder(io.LimitReader(r.Body, maxLoginBody))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&req); err != nil {
-		httpserver.Problem(w, r, errs.E(errs.Invalid, errs.CodeInvalid, "The body must be {\"username\": …, \"password\": …}."))
+		httpserver.Problem(w, r, errs.E(errs.Invalid, errs.CodeInvalid, "The body must be {\"username\": …, \"password\": …, \"securityKey\": {…}}, securityKey only with a declared key."))
 		return
 	}
 	created, err := h.svc.LocalLogin(r.Context(), oidc.LocalLoginInput{
-		Username: req.Username, Password: req.Password,
+		Username: req.Username, Password: req.Password, SecurityKey: req.SecurityKey, Challenge: challenge, Origin: h.o.Origin(r),
 		SessionCookie: session.CookieValue(r, session.CookieSession),
 		ClientAddr:    addr, UserAgent: r.UserAgent(), Source: h.o.Source(r),
 	})

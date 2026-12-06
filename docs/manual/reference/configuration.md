@@ -62,7 +62,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `auth`
 
 <details>
-<summary>44 keys</summary>
+<summary>48 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
@@ -75,6 +75,10 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `auth.break_glass.lockout.window` `QUADER_AUTH_BREAK_GLASS_LOCKOUT_WINDOW` | duration, 1m to 24h; default `15m` |  |
 | `auth.break_glass.max_concurrent_verifications` `QUADER_AUTH_BREAK_GLASS_MAX_CONCURRENT_VERIFICATIONS` | integer, 1 to 64; default `2` |  |
 | `auth.break_glass.password_file` `QUADER_AUTH_BREAK_GLASS_PASSWORD_FILE` | path of a secret file | Argon2id PHC hash or plaintext password; read by the replicas of role api (and by the development roles web and all) only. |
+| `auth.break_glass.security_keys` `QUADER_AUTH_BREAK_GLASS_SECURITY_KEYS` | list of objects; default `[]` | The security keys or passkeys of the local administrator, at most 16; with one or more the local sign-in needs the password and an assertion of any one of them, and a key taken out ends the sessions it opened. Empty: the password alone signs in. Each entry has name (^\[a-z0-9\]+(-\[a-z0-9\]+)\*$, at most 64 characters, unique), credential\_id (base64url, unique) and public\_key (base64 of the SubjectPublicKeyInfo: P-256, Ed25519 or RSA of at least 2048 bits), as the page /ui/login/security-key writes them. Needs server.base\_url: its host is the relying party ID. |
+| `auth.break_glass.security_keys[].credential_id` | string |  |
+| `auth.break_glass.security_keys[].name` | string |  |
+| `auth.break_glass.security_keys[].public_key` | string |  |
 | `auth.break_glass.show_on_login_page` `QUADER_AUTH_BREAK_GLASS_SHOW_ON_LOGIN_PAGE` | boolean; default `false` |  |
 | `auth.break_glass.username` `QUADER_AUTH_BREAK_GLASS_USERNAME` | string; default `admin` |  |
 | `auth.clients.basic.enabled` `QUADER_AUTH_CLIENTS_BASIC_ENABLED` | boolean; default `true` | Off breaks NuGet restore, \_auth users and every OCI registry client (Docker, Podman, containerd: the token service takes the Quader token as Basic or as the password of the OAuth 2.0 form); Basic with a password is impossible regardless. |

@@ -32,8 +32,9 @@ func (a *App) doors(owned, extra []string) httpserver.Doors {
 		Families: []string{"/files/"},
 		Owned:    owned,
 		Exempt: append([]string{
-			// A sign-in and a sign-out write only the caller's session, which reading needs in the read-only mode too.
-			login.RouteLocalLogin, login.RouteLogout,
+			// A sign-in and a sign-out write only the caller's session, which reading needs in the read-only mode too; the challenge of a
+			// sign-in with a security key writes nothing but its cookie, and its sign-in claims the challenge (R-AUTH-048).
+			login.RouteLocalLogin, login.RouteLogout, login.RouteLocalChallenge,
 			// The UI and the documentation answer every method but GET and HEAD with 405.
 			webui.MountPath, docserver.MountPath,
 			// A scanner replica's report of itself and its sign-off are the replica's own row, kept in the read-only mode.

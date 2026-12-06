@@ -204,6 +204,15 @@ func (m *Metrics) Attempt(method, outcome, reason string) {
 	}
 }
 
+// Prime creates the series of an attempt at 0 without counting one, so an alert on its increase sees the first attempt after a start:
+// a series that appears at 1 has no increase. The local administrator's sign-in is primed by a replica that serves it (R-AUTH-048,
+// QuaderLocalAdministratorSignedIn of R-HA-045).
+func (m *Metrics) Prime(method, outcome, reason string) {
+	if m != nil {
+		m.attempts.WithLabelValues(method, outcome, reason)
+	}
+}
+
 // RateLimited counts one request refused by an authentication limit.
 func (m *Metrics) RateLimited(limit string) {
 	if m != nil {

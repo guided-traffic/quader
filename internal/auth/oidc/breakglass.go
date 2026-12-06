@@ -2,14 +2,19 @@ package oidc
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"sync"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/session"
@@ -64,6 +69,10 @@ type BreakGlass struct {
 	slots  chan struct{}
 	userID string
 	ledger passwordLedger
+	// keys verifies the assertions of the declared security keys (R-AUTH-048); nil while none is declared, and then the password
+	// alone signs in (Q-AUTH-616).
+	keys       *keyVerifier
+	challenges *challengeSealer
 
 	mu    sync.RWMutex
 	pw    *password // nil: no usable password, the local login answers 403
@@ -90,6 +99,11 @@ func newBreakGlass(ctx context.Context, s *Service) (*BreakGlass, error) {
 		}
 		return b, nil
 	}
+	// The series of a sign-in exists from the first scrape, so QuaderLocalAdministratorSignedIn sees the first one (R-HA-045).
+	s.m.Prime("breakglass", "success", "")
+	if err := b.loadKeys(ctx); err != nil {
+		return nil, err
+	}
 	var content []byte
 	if cfg.PasswordFile == "" {
 		b.log.Warn("auth.break_glass.enabled is true but auth.break_glass.password_file is empty: every local login is refused with 403 local_login_disabled")
@@ -114,6 +128,32 @@ func newBreakGlass(ctx context.Context, s *Service) (*BreakGlass, error) {
 		}
 	}
 	return b, nil
+}
+
+// loadKeys reads the declared security keys (R-AUTH-048) and ends the local administrator sessions they no longer admit: a session of
+// a key that was taken out, and one opened with the password alone once a key is declared. Without a key the password alone signs in,
+// and the replica logs so.
+func (b *BreakGlass) loadKeys(ctx context.Context) error {
+	keys, err := b.cfg.ParsedSecurityKeys()
+	if err != nil {
+		return err
+	}
+	if len(keys) > 0 {
+		rpID := RPID(b.s.o.BaseURL)
+		if rpID == "" {
+			return errors.New("auth.break_glass.security_keys need server.base_url: its host is the relying party ID the keys answer to (R-AUTH-048)")
+		}
+		if b.challenges, err = newChallengeSealer(b.s.o.KeyRing); err != nil {
+			return err
+		}
+		b.keys = newKeyVerifier(rpID, keys)
+	} else {
+		b.log.Warn("no security key is declared in auth.break_glass.security_keys: the local administrator signs in with the password alone (R-AUTH-048)")
+	}
+	if err := b.s.o.Sessions.EndBreakGlassOfUndeclaredKeys(ctx, b.cfg.SecurityKeyNames(), audit.Actor{Kind: "system"}); err != nil {
+		return fmt.Errorf("ending the local administrator's sessions of security keys no longer declared: %w", err)
+	}
+	return nil
 }
 
 // recordLoaded records the password the replica loaded at start in the ledger.
@@ -377,6 +417,12 @@ func (b *BreakGlass) replaced() error {
 // by the edge (POST /auth/local/login).
 type LocalLoginInput struct {
 	Username, Password string
+	// SecurityKey is the assertion of a declared security key (R-AUTH-048), nil when the body carries none.
+	SecurityKey *SecurityKeyAssertion
+	// Challenge is the challenge cookie the request presented, "" when none.
+	Challenge string
+	// Origin is the origin of the base URL the request's endpoint resolved: the one the assertion's client data must name.
+	Origin string
 	// SessionCookie is the session cookie the request presented; a session it
 	// names is replaced.
 	SessionCookie string
@@ -400,8 +446,26 @@ func (s *Service) AdmitLocalLogin(ctx context.Context, clientAddr string) error 
 	return nil
 }
 
-// LocalLogin verifies the attempt and creates the session (R-AUTH-014). The
-// errors are 401 invalid_credentials, 403 local_login_disabled, 429 for the
+// LocalChallenge draws the challenge of a local sign-in with a security key (R-AUTH-048): POST /auth/local/challenge, after
+// [Service.AdmitLocalLogin]. It writes no row; the challenge travels sealed in the returned cookie. 409 security_key_not_declared
+// when no key is declared: the sign-in then needs the password alone.
+func (s *Service) LocalChallenge() (LocalChallenge, error) {
+	if s.bg == nil || s.bg.keys == nil {
+		return LocalChallenge{}, errs.E(errs.Conflict, errs.CodeSecurityKeyNotDeclared, "No security key is declared for the local administrator; sign in with the password alone.")
+	}
+	challenge, sealed, err := s.bg.challenges.newChallenge(s.now())
+	if err != nil {
+		return LocalChallenge{}, err
+	}
+	return LocalChallenge{
+		Challenge: base64.RawURLEncoding.EncodeToString(challenge), RPID: s.bg.keys.rpID, TimeoutMs: ChallengeTTL.Milliseconds(),
+		Keys: s.bg.keys.credentialIDs(), Cookie: challengeCookie(sealed),
+	}, nil
+}
+
+// LocalLogin verifies the attempt and creates the session (R-AUTH-014, R-AUTH-048). The
+// errors are 401 invalid_credentials (whichever factor failed), 401 security_key_required (a key is declared and the body carries
+// no assertion), 403 local_login_disabled, 429 for the
 // lockout, and 503 while the replica holds a replaced password or the
 // verification slots are taken; the caller has passed [Service.AdmitLocalLogin].
 func (s *Service) LocalLogin(ctx context.Context, in LocalLoginInput) (session.Created, error) {
@@ -411,9 +475,11 @@ func (s *Service) LocalLogin(ctx context.Context, in LocalLoginInput) (session.C
 	return s.bg.login(ctx, in)
 }
 
-// login runs one attempt: the lockout row first (every attempt reads it), then
-// one Argon2id verification, which runs for unknown usernames too, so the
-// answer time does not reveal the account name.
+// login runs one attempt: the lockout row first (every attempt reads it), then, with a key declared, the assertion of a security key
+// (R-AUTH-048), then one Argon2id verification, which runs for unknown usernames too, so the
+// answer time does not reveal the account name. A refused assertion is neither counted toward the lockout nor given a verification
+// slot (Q-AUTH-617): forging one is infeasible, so counting would protect nothing and would let anyone lock the account, and a flood
+// of sign-ins without a key costs no 64 MiB verification.
 func (b *BreakGlass) login(ctx context.Context, in LocalLoginInput) (session.Created, error) {
 	newest, err := b.checkLockout(ctx)
 	if err != nil {
@@ -426,6 +492,10 @@ func (b *BreakGlass) login(ctx context.Context, in LocalLoginInput) (session.Cre
 		return session.Created{}, errs.E(errs.Forbidden, errs.CodeLocalLoginDisabled, "The local login is disabled.")
 	}
 	if err := b.admit(gen, newest); err != nil {
+		return session.Created{}, err
+	}
+	key, err := b.checkKey(ctx, in)
+	if err != nil {
 		return session.Created{}, err
 	}
 	// The attempt is counted before it is verified, so attempts in parallel (on
@@ -444,9 +514,9 @@ func (b *BreakGlass) login(ctx context.Context, in LocalLoginInput) (session.Cre
 			return session.Created{}, err
 		}
 		matched := subtle.ConstantTimeCompare([]byte(in.Username), []byte(b.cfg.Username)) == 1
-		b.audit(ctx, in.Source, audit.Failure, "invalid_credentials", "", matched)
+		b.audit(ctx, in.Source, audit.Failure, "invalid_credentials", "", matched, map[string]any{"factor": "password"})
 		b.s.m.Attempt("breakglass", "failure", "invalid_credentials")
-		return session.Created{}, errs.E(errs.Unauthenticated, errs.CodeInvalidCredentials, "The username or the password is wrong.")
+		return session.Created{}, b.invalid()
 	}
 	// A failure that locked the account while this password was verified wins: the
 	// right guess does not log in through a lock that has been committed.
@@ -460,8 +530,8 @@ func (b *BreakGlass) login(ctx context.Context, in LocalLoginInput) (session.Cre
 	// store refuses it under the principal's row lock when another password was
 	// recorded meanwhile (Q-AUTH-610).
 	created, err := b.s.o.Sessions.Create(ctx, session.NewSession{
-		PrincipalID: b.userID, BreakGlass: true, BreakGlassGeneration: gen, ClientAddr: in.ClientAddr, UserAgent: in.UserAgent,
-		ReplaceCookie: in.SessionCookie,
+		PrincipalID: b.userID, BreakGlass: true, BreakGlassGeneration: gen, BreakGlassKey: key, ClientAddr: in.ClientAddr,
+		UserAgent: in.UserAgent, ReplaceCookie: in.SessionCookie,
 	})
 	if errors.Is(err, session.ErrPrincipalNotActive) {
 		return session.Created{}, errs.E(errs.Forbidden, errs.CodeLocalLoginDisabled, "The local login is disabled.")
@@ -472,7 +542,11 @@ func (b *BreakGlass) login(ctx context.Context, in LocalLoginInput) (session.Cre
 	if err != nil {
 		return session.Created{}, postgres.Unavailable(err)
 	}
-	b.audit(ctx, in.Source, audit.Warning, "", created.ID, true)
+	signedIn := map[string]any{}
+	if key != "" {
+		signedIn["securityKey"] = key
+	}
+	b.audit(ctx, in.Source, audit.Warning, "", created.ID, true, signedIn)
 	b.s.m.Attempt("breakglass", "success", "")
 	details, _ := json.Marshal(map[string]string{"method": "breakglass", "session_id": created.ID})
 	b.s.o.Audit.Record(ctx, audit.Event{
@@ -480,6 +554,73 @@ func (b *BreakGlass) login(ctx context.Context, in LocalLoginInput) (session.Cre
 		Outcome: audit.Success, Source: in.Source, Details: details,
 	})
 	return created, nil
+}
+
+// invalid is the answer to a refused factor: the same 401 invalid_credentials whichever factor failed, so the answer is no oracle
+// for the password (Q-AUTH-617); the audit event names the factor.
+func (b *BreakGlass) invalid() error {
+	if b.keys != nil {
+		return errs.E(errs.Unauthenticated, errs.CodeInvalidCredentials, "The username, the password or the security key is wrong.")
+	}
+	return errs.E(errs.Unauthenticated, errs.CodeInvalidCredentials, "The username or the password is wrong.")
+}
+
+// checkKey is the second factor of a sign-in (R-AUTH-048). Without a declared key it passes with no key. With one it opens the
+// challenge cookie, verifies the assertion against the declared keys and claims the challenge in PostgreSQL, so an assertion is
+// accepted once on whichever replica; it returns the key's name. A refusal is recorded as a failed auth.breakglass.login with
+// details.factor security_key and the check that refused, and is not counted toward the lockout (Q-AUTH-617).
+func (b *BreakGlass) checkKey(ctx context.Context, in LocalLoginInput) (string, error) {
+	if b.keys == nil {
+		return "", nil
+	}
+	if in.SecurityKey == nil {
+		return "", b.refuseKey(ctx, in, refuse(keyCheckMissing, "the body carries no securityKey"), "")
+	}
+	challenge, expires, refusal := b.challenges.open(in.Challenge, b.s.now())
+	if refusal != nil {
+		return "", b.refuseKey(ctx, in, refusal, "")
+	}
+	name, refusal := b.keys.verify(in.SecurityKey, challenge, in.Origin)
+	if refusal != nil {
+		return "", b.refuseKey(ctx, in, refusal, name)
+	}
+	sum := sha256.Sum256(challenge)
+	var claimed [][]byte
+	err := b.s.o.DB.Read(ctx, func(db q.DBTX) error {
+		var err error
+		claimed, err = q.New(db).ClaimBreakGlassChallenge(ctx, q.ClaimBreakGlassChallengeParams{
+			ChallengeSha256: sum[:], ExpiresAt: pgtype.Timestamptz{Time: expires, Valid: true},
+		})
+		return err
+	})
+	if err != nil {
+		return "", postgres.Unavailable(err)
+	}
+	if len(claimed) == 0 {
+		return "", b.refuseKey(ctx, in, refuse(keyCheckReplayed, "the challenge was used already"), name)
+	}
+	return name, nil
+}
+
+// refuseKey records a refused second factor and returns its answer: 401 security_key_required for a sign-in without an assertion,
+// and otherwise the same 401 invalid_credentials as a wrong password (Q-AUTH-617).
+func (b *BreakGlass) refuseKey(ctx context.Context, in LocalLoginInput, r *keyRefusal, name string) error {
+	d := map[string]any{"factor": "security_key", "check": r.check}
+	if name != "" {
+		d["securityKey"] = name
+	}
+	reason := "invalid_credentials"
+	if r.check == keyCheckMissing {
+		reason = errs.CodeSecurityKeyRequired
+	}
+	matched := subtle.ConstantTimeCompare([]byte(in.Username), []byte(b.cfg.Username)) == 1
+	b.audit(ctx, in.Source, audit.Failure, reason, "", matched, d)
+	b.s.m.Attempt("breakglass", "failure", reason)
+	b.log.Info("a local sign-in's security key was refused", "check", r.check, "error", r.err)
+	if r.check == keyCheckMissing {
+		return errs.E(errs.Unauthenticated, errs.CodeSecurityKeyRequired, "The local administrator signs in with a security key: run the security-key step and send its assertion.")
+	}
+	return b.invalid()
 }
 
 // checkLockout reads the auth_lockout row: a lock answers 429 even for the
@@ -595,8 +736,12 @@ func (b *BreakGlass) recordFailure(ctx context.Context, src audit.Source) error 
 // presented username was the account's, never the presented value: a password
 // typed into the username field would otherwise land in the audit trail. The
 // password never is recorded.
-func (b *BreakGlass) audit(ctx context.Context, src audit.Source, outcome audit.Outcome, reason, sessionID string, usernameMatched bool) {
+//
+// With security keys declared (R-AUTH-048), a sign-in names its key (securityKey) and a refusal the factor that failed (factor:
+// password or security_key) with, for a key, the check that refused it and the key's name when the credential was a declared one.
+func (b *BreakGlass) audit(ctx context.Context, src audit.Source, outcome audit.Outcome, reason, sessionID string, usernameMatched bool, extra map[string]any) {
 	d := map[string]any{"usernameMatched": usernameMatched}
+	maps.Copy(d, extra)
 	if sessionID != "" {
 		d["session_id"] = sessionID
 	}

@@ -23,7 +23,10 @@ func (s *Server) GetLoginOptions(w http.ResponseWriter, r *http.Request) {
 	}
 	public := s.o.Auth.PublicContent != nil && s.o.Auth.PublicContent(r.Context())
 	o := s.o.Auth.Login.LoginOptions(public)
-	out := gen.LoginOptions{Providers: make([]gen.LoginProvider, 0, len(o.Providers)), LocalLogin: o.LocalLogin, PublicContent: o.PublicContent, AutoRedirect: optString(o.AutoRedirect)}
+	out := gen.LoginOptions{
+		Providers: make([]gen.LoginProvider, 0, len(o.Providers)), LocalLogin: o.LocalLogin, LocalLoginSecurityKey: o.LocalLoginSecurityKey,
+		PublicContent: o.PublicContent, AutoRedirect: optString(o.AutoRedirect),
+	}
 	for _, p := range o.Providers {
 		out.Providers = append(out.Providers, gen.LoginProvider{Id: p.ID, DisplayName: p.DisplayName, StartUrl: p.StartURL, Available: p.Available})
 	}
@@ -52,7 +55,7 @@ func (s *Server) GetWhoami(w http.ResponseWriter, r *http.Request) {
 	}
 	out.Principal.Groups = &groups
 	if !tokenAuthenticated(p) {
-		out.Credential = gen.WhoamiCredential{Type: gen.WhoamiCredentialTypeSession}
+		out.Credential = gen.WhoamiCredential{Type: gen.WhoamiCredentialTypeSession, SecurityKey: optString(p.Credential.SecurityKey)}
 		writeJSON(w, r, http.StatusOK, out)
 		return
 	}

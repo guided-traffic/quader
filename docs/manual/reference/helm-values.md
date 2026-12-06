@@ -387,6 +387,18 @@ Chart-managed keys (secret file paths, storage.spool.dir) must not be set here. 
 | `config.ui.legal.privacy.en` | `""`; example: "This installation records the address of every request for 30 days …" |
 | `config.ui.legal.privacy.de` | `""`; example: "Diese Installation speichert die Adresse jeder Anfrage 30 Tage …" |
 
+The local administrator's security keys or passkeys: public keys, no Secret. With one or more, the local sign-in needs the password of secrets.breakGlass and an assertion of any one of them, and a key taken out of the list ends the sessions it opened. The page /ui/login/security-key of the installation writes an entry; a key signs in at the host of server.base\_url and the hosts below it only. The default is none: the password alone signs in.
+
+An example of `config.auth.break_glass`:
+
+```yaml
+break_glass:
+  security_keys:
+    - name: safe-a                # example; ^[a-z0-9]+(-[a-z0-9]+)*$, at most 64 characters, unique
+      credential_id: Xk3vQ2bN8sWm1pLr7tYc0A   # example; base64url, as the page writes it
+      public_key: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE…   # example; base64 of the SubjectPublicKeyInfo: P-256, Ed25519 or RSA of at least 2048 bits
+```
+
 The vulnerability scanning. Every key has a default in the binary and is rendered only when set here; the chart reads three of them: enabled, sources.osv.mode and sources.osv.max\_archive\_size (the worker spool must hold one archive, validated), and stale\_after (the threshold of QuaderVulnerabilityDataStale).
 
 An example of `config.vulnerabilities`:

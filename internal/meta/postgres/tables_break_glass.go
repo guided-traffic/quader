@@ -7,4 +7,7 @@ import "github.com/guided-traffic/quader/internal/backup/tables"
 func init() {
 	tables.Register("break_glass_fingerprint_key", tables.Data, tables.Options{})
 	tables.Register("break_glass_password", tables.Data, tables.Options{})
+	// 00207_break_glass_security_keys (R-AUTH-048): transient. A used challenge matters for two minutes, and a restore ends every
+	// session anyway.
+	tables.Register("break_glass_challenge_used", tables.Transient, tables.Options{})
 }

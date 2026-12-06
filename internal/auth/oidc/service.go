@@ -245,10 +245,13 @@ type LoginOption struct {
 // LoginOptions is the response of GET /api/v1/auth/login-options (R-AUTH-009,
 // wave 2). AutoRedirect is empty when the page shows buttons.
 type LoginOptions struct {
-	Providers     []LoginOption `json:"providers"`
-	LocalLogin    bool          `json:"localLogin"`
-	PublicContent bool          `json:"publicContent"`
-	AutoRedirect  string        `json:"autoRedirect,omitempty"`
+	Providers  []LoginOption `json:"providers"`
+	LocalLogin bool          `json:"localLogin"`
+	// LocalLoginSecurityKey: the local sign-in needs a security key besides the password (R-AUTH-048), whether or not the form is
+	// shown on the page.
+	LocalLoginSecurityKey bool   `json:"localLoginSecurityKey"`
+	PublicContent         bool   `json:"publicContent"`
+	AutoRedirect          string `json:"autoRedirect,omitempty"`
 }
 
 // LoginOptions renders the login page's options: providers in configuration
@@ -265,8 +268,13 @@ func (s *Service) LoginOptions(publicContent bool) LoginOptions {
 		out.AutoRedirect = s.providers[0].ID
 	}
 	out.LocalLogin = s.bg != nil && s.bg.usable() && s.o.Auth.BreakGlass.ShowOnLoginPage
+	out.LocalLoginSecurityKey = s.bg != nil && s.bg.usable() && s.bg.keys != nil
 	return out
 }
+
+// BreakGlassRPID is the relying party ID the local administrator's security keys answer to (R-AUTH-048): the host of
+// server.base_url, "" when it names none. The settings status shows it.
+func (s *Service) BreakGlassRPID() string { return RPID(s.o.BaseURL) }
 
 // SafeReturnTo is the open-redirect defense of R-AUTH-005: a relative path that
 // starts with /ui/, without //, \, a scheme or control characters, of at most

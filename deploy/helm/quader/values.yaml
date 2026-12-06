@@ -460,6 +460,15 @@ config:
     expected_interval: 24h              # drives QuaderBackupStale through its gauge; the chart reads it for the window of the alert on a backup that never ran (R-HA-045)
     verify_expected_interval: 24h       # how often backup.verify.schedule verifies; drives QuaderBackupVerifyStale, and the chart reads it for the window of the alert on a target never verified (Q-BAK-85)
   auth:                                 # identity-and-authentication.md
+    # The local administrator's security keys or passkeys (R-AUTH-048): public keys, no Secret. With one or more, the local sign-in
+    # needs the password of secrets.breakGlass and an assertion of any one of them, and a key taken out of the list ends the sessions
+    # it opened. The page /ui/login/security-key of the installation writes an entry; a key signs in at the host of server.base_url
+    # and the hosts below it only. The default is none: the password alone signs in.
+    # break_glass:
+    #   security_keys:
+    #     - name: safe-a                # example; ^[a-z0-9]+(-[a-z0-9]+)*$, at most 64 characters, unique
+    #       credential_id: Xk3vQ2bN8sWm1pLr7tYc0A   # example; base64url, as the page writes it
+    #       public_key: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE…   # example; base64 of the SubjectPublicKeyInfo: P-256, Ed25519 or RSA of at least 2048 bits
     login_page:
       auto_redirect: true               # true: with exactly one OIDC provider the sign-in page goes straight to it; /ui/login?auto_sign_in=false still shows the page with the local administrator form. false: the page lists the providers
   # The vulnerability scanning (docs/spec/vulnerability-scanning.md). Every key has a default in the binary and

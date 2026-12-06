@@ -225,6 +225,42 @@ func (s *Store) EndBreakGlassTx(ctx context.Context, tx meta.Tx, reason string, 
 	return ids, s.o.Audit.RecordTx(ctx, tx, endedEvent(actor, reason, "", ended, withdrawn))
 }
 
+// EndBreakGlassOfUndeclaredKeys ends every local administrator session the declared security keys no longer admit (R-AUTH-048):
+// one opened with a key that keys does not name, and one opened with the password alone while keys is not empty. The ended sessions
+// are withdrawn, and so are the ended ones of the same kind (Q-AUTHZ-262); the end takes the local administrator principal's row
+// lock first, as a sign-in does, and records auth.session.ended with reason revoked. A replica runs it at start, so a key taken out
+// of the values ends what it opened on the first replica of the rollout.
+func (s *Store) EndBreakGlassOfUndeclaredKeys(ctx context.Context, keys []string, actor audit.Actor) error {
+	if keys == nil {
+		keys = []string{}
+	}
+	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		qs, err := queries(tx)
+		if err != nil {
+			return err
+		}
+		if _, err := qs.LockBreakGlassPrincipal(ctx); err != nil {
+			return err
+		}
+		rows, err := qs.EndBreakGlassSessionsOfUndeclaredKeys(ctx, keys)
+		if err != nil {
+			return err
+		}
+		ended, es := endedOf(rows)
+		withdrawn, err := qs.WithdrawEndedBreakGlassSessionsOfUndeclaredKeys(ctx, keys)
+		if err != nil {
+			return err
+		}
+		if len(ended)+len(withdrawn) == 0 {
+			return nil
+		}
+		if err := notifyEnded(s.o.Changes, tx, es); err != nil {
+			return err
+		}
+		return s.o.Audit.RecordTx(ctx, tx, endedEvent(actor, EndRevoked, "", ended, withdrawn))
+	})
+}
+
 // EndRemovedProviders ends every session of a login provider that configured does not list, and withdraws the ended ones of such a
 // provider, in the caller's transaction (R-AUTH-009, Q-AUTHZ-262): the step of quader migrate that applies the configuration, as a
 // disabled break-glass account ends its sessions. The change of the area auth names them, so every replica drops them within the

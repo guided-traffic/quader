@@ -105,6 +105,9 @@ type Credential struct {
 	Method AuthMethod
 	// SessionID is the ID of the UI session (MethodSession).
 	SessionID string
+	// SecurityKey is the name of the declared security key a local administrator session was opened with (R-AUTH-048); "" for
+	// every other credential and for a session opened with the password alone.
+	SecurityKey string
 	// TokenID and TokenType identify the token (MethodBearer, MethodBasic, MethodAPIKey).
 	TokenID   string
 	TokenType TokenType

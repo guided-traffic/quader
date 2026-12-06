@@ -118,7 +118,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 401 Unauthorized
 
 <details>
-<summary>9 codes</summary>
+<summary>10 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -129,6 +129,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `oci_insufficient_scope` | **OCI registry token lacks the scope.** The registry token does not grant what the request needs on this image name; the challenge names the scope to ask the token service for. |
 | `principal_disabled` | **Principal disabled.** The credential is valid but its owner is disabled. |
 | `reauthentication_required` | **Re-authentication required.** The action mints a long-lived credential and needs a recent sign-in at the identity provider; start the re-authentication round trip and retry. |
+| `security_key_required` | **Security key required.** A security key is declared for the local administrator: the sign-in needs the password and the assertion of a declared key, from POST /auth/local/challenge and the browser's security-key step. |
 | `session_expired` | **Session expired.** The session cookie names a session that has ended (logout, timeout, revocation). Sign in again. |
 | `unauthenticated` | **Authentication required.** The request carries no valid credential. |
 
@@ -211,7 +212,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>89 codes</summary>
+<summary>90 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -286,6 +287,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `repository_referenced` | **Repository referenced.** Virtual repositories list this repository as a member or deploy target; delete with detach=true or remove the references first. |
 | `role_binding_managed_by_configuration` | **Role binding managed by the Helm configuration.** The binding is declared in config.authz.role\_bindings of the Helm configuration and is applied by quader migrate; remove it there. |
 | `rule_disabled` | **Rule disabled.** The cleanup rule is disabled: it can be previewed, edited and deleted, but a run that changes content needs it enabled. |
+| `security_key_not_declared` | **No security key declared.** No security key is declared for the local administrator, so there is no challenge to answer; sign in with the password alone. |
 | `session_exhausted` | **Upload session exhausted.** The upload session sealed as many segments under its data key as one key may; it is aborted. Start the upload again. |
 | `shadowing_unconfirmed` | **Shadowing not confirmed.** The change would let a virtual repository answer for names from other members than today: a configuration change puts local packages in place of what a remote member serves or another repository's claim decided; switching on a registry lets it answer beside the local packages; removing or narrowing a claim lets the other members answer for the names it kept. shadowed lists them and unchecked the names whose remote members could not be asked. Nothing was stored. Send the same change again with confirmShadowing set to the answer's confirmation, which covers exactly these names, to make it; each name is then audited. |
 | `signature_limit_reached` | **Signature limit reached.** The version holds 16 signatures, the most it takes; remove one first. |

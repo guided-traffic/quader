@@ -330,6 +330,27 @@
               "x-quader-env": "QUADER_AUTH_BREAK_GLASS_PASSWORD_FILE",
               "x-quader-secret": "file-only"
             },
+            "security_keys": {
+              "default": [],
+              "description": "The security keys or passkeys of the local administrator (R-AUTH-048), at most 16; with one or more the local sign-in needs the password and an assertion of any one of them, and a key taken out ends the sessions it opened. Empty: the password alone signs in. Each entry has name (^[a-z0-9]+(-[a-z0-9]+)*$, at most 64 characters, unique), credential_id (base64url, unique) and public_key (base64 of the SubjectPublicKeyInfo: P-256, Ed25519 or RSA of at least 2048 bits), as the page /ui/login/security-key writes them. Needs server.base_url: its host is the relying party ID.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "credential_id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "public_key": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "type": "array",
+              "x-quader-env": "QUADER_AUTH_BREAK_GLASS_SECURITY_KEYS"
+            },
             "show_on_login_page": {
               "default": false,
               "type": "boolean",

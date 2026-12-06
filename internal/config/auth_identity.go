@@ -2,6 +2,7 @@ package config
 
 import (
 	"net/netip"
+	"net/url"
 	"time"
 )
 
@@ -149,5 +150,10 @@ func (c *Config) validateAuthIdentity(r *Report) {
 	b, poll := c.Auth.RevocationBound, c.Cluster.EpochPollInterval
 	if b < 2*poll || b > 10*time.Second {
 		r.Add("auth.revocation_bound", "(%s) must be at least 2 x cluster.epoch_poll_interval (%s) and at most 10s (R-AUTH-023)", b, poll)
+	}
+	if bg := c.Auth.BreakGlass; bg.Enabled && len(bg.SecurityKeys) > 0 {
+		if u, err := url.Parse(c.Server.BaseURL); c.Server.BaseURL == "" || err != nil || u.Hostname() == "" {
+			r.Add("auth.break_glass.security_keys", "need server.base_url: its host is the relying party ID the keys answer to (R-AUTH-048)")
+		}
 	}
 }
