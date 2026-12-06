@@ -105,7 +105,8 @@
   <quader-loading i18n="@@ns.publishing.loading">Reading who may publish into the name.</quader-loading>
 } @else if (publishing(); as pub) {
   <!-- What decides a publish into the name, to a reader of a repository's configuration only (Q-UI-1292): the plain sentence first,
-       then each local repository with what it holds of the name. No principal is named; the project's members and policies are links. -->
+       then each local repository with what it holds of the name. The project's members and policies are links; a reservation names its
+       owners, and a caller the effective read admits opens who may publish a new name (R-AUTHZ-024). -->
   <section class="ns-publishing" aria-labelledby="ns-publishing-heading" data-testid="namespace-publishing">
     <h2 id="ns-publishing-heading" i18n="@@ns.publishing.heading">Who may publish into the name</h2>
     <p class="hint" i18n="@@ns.publishing.intro">
@@ -137,6 +138,19 @@
                 <li>
                   <ng-container i18n="@@ns.publishing.claim">Claims</ng-container>&ngsp;<code translate="no">{{ c.pattern }}</code
                   >&ngsp;({{ claimCovers(c) }}; {{ claimScope(c) }}; {{ claimSource(c) }})
+                  <!-- A reservation's owners alone start a new name under it (R-AUTHZ-018 rule 1): the one place the page names principals. -->
+                  @if (c.reservation; as res) {
+                    <span class="ns-reserved" data-testid="namespace-reservation">
+                      @if (res.owners.length > 0) {
+                        <span class="ns-reserved-label" i18n="@@ns.publishing.reserved-for">Reserved for</span>
+                        @for (o of res.owners; track o.owner) {
+                          <quader-principal-line [choice]="ownerOf(o)" [compact]="true" />
+                        }
+                      } @else {
+                        <span i18n="@@ns.publishing.reserved-none">Reserved, no owner left: only whoever manages the repository starts a new name under it.</span>
+                      }
+                    </span>
+                  }
                 </li>
               }
             </ul>
@@ -151,6 +165,21 @@
                 <ng-container i18n="@@ns.publishing.auto-off">A first publish claims nothing.</ng-container>
               }
             </p>
+          }
+          <!-- Every principal that may publish there, for a caller the effective read admits (R-AUTHZ-024): read when opened. -->
+          @if (mayList(r)) {
+            <quader-disclosure
+              class="ns-publishers"
+              [inline]="true"
+              i18n-heading="@@ns.publishing.list"
+              heading="Who may publish a new name"
+              [expanded]="isOpen(r)"
+              (expandedChange)="setOpen(r, $event)"
+            >
+              @if (isOpen(r)) {
+                <quader-publishers-table [repository]="r.project + '/' + r.key" target="namespace" [name]="name()" />
+              }
+            </quader-disclosure>
           }
         </li>
       }

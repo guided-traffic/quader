@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, resource, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
 import { MalwareMark, malwareShown } from '../../shared/malware/malware-mark';
 import { NoValue } from '../../shared/ui/no-value';
 import { GradeLabel } from '../../shared/vulnerability/grade';
@@ -24,6 +24,12 @@ import { PackageName } from '../../views/packages/package-name';
 import { PackageTags } from '../../views/packages/package-tags';
 import { LatestCell, latestColumn } from '../../views/packages/package-list-cells';
 import { collectionUpload } from '../repositories/content/ansible-upload-targets';
+import { SessionStore } from '../../core/session-store';
+import { Disclosure } from '../../shared/ui/disclosure';
+import { PrincipalChoice } from '../../shared/ui/principal-field';
+import { PrincipalLine } from '../../shared/ui/principal-line';
+import { OwnerRef, ownerChoice } from './owners-model';
+import { PublishersTable } from './publishers-table';
 
 /** The sorts of the page's column headers. */
 const NAMESPACE_SORTS: readonly string[] = ['name', '-name', 'updatedAt', '-updatedAt', 'grade', '-grade'];
@@ -37,7 +43,7 @@ const NAMESPACE_SORTS: readonly string[] = ['name', '-name', 'updatedAt', '-upda
  */
 @Component({
   selector: 'quader-namespace-page',
-  imports: [DataTable, DeprecationMark, ErrorNotice, GradeLabel, LatestCell, Loading, MalwareMark, SecurityCell, NoValue, PackageName, PackageTags, PageHeader, ProjectLink, RouterLink, RowDescription, SignatureBadge],
+  imports: [DataTable, DeprecationMark, Disclosure, ErrorNotice, GradeLabel, LatestCell, Loading, MalwareMark, SecurityCell, NoValue, PackageName, PackageTags, PageHeader, PrincipalLine, ProjectLink, PublishersTable, RouterLink, RowDescription, SignatureBadge],
   templateUrl: './namespace-page.html',
   styleUrl: './namespace-page.scss',
 })
@@ -45,6 +51,7 @@ export class NamespacePage {
   private readonly api = inject(PackagesApi);
   private readonly rules = inject(NamespaceRules);
   private readonly router = inject(Router);
+  private readonly session = inject(SessionStore);
 
   /** Route parameter `:project`; absent at `/namespaces/…`, the page across every project. */
   readonly project = input<string | undefined>();
@@ -107,6 +114,26 @@ export class NamespacePage {
   protected readonly caption = computed(() => this.heading());
   protected readonly emptyText = $localize`:@@ns.list.empty:No package of this name that you may read.`;
 
+  /**
+   * The repositories whose holders the reader may list (R-AUTHZ-024): every one for `policies:read`, else those it manages (`manage` on
+   * the repository, asked once for the page's repositories).
+   */
+  /** By value: the facts read again every minute (R-UI-213) ask nothing again while their repositories stay. */
+  private readonly listedRepositories = computed(() => (this.publishing()?.repositories ?? []).map((r) => `${r.project}/${r.key}`), {
+    equal: (a, b) => a.join('\n') === b.join('\n'),
+  });
+  private readonly listable = resource({
+    params: () => this.listedRepositories(),
+    loader: async ({ params }): Promise<ReadonlySet<string>> => {
+      if (params.length === 0) return new Set();
+      if (this.session.has('policies:read')) return new Set(params);
+      const allowed = await this.session.check(params.map((repository) => ({ repository, action: 'manage' })));
+      return new Set(params.filter((_, i) => allowed[i]));
+    },
+  });
+  /** The repositories whose list **Who may publish a new name** is open. */
+  private readonly opened = signal<ReadonlySet<string>>(new Set());
+
   constructor() {
     effect(() => {
       const filters = { project: this.project(), format: [this.format()], namespace: this.name(), sort: this.apiSort(), include: ['vulnerabilities'] };
@@ -155,6 +182,29 @@ export class NamespacePage {
     return c.covers === 'all'
       ? $localize`:@@ns.claim.all:every name of it`
       : $localize`:@@ns.claim.some:some names of it`;
+  }
+
+  protected mayList(r: NamespaceRepository): boolean {
+    return (this.listable.hasValue() ? this.listable.value() : new Set<string>()).has(`${r.project}/${r.key}`);
+  }
+
+  protected isOpen(r: NamespaceRepository): boolean {
+    return this.opened().has(`${r.project}/${r.key}`);
+  }
+
+  protected setOpen(r: NamespaceRepository, open: boolean): void {
+    const key = `${r.project}/${r.key}`;
+    this.opened.update((s) => {
+      const next = new Set(s);
+      if (open) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  }
+
+  /** A reservation's owner as the claim line names it: the avatar of a person, the icon of a group, an account or a CI mapping. */
+  protected ownerOf(o: OwnerRef): PrincipalChoice {
+    return ownerChoice(o, new Map());
   }
 
   protected claimSource(c: NamespaceClaim): string {

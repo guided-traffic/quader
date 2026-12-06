@@ -1,5 +1,5 @@
 import { CleanupBadge } from './cleanup-badge';
-import { DecimalPipe } from '@angular/common';
+import { DecimalPipe, NgComponentOutlet } from '@angular/common';
 import { NamespaceOf } from './namespace-of';
 import { LIVE_IDLE_MS, live, refreshResource } from '../../core/live-refresh';
 import { Component, computed, effect, inject, input, linkedSignal, output, resource, untracked } from '@angular/core';
@@ -52,6 +52,7 @@ import { ClientCommandMenu } from './client-command-menu';
 import { StatusBadgeMenu } from './status-badge-menu';
 import { BadgeHolder } from './status-badges';
 import { versionCommandReads } from './version-command';
+import { PACKAGE_OWNERS_ACT, PackageOwnersActInputs } from '../acts';
 
 /**
  * A package's page is its versions (R-UI-007, R-UI-110, the owner's walk of 2026-11-18): the name, the format and the
@@ -86,6 +87,7 @@ const MARKS_EVERY = 5;
     NamespaceOf,
     SignatureBadge,
     DecimalPipe,
+    NgComponentOutlet,
     RouterLink,
     TimeAgo,
     PageHeader,
@@ -298,8 +300,30 @@ export class PackageDetailView {
     this.images() ? $localize`:@@pkg.ver.filter-tags:Filter tags` : $localize`:@@pkg.ver.filter:Filter versions`,
   );
   protected readonly detailsHeading = $localize`:@@pkg.details:Details`;
+  /** The package's owners in its Details, where the page provides them (the main installation's, R-API-048). */
+  protected readonly ownersAct = inject(PACKAGE_OWNERS_ACT, { optional: true });
+  /**
+   * The repositories whose owners the act reads: a remote or a virtual repository has none (R-AUTHZ-018), which the newest version's
+   * holders say of the repositories that hold it. By value: reading the package again (R-UI-213) gives the act no new inputs unless its
+   * name or its repositories changed.
+   */
+  protected readonly ownersInputs = computed<PackageOwnersActInputs | null>(
+    () => {
+      const p = this.pkg();
+      const latest = valueOf(this.latest);
+      if (!p || !latest) return null;
+      const elsewhere = new Set(latest.repositories.filter((r) => r.class !== 'local').map((r) => r.key));
+      return { name: p.key ?? p.name, repositories: p.repositories.filter((r) => !elsewhere.has(r)) };
+    },
+    { equal: (a, b) => a === b || (!!a && !!b && a.name === b.name && a.repositories.join('\n') === b.repositories.join('\n')) },
+  );
   protected readonly detailsText = computed(() => {
     if (!this.repositoriesShown()) return $localize`:@@pkg.details-hint-no-repositories:The package's keywords and when it was first published.`;
+    if (this.ownersAct?.offered()) {
+      return this.downloads()
+        ? $localize`:@@pkg.details-hint-owners:The repositories that hold the package, its keywords, its downloads and its owners.`
+        : $localize`:@@pkg.details-hint-owners-no-downloads:The repositories that hold the package, its keywords and its owners.`;
+    }
     return this.downloads()
       ? $localize`:@@pkg.details-hint:The repositories that hold the package, its keywords and its downloads.`
       : $localize`:@@pkg.details-hint-no-downloads:The repositories that hold the package and its keywords.`;

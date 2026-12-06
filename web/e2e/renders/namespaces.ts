@@ -120,12 +120,26 @@ function acmePublishing(): Record<string, unknown> {
           packageOwnership: 'enforce',
           autoClaim: true,
           claims: [
-            { pattern: 'acme.*', scope: 'members', source: 'manual', covers: 'all' },
+            // A reservation for the platform team, its release pipeline and a person (R-AUTHZ-018 rule 1): the page names its owners.
+            {
+              pattern: 'acme.*',
+              scope: 'members',
+              source: 'manual',
+              covers: 'all',
+              reservation: {
+                owners: [
+                  { owner: 'group:platform-engineering', display: 'platform-engineering', addedAt: ago(30), addedBy: 'user:ada' },
+                  { owner: 'sa:platform/collection-release-pipeline', display: 'platform/collection-release-pipeline', addedAt: ago(30), addedBy: 'user:ada' },
+                  { owner: 'user:maximilian.hohenberg-schneider', display: 'maximilian.hohenberg-schneider', addedAt: ago(12), addedBy: 'user:ada' },
+                ],
+              },
+            },
             {
               pattern: 'acme.kubernetes_operators_for_the_payment_and_settlement_platform',
               scope: 'global',
               source: 'auto',
               covers: 'some',
+              reservation: null,
             },
           ],
         },

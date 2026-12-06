@@ -98,6 +98,10 @@ func TestR_AUTHZ_018_AReservationRefusesAndAdmits(t *testing.T) {
 		if !slices.Equal(ownerRefs(got), []string{"group:team-web"}) || got.Owners[0].Reason != authz.OwnerReserved || got.Reservation != "@acme/*" {
 			t.Fatalf("owners %+v", got)
 		}
+		// R-API-048: the answer says the owners decide here, and that they do not where package ownership is off.
+		if !got.Checked || w.owners(t, "npm-loose", "@acme/new").Checked {
+			t.Fatalf("checked: npm-internal %v, npm-loose true", got.Checked)
+		}
 		if err := w.publish(t, w.b, w.alice, "npm-internal", "@acme/new", nextVersion, nil); err != nil {
 			t.Fatalf("another member of the owning group publishes the next version: %v", err)
 		}

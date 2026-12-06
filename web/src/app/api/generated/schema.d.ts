@@ -17526,6 +17526,8 @@ export interface components {
             repository: string;
             /** @description The ownership domain; the repository key while every repository is its own domain (R-AUTHZ-020 is P1). */
             domain: string;
+            /** @description The repository's `packageOwnership` is `enforce`, so the owners decide the name's next version (R-AUTHZ-018); `false` where it is `off` and whoever may publish there publishes every version. */
+            checked: boolean;
             /** @description The reservation of the repository that covers the name (R-AUTHZ-018 rule 1), the most specific; `null` when none does. Under one, a new name is published by the reservation's owners or a holder of `manage` and claimed for them. */
             reservation: components["schemas"]["PackageReservation"] | null;
             format: string;
@@ -37132,6 +37134,7 @@ export interface operations {
                      *       "format": "npm",
                      *       "package": "@acme/frontend",
                      *       "state": "claimed",
+                     *       "checked": true,
                      *       "reservation": null,
                      *       "owners": [
                      *         {

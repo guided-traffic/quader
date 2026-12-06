@@ -111,3 +111,19 @@ export interface CleanupKeepActInputs extends Readonly<Record<string, unknown>> 
   readonly repositories: readonly string[];
   readonly changed: () => void;
 }
+
+/**
+ * **Owners** in a package's Details (R-API-048, R-AUTHZ-019): the owners of the package in each local repository that holds it and checks
+ * package ownership, the reservation that covers it, adding and removing an owner, and who may publish its next version (R-AUTHZ-024).
+ * The component receives {@link PackageOwnersActInputs}; only the main installation reads owners, so the Bastion provides no act and its
+ * Details name none.
+ */
+export const PACKAGE_OWNERS_ACT = new InjectionToken<ActSlot>('PACKAGE_OWNERS_ACT');
+
+/** The inputs of the component at {@link PACKAGE_OWNERS_ACT}. */
+export interface PackageOwnersActInputs extends Readonly<Record<string, unknown>> {
+  /** The package's normalized name, the one its owners are kept under. */
+  readonly name: string;
+  /** `<project>/<key>` of the repositories that hold a visible version. */
+  readonly repositories: readonly string[];
+}

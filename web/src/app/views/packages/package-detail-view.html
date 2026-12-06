@@ -238,5 +238,10 @@
       <dt i18n="@@pkg.fact.first-published">First published</dt>
       <dd><quader-time-ago [at]="p.createdAt" /></dd>
     </dl>
+    <!-- The package's owners in each local repository that checks them, and who may publish its next version (R-API-048): the main
+         installation's act; the Bastion provides none. -->
+    @if (ownersAct?.offered() && ownersInputs(); as o) {
+      <ng-container *ngComponentOutlet="ownersAct!.component; inputs: o" />
+    }
   </quader-disclosure>
 }

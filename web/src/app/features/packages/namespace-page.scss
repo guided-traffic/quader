@@ -52,3 +52,21 @@
   margin: var(--quader-space-1) 0 0;
   padding-inline-start: var(--quader-space-5);
 }
+
+// A reservation's owners after its claim, each with its avatar or icon (R-AUTHZ-018 rule 1); they wrap as words do.
+.ns-reserved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--quader-space-1) var(--quader-space-3);
+  margin-block-start: var(--quader-space-1);
+}
+
+.ns-reserved-label {
+  color: var(--quader-text-muted);
+}
+
+// Who may publish a new name there: a fold under the repository's lines, its table read when opened (R-AUTHZ-024).
+.ns-publishers {
+  margin-block-start: var(--quader-space-3);
+}

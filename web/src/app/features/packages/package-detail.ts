@@ -2,7 +2,7 @@ import { Component, inject, input } from '@angular/core';
 import { PackageSummary } from '../../api/packages-api';
 import { Breadcrumbs } from '../../core/breadcrumbs';
 import { PackageDetailView } from '../../views/packages/package-detail-view';
-import { cleanupKeepAct } from './package-acts';
+import { cleanupKeepAct, packageOwnersAct } from './package-acts';
 import { PackageMemory } from './package-memory';
 
 /**
@@ -12,8 +12,9 @@ import { PackageMemory } from './package-memory';
 @Component({
   selector: 'quader-package-detail',
   imports: [PackageDetailView],
-  // Keep beside a version's Deletion scheduled (R-STOR-041), at the place of the view's versions table.
-  providers: [cleanupKeepAct()],
+  // Keep beside a version's Deletion scheduled (R-STOR-041), at the place of the view's versions table; the owners in its Details
+  // (R-API-048).
+  providers: [cleanupKeepAct(), packageOwnersAct()],
   template: `
     <quader-package-detail-view
       [project]="project()"

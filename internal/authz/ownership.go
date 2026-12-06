@@ -112,6 +112,9 @@ type PackageOwners struct {
 	Owners []Owner
 	// Reservation is the pattern of the reservation of Repository that covers the name (R-AUTHZ-018 rule 1), "" for none.
 	Reservation string
+	// Checked is whether the repository's packageOwnership is enforce: only then do the owners decide the name's next version
+	// (R-AUTHZ-018 "When ownership is checked"), and a package's page names them (R-API-048).
+	Checked bool
 }
 
 // OwnershipCheck is the answer of [Ownership.CheckTx]: whether the check applies,
@@ -773,7 +776,10 @@ func (o *Ownership) changeTarget(ctx context.Context, idx *Index, sub Subject, r
 }
 
 func (o *Ownership) packageOwners(k ownKey, state string, owners []Owner) PackageOwners {
-	return PackageOwners{Repository: k.repo.Name.String(), Domain: k.repo.Name.String(), Format: k.format, Package: k.name, State: state, Owners: owners}
+	return PackageOwners{
+		Repository: k.repo.Name.String(), Domain: k.repo.Name.String(), Format: k.format, Package: k.name, State: state, Owners: owners,
+		Checked: k.repo.ownership == OwnershipEnforce,
+	}
 }
 
 // Owners reads the state and the owners of a name (GET …/owners): read on the

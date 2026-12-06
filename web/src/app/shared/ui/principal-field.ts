@@ -24,6 +24,7 @@ import { Help } from './help';
 import { Loading } from './loading';
 import { ProjectMark } from './project-mark';
 import { localAdministratorName } from '../access/local-administrator';
+import { principalIcon, principalPrimary, principalSecondary } from './principal-words';
 
 /**
  * The kinds of principal a field names. A technical token and a CI project are the two kinds of the download limits' rule dialog
@@ -69,10 +70,13 @@ export function ciMappingRef(issuer: string, project: string, mapping: string): 
   return `ci:${issuer}/${project}/${mapping}`;
 }
 
-/** A project's CI mapping from its reference: the mapping's name and its issuer; null for any other CI identity. */
+/**
+ * A CI mapping from its reference, a project's (`ci:<issuer>/<project>/<mapping>`) or the system tier's (`ci:<issuer>/<mapping>`): the
+ * mapping's name, its project and its issuer; null for any other CI identity.
+ */
 function ciMappingOf(ref: string): PrincipalChoice | null {
-  const m = /^ci:([^/:]+)\/([^/]+)\/([^/]+)$/.exec(ref);
-  return m ? { ref, kind: 'ci_mapping', name: m[3]!, project: m[2]!, detail: m[1]! } : null;
+  const m = /^ci:([^/:]+)\/(?:([^/]+)\/)?([^/]+)$/.exec(ref);
+  return m ? { ref, kind: 'ci_mapping', name: m[3]!, project: m[2] ?? null, detail: m[1]! } : null;
 }
 
 /**
@@ -677,36 +681,16 @@ export class PrincipalField {
   }
 
   protected iconOf(c: PrincipalChoice): string {
-    switch (c.kind) {
-      case 'other':
-      case 'technical_token':
-        return 'key';
-      case 'ci_project':
-      case 'ci_mapping':
-        return 'rocket_launch';
-      case 'group':
-        return 'groups';
-      default:
-        return 'smart_toy';
-    }
+    return principalIcon(c);
   }
 
   protected primaryOf(c: PrincipalChoice): string {
-    return ((c.kind === 'user' || c.kind === 'project') && c.displayName) || c.name;
+    return principalPrimary(c);
   }
 
   /** The line under the name: the username of a person, a project's key, the kind of a group or a service account and its project. */
   protected secondaryOf(c: PrincipalChoice): string {
-    if (c.kind === 'user') return `@${c.name}`;
-    if (c.kind === 'project') return c.name;
-    if (c.kind === 'group') return $localize`:@@principal-field.kind-group:Group`;
-    if (c.kind === 'other') return $localize`:@@principal-field.kind-other:CI identity`;
-    if (c.kind === 'technical_token') return c.detail || $localize`:@@principal-field.kind-technical-token:Technical token`;
-    if (c.kind === 'ci_project') return c.detail || $localize`:@@principal-field.kind-ci-project:CI project`;
-    if (c.kind === 'ci_mapping') return $localize`:@@principal-field.kind-ci-mapping:CI mapping of ${c.detail ?? ''}:issuer:`;
-    return c.project
-      ? $localize`:@@principal-field.kind-project-account:Service account of ${c.project}:project:`
-      : $localize`:@@principal-field.kind-account:Service account`;
+    return principalSecondary(c);
   }
 
   protected focusInput(): void {

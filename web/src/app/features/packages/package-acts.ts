@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, Provider, input, signal } from '@angular/core';
 import { gateActSlot } from '../../shared/signatures/gate-act';
-import { CLEANUP_KEEP_ACT, FILE_LINK_ACT, GATE_ACT, ROLE_UPLOAD_ACT, SIGNATURE_ADD_ACT, VERSION_IMPORT_LOG } from '../../views/acts';
+import { CLEANUP_KEEP_ACT, FILE_LINK_ACT, GATE_ACT, PACKAGE_OWNERS_ACT, ROLE_UPLOAD_ACT, SIGNATURE_ADD_ACT, VERSION_IMPORT_LOG } from '../../views/acts';
 import { CleanupKeepAct } from './cleanup-keep-act';
 import { FileLinkAct } from '../file-links/file-link-act';
 import { collectionUpload } from '../repositories/content/ansible-upload-targets';
 import { AnsibleImportLog } from './ansible-import-log';
+import { PackageOwnersAct } from './package-owners';
 import { SignatureAddAct } from './signature-add-act';
 
 /**
@@ -60,6 +61,14 @@ export function providePackageActs(): Provider[] {
     // Keep beside a version's Deletion scheduled (storage.md R-STOR-041); the act draws itself only for a reader who may delete it.
     cleanupKeepAct(),
   ];
+}
+
+/**
+ * **Owners** in a package's Details (R-API-048): the package's owners in each local repository that checks them, their changes and who
+ * may publish the next version; the act draws nothing where no repository holding the package has ownership.
+ */
+export function packageOwnersAct(): Provider {
+  return { provide: PACKAGE_OWNERS_ACT, useValue: { component: PackageOwnersAct, offered: signal(true) } };
 }
 
 /** Keep of a version a cleanup rule scheduled for deletion, for the pages that list versions (R-STOR-041). */

@@ -12,6 +12,8 @@ import { expectAccessible, renderScreen, settle, text } from '../../testing/scre
 import { NamespacePage } from './namespace-page';
 import { isNamespace, nameParts, namespaceCommands, namespacesOf } from '../../views/packages/namespaces';
 import { allNamespacesMatcher, namespaceMatcher } from './packages.routes';
+import { OwnershipApi } from '../../api/ownership-api';
+import { FakeOwnershipApi, effective, holder, packageOwner } from '../../api/testing/fakes-ownership';
 import { UrlSegment, UrlSegmentGroup, Route } from '@angular/router';
 
 const pkg = (format: string, name: string, extra: Partial<PackageSummary> = {}): PackageSummary => ({
@@ -191,6 +193,83 @@ describe('The page of a name (R-UI-220)', () => {
       '/projects/platform/policies',
     ]);
     await expectAccessible(r.root);
+  });
+
+  it('R-UI-220 R-AUTHZ-024 a reservation names its owners, and who may publish a new name opens for a caller the effective read admits', async () => {
+    const reserved = { owners: [packageOwner('group:team-web'), packageOwner('sa:platform/release')] };
+    const fixture = (fake: FakePackagesApi) =>
+      fake.namespaceFixtures.set('ansible:acme', {
+        format: 'ansible',
+        name: 'acme',
+        kind: 'namespace',
+        publishing: {
+          repositories: [
+            {
+              project: 'platform',
+              key: 'collections',
+              packageOwnership: 'enforce',
+              autoClaim: true,
+              claims: [
+                { pattern: 'acme.*', scope: 'members', source: 'manual', covers: 'all', reservation: reserved },
+                { pattern: 'acme.old*', scope: 'members', source: 'manual', covers: 'some', reservation: { owners: [] } },
+              ],
+            },
+          ],
+        },
+      });
+    const r = await renderScreen(NamespacePage, {
+      inputs: { project: 'platform', format: 'ansible', name: 'acme' },
+      setup: (get) => {
+        (get(RepositoriesApi) as FakeRepositoriesApi).formatsResult = [ANSIBLE_FORMAT, PACKAGE_FORMAT, OCI_FORMAT];
+        fixture(get(PackagesApi) as FakePackagesApi);
+        const own = get(OwnershipApi) as FakeOwnershipApi;
+        own.reads.set(
+          FakeOwnershipApi.target('platform/collections', { namespace: 'acme' }),
+          effective('platform/collections', [holder('group:team-web', { publish: 'owner', covers: 'all' }), holder('user:dev', { publish: 'not-owner', covers: 'some' })], {
+            namespace: 'acme',
+            ownership: { checked: true, state: null, versions: false, owners: [], reservation: { pattern: 'acme.*', owners: reserved.owners } },
+          }),
+        );
+      },
+    });
+    await settle(r.fixture);
+    const repo = r.root.querySelector('.ns-repo')!;
+    const reservations = [...repo.querySelectorAll('[data-testid="namespace-reservation"]')];
+    expect(reservations.map((s) => [...s.querySelectorAll('quader-principal-line .primary')].map((p) => text(p)))).toEqual([['team-web', 'platform/release'], []]);
+    expect(text(reservations[0]!)).toContain('Reserved for');
+    expect(text(reservations[1]!)).toBe('Reserved, no owner left: only whoever manages the repository starts a new name under it.');
+    const own = r.get(OwnershipApi) as FakeOwnershipApi;
+    expect(own.effectiveReads).toEqual([]);
+    const toggle = [...repo.querySelectorAll<HTMLButtonElement>('quader-disclosure .inline-toggle')].find((b) => text(b).includes('Who may publish a new name'))!;
+    toggle.click();
+    await settle(r.fixture);
+    expect(own.effectiveReads).toEqual(['platform/collections|namespace:acme']);
+    const rows = [...repo.querySelectorAll('[data-testid="publishers-table"] tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map((td) => text(td)));
+    expect(rows.map((cells) => cells.slice(1))).toEqual([
+      ['Every name', 'As an owner of the reservation'],
+      ['Some names', 'Only if named in the reservation'],
+    ]);
+    await expectAccessible(r.root);
+  });
+
+  it('R-AUTHZ-024 a reader of the configuration who may not list the holders gets no such fold', async () => {
+    const r = await renderScreen(NamespacePage, {
+      inputs: { project: 'platform', format: 'ansible', name: 'acme' },
+      capabilities: ['repositories:read-config'],
+      setup: (get) => {
+        (get(RepositoriesApi) as FakeRepositoriesApi).formatsResult = [ANSIBLE_FORMAT, PACKAGE_FORMAT, OCI_FORMAT];
+        (get(SessionApi) as FakeSessionApi).allow = () => false;
+        (get(PackagesApi) as FakePackagesApi).namespaceFixtures.set('ansible:acme', {
+          format: 'ansible',
+          name: 'acme',
+          kind: 'namespace',
+          publishing: { repositories: [{ project: 'platform', key: 'collections', packageOwnership: 'enforce', autoClaim: true, claims: [] }] },
+        });
+      },
+    });
+    await settle(r.fixture);
+    expect(r.root.querySelector('[data-testid="namespace-publishing"]')).toBeTruthy();
+    expect(r.root.querySelector('.ns-publishers')).toBeNull();
   });
 
   it('R-UI-220 a path prefix across every project names its outer levels and the project of each package', async () => {

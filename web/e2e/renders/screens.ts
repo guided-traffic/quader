@@ -69,6 +69,7 @@ import { accountsNone, accountsOne, accountsOutcome, accountsThree, providerConn
 import { pickerBitbucket, pickerBounce, pickerEmpty, pickerErrors, pickerGitLab, pickerSetting, pickerSteps } from './ci-picker';
 import { mirrorFilled } from './mirror';
 import { namesLong, namesNone, namesOff, namesOpened, namesReserved, namesSearch } from './names';
+import { namespacePublishers, ownersMany, ownersOne, ownersOpened, ownersPublishers, ownersReserved, ownersTwelve } from './owners';
 import { badgeTip, cleanupTab, debRule, editorWalk, executeAsked, instanceRule, npmOnceRule, npmRule, ociRule } from './cleanup';
 import { badgeHead, formsHead, headLoading, longReadmeHead, manyVersionsHead, rowCommand, rowCommandFromList, threeRepositoriesHead, versionHead } from './version-heads';
 import { deprecatedCollection, deprecationActs } from './deprecations';
@@ -4094,12 +4095,28 @@ export const screens: readonly Screen[] = [
   { id: 'namespace-ansible', path: `${O}/packages/-/namespaces/ansible/acme`, kinds: ['admin'], walk: namespaceReaderOfConfiguration, de: true, tables: packageList },
   { id: 'namespace-ansible-reader', path: `${O}/packages/-/namespaces/ansible/acme`, kinds: ['plain'], walk: namespaceReaderOfPackages, tables: packageList },
   { id: 'namespace-npm-one', path: `${P}/packages/-/namespaces/npm/${longScope}`, kinds: ['power'], walk: namespaceOnePackage, tables: packageList },
+  // The scope @acme with npm-internal's reservation and its owners, then who may publish a new name of it (R-UI-220, R-AUTHZ-024).
+  {
+    id: 'namespace-npm-publishers',
+    path: `${P}/packages/-/namespaces/npm/@acme`,
+    kinds: owners,
+    walk: namespacePublishers,
+    de: true,
+    tables: 'quader-data-table.publishers',
+  },
   // Across every project: the column Project beside the name.
   { id: 'namespace-oci-deep', path: `/ui/namespaces/oci/${deepImagePath}`, kinds: ['plain'], walk: namespaceDeepPath, de: true, tables: packageList },
   // A package of a format that leads with its documentation (R-UI-218: npm, NuGet, Ansible Galaxy) opens its newest version on its
   // documentation, with the switch between the versions and the verb's button in the head; its table of versions is …/-/versions
   // (R-UI-110). An image's, a Debian package's page is its table (R-UI-110). A version's page has its findings, files and details, its
   // command behind the head's button (R-UI-111, Q-UI-1241).
+  // A package's owners in its Details (R-API-048): one owner under a reservation with who may publish the next version opened (a holder
+  // of manage and an administrator), five owners with long names, and a name published under the reservation, whose owners are the
+  // reservation's, as a reader sees them.
+  { id: 'package-owners', path: table(P, ownersOne), kinds: owners, walk: ownersPublishers, de: true, tables: 'quader-data-table.publishers' },
+  { id: 'package-owners-twelve', path: table(P, ownersOne), kinds: admins, walk: ownersTwelve, de: true, tables: 'quader-data-table.publishers' },
+  { id: 'package-owners-many', path: table(P, ownersMany), kinds: ['power'], walk: ownersOpened, de: true },
+  { id: 'package-owners-reserved', path: table(P, ownersReserved), kinds: ['plain', 'power'], walk: ownersOpened, de: true },
   { id: 'package-npm', path: pkg(P, npmPackage), kinds: all, walk: versionHead, de: true },
   { id: 'package-npm-versions', path: table(P, npmPackage), kinds: all, tables: versionList },
   { id: 'package-npm-many', path: table(P, manyVersionsPackage), kinds: all, walk: versionsTable, tables: versionList },

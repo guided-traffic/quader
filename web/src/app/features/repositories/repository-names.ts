@@ -1,7 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { ClaimsApi, RepositoryClaim, RepositoryClaims } from '../../api/claims-api';
 import { ApiError, FieldProblem } from '../../api/problem';
-import { ProjectsApi } from '../../api/projects-api';
 import { Versioned } from '../../api/repositories-api';
 import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
 import { Notifier } from '../../core/notifier';
@@ -10,12 +9,13 @@ import { SelectField, SelectOption, TextField } from '../../shared/access/fields
 import { ConflictResolver } from '../../shared/conflict-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
 import { ErrorSummary, SummaryItem, fieldMessage } from '../../shared/field-errors';
-import { asApiError, valueOf } from '../../shared/paged-resource';
+import { asApiError } from '../../shared/paged-resource';
 import { Busy } from '../../shared/ui/busy';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { Loading } from '../../shared/ui/loading';
-import { PrincipalChoice, PrincipalField, PrincipalKind, choiceFromRef } from '../../shared/ui/principal-field';
+import { PrincipalField, choiceFromRef } from '../../shared/ui/principal-field';
 import { NameRow, RowField, autoCount, holdsGlobal, inputOf, newRow, rowFieldOf, rowsOf, sameClaims } from './names-model';
+import { ownerPicker } from './owner-picker';
 import { repositoryWarningText } from './repository-warnings';
 import { ShadowingConfirm } from './shadowing-dialog';
 
@@ -263,7 +263,6 @@ export function ownerProblemText(problem: FieldProblem): string {
 })
 export class RepositoryNamesSection {
   private readonly api = inject(ClaimsApi);
-  private readonly projectsApi = inject(ProjectsApi);
   private readonly session = inject(SessionStore);
   private readonly notifier = inject(Notifier);
   private readonly shadowing = inject(ShadowingConfirm);
@@ -312,32 +311,17 @@ export class RepositoryNamesSection {
     return $localize`:@@repo.names.pattern-hint:A name, or the start of names followed by * or **, such as ${example}:example:.`;
   });
 
-  /** The Owner of the project and a holder of `identities:read` call the project's lookup; anyone else searches the members (Q-UI-1731). */
-  private readonly mayLookUp = computed(() => this.session.has('identities:read') || this.session.isOwnerOf(this.project()));
-  protected readonly ownerKinds = computed<readonly PrincipalKind[]>(() => {
-    const kinds: PrincipalKind[] = this.mayLookUp() ? ['user', 'group', 'service_account'] : ['user', 'group'];
-    if (this.session.has('ci:read') || this.session.isOwnerOf(this.project())) kinds.push('ci_mapping');
-    return kinds;
-  });
   /**
-   * The project's members (R-AUTHZ-026), read while the section is open by a caller who may change it: what a chip of a member shows,
-   * and the field's matches for a caller who may not call the lookup. A failed read leaves the chips with their references.
+   * The person field of **Reserved for** (Q-UI-1731): the project's lookup for its Owner and `identities:read`, else the project's
+   * members, read while the section is open by a caller who may change it; the members' rows give a member's chip its avatar.
    */
-  private readonly members = resource({
-    params: () => (this.expanded() && this.canEdit() ? this.project() : undefined),
-    loader: ({ params }) => this.projectsApi.members(params),
-  });
-  protected readonly memberChoices = computed<readonly PrincipalChoice[]>(() =>
-    (valueOf(this.members) ?? []).map((m) => ({
-      ref: m.principal,
-      kind: m.kind,
-      name: m.name,
-      displayName: m.displayName ?? null,
-      id: m.id ?? null,
-      avatarUrl: m.avatarUrl ?? null,
-    })),
+  private readonly picker = ownerPicker(
+    () => this.project(),
+    () => this.expanded() && this.canEdit(),
   );
-  protected readonly ownerSource = computed(() => (this.mayLookUp() ? null : this.memberChoices()));
+  protected readonly ownerKinds = this.picker.kinds;
+  protected readonly memberChoices = this.picker.members;
+  protected readonly ownerSource = this.picker.source;
 
   protected readonly autoLine = computed(() => {
     const n = this.autoClaimed();

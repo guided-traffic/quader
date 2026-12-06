@@ -70,7 +70,7 @@ func (s *Server) GetPackageOwners(w http.ResponseWriter, r *http.Request, projec
 	}
 	out := gen.PackageOwners{
 		Repository: po.Repository, Domain: po.Domain, Format: po.Format, Package: po.Package,
-		State: gen.PackageOwnersState(po.State), Owners: make([]gen.PackageOwner, 0, len(po.Owners)),
+		State: gen.PackageOwnersState(po.State), Owners: make([]gen.PackageOwner, 0, len(po.Owners)), Checked: po.Checked,
 	}
 	for _, o := range po.Owners {
 		out.Owners = append(out.Owners, packageOwnerOf(o))

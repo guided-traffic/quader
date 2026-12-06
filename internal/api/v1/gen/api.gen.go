@@ -18986,6 +18986,9 @@ type PackageOwnerInput struct {
 
 // PackageOwners The ownership of one package name in one repository (R-AUTHZ-019).
 type PackageOwners struct {
+	// Checked The repository's `packageOwnership` is `enforce`, so the owners decide the name's next version (R-AUTHZ-018); `false` where it is `off` and whoever may publish there publishes every version.
+	Checked bool `json:"checked"`
+
 	// Domain The ownership domain; the repository key while every repository is its own domain (R-AUTHZ-020 is P1).
 	Domain string         `json:"domain"`
 	Format string         `json:"format"`
