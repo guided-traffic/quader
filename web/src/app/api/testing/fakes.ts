@@ -156,6 +156,7 @@ export class FakeLoginApi extends LoginApi {
       { id: 'corp', displayName: 'Corporate SSO', startUrl: '/auth/oidc/corp/start', available: true },
     ],
     localLogin: false,
+    localLoginSecurityKey: false,
     publicContent: false,
     autoRedirect: null,
   };

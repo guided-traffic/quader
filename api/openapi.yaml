@@ -31699,7 +31699,7 @@ components:
             $ref: "#/components/schemas/AuthSettingsProvider"
         breakGlass:
           type: object
-          required: [enabled, passwordStatus, lockedUntil]
+          required: [enabled, passwordStatus, lockedUntil, rpId, securityKeys]
           properties:
             enabled:
               type: boolean
@@ -31718,6 +31718,20 @@ components:
             lockedUntil:
               type: [string, "null"]
               format: date-time
+            rpId:
+              type: [string, "null"]
+              description: |
+                The WebAuthn relying party ID the local administrator's security keys answer to (R-AUTH-048): the host of
+                `server.base_url`, without the port. A key signs in at that host and the hosts below it only. `null` when the base URL
+                names no host.
+            securityKeys:
+              type: array
+              description: |
+                The security keys or passkeys declared in `auth.break_glass.security_keys` (R-AUTH-048), in the order of the
+                configuration: read-only, set in the Helm configuration. Empty: the local administrator signs in with the password
+                alone. With one or more, the local sign-in needs the password and an assertion of any one of them.
+              items:
+                $ref: "#/components/schemas/BreakGlassSecurityKey"
         sessions:
           type: object
           required: [idleTimeoutSeconds, absoluteTimeoutSeconds, maxPerUser, recentAuthWindowSeconds]
@@ -31762,9 +31776,31 @@ components:
             expiryNoticeSeconds: 604800
         status:
           providers: [{id: corp, displayName: Corporate SSO, available: true}]
-          breakGlass: {enabled: true, passwordStatus: ok, lockedUntil: null}
+          breakGlass:
+            enabled: true
+            passwordStatus: ok
+            lockedUntil: null
+            rpId: quader.example.com
+            securityKeys: [{name: safe-a, credentialId: Xk3vQ2bN8sWm1pLr7tYc0A, algorithm: ES256}]
           sessions: {idleTimeoutSeconds: 3600, absoluteTimeoutSeconds: 43200, maxPerUser: 20, recentAuthWindowSeconds: 3600}
           clients: {basicEnabled: true}
+    BreakGlassSecurityKey:
+      type: object
+      description: One declared security key or passkey of the local administrator (R-AUTH-048), by its public material only.
+      required: [name, credentialId, algorithm]
+      properties:
+        name:
+          type: string
+          pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+          maxLength: 64
+          description: The key's name in `auth.break_glass.security_keys`; the audit events and a session's `securityKey` name it.
+        credentialId:
+          type: string
+          description: The WebAuthn credential ID, base64url without padding.
+        algorithm:
+          type: string
+          enum: [ES256, EdDSA, RS256]
+          description: The signature algorithm, which the key's type decides (P-256, Ed25519 or RSA).
     AuthSettingsPatch:
       type: object
       description: Only the runtime members are writable; `ceilings` and `status` are accepted and ignored. A lifetime is at least 60 seconds.
@@ -31808,7 +31844,7 @@ components:
     LoginOptions:
       type: object
       description: What the sign-in screen offers (R-AUTH-009). It names no issuer, client ID or error detail.
-      required: [providers, localLogin, publicContent, autoRedirect]
+      required: [providers, localLogin, localLoginSecurityKey, publicContent, autoRedirect]
       properties:
         providers:
           type: array
@@ -31818,6 +31854,12 @@ components:
         localLogin:
           type: boolean
           description: The local administrator form is offered on the page; it is reachable with `?auto_sign_in=false` regardless.
+        localLoginSecurityKey:
+          type: boolean
+          description: |
+            The local administrator signs in with the password and a security key (R-AUTH-048): the account is usable and at least one
+            key is declared. The form then asks `POST /auth/local/challenge` for a challenge, runs the browser's security-key step and
+            sends its assertion with the password. `false`: the password alone signs in.
         publicContent:
           type: boolean
           description: |
@@ -31829,6 +31871,7 @@ components:
       example:
         providers: [{id: corp, displayName: Corporate SSO, startUrl: /auth/oidc/corp/start, available: true}]
         localLogin: false
+        localLoginSecurityKey: false
         publicContent: false
         autoRedirect: corp
     LegalPages:
@@ -31898,6 +31941,12 @@ components:
           type: [string, "null"]
           format: date-time
           description: The token's expiry; `null` for a session and for a non-expiring token.
+        securityKey:
+          type: string
+          description: |
+            The name of the declared security key a local administrator session was opened with (R-AUTH-048). Absent for a session
+            opened with the password alone and for every other credential; the UI's banner of a local administrator session says
+            which.
     Whoami:
       type: object
       required: [principal, credential]

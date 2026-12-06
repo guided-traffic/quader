@@ -14134,6 +14134,18 @@ export interface components {
                 passwordStatus: "ok" | "not_configured" | "unusable" | "superseded" | "not_applicable";
                 /** Format: date-time */
                 lockedUntil: string | null;
+                /**
+                 * @description The WebAuthn relying party ID the local administrator's security keys answer to (R-AUTH-048): the host of
+                 *     `server.base_url`, without the port. A key signs in at that host and the hosts below it only. `null` when the base URL
+                 *     names no host.
+                 */
+                rpId: string | null;
+                /**
+                 * @description The security keys or passkeys declared in `auth.break_glass.security_keys` (R-AUTH-048), in the order of the
+                 *     configuration: read-only, set in the Helm configuration. Empty: the local administrator signs in with the password
+                 *     alone. With one or more, the local sign-in needs the password and an assertion of any one of them.
+                 */
+                securityKeys: components["schemas"]["BreakGlassSecurityKey"][];
             };
             sessions: {
                 idleTimeoutSeconds: number;
@@ -14185,7 +14197,15 @@ export interface components {
          *         "breakGlass": {
          *           "enabled": true,
          *           "passwordStatus": "ok",
-         *           "lockedUntil": null
+         *           "lockedUntil": null,
+         *           "rpId": "quader.example.com",
+         *           "securityKeys": [
+         *             {
+         *               "name": "safe-a",
+         *               "credentialId": "Xk3vQ2bN8sWm1pLr7tYc0A",
+         *               "algorithm": "ES256"
+         *             }
+         *           ]
          *         },
          *         "sessions": {
          *           "idleTimeoutSeconds": 3600,
@@ -14203,6 +14223,18 @@ export interface components {
             tokens: components["schemas"]["AuthSettingsTokens"];
             ceilings: components["schemas"]["AuthSettingsCeilings"];
             status: components["schemas"]["AuthSettingsStatus"];
+        };
+        /** @description One declared security key or passkey of the local administrator (R-AUTH-048), by its public material only. */
+        BreakGlassSecurityKey: {
+            /** @description The key's name in `auth.break_glass.security_keys`; the audit events and a session's `securityKey` name it. */
+            name: string;
+            /** @description The WebAuthn credential ID, base64url without padding. */
+            credentialId: string;
+            /**
+             * @description The signature algorithm, which the key's type decides (P-256, Ed25519 or RSA).
+             * @enum {string}
+             */
+            algorithm: "ES256" | "EdDSA" | "RS256";
         };
         /** @description Only the runtime members are writable; `ceilings` and `status` are accepted and ignored. A lifetime is at least 60 seconds. */
         AuthSettingsPatch: {
@@ -14238,6 +14270,7 @@ export interface components {
          *         }
          *       ],
          *       "localLogin": false,
+         *       "localLoginSecurityKey": false,
          *       "publicContent": false,
          *       "autoRedirect": "corp"
          *     }
@@ -14247,6 +14280,12 @@ export interface components {
             providers: components["schemas"]["LoginProvider"][];
             /** @description The local administrator form is offered on the page; it is reachable with `?auto_sign_in=false` regardless. */
             localLogin: boolean;
+            /**
+             * @description The local administrator signs in with the password and a security key (R-AUTH-048): the account is usable and at least one
+             *     key is declared. The form then asks `POST /auth/local/challenge` for a challenge, runs the browser's security-key step and
+             *     sends its assertion with the password. `false`: the password alone signs in.
+             */
+            localLoginSecurityKey: boolean;
             /**
              * @description Some repository's artifacts are `public` and the default endpoint admits requests without a credential, so an
              *     anonymous visitor reads something (R-AUTH-009, R-AUTH-037). The UI offers browsing without signing in by it.
@@ -14301,6 +14340,12 @@ export interface components {
              * @description The token's expiry; `null` for a session and for a non-expiring token.
              */
             expiresAt: string | null;
+            /**
+             * @description The name of the declared security key a local administrator session was opened with (R-AUTH-048). Absent for a session
+             *     opened with the password alone and for every other credential; the UI's banner of a local administrator session says
+             *     which.
+             */
+            securityKey?: string;
         };
         /**
          * @example {

@@ -742,6 +742,27 @@ func (e BastionSubjectKind) Valid() bool {
 	}
 }
 
+// Defines values for BreakGlassSecurityKeyAlgorithm.
+const (
+	BreakGlassSecurityKeyAlgorithmES256 BreakGlassSecurityKeyAlgorithm = "ES256"
+	BreakGlassSecurityKeyAlgorithmEdDSA BreakGlassSecurityKeyAlgorithm = "EdDSA"
+	BreakGlassSecurityKeyAlgorithmRS256 BreakGlassSecurityKeyAlgorithm = "RS256"
+)
+
+// Valid indicates whether the value is a known member of the BreakGlassSecurityKeyAlgorithm enum.
+func (e BreakGlassSecurityKeyAlgorithm) Valid() bool {
+	switch e {
+	case BreakGlassSecurityKeyAlgorithmES256:
+		return true
+	case BreakGlassSecurityKeyAlgorithmEdDSA:
+		return true
+	case BreakGlassSecurityKeyAlgorithmRS256:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CacheEntryKind.
 const (
 	CacheEntryKindArtifact CacheEntryKind = "artifact"
@@ -11539,6 +11560,16 @@ type AuthSettingsStatus struct {
 		// until the rotated Secret reaches it. `not_applicable`: the account is disabled. The password itself is never
 		// part of the answer.
 		PasswordStatus AuthSettingsStatusBreakGlassPasswordStatus `json:"passwordStatus"`
+
+		// RpId The WebAuthn relying party ID the local administrator's security keys answer to (R-AUTH-048): the host of
+		// `server.base_url`, without the port. A key signs in at that host and the hosts below it only. `null` when the base URL
+		// names no host.
+		RpId *string `json:"rpId"`
+
+		// SecurityKeys The security keys or passkeys declared in `auth.break_glass.security_keys` (R-AUTH-048), in the order of the
+		// configuration: read-only, set in the Helm configuration. Empty: the local administrator signs in with the password
+		// alone. With one or more, the local sign-in needs the password and an assertion of any one of them.
+		SecurityKeys []BreakGlassSecurityKey `json:"securityKeys"`
 	} `json:"breakGlass"`
 	Clients struct {
 		BasicEnabled bool `json:"basicEnabled"`
@@ -12748,6 +12779,21 @@ type BastionTokenSummary struct {
 	Id         openapi_types.UUID `json:"id"`
 	LastUsedAt *time.Time         `json:"lastUsedAt"`
 }
+
+// BreakGlassSecurityKey One declared security key or passkey of the local administrator (R-AUTH-048), by its public material only.
+type BreakGlassSecurityKey struct {
+	// Algorithm The signature algorithm, which the key's type decides (P-256, Ed25519 or RSA).
+	Algorithm BreakGlassSecurityKeyAlgorithm `json:"algorithm"`
+
+	// CredentialId The WebAuthn credential ID, base64url without padding.
+	CredentialId string `json:"credentialId"`
+
+	// Name The key's name in `auth.break_glass.security_keys`; the audit events and a session's `securityKey` name it.
+	Name string `json:"name"`
+}
+
+// BreakGlassSecurityKeyAlgorithm The signature algorithm, which the key's type decides (P-256, Ed25519 or RSA).
+type BreakGlassSecurityKeyAlgorithm string
 
 // CacheEntry defines model for CacheEntry.
 type CacheEntry struct {
@@ -16565,6 +16611,11 @@ type LoginOptions struct {
 
 	// LocalLogin The local administrator form is offered on the page; it is reachable with `?auto_sign_in=false` regardless.
 	LocalLogin bool `json:"localLogin"`
+
+	// LocalLoginSecurityKey The local administrator signs in with the password and a security key (R-AUTH-048): the account is usable and at least one
+	// key is declared. The form then asks `POST /auth/local/challenge` for a challenge, runs the browser's security-key step and
+	// sends its assertion with the password. `false`: the password alone signs in.
+	LocalLoginSecurityKey bool `json:"localLoginSecurityKey"`
 
 	// Providers In configuration order (`order`, then ID).
 	Providers []LoginProvider `json:"providers"`
@@ -25450,9 +25501,14 @@ type WhoamiCredential struct {
 	ExpiresAt *time.Time `json:"expiresAt"`
 
 	// Scope The token's scope; `null` for a session.
-	Scope   *TokenScope          `json:"scope"`
-	TokenId *openapi_types.UUID  `json:"tokenId"`
-	Type    WhoamiCredentialType `json:"type"`
+	Scope *TokenScope `json:"scope"`
+
+	// SecurityKey The name of the declared security key a local administrator session was opened with (R-AUTH-048). Absent for a session
+	// opened with the password alone and for every other credential; the UI's banner of a local administrator session says
+	// which.
+	SecurityKey *string              `json:"securityKey,omitempty"`
+	TokenId     *openapi_types.UUID  `json:"tokenId"`
+	Type        WhoamiCredentialType `json:"type"`
 }
 
 // WhoamiCredentialType defines model for WhoamiCredential.Type.

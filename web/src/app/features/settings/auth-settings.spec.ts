@@ -39,7 +39,7 @@ describe('Authentication settings (R-UI-031)', () => {
           ...s,
           settings: {
             ...s.settings,
-            status: { ...s.settings.status, breakGlass: { enabled, passwordStatus, lockedUntil: null } },
+            status: { ...s.settings.status, breakGlass: { enabled, passwordStatus, lockedUntil: null, rpId: null, securityKeys: [] } },
           },
         };
       },
@@ -81,7 +81,7 @@ describe('Authentication settings (R-UI-031)', () => {
         const s = sampleAuthSettings();
         api.stored = {
           ...s,
-          settings: { ...s.settings, status: { ...s.settings.status, breakGlass: { enabled, passwordStatus, lockedUntil: null } } },
+          settings: { ...s.settings, status: { ...s.settings.status, breakGlass: { enabled, passwordStatus, lockedUntil: null, rpId: null, securityKeys: [] } } },
         };
       },
     });
