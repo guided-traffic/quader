@@ -2645,6 +2645,14 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   no kind leg, nothing per format. Gates: build, generate-check, lint, cyclo, coverage check and links, `make test`, chart-lint and
   chart-test, web-test, web-i18n-check, the integration areas `valkey` (183 s), `conventions`, `postgres` and `bastionshared`, the
   renders of `admin-system`, `admin-system-valkey-modes` and `failure-system-valkey`, the white-label scan.
+- **WS-A started (the file search's API and schema, M8 of the global features), in a builder's worktree, 2026-12-06.** Built on the owner's
+  answer to D-S1 (`pg_trgm` for the search: "Ich möchte, dass wir die best mögliche Suche direkt an anfrang an bauen."), which widens the plan: `pg_trgm` becomes a
+  database requirement (Q-API-274 revised), and every search of names this package touches matches on one ladder, best first: equal,
+  prefix, a word's start, a part (3 characters or more), a similar word (4 or more; pg_trgm's strict word similarity, a typo, a letter
+  missing or one too many). In it: `GET /api/v1/search/items` (R-API-028 rewritten), the suggestions' kind `file`, and the package
+  suggestions (statement C) and the Packages tab's text (a trigram prefilter instead of every visible version of the scope, H-1683) on
+  the same ladder. A hit is decided as the Files listing decides an entry (`Listing: true`), never as an artifact read by path, which
+  would list an unlisted repository's files to a reader of its level. The OpenAPI contract is the first code commit, for WS-B.
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
   `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,
