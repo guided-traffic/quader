@@ -1036,7 +1036,7 @@
         },
         "run_history": {
           "default": "2160h",
-          "description": "backup_run rows older than this are deleted by the next run.",
+          "description": "backup_run and backup_verification rows older than this are deleted by the next run or verification.",
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_BACKUP_RUN_HISTORY",
@@ -1230,6 +1230,15 @@
             }
           },
           "type": "object"
+        },
+        "verify_expected_interval": {
+          "default": "24h",
+          "description": "How often a verification of the backup target is expected (the CronJob \u003cfullname\u003e-backup-verify). QuaderBackupVerifyStale and the overdue mark of the API and the UI fire after 1.5 times this value (R-BAK-019).",
+          "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
+          "type": "string",
+          "x-quader-env": "QUADER_BACKUP_VERIFY_EXPECTED_INTERVAL",
+          "x-quader-minimum": "1m",
+          "x-quader-type": "duration"
         },
         "verify_sample": {
           "default": 1000,

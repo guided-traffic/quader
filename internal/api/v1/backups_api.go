@@ -15,18 +15,25 @@ import (
 	"github.com/guided-traffic/quader/internal/httpserver"
 )
 
-// The read-only API of the backup job (R-API-050, R-BAK-014): the runs from backup_run, the summary, one run. The replicas
-// read only backup_run, system_state and their configuration; they never hold target credentials. The three operations are
-// declared in api/openapi.yaml under "M5 backup" with the permission settings:read, which the authorization step checks
-// before a handler runs. No operation writes: a manual run is a Job the operator creates (Q-API-10).
+// The read-only API of the backup job (R-API-050, R-BAK-014): the runs from backup_run, the verifications from
+// backup_verification (Q-BAK-85), the summary, one run. The replicas read only backup_run, backup_verification, system_state and
+// their configuration; they never hold target credentials. The four operations are declared in api/openapi.yaml under "M5 backup"
+// with the permission settings:read, which the authorization step checks before a handler runs. No operation writes: a manual
+// run is a Job the operator creates (Q-API-10).
 
 // BackupServices are the sources of the backup operations and of the backup block of GET /api/v1/system/info. A zero value
 // answers the operations with 503 and the block with null.
 type BackupServices struct {
 	// Runs reads backup_run (backup.PGStore).
 	Runs backup.RunReader
+	// Verifications reads backup_verification (backup.PGStore).
+	Verifications backup.VerificationReader
 	// ExpectedInterval is backup.expected_interval: the threshold of the overdue mark.
 	ExpectedInterval time.Duration
+	// VerifyExpectedInterval is backup.verify_expected_interval: the threshold of the verification's overdue mark.
+	VerifyExpectedInterval time.Duration
+	// BackupLoginSeparate is database.backup_role set: only then can the backup not write the verifications' record (H-555).
+	BackupLoginSeparate bool
 	// Namespace and CronJob are backup.manual_run, which the chart renders; "" is unset and shown as null.
 	Namespace, CronJob string
 	// RestoredFrom reads system_state restored_from; nil, or a nil answer, is an installation that was never restored.
@@ -171,7 +178,103 @@ func (s *Server) GetBackupSummary(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if out.Verification, err = s.verificationStatus(ctx, jobs.Now); err != nil {
+		httpserver.Problem(w, r, errs.Wrap(err, "api.getBackupSummary"))
+		return
+	}
 	writeJSON(w, r, http.StatusOK, out)
+}
+
+// verificationStatus is the verification block of the summary (Q-BAK-85): the newest verification that ended completed or failed,
+// its overdue mark and the target's age at its end, under the rules of QuaderBackupVerifyStale and QuaderBackupTargetBehind. now is
+// the database's clock.
+func (s *Server) verificationStatus(ctx context.Context, now time.Time) (gen.BackupVerificationStatus, error) {
+	sv := s.o.Backup
+	out := gen.BackupVerificationStatus{
+		ExpectedIntervalSeconds: int64(sv.VerifyExpectedInterval / time.Second), BackupLoginSeparate: sv.BackupLoginSeparate,
+	}
+	if sv.Verifications == nil {
+		return out, nil
+	}
+	v, ok, err := sv.Verifications.LastVerification(ctx)
+	if err != nil || !ok {
+		return out, err
+	}
+	out.Overdue = gauges.VerificationOverdue(&v, now, sv.VerifyExpectedInterval)
+	out.TargetBehind = gauges.TargetBehind(&v, sv.ExpectedInterval)
+	out.Last = &gen.BackupVerificationLast{
+		Id: parseUUID(v.ID), FinishedAt: v.FinishedAt, State: string(v.State), Trigger: string(v.Trigger), Pod: v.Pod,
+		FindingsCount: v.FindingsCount, NewestBackup: verifiedBackupBody(v), Error: jsonObject(v.Error),
+	}
+	return out, nil
+}
+
+// ListBackupVerifications implements GET /api/v1/system/backups/verifications (R-API-050, Q-BAK-85).
+func (s *Server) ListBackupVerifications(w http.ResponseWriter, r *http.Request, _ gen.ListBackupVerificationsParams) {
+	reader := s.o.Backup.Verifications
+	if reader == nil {
+		httpserver.Problem(w, r, errs.E(errs.Unavailable, errs.CodeUnavailable, "The backup verifications are not available on this replica."))
+		return
+	}
+	lq, err := ParseList(r, ListSpec{Filters: []string{"state", "trigger"}, Total: true}, s.o.API.Config)
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	filter := backup.VerificationFilter{State: lq.First("state"), Trigger: lq.First("trigger")}
+	if filter.State != "" && !inSet(filter.State, "completed", "failed", "interrupted") {
+		httpserver.Problem(w, r, errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter \"state\" must be completed, failed or interrupted."))
+		return
+	}
+	if filter.Trigger != "" && !inSet(filter.Trigger, "schedule", "manual") {
+		httpserver.Problem(w, r, errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter \"trigger\" must be schedule or manual."))
+		return
+	}
+	if len(lq.After) > 0 {
+		cur, ok := decodeRunCursor(lq.After)
+		if !ok {
+			httpserver.Problem(w, r, invalidCursor())
+			return
+		}
+		filter.After = &backup.VerificationCursor{FinishedAt: cur.StartedAt, ID: cur.ID}
+	}
+	filter.Limit = lq.FetchLimit()
+	ctx := r.Context()
+	rows, err := reader.ListVerifications(ctx, filter)
+	if err != nil {
+		httpserver.Problem(w, r, errs.Wrap(err, "api.listBackupVerifications"))
+		return
+	}
+	page := NewPage(lq, rows, func(v backup.Verification) []string {
+		return []string{v.FinishedAt.UTC().Format(time.RFC3339Nano), v.ID}
+	})
+	out := MapPage(page, backupVerificationBody)
+	if lq.IncludeTotal {
+		total, err := reader.CountVerifications(ctx, filter)
+		if err != nil {
+			httpserver.Problem(w, r, errs.Wrap(err, "api.listBackupVerifications"))
+			return
+		}
+		out = out.WithTotal(total)
+	}
+	WritePage(w, r, out)
+}
+
+// backupVerificationBody renders a verification in the names of R-API-003.
+func backupVerificationBody(v backup.Verification) gen.BackupVerification {
+	return gen.BackupVerification{
+		Id: parseUUID(v.ID), Trigger: string(v.Trigger), Scope: string(v.Scope), Deep: v.Deep, Target: v.Target, Pod: v.Pod,
+		JobName: nonEmpty(v.JobName), QuaderVersion: v.QuaderVersion, State: string(v.State), NewestBackup: verifiedBackupBody(v),
+		CompleteBackups: v.CompleteBackups, FindingsCount: v.FindingsCount, Result: jsonObject(v.Result), Error: jsonObject(v.Error),
+		StartedAt: v.StartedAt, FinishedAt: v.FinishedAt,
+	}
+}
+
+func verifiedBackupBody(v backup.Verification) *gen.BackupVerifiedBackup {
+	if v.NewestBackupID == "" || v.NewestSnapshotAt == nil {
+		return nil
+	}
+	return &gen.BackupVerifiedBackup{Id: v.NewestBackupID, SnapshotAt: *v.NewestSnapshotAt}
 }
 
 // backupInfo is the backup block of GET /api/v1/system/info (R-OPS-004): the short form of the summary under the same overdue
@@ -253,8 +356,8 @@ func backupNow(ctx context.Context, reader backup.RunReader, runs []backup.Run) 
 // backupFilter reads the filters of the list. An unknown operation, state or trigger is a malformed request, not an empty list.
 func backupFilter(lq ListQuery, params gen.ListBackupRunsParams) (backup.ListFilter, error) {
 	f := backup.ListFilter{Operation: lq.First("operation"), State: lq.First("state"), Trigger: lq.First("trigger")}
-	if f.Operation != "" && !inSet(f.Operation, "create", "delete", "verify") {
-		return f, errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter \"operation\" must be create, delete or verify.")
+	if f.Operation != "" && !inSet(f.Operation, "create", "delete") {
+		return f, errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter \"operation\" must be create or delete.")
 	}
 	if f.Trigger != "" && !inSet(f.Trigger, "schedule", "manual") {
 		return f, errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter \"trigger\" must be schedule or manual.")
@@ -307,12 +410,6 @@ func backupRunBody(run backup.Run, now time.Time) gen.BackupRun {
 		Result: jsonObject(run.Result), Error: jsonObject(run.Error),
 	}
 	return out
-}
-
-// ListBackupVerifications implements GET /api/v1/system/backups/verifications (R-API-050, Q-BAK-88). Its reader lands with the
-// verification record; until then it answers 503.
-func (s *Server) ListBackupVerifications(w http.ResponseWriter, r *http.Request, _ gen.ListBackupVerificationsParams) {
-	httpserver.Problem(w, r, errs.E(errs.Unavailable, errs.CodeUnavailable, "The backup verifications are not available on this replica."))
 }
 
 func backupProgressBody(p backup.Progress) gen.BackupProgress {

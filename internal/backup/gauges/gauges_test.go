@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/backup"
 	"github.com/guided-traffic/quader/internal/backup/gauges"
 	"github.com/guided-traffic/quader/internal/backup/gauges/gaugestest"
+	"github.com/guided-traffic/quader/internal/backup/runstoretest"
 	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/observability"
 )
@@ -46,6 +47,7 @@ func active(id string, op backup.Operation, st backup.State, started, lease time
 
 type env struct {
 	mem   *gaugestest.Mem
+	ver   *runstoretest.Verifications
 	reg   *observability.Metrics
 	col   *gauges.Collector
 	clock time.Time
@@ -53,10 +55,11 @@ type env struct {
 
 func newEnv(t *testing.T, runs ...backup.Run) *env {
 	t.Helper()
-	e := &env{mem: &gaugestest.Mem{Now: t0, Runs: runs}, reg: observability.NewMetrics("worker"), clock: t0}
+	e := &env{mem: &gaugestest.Mem{Now: t0, Runs: runs}, ver: &runstoretest.Verifications{}, reg: observability.NewMetrics("worker"), clock: t0}
 	e.col = gauges.New(gauges.Options{
-		Reader: e.mem, Backup: backup.NewMetrics(e.reg), Journal: journal.NewMetrics(e.reg), JournalConnections: []string{"default", "secondary"},
-		ExpectedInterval: 24 * time.Hour, Clock: func() time.Time { return e.clock },
+		Reader: e.mem, Verifications: e.ver, Backup: backup.NewMetrics(e.reg), Journal: journal.NewMetrics(e.reg),
+		JournalConnections: []string{"default", "secondary"}, ExpectedInterval: 24 * time.Hour, VerifyExpectedInterval: 12 * time.Hour,
+		Clock: func() time.Time { return e.clock },
 	})
 	return e
 }
@@ -100,8 +103,11 @@ func TestR_BAK_014_Gauges(t *testing.T) {
 				t.Errorf("%s has a series before the event happened", name)
 			}
 		}
-		if v[backup.MetricExpectedInterval] != 86400 {
-			t.Errorf("expected interval = %v", v[backup.MetricExpectedInterval])
+		if v[backup.MetricExpectedInterval] != 86400 || v[backup.MetricVerifyExpected] != 43200 {
+			t.Errorf("expected intervals = %v, %v", v[backup.MetricExpectedInterval], v[backup.MetricVerifyExpected])
+		}
+		if _, ok := v[backup.MetricVerifiedSnapshot]; ok {
+			t.Errorf("%s has a series before a verification found a backup", backup.MetricVerifiedSnapshot)
 		}
 		if v[backup.MetricRunningSeconds] != 0 || v[backup.MetricPinnedBlobs] != 0 || v[backup.MetricLastVerify] != 0 {
 			t.Errorf("gauges = %v", v)
@@ -216,11 +222,16 @@ func TestR_BAK_014_Gauges(t *testing.T) {
 		}
 	})
 
-	t.Run("R-BAK-014 the holds and the verify gauges", func(t *testing.T) {
-		verify := finished("00000000-0000-0000-0000-000000000008", backup.OpVerify, backup.StateFailed, -time.Hour, -50*time.Minute,
-			`{"verified":["a"],"findings":[{"kind":"missing"},{"kind":"missing"}]}`, `{"code":"findings"}`)
-		e := newEnv(t, verify)
+	t.Run("R-BAK-014 the holds and the verify gauges from backup_verification", func(t *testing.T) {
+		e := newEnv(t)
 		e.mem.HoldAll = true
+		snap := t0.Add(-30 * time.Hour)
+		// The newest ended verification counts, an interrupted one after it does not; findings_count counts beyond the stored 1,000.
+		e.ver.Add(backup.Verification{
+			ID: "00000000-0000-0000-0000-000000000008", State: backup.StateCompleted, FinishedAt: t0.Add(-50 * time.Minute),
+			FindingsCount: 1500, NewestBackupID: "b", NewestSnapshotAt: &snap, Result: json.RawMessage(`{"findings":[]}`),
+		})
+		e.ver.Add(backup.Verification{ID: "00000000-0000-0000-0000-000000000009", State: backup.StateInterrupted, FinishedAt: t0.Add(-10 * time.Minute)})
 		if err := e.col.Refresh(t.Context()); err != nil {
 			t.Fatal(err)
 		}
@@ -228,8 +239,19 @@ func TestR_BAK_014_Gauges(t *testing.T) {
 		if v[backup.MetricGCHold+"{mode=all}"] != 1 || v[backup.MetricGCHold+"{mode=pinned}"] != 0 {
 			t.Errorf("hold = %v", v)
 		}
-		if v[backup.MetricLastVerify] != unix(*verify.FinishedAt) || v[backup.MetricLastVerifyFinds] != 2 {
-			t.Errorf("verify = %v / %v", v[backup.MetricLastVerify], v[backup.MetricLastVerifyFinds])
+		if v[backup.MetricLastVerify] != unix(t0.Add(-50*time.Minute)) || v[backup.MetricLastVerifyFinds] != 1500 || v[backup.MetricVerifiedSnapshot] != unix(snap) {
+			t.Errorf("verify = %v / %v / %v", v[backup.MetricLastVerify], v[backup.MetricLastVerifyFinds], v[backup.MetricVerifiedSnapshot])
+		}
+
+		// A newer verification of an empty target: one finding, and the snapshot's series goes.
+		e.ver.Add(backup.Verification{ID: "00000000-0000-0000-0000-00000000000a", State: backup.StateCompleted, FinishedAt: t0.Add(-5 * time.Minute), FindingsCount: 1})
+		e.clock = e.clock.Add(gauges.Reuse)
+		if err := e.col.Refresh(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		v = e.values(t)
+		if _, ok := v[backup.MetricVerifiedSnapshot]; ok || v[backup.MetricLastVerifyFinds] != 1 {
+			t.Errorf("after an empty target: %v", v)
 		}
 	})
 
@@ -400,4 +422,33 @@ func TestR_BAK_014_NoPinCount(t *testing.T) {
 			}
 		}
 	})
+}
+
+// Q-BAK-85: the verification's overdue mark and the target's age at the newest verification, the conditions of
+// QuaderBackupVerifyStale and QuaderBackupTargetBehind, which the summary returns.
+func TestR_BAK_014_TheVerificationsOverdueMarkAndTheTargetBehind(t *testing.T) {
+	if gauges.VerificationOverdue(nil, t0, time.Hour) != nil || gauges.TargetBehind(nil, time.Hour) != nil {
+		t.Fatal("before the first verification both are unknown")
+	}
+	snap := t0.Add(-37 * time.Hour)
+	v := backup.Verification{FinishedAt: t0.Add(-time.Hour), NewestSnapshotAt: &snap}
+	if o := gauges.VerificationOverdue(&v, t0, 24*time.Hour); o == nil || *o {
+		t.Errorf("an hour old with a day's interval is not overdue: %v", o)
+	}
+	if o := gauges.VerificationOverdue(&v, t0.Add(36*time.Hour), 24*time.Hour); o == nil || !*o {
+		t.Errorf("37 hours old with a day's interval is overdue: %v", o)
+	}
+	// 36 hours between the snapshot and the verification's end: exactly 1.5 days is not behind, a minute more is.
+	if b := gauges.TargetBehind(&v, 24*time.Hour); b == nil || *b {
+		t.Errorf("36 hours is not behind a day's interval: %v", b)
+	}
+	snap2 := snap.Add(-time.Minute)
+	v.NewestSnapshotAt = &snap2
+	if b := gauges.TargetBehind(&v, 24*time.Hour); b == nil || !*b {
+		t.Errorf("36 hours and a minute is behind: %v", b)
+	}
+	v.NewestSnapshotAt = nil
+	if gauges.TargetBehind(&v, 24*time.Hour) != nil {
+		t.Error("a verification that found no backup leaves the target's age unknown")
+	}
 }

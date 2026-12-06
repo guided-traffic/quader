@@ -67,6 +67,8 @@ const (
 	CodeTableLockTimeout   = "table_lock_timeout"
 	CodeCatalogChanged     = "catalog_changed"
 	CodeMissingPoolObject  = "missing_pool_object"
+	// CodeRecordRefused is a verification whose login may not write its record (Q-BAK-85, H-555).
+	CodeRecordRefused = "record_refused"
 )
 
 // Sentinel errors of the lane. Wrap them with context; [ExitCode] and [ErrorCode] find them with errors.Is.

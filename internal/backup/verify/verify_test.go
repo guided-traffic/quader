@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -12,7 +13,9 @@ import (
 	"github.com/guided-traffic/quader/internal/backup/format"
 	"github.com/guided-traffic/quader/internal/backup/listing/fixture"
 	"github.com/guided-traffic/quader/internal/backup/runstoretest"
+	"github.com/guided-traffic/quader/internal/backup/target"
 	"github.com/guided-traffic/quader/internal/backup/target/targettest"
+	"github.com/guided-traffic/quader/internal/errs"
 )
 
 type env struct {
@@ -172,9 +175,10 @@ func TestR_BAK_019_FindingsOfTwoBackupsSharingAMissingObject(t *testing.T) {
 	}
 	d := fixture.Digest("shared").Hex()
 	wantFindings(t, rep, "missing "+string(fixture.ID(2))+" "+d, "missing "+string(fixture.ID(1))+" "+d)
-	// One HEAD for the shared digest, plus the manifest probe of nothing: the pool object is checked once.
-	if heads := e.mem.Calls["head"] - before; heads != 1 {
-		t.Fatalf("head requests = %d, want 1 for a digest listed by two backups", heads)
+	// One HEAD for the shared digest and one per backup with a finding, whose manifest is looked for again (Q-BAK-85): the pool
+	// object is checked once.
+	if heads := e.mem.Calls["head"] - before; heads != 3 {
+		t.Fatalf("head requests = %d, want 1 for a digest listed by two backups and 2 for the manifests", heads)
 	}
 }
 
@@ -209,11 +213,27 @@ func TestR_BAK_019_UnreadableManifestIsAFinding(t *testing.T) {
 	wantFindings(t, rep, "file_checksum_mismatch "+string(fixture.ID(1))+" "+e.l.Manifest(fixture.ID(1)))
 }
 
-func TestR_BAK_019_UnknownBackupAndEmptyTargetExit2(t *testing.T) {
+func TestR_BAK_019_AnUnknownBackupExits2(t *testing.T) {
 	e := newEnv(t)
-	for _, opts := range []backup.VerifyOptions{{ID: fixture.ID(4)}, {Latest: true}, {All: true}} {
-		if _, err := e.verify(opts); backup.ExitCode(err) != backup.ExitUsage {
-			t.Fatalf("%+v: exit %d err %v", opts, backup.ExitCode(err), err)
+	if _, err := e.verify(backup.VerifyOptions{ID: fixture.ID(4)}); backup.ExitCode(err) != backup.ExitUsage {
+		t.Fatalf("exit %d err %v", backup.ExitCode(err), err)
+	}
+}
+
+// Q-BAK-85: a target without a complete backup is the worst answer a verification gives, a finding (exit 5) that reaches
+// QuaderBackupVerifyFindings, not a usage error.
+func TestR_BAK_019_AnEmptyTargetIsAFinding(t *testing.T) {
+	e := newEnv(t)
+	e.put(t, fixture.Spec{ID: fixture.ID(1)})
+	e.mem.Remove(e.l.Manifest(fixture.ID(1))) // an incomplete directory is no backup
+	for _, opts := range []backup.VerifyOptions{{Latest: true}, {All: true}} {
+		rep, err := e.verify(opts)
+		if backup.ExitCode(err) != backup.ExitFindings || rep.NewestBackup != nil || rep.CompleteBackups != 0 {
+			t.Fatalf("%+v: exit %d err %v rep %+v", opts, backup.ExitCode(err), err, rep)
+		}
+		wantFindings(t, rep, "missing  "+e.l.BackupsPrefix())
+		if rep.Findings[0].Detail != "the target holds no complete backup" {
+			t.Fatalf("detail %q", rep.Findings[0].Detail)
 		}
 	}
 }
@@ -262,53 +282,138 @@ func TestR_BAK_019_ManyObjectsAreCheckedInParallelWithoutLosingFindings(t *testi
 	}
 }
 
-func TestR_BAK_019_RunIsRecordedWithItsFindings(t *testing.T) {
+// Q-BAK-85: a verification records one row at its end, with its scope, trigger, the newest backup of the listing and every finding
+// counted; the stored report keeps the first 1,000 findings.
+func TestR_BAK_019_AVerificationIsRecordedOnceAtItsEnd(t *testing.T) {
 	e := newEnv(t)
-	runs := &runstoretest.Mem{}
-	e.v.Runs = runs
-	e.v.NewRunID = func() string { return "00000000-0000-7000-8000-000000000001" }
-	e.v.Timing = backup.Timing{Lease: time.Minute, Heartbeat: time.Second, Stall: time.Hour, Finalize: time.Second}
+	rec := &runstoretest.Verifications{}
+	e.v.Record, e.v.Target, e.v.Pod, e.v.JobName, e.v.QuaderVersion = rec, "s3://b/quader", "pod-1", "quader-backup-verify-1", "0.4.0"
+	e.v.NewID = func() string { return "00000000-0000-7000-8000-000000000001" }
 	e.put(t, fixture.Spec{ID: fixture.ID(1), Blobs: []string{"a"}})
-	e.mem.Remove(e.l.Pool(fixture.Digest("a")))
-	if _, err := e.verify(backup.VerifyOptions{Latest: true}); backup.ExitCode(err) != backup.ExitFindings {
+	b2 := e.put(t, fixture.Spec{ID: fixture.ID(2), Blobs: []string{"b"}})
+	e.mem.Remove(e.l.Pool(fixture.Digest("b")))
+	if _, err := e.verify(backup.VerifyOptions{Latest: true, Trigger: backup.TriggerSchedule}); backup.ExitCode(err) != backup.ExitFindings {
 		t.Fatal(err)
 	}
-	rows := runs.Runs()
-	if len(rows) != 1 || rows[0].Operation != backup.OpVerify || rows[0].State != backup.StateCompleted {
+	rows := rec.Rows()
+	if len(rows) != 1 {
 		t.Fatalf("rows = %+v", rows)
+	}
+	r := rows[0]
+	if r.State != backup.StateCompleted || r.Trigger != backup.TriggerSchedule || r.Scope != backup.ScopeLatest || r.Deep || r.FindingsCount != 1 ||
+		r.CompleteBackups != 2 || r.NewestBackupID != string(fixture.ID(2)) || r.NewestSnapshotAt == nil || !r.NewestSnapshotAt.Equal(b2.Manifest.SnapshotAt) ||
+		r.Pod != "pod-1" || r.JobName != "quader-backup-verify-1" || r.Target != "s3://b/quader" || len(r.Error) != 0 {
+		t.Fatalf("row = %+v", r)
 	}
 	var got backup.VerifyReport
-	if err := json.Unmarshal(rows[0].Result, &got); err != nil || len(got.Findings) != 1 || got.Findings[0].Kind != backup.FindingMissing {
-		t.Fatalf("result %s: %v", rows[0].Result, err)
+	if err := json.Unmarshal(r.Result, &got); err != nil || len(got.Findings) != 1 || got.Findings[0].Kind != backup.FindingMissing || got.FindingsTruncated {
+		t.Fatalf("result %s: %v", r.Result, err)
 	}
 
-	// A verify that fails (unknown format) ends the row failed with the code.
+	// A verification that fails (an unknown format) records failed with the code; a manual one by its ID records scope backup.
 	raw, _ := e.mem.Data(e.l.Manifest(fixture.ID(1)))
 	e.mem.Set(e.l.Manifest(fixture.ID(1)), []byte(strings.Replace(string(raw), `"format": 1`, `"format": 2`, 1)))
-	e.v.NewRunID = func() string { return "00000000-0000-7000-8000-000000000002" }
-	if _, err := e.verify(backup.VerifyOptions{Latest: true}); backup.ExitCode(err) != backup.ExitPrecondition {
+	e.v.NewID = func() string { return "00000000-0000-7000-8000-000000000002" }
+	if _, err := e.verify(backup.VerifyOptions{ID: fixture.ID(1)}); backup.ExitCode(err) != backup.ExitPrecondition {
 		t.Fatal(err)
 	}
-	rows = runs.Runs()
-	if len(rows) != 2 || rows[1].State != backup.StateFailed || !strings.Contains(string(rows[1].Error), backup.CodeFormatUnknown) {
+	rows = rec.Rows()
+	if len(rows) != 2 || rows[1].State != backup.StateFailed || rows[1].Scope != backup.ScopeBackup || rows[1].Trigger != backup.TriggerManual ||
+		!strings.Contains(string(rows[1].Error), backup.CodeFormatUnknown) {
 		t.Fatalf("rows = %+v", rows)
 	}
 }
 
-func TestR_BAK_019_ADatabaseThatCannotRecordTheRunDoesNotStopTheVerification(t *testing.T) {
+func TestR_BAK_019_TheRecordKeepsTheFirstThousandFindings(t *testing.T) {
 	e := newEnv(t)
-	e.v.Runs = failingBegin{}
-	e.v.NewRunID = func() string { return "x" }
-	e.put(t, fixture.Spec{ID: fixture.ID(1), Blobs: []string{"a"}})
-	if rep, err := e.verify(backup.VerifyOptions{Latest: true}); err != nil || len(rep.Verified) != 1 {
-		t.Fatalf("err %v rep %+v", err, rep)
+	rec := &runstoretest.Verifications{}
+	e.v.Record, e.v.NewID = rec, func() string { return "00000000-0000-7000-8000-000000000001" }
+	var blobs []string
+	for i := range 1005 {
+		blobs = append(blobs, fmt.Sprintf("b%d", i))
+	}
+	e.put(t, fixture.Spec{ID: fixture.ID(1), Blobs: blobs})
+	for _, b := range blobs {
+		e.mem.Remove(e.l.Pool(fixture.Digest(b)))
+	}
+	rep, err := e.verify(backup.VerifyOptions{Latest: true})
+	if backup.ExitCode(err) != backup.ExitFindings || len(rep.Findings) != 1005 || rep.FindingsTruncated {
+		t.Fatalf("the command's report keeps every finding: %d, truncated %v, %v", len(rep.Findings), rep.FindingsTruncated, err)
+	}
+	r := rec.Rows()[0]
+	var stored backup.VerifyReport
+	if err := json.Unmarshal(r.Result, &stored); err != nil || len(stored.Findings) != backup.MaxStoredFindings || !stored.FindingsTruncated || r.FindingsCount != 1005 {
+		t.Fatalf("stored %d findings, truncated %v, count %d: %v", len(stored.Findings), stored.FindingsTruncated, r.FindingsCount, err)
 	}
 }
 
-type failingBegin struct{ backup.RunStore }
+// Q-BAK-85: a backup that retention deleted while it was being verified has no findings, only an entry in superseded, and its pool
+// objects are not marked.
+func TestR_BAK_019_ABackupDeletedDuringTheVerificationIsSuperseded(t *testing.T) {
+	e := newEnv(t)
+	marks := &recMarks{}
+	e.v.Marks = marks
+	e.put(t, fixture.Spec{ID: fixture.ID(1), Blobs: []string{"old"}})
+	e.put(t, fixture.Spec{ID: fixture.ID(2), Blobs: []string{"new"}})
+	// retention of a create that finished meanwhile: the manifest of backup 1 goes first, then its pool object; the listing of the
+	// verification had seen it.
+	e.v.Store = hookStore{Store: e.mem, head: func(key string) {
+		if key == e.l.Pool(fixture.Digest("old")) {
+			e.mem.Remove(e.l.Manifest(fixture.ID(1)))
+			e.mem.Remove(key)
+		}
+	}}
+	rep, err := e.verify(backup.VerifyOptions{All: true})
+	if err != nil || len(rep.Findings) != 0 || len(rep.Superseded) != 1 || rep.Superseded[0] != fixture.ID(1) || len(marks.marks) != 0 {
+		t.Fatalf("err %v, findings %v, superseded %v, marks %v", err, rep.Findings, rep.Superseded, marks.marks)
+	}
+}
 
-func (failingBegin) Begin(context.Context, backup.NewRun) (backup.Run, error) {
-	return backup.Run{}, errors.New("database unreachable")
+// R-BAK-013 and Q-BAK-85: a verification has no run row and no heartbeat; one without progress for the stall timeout ends failed
+// with stalled, exit 75, and records it.
+func TestR_BAK_013_AVerificationWithoutProgressStalls(t *testing.T) {
+	e := newEnv(t)
+	rec := &runstoretest.Verifications{}
+	e.v.Record, e.v.NewID, e.v.Stall = rec, func() string { return "00000000-0000-7000-8000-000000000001" }, 50*time.Millisecond
+	e.put(t, fixture.Spec{ID: fixture.ID(1), Blobs: []string{"a"}})
+	e.v.Store = hookStore{Store: e.mem, head: func(key string) {
+		if key == e.l.Pool(fixture.Digest("a")) {
+			time.Sleep(300 * time.Millisecond) // the store hangs and does not look at the context
+		}
+	}}
+	_, err := e.verify(backup.VerifyOptions{Latest: true})
+	if backup.ExitCode(err) != backup.ExitTemporary || backup.ErrorCode(err) != backup.CodeStalled {
+		t.Fatalf("exit %d code %s: %v", backup.ExitCode(err), backup.ErrorCode(err), err)
+	}
+	if rows := rec.Rows(); len(rows) != 1 || rows[0].State != backup.StateFailed || !strings.Contains(string(rows[0].Error), backup.CodeStalled) {
+		t.Fatalf("rows = %+v", rows)
+	}
+}
+
+// Q-BAK-85: what a failure to record means depends on the trigger. A manual verification logs it and ends by its findings; a
+// scheduled one fails: exit 75 for a database that does not answer, exit 2 for a login that may not write the record.
+func TestR_BAK_019_AScheduledVerificationThatCannotBeRecordedFails(t *testing.T) {
+	e := newEnv(t)
+	e.put(t, fixture.Spec{ID: fixture.ID(1), Blobs: []string{"a"}})
+	down := errs.E(errs.Unavailable, errs.CodeUnavailable, "the database does not answer")
+	e.v.Record, e.v.NewID = &runstoretest.Verifications{RecordErr: down}, func() string { return "00000000-0000-7000-8000-000000000001" }
+	if rep, err := e.verify(backup.VerifyOptions{Latest: true}); err != nil || len(rep.Verified) != 1 {
+		t.Fatalf("manual: err %v rep %+v", err, rep)
+	}
+	if _, err := e.verify(backup.VerifyOptions{Latest: true, Trigger: backup.TriggerSchedule}); backup.ExitCode(err) != backup.ExitTemporary {
+		t.Fatalf("schedule, database down: exit %d %v", backup.ExitCode(err), err)
+	}
+}
+
+// hookStore calls head before every HEAD request of the store it wraps.
+type hookStore struct {
+	target.Store
+	head func(key string)
+}
+
+func (h hookStore) Head(ctx context.Context, key string) (target.Object, error) {
+	h.head(key)
+	return h.Store.Head(ctx, key)
 }
 
 func TestR_BAK_019_ThrottleSpacesTheDownloads(t *testing.T) {
@@ -362,8 +467,7 @@ func TestR_BAK_032_EveryPoolObjectWithAFindingIsMarkedOnceForTheNextBackup(t *te
 	e := newEnv(t)
 	marks := &recMarks{}
 	e.v.Marks, e.v.Location = marks, "https://s3.example/backups/quader"
-	e.v.Runs, e.v.NewRunID = &runstoretest.Mem{}, func() string { return "00000000-0000-7000-8000-000000000003" }
-	e.v.Timing = backup.Timing{Lease: time.Minute, Heartbeat: time.Second, Stall: time.Hour, Finalize: time.Second}
+	e.v.Record, e.v.NewID = &runstoretest.Verifications{}, func() string { return "00000000-0000-7000-8000-000000000003" }
 	e.put(t, fixture.Spec{ID: fixture.ID(1), Blobs: []string{"abcd", "kept", "gone"}})
 	e.put(t, fixture.Spec{ID: fixture.ID(2), Blobs: []string{"abcd", "kept", "gone"}})
 	e.mem.Set(e.l.Pool(fixture.Digest("abcd")), []byte("abce"))

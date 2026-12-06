@@ -2329,6 +2329,36 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   covers #111 "Used by" and #68 W68-A (published 2026-12-06) and every package of the global features landed today.
 - **W79-A in work (2026-12-06): backend and chart of #79, a scheduled keyless `quader backup verify --latest` whose record the backup
   cannot write (H-555).** D79-1, which login writes a scheduled verification's record, **decided by the development agent** under the
+- **W79-A built (2026-12-06), in a builder's worktree, landing pending: backend and chart of #79, a scheduled keyless
+  `quader backup verify --latest` whose record the backup cannot write (H-555).**
+  [Q-BAK-85](../spec/backup-and-restore.md#q-bak-85--a-scheduled-keyless-verification-of-the-newest-backup-recorded-where-the-backups-login-cannot-write)
+  with everything the planner decided: the CronJob `<fullname>-backup-verify` (with `backup.enabled`, `backup.verify.schedule` `0 7 * * *`,
+  its own ServiceAccount and NetworkPolicy `ingress: []`, failure policy 2, 5, 6), the Secret scope `backup-verify` (the replicas'
+  login, the target's reader `secrets.backupTargetReader` or else the writer's keys, which the restore Job takes too; no key ring,
+  identity, recipients, Valkey or connection Secret), migration `00207_backup_verification` (the record, insert-only, both times the
+  database's; `verify` leaves `backup_run`, its rows deleted), keyless checks (an identity only when given; `--deep` counts an encrypted
+  copy of such a backup as not authenticated), an empty target as a finding (exit 5), `superseded` for a backup retention deleted
+  meanwhile, the first 1,000 findings stored, the stall rule in process (exit 75), `--trigger schedule` failing when the record cannot be
+  written (exit 75, or 2 `record_refused` naming H-555), the config key `backup.verify_expected_interval` (24h), the gauges
+  `quader_backup_verified_snapshot_timestamp_seconds` and `quader_backup_verify_expected_interval_seconds`, the alerts
+  `QuaderBackupVerifyStale` (warning) and `QuaderBackupTargetBehind` (critical), `GET /api/v1/system/backups/verifications` and the
+  summary's `verification` (`backupLoginSeparate`). **Also fixed here, by the owner's rule "TLS everywhere":** the backup pod's
+  plain-HTTP metrics listener (`serveBackupMetrics`) is removed, not given TLS: the chart's NetworkPolicy admits nothing to a Job, so
+  it could never be scraped, and a Job holds no TLS pair (Q-HA-345); its two counters `quader_backup_copied_*_total` went with it (the
+  run's `blobsCopied`/`bytesCopied` are the record; the copy mode stays a seam, `create.CopyCounter`, for the integration test of
+  R-BAK-006). Stale spec lines fixed: H-555's "two tables" (three, and narrowed to what stays open: a consistent fake backup until
+  #29/H-46, installations without `database.backup_role`, the time between two verifications), R-BAK-015's grant table without
+  `backup_pool_damage`, the manual's "Nothing verifies on a schedule". Tests: unit `internal/backup/verify` 6 new or rewritten
+  (keyless with and without `--deep`, a wrong identity, empty target, superseded, 1,000 stored of 1,005, recording rules), about 0.4 s
+  of which 0.3 s is the stall case, in-memory target of KB; `internal/backup` (exit codes of a refused record, the scope), `gauges`
+  (the verification gauges and the two conditions), `internal/api/v1` (list, filters, cursor, 503, summary block), each in
+  milliseconds; chart `TestR_HA_060_BackupVerifyCronJob` (6 renders, about 2 s) and five promtool cases for the two alerts
+  (milliseconds); integration `TestR_BAK_019_AScheduledVerificationIsRecordedWhereTheBackupLoginCannotWrite` (one tiny backup, the
+  backup login refused, the replicas' login recorded, the gauges read it: about 4 s, KB) and two subtests in `api_gauges_test.go` over
+  real rows (milliseconds); e2e one subtest of the nightly backup drill (a Job from the verify CronJob, about 60 s, nightly only, the
+  nightly is off). Per push: unit about +0.5 s, the integration shard of `backup` about +4 s, chart about +2 s; per format nothing.
+  W79-C (web) builds on the OpenAPI shapes of this branch: the runs' filter still offers `verify` (`BACKUP_OPERATIONS` of
+  `backups-api.ts`), which the API now refuses with 400. D79-1, which login writes a scheduled verification's record, **decided by the development agent** under the
   owner's rules "neither add nor remove knobs unasked" (2026-12-03) and "no invented options" (2026-11-29): **(a)**. The options:
   (a) the verify CronJob holds the replicas' runtime login and writes a new table `backup_verification`, which the backup login may
   only read (default privileges give the runtime role the table, the backup role `SELECT` only): no new login, no new setting, chosen;

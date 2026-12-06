@@ -11690,7 +11690,7 @@ type BackupSummary struct {
 	// Target The target of the newest run, as recorded; `null` before any run.
 	Target *string `json:"target"`
 
-	// Verification The scheduled verification of the target (R-BAK-019, Q-BAK-88). `overdue` is true when the newest verification is older
+	// Verification The scheduled verification of the target (R-BAK-019, Q-BAK-85). `overdue` is true when the newest verification is older
 	// than 1.5 times `expectedIntervalSeconds` (`backup.verify_expected_interval`), the condition of `QuaderBackupVerifyStale`;
 	// `null` before the first. `targetBehind` is true when the newest backup that verification found in the target was older,
 	// at the verification's end, than 1.5 times the backup's `expectedIntervalSeconds`, the condition of
@@ -11700,7 +11700,7 @@ type BackupSummary struct {
 	Verification BackupVerificationStatus `json:"verification"`
 }
 
-// BackupVerification One row of `backup_verification` in the names of R-API-003 (R-BAK-019, Q-BAK-88).
+// BackupVerification One row of `backup_verification` in the names of R-API-003 (R-BAK-019, Q-BAK-85).
 type BackupVerification struct {
 	// CompleteBackups The complete backups the target's listing held.
 	CompleteBackups int `json:"completeBackups"`
@@ -11769,7 +11769,7 @@ type BackupVerificationList struct {
 	Total *int64 `json:"total,omitempty"`
 }
 
-// BackupVerificationStatus The scheduled verification of the target (R-BAK-019, Q-BAK-88). `overdue` is true when the newest verification is older
+// BackupVerificationStatus The scheduled verification of the target (R-BAK-019, Q-BAK-85). `overdue` is true when the newest verification is older
 // than 1.5 times `expectedIntervalSeconds` (`backup.verify_expected_interval`), the condition of `QuaderBackupVerifyStale`;
 // `null` before the first. `targetBehind` is true when the newest backup that verification found in the target was older,
 // at the verification's end, than 1.5 times the backup's `expectedIntervalSeconds`, the condition of

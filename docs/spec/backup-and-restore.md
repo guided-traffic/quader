@@ -39,7 +39,7 @@ not covered here (see [Deferred](#deferred)).
 | Target | The S3 location backups are written to: endpoint, bucket and prefix under `backup.target`. One target holds the backups of one installation. |
 | Backup | One restorable unit with a backup ID: a manifest, one file per exported table and a blob list. Its blobs live in the pool. |
 | Pool | The content-addressed blob store inside the target, shared by every backup of that target. |
-| Run | One execution of `create`, `delete` or `verify`, recorded as a `backup_run` row in the source database; `create` and `delete` are the target-writing runs. |
+| Run | One execution of `create` or `delete`, recorded as a `backup_run` row in the source database; both write the target. A verification is no run: it records one `backup_verification` row at its end (R-BAK-019). |
 | Snapshot | The `REPEATABLE READ` snapshot of the source database that a `create` run exports. |
 | Hold, pin | What keeps garbage collection from deleting a blob that a running `create` still has to copy (R-BAK-007). |
 | Incarnation | A random ID for one life of an installation's database. A restore starts a new incarnation; the installation ID stays. |
@@ -540,9 +540,10 @@ Acceptance criteria:
 - After a first backup, a second one with 10 new tarballs reports `blobs.copied: 10` and
   `referenced` equal to the source's referenced count.
 - With source and target on the local profile's S3 store and one credential that can read both,
-  `quader_backup_copied_objects_total{mode="server"}` grows and `{mode="stream"}` does not; with a
-  target credential lacking `s3:GetObject` on the source, the run falls back to streaming and
-  completes.
+  every pool object is copied in the mode `server` and none streamed; with a target credential
+  lacking `s3:GetObject` on the source, the run falls back to streaming and completes
+  (`TestR_BAK_006_ServerSideCopyAndTheStreamingFallback`, which counts the modes through the
+  pipeline's `CopyCounter`; the backup pod exports no metric, Q-BAK-85).
 - A 6 GiB generic upload is copied with `UploadPartCopy` and `aws s3api head-object` on the pool
   key reports 6,442,450,944 bytes.
 - `aws s3 rm` of one referenced blob object in the source, then `create`: the run ends
@@ -703,7 +704,7 @@ started by hand.
 ```sql
 CREATE TABLE backup_run (
   id               uuid        PRIMARY KEY,                      -- UUIDv7
-  operation        text        NOT NULL CHECK (operation IN ('create', 'delete', 'verify')),
+  operation        text        NOT NULL CHECK (operation IN ('create', 'delete')),
   backup_id        text,                                         -- R-BAK-002; NULL for delete runs of several backups
   state            text        NOT NULL CHECK (state IN ('starting', 'snapshot', 'copying', 'finalizing', 'pruning',
                                                          'completed', 'completed_with_warnings', 'failed', 'interrupted',
@@ -755,8 +756,8 @@ Phases of a `create` run:
 
 - **Progress.** The heartbeat writes `progress` with the phase, tables exported, blobs and bytes
   copied, pins left, and the expected totals.
-- **Every operation heartbeats.** `verify` and `delete` runs renew their lease like `create`, so a
-  dead run of any operation ends `abandoned` and never looks active forever.
+- **Every operation heartbeats.** `delete` runs renew their lease like `create`, so a dead run of
+  any operation ends `abandoned` and never looks active forever.
 - **Spot check.** Before the manifest, the run sends `HeadObject` for `backup.verify_sample`
   random digests of the blob list that it did not copy itself (they come from earlier backups);
   a missing object fails the run with `pool_damaged` and the advice to run `quader backup verify`.
@@ -820,8 +821,8 @@ At most one `create` or `delete` run is active per installation (Q-BAK-4).
   lease_expires_at > now() + 2 * backup.finalize_timeout`, and writes the manifest only if one
   row changed, with a request deadline of `backup.finalize_timeout`. The same check precedes every
   deletion of the pruning phase. Validation: `backup.finalize_timeout` × 2 < `backup.lease_duration`.
-- Read-only commands (`list`, `verify`) are not limited; `verify` records a row with
-  `operation = 'verify'`, which the index ignores.
+- Read-only commands (`list`, `verify`) are not limited; `verify` is no run: it records one row
+  in `backup_verification` at its end (R-BAK-019, Q-BAK-85).
 
 Acceptance criteria:
 
@@ -832,8 +833,8 @@ Acceptance criteria:
 - `kill -9` of the backup process during `copying`: the Job's retry pod, started at once, waits for
   the lease, the old row becomes `abandoned`, the retry completes, and the Job ends `Complete`. A pod
   of another Job started at the same moment exits `3`.
-- A `verify` pod deleted with `--grace-period=0 --force`: once its lease has expired, the next run
-  of any operation marks its row `abandoned`.
+- A verify pod deleted with `--grace-period=0 --force` records nothing; `QuaderBackupVerifyStale`
+  reports the gap after 1.5 times `backup.verify_expected_interval` (Q-BAK-85).
 
 ### R-BAK-011 · Configuration
 Priority: **MVP** · Covers: OPS-032
@@ -891,6 +892,7 @@ backup:
     keep_within: 0s                 # default (proposed): 0s = count only; example: 720h
     sweep_interval: 168h            # default (proposed); full pool sweep at least this often (R-BAK-017)
   expected_interval: 24h            # default (proposed); drives QuaderBackupStale and the API's and UI's overdue mark (R-BAK-014)
+  verify_expected_interval: 24h     # default; how often a verification is expected: QuaderBackupVerifyStale and the summary's verification.overdue (Q-BAK-85)
   manual_run:                       # read by web replicas for the UI's manual-run command (api-and-ui.md R-API-050, R-UI-048)
     namespace: ""                   # default (proposed): empty; the chart sets the release namespace; example: quader
     cronjob: ""                     # default (proposed): empty; the chart sets <fullname>-backup; example: quader-backup
@@ -899,14 +901,14 @@ backup:
   stall_timeout: 30m                # default (proposed); a run without progress for this long cancels itself (R-BAK-013)
   finalize_timeout: 30s             # default (proposed); 2 × finalize_timeout < lease_duration
   verify_sample: 1000               # default (proposed); pool objects HEAD-checked before each manifest
-  run_history: 2160h                # default (proposed); backup_run rows kept 90 days
+  run_history: 2160h                # default (proposed); backup_run and backup_verification rows kept 90 days
 ```
 
 - Validation at the start of every backup command; a violation exits `2` and names the key:
   `keep_last ≥ 1`; `heartbeat_interval × 4 ≤ lease_duration`; `finalize_timeout × 2 <
   lease_duration`; `database.migration_wait < stall_timeout`; `part_size ≥ 5MiB`; target prefix
   rules of R-STOR-030; R-BAK-002's bucket rule.
-- The web and worker roles read `backup.expected_interval` (for metrics, the API and the UI) and
+- The web and worker roles read `backup.expected_interval` and `backup.verify_expected_interval` (for metrics, the API and the UI) and
   `backup.manual_run` (for the UI's manual-run command), and never the target credentials
   (`backup.target.credentials`, R-BAK-015). The chart renders the target credentials only into
   backup and restore pods.
@@ -1026,7 +1028,9 @@ Priority: **MVP** · Covers: OPS-032
   run without progress for `backup.stall_timeout` ends as `failed` with `stalled`, deletes its
   pins and exits `75`, so the Job retries it. A hung run therefore never holds pins, the slot of
   R-BAK-010 or the CronJob's `Forbid` for longer than `stall_timeout`, without a wall-clock limit
-  that would also end a healthy long run. `verify` and `restore` apply the same rule.
+  that would also end a healthy long run. `restore` applies the same rule; `verify`, which has no
+  run row, keeps it in process: a verification without progress for `stall_timeout` ends `failed`
+  with `stalled` and exits `75` (Q-BAK-85).
 
 Acceptance criteria:
 
@@ -1048,9 +1052,10 @@ Priority: **MVP** · Covers: OPS-032, OPS-012
 |---|---|
 | `GET /api/v1/system/backups` | Runs from `backup_run`, newest first, cursor-paged: `id`, `operation`, `backupId`, `state`, `trigger`, `pod`, `quaderVersion`, `target`, `startedAt`, `heartbeatAt`, `leaseExpired`, `finishedAt`, `snapshotAt`, `progress`, `result`, `error` |
 | `GET /api/v1/system/backups/{runId}` | One run |
-| `GET /api/v1/system/backups/summary` | Status of the backup job: `expectedIntervalSeconds`, `lastSuccessAt`, `overdue`, the last failure, the active run, the stored backups and the retention that produced them (R-BAK-016), the target, the restore origin and the manual-run command (`backup.manual_run`, R-BAK-011) |
+| `GET /api/v1/system/backups/summary` | Status of the backup job: `expectedIntervalSeconds`, `lastSuccessAt`, `overdue`, the last failure, the active run, the stored backups and the retention that produced them (R-BAK-016), the target, the restore origin, the manual-run command (`backup.manual_run`, R-BAK-011) and `verification`, the newest verification of the target (R-BAK-019) |
+| `GET /api/v1/system/backups/verifications` | The verifications from `backup_verification`, newest first, cursor-paged (Q-BAK-85) |
 
-The replicas read only `backup_run`, `system_state` and their configuration; they never hold
+The replicas read only `backup_run`, `backup_verification`, `system_state` and their configuration; they never hold
 target credentials, so the API shows runs and what the newest listing run recorded, not the
 target's live contents (`quader backup list` does that). `leaseExpired` is true for a run in an
 active state whose lease has passed (R-BAK-010). The UI ([api-and-ui.md](api-and-ui.md) R-UI-048)
@@ -1062,9 +1067,8 @@ R-OPS-008). Gauges are read from PostgreSQL by every web and worker replica, so 
 reports the same value and dashboards use `max` (R-OPS-007). A replica computes all `backup_run`
 gauges in one evaluation of single-row reads on that small table (Q-BAK-35) and reuses the result
 for 30 s, so the database load of these gauges grows with the replica count only by one cheap
-evaluation per replica and interval; no gauge counts `backup_blob_pin`, which holds one row per blob during a first backup. Counters are
-exported by the backup pod for the duration of its run on its operations port, for clusters that
-scrape Jobs.
+evaluation per replica and interval; no gauge counts `backup_blob_pin`, which holds one row per blob during a first backup. A backup or
+verify pod opens no port (Q-BAK-85): every family is a replica's.
 
 | Family | Type | Labels | Meaning |
 |---|---|---|---|
@@ -1079,8 +1083,9 @@ scrape Jobs.
 | `quader_backup_pinned_blobs` | gauge | — | Pins left, from the active run's `progress` (written by its heartbeat) |
 | `quader_backup_snapshot_open_seconds` | gauge | — | Age of the active run's open snapshot, else 0 |
 | `quader_backup_source_blobs_damaged` | gauge | — | `blobs.damaged` count of the newest successful run |
-| `quader_backup_last_verify_timestamp_seconds`, `quader_backup_last_verify_findings` | gauge | — | Newest `verify` run |
-| `quader_backup_copied_objects_total`, `quader_backup_copied_bytes_total` | counter | `mode` (`server`, `stream`) | Backup pod only |
+| `quader_backup_last_verify_timestamp_seconds`, `quader_backup_last_verify_findings` | gauge | — | `finished_at` and `findings_count` of the newest verification that ended `completed` or `failed` (`backup_verification`, Q-BAK-85); 0 before the first |
+| `quader_backup_verified_snapshot_timestamp_seconds` | gauge | — | `snapshotAt` of the newest complete backup that verification found in the target; no series while it found none |
+| `quader_backup_verify_expected_interval_seconds` | gauge | — | `backup.verify_expected_interval`, from the replica's configuration |
 | `quader_gc_candidates_held_total` | counter | — | Collection candidates kept by a backup hold (R-BAK-007; storage.md) |
 
 **Alerts** (PrometheusRule of [ha-and-helm.md](ha-and-helm.md) R-HA-045). The names
@@ -1095,6 +1100,8 @@ R-HA-045 takes them over (cross-page):
 | `QuaderBackupGlobalHoldLong` | `max(quader_backup_gc_hold{mode="all"}) == 1` | 30m |
 | `QuaderBackupSourceDamage` | `max(quader_backup_source_blobs_damaged) > 0` | 0m |
 | `QuaderBackupVerifyFindings` | `max(quader_backup_last_verify_findings) > 0` | 0m |
+| `QuaderBackupVerifyStale` | `time() - (max(quader_backup_last_verify_timestamp_seconds) > 0) > 1.5 * max(quader_backup_verify_expected_interval_seconds)`, or the timestamp 0 for longer than `verify_expected_interval` | 0m |
+| `QuaderBackupTargetBehind` | `max(quader_backup_last_verify_timestamp_seconds) - max(quader_backup_verified_snapshot_timestamp_seconds) > 1.5 * max(quader_backup_expected_interval_seconds)` | 0m |
 
 - One threshold source. `QuaderBackupStale` reads `backup.expected_interval` through its gauge, the
   same value that the summary returns as `expectedIntervalSeconds`. The API's `overdue` uses the
@@ -1104,10 +1111,14 @@ R-HA-045 takes them over (cross-page):
 - `QuaderBackupFailed` needs no kube-state-metrics and resolves with the next success. R-HA-045's
   current expression, `kube_job_status_failed{…} > 0`, keeps firing for as long as the failed Job
   object is kept by `failedJobsHistoryLimit`, also after later runs succeeded (cross-page).
-- Only with the backup. The chart renders these six alerts only while `backup.enabled` is true
+- Only with the backup. The chart renders these eight alerts only while `backup.enabled` is true
   ([ha-and-helm.md](ha-and-helm.md) R-HA-045, Q-BAK-9): without the CronJob no run ever succeeds,
   and the clause of `QuaderBackupStale` for a backup that never succeeded would fire on every
-  installation that leaves the backup off.
+  installation that leaves the backup off. `QuaderBackupVerifyStale` and `QuaderBackupTargetBehind`
+  are left out also while `backup.verify.suspend` is set.
+- The target, not the run table. `QuaderBackupTargetBehind` compares what the verification found in
+  the target with the backup's own overdue bound, so a success the run table records but the target
+  does not hold (H-555) shows up within one verification (Q-BAK-85).
 
 **Audit events** (catalog of
 [operations-and-observability.md](operations-and-observability.md) R-OPS-016, cross-page), actor
@@ -1140,11 +1151,12 @@ Priority: **MVP** · Covers: OPS-033
 | Principal | Used by | Permissions | Never |
 |---|---|---|---|
 | Target writer | `create`, `delete` | On `<target bucket>/<prefix>/*`: `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject`, `s3:AbortMultipartUpload`, `s3:ListMultipartUploadParts`; on the bucket: `s3:ListBucket` (conditioned on the prefix), `s3:ListBucketMultipartUploads`; for server-side copy additionally `s3:GetObject` on `<blob bucket>/<blob prefix>/sha256/*`; with SSE-KMS `kms:GenerateDataKey`, `kms:Decrypt` | `s3:DeleteObjectVersion`, `s3:BypassGovernanceRetention`, `s3:PutBucket*`, `s3:PutLifecycleConfiguration` |
-| Target reader | `list`, `verify`, `restore` | `s3:GetObject` on the prefix, `s3:ListBucket`; with SSE-KMS `kms:Decrypt` | Any write |
+| Target reader | `list`, `verify`, `restore` | `s3:GetObject` on the prefix, `s3:ListBucket`; with SSE-KMS `kms:Decrypt`. The chart's `secrets.backupTargetReader` in the verify and restore pods (empty: the writer's keys) | Any write |
 | Source blob reader | `create` (streaming copy) | `s3:GetObject` on `<blob prefix>/sha256/*` of each connection (R-BAK-030); with SSE-KMS `kms:Decrypt` | Any write or delete on any connection's bucket |
 | Blob writer | `restore` | The runtime permissions of [storage.md](storage.md) R-STOR-031 on the new installation's prefix | — |
 | Journal reader | `restore` (R-BAK-024) | `s3:GetObject` on `<source blob prefix>/_journal/*` and `s3:ListBucket` conditioned on that prefix, in each of the source's connections' buckets (R-BAK-030); with versioning also `s3:ListBucketVersions` and `s3:GetObjectVersion` | Any write |
-| Database: backup role | `create`, `delete`, `verify` | `SELECT` on every table of the schema; `INSERT`, `UPDATE`, `DELETE` on `backup_run` and `backup_blob_pin`; `EXECUTE` on `backup_record_event()` (Q-BAK-50) | DDL; DML on other tables; `INSERT` on `audit_event` |
+| Database: backup role | `create`, `delete` | `SELECT` on every table of the schema; `INSERT`, `UPDATE`, `DELETE` on `backup_run`, `backup_blob_pin` and `backup_pool_damage`; `EXECUTE` on `backup_record_event()` (Q-BAK-50) | DDL; DML on other tables, `backup_verification` included; `INSERT` on `audit_event` |
+| Database: runtime login | `verify` of the CronJob `<fullname>-backup-verify` (Q-BAK-85) | The replicas' privileges (R-HA-014); it writes `backup_verification` and the marks of `backup_pool_damage` | — |
 | Database: owner | `restore` | The migration credential of [ha-and-helm.md](ha-and-helm.md) R-HA-014 | — |
 
 - **Separation.** Target credentials exist only in backup and restore pods. Web and worker pods
@@ -1152,8 +1164,9 @@ Priority: **MVP** · Covers: OPS-033
   ServiceAccount maps to its own cloud identity under workload identity, and so does the restore
   Job's ServiceAccount `<fullname>-restore`, which holds the target reader, blob writer and journal
   reader rows above ([ha-and-helm.md](ha-and-helm.md) R-HA-060, Q-HA-18): the backup account may
-  not write blobs, and the replicas' account has no access to the target. Neither pod holds Valkey
-  credentials, and the backup pod holds no key ring (R-BAK-012).
+  not write blobs, and the replicas' account has no access to the target. The verify CronJob's
+  ServiceAccount `<fullname>-backup-verify` maps to a target reader of its own (Q-BAK-85). No such
+  pod holds Valkey credentials, and the backup and verify pods hold no key ring (R-BAK-012).
 - **Database role.** The backup pod's database credential is `secrets.databaseBackup`
   ([ha-and-helm.md](ha-and-helm.md) R-HA-030, R-HA-060). In two-role mode, the database
   administrator creates the login role behind it once (Quader never creates roles, R-HA-014;
@@ -1303,8 +1316,10 @@ Acceptance criteria:
 ### R-BAK-019 · Verifying backups
 Priority: **MVP** · Covers: OPS-033
 
-`quader backup verify <id> | --latest | --all [--deep] [--identity-file <path>] [--bytes-per-second N]` checks backups
-without changing them (a backup encrypted client-side only with `--identity-file`, R-BAK-027):
+`quader backup verify <id> | --latest | --all [--deep] [--identity-file <path>] [--bytes-per-second N] [--trigger schedule|manual]`
+checks backups without changing them. `--latest` and `--all` select from the target's listing, never from the run table; a target
+without a complete backup is a finding (`missing`, object `<prefix>/backups/`), exit `5`. Nothing of the checks reads plaintext, so a
+backup encrypted client-side is verified without its key; an `--identity-file` that is given must open it (R-BAK-027). The checks:
 
 - the manifest parses, has a known `format` and names the target's installation;
 - every table file and the blob list exist, and their SHA-256 and sizes match the manifest
@@ -1316,10 +1331,18 @@ without changing them (a backup encrypted client-side only with `--identity-file
   with `--key-ring <dir>`.
 
 Findings are printed one per line (`missing`, `size_mismatch`, `digest_mismatch`,
-`file_checksum_mismatch`) and stored in a `backup_run` row with `operation = 'verify'` when the
-source database is reachable; then every pool object with a finding is also marked in `backup_pool_damage`, so that the next backup
-copies its blob again (R-BAK-032 item 8). The command exits `5` with findings, `0` without. Scheduled
-verification is P1 (see [Deferred](#deferred)).
+`file_checksum_mismatch`); a backup that retention deleted while it was verified has none, only an entry in `superseded`. At its end
+the verification records one row in `backup_verification` (scope, trigger, the newest complete backup of the listing and its snapshot
+time, the number of complete backups, every finding counted, the first 1,000 stored), with the database login the pod holds; every
+pool object with a finding is also marked in `backup_pool_damage`, so that the next backup copies its blob again (R-BAK-032 item 8). The
+command exits `5` with findings, `0` without.
+
+**Scheduled verification** (Q-BAK-85). The CronJob `<fullname>-backup-verify` ([ha-and-helm.md](ha-and-helm.md) R-HA-060) runs
+`verify --latest --trigger schedule` without a key, with the replicas' database login, which the backup's own login is not: the backup
+login may read `backup_verification` and not write it, so a backup cannot record that its target is fine (H-555). A scheduled
+verification that cannot be recorded fails (exit `75` for a database that does not answer, exit `2` with `record_refused` for a login
+that may not write); a manual one logs it and ends by its findings. The replicas turn the newest record into the gauges and the alerts of
+R-BAK-014 and the summary's `verification` (R-API-050).
 
 Acceptance criteria:
 
@@ -1327,6 +1350,11 @@ Acceptance criteria:
   exits `5` and prints `missing <digest>`; `quader_backup_last_verify_findings` reports 1.
 - Overwriting a pool object with other bytes of the same length: `verify` exits `0`, `verify
   --deep` exits `5` with `digest_mismatch`.
+- A scheduled verification with the backup's own login exits `2` with `record_refused` and records
+  nothing; with the replicas' login it records one row the gauges read
+  (`TestR_BAK_019_AScheduledVerificationIsRecordedWhereTheBackupLoginCannotWrite`).
+- A backup encrypted client-side verifies without `--identity-file`; a changed table file is a
+  finding without the key; another recipient's identity exits `6`.
 
 ## Restore
 
@@ -2034,9 +2062,10 @@ Priority: **P1** · Covers: quader-only
 - **The blob list stays plain.** The backup pod reads the previous backup's list for its diff (R-BAK-006) and every retained list for
   the sweep (R-BAK-017), and it holds no private key (R-BAK-028). The list names only pool objects and their sizes, which a lister of
   the pool reads anyway while the pool names blobs by digest (Q-BAK-65 (a), H-1314); it adds which backup held which blob.
-- The backup role needs only the public recipients. `restore` and `verify` take `--identity-file`; when none of its identities is one
-  of the backup's recipients they exit `6` (`identity_mismatch`) and name the recipients' public keys. The chart mounts the recipients
-  in the backup pod only and the identity (`restore.identity.existingSecret`) in the restore Job only.
+- The backup role needs only the public recipients. `restore` takes `--identity-file`; when none of its identities is one of the
+  backup's recipients it exits `6` (`identity_mismatch`) and names the recipients' public keys. `verify` needs none: its sums are over
+  the stored bytes (Q-BAK-85); an `--identity-file` that is given must open the backup, or it exits `6` the same way. The chart mounts
+  the recipients in the backup pod only and the identity (`restore.identity.existingSecret`) in the restore Job only.
 - Pool objects stay unencrypted client-side: they are package content, deduplication across
   backups needs stable bytes, and server-side encryption covers them.
 - The identity is escrowed like the key ring (R-BAK-028); a lost identity makes every backup
@@ -2122,7 +2151,7 @@ Acceptance criteria:
 | OPS-036, OPS-037 | P2 | Repository export and import (a partial, per-repository copy); a backup restores whole installations only |
 | OPS-038 | P2 | Identity-service configuration export; login providers are file configuration (INV-15) |
 | OPS-032 (excluded repositories) | P2 | Excluding individual repositories from a backup; a virtual repository or permission that names an excluded one would restore dangling |
-| quader-only | P1 | Scheduled `verify`, deep or sampled, as a second CronJob with its own alert |
+| quader-only | P1 | A scheduled deep or sampled `verify`; the schedule verifies the newest backup shallow (Q-BAK-85) |
 | quader-only | P1 | Manifest signatures (H-46) |
 | quader-only | P2 | Targets other than S3 (file system, Azure Blob, Google Cloud Storage native APIs) |
 | quader-only | P2 | Restoring one repository or one package from a backup into a running installation |
@@ -2135,10 +2164,10 @@ Acceptance criteria:
   model. Protect the target like the database: separate account or project, server-side
   encryption, restricted readers (R-BAK-015, R-BAK-026). Transient tables with live secrets (UI
   sessions with raw ID tokens, PKCE verifiers) are never exported (R-BAK-004).
-- **Credential separation.** Only backup and restore pods hold target credentials; a compromised
-  web or worker replica cannot read or delete backups. The backup role in turn has read access to
-  the whole database and blob store and write access to the target (H-47). Neither pod holds
-  Valkey credentials.
+- **Credential separation.** Only backup, verify and restore pods hold target credentials; a
+  compromised web or worker replica cannot read or delete backups. The backup role in turn has read
+  access to the whole database and blob store and write access to the target (H-47), and cannot
+  write the record of the verifications (Q-BAK-85). No such pod holds Valkey credentials.
 - **Restore is a security event.** It undoes every access removal made after `snapshotAt`, as a
   PITR restore does (H-37). The restore ends all UI sessions, replays the revocation journal
   (R-BAK-024), writes `system.restored` and prints the warning. Skipping the replay takes an
@@ -2610,7 +2639,8 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-BAK-29 · A verify run stays in state `starting`; what verify and delete do with what they cannot judge
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded for
+`verify` by Q-BAK-85:** a verification is no `backup_run` row any more; the rules for findings below still hold.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2773,7 +2803,8 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-BAK-42 · The verify gauges come from the newest finished verify run and the findings its result stores
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Superseded by Q-BAK-85:** the gauges read the newest `backup_verification` row that ended `completed` or `failed` and its
+`findings_count`, which counts every finding.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3437,6 +3468,79 @@ often under the same key, so the new object has the damaged object's name.
 [repair.go](../../internal/backup/create/repair.go), `werr` of [target.go](../../internal/blob/s3/target.go), `MarkPool` of
 [pooldamage.go](../../internal/backup/pooldamage.go), the migration `00183_backup_pool_damage`.
 
+### Q-BAK-85 · A scheduled keyless verification of the newest backup, recorded where the backup's login cannot write
+
+Status: **Decided by the development agent** under the owner's rules "neither add nor remove knobs unasked" (2026-12-03) and "no
+invented options" (2026-11-29), after his go for the eight global features of 2026-12-06 ("Ja bitte plane jetzt die umsetzung der 8
+Punkte"), of which #79 is "a scheduled keyless `quader backup verify --latest` that does not trust the run table". It supersedes
+Q-BAK-29 and Q-BAK-42 for `verify`, and closes the record half of H-555.
+
+Context: the summary, the overdue mark and the alerts of R-BAK-014 read rows the backup's own login writes, so that login could record a
+success for a backup it never wrote (H-555); and until now a verification recorded its result in the same table, with the same login.
+A scheduled verification is worth something only if its result lands where that login cannot write.
+
+| Option (which login writes the record) | What it means | For | Against |
+|---|---|---|---|
+| (a) The verify CronJob holds the replicas' runtime login and writes a new table `backup_verification`, which the backup login may only read (chosen) | `secrets.database` in the verify pod; the default privileges give the runtime role the new table, the backup role's grant on all tables gives it `SELECT` only | No new login, no new setting; the backup login cannot write the record | One more pod holds the runtime login: no port, ingress denied, short-lived, no key ring, so a compromised verify pod is as bad as a compromised replica, not worse; independence holds only where `database.backup_role` is set |
+| (b) A dedicated verify login `database.verify_role` with its own Secret | Granted `SELECT` on the backup tables and `INSERT`, `DELETE` on `backup_verification` | Least privilege for the verify pod | Two new settings and a third login for the database administrator; against H-555 it buys nothing more than (a) |
+| (c) The worker replicas verify as a task, like `backup-check` | No second CronJob | Fewer objects | The internet-facing replicas would need read access to every backup, which R-BAK-015's split forbids; every table file hashed inside a worker |
+
+**Choice:** (a). The rest of the shape, each by the rule named:
+
+- **A second CronJob `<fullname>-backup-verify`**, rendered with `backup.enabled`, on its own schedule (`backup.verify.schedule`, default
+  `0 7 * * *`, five hours after the backup's default), with its own ServiceAccount, so a workload identity maps it to a role that reads
+  the target only; with static keys `secrets.backupTargetReader` (empty: `secrets.backupTarget`), which the restore Job takes too
+  (R-BAK-015's target reader in every place that only reads). On by default with the backup (simple by default, enterprise defaults
+  generous). Named by its purpose: it runs Quader's own binary (CLAUDE.md's naming rule is for third-party tools).
+- **Shallow `--latest` only.** The owner's sentence names `verify --latest`; a deep or sampled schedule would be a new knob. `--deep`
+  stays a manual run.
+- **Keyless.** The manifest's sums are over the stored bytes, the pool check is `HeadObject` and size, so a verification without
+  `--identity-file` checks a backup encrypted client-side by its stored bytes; an identity that is given must open it (a wrong one stays
+  exit `6`). `--deep` without the identity checks an encrypted connection's copy of such a backup by its record and counts it
+  `notAuthenticated`, as without `--key-ring`. The verify pod holds no age identity, no key ring, no Valkey Secret and no object-store
+  connection Secret.
+- **The selection reads the target, never the run table:** the newest complete backup of the target's listing. An empty target is a
+  finding (`missing`, object `<prefix>/backups/`, "the target holds no complete backup"), exit `5`, the worst answer a verification can
+  give, so it reaches `QuaderBackupVerifyFindings`.
+- **A backup deleted during the run** (retention of a create that finished meanwhile): before the findings are reported, the manifest of
+  every backup with a finding is looked for again; a gone one has no findings, only an entry in `superseded`, and its pool objects are
+  not marked.
+- **Insert-only, one row at the end**, no running state, no lease, no heartbeat: a killed verification records nothing, and
+  `QuaderBackupVerifyStale` reports the gap. The stall rule of R-BAK-013 is kept in process: no progress for `backup.stall_timeout` ends
+  the verification `failed` with `stalled`, exit `75`. Both times of the row are the database's. After its insert the verification
+  deletes the rows older than `backup.run_history` (the key `backup_run` uses). Export class transient.
+- **Recording by trigger.** `--trigger schedule` (the CronJob, and a Job made from it) fails when the record cannot be written: a
+  database that does not answer is exit `75` (the Job retries), a login that may not insert (`42501`) is exit `2` with the code
+  `record_refused` naming H-555 (the Job fails). `--trigger manual` (the default) logs it and ends by its findings.
+- **Bounded record.** At most the first 1,000 findings are stored, `findingsTruncated` and `findings_count` say the rest; the command
+  prints all.
+- **The verification leaves `backup_run`**: the operation `verify` is gone from its check and its rows are deleted (no backward
+  compatibility before the first stable release). `GET /api/v1/system/backups/verifications` lists the record, the summary gains
+  `verification`; the operation filter of the runs loses `verify`.
+- **Replicas export, no pod listens.** `quader_backup_last_verify_*` read the newest verification that ended `completed` or `failed`
+  (an interrupted one says nothing about the target), its `findings_count` (all of them); `quader_backup_verified_snapshot_timestamp_seconds`
+  the snapshot of the newest backup it found (no series while none); `quader_backup_verify_expected_interval_seconds` the new key
+  `backup.verify_expected_interval` (24h), read by the replicas as `backup.expected_interval` is, because the chart cannot read an
+  interval from a cron string. Two alerts, separate from `QuaderBackupStale`: `QuaderBackupVerifyStale` (no verification within 1.5
+  verify intervals, or none in a whole interval) and `QuaderBackupTargetBehind` (the newest backup in the target was older than 1.5
+  backup intervals at the newest verification's end: the run table may record a success the target does not hold). The verify pod opens
+  no listener (TLS everywhere: nothing to serve), and neither does the backup pod any more: its plain-HTTP metrics listener for "clusters
+  that scrape Jobs" could never be scraped, since the chart's NetworkPolicy admits nothing to a Job; the two counters it served
+  (`quader_backup_copied_*_total`) are gone, the run's `blobsCopied` and `bytesCopied` are the record.
+- **No audit event** for a verification (not asked; the table is the record), **no manual-verify panel** (not asked; the manual names
+  `kubectl create job --from=cronjob/<fullname>-backup-verify`).
+
+**Rationale:** (a) closes exactly the gap H-555 names, the backup login can no longer write the record the summary, the gauges and the
+alerts read about the target, with no new login and no new setting. (b) protects against a compromised verify pod, which holds nothing a
+replica does not already hold. (c) gives the internet-facing replicas read access to every backup, which the backup design was built to
+prevent. The development agent would revisit (b) if the verify pod ever holds something a replica does not.
+
+**Applied in the spec:** R-BAK-009, R-BAK-010, R-BAK-013, R-BAK-014, R-BAK-015, R-BAK-019, R-BAK-027, Deferred, H-555; R-API-050;
+R-HA-031, R-HA-045, R-HA-060. Code: [verify.go](../../internal/backup/verify/verify.go),
+[verification.go](../../internal/backup/verification.go), [backup_verify.go](../../cmd/quader/backup_verify.go),
+[collector.go](../../internal/backup/gauges/collector.go), [backups_api.go](../../internal/api/v1/backups_api.go), the migration
+`00207_backup_verification`, the chart's [backup.yaml](../../deploy/helm/quader/templates/backup.yaml).
+
 ## What this does not cover
 
 ### H-46 · Backup integrity is not authenticated
@@ -3504,7 +3608,7 @@ Component: `backup_run` and the hold of R-BAK-007. Subject: storage reclamation.
 
 ### H-555 · The run history is only as trustworthy as the backup role
 
-Component: `backup_run`, the API of R-API-050 and the alerts of R-BAK-014. Subject: the statement "the last backup succeeded". The summary, the overdue mark and `QuaderBackupStale` are computed from rows that the backup role writes, so a compromised role or a process with write access to the table can record a success for a backup that was never written. Live in the MVP. The check that does not depend on the table is `quader backup list` and `quader backup verify --latest`, which read the target. Mitigation: restrict the grant to the two tables (R-BAK-015), and run `verify` regularly (scheduled verification is P1, Deferred).
+Component: `backup_run`, the API of R-API-050 and the alerts of R-BAK-014. Subject: the statement "the last backup succeeded". The summary, the overdue mark and `QuaderBackupStale` are computed from rows that the backup role writes, so a compromised role or a process with write access to the table can record a success for a backup that was never written. The scheduled verification (Q-BAK-85) checks that statement against the target: it selects the newest backup from the target's listing, not from the table, and records what it found in `backup_verification`, which the backup role may read and not write; `QuaderBackupTargetBehind` fires when the target's newest backup is older than the run table's bound, and `QuaderBackupVerifyFindings` when it has findings or the target holds none. What stays open, each live today: (1) **a consistent fake backup**: a backup login that also writes a complete, self-consistent backup into the target passes the verification, because manifests carry no signature (H-46, #29, parked); (2) **installations without `database.backup_role`**: the backup pod holds the runtime login, which writes `backup_verification` too; the summary's `verification.backupLoginSeparate` is false there and the Backups tab says so; (3) **between two verifications** (a day by default) the run table alone speaks. Mitigation: set `database.backup_role` (R-BAK-015), Object Lock on the target, and the alerts above.
 
 ### H-557 · A replay writes no audit event per changed object
 

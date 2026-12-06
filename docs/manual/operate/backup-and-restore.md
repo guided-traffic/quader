@@ -86,23 +86,37 @@ The read-only tab shows the last success, **Overdue** past 1.5 times the expecte
 
 ## Check that a backup restores
 
-Only the backup Jobs hold the target's credentials, so run it as a Job from the CronJob:
+The CronJob `quader-backup-verify` checks the newest backup in the target every day at 07:00 (`backup.verify.schedule`), without a
+key: the manifest, the table files and that every blob object exists at its size. It picks the backup from the target itself, not
+from the run record, and records what it found where the backup's own login cannot write, so a backup cannot claim a success the
+target does not hold. Give it a read-only key with `secrets.backupTargetReader` (the restore Job uses it too), or a read-only role
+through `backup.verify.serviceAccount.annotations`.
+
+| Alert | Fires when |
+|---|---|
+| `QuaderBackupVerifyFindings` | the newest verification found missing or damaged objects, or no complete backup at all |
+| `QuaderBackupTargetBehind` | the newest backup in the target was older than 1.5 times `config.backup.expected_interval` when it was verified |
+| `QuaderBackupVerifyStale` | no verification within 1.5 times `config.backup.verify_expected_interval` (24h) |
+
+Verify by hand from the same CronJob, deep if you like:
 
 ```shell
+# example: verify the newest backup now
+kubectl -n quader create job quader-verify-now --from=cronjob/quader-backup-verify
 # example: verify the newest backup, deep
-kubectl -n quader create job quader-backup-verify \
-    --from=cronjob/quader-backup --dry-run=client -o json \
+kubectl -n quader create job quader-verify-deep \
+    --from=cronjob/quader-backup-verify --dry-run=client -o json \
   | jq '.spec.template.spec.containers[0].args =
         ["backup", "verify", "--latest", "--deep"]' \
   | kubectl -n quader create -f -
-kubectl -n quader logs -f job/quader-backup-verify
+kubectl -n quader logs -f job/quader-verify-deep
 ```
 
-`verify` checks the manifest, the table files and every blob object; `--deep` downloads and hashes each, and `--key-ring <dir>`
-decrypts encrypted ones. An encrypted backup needs `--identity-file` from your mounted identity Secret. Findings exit `5`
-and fire `QuaderBackupVerifyFindings`; the next backup copies each damaged blob again, or names it in its warnings. Nothing verifies
-on a schedule; only a restore into a second namespace proves the installation comes back. `backup list` and `backup delete <id>`
-run the same way. A backup is complete when `<prefix>/backups/<id>/manifest.json` exists.
+`--deep` downloads and hashes every blob object, and `--key-ring <dir>` decrypts encrypted ones. Findings exit `5`; the next backup
+copies each damaged blob again, or names it in its warnings. With the single database login (no `database.backup_role`) the backup
+could write the record too; give the backup a login of its own. Only a restore into a second namespace proves the installation comes
+back. `backup list` and `backup delete <id>` run as Jobs from `quader-backup`. A backup is complete when
+`<prefix>/backups/<id>/manifest.json` exists.
 
 ## Restore a backup
 

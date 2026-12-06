@@ -150,7 +150,7 @@ release (the fixed list `npm`, `NuGet`, spelled as OSV spells them), `mode: repo
 The `backup` section ([backup.go](../../internal/config/backup.go), [backup.md](backup.md)): `target.*` (endpoint, region, bucket, prefix, `force_path_style`, `allow_insecure_endpoint`,
 `ca_file`, `storage_class`, `allow_same_bucket`, `credentials.*` (`source`, `role_arn`, `web_identity_token_file`, `sts_endpoint`, `access_key_id_file`, `secret_access_key_file`, `session_token_file`, the type `StorageS3Credentials`), `sse.*` with the default `s3`), `database.*` (`parallel`, `lock_timeout`,
 `migration_wait`, `part_size`), `copy.*` (`concurrency`, `server_side`, `part_size`, `check_existing`, `bytes_per_second`), `compression_level`, `exclude.remote_caches`, `retention.*`
-(`keep_last`, `keep_within`, `sweep_interval`), `expected_interval`, `manual_run.*`, `lease_duration`, `heartbeat_interval`, `stall_timeout`, `finalize_timeout`, `verify_sample`, `run_history` and
+(`keep_last`, `keep_within`, `sweep_interval`), `expected_interval`, `verify_expected_interval`, `manual_run.*`, `lease_duration`, `heartbeat_interval`, `stall_timeout`, `finalize_timeout`, `verify_sample`, `run_history` and
 `revocation_journal.*` (`enabled`, `ship_interval`, `replay_margin`), each with the default of R-BAK-011 and R-HA-054. `Backup.Validate` refuses the combinations R-BAK-011 names (the lease
 against the heartbeat and the finalize timeout, `migration_wait` against `stall_timeout`, the target prefix and endpoint, the credential and SSE modes), and `Config.validateBackupCoupling`
 refuses a target on the blob store's endpoint and bucket unless `allow_same_bucket` is set (R-BAK-002). The command `quader backup` loads the configuration as `CommandBackup`, which requires
@@ -408,7 +408,7 @@ What a key's description does not say:
 ### The backup section
 
 The section of [internal/config/backup.go](../../internal/config/backup.go) ([R-BAK-011](../spec/backup-and-restore.md#r-bak-011--configuration)).
-Of this section the replicas use `expected_interval`, `manual_run`, `revocation_journal`, `recovery_window` and `object_versioning`;
+Of this section the replicas use `expected_interval`, `verify_expected_interval`, `manual_run`, `revocation_journal`, `recovery_window` and `object_versioning`;
 the target is used by the backup and restore pods alone, and its credential files exist only there.
 
 The chart sets `backup.manual_run`, `backup.source`, `backup.target.ca_file` and `access_key_id_file`, `secret_access_key_file` and

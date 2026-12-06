@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -31,7 +32,6 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
-	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
@@ -263,8 +263,29 @@ type rig struct {
 	tgt    target.Store
 	mutate func(*create.Deps)
 	// role is the database credential of the run; empty means the stack's superuser.
-	dbCfg   *config.Database
-	metrics *backup.Metrics
+	dbCfg  *config.Database
+	copies *copyCounter
+}
+
+// copyCounter counts the pool objects a run copied, by mode (create.CopyCounter).
+type copyCounter struct {
+	mu     sync.Mutex
+	byMode map[string]int
+}
+
+func (c *copyCounter) Copied(mode string, _ int64) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.byMode == nil {
+		c.byMode = map[string]int{}
+	}
+	c.byMode[mode]++
+}
+
+func (c *copyCounter) count(mode string) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.byMode[mode]
 }
 
 func (in *install) backupConfig(t testing.TB) config.Backup {
@@ -334,10 +355,10 @@ func (in *install) pipeline(r *rig) (*create.Pipeline, *postgres.DB) {
 			ID: config.DefaultConnectionID, Objects: in.obj, Endpoint: config.NormalizeEndpoint(in.s3cfg.Endpoint), Bucket: in.s3cfg.Bucket, ServerSide: true,
 		}}),
 		Target: r.tgt, Events: backup.NewPGEvents(db, instance, quiet),
-		Metrics: r.metrics, Log: quiet,
+		Log: quiet,
 	}
-	if d.Metrics == nil {
-		d.Metrics = backup.NewMetrics(observability.NewMetrics(meta.RoleBackup))
+	if r.copies != nil {
+		d.Copies = r.copies
 	}
 	if r.mutate != nil {
 		r.mutate(&d)

@@ -3486,8 +3486,22 @@ its NetworkPolicy. While it is off, `NOTES.txt` says so and names the two values
   command ([api-and-ui.md](api-and-ui.md) R-API-050, Q-API-10); no API endpoint starts a backup.
   The backup alerts read `backup.expected_interval` through the gauge
   `quader_backup_expected_interval_seconds`, so the chart needs no threshold value of its own
-  (R-HA-045); the six alerts of the backup runs are rendered only while `backup.enabled` is true
+  (R-HA-045); the eight alerts of the backup runs and its verification are rendered only while `backup.enabled` is true
   (Q-HA-17).
+
+**Verify CronJob** ([backup-and-restore.md](backup-and-restore.md) R-BAK-019, Q-BAK-85). With the backup the chart renders the CronJob
+`<fullname>-backup-verify`, its ServiceAccount `<fullname>-backup-verify` (`backup.verify.serviceAccount.*`) and its NetworkPolicy
+(`ingress: []`). It runs `quader backup verify --latest --trigger schedule` on `backup.verify.schedule` (default `"0 7 * * *"`, the dialect
+and time zone of the backup's), `concurrencyPolicy: Forbid`, `suspend` from `backup.verify.suspend` or a restore as the backup's, its
+`startingDeadlineSeconds`, history limits, `backoffLimit`, grace period and resources from `backup.verify.*`, and the backup's placement
+and extension values (`nodeSelector`, `tolerations`, `affinity`, `priorityClassName`, `podAnnotations`, `podLabels`, `extraEnv`,
+`extraVolumes`, `extraVolumeMounts`). Its pod failure policy fails the Job on exit 2, 5 and 6 (a configuration error, a finding, a
+precondition) and retries 75 and 1. The pod mounts the scope `backup-verify`: the replicas' database login `secrets.database` (never
+`secrets.databaseBackup`, so the backup's own login cannot write what the verification records, H-555), the database's CA and client
+certificate, the target's reader `secrets.backupTargetReader` or else `secrets.backupTarget`, `secrets.backupTargetCA` and the trusted CA;
+no key ring, no age identity or recipients, no Valkey and no object-store connection Secret. It opens no listener and has no probe.
+`config.backup.verify_expected_interval` (24h) is how often the replicas expect a verification, the threshold of
+`QuaderBackupVerifyStale` (R-HA-045). The restore Job reads the target with `secrets.backupTargetReader` too, when it is given.
 
 **Where the target may live** (R-BAK-002, R-BAK-015):
 
@@ -4216,6 +4230,8 @@ from it, R-HA-029 and [Q-HA-374](#q-ha-374--the-chart-refuses-a-fullname-too-lon
 | Job (hook) | `<fullname>-post-restore` | `postRestore.enabled` |
 | CronJob | `<fullname>-backup` | `backup.enabled` (R-HA-060) |
 | ServiceAccount | `<fullname>-backup` | `backup.enabled` and `backup.serviceAccount.create` |
+| CronJob | `<fullname>-backup-verify` | `backup.enabled` (R-HA-060, backup-and-restore.md Q-BAK-85) |
+| ServiceAccount | `<fullname>-backup-verify` | `backup.enabled` and `backup.verify.serviceAccount.create` |
 | PodDisruptionBudget | per Deployment, none for Jobs | `podDisruptionBudget.enabled` of the role or pool |
 | HorizontalPodAutoscaler (`autoscaling/v2`) | per Deployment | `autoscaling.enabled` of the role or pool |
 | Ingress | `<fullname>`: per host the path rules of R-HA-037 to the role Services | `ingress.enabled` |
@@ -4391,8 +4407,9 @@ R-AUTH-014: a replica that still holds a rotated local administrator password re
 | `secrets.valkeySentinel` (same pods) | `username` (optional), `password` | `/var/run/secrets/quader/valkey-sentinel/` | `valkey.sentinel.username_file`, `valkey.sentinel.password_file` |
 | `secrets.valkeyCA` (same pods) | `ca.crt` | `/var/run/secrets/quader/valkey-ca/` | `valkey.tls.ca_file` |
 | `secrets.valkeyClientCert` (same pods) | `tls.crt`, `tls.key` | `/var/run/secrets/quader/valkey-client/` | `valkey.tls.cert_file`, `valkey.tls.key_file` |
-| `secrets.backupTarget` (backup and restore pods; only with `source: static`) | `access-key-id`, `secret-access-key`, `session-token` (only with `sessionTokenKey`) | `/var/run/secrets/quader/backup-target/` | `backup.target.credentials.access_key_id_file`, `…secret_access_key_file`, `…session_token_file` |
-| `secrets.backupTargetCA` (backup and restore pods; Q-HA-146) | `ca.crt` | `/var/run/secrets/quader/backup-target-ca/` | `backup.target.ca_file` |
+| `secrets.backupTarget` (backup pods, and the verify and restore pods without a reader; only with `source: static`) | `access-key-id`, `secret-access-key`, `session-token` (only with `sessionTokenKey`) | `/var/run/secrets/quader/backup-target/` | `backup.target.credentials.access_key_id_file`, `…secret_access_key_file`, `…session_token_file` |
+| `secrets.backupTargetReader` (the verify and restore pods in place of `secrets.backupTarget`; only with `source: static`; backup-and-restore.md Q-BAK-85) | the same keys | `/var/run/secrets/quader/backup-target/` | the same keys |
+| `secrets.backupTargetCA` (backup, verify and restore pods; Q-HA-146) | `ca.crt` | `/var/run/secrets/quader/backup-target-ca/` | `backup.target.ca_file` |
 | `secrets.oidc[]` (one entry per provider ID; only the pods of role `api` (its main Deployment, its pools and its endpoint pools); never a pod of `packages`, worker, backup, migration or restore pods, R-AUTH-042, Q-HA-79) | `client-secret` | `/var/run/secrets/quader/oidc-<id>/` | `client_secret_file` of the provider with that `id` in `config.auth.oidc.providers` |
 | `secrets.breakGlass` (the same pods as `secrets.oidc[]`, R-AUTH-014, R-AUTH-042) | `password` | `/var/run/secrets/quader/break-glass/` | `auth.break_glass.password_file`; empty value → `auth.break_glass.enabled: false` |
 | `secrets.ciProviders[]` (one entry per connection name; the same pods as `secrets.oidc[]`, [ci-federation.md](ci-federation.md) R-CI-037) | `client-secret` | `/var/run/secrets/quader/ci-provider-<name>/` | `client_secret_file` of the entry with that `name` in `config.ci.providers`; the chart renders the whole list |
@@ -4993,6 +5010,7 @@ config:
       keep_within: 0s                   # count only; example: 720h
       sweep_interval: 168h              # full pool sweep (R-BAK-017)
     expected_interval: 24h              # drives QuaderBackupStale through its gauge (R-HA-045, R-BAK-014)
+    verify_expected_interval: 24h       # how often backup.verify.schedule verifies; drives QuaderBackupVerifyStale (backup-and-restore.md Q-BAK-85)
     lease_duration: 5m
     heartbeat_interval: 15s             # × 4 ≤ lease_duration
     stall_timeout: 30m                  # a run without progress cancels itself (R-BAK-013)
@@ -5131,6 +5149,11 @@ secrets:
     keyKey: tls.key
   backupTarget:
     existingSecret: ""                  # required with config.backup.target.credentials.source static while backup.enabled or restore.enabled
+    accessKeyIdKey: access-key-id
+    secretAccessKeyKey: secret-access-key
+    sessionTokenKey: ""                 # empty = no session token
+  backupTargetReader:                   # R-BAK-015's target reader for the verify and restore pods; empty = backupTarget (backup-and-restore.md Q-BAK-85)
+    existingSecret: ""                  # example: quader-backup-target-reader
     accessKeyIdKey: access-key-id
     secretAccessKeyKey: secret-access-key
     sessionTokenKey: ""                 # empty = no session token
@@ -5490,6 +5513,24 @@ backup:
   extraEnv: []
   extraVolumes: []                      # the backup pod's own, like extraEnv: the global extraVolumes reach the Deployments only (Q-HA-149); a file the configuration names (proxy.outbound.tls.ca_files) must exist here
   extraVolumeMounts: []
+  verify:                               # the CronJob <fullname>-backup-verify (backup-and-restore.md R-BAK-019, Q-BAK-85); placement and extension values are the backup's above
+    schedule: "0 7 * * *"               # five hours after the backup's default; the dialect of backup.schedule
+    suspend: false                      # rendered true while restore.enabled, postRestore.enabled or postRestore.hold
+    startingDeadlineSeconds: 3600
+    successfulJobsHistoryLimit: 3
+    failedJobsHistoryLimit: 3
+    backoffLimit: 2                     # evictions are not counted; 2, 5 and 6 fail the Job (podFailurePolicy)
+    terminationGracePeriodSeconds: 60
+    resources:
+      requests:
+        cpu: 250m
+        memory: 128Mi
+      limits:
+        memory: 1Gi
+    serviceAccount:
+      create: true
+      name: ""                          # <fullname>-backup-verify
+      annotations: {}                   # example (IRSA, read on the target only): {eks.amazonaws.com/role-arn: "arn:aws:iam::123456789012:role/quader-backup-verify"}
 
 restore:
   enabled: false                        # renders the restore Job, no migration Job, a suspended CronJob (Q-HA-18)
@@ -6146,7 +6187,7 @@ selecting its pods by the selector labels of R-HA-028, with `policyTypes: [Ingre
 | `<fullname>-vuln-scanner-trivy` (R-HA-065) | from the pods of the worker Deployment that claims the queue `vuln` (the worker pool that lists it, else `<fullname>-worker`), by their selector labels | none | as above |
 | `<fullname>-malware-scanner-clamav` (R-HA-068), `<fullname>-malware-updater-freshclam` (R-HA-069) | from the pods of the worker Deployments that claim the queue `malware`, by their selector labels | none | as above |
 | `<fullname>-packages` (the main Deployment), one rule more | beside its 8080 rule of the first row, port 8082 of the scan listener (R-HA-066) from the pods of `<fullname>-vuln-scanner-trivy`, `<fullname>-malware-scanner-clamav` and `<fullname>-malware-updater-freshclam` only | as the first row | as the first row |
-| `<fullname>-migrate`, `<fullname>-backup`, `<fullname>-restore` | none | none | none: `ingress: []` |
+| `<fullname>-migrate`, `<fullname>-backup`, `<fullname>-backup-verify`, `<fullname>-restore` | none | none | none: `ingress: []` |
 
 - Every rule names its port, and every rule with a port carries the `from` of its row. A row whose `from` list is empty
   for 8081 (neither an `ops.from` peer nor a `probeCIDRs` entry) leaves the 8081 rule out rather than rendering an empty
@@ -6301,8 +6342,8 @@ earliest an hour after the summary that first counted the copy. The queue's age 
 `QuaderStorageScrubBehind` by the scrub (package D, [internal/blob/scrub/metrics.go](../../internal/blob/scrub/metrics.go)), from the
 query `ScrubOverdue`.
 
-Every alert of the table is rendered and tested (phase 7): `QuaderBackupCheckFailed` (R-HA-023, the stored report of the task `backup-check`), `QuaderRevocationJournalBacklog` (R-HA-054) and the six alerts of the backup runs, `QuaderBackupStale`, `QuaderBackupFailed`,
-`QuaderBackupRunningLong`, `QuaderBackupGlobalHoldLong`, `QuaderBackupSourceDamage` and `QuaderBackupVerifyFindings`
+Every alert of the table is rendered and tested (phase 7): `QuaderBackupCheckFailed` (R-HA-023, the stored report of the task `backup-check`), `QuaderRevocationJournalBacklog` (R-HA-054) and the eight alerts of the backup runs and its verification, `QuaderBackupStale`, `QuaderBackupFailed`,
+`QuaderBackupRunningLong`, `QuaderBackupGlobalHoldLong`, `QuaderBackupSourceDamage`, `QuaderBackupVerifyFindings`, `QuaderBackupVerifyStale` and `QuaderBackupTargetBehind`
 ([backup-and-restore.md](backup-and-restore.md) R-BAK-014), each with a rule test in which it fires and one in which it stays silent. The
 two gauges that have no series until the event happened (Q-OPS-180) are handled in the expressions: `QuaderBackupFailed` reads the last success
 as `or vector(0)`, and `QuaderBackupStale` has a clause for a backup that never succeeded ([Q-OPS-182](operations-and-observability.md#q-ops-182--the-clause-of-quaderbackupstale-for-a-backup-that-never-succeeded-reads-its-window-from-the-chart)).
@@ -6387,6 +6428,8 @@ templates over metrics the MVP already exports, so the change adds no backend wo
 | `QuaderBackupGlobalHoldLong` | `max(quader_backup_gc_hold{mode="all"}) == 1` (R-BAK-014) | 30m | warning |
 | `QuaderBackupSourceDamage` | `max(quader_backup_source_blobs_damaged) > 0` (R-BAK-014) | 0m | critical |
 | `QuaderBackupVerifyFindings` | `max(quader_backup_last_verify_findings) > 0` (R-BAK-014) | 0m | critical |
+| `QuaderBackupVerifyStale` | `time() - (max(quader_backup_last_verify_timestamp_seconds) > 0) > 1.5 * max(quader_backup_verify_expected_interval_seconds)`, or no verification one `config.backup.verify_expected_interval` after the replicas first reported; not while `backup.verify.suspend` (backup-and-restore.md Q-BAK-85) | 0m | warning |
+| `QuaderBackupTargetBehind` | `max(quader_backup_last_verify_timestamp_seconds) - max(quader_backup_verified_snapshot_timestamp_seconds) > 1.5 * max(quader_backup_expected_interval_seconds)`; not while `backup.verify.suspend` (Q-BAK-85) | 0m | critical |
 
 Metric names come from [operations-and-observability.md](operations-and-observability.md) R-OPS-008
 and [storage.md](storage.md); `quader_storage_blobs_damaged_total{status}` is storage.md's

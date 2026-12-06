@@ -100,10 +100,10 @@ spec:
     - Ingress
   ingress: []
 {{- /*
-The Jobs of quader backup and the post-restore Job open no port (R-HA-060, R-HA-042): their policies select their pods and admit nothing, as the
-migration Job's does. They hold the credentials of the backup target, so no pod reaches them.
+The Jobs of quader backup (the backup, the verify and the restore pods) and the post-restore Job open no port (R-HA-060, R-HA-042, Q-BAK-85): their
+policies select their pods and admit nothing, as the migration Job's does. They hold the credentials of the backup target, so no pod reaches them.
 */}}
-{{- range $kind, $key := dict "backup" "backup" "restore" "restore" "post-restore" "postRestore" }}
+{{- range $kind, $key := dict "backup" "backup" "backup-verify" "backup" "restore" "restore" "post-restore" "postRestore" }}
 {{- if (get $.Values $key).enabled }}
 ---
 apiVersion: networking.k8s.io/v1

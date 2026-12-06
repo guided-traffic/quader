@@ -26,7 +26,8 @@ The names the chart builds from <fullname> alone that Kubernetes limits (R-HA-02
 quader.tlsKindTable and the kind's name in its certificate, DNS labels of at most 63 characters, for every kind of the table whether
 this release renders it or not, so that switching a kind on never fails for its name; the Services <fullname>-ops,
 <fullname>-packages-scan and <fullname>-malware-scanner-clamav-pods (Q-HA-500), the longest of them; the Jobs <fullname>-migrate, <fullname>-restore and <fullname>-post-restore-<8 hex>, whose name is a label
-value of their pods; and the CronJob <fullname>-backup, at most 52, because its controller names a Job <CronJob>-<10 digits>. The
+value of their pods; and the CronJobs <fullname>-backup and <fullname>-backup-verify, at most 52, because their controller names a
+Job <CronJob>-<10 digits>. The
 tightest of them decides how long <fullname> may be: the render fails naming that name and the longest release name and
 fullnameOverride that fit. A name that carries a value of the installation (a pool, an endpoint) is checked with that value
 (quader.validatePools, quader.validateEndpoints). Argument: the root context.
@@ -44,7 +45,9 @@ fullnameOverride that fit. A name that carries a value of the installation (a po
 {{- $names = append $names (dict "object" "Job" "suffix" $s "len" (len $s) "max" 63) -}}
 {{- end -}}
 {{- $names = append $names (dict "object" "Job" "suffix" "post-restore-<8 hex>" "len" (add (len "post-restore-") 8) "max" 63) -}}
-{{- $names = append $names (dict "object" "CronJob" "suffix" "backup" "len" (len "backup") "max" 52) -}}
+{{- range $s := list "backup" "backup-verify" -}}
+{{- $names = append $names (dict "object" "CronJob" "suffix" $s "len" (len $s) "max" 52) -}}
+{{- end -}}
 {{- $room := -1 -}}
 {{- $tight := dict -}}
 {{- range $n := $names -}}

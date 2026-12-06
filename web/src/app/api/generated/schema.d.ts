@@ -8308,7 +8308,7 @@ export interface paths {
         };
         /**
          * List backup verifications
-         * @description The verifications of the backup target (R-BAK-019, R-API-050, Q-BAK-88), newest first, from `backup_verification`: what
+         * @description The verifications of the backup target (R-BAK-019, R-API-050, Q-BAK-85), newest first, from `backup_verification`: what
          *     `quader backup verify` found in the target, written at its end with the replicas' database login, which the backup's own
          *     login (`database.backup_role`) may read but not write, so a backup cannot record that its target is fine (H-555). The
          *     scheduled CronJob `<fullname>-backup-verify` verifies the newest complete backup without a key; a manual run records
@@ -8340,7 +8340,7 @@ export interface paths {
          *     when the last success is older than 1.5 times `expectedIntervalSeconds`, the condition on which `QuaderBackupStale`
          *     fires, so API, UI and alert agree; `null` when no run has succeeded. `storedBackups` and `retention` come from the
          *     newest create or delete run that listed the target (Q-API-11) and are `null` until such a run exists. `verification`
-         *     is the state of the scheduled verification of the target (R-BAK-019, Q-BAK-88): the newest verification that ended
+         *     is the state of the scheduled verification of the target (R-BAK-019, Q-BAK-85): the newest verification that ended
          *     `completed` or `failed`, its overdue mark after 1.5 times `verification.expectedIntervalSeconds` (the condition of
          *     `QuaderBackupVerifyStale`) and `targetBehind`, the condition of `QuaderBackupTargetBehind`.
          */
@@ -21457,7 +21457,7 @@ export interface components {
              */
             snapshotAt: string;
         };
-        /** @description One row of `backup_verification` in the names of R-API-003 (R-BAK-019, Q-BAK-88). */
+        /** @description One row of `backup_verification` in the names of R-API-003 (R-BAK-019, Q-BAK-85). */
         BackupVerification: {
             /** Format: uuid */
             id: string;
@@ -21527,7 +21527,7 @@ export interface components {
             } | null;
         };
         /**
-         * @description The scheduled verification of the target (R-BAK-019, Q-BAK-88). `overdue` is true when the newest verification is older
+         * @description The scheduled verification of the target (R-BAK-019, Q-BAK-85). `overdue` is true when the newest verification is older
          *     than 1.5 times `expectedIntervalSeconds` (`backup.verify_expected_interval`), the condition of `QuaderBackupVerifyStale`;
          *     `null` before the first. `targetBehind` is true when the newest backup that verification found in the target was older,
          *     at the verification's end, than 1.5 times the backup's `expectedIntervalSeconds`, the condition of

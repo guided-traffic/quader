@@ -4,13 +4,13 @@ import { lit, psql } from './seed';
  * The backup runs of the renders (R-UI-048, R-API-050): the profile runs no backup lane, so its Backups tab and the documentation's shot of
  * it showed only "No backup yet". The seed writes the runs a week of a nightly schedule leaves: the last create completed three hours ago and
  * listed the target (its retention and the three backups it kept), the one before completed with a warning, one failed for a stalled copy
- * (older than the last success, so the status names no failure), and an operator's verify. Times are relative to the seed's clock; the IDs
+ * (older than the last success, so the status names no failure); a verification is no run (backup_verification). Times are relative to the seed's clock; the IDs
  * are fixed, so a second run replaces the rows.
  */
 
 interface BackupRunSeed {
   readonly id: string;
-  readonly operation: 'create' | 'verify';
+  readonly operation: 'create';
   readonly state: 'completed' | 'completed_with_warnings' | 'failed';
   readonly trigger: 'schedule' | 'manual';
   /** Hours before the seed when it started, and minutes it took. */
@@ -93,18 +93,6 @@ const runs: readonly BackupRunSeed[] = [
     result: null,
     error: { code: 'stalled' },
   },
-  {
-    id: '01938f2a-6c10-7a00-8000-0000000000b4',
-    operation: 'verify',
-    state: 'completed',
-    trigger: 'manual',
-    startedHoursAgo: 75.5,
-    minutes: 6,
-    pod: 'quader-backup-verify-5f7c2',
-    backup: false,
-    result: { outcome: 'completed', damaged: 0 },
-    error: null,
-  },
 ];
 
 /** A timestamp of the seed's clock `hours` ago, as SQL. */
@@ -113,9 +101,8 @@ const ago = (hours: number): string => `now() - make_interval(secs => ${Math.rou
 /** A backup's ID as the lane writes it, `<snapshot UTC as yyyymmddThhmmssZ>-<4 hex>`, from the snapshot's SQL time. */
 const backupId = (at: string, suffix: string): string => `to_char((${at}) AT TIME ZONE 'UTC', 'YYYYMMDD"T"HH24MISS"Z"') || ${lit(`-${suffix}`)}`;
 
-/** The progress the run's last heartbeat left (R-BAK-009): a create's tables and copied blobs, a verify's none. */
+/** The progress the run's last heartbeat left (R-BAK-009): a create's tables and copied blobs. */
 function progress(r: BackupRunSeed): string {
-  if (r.operation !== 'create') return `'{}'::jsonb`;
   const copied = typeof r.result?.['blobsCopied'] === 'number' ? (r.result['blobsCopied'] as number) : 52;
   const bytes = typeof r.result?.['bytesCopied'] === 'number' ? (r.result['bytesCopied'] as number) : 610_000_000;
   return `${lit(JSON.stringify({ tablesDone: 58, tablesTotal: 58, blobsToCopy: r.state === 'failed' ? 214 : copied, blobsCopied: copied, bytesCopied: bytes }))}::jsonb`;

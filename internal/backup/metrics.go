@@ -7,10 +7,11 @@ import (
 )
 
 // The metric families of the backup lane (R-BAK-014, operations-and-observability.md R-OPS-008). The gauges are read from
-// PostgreSQL by every web and worker replica with one query on backup_run, reused for 30 seconds, so every replica reports
-// the same value and dashboards use max; the counters are exported by the backup pod for the duration of its run. The names
-// are the contract of the alert rules in the chart (R-HA-045). The families that carry a timestamp of an event that may never
-// have happened (the last success, the last failure) have no series until it did, so a rule can tell "never" from a value.
+// PostgreSQL by every web and worker replica with single-row queries on backup_run and backup_verification, reused for 30 seconds,
+// so every replica reports the same value and dashboards use max. A backup or verify pod opens no listener (Q-BAK-85): every family
+// comes from the replicas. The names are the contract of the alert rules in the chart (R-HA-045). The families that carry a
+// timestamp of an event that may never have happened (the last success, the last failure, the snapshot of the newest verified
+// backup) have no series until it did, so a rule can tell "never" from a value.
 const (
 	MetricLastSuccess      = "quader_backup_last_success_timestamp_seconds"
 	MetricLastFailure      = "quader_backup_last_failure_timestamp_seconds"
@@ -27,8 +28,8 @@ const (
 	MetricSourceDamaged    = "quader_backup_source_blobs_damaged"
 	MetricLastVerify       = "quader_backup_last_verify_timestamp_seconds"
 	MetricLastVerifyFinds  = "quader_backup_last_verify_findings"
-	MetricCopiedObjects    = "quader_backup_copied_objects_total"
-	MetricCopiedBytes      = "quader_backup_copied_bytes_total"
+	MetricVerifiedSnapshot = "quader_backup_verified_snapshot_timestamp_seconds"
+	MetricVerifyExpected   = "quader_backup_verify_expected_interval_seconds"
 	MetricCheckOK          = "quader_backup_check_ok"
 )
 
@@ -44,7 +45,9 @@ type Metrics struct {
 	GCHold                                   *prometheus.GaugeVec // mode
 	PinnedBlobs, SnapshotOpen, SourceDamaged prometheus.Gauge
 	LastVerify, LastVerifyFindings           prometheus.Gauge
-	CopiedObjects, CopiedBytes               *prometheus.CounterVec // mode
+	// VerifiedSnapshot has no series while no verification found a backup in the target (Q-BAK-85).
+	VerifiedSnapshot       *prometheus.GaugeVec
+	VerifyExpectedInterval prometheus.Gauge
 	// CheckOK is the result of the platform checks of R-HA-023, set from the stored report of the task backup-check
 	// (internal/backup/platform); a check that is not declared or not readable has no series.
 	CheckOK *prometheus.GaugeVec // check, connection (empty for the checks of the database and the configuration)
@@ -68,19 +71,11 @@ func NewMetrics(m *observability.Metrics) *Metrics {
 		PinnedBlobs:        g(MetricPinnedBlobs, "Pins left, from the active run's progress."),
 		SnapshotOpen:       g(MetricSnapshotOpen, "Age of the active run's open snapshot, else 0."),
 		SourceDamaged:      g(MetricSourceDamaged, "Damaged blobs recorded by the newest successful create run."),
-		LastVerify:         g(MetricLastVerify, "Finish time of the newest verify run."),
-		LastVerifyFindings: g(MetricLastVerifyFinds, "Findings of the newest verify run."),
-		CopiedObjects:      m.NewCounterVec(MetricCopiedObjects, "Pool objects copied by a backup run, by mode (server or stream). Backup pod only.", "mode"),
-		CheckOK:            m.NewGaugeVec(MetricCheckOK, "1 when a declared platform protection (R-HA-023) holds, 0 when it does not; no series for a check that is not declared or that the credential may not read. connection names the connection of a bucket check.", "check", "connection"),
-		CopiedBytes:        m.NewCounterVec(MetricCopiedBytes, "Bytes copied by a backup run, by mode (server or stream). Backup pod only.", "mode"),
+		LastVerify:         g(MetricLastVerify, "Finish time of the newest verification that ended completed or failed (backup_verification)."),
+		LastVerifyFindings: g(MetricLastVerifyFinds, "Findings of the newest verification that ended completed or failed; an empty target is one."),
+		VerifiedSnapshot: m.NewGaugeVec(MetricVerifiedSnapshot,
+			"snapshotAt of the newest complete backup the newest verification found in the target; absent while none was found."),
+		VerifyExpectedInterval: g(MetricVerifyExpected, "backup.verify_expected_interval of this replica's configuration: the threshold of QuaderBackupVerifyStale."),
+		CheckOK:                m.NewGaugeVec(MetricCheckOK, "1 when a declared platform protection (R-HA-023) holds, 0 when it does not; no series for a check that is not declared or that the credential may not read. connection names the connection of a bucket check.", "check", "connection"),
 	}
-}
-
-// Copied counts one pool object copied in the given mode.
-func (m *Metrics) Copied(mode string, bytes int64) {
-	if m == nil {
-		return
-	}
-	m.CopiedObjects.WithLabelValues(mode).Inc()
-	m.CopiedBytes.WithLabelValues(mode).Add(float64(bytes))
 }

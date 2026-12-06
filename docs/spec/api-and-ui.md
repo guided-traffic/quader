@@ -3867,18 +3867,19 @@ Priority: **MVP** · Covers: OPS-032
 The backup job (INV-19) runs in the `backup` role as a Kubernetes CronJob; its runs, holds and
 retention are [backup-and-restore.md](backup-and-restore.md) (R-BAK-009 to R-BAK-017). This
 requirement owns the read-only API through which the UI (R-UI-038, R-UI-048) and scripts see them.
-Every value comes from PostgreSQL (`backup_run`, `system_state`) and the replica's configuration;
+Every value comes from PostgreSQL (`backup_run`, `backup_verification`, `system_state`) and the replica's configuration;
 `web` replicas hold no target credential and never read the target (R-BAK-015, Q-API-11).
 
 | Method | Path | Purpose | Permission |
 |---|---|---|---|
-| GET | `/api/v1/system/backups` | Runs, newest first; filters `operation` (`create`, `delete`, `verify`), `state`, `trigger`, `startedFrom`, `startedTo`; cursor-paged (R-API-010), `includeTotal` allowed | `settings:read` |
+| GET | `/api/v1/system/backups` | Runs, newest first; filters `operation` (`create`, `delete`), `state`, `trigger`, `startedFrom`, `startedTo`; cursor-paged (R-API-010), `includeTotal` allowed | `settings:read` |
 | GET | `/api/v1/system/backups/{runId}` | One run | `settings:read` |
-| GET | `/api/v1/system/backups/summary` | Status of the backup job: last success, overdue, last failure, active run, stored backups and the retention that produced them, target, restore origin, manual-run command | `settings:read` |
+| GET | `/api/v1/system/backups/summary` | Status of the backup job: last success, overdue, last failure, active run, stored backups and the retention that produced them, target, restore origin, manual-run command, and the verification of the target | `settings:read` |
+| GET | `/api/v1/system/backups/verifications` | The verifications of the target from `backup_verification`, newest first; filters `state` (`completed`, `failed`, `interrupted`), `trigger`; cursor-paged over `(finishedAt, id)`, `includeTotal` allowed (backup-and-restore.md Q-BAK-85) | `settings:read` |
 
 No endpoint starts, deletes, verifies or restores a backup, in any priority (Q-API-10); a manual
 run is `kubectl create job --from=cronjob/<name>`, which R-UI-048 shows. `{runId}` is a
-server-generated UUID, so `summary` can never be a run; the route check of R-API-004 still lists it as a reserved name of `runId` (Q-API-204). `state`, `operation` and `trigger` are strings in the schema (Q-API-204). The `backup` block of
+server-generated UUID, so `summary` and `verifications` can never be a run; the route check of R-API-004 still lists both as reserved names of `runId` (Q-API-204). `state`, `operation` and `trigger` are strings in the schema (Q-API-204). The `backup` block of
 `/api/v1/system/info` (R-OPS-004, R-API-038) repeats the last success, the overdue mark and the
 state of the newest run in short form, under the same overdue rule.
 
@@ -3933,7 +3934,16 @@ Summary:
     ]
   },
   "restoredFrom": null,
-  "manualRun": {"namespace": "quader", "cronJob": "quader-backup"}
+  "manualRun": {"namespace": "quader", "cronJob": "quader-backup"},
+  "verification": {
+    "expectedIntervalSeconds": 86400,
+    "overdue": false,
+    "targetBehind": false,
+    "backupLoginSeparate": true,
+    "last": {"id": "01933d61-0a2c-7f10-8e4b-3c5d6e7f8a90", "finishedAt": "2026-10-28T07:03:12.554Z", "state": "completed", "trigger": "schedule",
+             "pod": "quader-backup-verify-29886180-k2m4p", "findingsCount": 0,
+             "newestBackup": {"id": "20261028T020000Z-7f3a", "snapshotAt": "2026-10-28T02:00:09.448Z"}, "error": null}
+  }
 }
 ```
 
@@ -3957,7 +3967,14 @@ Summary:
   itself (R-BAK-018). `null` until such a run exists. The run is the one with the newest finish
   among the 25 newest successful create and delete runs of each operation that recorded a
   `retention` (a create with `--no-prune` records none, Q-BAK-41).
-- `leaseExpired` and `overdue` are judged on the database's clock (Q-API-206).
+- `verification` is the scheduled verification of the target (backup-and-restore.md R-BAK-019, Q-BAK-85): `last` is the newest
+  verification that ended `completed` or `failed` (`null` before the first; an `interrupted` one says nothing about the target),
+  `newestBackup` the newest complete backup it found in the target's listing (`null` for an empty target, which is a finding).
+  `overdue` is true when `last` is older than 1.5 × `expectedIntervalSeconds` (`backup.verify_expected_interval`), the condition of
+  `QuaderBackupVerifyStale`; `targetBehind` is true when that newest backup was older, at the verification's end, than 1.5 × the
+  backup's `expectedIntervalSeconds`, the condition of `QuaderBackupTargetBehind`, `null` while no verification found a backup.
+  `backupLoginSeparate` is true when `database.backup_role` is set: only then can the backup not write the record (H-555).
+- `leaseExpired`, `overdue` and the verification's `overdue` are judged on the database's clock (Q-API-206).
 - `restoredFrom` is `system_state.restored_from` (`installationId`, `incarnation`, `backupId`,
   `snapshotAt`) after a restore (R-BAK-022), otherwise `null`.
 - `manualRun` holds the namespace and the CronJob name that the chart renders into the

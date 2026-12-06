@@ -206,9 +206,8 @@ func TestR_BAK_019_VerifyAgainstTheS3Store(t *testing.T) {
 	e := newOpsEnv(t, 7)
 	e.put(t, fixture.Spec{ID: fixture.ID(1), Blobs: []string{"aaaa", "bbbb"}})
 	v := &verify.Verifier{
-		Store: e.store, Layout: e.layout, Runs: e.runs,
-		Timing:   backup.Timing{Lease: time.Minute, Heartbeat: time.Second, Stall: time.Hour, Finalize: time.Second},
-		NewRunID: func() string { return "00000000-0000-7000-8000-0000000000aa" },
+		Store: e.store, Layout: e.layout, Record: &runstoretest.Verifications{}, Stall: time.Hour,
+		NewID: func() string { return "00000000-0000-7000-8000-0000000000aa" },
 	}
 	ctx := context.Background()
 	if rep, err := v.Verify(ctx, backup.VerifyOptions{Latest: true, Deep: true}); err != nil || len(rep.Findings) != 0 {
@@ -220,7 +219,7 @@ func TestR_BAK_019_VerifyAgainstTheS3Store(t *testing.T) {
 	if rep, err := v.Verify(ctx, backup.VerifyOptions{Latest: true}); err != nil || len(rep.Findings) != 0 {
 		t.Fatalf("shallow verify must not see a same-length overwrite: %v %+v", err, rep)
 	}
-	v.NewRunID = func() string { return "00000000-0000-7000-8000-0000000000ab" }
+	v.NewID = func() string { return "00000000-0000-7000-8000-0000000000ab" }
 	rep, err := v.Verify(ctx, backup.VerifyOptions{Latest: true, Deep: true, BytesPerSecond: 1 << 20})
 	if backup.ExitCode(err) != backup.ExitFindings || len(rep.Findings) != 1 || rep.Findings[0].Kind != backup.FindingDigestMismatch {
 		t.Fatalf("deep: exit %d %+v", backup.ExitCode(err), rep)
@@ -228,7 +227,7 @@ func TestR_BAK_019_VerifyAgainstTheS3Store(t *testing.T) {
 	if err := e.store.Delete(ctx, []string{e.layout.Pool(fixture.Digest("bbbb"))}); err != nil {
 		t.Fatal(err)
 	}
-	v.NewRunID = func() string { return "00000000-0000-7000-8000-0000000000ac" }
+	v.NewID = func() string { return "00000000-0000-7000-8000-0000000000ac" }
 	rep, err = v.Verify(ctx, backup.VerifyOptions{Latest: true})
 	if backup.ExitCode(err) != backup.ExitFindings || len(rep.Findings) != 1 || rep.Findings[0].Kind != backup.FindingMissing ||
 		rep.Findings[0].Object != fixture.Digest("bbbb").Hex() {

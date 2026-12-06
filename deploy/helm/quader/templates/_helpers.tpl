@@ -52,7 +52,7 @@ automountServiceAccountToken: false
 
 {{/* The ServiceAccount of the backup pods, the restore Job and the post-restore Job (R-HA-060, R-HA-025). Argument: dict "root" . "kind" "backup" | "restore" | "post-restore" "key" <the values key, kind unless "postRestore">. */}}
 {{- define "quader.jobServiceAccountName" -}}
-{{- $sa := (get .root.Values (.key | default .kind)).serviceAccount -}}
+{{- $sa := (.values | default (get .root.Values (.key | default .kind))).serviceAccount -}}
 {{- if $sa.create -}}
 {{- default (printf "%s-%s" (include "quader.fullname" .root) .kind) $sa.name -}}
 {{- else -}}

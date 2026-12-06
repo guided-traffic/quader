@@ -371,6 +371,26 @@ type BackupRun struct {
 	JobName        pgtype.Text
 }
 
+type BackupVerification struct {
+	ID               pgtype.UUID
+	Trigger          string
+	Scope            string
+	Deep             bool
+	Target           string
+	Pod              string
+	JobName          pgtype.Text
+	QuaderVersion    string
+	State            string
+	NewestBackupID   pgtype.Text
+	NewestSnapshotAt pgtype.Timestamptz
+	CompleteBackups  int32
+	FindingsCount    int64
+	Result           json.RawMessage
+	Error            json.RawMessage
+	StartedAt        pgtype.Timestamptz
+	FinishedAt       pgtype.Timestamptz
+}
+
 type Bastion struct {
 	PrincipalID      pgtype.UUID
 	Description      string

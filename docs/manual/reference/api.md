@@ -20,7 +20,7 @@ The paths are below `/api/v1/`, the raw transfer of files below `/files/`. The O
 Liveness of the API, build facts, installation facts and the replica registry.
 
 <details>
-<summary>22 operations</summary>
+<summary>23 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -44,6 +44,7 @@ Liveness of the API, build facts, installation facts and the replica registry.
 | Status of the stored-secret key ring | `GET` `/api/v1/system/encryption` | `settings:read` |
 | Read the imprint and the privacy notice | `GET` `/api/v1/legal` | Anyone |
 | List backup runs | `GET` `/api/v1/system/backups` | `settings:read` |
+| List backup verifications | `GET` `/api/v1/system/backups/verifications` | `settings:read` |
 | Status of the backup job | `GET` `/api/v1/system/backups/summary` | `settings:read` |
 | Read a backup run | `GET` `/api/v1/system/backups/{runId}` | `settings:read` |
 

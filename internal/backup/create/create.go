@@ -49,6 +49,11 @@ type Events interface {
 	Record(ctx context.Context, ev audit.Event) error
 }
 
+// CopyCounter counts the pool objects a run copied, by mode (R-BAK-006).
+type CopyCounter interface {
+	Copied(mode string, bytes int64)
+}
+
 // Deps are what the pipeline works with.
 type Deps struct {
 	Cfg config.Backup
@@ -80,9 +85,11 @@ type Deps struct {
 	// nil inherits every pool object as listed.
 	Damage backup.PoolDamage
 	// Prune is the pruning phase; nil skips it.
-	Prune   backup.PruneStage
-	Events  Events
-	Metrics *backup.Metrics
+	Prune  backup.PruneStage
+	Events Events
+	// Copies counts every pool object copied, by mode (server or stream); nil counts none. The backup pod exports no metric
+	// (Q-BAK-85): the result's blobsCopied and bytesCopied are the record, the counter a seam of the tests of R-BAK-006.
+	Copies CopyCounter
 	// Registry classifies the tables; nil means tables.Default().
 	Registry *tables.Registry
 	Log      *slog.Logger

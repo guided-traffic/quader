@@ -20,7 +20,7 @@ type PoolMark struct {
 	Pool   string
 	Kind   FindingKind
 	Detail string
-	// RunID is the verify run that found it, empty when its run row could not be written.
+	// RunID is the verification that found it (its backup_verification ID, Q-BAK-85); empty when none was given.
 	RunID   string
 	FoundAt time.Time
 }
@@ -74,7 +74,7 @@ func (f *PGFacts) write(ctx context.Context, fn func(qs *q.Queries) error) error
 	})
 }
 
-// MarkPool implements PoolMarker: one statement for every mark of a verify run.
+// MarkPool implements PoolMarker: one statement for every mark of a verification.
 func (f *PGFacts) MarkPool(ctx context.Context, location, runID string, marks []PoolMark) error {
 	if len(marks) == 0 {
 		return nil

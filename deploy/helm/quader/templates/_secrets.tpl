@@ -1,14 +1,17 @@
 {{/*
 The Secret mounts of a pod (R-HA-030) as a YAML list. Argument: dict "root" . "scope" "runtime"
-(the pods of the roles), "migrate" (the migration Job), "backup" (the backup CronJob's pods) or "restore" (the
+(the pods of the roles), "migrate" (the migration Job), "backup" (the backup CronJob's pods), "backup-verify" (the verify CronJob's
+pods: the replicas' database login, the target's reader and the CAs; no key ring, no Valkey, no object-store connection, no age
+identity, Q-BAK-85) or "restore" (the
 restore Job's pod) or "post-restore" (the hook Job after a platform restore: the database login of the migration Job, the object-store connections, and the journal credential). Each entry names one existing Secret,
 the keys that are projected and the file name each key gets. Secrets mount read-only with
 defaultMode 0440, with items and without subPath, so a rotated Secret reaches the files.
 Secrets never become environment variables. The login secrets (secrets.oidc, secrets.breakGlass) and the provider connections'
 app secrets (secrets.ciProviders, R-CI-037) are
 mounted into the pods of role api (the main Deployment, its pools and its endpoint pools); never into packages,
-worker or a Job. The target of the backup (secrets.backupTarget,
-secrets.backupTargetCA) mounts into the backup and restore pods only (R-HA-060, R-BAK-011); Valkey into none of the Jobs
+worker or a Job. The target of the backup (secrets.backupTarget, secrets.backupTargetReader,
+secrets.backupTargetCA) mounts into the backup, verify and restore pods only (R-HA-060, R-BAK-011), the reader, where one is given,
+into the verify and restore pods instead of the writer (R-BAK-015); Valkey into none of the Jobs
 (R-BAK-012, R-BAK-022); the key ring into the replicas and the restore Job, which checks that it opens every key ID of the
 backup (R-BAK-020).
 */}}
@@ -21,7 +24,7 @@ backup (R-BAK-020).
 {{- else if and (eq .scope "backup") $s.databaseBackup.existingSecret -}}
 {{- $dbSecret = $s.databaseBackup -}}
 {{- end -}}
-{{- $job := has .scope (list "backup" "restore") -}}
+{{- $job := has .scope (list "backup" "backup-verify" "restore") -}}
 {{- $ioJob := has .scope (list "backup" "restore" "post-restore") -}}
 {{- $out = append $out (dict "name" "database" "secret" $dbSecret.existingSecret "path" "/var/run/secrets/quader/database" "items" (list (dict "key" $dbSecret.usernameKey "path" "username") (dict "key" $dbSecret.passwordKey "path" "password"))) -}}
 {{- if $s.databaseCA.existingSecret -}}
@@ -58,11 +61,16 @@ backup (R-BAK-020).
 {{- if $job -}}
 {{- /* The backup target: its keys and its CA reach the Jobs that write or read it and no replica (R-HA-060, R-BAK-011). */ -}}
 {{- if eq (dig "backup" "target" "credentials" "source" "default" .root.Values.config) "static" -}}
-{{- $tItems := list (dict "key" $s.backupTarget.accessKeyIdKey "path" "access-key-id") (dict "key" $s.backupTarget.secretAccessKeyKey "path" "secret-access-key") -}}
-{{- if $s.backupTarget.sessionTokenKey -}}
-{{- $tItems = append $tItems (dict "key" $s.backupTarget.sessionTokenKey "path" "session-token") -}}
+{{- /* The verify and restore pods read the target: its reader's key where one is given (R-BAK-015), the writer's otherwise. */ -}}
+{{- $tSecret := $s.backupTarget -}}
+{{- if and (has .scope (list "backup-verify" "restore")) $s.backupTargetReader.existingSecret -}}
+{{- $tSecret = $s.backupTargetReader -}}
 {{- end -}}
-{{- $out = append $out (dict "name" "backup-target" "secret" $s.backupTarget.existingSecret "path" "/var/run/secrets/quader/backup-target" "items" $tItems) -}}
+{{- $tItems := list (dict "key" $tSecret.accessKeyIdKey "path" "access-key-id") (dict "key" $tSecret.secretAccessKeyKey "path" "secret-access-key") -}}
+{{- if $tSecret.sessionTokenKey -}}
+{{- $tItems = append $tItems (dict "key" $tSecret.sessionTokenKey "path" "session-token") -}}
+{{- end -}}
+{{- $out = append $out (dict "name" "backup-target" "secret" $tSecret.existingSecret "path" "/var/run/secrets/quader/backup-target" "items" $tItems) -}}
 {{- end -}}
 {{- if $s.backupTargetCA.existingSecret -}}
 {{- $out = append $out (dict "name" "backup-target-ca" "secret" $s.backupTargetCA.existingSecret "path" "/var/run/secrets/quader/backup-target-ca" "items" (list (dict "key" $s.backupTargetCA.key "path" "ca.crt"))) -}}

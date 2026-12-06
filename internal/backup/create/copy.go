@@ -474,7 +474,9 @@ func (c *copier) confirmPool(ctx context.Context, e format.BlobEntry, cp backup.
 	case !cp.Encrypted && o.SHA256 != "" && o.SHA256 != e.Digest.Hex():
 		return fmt.Errorf("%w: the pool object %s reports the checksum %s", backup.ErrPoolDamaged, e.Digest.Hex(), o.SHA256)
 	}
-	r.d.Metrics.Copied(string(mode), want)
+	if r.d.Copies != nil {
+		r.d.Copies.Copied(string(mode), want)
+	}
 	c.confirm(e, pool, kind, true)
 	return nil
 }

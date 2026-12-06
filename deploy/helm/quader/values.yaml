@@ -458,6 +458,7 @@ config:
       credentials:
         source: default                 # default | webIdentity | static (secrets.backupTarget)
     expected_interval: 24h              # drives QuaderBackupStale through its gauge; the chart reads it for the window of the alert on a backup that never ran (R-HA-045)
+    verify_expected_interval: 24h       # how often backup.verify.schedule verifies; drives QuaderBackupVerifyStale, and the chart reads it for the window of the alert on a target never verified (Q-BAK-85)
   auth:                                 # identity-and-authentication.md
     login_page:
       auto_redirect: true               # true: with exactly one OIDC provider the sign-in page goes straight to it; /ui/login?auto_sign_in=false still shows the page with the local administrator form. false: the page lists the providers
@@ -653,7 +654,12 @@ secrets:
     usernameKey: ""                     # empty = no Sentinel user, the file is not mounted
     passwordKey: password
   backupTarget:
-    existingSecret: ""                  # required with config.backup.target.credentials.source static while backup.enabled or restore.enabled; the backup and restore pods only
+    existingSecret: ""                  # required with config.backup.target.credentials.source static while backup.enabled or restore.enabled; the backup pods, and the verify and restore pods while backupTargetReader is empty
+    accessKeyIdKey: access-key-id
+    secretAccessKeyKey: secret-access-key
+    sessionTokenKey: ""                 # empty = no session token
+  backupTargetReader:                   # with credentials.source static: a key of the target that may read only (R-BAK-015's target reader), for the verify CronJob and the restore Job; empty = secrets.backupTarget
+    existingSecret: ""                  # example: quader-backup-target-reader
     accessKeyIdKey: access-key-id
     secretAccessKeyKey: secret-access-key
     sessionTokenKey: ""                 # empty = no session token
@@ -1061,6 +1067,28 @@ backup:
   extraEnv: []
   extraVolumes: []                      # the backup pod's own, like extraEnv: the global extraVolumes reach the Deployments only (Q-HA-149); a file the configuration names (proxy.outbound.tls.ca_files) must exist here
   extraVolumeMounts: []
+  # The scheduled verification, the CronJob <fullname>-backup-verify (R-BAK-019, Q-BAK-85): quader backup verify --latest --trigger
+  # schedule, without a key, recorded in backup_verification with the replicas' database login (secrets.database), which the backup's
+  # own login (secrets.databaseBackup) cannot write (H-555). Its placement and extension values are the backup's above (nodeSelector to
+  # extraVolumeMounts); config.backup.verify_expected_interval is how often the replicas expect it (QuaderBackupVerifyStale).
+  verify:
+    schedule: "0 7 * * *"               # five hours after the backup's default; the dialect of backup.schedule
+    suspend: false                      # rendered true while restore.enabled, postRestore.enabled or postRestore.hold
+    startingDeadlineSeconds: 3600
+    successfulJobsHistoryLimit: 3
+    failedJobsHistoryLimit: 3
+    backoffLimit: 2                     # a drain or an eviction is not counted; a finding (exit 5) is not retried
+    terminationGracePeriodSeconds: 60
+    resources:
+      requests:
+        cpu: 250m
+        memory: 128Mi
+      limits:
+        memory: 1Gi
+    serviceAccount:
+      create: true
+      name: ""                          # <fullname>-backup-verify
+      annotations: {}                   # example (IRSA, read on the target only): {eks.amazonaws.com/role-arn: "arn:aws:iam::123456789012:role/quader-backup-verify"}
 
 restore:
   enabled: false                        # renders the restore Job, no migration Job and a suspended CronJob; every role and pool must have no replica

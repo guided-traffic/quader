@@ -96,7 +96,9 @@ The backup alerts exist only with `backup.enabled: true`.
 | `QuaderBackupRunningLong` | W | A run has lasted over half the interval | Its progress; a stalled run ends itself |
 | `QuaderBackupGlobalHoldLong` | W | A backup has held garbage collection for 30 minutes | The active run |
 | `QuaderBackupSourceDamage` | C | The newest backup found blobs damaged or missing | [Storage](storage.md#availability); restore the objects (`quader admin storage restore-versions`) or upload them, then back up |
-| `QuaderBackupVerifyFindings` | C | The newest `verify` found missing or damaged objects | Take a new backup; the target's lifecycle rules |
+| `QuaderBackupVerifyFindings` | C | The newest verification found missing or damaged objects, or no complete backup | `GET /api/v1/system/backups/verifications`; take a new backup; the target's lifecycle rules |
+| `QuaderBackupTargetBehind` | C | The newest backup in the target was older than the backup's overdue bound when it was verified | Compare the runs with `quader backup list`; the target, its lifecycle rules, the backup's login ([verify](backup-and-restore.md#check-that-a-backup-restores)) |
+| `QuaderBackupVerifyStale` | W | No verification of the target was recorded lately | The CronJob `quader-backup-verify` and its last pod; exit `2` naming H-555 means its login may not write the record |
 | `QuaderBackupCheckFailed` | C | A declared platform protection does not hold; `check` names it | `quader admin backup check` ([point in time](backup-and-restore.md#restore-to-a-point-in-time)) |
 | `QuaderRevocationJournalBacklog` | W | Journal entries have waited 15 minutes to ship | The workers, the object store, the credential's write access to `_journal/` |
 | `QuaderRevocationJournalQuarantined` | C | A change could not be journaled | The shipper's log; repair the change and back up again |

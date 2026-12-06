@@ -90,8 +90,7 @@ type ObjectRef struct {
 	IfMatch string
 }
 
-// CopyMode says how a pool object reached the target (R-BAK-006), the label of
-// quader_backup_copied_objects_total.
+// CopyMode says how a pool object reached the target (R-BAK-006), what the create pipeline's CopyCounter counts.
 type CopyMode string
 
 // The copy modes.

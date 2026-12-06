@@ -5,15 +5,14 @@ import (
 	"time"
 )
 
-// Operation is what a run does (R-BAK-009). create and delete are the target-writing operations, of which one is active
-// at a time (R-BAK-010).
+// Operation is what a run does (R-BAK-009): create and delete, the target-writing operations, of which one is active at a time
+// (R-BAK-010). A verification is no run: its record is backup_verification (Q-BAK-85).
 type Operation string
 
 // The operations.
 const (
 	OpCreate Operation = "create"
 	OpDelete Operation = "delete"
-	OpVerify Operation = "verify"
 )
 
 // State is the state of a run (R-BAK-009).

@@ -5,10 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
-	"net/http"
 	"strings"
-	"time"
 
 	"github.com/guided-traffic/quader/internal/backup"
 	"github.com/guided-traffic/quader/internal/backup/create"
@@ -96,8 +93,6 @@ func (c *commandCreator) Create(ctx context.Context, opts backup.CreateOptions) 
 		return nil, err
 	}
 	events := backup.NewPGEvents(db, e.instance, e.log)
-	stopOps := serveBackupMetrics(cfg.Server.OpsListen, metrics, e.log)
-	defer stopOps()
 	facts := backup.NewPGFacts(db, cfg.Database.Schema)
 	store := backup.NewPGStore(db)
 	b := cfg.Backup
@@ -123,7 +118,7 @@ func (c *commandCreator) Create(ctx context.Context, opts backup.CreateOptions) 
 		Snapshot: backup.NewPGSnapshotter(db),
 		Source:   backup.NewStoreSource(facts, sources),
 		Target:   tgt, Events: events,
-		Metrics: backup.NewMetrics(metrics), Log: e.log, Recipients: recipients,
+		Log: e.log, Recipients: recipients,
 	})
 	if err != nil {
 		return nil, err
@@ -186,24 +181,6 @@ func mapOpenError(err error) error {
 		return backup.Fail(backup.ExitTemporary, backup.CodeTemporary, err)
 	}
 	return err
-}
-
-// serveBackupMetrics exports the counters of the run on the operations port for as long as it lasts, for clusters that scrape
-// Jobs (R-BAK-014). A port that cannot be bound is logged and the run goes on: the counters are not the backup.
-func serveBackupMetrics(addr string, m *observability.Metrics, log *slog.Logger) func() {
-	if addr == "" {
-		return func() {}
-	}
-	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", addr)
-	if err != nil {
-		log.Warn("the backup run does not export metrics", "addr", addr, "err", err)
-		return func() {}
-	}
-	mux := http.NewServeMux()
-	mux.Handle("/metrics", m.Handler())
-	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
-	go func() { _ = srv.Serve(ln) }()
-	return func() { _ = srv.Close() }
 }
 
 // jobName is the Kubernetes Job the pod belongs to: the chart sets QUADER_JOB_NAME from the pod's job-name label. Empty outside a

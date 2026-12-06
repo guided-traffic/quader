@@ -38,9 +38,10 @@ internal/backup/
   listing/                the scan of a target (complete or incomplete), the blob-list reader that checks itself, `backup.Lister`; fixture/ writes test backups
   retention/              policy, the pruning stage, the pool sweep, delete and prune runs, the marker check
   verify/                 `backup.Verifier`, the shared-digest merge, the download throttle
-  runstoretest/           in-memory `RunStore` for the tests of the operations that write run rows
+  runstoretest/           in-memory `RunStore` for the tests of the operations that write run rows, and `Verifications`, the in-memory record of verifications
   doc.go exit.go state.go ports.go runner.go metrics.go      the contracts
   runstore.go handle.go slot.go                              the run record, the lease, the one-active rule
+  verification.go         the record of a verification (`backup_verification`), its store and reader on PGStore, VerificationNotRecorded (Q-BAK-85)
   pooldamage.go           the marks of damaged pool objects and the copies found corrupt, on PGFacts (R-BAK-032 item 8)
   format/                 backup ID, layout, marker, manifest (+ JSON Schema), blob list and its merge, the age recipients and identities
   clientside.go           RequireIdentity (exit 6 naming the recipients), LoadIdentities of --identity-file (R-BAK-027)
@@ -52,12 +53,14 @@ internal/config/backup.go the backup.* keys (R-BAK-011) and the journal keys (R-
 internal/meta/postgres/
   migrations/00046_backup.sql   backup_run, backup_blob_pin, storage_usage_recount()
   migrations/00183_backup_pool_damage.sql   the marks of damaged pool objects (R-BAK-032 item 8)
+  migrations/00207_backup_verification.sql  the record of the verifications; verify leaves backup_run (Q-BAK-85)
   queries/backup.sql            run record, pins, hold check, outbox, the marks and the corrupt copies
-  tables_backup.go              export classes of the three tables
+  queries/backup_verification.sql  the verifications: insert at the end, history, list, the newest ended one
+  tables_backup.go              export classes of the four tables
 internal/audit/events_backup.go the six audit events of the lane
 internal/backup/gauges/   the shared reading of the job (ReadJobs, Overdue, LastFailure) and the Collector that sets the gauges
   gaugestest/             an in-memory backup.RunReader for tests
-internal/api/v1/backups_api.go  the three read-only operations and the backup block of /system/info
+internal/api/v1/backups_api.go  the four read-only operations and the backup block of /system/info
 internal/app/wire_backup_gauges.go  registers the lane's families, the gauge source and the API's sources
 ```
 
@@ -85,7 +88,7 @@ internal/app/wire_backup_gauges.go  registers the lane's families, the gauge sou
 | [slot.go](../../internal/backup/slot.go) | `AcquireSlot`: exit 3 for a live run, wait for a stale run's lease (R-BAK-010) |
 | [ports.go](../../internal/backup/ports.go) | `Snapshotter`/`Snapshot`, `Facts`, `BlobSource`, `BlobStateReader`, `BlobSink` |
 | [runner.go](../../internal/backup/runner.go) | `Creator`, `Lister`, `Verifier`, `Deleter`, `Pruner`, `PruneStage`, `Restorer`, `PostRestorer`, options, results, `NotBuilt` |
-| [metrics.go](../../internal/backup/metrics.go) | the families of R-BAK-014 and `Copied` |
+| [metrics.go](../../internal/backup/metrics.go) | the families of R-BAK-014, all set by the replicas |
 | [journal/object.go](../../internal/journal/object.go) | `Object`, `Encode`, `Decode`, `Key`, `ParseKey`, `DayPrefixes` |
 | [journal/ports.go](../../internal/journal/ports.go) | `Store`, `Outbox`, `Shipper`, `Reader` |
 | [journal/replay.go](../../internal/journal/replay.go) | outcomes, `Handler` registry, `Narrower[T]`, `ApplyUpdate[T]`, `Summary`, `Replayer` |
@@ -245,10 +248,12 @@ dashboard reads the same summary for its row **Last backup** (R-UI-165).
 
 ## The chart
 
-The CronJob `<fullname>-backup` runs `quader backup create --trigger schedule`, the Job `<fullname>-restore` runs `quader backup restore <id>`
-(with `restore.enabled`); both read the shared `quader.yaml`, run as a ServiceAccount of their own and take the exit codes of
-[exit.go](../../internal/backup/exit.go) as their failure policy (2, 3, 4 and 6 fail the Job, an eviction is ignored, 75 and 1 are
-retried). Both are rendered only with their switch, `backup.enabled` (off by default, Q-HA-17) and `restore.enabled`. The alerts of R-BAK-014
+The CronJob `<fullname>-backup` runs `quader backup create --trigger schedule`, the CronJob `<fullname>-backup-verify` runs
+`quader backup verify --latest --trigger schedule` (Q-BAK-85), the Job `<fullname>-restore` runs `quader backup restore <id>`
+(with `restore.enabled`); they read the shared `quader.yaml`, run as a ServiceAccount of their own and take the exit codes of
+[exit.go](../../internal/backup/exit.go) as their failure policy (2, 3, 4 and 6 fail the Job, for the verify pod 2, 5 and 6; an eviction
+is ignored, 75 and 1 are retried). None opens a port: the backup pod's metrics listener is gone (Q-BAK-85), and every family of R-BAK-014
+is a replica's. Both are rendered only with their switch, `backup.enabled` (off by default, Q-HA-17) and `restore.enabled`. The alerts of R-BAK-014
 (with `backup.enabled` only) and those of the journal are rules of the chart over the metric names of [metrics.go](../../internal/backup/metrics.go) and
 [journal/metrics.go](../../internal/journal/metrics.go): a renamed family fails `TestPrometheusRule`. What the chart renders, the Secrets of
 each Job and the tests are in [helm-chart.md](helm-chart.md#the-backup-and-restore-jobs).
@@ -289,7 +294,7 @@ wiring in [cmd/quader/backup_targetops.go](../../cmd/quader/backup_targetops.go)
 | [retention/sweep.go](../../internal/backup/retention/sweep.go) | `Sweeper`: proves the lists, merges keep set and pool listing in one pass, deletes in batches of 1,000 behind the fence |
 | [retention/runner.go](../../internal/backup/retention/runner.go) | `Runner`: the `delete` run (`Delete`, `Pruner()`): reads the facts, takes the slot, heartbeats, ends the row |
 | [retention/marker.go](../../internal/backup/retention/marker.go) | `CheckMarker` (exit 4 / exit 2), `RunSweepClock` (reads `poolSweptAt` from recorded results) |
-| [verify/verify.go](../../internal/backup/verify/verify.go) | `Verifier`: manifest and file checks, then the pool check over all selected backups at once |
+| [verify/verify.go](../../internal/backup/verify/verify.go) | `Verifier`: one listing of the target (the selection, the newest complete backup, an empty target as a finding), manifest and file checks, then the pool check over all selected backups at once; the manifests of backups with findings looked for again (`superseded`); the in-process stall watch; one record at the end (`record`, the first 1,000 findings stored) |
 
 How the create pipeline calls the stage: build a `retention.Stage` (store, layout, policy, `SweepInterval`, `Facts`, `Audit`, `Clock`)
 and call `Prune(ctx, handle, &result)` in state `pruning`. The stage fills `Retention`, `Retained`, the deletion counters and
@@ -298,10 +303,19 @@ own ID (its directory is never an "incomplete" one, and its key IDs are what the
 further was deleted.
 
 **How to add a check to verify.** Add the finding in `checkFiles` (a file of the backup) or `checkObject` (a pool object), give it a
-`backup.FindingKind` only if the four of R-BAK-019 do not fit, and add a case to `verify_test.go`.
+`backup.FindingKind` only if the four of R-BAK-019 do not fit, and add a case to `verify_test.go`. A check must stay keyless: it reads
+the stored bytes, and only `--deep` with `--key-ring` and an identity opens anything (Q-BAK-85).
+
+**The record of a verification** ([Q-BAK-85](../spec/backup-and-restore.md#q-bak-85--a-scheduled-keyless-verification-of-the-newest-backup-recorded-where-the-backups-login-cannot-write)).
+A verification is no `backup_run`: it holds no slot, no lease and no handle, and writes one `backup_verification` row at its end through
+`backup.VerificationStore` (`PGStore.Record`), with both times taken from the database. [backup_verify.go](../../cmd/quader/backup_verify.go)
+opens the database with the login the pod holds; the chart's `<fullname>-backup-verify` mounts the replicas' login, and the backup's own
+login gets `42501` on the insert (H-555). What a failure to record means is the trigger's: `--trigger schedule` returns
+`backup.VerificationNotRecorded` (exit 2 `record_refused` or exit 75), `manual` logs it. The stall rule of R-BAK-013 is a `stallWatch` in
+the verifier (ticks from the listing, the files and the pool workers), since there is no heartbeat to stop.
 
 **Tests.** Unit tests run against `targettest.Mem`; `listing/fixture` writes whole backups (real digests, a valid manifest) and
-`runstoretest.Mem` stands in for the run table. A store wrapper that reorders `List` produces the out-of-order key of R-BAK-017.
+`runstoretest.Mem` stands in for the run table, `runstoretest.Verifications` for the record of the verifications. A store wrapper that reorders `List` produces the out-of-order key of R-BAK-017.
 [test/integration/backup/target_ops_test.go](../../test/integration/backup/target_ops_test.go) runs retention, sweep, list, verify and
 delete through the real adapter against the stack's S3 store (encryption mode `none`: the stack's store rejects SSE-S3).
 
@@ -311,13 +325,15 @@ The delete runs of [backup_targetops.go](../../cmd/quader/backup_targetops.go) r
 upload ([export.go](../../internal/backup/create/export.go)), so the manifest's `sha256` and `compressedBytes` describe the stored
 object and every size check stays keyless. Every reader of a table file goes through `Identities.Open` after hashing the stored bytes:
 the load and the canaries of the restore ([source.go](../../internal/backup/restore/source.go)) and `backup.ReadBackupKeys`
-(restore check 3 and verify). `backup.RequireIdentity` runs before the first of them: in check 3 and in verify's `checkFiles`. The blob
+(restore check 3 and verify). `backup.RequireIdentity` runs before the first of them: in check 3, and in verify's `checkFiles` only when an
+identity was given, since a verification reads no plaintext (Q-BAK-85); `--deep` without one counts an encrypted copy of such a backup as
+not authenticated, because its storage keys are encrypted to the recipients. The blob
 list stays plain, because the next run's diff and the sweep read it in the backup pod, which holds no identity. `quader backup list`
 prints `AES256+age`. A test of a new reader encrypts with `fixture.Spec.Recipients` or `format.ParseRecipients`.
 
 ## The read side: API, info block and gauges
 
-One reading of `backup_run` serves every replica-side view, so the API, the UI, the info block and the alerts agree
+One reading of `backup_run` and `backup_verification` serves every replica-side view, so the API, the UI, the info block and the alerts agree
 ([Q-BAK-35](../spec/backup-and-restore.md#q-bak-35--the-gauges-of-the-job-are-one-evaluation-of-single-row-reads-per-replica-and-30-seconds)).
 
 | File | Responsibility |
@@ -325,7 +341,8 @@ One reading of `backup_run` serves every replica-side view, so the API, the UI, 
 | [gauges/jobs.go](../../internal/backup/gauges/jobs.go) | `ReadJobs`: newest success, newest failure (an ended `failed`/`abandoned` create run, or an active create run whose lease expired; `interrupted` never), the active runs and the database's clock. `Jobs.Overdue` (1.5 x the expected interval, `nil` without a success), `Jobs.LastFailure` (only when newer than the last success), `Jobs.ActiveRun` |
 | [gauges/collector.go](../../internal/backup/gauges/collector.go) | `Collector.Refresh`: one evaluation that sets `backup.Metrics` and `journal.Metrics`, reused for `gauges.Reuse` (30 s); a failed read keeps the previous values and is retried at the next call. The last-success and last-failure families are reset first, so they have no series until the event exists |
 | [gauges/gaugestest/mem.go](../../internal/backup/gauges/gaugestest/mem.go) | `Mem`: an in-memory `RunReader` with the ordering, filters and keyset of the SQL, a database clock and a call counter |
-| [../../internal/api/v1/backups_api.go](../../internal/api/v1/backups_api.go) | `ListBackupRuns`, `GetBackupRun`, `GetBackupSummary`, `backupInfo` (the `backup` block of `GET /system/info`), `BackupServices` (the options: reader, expected interval, `manual_run`, the `restored_from` reader) |
+| [gauges/jobs.go](../../internal/backup/gauges/jobs.go) (`VerificationOverdue`, `TargetBehind`) | the two conditions of the verification, shared by the summary and the alerts `QuaderBackupVerifyStale` and `QuaderBackupTargetBehind` (Q-BAK-85) |
+| [../../internal/api/v1/backups_api.go](../../internal/api/v1/backups_api.go) | `ListBackupRuns`, `GetBackupRun`, `GetBackupSummary` (with `verificationStatus`), `ListBackupVerifications`, `backupInfo` (the `backup` block of `GET /system/info`), `BackupServices` (the options: the two readers, the two expected intervals, whether the backup has a login of its own, `manual_run`, the `restored_from` reader) |
 | [../../internal/app/wire_backup_gauges.go](../../internal/app/wire_backup_gauges.go) | `laneMetrics` (registers `backup.NewMetrics` and `journal.NewMetrics` once per replica), `registerBackupGauges` (the database gauge source `backup`), `backupAPI` (the options of the API) |
 
 - **Where the numbers come from.** The pins left (`quader_backup_pinned_blobs`) are `progress.pinsLeft` of the active run, written by
@@ -340,7 +357,9 @@ One reading of `backup_run` serves every replica-side view, so the API, the UI, 
   `journal.Metrics` from it, because a second `journal.NewMetrics` on the registry panics.
 - **Tests.** Unit: `go test ./internal/backup/gauges/... ./internal/api/v1/ -run 'R_API_050|R_OPS_004|R_BAK_014'`. Integration:
   [test/integration/backup/api_gauges_test.go](../../test/integration/backup/api_gauges_test.go) inserts real `backup_run` rows and
-  checks the collector over `PGStore` (stepping its clock over the 30 s reuse) and a replica's API, info block and `/metrics`.
+  checks the collector over `PGStore` (stepping its clock over the 30 s reuse) and a replica's API, info block and `/metrics`;
+  [verification_record_test.go](../../test/integration/backup/verification_record_test.go) runs a verification with the backup's own
+  login (refused, nothing recorded) and with the replicas' (one row, which the gauges read).
 
 ## npm and NuGet in backups and restores
 

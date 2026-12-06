@@ -1,22 +1,24 @@
 {{/*
-The Jobs of `quader backup` (R-HA-060, R-BAK-012): the CronJob <fullname>-backup and the restore Job <fullname>-restore.
+The Jobs of `quader backup` (R-HA-060, R-BAK-012): the CronJob <fullname>-backup, the CronJob <fullname>-backup-verify (Q-BAK-85) and
+the restore Job <fullname>-restore.
 They are not roles (Q-ARCH-342): they serve nothing, open no port, have no probe and mount no volume but /tmp, the operator's own
 extra volumes of their values and the keys of R-BAK-027 (the backup pod the age recipients, public keys only; the restore Job the age
 identity of restore.identity). A Job runs
 as a ServiceAccount of its own, so a workload identity maps it to a cloud role of its own (R-BAK-015), and mounts the
 Secrets of its scope only (templates/_secrets.tpl): the backup pod the database login of the backup (or the runtime
-login), the blob store's read credential and the target; the restore Job the login of the migration Job, the blob
-store, the target and the key ring. None of them mounts a Valkey Secret, and the pods carry no quader/serve label, so no
+login), the blob store's read credential and the target; the verify pod the replicas' runtime login, which the backup's own login
+is not (H-555), and the target's reader; the restore Job the login of the migration Job, the blob store, the target and the key
+ring. None of them mounts a Valkey Secret, and the pods carry no quader/serve label, so no
 Service selects them. Their environment and their extra volumes are those of their own values (backup.extraEnv, backup.extraVolumes,
 restore.extraEnv, restore.extraVolumes; postRestore.extraVolumes): the global extraEnv and extraVolumes
 reach the Deployments only (Q-HA-149), so a replica-only Secret never reaches a backup pod.
 */}}
 
 {{/*
-The pod failure policy of both Jobs (R-BAK-012, R-BAK-013): a disruption (a drain, a preemption) is ignored first, so it
+The pod failure policy of the Jobs (R-BAK-012, R-BAK-013): a disruption (a drain, a preemption) is ignored first, so it
 never consumes backoffLimit; the exit codes 2 (usage or configuration), 3 (another run is live), 4 (a foreign target) and
-6 (a precondition does not hold) fail the Job, because a retry cannot change them. 75 (temporary) and 1 (failed) are
-retried within backoffLimit. Argument: the container name.
+6 (a precondition does not hold) fail the Job, because a retry cannot change them; for the verify pod also 5, a finding, which a
+retry finds again (Q-BAK-85). 75 (temporary) and 1 (failed) are retried within backoffLimit. Argument: the container name.
 */}}
 {{- define "quader.jobPodFailurePolicy" -}}
 podFailurePolicy:
@@ -28,18 +30,19 @@ podFailurePolicy:
       onExitCodes:
         containerName: {{ . }}
         operator: In
-        values: [2, 3, 4, 6]
+        values: {{ if eq . "backup-verify" }}[2, 5, 6]{{ else }}[2, 3, 4, 6]{{ end }}
 {{- end -}}
 
 {{/*
-The pod template of a Job. Argument: dict "root" . "kind" "backup" | "restore" | "post-restore" "key" <the values key, kind
-unless "postRestore"> "args" <list of container arguments>. The post-restore Job also mounts the credentials file that the chart
-renders for the journal replay (templates/restore.yaml, templates/post-restore.yaml).
+The pod template of a Job. Argument: dict "root" . "kind" "backup" | "backup-verify" | "restore" | "post-restore" "key" <the values
+key, kind unless "postRestore"> "values" <the Job's values, when they are no top-level key: the verify pod's> "args" <list of
+container arguments>. The post-restore Job also mounts the credentials file that the chart renders for the journal replay
+(templates/restore.yaml, templates/post-restore.yaml).
 */}}
 {{- define "quader.jobPod" -}}
 {{- $ := .root -}}
 {{- $kind := .kind -}}
-{{- $r := get $.Values (.key | default $kind) -}}
+{{- $r := .values | default (get $.Values (.key | default $kind)) -}}
 {{- /* the volumes of the Job's own values (backup., restore. or postRestore.), never the global ones (Q-HA-149) */ -}}
 {{- $vols := $r -}}
 {{- $labels := include "quader.labels" (dict "root" $ "component" $kind) -}}
@@ -71,7 +74,7 @@ metadata:
     {{- end }}
 spec:
   restartPolicy: Never
-  serviceAccountName: {{ include "quader.jobServiceAccountName" (dict "root" $ "kind" $kind "key" .key) }}
+  serviceAccountName: {{ include "quader.jobServiceAccountName" (dict "root" $ "kind" $kind "key" .key "values" .values) }}
   automountServiceAccountToken: false
   enableServiceLinks: false
   terminationGracePeriodSeconds: {{ $r.terminationGracePeriodSeconds }}
@@ -105,7 +108,7 @@ spec:
         {{- toYaml $.Values.securityContext | nindent 8 }}
       env:
         {{- include "quader.podEnv" $ | nindent 8 }}
-        {{- if eq $kind "backup" }}
+        {{- if has $kind (list "backup" "backup-verify") }}
         - name: QUADER_JOB_NAME
           valueFrom:
             fieldRef:

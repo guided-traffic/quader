@@ -11,25 +11,28 @@ import (
 // credentials are file-only secrets; web and worker replicas read expected_interval and manual_run and never the target
 // (R-BAK-011, R-BAK-015). recovery_window and object_versioning declare the platform protection that the task backup-check verifies (R-HA-023).
 type Backup struct {
-	Target            BackupTarget            `yaml:"target"`
-	Database          BackupDatabase          `yaml:"database"`
-	Copy              BackupCopy              `yaml:"copy"`
-	CompressionLevel  int                     `yaml:"compression_level" default:"3" validate:"min=1,max=19" doc:"zstd level of table files and the blob list."`
-	Encryption        BackupEncryption        `yaml:"encryption"`
-	Exclude           BackupExclude           `yaml:"exclude"`
-	Retention         BackupRetention         `yaml:"retention"`
-	ExpectedInterval  time.Duration           `yaml:"expected_interval" default:"24h" validate:"min=1m" doc:"How often a backup is expected. QuaderBackupStale and the overdue mark of the API and the UI fire after 1.5 times this value (R-BAK-014)."`
-	ManualRun         BackupManualRun         `yaml:"manual_run"`
-	LeaseDuration     time.Duration           `yaml:"lease_duration" default:"5m" validate:"min=5s"`
-	HeartbeatInterval time.Duration           `yaml:"heartbeat_interval" default:"15s" validate:"min=1s"`
-	StallTimeout      time.Duration           `yaml:"stall_timeout" default:"30m" validate:"min=1m" doc:"A run without progress for this long cancels itself and exits 75 (R-BAK-013)."`
-	FinalizeTimeout   time.Duration           `yaml:"finalize_timeout" default:"30s" validate:"min=1s" doc:"Request deadline of the manifest write; twice this value must stay below lease_duration (R-BAK-010)."`
-	VerifySample      int                     `yaml:"verify_sample" default:"1000" validate:"min=0" doc:"Pool objects HEAD-checked before each manifest."`
-	RunHistory        time.Duration           `yaml:"run_history" default:"2160h" validate:"min=1h" doc:"backup_run rows older than this are deleted by the next run."`
-	RevocationJournal BackupRevocationJournal `yaml:"revocation_journal"`
-	Source            BackupSource            `yaml:"source"`
-	RecoveryWindow    time.Duration           `yaml:"recovery_window" default:"0s" validate:"min=0s" doc:"The point-in-time recovery window the platform keeps (R-HA-023); 0s is undeclared. The task backup-check verifies it and a replica refuses to start when it exceeds storage.gc.grace_period without object_versioning (R-HA-024)."`
-	ObjectVersioning  bool                    `yaml:"object_versioning" default:"false" doc:"Asserts that the blob bucket is versioned and keeps noncurrent versions for at least recovery_window (R-HA-023)."`
+	Target           BackupTarget     `yaml:"target"`
+	Database         BackupDatabase   `yaml:"database"`
+	Copy             BackupCopy       `yaml:"copy"`
+	CompressionLevel int              `yaml:"compression_level" default:"3" validate:"min=1,max=19" doc:"zstd level of table files and the blob list."`
+	Encryption       BackupEncryption `yaml:"encryption"`
+	Exclude          BackupExclude    `yaml:"exclude"`
+	Retention        BackupRetention  `yaml:"retention"`
+	ExpectedInterval time.Duration    `yaml:"expected_interval" default:"24h" validate:"min=1m" doc:"How often a backup is expected. QuaderBackupStale and the overdue mark of the API and the UI fire after 1.5 times this value (R-BAK-014)."`
+	// VerifyExpectedInterval is the counterpart of expected_interval for the scheduled verification (Q-BAK-85): the chart cannot read
+	// an interval from the CronJob's cron string, so the replicas read it from here.
+	VerifyExpectedInterval time.Duration           `yaml:"verify_expected_interval" default:"24h" validate:"min=1m" doc:"How often a verification of the backup target is expected (the CronJob <fullname>-backup-verify). QuaderBackupVerifyStale and the overdue mark of the API and the UI fire after 1.5 times this value (R-BAK-019)."`
+	ManualRun              BackupManualRun         `yaml:"manual_run"`
+	LeaseDuration          time.Duration           `yaml:"lease_duration" default:"5m" validate:"min=5s"`
+	HeartbeatInterval      time.Duration           `yaml:"heartbeat_interval" default:"15s" validate:"min=1s"`
+	StallTimeout           time.Duration           `yaml:"stall_timeout" default:"30m" validate:"min=1m" doc:"A run without progress for this long cancels itself and exits 75 (R-BAK-013)."`
+	FinalizeTimeout        time.Duration           `yaml:"finalize_timeout" default:"30s" validate:"min=1s" doc:"Request deadline of the manifest write; twice this value must stay below lease_duration (R-BAK-010)."`
+	VerifySample           int                     `yaml:"verify_sample" default:"1000" validate:"min=0" doc:"Pool objects HEAD-checked before each manifest."`
+	RunHistory             time.Duration           `yaml:"run_history" default:"2160h" validate:"min=1h" doc:"backup_run and backup_verification rows older than this are deleted by the next run or verification."`
+	RevocationJournal      BackupRevocationJournal `yaml:"revocation_journal"`
+	Source                 BackupSource            `yaml:"source"`
+	RecoveryWindow         time.Duration           `yaml:"recovery_window" default:"0s" validate:"min=0s" doc:"The point-in-time recovery window the platform keeps (R-HA-023); 0s is undeclared. The task backup-check verifies it and a replica refuses to start when it exceeds storage.gc.grace_period without object_versioning (R-HA-024)."`
+	ObjectVersioning       bool                    `yaml:"object_versioning" default:"false" doc:"Asserts that the blob bucket is versioned and keeps noncurrent versions for at least recovery_window (R-HA-023)."`
 }
 
 // BackupTarget is the S3 location backups are written to (R-BAK-002, R-BAK-011). It carries the keys of a connection that a

@@ -79,6 +79,8 @@ func alertSeverities() []alertSeverity {
 		{"QuaderBackupGlobalHoldLong", "warning"},
 		{"QuaderBackupSourceDamage", "critical"},
 		{"QuaderBackupVerifyFindings", "critical"},
+		{"QuaderBackupVerifyStale", "warning"},
+		{"QuaderBackupTargetBehind", "critical"},
 	}
 }
 
@@ -161,7 +163,8 @@ func TestR_HA_045_PrometheusRule(t *testing.T) {
 			"QuaderBlobMissing": "", "QuaderGCStale": "1h", "QuaderValkeyUnavailable": "2m", "QuaderValkeyUnavailableSingleReplica": "5m",
 			"QuaderValkeySentinelsDegraded": "5m", "QuaderValkeyFailoverFlapping": "", "QuaderValkeyPrimaryDisagreement": "5m", "QuaderBastionCallersPooled": "15m",
 			"QuaderBackupCheckFailed": "1h", "QuaderRevocationJournalBacklog": "15m", "QuaderRevocationJournalQuarantined": "", "QuaderAuditEventsDropped": "", "QuaderBackupStale": "", "QuaderBackupFailed": "", "QuaderBackupRunningLong": "",
-			"QuaderBackupGlobalHoldLong": "30m", "QuaderBackupSourceDamage": "", "QuaderBackupVerifyFindings": "",
+			"QuaderBackupGlobalHoldLong": "30m", "QuaderBackupSourceDamage": "", "QuaderBackupVerifyFindings": "", "QuaderBackupVerifyStale": "",
+			"QuaderBackupTargetBehind": "",
 			// R-SIG-039's table and R-SIG-075's.
 			"QuaderSignatureInvalid": "", "QuaderSignatureBacklog": "15m", "QuaderSignatureTrustRootStale": "1h", "QuaderSignatureGatePending": "15m",
 			// R-SIG-057's table.

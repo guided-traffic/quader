@@ -22,11 +22,15 @@ func backupVerifyCmd(args []string, s streams) error {
 	all := c.fs.Bool("all", false, "verify every complete backup")
 	deep := c.fs.Bool("deep", false, "download every pool object and recompute its SHA-256")
 	bps := c.fs.Int64("bytes-per-second", 0, "throttle the downloads of --deep; 0 is unlimited")
-	identity := c.fs.String("identity-file", "", "a file of age identities (age-keygen's output), one of which opens a backup encrypted client-side; such a backup is not verified without it (R-BAK-027)")
+	identity := c.fs.String("identity-file", "", "a file of age identities (age-keygen's output), one of which opens a backup encrypted client-side; without one such a backup is checked by its stored bytes, and a wrong one is exit 6 (R-BAK-027)")
 	ring := c.fs.String("key-ring", "", "with --deep: a directory of the key ring's *.key files, which opens the storage keys the backup holds, so that every encrypted pool object is read and authenticated (R-BAK-031)")
+	trigger := c.fs.String("trigger", string(backup.TriggerManual), "who started the verification: schedule or manual; the chart's CronJob <fullname>-backup-verify passes schedule, and a scheduled verification that cannot be recorded fails")
 	pos, flags, names, err := parseBackup(c, args, 1)
 	if err != nil {
 		return err
+	}
+	if *trigger != string(backup.TriggerSchedule) && *trigger != string(backup.TriggerManual) {
+		return usageError{backupUsage}
 	}
 	selected := 0
 	for _, b := range []bool{*latest, *all, len(pos) == 1} {
@@ -37,7 +41,7 @@ func backupVerifyCmd(args []string, s streams) error {
 	if selected != 1 || *bps < 0 {
 		return usageError{backupUsage}
 	}
-	opts := backup.VerifyOptions{Latest: *latest, All: *all, Deep: *deep, BytesPerSecond: *bps}
+	opts := backup.VerifyOptions{Latest: *latest, All: *all, Deep: *deep, BytesPerSecond: *bps, Trigger: backup.Trigger(*trigger)}
 	if opts.Identities, err = backup.LoadIdentities(*identity); err != nil {
 		return err
 	}
@@ -63,7 +67,7 @@ func backupVerifyCmd(args []string, s streams) error {
 		return err
 	}
 	env.json = *asJSON
-	verifier, err := newVerifier(env)
+	verifier, err := newVerifier(env, opts.Trigger)
 	if err != nil {
 		return err
 	}
@@ -91,25 +95,32 @@ func backupVerifyCmd(args []string, s streams) error {
 	return err
 }
 
-// newVerifier builds the Verifier. The run is recorded when the database can be reached (R-BAK-019); a database that cannot
-// be opened does not stop the verification.
-func newVerifier(env *backupEnv) (backup.Verifier, error) {
+// newVerifier builds the Verifier. The verification is recorded in backup_verification with the database login the pod holds
+// (Q-BAK-85): the chart's <fullname>-backup-verify mounts the replicas' login, which the backup's own login is not (H-555). A
+// scheduled verification without a database fails at once (exit 75 for a database that does not answer, exit 2 for a refusal);
+// a manual one goes on unrecorded.
+func newVerifier(env *backupEnv, trigger backup.Trigger) (backup.Verifier, error) {
 	ctx, stop := env.context()
 	defer stop()
 	t, layout, err := openTarget(ctx, env)
 	if err != nil {
 		return nil, err
 	}
+	b := env.cfg.Backup
 	v := &verify.Verifier{
-		Store: t, Layout: layout, Timing: backupTiming(env), Target: targetURL(env), Pod: env.instance,
-		QuaderVersion: buildinfo.Get().Version, NewRunID: principal.NewID, Log: env.log,
+		Store: t, Layout: layout, Stall: b.StallTimeout, RunHistory: b.RunHistory, Target: targetURL(env), Pod: env.instance,
+		JobName: jobName(env.environ), QuaderVersion: buildinfo.Get().Version, NewID: principal.NewID, Log: env.log,
 	}
-	if db, err := openRunDB(ctx, env); err != nil {
+	db, err := openRunDB(ctx, env)
+	switch {
+	case err != nil && trigger == backup.TriggerSchedule:
+		return nil, err
+	case err != nil:
 		env.log.Warn("the verification is not recorded: the database is not reachable", "err", err)
-	} else {
-		v.Runs = backup.NewPGStore(db)
+	default:
+		v.Record = backup.NewPGStore(db)
 		// the pool objects with a finding are marked, so that the next backup copies their blobs again (R-BAK-032 item 8)
-		v.Marks, v.Location = backup.NewPGFacts(db, env.cfg.Database.Schema), env.cfg.Backup.Target.Location()
+		v.Marks, v.Location = backup.NewPGFacts(db, env.cfg.Database.Schema), b.Target.Location()
 	}
 	return v, nil
 }

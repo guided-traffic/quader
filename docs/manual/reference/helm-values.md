@@ -346,7 +346,7 @@ The analysis of container images for the worker's image scanning, \<fullname\>-v
 </details>
 
 <details>
-<summary>Quader configuration (rendered to /etc/quader/quader.yaml) · 33 values</summary>
+<summary>Quader configuration (rendered to /etc/quader/quader.yaml) · 34 values</summary>
 
 Chart-managed keys (secret file paths, storage.spool.dir) must not be set here. One file serves every Deployment and Job; the role is the container argument --role. The subtree is free-form until the binary emits its JSON Schema (internal/config/schema.json); the keys below are the ones the chart reads itself or that are required.
 
@@ -379,6 +379,7 @@ Chart-managed keys (secret file paths, storage.spool.dir) must not be set here. 
 | `config.backup.target.bucket` | `""`; required with backup.enabled or restore.enabled; example: quader-backups |
 | `config.backup.target.credentials.source` | `default`; default \| webIdentity \| static (secrets.backupTarget) |
 | `config.backup.expected_interval` | `24h`; drives QuaderBackupStale through its gauge; the chart reads it for the window of the alert on a backup that never ran |
+| `config.backup.verify_expected_interval` | `24h`; how often backup.verify.schedule verifies; drives QuaderBackupVerifyStale, and the chart reads it for the window of the alert on a target never verified |
 | `config.auth.login_page.auto_redirect` | `true`; true: with exactly one OIDC provider the sign-in page goes straight to it; /ui/login?auto\_sign\_in=false still shows the page with the local administrator form. false: the page lists the providers |
 | `config.ui.legal` | The imprint and the privacy notice the installation serves itself (/ui/\<locale\>/legal/imprint and …/privacy), linked at the end of every screen and of the sign-in screen. Markdown, at most 64 KiB per page and language, rendered at start under the README sanitizer: no script, style or SVG, an image becomes a link. The operator answers for what the texts say. A language without a text of its own shows the other one's; a page with neither has no link. Configuration, never a Secret: a change is a rollout. |
 | `config.ui.legal.imprint.en` | `""`; example: "Example Operations GmbH\\\\\\nMusterstraße 1\\\\\\n12345 Berlin\\n\\nMail: \<legal@example.com\>" |
@@ -537,7 +538,7 @@ Every kind of pod (api, packages, worker, vuln-scanner-trivy, malware-scanner-cl
 </details>
 
 <details>
-<summary>Existing Secrets (the chart never creates one) · 41 values</summary>
+<summary>Existing Secrets (the chart never creates one) · 46 values</summary>
 
 | Value | Default and description |
 |---|---|
@@ -562,10 +563,15 @@ Every kind of pod (api, packages, worker, vuln-scanner-trivy, malware-scanner-cl
 | `secrets.valkeySentinel.existingSecret` | `""`; Sentinels without authentication; example: quader-valkey-sentinel |
 | `secrets.valkeySentinel.usernameKey` | `""`; empty = no Sentinel user, the file is not mounted |
 | `secrets.valkeySentinel.passwordKey` | `password` |
-| `secrets.backupTarget.existingSecret` | `""`; required with config.backup.target.credentials.source static while backup.enabled or restore.enabled; the backup and restore pods only |
+| `secrets.backupTarget.existingSecret` | `""`; required with config.backup.target.credentials.source static while backup.enabled or restore.enabled; the backup pods, and the verify and restore pods while backupTargetReader is empty |
 | `secrets.backupTarget.accessKeyIdKey` | `access-key-id` |
 | `secrets.backupTarget.secretAccessKeyKey` | `secret-access-key` |
 | `secrets.backupTarget.sessionTokenKey` | `""`; empty = no session token |
+| `secrets.backupTargetReader` | with credentials.source static: a key of the target that may read only ('s target reader), for the verify CronJob and the restore Job; empty = secrets.backupTarget |
+| `secrets.backupTargetReader.existingSecret` | `""`; example: quader-backup-target-reader |
+| `secrets.backupTargetReader.accessKeyIdKey` | `access-key-id` |
+| `secrets.backupTargetReader.secretAccessKeyKey` | `secret-access-key` |
+| `secrets.backupTargetReader.sessionTokenKey` | `""`; empty = no session token |
 | `secrets.backupTargetCA.existingSecret` | `""`; empty = the system trust store; the backup and restore pods only; example: quader-backup-target-tls. Renders backup.target.ca\_file |
 | `secrets.backupTargetCA.key` | `ca.crt` |
 | `secrets.valkeyCA.existingSecret` | `""`; empty = system roots; example: quader-valkey-ca |
@@ -974,7 +980,7 @@ The clean-up after a platform (point-in-time) restore: a post-install and post-u
 </details>
 
 <details>
-<summary>Backup CronJob and restore Job · 50 values</summary>
+<summary>Backup CronJob and restore Job · 64 values</summary>
 
 Both are Jobs of the binary's command `quader backup`, not roles. They serve nothing, open no port and mount no volume but /tmp, the extra volumes of their own values and their age key (the recipients in the backup pod, the identity in the restore Job).
 
@@ -1011,6 +1017,20 @@ Both are Jobs of the binary's command `quader backup`, not roles. They serve not
 | `backup.extraEnv` | `[]` |
 | `backup.extraVolumes` | `[]`; the backup pod's own, like extraEnv: the global extraVolumes reach the Deployments only; a file the configuration names (proxy.outbound.tls.ca\_files) must exist here |
 | `backup.extraVolumeMounts` | `[]` |
+| `backup.verify` | The scheduled verification, the CronJob \<fullname\>-backup-verify: quader backup verify --latest --trigger schedule, without a key, recorded in backup\_verification with the replicas' database login (secrets.database), which the backup's own login (secrets.databaseBackup) cannot write. Its placement and extension values are the backup's above (nodeSelector to extraVolumeMounts); config.backup.verify\_expected\_interval is how often the replicas expect it (QuaderBackupVerifyStale). |
+| `backup.verify.schedule` | `"0 7 * * *"`; five hours after the backup's default; the dialect of backup.schedule |
+| `backup.verify.suspend` | `false`; rendered true while restore.enabled, postRestore.enabled or postRestore.hold |
+| `backup.verify.startingDeadlineSeconds` | `3600` |
+| `backup.verify.successfulJobsHistoryLimit` | `3` |
+| `backup.verify.failedJobsHistoryLimit` | `3` |
+| `backup.verify.backoffLimit` | `2`; a drain or an eviction is not counted; a finding (exit 5) is not retried |
+| `backup.verify.terminationGracePeriodSeconds` | `60` |
+| `backup.verify.resources.requests.cpu` | `250m` |
+| `backup.verify.resources.requests.memory` | `128Mi` |
+| `backup.verify.resources.limits.memory` | `1Gi` |
+| `backup.verify.serviceAccount.create` | `true` |
+| `backup.verify.serviceAccount.name` | `""`; \<fullname\>-backup-verify |
+| `backup.verify.serviceAccount.annotations` | `{}`; example (IRSA, read on the target only): {eks.amazonaws.com/role-arn: "arn:aws:iam::123456789012:role/quader-backup-verify"} |
 | `restore.enabled` | `false`; renders the restore Job, no migration Job and a suspended CronJob; every role and pool must have no replica |
 | `restore.backupId` | `""`; required with enabled; example: 20261028T020000Z-7f3a |
 | `restore.skipRevocationJournal` | `false`; only when the source's bucket is gone |

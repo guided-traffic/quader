@@ -62,9 +62,23 @@ type VerifyOptions struct {
 	// KeyRing is the key ring of --key-ring, which opens the storage keys a backup holds, so that --deep reads every encrypted pool
 	// object as the scrub reads a copy; nil checks their records' form only (R-BAK-031, Q-BAK-66).
 	KeyRing storagekeys.Sealer
-	// Identities are the age identities of --identity-file; a backup encrypted client-side is verified only with one of its
-	// recipients' identities (R-BAK-027).
+	// Identities are the age identities of --identity-file. A verification reads no plaintext, so a backup encrypted client-side is
+	// verified without one; an identity that is given must be one of its recipients' (R-BAK-027, Q-BAK-85).
 	Identities *format.Identities
+	// Trigger is --trigger: schedule for the CronJob <fullname>-backup-verify, manual otherwise. A scheduled verification that cannot
+	// be recorded fails (Q-BAK-85).
+	Trigger Trigger
+}
+
+// Scope is what the options select: one backup, the newest or all.
+func (o VerifyOptions) Scope() VerifyScope {
+	switch {
+	case o.ID != "":
+		return ScopeBackup
+	case o.All:
+		return ScopeAll
+	}
+	return ScopeLatest
 }
 
 // FindingKind is what verify found wrong (R-BAK-019).
@@ -93,8 +107,23 @@ type VerifyReport struct {
 	Verified []format.ID `json:"verified"`
 	Findings []Finding   `json:"findings"`
 	// NotAuthenticated counts the encrypted pool objects a --deep run checked without the key ring: their record's form, its key in
-	// the backup's storage_keys and their size, not their bytes (R-BAK-031).
+	// the backup's storage_keys and their size, not their bytes (R-BAK-031); without an identity for a backup encrypted client-side
+	// also without the key check.
 	NotAuthenticated int64 `json:"notAuthenticated"`
+	// Superseded are the backups that retention deleted while they were being verified: their findings are dropped (Q-BAK-85).
+	Superseded []format.ID `json:"superseded"`
+	// FindingsTruncated is set on the stored report when it keeps only the first [MaxStoredFindings] findings.
+	FindingsTruncated bool `json:"findingsTruncated"`
+	// NewestBackup is the newest complete backup in the target's listing; nil when it holds none.
+	NewestBackup *VerifiedBackup `json:"newestBackup,omitempty"`
+	// CompleteBackups counts the complete backups of the listing.
+	CompleteBackups int `json:"completeBackups"`
+}
+
+// VerifiedBackup names a backup of the target and its snapshot time.
+type VerifiedBackup struct {
+	ID         format.ID `json:"id"`
+	SnapshotAt time.Time `json:"snapshotAt"`
 }
 
 // Verifier checks backups without changing them.

@@ -10,7 +10,9 @@ import (
 	"github.com/guided-traffic/quader/internal/backup/format"
 )
 
-func TestR_BAK_027_VerifyNeedsTheIdentity(t *testing.T) {
+// R-BAK-027 and Q-BAK-85: a verification reads no plaintext, so a backup encrypted client-side is verified without its identity; an
+// identity that is given must be one of its recipients'.
+func TestR_BAK_027_VerifyWithoutTheIdentityAndWithAWrongOne(t *testing.T) {
 	key, _ := age.GenerateX25519Identity()
 	other, _ := age.GenerateX25519Identity()
 	rec, err := format.ParseRecipients(strings.NewReader(key.Recipient().String()))
@@ -30,21 +32,30 @@ func TestR_BAK_027_VerifyNeedsTheIdentity(t *testing.T) {
 	s.Recipients = rec
 	e.put(t, s)
 
-	for name, c := range map[string]struct {
-		ids  *format.Identities
-		want []string
-	}{
-		"without --identity-file":       {nil, []string{key.Recipient().String(), "--identity-file"}},
-		"with another recipient's file": {ids(other), []string{key.Recipient().String(), other.Recipient().String()}},
-	} {
-		_, err := e.verify(backup.VerifyOptions{Latest: true, Identities: c.ids})
-		if backup.ExitCode(err) != backup.ExitPrecondition || backup.ErrorCode(err) != backup.CodeIdentityMismatch {
-			t.Fatalf("%s: %v, want exit 6 identity_mismatch", name, err)
-		}
-		for _, w := range c.want {
-			if !strings.Contains(err.Error(), w) {
-				t.Fatalf("%s: %q lacks %s", name, err, w)
-			}
+	// Keyless: the stored bytes are checked; --deep checks the encrypted copies by their records only, also without the key check
+	// (the backup's storage_keys is encrypted to the recipients), and counts them as not authenticated.
+	if rep, err := e.verify(backup.VerifyOptions{Latest: true}); err != nil || len(rep.Findings) != 0 || len(rep.Verified) != 1 {
+		t.Fatalf("keyless: err %v, report %+v", err, rep)
+	}
+	if rep, err := e.verify(backup.VerifyOptions{Latest: true, Deep: true, KeyRing: ring}); err != nil || len(rep.Findings) != 0 || rep.NotAuthenticated != 2 {
+		t.Fatalf("keyless --deep: err %v, findings %v, not authenticated %d", err, rep.Findings, rep.NotAuthenticated)
+	}
+	// A changed table file is seen without the key: its sum is over the stored bytes.
+	raw, _ := e.mem.Data(e.l.Table(s.ID, "items"))
+	e.mem.Set(e.l.Table(s.ID, "items"), append(raw[:len(raw)-1:len(raw)-1], raw[len(raw)-1]^1))
+	if rep, err := e.verify(backup.VerifyOptions{Latest: true}); backup.ExitCode(err) != backup.ExitFindings || len(rep.Findings) != 1 ||
+		rep.Findings[0].Kind != backup.FindingFileChecksumMismatch {
+		t.Fatalf("keyless over a changed table file: err %v, findings %+v", err, rep.Findings)
+	}
+	e.mem.Set(e.l.Table(s.ID, "items"), raw)
+
+	_, err = e.verify(backup.VerifyOptions{Latest: true, Identities: ids(other)})
+	if backup.ExitCode(err) != backup.ExitPrecondition || backup.ErrorCode(err) != backup.CodeIdentityMismatch {
+		t.Fatalf("with another recipient's file: %v, want exit 6 identity_mismatch", err)
+	}
+	for _, w := range []string{key.Recipient().String(), other.Recipient().String()} {
+		if !strings.Contains(err.Error(), w) {
+			t.Fatalf("%q lacks %s", err, w)
 		}
 	}
 

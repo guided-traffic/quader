@@ -347,13 +347,19 @@ type bakJob struct {
 	// preferNode asks the scheduler for a node without pinning the pod to it (a preferred node affinity of weight 100): the pod that
 	// replaces an evicted one is scheduled wherever it fits (Q-HA-174)
 	preferNode string
+	// cronJob is the CronJob the Job is made from; empty is quader-backup
+	cronJob string
 }
 
-// bakCreateJob creates the Job from cronjob/quader-backup the way `kubectl create job --from` does (R-BAK-012) and applies the
-// changes of the description to it.
+// bakCreateJob creates the Job from cronjob/quader-backup (or the description's CronJob) the way `kubectl create job --from` does
+// (R-BAK-012) and applies the changes of the description to it.
 func bakCreateJob(t testing.TB, j bakJob) {
 	t.Helper()
-	out := kn(t, "create", "job", j.name, "--from=cronjob/quader-backup", "--dry-run=client", "-o", "json")
+	from := j.cronJob
+	if from == "" {
+		from = "quader-backup"
+	}
+	out := kn(t, "create", "job", j.name, "--from=cronjob/"+from, "--dry-run=client", "-o", "json")
 	var job map[string]any
 	if err := json.Unmarshal([]byte(out), &job); err != nil {
 		t.Fatal(err)

@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/backup"
 	"github.com/guided-traffic/quader/internal/backup/gauges/gaugestest"
+	"github.com/guided-traffic/quader/internal/backup/runstoretest"
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
@@ -64,12 +65,20 @@ func bakActive(n int, st backup.State, started, lease time.Duration) backup.Run 
 type bakEnv struct {
 	setup
 	mem *gaugestest.Mem
+	ver *runstoretest.Verifications
 }
 
 func newBakEnv(t *testing.T, val *apitest.Validator, access Access, restored *gen.BackupRestoredFrom, runs ...backup.Run) bakEnv {
 	t.Helper()
+	return newBakEnvWith(t, val, access, restored, nil, runs...)
+}
+
+// newBakEnvWith is newBakEnv with a change of the backup services before the server is built.
+func newBakEnvWith(t *testing.T, val *apitest.Validator, access Access, restored *gen.BackupRestoredFrom, mut func(*BackupServices), runs ...backup.Run) bakEnv {
+	t.Helper()
 	mem := &gaugestest.Mem{Now: bakNow, Runs: runs}
-	e := bakEnv{mem: mem}
+	ver := &runstoretest.Verifications{}
+	e := bakEnv{mem: mem, ver: ver}
 	e.setup = newSetup(t, func(o *Options) {
 		if access != nil {
 			o.Access = access
@@ -81,8 +90,12 @@ func newBakEnv(t *testing.T, val *apitest.Validator, access Access, restored *ge
 			ObjectStore: gen.ObjectStoreFacts{Connections: []gen.ObjectStoreConnectionFacts{{Id: "default", Endpoint: "https://s3.example.com", Bucket: "quader", Prefix: "blobs", CredentialSource: "static"}}},
 		}}
 		o.Backup = BackupServices{
-			Runs: mem, ExpectedInterval: 24 * time.Hour, Namespace: "quader", CronJob: "quader-backup",
+			Runs: mem, Verifications: ver, ExpectedInterval: 24 * time.Hour, VerifyExpectedInterval: 24 * time.Hour, BackupLoginSeparate: true,
+			Namespace: "quader", CronJob: "quader-backup",
 			RestoredFrom: func(context.Context) (*gen.BackupRestoredFrom, error) { return restored, nil },
+		}
+		if mut != nil {
+			mut(&o.Backup)
 		}
 	}, authed)
 	e.handler = val.Handler(t, e.handler)
@@ -169,7 +182,7 @@ func TestR_API_050_BackupRuns(t *testing.T) {
 		runs := []backup.Run{
 			bakFinished(1, backup.OpCreate, backup.StateCompleted, 72*time.Hour, time.Hour, "", ""),
 			bakFinished(2, backup.OpCreate, backup.StateFailed, 48*time.Hour, time.Hour, "", `{"code":"stalled"}`),
-			bakFinished(3, backup.OpVerify, backup.StateCompleted, 24*time.Hour, time.Minute, "", ""),
+			bakFinished(3, backup.OpDelete, backup.StateCompleted, 24*time.Hour, time.Minute, "", ""),
 			bakFinished(4, backup.OpDelete, backup.StateCompleted, 12*time.Hour, time.Minute, "", ""),
 		}
 		runs[3].Trigger = backup.TriggerManual
@@ -199,7 +212,7 @@ func TestR_API_050_BackupRuns(t *testing.T) {
 			}
 		}
 		eq("operation=create", "02", "01")
-		eq("operation=verify", "03")
+		eq("operation=delete", "04", "03")
 		eq("state=failed", "02")
 		eq("trigger=manual", "04")
 		from := url.QueryEscape(bakNow.Add(-60 * time.Hour).Format(time.RFC3339))
@@ -212,7 +225,7 @@ func TestR_API_050_BackupRuns(t *testing.T) {
 
 	t.Run("R-API-050 an unknown operation, state or trigger is a 400, not an empty list", func(t *testing.T) {
 		e := newBakEnv(t, val, nil, nil)
-		for _, q := range []string{"operation=restore", "state=running", "trigger=cron", "color=red"} {
+		for _, q := range []string{"operation=restore", "operation=verify", "state=running", "trigger=cron", "color=red"} {
 			if w := e.get("/api/v1/system/backups?" + q); w.Code != http.StatusBadRequest {
 				t.Errorf("%s: %d", q, w.Code)
 			}
@@ -457,8 +470,8 @@ func TestR_OPS_004_BackupInfo(t *testing.T) {
 	}
 	t.Run("R-OPS-004 the block is the short form of the summary: interval, last success, overdue and the state of the newest run", func(t *testing.T) {
 		ok := bakFinished(1, backup.OpCreate, backup.StateCompleted, 20*time.Hour, 30*time.Minute, "", "")
-		verify := bakFinished(2, backup.OpVerify, backup.StateFailed, time.Hour, time.Minute, "", `{"code":"findings"}`)
-		i := info(t, newBakEnv(t, val, nil, nil, ok, verify))
+		deleted := bakFinished(2, backup.OpDelete, backup.StateFailed, time.Hour, time.Minute, "", `{"code":"temporary"}`)
+		i := info(t, newBakEnv(t, val, nil, nil, ok, deleted))
 		b := i.Backup
 		if b == nil || b.ExpectedIntervalSeconds != 86400 || b.LastSuccessAt == nil || !b.LastSuccessAt.Equal(*ok.FinishedAt) ||
 			b.Overdue == nil || *b.Overdue || b.LastRunState == nil || *b.LastRunState != "failed" {

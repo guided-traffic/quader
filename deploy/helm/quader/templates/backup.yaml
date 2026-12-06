@@ -76,4 +76,54 @@ spec:
       {{- include "quader.jobPodFailurePolicy" "backup" | nindent 6 }}
       template:
         {{- include "quader.jobPod" (dict "root" . "kind" "backup" "args" $args) | nindent 8 }}
+{{- /*
+The scheduled verification (R-BAK-019, Q-BAK-85): quader backup verify --latest --trigger schedule, the newest complete backup of
+the target's listing, without a key (no age identity, no key ring), recorded in backup_verification with the replicas' database
+login (the Secret scope backup-verify), which the backup's own login cannot write (H-555). Its own ServiceAccount, so a workload
+identity maps it to a role that reads the target only; its resources and ServiceAccount are backup.verify's, its placement and
+extension values the backup's. Suspended like the backup's while a restore runs.
+*/}}
+{{- $v := merge (pick $b.verify "resources" "terminationGracePeriodSeconds" "serviceAccount") (pick $b "nodeSelector" "tolerations" "affinity" "priorityClassName" "podAnnotations" "podLabels" "extraEnv" "extraVolumes" "extraVolumeMounts") }}
+{{- if $b.verify.serviceAccount.create }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "quader.jobServiceAccountName" (dict "root" . "kind" "backup-verify" "values" $v) }}
+  labels:
+    {{- include "quader.labels" (dict "root" . "component" "backup-verify") | nindent 4 }}
+  {{- if or $b.verify.serviceAccount.annotations .Values.commonAnnotations }}
+  annotations:
+    {{- toYaml (merge (dict) $b.verify.serviceAccount.annotations .Values.commonAnnotations) | nindent 4 }}
+  {{- end }}
+automountServiceAccountToken: false
+{{- end }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $fullname }}-backup-verify
+  labels:
+    {{- include "quader.labels" (dict "root" . "component" "backup-verify") | nindent 4 }}
+  {{- with (include "quader.commonAnnotations" .) }}
+  annotations:
+    {{- . | nindent 4 }}
+  {{- end }}
+spec:
+  schedule: {{ $b.verify.schedule | quote }}
+  timeZone: {{ $b.timeZone | quote }}
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: {{ $b.verify.startingDeadlineSeconds }}
+  successfulJobsHistoryLimit: {{ $b.verify.successfulJobsHistoryLimit }}
+  failedJobsHistoryLimit: {{ $b.verify.failedJobsHistoryLimit }}
+  suspend: {{ or $b.verify.suspend .Values.restore.enabled .Values.postRestore.enabled .Values.postRestore.hold }}
+  jobTemplate:
+    metadata:
+      labels:
+        {{- include "quader.labels" (dict "root" . "component" "backup-verify") | nindent 8 }}
+    spec:
+      backoffLimit: {{ $b.verify.backoffLimit }}
+      {{- include "quader.jobPodFailurePolicy" "backup-verify" | nindent 6 }}
+      template:
+        {{- include "quader.jobPod" (dict "root" . "kind" "backup-verify" "values" $v "args" (list "backup" "verify" "--latest" "--trigger" "schedule")) | nindent 8 }}
 {{- end }}

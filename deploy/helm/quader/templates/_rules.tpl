@@ -31,6 +31,7 @@ the alert and the report banner agree (R-VULN-004). It is a duration parsed by q
 {{- $roles := printf "%s-(api|packages|worker|vuln-scanner-trivy|malware-scanner-clamav)(-.*)?" (include "quader.fullname" .) -}}
 {{- $stale := include "quader.seconds" (dig "vulnerabilities" "stale_after" "24h" .Values.config) -}}
 {{- $interval := include "quader.seconds" (dig "backup" "expected_interval" "24h" .Values.config) -}}
+{{- $verifyInterval := include "quader.seconds" (dig "backup" "verify_expected_interval" "24h" .Values.config) -}}
 {{- $malwareStale := include "quader.seconds" (dig "malware" "database" "stale_after" "48h" .Values.config) -}}
 - alert: QuaderReplicasNotReady
   expr: min by (deployment) (kube_deployment_status_replicas_available{ {{ $ns }},deployment=~{{ $roles | quote }} }) < 2
@@ -524,12 +525,28 @@ the alert and the report banner agree (R-VULN-004). It is a duration parsed by q
   labels:
     severity: critical
   annotations:
-    summary: The newest verification of a backup found missing, damaged or mismatching objects.
-    description: quader backup verify exited 5 (R-BAK-019, R-BAK-014). The findings are in its output and the run record. A backup with findings may not restore; take a new one and look at the target (lifecycle rules, deletions, a credential that can delete).
+    summary: The newest verification of the backup target found missing, damaged or mismatching objects, or no complete backup.
+    description: quader backup verify exited 5 (R-BAK-019, R-BAK-014). The findings are in GET /api/v1/system/backups/verifications and the log of the verify pod; a target without a complete backup is one finding. A backup with findings may not restore; take a new one and look at the target (lifecycle rules, deletions, a credential that can delete).
+{{- if not .Values.backup.verify.suspend }}
+- alert: QuaderBackupVerifyStale
+  expr: time() - (max(quader_backup_last_verify_timestamp_seconds{ {{ $ns }} }) > 0) > 1.5 * max(quader_backup_verify_expected_interval_seconds{ {{ $ns }} }) or (max(quader_backup_last_verify_timestamp_seconds{ {{ $ns }} }) == 0 and on() max(quader_backup_verify_expected_interval_seconds{ {{ $ns }} } offset {{ $verifyInterval }}s))
+  labels:
+    severity: warning
+  annotations:
+    summary: The newest verification of the backup target is older than one and a half times backup.verify_expected_interval, or none was recorded in a whole interval.
+    description: No verification of the target ended completed or failed within 1.5 times config.backup.verify_expected_interval (Q-BAK-85), so nothing has checked lately that the target holds the backups the run table records. A verification killed before its end records nothing. Look at the CronJob <fullname>-backup-verify (suspended? missed its starting deadline?), its Jobs and the log of the last pod; a pod that exits 2 naming H-555 holds a database login that may not write backup_verification.
+- alert: QuaderBackupTargetBehind
+  expr: max(quader_backup_last_verify_timestamp_seconds{ {{ $ns }} }) - max(quader_backup_verified_snapshot_timestamp_seconds{ {{ $ns }} }) > 1.5 * max(quader_backup_expected_interval_seconds{ {{ $ns }} })
+  labels:
+    severity: critical
+  annotations:
+    summary: The newest backup in the target was older than one and a half times backup.expected_interval when it was last verified.
+    description: The verification lists the target itself and does not trust the run table (Q-BAK-85, H-555), so its newest complete backup is the newest backup a restore can use. Successes that the run table records but the target does not hold point at a target that was emptied or replaced, a lifecycle rule, or a backup login that records what it did not write. Compare GET /api/v1/system/backups/verifications with the stored backups of the summary and quader backup list.
+{{- end }}
 {{- end }}
 {{- end -}}
 
 {{/* The names of every alert the chart can render, for the check of disabledAlerts. */}}
 {{- define "quader.rules.names" -}}
-{{- toJson (list "QuaderReplicasNotReady" "QuaderDatabaseUnreachable" "QuaderObjectStoreUnreachable" "QuaderObjectStoreConnectionUnreachable" "QuaderObjectStoreUnreachableSingleReplica" "QuaderStorageReplicationBacklog" "QuaderStorageCopyDamaged" "QuaderStorageScrubBehind" "QuaderStorageConnectionDetached" "QuaderStorageUnknownKey" "QuaderDatabasePoolSaturated" "QuaderControlConnectionWaits" "QuaderJobsStuck" "QuaderLeaseLost" "QuaderMixedVersions" "QuaderSpoolNearlyFull" "QuaderTLSCertificateExpiring" "QuaderTLSCertificateExpired" "QuaderVulnerabilityDataStale" "QuaderVulnerabilitySyncFailing" "QuaderVulnerabilityRecordsRejected" "QuaderVulnerabilityRecordsInvalid" "QuaderVulnerabilityMaliciousRecordRejected" "QuaderVulnerabilityClaimedNameMalicious" "QuaderVulnerabilityImageScansFailing" "QuaderVulnerabilityImageScannerUnavailable" "QuaderVulnerabilityEvaluationFailing" "QuaderVulnerabilitySyncWorkerLost" "QuaderMalwareFound" "QuaderMalwareDatabaseStale" "QuaderMalwareDatabaseMissing" "QuaderMalwareScannerUnavailable" "QuaderMalwareChecksOverdue" "QuaderMalwareBacklog" "QuaderSignatureInvalid" "QuaderSignatureBacklog" "QuaderSignatureTrustRootStale" "QuaderSignatureGatePending" "QuaderSigningIdentityExpiring" "QuaderSigningIdentityExpired" "QuaderSigningIdentityNotLoaded" "QuaderSigningBacklog" "QuaderMirrorFailing" "QuaderMirrorStale" "QuaderBlobMissing" "QuaderBlobCorrupt" "QuaderGCStale" "QuaderBackupCheckFailed" "QuaderRevocationJournalBacklog" "QuaderRevocationJournalQuarantined" "QuaderAuditEventsDropped" "QuaderValkeyUnavailable" "QuaderValkeyUnavailableSingleReplica" "QuaderValkeySentinelsDegraded" "QuaderValkeyFailoverFlapping" "QuaderValkeyPrimaryDisagreement" "QuaderBastionCallersPooled" "QuaderBackupStale" "QuaderBackupFailed" "QuaderBackupRunningLong" "QuaderBackupGlobalHoldLong" "QuaderBackupSourceDamage" "QuaderBackupVerifyFindings") -}}
+{{- toJson (list "QuaderReplicasNotReady" "QuaderDatabaseUnreachable" "QuaderObjectStoreUnreachable" "QuaderObjectStoreConnectionUnreachable" "QuaderObjectStoreUnreachableSingleReplica" "QuaderStorageReplicationBacklog" "QuaderStorageCopyDamaged" "QuaderStorageScrubBehind" "QuaderStorageConnectionDetached" "QuaderStorageUnknownKey" "QuaderDatabasePoolSaturated" "QuaderControlConnectionWaits" "QuaderJobsStuck" "QuaderLeaseLost" "QuaderMixedVersions" "QuaderSpoolNearlyFull" "QuaderTLSCertificateExpiring" "QuaderTLSCertificateExpired" "QuaderVulnerabilityDataStale" "QuaderVulnerabilitySyncFailing" "QuaderVulnerabilityRecordsRejected" "QuaderVulnerabilityRecordsInvalid" "QuaderVulnerabilityMaliciousRecordRejected" "QuaderVulnerabilityClaimedNameMalicious" "QuaderVulnerabilityImageScansFailing" "QuaderVulnerabilityImageScannerUnavailable" "QuaderVulnerabilityEvaluationFailing" "QuaderVulnerabilitySyncWorkerLost" "QuaderMalwareFound" "QuaderMalwareDatabaseStale" "QuaderMalwareDatabaseMissing" "QuaderMalwareScannerUnavailable" "QuaderMalwareChecksOverdue" "QuaderMalwareBacklog" "QuaderSignatureInvalid" "QuaderSignatureBacklog" "QuaderSignatureTrustRootStale" "QuaderSignatureGatePending" "QuaderSigningIdentityExpiring" "QuaderSigningIdentityExpired" "QuaderSigningIdentityNotLoaded" "QuaderSigningBacklog" "QuaderMirrorFailing" "QuaderMirrorStale" "QuaderBlobMissing" "QuaderBlobCorrupt" "QuaderGCStale" "QuaderBackupCheckFailed" "QuaderRevocationJournalBacklog" "QuaderRevocationJournalQuarantined" "QuaderAuditEventsDropped" "QuaderValkeyUnavailable" "QuaderValkeyUnavailableSingleReplica" "QuaderValkeySentinelsDegraded" "QuaderValkeyFailoverFlapping" "QuaderValkeyPrimaryDisagreement" "QuaderBastionCallersPooled" "QuaderBackupStale" "QuaderBackupFailed" "QuaderBackupRunningLong" "QuaderBackupGlobalHoldLong" "QuaderBackupSourceDamage" "QuaderBackupVerifyFindings" "QuaderBackupVerifyStale" "QuaderBackupTargetBehind") -}}
 {{- end -}}

@@ -8,6 +8,7 @@ package e2e
 // the restore Job of R-HA-060, and the restored installation is judged by what it serves.
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -347,6 +348,22 @@ func TestBackupDrill(t *testing.T) {
 		end := bakWaitJob(t, cfg.namespace, job, 15*time.Minute)
 		if end.Condition != "Complete" || len(end.Exits) != 1 || end.Exits[0] != 0 {
 			t.Fatalf("verify --deep: %s, exits %v:\n%s", end.Condition, end.Exits, tail(bakJobLogs(cfg.namespace, job), 2000))
+		}
+	})
+
+	t.Run("R-HA-060 a Job from the verify CronJob verifies the newest backup without a key and records it", func(t *testing.T) {
+		zero := 0
+		job := "bak-verify-cron-" + st.run
+		bakCreateJob(t, bakJob{name: job, backoff: &zero, cronJob: "quader-backup-verify"})
+		end := bakWaitJob(t, cfg.namespace, job, 15*time.Minute)
+		if end.Condition != "Complete" || len(end.Exits) != 1 || end.Exits[0] != 0 {
+			t.Fatalf("the verify CronJob's Job: %s, exits %v:\n%s", end.Condition, end.Exits, tail(bakJobLogs(cfg.namespace, job), 2000))
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		out, err := bakSQL(ctx, `SELECT count(*) FROM backup_verification WHERE trigger = 'schedule' AND state = 'completed' AND findings_count = 0 AND job_name = '`+job+`'`)
+		if err != nil || strings.TrimSpace(out) != "1" {
+			t.Fatalf("the verification's row: %q, %v", out, err)
 		}
 	})
 

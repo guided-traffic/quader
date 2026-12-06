@@ -135,7 +135,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `backup`
 
 <details>
-<summary>57 keys</summary>
+<summary>58 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
@@ -165,7 +165,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `backup.revocation_journal.enabled` `QUADER_BACKUP_REVOCATION_JOURNAL_ENABLED` | boolean; default `true` |  |
 | `backup.revocation_journal.replay_margin` `QUADER_BACKUP_REVOCATION_JOURNAL_REPLAY_MARGIN` | duration, at least 1s; default `5m` | Longer than any transaction (timeouts). |
 | `backup.revocation_journal.ship_interval` `QUADER_BACKUP_REVOCATION_JOURNAL_SHIP_INTERVAL` | duration, at least 1s; default `5s` |  |
-| `backup.run_history` `QUADER_BACKUP_RUN_HISTORY` | duration, at least 1h; default `2160h` | backup\_run rows older than this are deleted by the next run. |
+| `backup.run_history` `QUADER_BACKUP_RUN_HISTORY` | duration, at least 1h; default `2160h` | backup\_run and backup\_verification rows older than this are deleted by the next run or verification. |
 | `backup.source.connections` `QUADER_BACKUP_SOURCE_CONNECTIONS` | list of objects; default `[]` | The read credential of a connection, one element per connection at most; a connection without one is read with its own credential. In the environment the whole list is one JSON value (QUADER\_BACKUP\_SOURCE\_CONNECTIONS). |
 | `backup.source.connections[].access_key_id_file` | path of a secret file |  |
 | `backup.source.connections[].connection` | string | The id of the connection of storage.connections the credential reads. |
@@ -195,6 +195,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `backup.target.sse.kms_key_id` `QUADER_BACKUP_TARGET_SSE_KMS_KEY_ID` | string; default `""` |  |
 | `backup.target.sse.mode` `QUADER_BACKUP_TARGET_SSE_MODE` | one of `s3`, `kms`, `none`; default `s3` |  |
 | `backup.target.storage_class` `QUADER_BACKUP_TARGET_STORAGE_CLASS` | string; default `""` |  |
+| `backup.verify_expected_interval` `QUADER_BACKUP_VERIFY_EXPECTED_INTERVAL` | duration, at least 1m; default `24h` | How often a verification of the backup target is expected (the CronJob \<fullname\>-backup-verify). QuaderBackupVerifyStale and the overdue mark of the API and the UI fire after 1.5 times this value. |
 | `backup.verify_sample` `QUADER_BACKUP_VERIFY_SAMPLE` | integer, at least 0; default `1000` | Pool objects HEAD-checked before each manifest. |
 
 </details>

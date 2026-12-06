@@ -9,15 +9,11 @@ import (
 	"testing"
 	"time"
 
-	dto "github.com/prometheus/client_model/go"
-
 	"github.com/guided-traffic/quader/internal/backup"
 	"github.com/guided-traffic/quader/internal/backup/create"
 	"github.com/guided-traffic/quader/internal/backup/target"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
 	"github.com/guided-traffic/quader/internal/config"
-	"github.com/guided-traffic/quader/internal/meta"
-	"github.com/guided-traffic/quader/internal/observability"
 )
 
 // TestR_BAK_006_AnIncrementalRunCopiesOnlyTheNewBlobs: after a first backup, one with 10 new blobs reports blobs.copied 10 and
@@ -57,24 +53,17 @@ func (storeWithoutServerCopy) Copy(context.Context, target.ObjectRef, string) er
 // TestR_BAK_006_ServerSideCopyAndTheStreamingFallback: with one credential that reads both buckets the objects are copied inside
 // the store and counted as mode server; a store that rejects the copy makes the run stream, and it completes.
 func TestR_BAK_006_ServerSideCopyAndTheStreamingFallback(t *testing.T) {
-	counter := func(m *backup.Metrics, mode string) float64 {
-		var out dto.Metric
-		if err := m.CopiedObjects.WithLabelValues(mode).Write(&out); err != nil {
-			t.Fatal(err)
-		}
-		return out.GetCounter().GetValue()
-	}
 	t.Run("server", func(t *testing.T) {
 		in := newInstall(t)
 		in.mustUpload(in.repo, "a", "aaaa-content")
 		in.mustUpload(in.repo, "b", "bbbb-content")
 		r := in.newRig(t)
-		r.metrics = backup.NewMetrics(observability.NewMetrics(meta.RoleBackup))
+		r.copies = &copyCounter{}
 		if _, err := in.run(context.Background(), r, backup.CreateOptions{NoPrune: true}); err != nil {
 			t.Fatal(err)
 		}
-		if counter(r.metrics, "server") != 2 || counter(r.metrics, "stream") != 0 {
-			t.Fatalf("server %v stream %v", counter(r.metrics, "server"), counter(r.metrics, "stream"))
+		if r.copies.count("server") != 2 || r.copies.count("stream") != 0 {
+			t.Fatalf("server %v stream %v", r.copies.count("server"), r.copies.count("stream"))
 		}
 	})
 	t.Run("stream after a rejected server-side copy", func(t *testing.T) {
@@ -83,13 +72,13 @@ func TestR_BAK_006_ServerSideCopyAndTheStreamingFallback(t *testing.T) {
 		in.mustUpload(in.repo, "b", "bbbb-content")
 		r := in.newRig(t)
 		r.tgt = storeWithoutServerCopy{r.tgt}
-		r.metrics = backup.NewMetrics(observability.NewMetrics(meta.RoleBackup))
+		r.copies = &copyCounter{}
 		res, err := in.run(context.Background(), r, backup.CreateOptions{NoPrune: true})
 		if err != nil || res.BlobsCopied != 2 {
 			t.Fatalf("%+v %v", res, err)
 		}
-		if counter(r.metrics, "server") != 0 || counter(r.metrics, "stream") != 2 {
-			t.Fatalf("server %v stream %v", counter(r.metrics, "server"), counter(r.metrics, "stream"))
+		if r.copies.count("server") != 0 || r.copies.count("stream") != 2 {
+			t.Fatalf("server %v stream %v", r.copies.count("server"), r.copies.count("stream"))
 		}
 	})
 }

@@ -43,8 +43,9 @@ func (a *App) laneMetrics() *backupMetrics {
 // scrape rate.
 func (a *App) registerBackupGauges() {
 	m := a.laneMetrics()
-	expected := a.cfg.Backup.ExpectedInterval
+	expected, verifyExpected := a.cfg.Backup.ExpectedInterval, a.cfg.Backup.VerifyExpectedInterval
 	m.bak.ExpectedInterval.Set(expected.Seconds())
+	m.bak.VerifyExpectedInterval.Set(verifyExpected.Seconds())
 	var col *gauges.Collector
 	a.tele.metrics.DBGauges().Add(observability.GaugeSource{
 		Name: "backup",
@@ -54,7 +55,11 @@ func (a *App) registerBackupGauges() {
 				return nil, nil
 			}
 			if col == nil {
-				col = gauges.New(gauges.Options{Reader: backup.NewPGStore(db), Backup: m.bak, Journal: m.jrnl, ExpectedInterval: expected, JournalConnections: journalConnections(a.cfg.Storage.Connections)})
+				store := backup.NewPGStore(db)
+				col = gauges.New(gauges.Options{
+					Reader: store, Verifications: store, Backup: m.bak, Journal: m.jrnl, ExpectedInterval: expected,
+					VerifyExpectedInterval: verifyExpected, JournalConnections: journalConnections(a.cfg.Storage.Connections),
+				})
 			}
 			if err := col.Refresh(ctx); err != nil {
 				return nil, err
@@ -68,9 +73,13 @@ func (a *App) registerBackupGauges() {
 // database answers them with 503 and null.
 func (a *App) backupAPI() v1.BackupServices {
 	b := a.cfg.Backup
-	out := v1.BackupServices{ExpectedInterval: b.ExpectedInterval, Namespace: b.ManualRun.Namespace, CronJob: b.ManualRun.CronJob}
+	out := v1.BackupServices{
+		ExpectedInterval: b.ExpectedInterval, VerifyExpectedInterval: b.VerifyExpectedInterval, BackupLoginSeparate: a.cfg.Database.BackupRole != "",
+		Namespace: b.ManualRun.Namespace, CronJob: b.ManualRun.CronJob,
+	}
 	if db := a.database(); db != nil {
-		out.Runs = backup.NewPGStore(db)
+		store := backup.NewPGStore(db)
+		out.Runs, out.Verifications = store, store
 		out.RestoredFrom = restoredFrom(db)
 	}
 	return out

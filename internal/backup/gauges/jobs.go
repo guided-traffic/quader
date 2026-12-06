@@ -123,3 +123,24 @@ func ProblemCode(raw json.RawMessage) string {
 	}
 	return p.Code
 }
+
+// VerificationOverdue is true when the newest verification that ended completed or failed is older than OverdueFactor times
+// backup.verify_expected_interval, the condition of QuaderBackupVerifyStale; nil (unknown) before the first (Q-BAK-85).
+func VerificationOverdue(last *backup.Verification, now time.Time, expected time.Duration) *bool {
+	if last == nil {
+		return nil
+	}
+	v := now.Sub(last.FinishedAt) > time.Duration(float64(expected)*OverdueFactor)
+	return &v
+}
+
+// TargetBehind is true when the newest backup the newest verification found in the target was older, at the verification's end,
+// than OverdueFactor times backup.expected_interval: the condition of QuaderBackupTargetBehind, the case of H-555 in which the run
+// table records a success the target does not hold. nil while no verification found a backup (Q-BAK-85).
+func TargetBehind(last *backup.Verification, expected time.Duration) *bool {
+	if last == nil || last.NewestSnapshotAt == nil {
+		return nil
+	}
+	v := last.FinishedAt.Sub(*last.NewestSnapshotAt) > time.Duration(float64(expected)*OverdueFactor)
+	return &v
+}

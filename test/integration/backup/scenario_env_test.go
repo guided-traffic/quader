@@ -55,9 +55,8 @@ func (in *install) sourceOf(t *testing.T, r *rig, id string) *source {
 func deepVerify(t *testing.T, r *rig, ids ...string) int {
 	t.Helper()
 	v := &verify.Verifier{
-		Store: r.tgt, Layout: format.Layout{Prefix: r.cfg.Target.Prefix}, Runs: &runstoretest.Mem{},
-		Timing: backup.Timing{Lease: time.Minute, Heartbeat: time.Second, Stall: time.Hour, Finalize: time.Second},
-		NewRunID: func() string {
+		Store: r.tgt, Layout: format.Layout{Prefix: r.cfg.Target.Prefix}, Record: &runstoretest.Verifications{}, Stall: time.Hour,
+		NewID: func() string {
 			return fmt.Sprintf("00000000-0000-7000-8000-%012d", time.Now().UnixNano()%1_000_000_000_000)
 		},
 	}

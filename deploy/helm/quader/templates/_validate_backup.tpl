@@ -81,6 +81,10 @@ the day of week 7 is not supported; Sunday is 0
 {{- if $cronErr -}}
 {{- fail (printf "quader: backup.schedule %q is not accepted: %s; schedules are five fields (minute hour day-of-month month day-of-week, day of week 0-6 with Sunday = 0) or one of @yearly @annually @monthly @weekly @daily @midnight @hourly, and backup.timeZone sets the zone" $b.schedule $cronErr) -}}
 {{- end -}}
+{{- $verifyErr := include "quader.cronError" $b.verify.schedule -}}
+{{- if $verifyErr -}}
+{{- fail (printf "quader: backup.verify.schedule %q is not accepted: %s; schedules are five fields (minute hour day-of-month month day-of-week, day of week 0-6 with Sunday = 0) or one of @yearly @annually @monthly @weekly @daily @midnight @hourly, and backup.timeZone sets the zone" $b.verify.schedule $verifyErr) -}}
+{{- end -}}
 {{- end -}}
 
 {{- /* The target must not be inside what the orphan sweep of any connection deletes (R-HA-060, R-BAK-002, R-STOR-026, storage.md
@@ -106,7 +110,8 @@ endpoint comes from a provisioner's Secret is the binary's to compare. */ -}}
 {{- end -}}
 {{- end -}}
 
-{{- /* The target's keys are mounted into the backup and restore pods only, so they are needed while one of them is rendered. */ -}}
+{{- /* The target's keys are mounted into the backup, verify and restore pods only, so they are needed while one of them is rendered;
+the reader's (secrets.backupTargetReader) replaces them in the verify and restore pods where it is given. */ -}}
 {{- if and (or $b.enabled $r.enabled) (eq (dig "credentials" "source" "default" $target) "static") (not $v.secrets.backupTarget.existingSecret) -}}
 {{- fail "quader: config.backup.target.credentials.source: static needs secrets.backupTarget.existingSecret while backup.enabled or restore.enabled is true (keys secrets.backupTarget.accessKeyIdKey and secretAccessKeyKey)" -}}
 {{- end -}}

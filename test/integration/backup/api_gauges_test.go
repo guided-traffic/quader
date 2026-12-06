@@ -86,9 +86,11 @@ func TestR_BAK_014_GaugesOverPostgres(t *testing.T) {
 
 	reg := observability.NewMetrics("worker")
 	clock := time.Now()
+	store := backup.NewPGStore(db)
 	col := gauges.New(gauges.Options{
-		Reader: backup.NewPGStore(db), Backup: backup.NewMetrics(reg), Journal: journal.NewMetrics(reg),
-		ExpectedInterval: time.Hour, Clock: func() time.Time { return clock }, JournalConnections: []string{"default", "secondary"},
+		Reader: store, Verifications: store, Backup: backup.NewMetrics(reg), Journal: journal.NewMetrics(reg),
+		ExpectedInterval: time.Hour, VerifyExpectedInterval: time.Hour, Clock: func() time.Time { return clock },
+		JournalConnections: []string{"default", "secondary"},
 	})
 	value := func(series string) (float64, bool) {
 		fams, err := reg.Registry().Gather()
@@ -204,18 +206,25 @@ func TestR_BAK_014_GaugesOverPostgres(t *testing.T) {
 		}
 	})
 
-	t.Run("R-BAK-014 verify runs feed the verify gauges; the journal backlog is counted from the outbox", func(t *testing.T) {
+	t.Run("R-BAK-014 verifications feed the verify gauges; the journal backlog is counted from the outbox", func(t *testing.T) {
 		st.Exec(`UPDATE backup_run SET state = 'abandoned', hold = 'none', finished_at = now() WHERE id = $1::uuid`, rid(4))
-		runRow{
-			ID: rid(5), Op: "verify", State: "failed", StartedAgo: 100, LeaseIn: -50, FinishedAgo: ago(60),
-			Result: `{"verified":["20261107T020000Z-aaaa"],"findings":[{"kind":"missing","digest":"ab"}]}`, Error: `{"code":"findings"}`,
-		}.insert(st)
+		st.Exec(`INSERT INTO backup_verification (id, trigger, scope, deep, target, pod, quader_version, state, newest_backup_id, newest_snapshot_at,
+		                                          complete_backups, findings_count, result, started_at, finished_at)
+		         VALUES ($1::uuid, 'schedule', 'latest', false, 's3://quader-backups/quader', 'quader-backup-verify-x', '0.4.0', 'completed',
+		                 '20261107T020000Z-aaaa', now() - interval '3 hours', 1, 1,
+		                 '{"verified":["20261107T020000Z-aaaa"],"findings":[{"kind":"missing","object":"ab"}]}', now() - interval '100 seconds',
+		                 now() - interval '60 seconds')`, rid(5))
 		refresh()
 		if v, _ := value(backup.MetricLastVerifyFinds); v != 1 {
 			t.Errorf("verify findings = %v", v)
 		}
-		if v, _ := value(backup.MetricLastVerify); math.Abs(v-epoch(st, rid(5), "finished_at")) > 1e-3 {
+		finished := float64(st.Number(`SELECT (extract(epoch from finished_at) * 1000000)::bigint FROM backup_verification WHERE id = $1::uuid`, rid(5))) / 1e6
+		snapshot := float64(st.Number(`SELECT (extract(epoch from newest_snapshot_at) * 1000000)::bigint FROM backup_verification WHERE id = $1::uuid`, rid(5))) / 1e6
+		if v, _ := value(backup.MetricLastVerify); math.Abs(v-finished) > 1e-3 {
 			t.Errorf("last verify = %v", v)
+		}
+		if v, ok := value(backup.MetricVerifiedSnapshot); !ok || math.Abs(v-snapshot) > 1e-3 {
+			t.Errorf("verified snapshot = %v, %v", v, ok)
 		}
 		if v, ok := value(journal.MetricPending + "{connection=default}"); !ok || v != 0 {
 			t.Errorf("journal pending = %v, %v", v, ok)
@@ -266,7 +275,7 @@ func TestR_API_050_BackupAPIOverPostgres(t *testing.T) {
 	runRow{ID: rid(1), Op: "create", State: "completed", StartedAgo: 2.5 * hour, LeaseIn: -2 * hour, FinishedAgo: ago(2 * hour), BackupID: "20261107T000000Z-aaaa", Result: listed}.insert(st)
 	runRow{ID: rid(2), Op: "create", State: "failed", StartedAgo: 1.5 * hour, LeaseIn: -hour, FinishedAgo: ago(hour), Error: `{"code":"pool_damaged","title":"The pool is damaged"}`}.insert(st)
 	runRow{ID: rid(3), Op: "create", State: "interrupted", StartedAgo: 0.9 * hour, LeaseIn: -0.5 * hour, FinishedAgo: ago(0.5 * hour), Trigger: "manual", Error: `{"code":"interrupted"}`}.insert(st)
-	runRow{ID: rid(4), Op: "verify", State: "completed", StartedAgo: 0.4 * hour, LeaseIn: -0.3 * hour, FinishedAgo: ago(0.3 * hour), Result: `{"verified":["x"],"findings":[]}`}.insert(st)
+	runRow{ID: rid(4), Op: "delete", State: "completed", StartedAgo: 0.4 * hour, LeaseIn: -0.3 * hour, FinishedAgo: ago(0.3 * hour), Result: `{"deleted":["x"]}`}.insert(st)
 	runRow{ID: rid(5), Op: "create", State: "snapshot", Hold: "all", StartedAgo: 0.2 * hour, LeaseIn: -60, Trigger: "manual", Progress: `{"phase":"snapshot","tablesDone":3,"tablesTotal":58}`}.insert(st)
 	st.Exec(`INSERT INTO system_state (key, value) VALUES ('restored_from', '{"installationId":"i-1","incarnation":"c-1","backupId":"20261001T000000Z-bbbb","snapshotAt":"2026-10-01T00:00:00Z"}'::jsonb)`)
 
@@ -310,7 +319,10 @@ func TestR_API_050_BackupAPIOverPostgres(t *testing.T) {
 
 	t.Run("R-API-050 the list is newest first and the filters select in SQL", func(t *testing.T) {
 		want("/api/v1/system/backups", "05", "04", "03", "02", "01")
-		want("/api/v1/system/backups?operation=verify", "04")
+		want("/api/v1/system/backups?operation=delete", "04")
+		if a := get("/api/v1/system/backups?operation=verify", admin); a.Status != 400 {
+			t.Errorf("operation=verify: %d", a.Status)
+		}
 		want("/api/v1/system/backups?operation=create&state=failed", "02")
 		want("/api/v1/system/backups?trigger=manual", "05", "03")
 		from := url.QueryEscape(time.Now().Add(-100 * time.Minute).UTC().Format(time.RFC3339))
@@ -413,6 +425,30 @@ func TestR_API_050_BackupAPIOverPostgres(t *testing.T) {
 		}
 		if m := s["manualRun"].(map[string]any); m["namespace"] != "quader" || m["cronJob"] != "quader-backup" {
 			t.Errorf("manualRun = %v", m)
+		}
+	})
+
+	t.Run("R-API-050 the verifications and the summary's verification block over real rows", func(t *testing.T) {
+		if a := get("/api/v1/system/backups/verifications", nobody); a.Status != 403 {
+			t.Errorf("without settings:read: %d", a.Status)
+		}
+		if v := get("/api/v1/system/backups/summary", admin).JSON(t)["verification"].(map[string]any); v["last"] != nil || v["overdue"] != nil || v["backupLoginSeparate"] != false {
+			t.Errorf("never verified: %v", v)
+		}
+		st.Exec(`INSERT INTO backup_verification (id, trigger, scope, deep, target, pod, quader_version, state, newest_backup_id, newest_snapshot_at,
+		                                          complete_backups, findings_count, result, started_at, finished_at)
+		         VALUES ($1::uuid, 'schedule', 'latest', false, 's3://quader-backups/quader', 'quader-backup-verify-x', '0.4.0', 'completed',
+		                 '20261107T000000Z-aaaa', now() - interval '3 hours', 1, 0, '{"verified":["20261107T000000Z-aaaa"],"findings":[]}',
+		                 now() - interval '100 seconds', now() - interval '60 seconds')`, rid(6))
+		_, body := ids("/api/v1/system/backups/verifications?includeTotal=true")
+		items := body["items"].([]any)
+		if len(items) != 1 || body["total"].(float64) != 1 || items[0].(map[string]any)["newestBackup"].(map[string]any)["id"] != "20261107T000000Z-aaaa" {
+			t.Errorf("verifications = %v", body)
+		}
+		v := get("/api/v1/system/backups/summary", admin).JSON(t)["verification"].(map[string]any)
+		// The newest backup was 3 hours old at the verification's end, beyond 1.5 times the backup's interval of an hour.
+		if last, _ := v["last"].(map[string]any); last == nil || last["id"] != rid(6) || v["overdue"] != false || v["targetBehind"] != true {
+			t.Errorf("verification = %v", v)
 		}
 	})
 

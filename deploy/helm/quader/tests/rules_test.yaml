@@ -1533,8 +1533,8 @@ tests:
         exp_alerts:
           - exp_labels: {severity: "critical"}
             exp_annotations:
-              summary: "The newest verification of a backup found missing, damaged or mismatching objects."
-              description: "quader backup verify exited 5 (R-BAK-019, R-BAK-014). The findings are in its output and the run record. A backup with findings may not restore; take a new one and look at the target (lifecycle rules, deletions, a credential that can delete)."
+              summary: "The newest verification of the backup target found missing, damaged or mismatching objects, or no complete backup."
+              description: "quader backup verify exited 5 (R-BAK-019, R-BAK-014). The findings are in GET /api/v1/system/backups/verifications and the log of the verify pod; a target without a complete backup is one finding. A backup with findings may not restore; take a new one and look at the target (lifecycle rules, deletions, a credential that can delete)."
 
   - name: "QuaderBackupVerifyFindings stays silent for a clean verification"
     interval: 1m
@@ -1542,6 +1542,73 @@ tests:
       - {series: "quader_backup_last_verify_findings{namespace=\"default\",pod=\"w1\"}", values: "0x30"}
     alert_rule_test:
       - {eval_time: 20m, alertname: QuaderBackupVerifyFindings, exp_alerts: []}
+
+  # Q-BAK-85: the scheduled verification. quader_backup_last_verify_timestamp_seconds is 0 before the first verification; the
+  # window of the clause for a target never verified is the chart's config.backup.verify_expected_interval (24h in ci/monitoring.yaml).
+  - name: "QuaderBackupVerifyStale fires 90 minutes after the last verification with an interval of an hour, and not before"
+    interval: 1m
+    input_series:
+      - {series: "quader_backup_last_verify_timestamp_seconds{namespace=\"default\",pod=\"w1\"}", values: "600x300"}
+      - {series: "quader_backup_last_verify_timestamp_seconds{namespace=\"default\",pod=\"w2\"}", values: "600x300"}
+      - {series: "quader_backup_verify_expected_interval_seconds{namespace=\"default\",pod=\"w1\"}", values: "3600x300"}
+      - {series: "quader_backup_verify_expected_interval_seconds{namespace=\"default\",pod=\"w2\"}", values: "3600x300"}
+    alert_rule_test:
+      - {eval_time: 99m, alertname: QuaderBackupVerifyStale, exp_alerts: []}
+      - eval_time: 101m
+        alertname: QuaderBackupVerifyStale
+        exp_alerts:
+          - exp_labels: {severity: "warning"}
+            exp_annotations:
+              summary: "The newest verification of the backup target is older than one and a half times backup.verify_expected_interval, or none was recorded in a whole interval."
+              description: "No verification of the target ended completed or failed within 1.5 times config.backup.verify_expected_interval (Q-BAK-85), so nothing has checked lately that the target holds the backups the run table records. A verification killed before its end records nothing. Look at the CronJob <fullname>-backup-verify (suspended? missed its starting deadline?), its Jobs and the log of the last pod; a pod that exits 2 naming H-555 holds a database login that may not write backup_verification."
+
+  - name: "QuaderBackupVerifyStale fires on a target never verified once the replicas reported for a whole interval, and not before"
+    interval: 1m
+    input_series:
+      - {series: "quader_backup_last_verify_timestamp_seconds{namespace=\"default\",pod=\"w1\"}", values: "0x2000"}
+      - {series: "quader_backup_verify_expected_interval_seconds{namespace=\"default\",pod=\"w1\"}", values: "86400x2000"}
+    alert_rule_test:
+      - {eval_time: 5m, alertname: QuaderBackupVerifyStale, exp_alerts: []}
+      - {eval_time: 23h, alertname: QuaderBackupVerifyStale, exp_alerts: []}
+      - eval_time: 25h
+        alertname: QuaderBackupVerifyStale
+        exp_alerts:
+          - exp_labels: {severity: "warning"}
+            exp_annotations:
+              summary: "The newest verification of the backup target is older than one and a half times backup.verify_expected_interval, or none was recorded in a whole interval."
+              description: "No verification of the target ended completed or failed within 1.5 times config.backup.verify_expected_interval (Q-BAK-85), so nothing has checked lately that the target holds the backups the run table records. A verification killed before its end records nothing. Look at the CronJob <fullname>-backup-verify (suspended? missed its starting deadline?), its Jobs and the log of the last pod; a pod that exits 2 naming H-555 holds a database login that may not write backup_verification."
+
+  - name: "QuaderBackupVerifyStale stays silent while the last verification is within one and a half intervals"
+    interval: 1m
+    input_series:
+      - {series: "quader_backup_last_verify_timestamp_seconds{namespace=\"default\",pod=\"w1\"}", values: "89000x2000"}
+      - {series: "quader_backup_verify_expected_interval_seconds{namespace=\"default\",pod=\"w1\"}", values: "3600x2000"}
+    alert_rule_test:
+      - {eval_time: 1500m, alertname: QuaderBackupVerifyStale, exp_alerts: []}
+
+  - name: "QuaderBackupTargetBehind fires when the newest backup in the target was three hours old at the verification with an interval of an hour"
+    interval: 1m
+    input_series:
+      - {series: "quader_backup_last_verify_timestamp_seconds{namespace=\"default\",pod=\"w1\"}", values: "100000x30"}
+      - {series: "quader_backup_verified_snapshot_timestamp_seconds{namespace=\"default\",pod=\"w1\"}", values: "99000x5 89200x25"}
+      - {series: "quader_backup_expected_interval_seconds{namespace=\"default\",pod=\"w1\"}", values: "3600x30"}
+    alert_rule_test:
+      - {eval_time: 4m, alertname: QuaderBackupTargetBehind, exp_alerts: []}
+      - eval_time: 10m
+        alertname: QuaderBackupTargetBehind
+        exp_alerts:
+          - exp_labels: {severity: "critical"}
+            exp_annotations:
+              summary: "The newest backup in the target was older than one and a half times backup.expected_interval when it was last verified."
+              description: "The verification lists the target itself and does not trust the run table (Q-BAK-85, H-555), so its newest complete backup is the newest backup a restore can use. Successes that the run table records but the target does not hold point at a target that was emptied or replaced, a lifecycle rule, or a backup login that records what it did not write. Compare GET /api/v1/system/backups/verifications with the stored backups of the summary and quader backup list."
+
+  - name: "QuaderBackupTargetBehind stays silent while no verification found a backup: the snapshot has no series"
+    interval: 1m
+    input_series:
+      - {series: "quader_backup_last_verify_timestamp_seconds{namespace=\"default\",pod=\"w1\"}", values: "100000x30"}
+      - {series: "quader_backup_expected_interval_seconds{namespace=\"default\",pod=\"w1\"}", values: "3600x30"}
+    alert_rule_test:
+      - {eval_time: 20m, alertname: QuaderBackupTargetBehind, exp_alerts: []}
 
   - name: "QuaderRevocationJournalBacklog fires per connection when entries wait for shipping to it for 15 minutes, and not for a short backlog"
     interval: 1m

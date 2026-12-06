@@ -44,7 +44,7 @@ func TestBackupRunStore(t *testing.T) {
 	store, admin := openBackupStore(t)
 	ctx := ctxT(t, 60*time.Second)
 
-	t.Run("R-BAK-010 one create or delete run is active; verify is not limited", func(t *testing.T) {
+	t.Run("R-BAK-010 one create or delete run is active; a verification is no run (Q-BAK-85)", func(t *testing.T) {
 		a, err := store.Begin(ctx, newRun(runA, backup.OpCreate, time.Minute))
 		if err != nil || a.State != backup.StateStarting || a.Hold != backup.HoldNone {
 			t.Fatalf("Begin A = %+v, %v", a, err)
@@ -54,15 +54,12 @@ func TestBackupRunStore(t *testing.T) {
 		if !errors.As(err, &taken) || taken.Active.ID != runA {
 			t.Fatalf("Begin B = %v, want the slot taken by A", err)
 		}
-		if v, err := store.Begin(ctx, newRun(runC, backup.OpVerify, time.Minute)); err != nil || v.Operation != backup.OpVerify {
-			t.Fatalf("a verify run must start while a create run is active: %+v, %v", v, err)
+		if _, err := store.Begin(ctx, newRun(runC, backup.Operation("verify"), time.Minute)); !postgres.IsState(err, "23514") {
+			t.Fatalf("a run of the operation verify must violate the check, err = %v", err)
 		}
 		active, ok, _, err := store.Active(ctx)
 		if err != nil || !ok || active.ID != runA {
 			t.Fatalf("Active = %+v, %v, %v", active, ok, err)
-		}
-		if err := store.Finish(ctx, runC, backup.StateCompleted, nil, nil); err != nil {
-			t.Fatal(err)
 		}
 	})
 
@@ -160,6 +157,12 @@ func TestBackupRunStore(t *testing.T) {
 	})
 
 	t.Run("R-API-050 the list pages newest first and filters", func(t *testing.T) {
+		if _, err := store.Begin(ctx, newRun(runC, backup.OpCreate, time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.Finish(ctx, runC, backup.StateCompleted, nil, nil); err != nil {
+			t.Fatal(err)
+		}
 		all, err := store.List(ctx, backup.ListFilter{Limit: 10})
 		if err != nil || len(all) != 3 {
 			t.Fatalf("List = %d runs, %v", len(all), err)
@@ -176,9 +179,9 @@ func TestBackupRunStore(t *testing.T) {
 		if err != nil || n != 1 {
 			t.Fatalf("Count(failed) = %d, %v", n, err)
 		}
-		last, ok, err := store.Last(ctx, backup.OpVerify, backup.StateCompleted)
+		last, ok, err := store.Last(ctx, backup.OpCreate, backup.StateCompleted)
 		if err != nil || !ok || last.ID != runC {
-			t.Fatalf("Last(verify) = %+v, %v, %v", last, ok, err)
+			t.Fatalf("Last(create, completed) = %+v, %v, %v", last, ok, err)
 		}
 	})
 }

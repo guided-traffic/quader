@@ -1,5 +1,6 @@
 // Package verify checks backups of a target without changing them (R-BAK-019): the manifest, every file the manifest lists,
-// and the pool objects the blob list names, each once even when several backups share it.
+// and the pool objects the blob list names, each once even when several backups share it. It records what it found in
+// backup_verification (Q-BAK-85), which the backup's own login cannot write (H-555).
 package verify
 
 import (
@@ -28,13 +29,17 @@ const DefaultConcurrency = 16
 type Verifier struct {
 	Store  target.Store
 	Layout format.Layout
-	// Runs records the run (operation verify) when the source database is reachable; nil records nothing. A failure to
-	// begin the row is logged and does not stop the verification (R-BAK-019).
-	Runs   backup.RunStore
-	Timing backup.Timing
-	// Target, Pod and QuaderVersion complete the run row; NewRunID returns a UUIDv7.
-	Target, Pod, QuaderVersion string
-	NewRunID                   func() string
+	// Record writes the verification's row at its end (Q-BAK-85); nil records nothing. What a failure to record means depends on
+	// the trigger: a scheduled verification fails with it, a manual one logs it and ends by its findings.
+	Record backup.VerificationStore
+	// RunHistory is backup.run_history: after its insert the verification deletes the rows older than it; 0 deletes none.
+	RunHistory time.Duration
+	// Stall is backup.stall_timeout: a verification without progress for this long ends failed with stalled, exit 75 (R-BAK-013);
+	// 0 never stalls.
+	Stall time.Duration
+	// Target, Pod, JobName and QuaderVersion complete the record; NewID returns a UUIDv7.
+	Target, Pod, JobName, QuaderVersion string
+	NewID                               func() string
 	// Concurrency is the number of pool objects checked at once; the default is [DefaultConcurrency].
 	Concurrency int
 	// Marks records every pool object with a finding under Location, the target's config.BackupTarget.Location, so that the next
@@ -46,96 +51,206 @@ type Verifier struct {
 
 var _ backup.Verifier = (*Verifier)(nil)
 
-// Verify implements [backup.Verifier]. A report with findings comes with [backup.ErrFindings] (exit 5); a manifest of a
-// higher format is exit 6; a backup that was asked for by ID and does not exist is exit 2. The run row of a verification
-// stays in state starting: it has no phases, and the lease is renewed by the progress of the checks.
+// Verify implements [backup.Verifier]. A report with findings comes with [backup.ErrFindings] (exit 5), also an empty target; a
+// manifest of a higher format is exit 6; a backup that was asked for by ID and does not exist is exit 2; a verification without
+// progress for the stall timeout is exit 75. The run is recorded once at its end; a scheduled one that cannot be recorded fails
+// (exit 75 for a database that does not answer, exit 2 for a login that may not write the record).
 func (v *Verifier) Verify(ctx context.Context, opts backup.VerifyOptions) (*backup.VerifyReport, error) {
 	log := v.Log
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	var (
-		h    *backup.Handle
-		run  backup.Run
-		hctx = ctx
-	)
-	if v.Runs != nil {
-		var err error
-		run, err = v.Runs.Begin(ctx, backup.NewRun{
-			ID: v.NewRunID(), Operation: backup.OpVerify, BackupID: string(opts.ID), Trigger: backup.TriggerManual,
-			Target: v.Target, Pod: v.Pod, QuaderVersion: v.QuaderVersion, Lease: v.Timing.Lease,
-		})
-		if err != nil {
-			log.Warn("the verification is not recorded: the run row could not be written", "err", err)
-		} else {
-			h, hctx = backup.StartHandle(ctx, v.Runs, run, v.Timing, log)
-			defer h.Stop()
+	started := time.Now()
+	id := ""
+	if v.NewID != nil {
+		id = v.NewID()
+	}
+	wctx, w := watchStall(ctx, v.Stall)
+	var marks []mark
+	rep, err := v.verify(wctx, opts, w.tick, &marks)
+	w.stop()
+	if err != nil && errors.Is(context.Cause(wctx), backup.ErrStalled) && ctx.Err() == nil {
+		err = fmt.Errorf("%w (%s)", backup.ErrStalled, v.Stall)
+	}
+	if err == nil {
+		v.dropSuperseded(ctx, rep, &marks, log)
+	}
+	v.mark(ctx, id, marks, log)
+	if n := len(rep.Findings); err == nil && n > 0 {
+		err = fmt.Errorf("%w: %d findings", backup.ErrFindings, n)
+	}
+	if rerr := v.record(ctx, id, opts, rep, err, time.Since(started), log); rerr != nil {
+		if opts.Trigger == backup.TriggerSchedule {
+			return rep, rerr
 		}
+		log.Warn("the verification is not recorded", "err", rerr)
 	}
-	var marks []backup.PoolMark
-	rep, err := v.verify(hctx, opts, h, &marks)
-	v.mark(ctx, run.ID, marks, log)
-	if h != nil {
-		h.Stop()
-		v.finish(ctx, hctx, run.ID, rep, err, log)
-	}
-	if err != nil {
-		return rep, err
-	}
-	if n := len(rep.Findings); n > 0 {
-		return rep, fmt.Errorf("%w: %d findings", backup.ErrFindings, n)
-	}
-	return rep, nil
+	return rep, err
 }
 
-func (v *Verifier) finish(ctx, hctx context.Context, id string, rep *backup.VerifyReport, runErr error, log *slog.Logger) {
-	fctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+// record writes the verification's row (Q-BAK-85) and deletes the rows beyond the history. The row holds the first
+// [backup.MaxStoredFindings] findings and the count of all.
+func (v *Verifier) record(ctx context.Context, id string, opts backup.VerifyOptions, rep *backup.VerifyReport, runErr error, took time.Duration, log *slog.Logger) error {
+	if v.Record == nil {
+		return nil
+	}
+	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer cancel()
-	state := backup.StateCompleted
-	var errJSON json.RawMessage
-	if runErr != nil {
-		state = backup.StateFailed
+	nv := backup.NewVerification{
+		ID: id, Trigger: opts.Trigger, Scope: opts.Scope(), Deep: opts.Deep, Target: v.Target, Pod: v.Pod, JobName: v.JobName,
+		QuaderVersion: v.QuaderVersion, State: backup.StateCompleted, CompleteBackups: rep.CompleteBackups,
+		FindingsCount: int64(len(rep.Findings)), Duration: took,
+	}
+	if nv.Trigger == "" {
+		nv.Trigger = backup.TriggerManual
+	}
+	if nb := rep.NewestBackup; nb != nil {
+		at := nb.SnapshotAt
+		nv.NewestBackupID, nv.NewestSnapshotAt = string(nb.ID), &at
+	}
+	if runErr != nil && !errors.Is(runErr, backup.ErrFindings) {
+		nv.State = backup.StateFailed
 		code := backup.ErrorCode(runErr)
-		switch {
-		case errors.Is(context.Cause(hctx), backup.ErrSuperseded):
-			return
-		case ctx.Err() != nil:
-			state, code = backup.StateInterrupted, backup.CodeInterrupted
+		if ctx.Err() != nil {
+			nv.State, code = backup.StateInterrupted, backup.CodeInterrupted
 		}
-		errJSON, _ = json.Marshal(map[string]string{"code": code, "message": runErr.Error()})
+		nv.Error, _ = json.Marshal(map[string]string{"code": code, "message": runErr.Error()})
 	}
-	var result json.RawMessage
-	if rep != nil {
-		result, _ = json.Marshal(rep)
+	stored := *rep
+	if len(stored.Findings) > backup.MaxStoredFindings {
+		stored.Findings, stored.FindingsTruncated = stored.Findings[:backup.MaxStoredFindings], true
 	}
-	if err := v.Runs.Finish(fctx, id, state, result, errJSON); err != nil {
-		log.Error("recording the end of the verification failed", "err", err)
+	nv.Result, _ = json.Marshal(stored)
+	if err := v.Record.Record(rctx, nv); err != nil {
+		return backup.VerificationNotRecorded(err)
 	}
+	if v.RunHistory > 0 {
+		if _, err := v.Record.PruneVerifications(rctx, v.RunHistory); err != nil {
+			log.Warn("the verifications older than backup.run_history were not deleted", "err", err)
+		}
+	}
+	return nil
+}
+
+// mark is a pool object with a finding and the backups whose blob lists name it.
+type mark struct {
+	backup.PoolMark
+	backups []format.ID
+}
+
+// dropSuperseded heads the manifest of every backup with a finding again before the findings are reported: a backup that retention
+// deleted while it was being verified (a create that finished meanwhile, keep_last 1) has no findings, only an entry in
+// superseded, and its pool objects are not marked (Q-BAK-85).
+func (v *Verifier) dropSuperseded(ctx context.Context, rep *backup.VerifyReport, marks *[]mark, log *slog.Logger) {
+	gone := map[format.ID]bool{}
+	asked := map[format.ID]bool{}
+	for _, f := range rep.Findings {
+		id := format.ID(f.BackupID)
+		if id == "" || asked[id] {
+			continue
+		}
+		asked[id] = true
+		if _, err := v.Store.Head(ctx, v.Layout.Manifest(id)); errors.Is(err, target.ErrNotFound) {
+			gone[id] = true
+			rep.Superseded = append(rep.Superseded, id)
+		} else if err != nil {
+			log.Warn("the manifest of a backup with findings could not be read again; its findings stand", "backup", id, "err", err)
+		}
+	}
+	if len(gone) == 0 {
+		return
+	}
+	kept := rep.Findings[:0]
+	for _, f := range rep.Findings {
+		if !gone[format.ID(f.BackupID)] {
+			kept = append(kept, f)
+		}
+	}
+	rep.Findings = kept
+	var ms []mark
+	for _, m := range *marks {
+		for _, id := range m.backups {
+			if !gone[id] {
+				ms = append(ms, m)
+				break
+			}
+		}
+	}
+	*marks = ms
 }
 
 // mark records the pool objects with findings (R-BAK-032 item 8), also those of a run that ended early: what it found holds.
-func (v *Verifier) mark(ctx context.Context, runID string, marks []backup.PoolMark, log *slog.Logger) {
+func (v *Verifier) mark(ctx context.Context, runID string, marks []mark, log *slog.Logger) {
 	if v.Marks == nil || len(marks) == 0 {
 		return
 	}
+	pm := make([]backup.PoolMark, len(marks))
+	for i, m := range marks {
+		pm[i] = m.PoolMark
+	}
 	mctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer cancel()
-	if err := v.Marks.MarkPool(mctx, v.Location, runID, marks); err != nil {
+	if err := v.Marks.MarkPool(mctx, v.Location, runID, pm); err != nil {
 		log.Warn("the damaged pool objects are not marked, so the next backup inherits them", "objects", len(marks), "err", err)
 		return
 	}
 	log.Info("damaged pool objects marked: the next backup copies their blobs again", "objects", len(marks))
 }
 
-func (v *Verifier) tick(h *backup.Handle) {
-	if h != nil {
-		h.Tick()
-	}
+// stallWatch cancels a verification that reported no progress for the stall timeout (R-BAK-013): a verification has no run row
+// and no heartbeat, so the rule of the run handle is kept in process.
+type stallWatch struct {
+	last atomic.Int64
+	done chan struct{}
+	wg   sync.WaitGroup
 }
 
-func (v *Verifier) verify(ctx context.Context, opts backup.VerifyOptions, h *backup.Handle, marks *[]backup.PoolMark) (*backup.VerifyReport, error) {
-	rep := &backup.VerifyReport{Verified: []format.ID{}, Findings: []backup.Finding{}}
-	ids, err := v.selectBackups(ctx, opts, h)
+func watchStall(ctx context.Context, stall time.Duration) (context.Context, *stallWatch) {
+	w := &stallWatch{done: make(chan struct{})}
+	w.tick()
+	if stall <= 0 {
+		return ctx, w
+	}
+	wctx, cancel := context.WithCancelCause(ctx)
+	every := max(stall/10, time.Millisecond)
+	w.wg.Add(1)
+	go func() {
+		defer w.wg.Done()
+		t := time.NewTicker(every)
+		defer t.Stop()
+		for {
+			select {
+			case <-w.done:
+				cancel(nil)
+				return
+			case <-wctx.Done():
+				return
+			case now := <-t.C:
+				if now.Sub(time.Unix(0, w.last.Load())) >= stall {
+					cancel(backup.ErrStalled)
+					return
+				}
+			}
+		}
+	}()
+	return wctx, w
+}
+
+// tick records progress: a listing page, a checked file, a checked pool object.
+func (w *stallWatch) tick() { w.last.Store(time.Now().UnixNano()) }
+
+func (w *stallWatch) stop() {
+	select {
+	case <-w.done:
+	default:
+		close(w.done)
+	}
+	w.wg.Wait()
+}
+
+func (v *Verifier) verify(ctx context.Context, opts backup.VerifyOptions, tick func(), marks *[]mark) (*backup.VerifyReport, error) {
+	rep := &backup.VerifyReport{Verified: []format.ID{}, Findings: []backup.Finding{}, Superseded: []format.ID{}}
+	ids, newest, err := v.selectBackups(ctx, opts, rep, tick)
 	if err != nil {
 		return rep, err
 	}
@@ -150,8 +265,9 @@ func (v *Verifier) verify(ctx context.Context, opts backup.VerifyOptions, h *bac
 	}
 
 	var usable []*format.Manifest
+	var newestManifest *format.Manifest
 	for _, id := range ids {
-		m, findings, err := v.checkFiles(ctx, id, marker, haveMarker, opts.Identities, h)
+		m, findings, err := v.checkFiles(ctx, id, marker, haveMarker, opts.Identities, tick)
 		if err != nil {
 			return rep, err
 		}
@@ -160,13 +276,33 @@ func (v *Verifier) verify(ctx context.Context, opts backup.VerifyOptions, h *bac
 		if m != nil {
 			usable = append(usable, m)
 		}
+		if m != nil && id == newest {
+			newestManifest = m
+		}
 	}
+	v.setNewest(ctx, rep, newest, newestManifest)
 	keys := &backupKeys{v: v, ring: opts.KeyRing, ids: opts.Identities, read: map[format.ID]backup.SealedKeys{}, opened: map[format.ID]*backup.OpenedKeys{}}
 	defer keys.close()
-	pool, err := v.checkPool(ctx, usable, opts, h, keys, marks)
+	pool, err := v.checkPool(ctx, usable, opts, tick, keys, marks)
 	rep.Findings = append(rep.Findings, pool...)
 	rep.NotAuthenticated = keys.unauthenticated.Load()
 	return rep, err
+}
+
+// setNewest records the newest complete backup of the target's listing and its snapshot time: from its manifest when the run checked
+// it, otherwise from one more read of it. A manifest that cannot be read leaves the snapshot unknown; its finding, where the run
+// checked it, says why.
+func (v *Verifier) setNewest(ctx context.Context, rep *backup.VerifyReport, newest format.ID, m *format.Manifest) {
+	if newest == "" {
+		return
+	}
+	if m == nil {
+		var err error
+		if m, err = listing.ReadManifest(ctx, v.Store, v.Layout, newest); err != nil {
+			return
+		}
+	}
+	rep.NewestBackup = &backup.VerifiedBackup{ID: newest, SnapshotAt: m.SnapshotAt}
 }
 
 // backupKeys reads, once per backup, the storage keys a backup holds (its own storage_keys, R-BAK-031), and opens them with the key
@@ -222,24 +358,13 @@ func (k *backupKeys) close() {
 	}
 }
 
-func (v *Verifier) selectBackups(ctx context.Context, opts backup.VerifyOptions, h *backup.Handle) ([]format.ID, error) {
-	if opts.ID != "" {
-		_, err := v.Store.Head(ctx, v.Layout.Manifest(opts.ID))
-		if errors.Is(err, target.ErrNotFound) {
-			return nil, backup.Failf(backup.ExitUsage, backup.CodeConfig, "backup %s does not exist in the target (no manifest)", opts.ID)
-		}
-		if err != nil {
-			return nil, fmt.Errorf("looking for backup %s: %w", opts.ID, err)
-		}
-		return []format.ID{opts.ID}, nil
-	}
-	var tick func()
-	if h != nil {
-		tick = h.Tick
-	}
+// selectBackups lists the target once: the backups to verify, the newest complete backup and the number of complete ones (Q-BAK-85).
+// The selection of --latest and --all comes from the listing, never from the run table (H-555). A target without a complete backup
+// is a finding, the worst answer a verification can give: it reaches QuaderBackupVerifyFindings.
+func (v *Verifier) selectBackups(ctx context.Context, opts backup.VerifyOptions, rep *backup.VerifyReport, tick func()) ([]format.ID, format.ID, error) {
 	dirs, err := listing.DirsTicking(ctx, v.Store, v.Layout, tick)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	var ids []format.ID
 	for _, d := range dirs {
@@ -247,13 +372,31 @@ func (v *Verifier) selectBackups(ctx context.Context, opts backup.VerifyOptions,
 			ids = append(ids, d.ID)
 		}
 	}
+	rep.CompleteBackups = len(ids)
+	var newest format.ID
+	if len(ids) > 0 {
+		newest = ids[0]
+	}
+	if opts.ID != "" {
+		_, err := v.Store.Head(ctx, v.Layout.Manifest(opts.ID))
+		if errors.Is(err, target.ErrNotFound) {
+			return nil, newest, backup.Failf(backup.ExitUsage, backup.CodeConfig, "backup %s does not exist in the target (no manifest)", opts.ID)
+		}
+		if err != nil {
+			return nil, newest, fmt.Errorf("looking for backup %s: %w", opts.ID, err)
+		}
+		return []format.ID{opts.ID}, newest, nil
+	}
 	if len(ids) == 0 {
-		return nil, backup.Failf(backup.ExitUsage, backup.CodeConfig, "the target holds no complete backup")
+		rep.Findings = append(rep.Findings, backup.Finding{
+			Kind: backup.FindingMissing, Object: v.Layout.BackupsPrefix(), Detail: "the target holds no complete backup",
+		})
+		return nil, "", nil
 	}
 	if opts.Latest {
 		ids = ids[:1]
 	}
-	return ids, nil
+	return ids, newest, nil
 }
 
 func (v *Verifier) marker(ctx context.Context) (format.Marker, bool, error) {
@@ -275,7 +418,7 @@ func (v *Verifier) marker(ctx context.Context) (format.Marker, bool, error) {
 
 // checkFiles verifies the manifest and the files it lists. It returns the manifest when the blob list is intact, so that the
 // pool check reads it, and a nil manifest when it is not (its entries are not trusted).
-func (v *Verifier) checkFiles(ctx context.Context, id format.ID, marker format.Marker, haveMarker bool, idents *format.Identities, h *backup.Handle) (*format.Manifest, []backup.Finding, error) {
+func (v *Verifier) checkFiles(ctx context.Context, id format.ID, marker format.Marker, haveMarker bool, idents *format.Identities, tick func()) (*format.Manifest, []backup.Finding, error) {
 	var out []backup.Finding
 	add := func(kind backup.FindingKind, object, detail string) {
 		out = append(out, backup.Finding{Kind: kind, BackupID: string(id), Object: object, Detail: detail})
@@ -293,10 +436,14 @@ func (v *Verifier) checkFiles(ctx context.Context, id format.ID, marker format.M
 		add(kind, v.Layout.Manifest(id), err.Error())
 		return nil, out, nil
 	}
-	if err := backup.RequireIdentity(m, idents); err != nil {
-		return nil, nil, err
+	// Nothing of this check reads plaintext: the manifest's sums are over the stored bytes, so a backup encrypted client-side is
+	// verified without its key. An identity that was given must open it, so a wrong one is still exit 6 (R-BAK-027).
+	if idents != nil {
+		if err := backup.RequireIdentity(m, idents); err != nil {
+			return nil, nil, err
+		}
 	}
-	v.tick(h)
+	tick()
 	if haveMarker && marker.AdoptedAt == nil && m.InstallationID != marker.InstallationID {
 		add(backup.FindingFileChecksumMismatch, v.Layout.Manifest(id),
 			fmt.Sprintf("the manifest names installation %s, the target marker names %s", m.InstallationID, marker.InstallationID))
@@ -314,7 +461,7 @@ func (v *Verifier) checkFiles(ctx context.Context, id format.ID, marker format.M
 		case sum != t.SHA256:
 			add(backup.FindingFileChecksumMismatch, key, "")
 		}
-		v.tick(h)
+		tick()
 	}
 	listKey := v.Layout.BlobList(id)
 	switch err := listing.CheckBlobList(ctx, v.Store, v.Layout, m); {
@@ -327,7 +474,7 @@ func (v *Verifier) checkFiles(ctx context.Context, id format.ID, marker format.M
 	case err != nil:
 		return nil, nil, fmt.Errorf("reading %s: %w", listKey, err)
 	}
-	v.tick(h)
+	tick()
 	return m, out, nil
 }
 
@@ -352,8 +499,8 @@ type poolItem struct {
 // the object and its size, and with Deep a download that recomputes the SHA-256. A finding is reported for every backup that
 // lists the digest, minus the backups that list it as damaged. Every pool object with a finding is added to marks once (R-BAK-032
 // item 8).
-func (v *Verifier) checkPool(ctx context.Context, manifests []*format.Manifest, opts backup.VerifyOptions, h *backup.Handle, keys *backupKeys,
-	marks *[]backup.PoolMark,
+func (v *Verifier) checkPool(ctx context.Context, manifests []*format.Manifest, opts backup.VerifyOptions, tick func(), keys *backupKeys,
+	marks *[]mark,
 ) ([]backup.Finding, error) {
 	var findings []backup.Finding
 	keys.manifests = map[format.ID]*format.Manifest{}
@@ -416,14 +563,17 @@ func (v *Verifier) checkPool(ctx context.Context, manifests []*format.Manifest, 
 				mu.Lock()
 				findings = append(findings, fs...)
 				if len(fs) > 0 {
-					*marks = append(*marks, backup.PoolMark{Digest: it.entry.Digest, Pool: it.entry.PoolOf(), Kind: fs[0].Kind, Detail: fs[0].Detail})
+					*marks = append(*marks, mark{
+						PoolMark: backup.PoolMark{Digest: it.entry.Digest, Pool: it.entry.PoolOf(), Kind: fs[0].Kind, Detail: fs[0].Detail},
+						backups:  it.backups,
+					})
 				}
 				if err != nil && firstErr == nil {
 					firstErr = err
 					cancel(err)
 				}
 				mu.Unlock()
-				v.tick(h)
+				tick()
 			}
 		}()
 	}
@@ -546,6 +696,12 @@ func (v *Verifier) checkSealed(ctx context.Context, it poolItem, i int, key stri
 		return all(backup.FindingDigestMismatch, "the pool object carries no record of the storage key its name carries"), nil
 	}
 	id := it.backups[i]
+	if !keys.ids.Opens(keys.manifests[id]) {
+		// The backup's storage_keys is encrypted client-side and no identity was given: the record's form and the size are all a
+		// keyless verification checks of the copy (Q-BAK-85).
+		keys.unauthenticated.Add(1)
+		return out, nil
+	}
 	rows, err := keys.rows(ctx, id)
 	if err != nil {
 		return out, err

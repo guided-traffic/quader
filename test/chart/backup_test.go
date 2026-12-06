@@ -416,10 +416,11 @@ func TestR_HA_060_BackupOffByDefault(t *testing.T) {
 		}
 	})
 
-	t.Run("R-HA-045 the PrometheusRule leaves out the six alerts of the backup runs while the backup is off and keeps the platform check and the journal", func(t *testing.T) {
+	t.Run("R-HA-045 the PrometheusRule leaves out the eight alerts of the backup runs and its verification while the backup is off and keeps the platform check and the journal", func(t *testing.T) {
 		runs := map[string]bool{
 			"QuaderBackupStale": true, "QuaderBackupFailed": true, "QuaderBackupRunningLong": true,
 			"QuaderBackupGlobalHoldLong": true, "QuaderBackupSourceDamage": true, "QuaderBackupVerifyFindings": true,
+			"QuaderBackupVerifyStale": true, "QuaderBackupTargetBehind": true,
 		}
 		names := func(rules []any) map[string]bool {
 			out := map[string]bool{}
@@ -448,8 +449,13 @@ func TestR_HA_060_BackupOffByDefault(t *testing.T) {
 				t.Errorf("%s is missing with backup.enabled: true", n)
 			}
 		}
-		// A name of the six stays a valid entry of disabledAlerts while the backup is off.
-		renderedRules(t, "backup.enabled=false", "metrics.prometheusRule.disabledAlerts={QuaderBackupStale}")
+		// A name of the eight stays a valid entry of disabledAlerts while the backup is off.
+		renderedRules(t, "backup.enabled=false", "metrics.prometheusRule.disabledAlerts={QuaderBackupStale,QuaderBackupTargetBehind}")
+		// A suspended verification leaves out the two alerts that wait for it, and keeps its findings' alert.
+		suspended := names(renderedRules(t, "backup.verify.suspend=true"))
+		if suspended["QuaderBackupVerifyStale"] || suspended["QuaderBackupTargetBehind"] || !suspended["QuaderBackupVerifyFindings"] {
+			t.Errorf("with backup.verify.suspend: %v", suspended)
+		}
 	})
 }
 
