@@ -89,6 +89,8 @@ tags:
   # >>> M1 login
   - name: auth
     description: The sign-in options and the caller's principal and credential (R-AUTH-009, R-API-021).
+  - name: cli-login
+    description: The browser login of command-line tools, npm's web login and the device grant (R-AUTH-034, R-AUTH-036).
   - name: sessions
     description: The UI sessions of a user (R-AUTH-010).
   - name: ci-accounts
@@ -10746,6 +10748,295 @@ paths:
           $ref: "#/components/responses/Internal"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /api/v1/auth/device/authorize:
+    post:
+      operationId: authorizeDevice
+      x-quader-maintenance: allowed
+      tags: [cli-login]
+      summary: Start the browser login of a command-line tool (device grant)
+      description: |
+        The device authorization request of RFC 8628 section 3.1 (R-AUTH-036): a command-line tool asks for a personal access
+        token that a user approves in a signed-in browser. No credential is needed and a session is ignored; the start is
+        limited per client address by `auth.flow_starts` (R-AUTH-038). The body is `application/x-www-form-urlencoded`:
+        `client_id` names the tool (free text, 1 to 256 characters, shown on the approval page), `scope` is an optional token
+        scope of R-AUTH-024 as JSON (none: the approver's own rights), `self_rotatable=true` asks for a token that may rotate
+        itself (R-AUTH-030), which the approver may decline. The answer carries the device code (the secret the tool polls
+        with, shown nowhere else), the user code the user types at `verification_uri`, and `interval` 5. Answers carry
+        `Cache-Control: no-store`. Errors are the OAuth error response of RFC 6749 section 5.2 (`invalid_request`,
+        `invalid_scope`; `slow_down` with `Retry-After` for the rate limit), not problem details.
+      security: []
+      x-quader-permission:
+        public: true
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/DeviceAuthorizationRequest"
+      responses:
+        "200":
+          description: The device code, the user code and where the user types it.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceAuthorization"
+        "400":
+          description: The OAuth error response (`invalid_request`, `invalid_scope`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceGrantError"
+        "429":
+          description: '`slow_down` with `Retry-After`: the address started too many logins (`auth.flow_starts`).'
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceGrantError"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
+  /api/v1/auth/device/token:
+    post:
+      operationId: exchangeDeviceCode
+      x-quader-maintenance: allowed
+      tags: [cli-login]
+      summary: Collect the token of an approved device login
+      description: |
+        The device access token request of RFC 8628 section 3.4 (R-AUTH-036): `grant_type` is
+        `urn:ietf:params:oauth:grant-type:device_code` and `device_code` the device code of the start. No credential is needed
+        and a session is ignored. While the login waits the answer is `400 authorization_pending`; a poll that follows the
+        previous poll of the device code by less than 5 seconds, on whichever replica, answers `400 slow_down`; a denied login
+        `400 access_denied`, an expired one `400 expired_token`, an unknown or collected device code `400 invalid_grant`. An
+        approved login answers once with a personal access token (`createdVia: device-login`) and never with a refresh token
+        (Q-AUTH-3): two polls of one approval on two replicas mint one token. Answers carry `Cache-Control: no-store` and
+        `Pragma: no-cache`.
+      security: []
+      x-quader-permission:
+        public: true
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/DeviceTokenRequest"
+      responses:
+        "200":
+          description: The personal access token.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum: [no-store]
+            Pragma:
+              schema:
+                type: string
+                enum: [no-cache]
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceToken"
+        "400":
+          description: |
+            The OAuth error response: `authorization_pending`, `slow_down`, `access_denied`, `expired_token`, `invalid_grant`,
+            `invalid_request` or `unsupported_grant_type`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceGrantError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
+  /api/v1/auth/device/verify:
+    post:
+      operationId: verifyDeviceCode
+      x-quader-maintenance: allowed
+      tags: [cli-login]
+      summary: Find the device login of a typed user code
+      description: |
+        The device page's lookup (R-AUTH-036): the user types the user code the tool shows; the answer is the login's record
+        with the `publicId` the page addresses it by from now on (an earlier one of the same login stops working). Only a UI
+        session (`403 session_required`). A wrong code answers `404` and counts against `auth.rate_limit.device_code_failures`
+        of the user within `auth.cli_login.ttl`, cluster-wide; at the limit every code of the user answers `429` with
+        `Retry-After` until the window ends.
+      x-quader-permission:
+        authenticated: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceVerification"
+      responses:
+        "200":
+          description: The login of the code.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CliLogin"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
+  /api/v1/auth/cli-logins/{publicId}:
+    get:
+      operationId: getCliLogin
+      tags: [cli-login]
+      summary: Read a command-line login waiting for its approval
+      description: |
+        The record the approval page shows and reads again every 2 seconds while it is open (R-AUTH-034 step 2, R-UI-213): the
+        client, the registry or the tool, the address, user agent and time of the start, the browser's own address and whether
+        it differs, the token the approval mints, the refused polls of npm's address binding, the state and who decided it.
+        `publicId` is the last segment of npm's `loginUrl`, or the one `verifyDeviceCode` answered. Only a UI session (`403
+        session_required`); an unknown or expired login answers `404`. It carries no secret.
+      x-quader-permission:
+        authenticated: true
+      parameters:
+        - $ref: "#/components/parameters/CliLoginPublicId"
+      responses:
+        "200":
+          description: The login.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CliLogin"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
+  /api/v1/auth/cli-logins/{publicId}/approve:
+    post:
+      operationId: approveCliLogin
+      x-quader-maintenance: allowed
+      x-quader-recent-auth: true
+      tags: [cli-login]
+      summary: Approve a command-line login
+      description: |
+        Approves the login for the caller, who owns the personal access token the client's next poll collects (R-AUTH-034,
+        R-AUTH-036). The decision is final and recorded as `cli_login.approved`. The body may narrow what the login offers: a
+        `scope` (R-AUTH-024; none keeps the requested scope of a device, or the caller's own rights), a shorter `ttlSeconds`
+        (at least 60, at most the offered `token.ttlSeconds`), and `selfRotatable: false` to decline a device's request. The
+        token's creation is checked now (`400`/`422` for a scope or lifetime the token could not have, `403 pat_not_allowed`
+        under `auth.tokens.pat.allowed_groups`). Only a UI session with a recent sign-in (`403 session_required`, `401
+        reauthentication_required`); the local administrator holds no tokens (`403 break_glass_restricted`). A login decided
+        before answers `409`, an unknown or expired one `404`.
+      x-quader-permission:
+        authenticated: true
+      parameters:
+        - $ref: "#/components/parameters/CliLoginPublicId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CliLoginApproval"
+      responses:
+        "204":
+          description: Approved; the client's next poll collects the token.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
+  /api/v1/auth/cli-logins/{publicId}/deny:
+    post:
+      operationId: denyCliLogin
+      x-quader-maintenance: allowed
+      x-quader-recent-auth: true
+      tags: [cli-login]
+      summary: Deny a command-line login
+      description: |
+        Denies the login (R-AUTH-034, R-AUTH-036): final, recorded as `cli_login.denied`; npm's next poll answers `403` and the
+        device's `access_denied`. Only a UI session with a recent sign-in; the local administrator answers `403
+        break_glass_restricted`. A login decided before answers `409`, an unknown or expired one `404`.
+      x-quader-permission:
+        authenticated: true
+      parameters:
+        - $ref: "#/components/parameters/CliLoginPublicId"
+      responses:
+        "204":
+          description: Denied.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
   /api/v1/auth/oidc/token:
     post:
       operationId: exchangeCiToken
@@ -27301,6 +27592,15 @@ components:
         type: string
         enum: ["true"]
   parameters:
+    CliLoginPublicId:
+      name: publicId
+      in: path
+      required: true
+      description: The public ID of a command-line login.
+      schema:
+        type: string
+        maxLength: 64
+        pattern: "^[A-Za-z0-9_-]+$"
     # >>> W-82 cleanup rules
     CleanupRepoKey:
       name: repoKey
@@ -31612,6 +31912,130 @@ components:
         scope: {type: string}
         ci_issuer: {type: string}
         mappings: {type: array, items: {type: string}}
+    DeviceAuthorizationRequest:
+      type: object
+      description: The device authorization request of RFC 8628 section 3.1 (R-AUTH-036).
+      required: [client_id]
+      properties:
+        client_id: {type: string, minLength: 1, maxLength: 256, description: "The tool's name; free text the approval page shows."}
+        scope: {type: string, maxLength: 16384, description: "A token scope of R-AUTH-024 as JSON; none asks for the approver's own rights."}
+        self_rotatable: {type: string, enum: ["true", "false"], description: "`true` asks for a token that may rotate itself (R-AUTH-030)."}
+    DeviceAuthorization:
+      type: object
+      description: The device authorization response of RFC 8628 section 3.2 (R-AUTH-036).
+      additionalProperties: false
+      required: [device_code, user_code, verification_uri, verification_uri_complete, expires_in, interval]
+      properties:
+        device_code: {type: string, description: "The secret the tool polls with; it exists nowhere else."}
+        user_code: {type: string, description: "Eight letters of BCDFGHJKLMNPQRSTVWXZ in two groups, `WDJB-MJHT`; compared case-insensitively."}
+        verification_uri: {type: string, format: uri, description: "The device page, `<base>/ui/device`."}
+        verification_uri_complete: {type: string, format: uri, description: "The device page with the code filled in, `<base>/ui/device?code=…`."}
+        expires_in: {type: integer, description: "Seconds until the login expires: `auth.cli_login.ttl`."}
+        interval: {type: integer, description: "The seconds a tool waits between two polls; 5."}
+    DeviceTokenRequest:
+      type: object
+      description: The device access token request of RFC 8628 section 3.4.
+      required: [grant_type, device_code]
+      properties:
+        grant_type: {type: string, enum: ["urn:ietf:params:oauth:grant-type:device_code"]}
+        device_code: {type: string, maxLength: 64}
+        client_id: {type: string, maxLength: 256, description: "Ignored; RFC 8628 lets a public client send it."}
+    DeviceToken:
+      type: object
+      description: The token response of RFC 8628 section 3.5; never a refresh token (Q-AUTH-3).
+      additionalProperties: false
+      required: [access_token, token_type, expires_in]
+      properties:
+        access_token: {type: string, description: "A personal access token, `qdr_pat_…`, shown once."}
+        token_type: {type: string, enum: [Bearer]}
+        expires_in: {type: integer, description: "Seconds until the token expires."}
+    DeviceGrantError:
+      type: object
+      description: The OAuth error response of RFC 6749 section 5.2 with Quader's `requestId`.
+      additionalProperties: false
+      required: [error, requestId]
+      properties:
+        error:
+          type: string
+          enum: [authorization_pending, slow_down, access_denied, expired_token, invalid_grant, invalid_request, invalid_scope,
+                 unsupported_grant_type, server_error]
+        error_description: {type: string, description: "A sentence that names no secret."}
+        requestId: {type: string, description: "Equals the `X-Request-Id` response header."}
+    DeviceVerification:
+      type: object
+      additionalProperties: false
+      required: [userCode]
+      properties:
+        userCode: {type: string, maxLength: 64, description: "The code the tool shows, case-insensitive; hyphens and spaces are ignored."}
+    CliLoginApproval:
+      type: object
+      additionalProperties: false
+      description: What the approver narrows (R-AUTH-034 step 2, R-AUTH-036); a member left out keeps what the login offers.
+      properties:
+        scope:
+          $ref: "#/components/schemas/TokenScope"
+        ttlSeconds: {type: integer, minimum: 60, description: "A lifetime of at least 60 seconds and at most the offered `token.ttlSeconds`."}
+        selfRotatable: {type: boolean, description: "`false` declines a device's request for a self-rotating token; `true` grants nothing it did not ask for."}
+    CliLogin:
+      type: object
+      additionalProperties: false
+      description: |
+        A command-line login as the approval page shows it (R-AUTH-034 step 2, R-AUTH-036). It holds no secret: neither the poll
+        secret nor a token.
+      required: [publicId, kind, status, client, registry, registryUrl, userCode, requestedAddress, requestedUserAgent, requestedAt,
+                 expiresAt, viewerAddress, addressDiffers, decidedBy, token, refusedPolls]
+      properties:
+        publicId: {type: string, description: "The login's address on the approval page."}
+        kind: {type: string, enum: [npm, device], description: "`npm`: npm's web login; `device`: the device grant of another tool."}
+        status:
+          type: string
+          enum: [pending, approved, denied, consumed]
+          description: "`consumed`: approved, and the client collected its token."
+        client: {type: [string, "null"], description: "The tool's `client_id` of a device login."}
+        registry: {type: [string, "null"], description: "The repository npm's login started at, `<projectKey>/<repoKey>`."}
+        registryUrl: {type: [string, "null"], format: uri, description: "The registry URL npm logs in to."}
+        userCode: {type: [string, "null"], description: "The user code of a device login, as the tool shows it."}
+        requestedAddress: {type: [string, "null"], description: "The client address that started the login."}
+        requestedUserAgent: {type: [string, "null"]}
+        requestedAt: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time}
+        viewerAddress: {type: [string, "null"], description: "The address of the browser that reads the record."}
+        addressDiffers:
+          type: boolean
+          description: Whether the browser's address differs from the one that started the login; the page then warns prominently.
+        decidedBy: {type: [string, "null"], description: "The username of the user who approved or denied the login."}
+        token:
+          type: object
+          additionalProperties: false
+          description: The personal access token an approval mints.
+          required: [ttlSeconds, ttlCapped, scope, registryScope, selfRotatable]
+          properties:
+            ttlSeconds:
+              type: integer
+              description: |
+                The lifetime: before a decision the offered one (`auth.cli_login.token_ttl`, capped by the personal token maximum),
+                the most an approver may choose; after an approval the decided one.
+            ttlCapped: {type: boolean, description: "Whether the personal token maximum cut `auth.cli_login.token_ttl`."}
+            scope:
+              description: The scope a device requested before a decision, the decided one after an approval; `null` for the approver's own rights.
+              oneOf:
+                - $ref: "#/components/schemas/TokenScope"
+                - type: "null"
+            registryScope:
+              description: The narrower choice of npm's login, "only this registry" (read and deploy on `registry`); `null` for a device.
+              oneOf:
+                - $ref: "#/components/schemas/TokenScope"
+                - type: "null"
+            selfRotatable: {type: boolean, description: "What a device asked for before a decision, the decided value after an approval."}
+        refusedPolls:
+          type: object
+          additionalProperties: false
+          description: The polls of npm's address binding that came from outside the network that started the login (R-AUTH-034).
+          required: [count, lastAddress, lastAt]
+          properties:
+            count: {type: integer}
+            lastAddress: {type: [string, "null"]}
+            lastAt: {type: [string, "null"], format: date-time}
     CiExchangeError:
       type: object
       description: The OAuth error response of RFC 6749 section 5.2 with Quader's `reason` and `requestId` (R-CI-008).
@@ -32427,7 +32851,7 @@ components:
     AuthSettingsStatus:
       type: object
       description: Read-only status (R-AUTH-040). The local administrator's password and the issuer details are not part of it.
-      required: [providers, breakGlass, sessions, clients]
+      required: [providers, breakGlass, sessions, clients, cliLogin]
       properties:
         providers:
           type: array
@@ -32482,10 +32906,42 @@ components:
               type: integer
         clients:
           type: object
-          required: [basicEnabled]
+          required: [basicEnabled, npmLegacyLogin, npmLogoutRevokes]
           properties:
             basicEnabled:
               type: boolean
+            npmLegacyLogin:
+              type: boolean
+              description: "`auth.clients.npm_legacy_login`: npm's legacy login takes a token as password (R-AUTH-035)."
+            npmLogoutRevokes:
+              type: boolean
+              description: "`auth.clients.npm_logout_revokes`: npm logout revokes the token it presents (R-AUTH-035)."
+        cliLogin:
+          type: object
+          description: The browser login of command-line tools (R-AUTH-034, R-AUTH-036), read-only from the Helm configuration.
+          additionalProperties: false
+          required: [npmWebLogin, ttlSeconds, tokenTtlSeconds, pollBinding, warnings]
+          properties:
+            npmWebLogin: {type: boolean, description: "`auth.cli_login.npm_web_login`."}
+            ttlSeconds: {type: integer, description: "`auth.cli_login.ttl`: how long a started login waits."}
+            tokenTtlSeconds: {type: integer, description: "`auth.cli_login.token_ttl`: the lifetime of the token a login mints, before the personal token maximum caps it."}
+            pollBinding:
+              type: object
+              additionalProperties: false
+              required: [mode, ipv4Prefix, ipv6Prefix, equivalentRanges]
+              properties:
+                mode: {type: string, enum: [network, exact, "off"]}
+                ipv4Prefix: {type: integer}
+                ipv6Prefix: {type: integer}
+                equivalentRanges: {type: array, items: {type: string}}
+            warnings:
+              type: array
+              description: |
+                `poll_binding_off`: the binding is off, so npm's poll URL is a bearer URL (H-20). `no_trusted_proxies`: the binding
+                is on while `server.trusted_proxies` is empty, so behind an edge proxy it compares the proxy's addresses (R-AUTH-034).
+              items:
+                type: string
+                enum: [poll_binding_off, no_trusted_proxies]
     AuthSettings:
       type: object
       description: |
@@ -32519,7 +32975,13 @@ components:
             rpId: quader.example.com
             securityKeys: [{name: safe-a, credentialId: Xk3vQ2bN8sWm1pLr7tYc0A, algorithm: ES256}]
           sessions: {idleTimeoutSeconds: 3600, absoluteTimeoutSeconds: 43200, maxPerUser: 20, recentAuthWindowSeconds: 3600}
-          clients: {basicEnabled: true}
+          clients: {basicEnabled: true, npmLegacyLogin: true, npmLogoutRevokes: true}
+          cliLogin:
+            npmWebLogin: true
+            ttlSeconds: 600
+            tokenTtlSeconds: 2592000
+            pollBinding: {mode: network, ipv4Prefix: 24, ipv6Prefix: 56, equivalentRanges: []}
+            warnings: []
     BreakGlassSecurityKey:
       type: object
       description: One declared security key or passkey of the local administrator (R-AUTH-048), by its public material only.

@@ -20,6 +20,8 @@ var maintenanceAllowed = []string{
 	"revokeCiIssuances", "revokeCurrentToken", "revokeOwnTokens", "revokeProjectServiceAccountTokens", "revokeServiceAccountTokens",
 	"revokeToken", "revokeTokenByValue", "revokeUserTokens", "rotateCurrentToken", "rotateToken", "testRepositoryUpstream", "testUpstream",
 	"validatePermissionPolicy",
+	// The command-line login: a sign-in of a tool, which reading needs in the read-only mode too (R-AUTH-034, R-AUTH-036).
+	"authorizeDevice", "exchangeDeviceCode", "verifyDeviceCode", "approveCliLogin", "denyCliLogin",
 }
 
 func TestR_OPS_024_OperationsAllowedInMaintenanceMode(t *testing.T) {

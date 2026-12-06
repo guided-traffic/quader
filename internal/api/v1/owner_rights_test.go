@@ -24,6 +24,10 @@ var ownerRightsOperations = []string{
 // x-quader-owner-rights, each with what bounds a token whose scope does not inherit its owner's rights there instead. A new
 // such operation either declares the attribute or is added here with its reason, read in its handler.
 var ownerRightsExempt = map[string]string{
+	// The command-line login (R-AUTH-034, R-AUTH-036): the token an approval mints belongs to the person in the browser.
+	"approveCliLogin":  "the handler takes a UI session only (403 session_required) before anything is read, so no token decides a login",
+	"denyCliLogin":     "the handler takes a UI session only (403 session_required) before anything is read, so no token decides a login",
+	"verifyDeviceCode": "the handler takes a UI session only (403 session_required) before a user code is read or counted",
 	"putDebCoordinates": "decides deploy for every added coordinate and delete for every removed one on the file's package, with the request's " +
 		"subject and scope, through the decision point (R-DEB-004, R-DEB-009)",
 	"addPackageOwner": "the ownership service decides on the request's subject: manage on the name and content:bypass through the " +
@@ -123,6 +127,8 @@ var ownerRightsReads = map[string]string{
 	"getCurrentToken": "the presenting token itself (R-AUTH-028)",
 	"getAuthzEffective": "policies:read or manage on the coordinate through the decision point, the token's scope included; it names who " +
 		"holds actions on a coordinate and holds nothing of the owner's account (R-AUTHZ-024)",
+	"getCliLogin": "a command-line login by its public ID, which holds nothing of the caller's account; the handler takes a UI session " +
+		"only (R-AUTH-034)",
 	"getSystemMaintenance": "the installation's maintenance mode, which holds nothing of the owner's account; every client that is refused a " +
 		"write reads it to learn why (R-OPS-024)",
 	"listTokens": "a narrowed token lists only its line, itself and the tokens derived from it or from its rotation predecessors; " +

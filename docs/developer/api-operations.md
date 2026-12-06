@@ -260,6 +260,17 @@ operation in this one table.
 | `GET /api/v1/auth/login-options` | `getLoginOptions` | public; reports `publicContent` |
 | `GET /api/v1/auth/whoami` | `getWhoami` | authenticated |
 
+**cli-login** (the browser login of command-line tools, R-AUTH-034, R-AUTH-036)
+
+| Method and path | Operation | Permission |
+|---|---|---|
+| `POST /api/v1/auth/device/authorize` | `authorizeDevice` | public; RFC 8628 device authorization, form body, OAuth error shape, `auth.flow_starts` per address |
+| `POST /api/v1/auth/device/token` | `exchangeDeviceCode` | public; RFC 8628 token request: `authorization_pending`, `slow_down` within 5 s, `access_denied`, `expired_token`, `invalid_grant`; one PAT per approval |
+| `POST /api/v1/auth/device/verify` | `verifyDeviceCode` | authenticated; the handler takes a UI session only (`session_required`); a wrong user code counts against `auth.device_code_failures` per user |
+| `GET /api/v1/auth/cli-logins/{publicId}` | `getCliLogin` | authenticated; the handler takes a UI session only (`session_required`); the record of the approval page, no secret |
+| `POST /api/v1/auth/cli-logins/{publicId}/approve` | `approveCliLogin` | authenticated · recent sign-in; the handler takes a UI session only (`session_required`); never the local administrator; final |
+| `POST /api/v1/auth/cli-logins/{publicId}/deny` | `denyCliLogin` | authenticated · recent sign-in; the handler takes a UI session only (`session_required`); final |
+
 **sessions**
 
 | Method and path | Operation | Permission |

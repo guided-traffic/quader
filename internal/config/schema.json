@@ -364,6 +364,80 @@
           },
           "type": "object"
         },
+        "cli_login": {
+          "additionalProperties": false,
+          "properties": {
+            "npm_web_login": {
+              "default": true,
+              "description": "npm's web login (POST -/v1/login); off answers 404, and npm falls back to its legacy login (R-AUTH-034).",
+              "type": "boolean",
+              "x-quader-env": "QUADER_AUTH_CLI_LOGIN_NPM_WEB_LOGIN"
+            },
+            "poll_binding": {
+              "additionalProperties": false,
+              "properties": {
+                "equivalent_ranges": {
+                  "default": [],
+                  "description": "CIDR blocks of the egress pools whose addresses count as one network for the binding; an IPv4 entry at most /16 wide, an IPv6 entry at most /32 wide.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array",
+                  "x-quader-env": "QUADER_AUTH_CLI_LOGIN_POLL_BINDING_EQUIVALENT_RANGES"
+                },
+                "ipv4_prefix": {
+                  "default": 24,
+                  "description": "The IPv4 bits a poll shares with the starting address in mode network.",
+                  "maximum": 32,
+                  "minimum": 16,
+                  "type": "integer",
+                  "x-quader-env": "QUADER_AUTH_CLI_LOGIN_POLL_BINDING_IPV4_PREFIX"
+                },
+                "ipv6_prefix": {
+                  "default": 56,
+                  "description": "The IPv6 bits a poll shares with the starting address in mode network.",
+                  "maximum": 128,
+                  "minimum": 32,
+                  "type": "integer",
+                  "x-quader-env": "QUADER_AUTH_CLI_LOGIN_POLL_BINDING_IPV6_PREFIX"
+                },
+                "mode": {
+                  "default": "network",
+                  "description": "Which poll of npm's web login receives the token: network (the starting address's /24 or /56, or one entry of equivalent_ranges), exact (the address itself or one entry), off (any poll: the poll URL is then a bearer URL, H-20).",
+                  "enum": [
+                    "network",
+                    "exact",
+                    "off"
+                  ],
+                  "type": "string",
+                  "x-quader-env": "QUADER_AUTH_CLI_LOGIN_POLL_BINDING_MODE"
+                }
+              },
+              "type": "object"
+            },
+            "token_ttl": {
+              "default": "720h",
+              "description": "Lifetime of the personal access token a command-line login mints, capped by the personal token maximum; the approver may choose a shorter one (R-AUTH-034, R-AUTH-036).",
+              "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
+              "type": "string",
+              "x-quader-env": "QUADER_AUTH_CLI_LOGIN_TOKEN_TTL",
+              "x-quader-maximum": "876000h",
+              "x-quader-minimum": "1m",
+              "x-quader-type": "duration"
+            },
+            "ttl": {
+              "default": "10m",
+              "description": "How long a started command-line login waits for its approval and its poll (R-AUTH-034, R-AUTH-036); also the window of auth.rate_limit.device_code_failures.",
+              "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
+              "type": "string",
+              "x-quader-env": "QUADER_AUTH_CLI_LOGIN_TTL",
+              "x-quader-maximum": "1h",
+              "x-quader-minimum": "1m",
+              "x-quader-type": "duration"
+            }
+          },
+          "type": "object"
+        },
         "clients": {
           "additionalProperties": false,
           "properties": {
@@ -378,6 +452,18 @@
                 }
               },
               "type": "object"
+            },
+            "npm_legacy_login": {
+              "default": true,
+              "description": "npm's legacy login (PUT -/user/org.couchdb.user:\u003cname\u003e) accepts an existing personal or service-account token as password and hands that same token back; off answers 401 (R-AUTH-035).",
+              "type": "boolean",
+              "x-quader-env": "QUADER_AUTH_CLIENTS_NPM_LEGACY_LOGIN"
+            },
+            "npm_logout_revokes": {
+              "default": true,
+              "description": "npm logout revokes the token it presents (reason npm-logout); a token shared by several machines then ends everywhere at one logout (R-AUTH-035).",
+              "type": "boolean",
+              "x-quader-env": "QUADER_AUTH_CLIENTS_NPM_LOGOUT_REVOKES"
             },
             "nuget_api_key_header": {
               "default": true,

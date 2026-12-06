@@ -474,6 +474,7 @@ func (a *App) authServices() v1.AuthServices {
 		svc.Login = lg.service
 	}
 	svc.Accounts = lg.accounts
+	svc.TrustedProxies = len(a.cfg.Server.TrustedProxies) > 0
 	if lim.tokenRevocations != nil {
 		svc.TokenRevocations = takeLimiter{lim.tokenRevocations}
 	}

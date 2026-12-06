@@ -24,6 +24,8 @@ type Auth struct {
 	Users           AuthUsers     `yaml:"users"`
 	Clients         AuthClients   `yaml:"clients"`
 	RateLimit       AuthRateLimit `yaml:"rate_limit"`
+	// CLILogin is the browser login of command-line tools (R-AUTH-034, R-AUTH-036).
+	CLILogin AuthCLILogin `yaml:"cli_login"`
 
 	// <<< M1 identity
 

@@ -78,7 +78,28 @@ func (s *Server) authSettings(r *http.Request, row token.Settings) (gen.AuthSett
 	st.Sessions.MaxPerUser = cfg.Sessions.MaxPerUser
 	st.Sessions.RecentAuthWindowSeconds = seconds(cfg.Sessions.RecentAuthWindow)
 	st.Clients.BasicEnabled = cfg.Clients.Basic.Enabled
+	st.Clients.NpmLegacyLogin, st.Clients.NpmLogoutRevokes = cfg.Clients.NpmLegacyLogin, cfg.Clients.NpmLogoutRevokes
+	cliLoginStatus(st, cfg.CLILogin, s.o.Auth.TrustedProxies)
 	return out, nil
+}
+
+// cliLoginStatus is the command-line login's part of the status (R-AUTH-034, R-AUTH-040): the values file's switches and the poll
+// binding, with a warning when the binding is off (its poll URL is then a bearer URL, H-20) and another when it is on while
+// server.trusted_proxies is empty, so that behind an edge proxy it compares the proxy's addresses.
+func cliLoginStatus(st *gen.AuthSettingsStatus, c config.AuthCLILogin, trustedProxies bool) {
+	out := &st.CliLogin
+	out.NpmWebLogin, out.TtlSeconds, out.TokenTtlSeconds = c.NpmWebLogin, seconds(c.TTL), seconds(c.TokenTTL)
+	out.Warnings = []gen.AuthSettingsStatusCliLoginWarnings{}
+	b := c.PollBinding
+	out.PollBinding.Mode = gen.AuthSettingsStatusCliLoginPollBindingMode(b.Mode)
+	out.PollBinding.Ipv4Prefix, out.PollBinding.Ipv6Prefix = b.IPv4Prefix, b.IPv6Prefix
+	out.PollBinding.EquivalentRanges = append([]string{}, b.EquivalentRanges...)
+	switch {
+	case b.Mode == "off":
+		out.Warnings = append(out.Warnings, gen.PollBindingOff)
+	case !trustedProxies:
+		out.Warnings = append(out.Warnings, gen.NoTrustedProxies)
+	}
 }
 
 // breakGlassKeys lists the declared security keys of the local administrator (R-AUTH-048), read-only: their names, credential IDs

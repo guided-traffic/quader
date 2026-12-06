@@ -3974,6 +3974,158 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/device/authorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start the browser login of a command-line tool (device grant)
+         * @description The device authorization request of RFC 8628 section 3.1 (R-AUTH-036): a command-line tool asks for a personal access
+         *     token that a user approves in a signed-in browser. No credential is needed and a session is ignored; the start is
+         *     limited per client address by `auth.flow_starts` (R-AUTH-038). The body is `application/x-www-form-urlencoded`:
+         *     `client_id` names the tool (free text, 1 to 256 characters, shown on the approval page), `scope` is an optional token
+         *     scope of R-AUTH-024 as JSON (none: the approver's own rights), `self_rotatable=true` asks for a token that may rotate
+         *     itself (R-AUTH-030), which the approver may decline. The answer carries the device code (the secret the tool polls
+         *     with, shown nowhere else), the user code the user types at `verification_uri`, and `interval` 5. Answers carry
+         *     `Cache-Control: no-store`. Errors are the OAuth error response of RFC 6749 section 5.2 (`invalid_request`,
+         *     `invalid_scope`; `slow_down` with `Retry-After` for the rate limit), not problem details.
+         */
+        post: operations["authorizeDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/device/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Collect the token of an approved device login
+         * @description The device access token request of RFC 8628 section 3.4 (R-AUTH-036): `grant_type` is
+         *     `urn:ietf:params:oauth:grant-type:device_code` and `device_code` the device code of the start. No credential is needed
+         *     and a session is ignored. While the login waits the answer is `400 authorization_pending`; a poll that follows the
+         *     previous poll of the device code by less than 5 seconds, on whichever replica, answers `400 slow_down`; a denied login
+         *     `400 access_denied`, an expired one `400 expired_token`, an unknown or collected device code `400 invalid_grant`. An
+         *     approved login answers once with a personal access token (`createdVia: device-login`) and never with a refresh token
+         *     (Q-AUTH-3): two polls of one approval on two replicas mint one token. Answers carry `Cache-Control: no-store` and
+         *     `Pragma: no-cache`.
+         */
+        post: operations["exchangeDeviceCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/device/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find the device login of a typed user code
+         * @description The device page's lookup (R-AUTH-036): the user types the user code the tool shows; the answer is the login's record
+         *     with the `publicId` the page addresses it by from now on (an earlier one of the same login stops working). Only a UI
+         *     session (`403 session_required`). A wrong code answers `404` and counts against `auth.rate_limit.device_code_failures`
+         *     of the user within `auth.cli_login.ttl`, cluster-wide; at the limit every code of the user answers `429` with
+         *     `Retry-After` until the window ends.
+         */
+        post: operations["verifyDeviceCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/cli-logins/{publicId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a command-line login waiting for its approval
+         * @description The record the approval page shows and reads again every 2 seconds while it is open (R-AUTH-034 step 2, R-UI-213): the
+         *     client, the registry or the tool, the address, user agent and time of the start, the browser's own address and whether
+         *     it differs, the token the approval mints, the refused polls of npm's address binding, the state and who decided it.
+         *     `publicId` is the last segment of npm's `loginUrl`, or the one `verifyDeviceCode` answered. Only a UI session (`403
+         *     session_required`); an unknown or expired login answers `404`. It carries no secret.
+         */
+        get: operations["getCliLogin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/cli-logins/{publicId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a command-line login
+         * @description Approves the login for the caller, who owns the personal access token the client's next poll collects (R-AUTH-034,
+         *     R-AUTH-036). The decision is final and recorded as `cli_login.approved`. The body may narrow what the login offers: a
+         *     `scope` (R-AUTH-024; none keeps the requested scope of a device, or the caller's own rights), a shorter `ttlSeconds`
+         *     (at least 60, at most the offered `token.ttlSeconds`), and `selfRotatable: false` to decline a device's request. The
+         *     token's creation is checked now (`400`/`422` for a scope or lifetime the token could not have, `403 pat_not_allowed`
+         *     under `auth.tokens.pat.allowed_groups`). Only a UI session with a recent sign-in (`403 session_required`, `401
+         *     reauthentication_required`); the local administrator holds no tokens (`403 break_glass_restricted`). A login decided
+         *     before answers `409`, an unknown or expired one `404`.
+         */
+        post: operations["approveCliLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/cli-logins/{publicId}/deny": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deny a command-line login
+         * @description Denies the login (R-AUTH-034, R-AUTH-036): final, recorded as `cli_login.denied`; npm's next poll answers `403` and the
+         *     device's `access_denied`. Only a UI session with a recent sign-in; the local administrator answers `403
+         *     break_glass_restricted`. A login decided before answers `409`, an unknown or expired one `404`.
+         */
+        post: operations["denyCliLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/oidc/token": {
         parameters: {
             query?: never;
@@ -13824,6 +13976,142 @@ export interface components {
             ci_issuer: string;
             mappings: string[];
         };
+        /** @description The device authorization request of RFC 8628 section 3.1 (R-AUTH-036). */
+        DeviceAuthorizationRequest: {
+            /** @description The tool's name; free text the approval page shows. */
+            client_id: string;
+            /** @description A token scope of R-AUTH-024 as JSON; none asks for the approver's own rights. */
+            scope?: string;
+            /**
+             * @description `true` asks for a token that may rotate itself (R-AUTH-030).
+             * @enum {string}
+             */
+            self_rotatable?: "true" | "false";
+        };
+        /** @description The device authorization response of RFC 8628 section 3.2 (R-AUTH-036). */
+        DeviceAuthorization: {
+            /** @description The secret the tool polls with; it exists nowhere else. */
+            device_code: string;
+            /** @description Eight letters of BCDFGHJKLMNPQRSTVWXZ in two groups, `WDJB-MJHT`; compared case-insensitively. */
+            user_code: string;
+            /**
+             * Format: uri
+             * @description The device page, `<base>/ui/device`.
+             */
+            verification_uri: string;
+            /**
+             * Format: uri
+             * @description The device page with the code filled in, `<base>/ui/device?code=…`.
+             */
+            verification_uri_complete: string;
+            /** @description Seconds until the login expires: `auth.cli_login.ttl`. */
+            expires_in: number;
+            /** @description The seconds a tool waits between two polls; 5. */
+            interval: number;
+        };
+        /** @description The device access token request of RFC 8628 section 3.4. */
+        DeviceTokenRequest: {
+            /** @enum {string} */
+            grant_type: "urn:ietf:params:oauth:grant-type:device_code";
+            device_code: string;
+            /** @description Ignored; RFC 8628 lets a public client send it. */
+            client_id?: string;
+        };
+        /** @description The token response of RFC 8628 section 3.5; never a refresh token (Q-AUTH-3). */
+        DeviceToken: {
+            /** @description A personal access token, `qdr_pat_…`, shown once. */
+            access_token: string;
+            /** @enum {string} */
+            token_type: "Bearer";
+            /** @description Seconds until the token expires. */
+            expires_in: number;
+        };
+        /** @description The OAuth error response of RFC 6749 section 5.2 with Quader's `requestId`. */
+        DeviceGrantError: {
+            /** @enum {string} */
+            error: "authorization_pending" | "slow_down" | "access_denied" | "expired_token" | "invalid_grant" | "invalid_request" | "invalid_scope" | "unsupported_grant_type" | "server_error";
+            /** @description A sentence that names no secret. */
+            error_description?: string;
+            /** @description Equals the `X-Request-Id` response header. */
+            requestId: string;
+        };
+        DeviceVerification: {
+            /** @description The code the tool shows, case-insensitive; hyphens and spaces are ignored. */
+            userCode: string;
+        };
+        /** @description What the approver narrows (R-AUTH-034 step 2, R-AUTH-036); a member left out keeps what the login offers. */
+        CliLoginApproval: {
+            scope?: components["schemas"]["TokenScope"];
+            /** @description A lifetime of at least 60 seconds and at most the offered `token.ttlSeconds`. */
+            ttlSeconds?: number;
+            /** @description `false` declines a device's request for a self-rotating token; `true` grants nothing it did not ask for. */
+            selfRotatable?: boolean;
+        };
+        /**
+         * @description A command-line login as the approval page shows it (R-AUTH-034 step 2, R-AUTH-036). It holds no secret: neither the poll
+         *     secret nor a token.
+         */
+        CliLogin: {
+            /** @description The login's address on the approval page. */
+            publicId: string;
+            /**
+             * @description `npm`: npm's web login; `device`: the device grant of another tool.
+             * @enum {string}
+             */
+            kind: "npm" | "device";
+            /**
+             * @description `consumed`: approved, and the client collected its token.
+             * @enum {string}
+             */
+            status: "pending" | "approved" | "denied" | "consumed";
+            /** @description The tool's `client_id` of a device login. */
+            client: string | null;
+            /** @description The repository npm's login started at, `<projectKey>/<repoKey>`. */
+            registry: string | null;
+            /**
+             * Format: uri
+             * @description The registry URL npm logs in to.
+             */
+            registryUrl: string | null;
+            /** @description The user code of a device login, as the tool shows it. */
+            userCode: string | null;
+            /** @description The client address that started the login. */
+            requestedAddress: string | null;
+            requestedUserAgent: string | null;
+            /** Format: date-time */
+            requestedAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** @description The address of the browser that reads the record. */
+            viewerAddress: string | null;
+            /** @description Whether the browser's address differs from the one that started the login; the page then warns prominently. */
+            addressDiffers: boolean;
+            /** @description The username of the user who approved or denied the login. */
+            decidedBy: string | null;
+            /** @description The personal access token an approval mints. */
+            token: {
+                /**
+                 * @description The lifetime: before a decision the offered one (`auth.cli_login.token_ttl`, capped by the personal token maximum),
+                 *     the most an approver may choose; after an approval the decided one.
+                 */
+                ttlSeconds: number;
+                /** @description Whether the personal token maximum cut `auth.cli_login.token_ttl`. */
+                ttlCapped: boolean;
+                /** @description The scope a device requested before a decision, the decided one after an approval; `null` for the approver's own rights. */
+                scope: components["schemas"]["TokenScope"] | null;
+                /** @description The narrower choice of npm's login, "only this registry" (read and deploy on `registry`); `null` for a device. */
+                registryScope: components["schemas"]["TokenScope"] | null;
+                /** @description What a device asked for before a decision, the decided value after an approval. */
+                selfRotatable: boolean;
+            };
+            /** @description The polls of npm's address binding that came from outside the network that started the login (R-AUTH-034). */
+            refusedPolls: {
+                count: number;
+                lastAddress: string | null;
+                /** Format: date-time */
+                lastAt: string | null;
+            };
+        };
         /** @description The OAuth error response of RFC 6749 section 5.2 with Quader's `reason` and `requestId` (R-CI-008). */
         CiExchangeError: {
             /** @enum {string} */
@@ -14465,6 +14753,31 @@ export interface components {
             };
             clients: {
                 basicEnabled: boolean;
+                /** @description `auth.clients.npm_legacy_login`: npm's legacy login takes a token as password (R-AUTH-035). */
+                npmLegacyLogin: boolean;
+                /** @description `auth.clients.npm_logout_revokes`: npm logout revokes the token it presents (R-AUTH-035). */
+                npmLogoutRevokes: boolean;
+            };
+            /** @description The browser login of command-line tools (R-AUTH-034, R-AUTH-036), read-only from the Helm configuration. */
+            cliLogin: {
+                /** @description `auth.cli_login.npm_web_login`. */
+                npmWebLogin: boolean;
+                /** @description `auth.cli_login.ttl`: how long a started login waits. */
+                ttlSeconds: number;
+                /** @description `auth.cli_login.token_ttl`: the lifetime of the token a login mints, before the personal token maximum caps it. */
+                tokenTtlSeconds: number;
+                pollBinding: {
+                    /** @enum {string} */
+                    mode: "network" | "exact" | "off";
+                    ipv4Prefix: number;
+                    ipv6Prefix: number;
+                    equivalentRanges: string[];
+                };
+                /**
+                 * @description `poll_binding_off`: the binding is off, so npm's poll URL is a bearer URL (H-20). `no_trusted_proxies`: the binding
+                 *     is on while `server.trusted_proxies` is empty, so behind an edge proxy it compares the proxy's addresses (R-AUTH-034).
+                 */
+                warnings: ("poll_binding_off" | "no_trusted_proxies")[];
             };
         };
         /**
@@ -14524,7 +14837,21 @@ export interface components {
          *           "recentAuthWindowSeconds": 3600
          *         },
          *         "clients": {
-         *           "basicEnabled": true
+         *           "basicEnabled": true,
+         *           "npmLegacyLogin": true,
+         *           "npmLogoutRevokes": true
+         *         },
+         *         "cliLogin": {
+         *           "npmWebLogin": true,
+         *           "ttlSeconds": 600,
+         *           "tokenTtlSeconds": 2592000,
+         *           "pollBinding": {
+         *             "mode": "network",
+         *             "ipv4Prefix": 24,
+         *             "ipv6Prefix": 56,
+         *             "equivalentRanges": []
+         *           },
+         *           "warnings": []
          *         }
          *       }
          *     }
@@ -24554,6 +24881,8 @@ export interface components {
         };
     };
     parameters: {
+        /** @description The public ID of a command-line login. */
+        CliLoginPublicId: string;
         /** @description The repository key (R-REPO-002). */
         CleanupRepoKey: string;
         /** @description The cleanup rule's key; `preview` is reserved. */
@@ -33023,6 +33352,221 @@ export interface operations {
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    authorizeDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": components["schemas"]["DeviceAuthorizationRequest"];
+            };
+        };
+        responses: {
+            /** @description The device code, the user code and where the user types it. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceAuthorization"];
+                };
+            };
+            /** @description The OAuth error response (`invalid_request`, `invalid_scope`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceGrantError"];
+                };
+            };
+            /** @description `slow_down` with `Retry-After`: the address started too many logins (`auth.flow_starts`). */
+            429: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceGrantError"];
+                };
+            };
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    exchangeDeviceCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": components["schemas"]["DeviceTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description The personal access token. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    Pragma?: "no-cache";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceToken"];
+                };
+            };
+            /**
+             * @description The OAuth error response: `authorization_pending`, `slow_down`, `access_denied`, `expired_token`, `invalid_grant`,
+             *     `invalid_request` or `unsupported_grant_type`.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceGrantError"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    verifyDeviceCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceVerification"];
+            };
+        };
+        responses: {
+            /** @description The login of the code. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CliLogin"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getCliLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The public ID of a command-line login. */
+                publicId: components["parameters"]["CliLoginPublicId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The login. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CliLogin"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    approveCliLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The public ID of a command-line login. */
+                publicId: components["parameters"]["CliLoginPublicId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CliLoginApproval"];
+            };
+        };
+        responses: {
+            /** @description Approved; the client's next poll collects the token. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    denyCliLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The public ID of a command-line login. */
+                publicId: components["parameters"]["CliLoginPublicId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Denied. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

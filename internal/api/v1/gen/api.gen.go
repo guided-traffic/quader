@@ -139,6 +139,45 @@ func (e AuthSettingsStatusBreakGlassPasswordStatus) Valid() bool {
 	}
 }
 
+// Defines values for AuthSettingsStatusCliLoginPollBindingMode.
+const (
+	AuthSettingsStatusCliLoginPollBindingModeExact   AuthSettingsStatusCliLoginPollBindingMode = "exact"
+	AuthSettingsStatusCliLoginPollBindingModeNetwork AuthSettingsStatusCliLoginPollBindingMode = "network"
+	AuthSettingsStatusCliLoginPollBindingModeOff     AuthSettingsStatusCliLoginPollBindingMode = "off"
+)
+
+// Valid indicates whether the value is a known member of the AuthSettingsStatusCliLoginPollBindingMode enum.
+func (e AuthSettingsStatusCliLoginPollBindingMode) Valid() bool {
+	switch e {
+	case AuthSettingsStatusCliLoginPollBindingModeExact:
+		return true
+	case AuthSettingsStatusCliLoginPollBindingModeNetwork:
+		return true
+	case AuthSettingsStatusCliLoginPollBindingModeOff:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AuthSettingsStatusCliLoginWarnings.
+const (
+	NoTrustedProxies AuthSettingsStatusCliLoginWarnings = "no_trusted_proxies"
+	PollBindingOff   AuthSettingsStatusCliLoginWarnings = "poll_binding_off"
+)
+
+// Valid indicates whether the value is a known member of the AuthSettingsStatusCliLoginWarnings enum.
+func (e AuthSettingsStatusCliLoginWarnings) Valid() bool {
+	switch e {
+	case NoTrustedProxies:
+		return true
+	case PollBindingOff:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BackgroundMigrationState.
 const (
 	BackgroundMigrationStateFailed    BackgroundMigrationState = "failed"
@@ -858,31 +897,31 @@ func (e CiConditionEveryJob) Valid() bool {
 
 // Defines values for CiExchangeErrorError.
 const (
-	InvalidRequest         CiExchangeErrorError = "invalid_request"
-	InvalidScope           CiExchangeErrorError = "invalid_scope"
-	InvalidTarget          CiExchangeErrorError = "invalid_target"
-	ServerError            CiExchangeErrorError = "server_error"
-	SlowDown               CiExchangeErrorError = "slow_down"
-	TemporarilyUnavailable CiExchangeErrorError = "temporarily_unavailable"
-	UnsupportedGrantType   CiExchangeErrorError = "unsupported_grant_type"
+	CiExchangeErrorErrorInvalidRequest         CiExchangeErrorError = "invalid_request"
+	CiExchangeErrorErrorInvalidScope           CiExchangeErrorError = "invalid_scope"
+	CiExchangeErrorErrorInvalidTarget          CiExchangeErrorError = "invalid_target"
+	CiExchangeErrorErrorServerError            CiExchangeErrorError = "server_error"
+	CiExchangeErrorErrorSlowDown               CiExchangeErrorError = "slow_down"
+	CiExchangeErrorErrorTemporarilyUnavailable CiExchangeErrorError = "temporarily_unavailable"
+	CiExchangeErrorErrorUnsupportedGrantType   CiExchangeErrorError = "unsupported_grant_type"
 )
 
 // Valid indicates whether the value is a known member of the CiExchangeErrorError enum.
 func (e CiExchangeErrorError) Valid() bool {
 	switch e {
-	case InvalidRequest:
+	case CiExchangeErrorErrorInvalidRequest:
 		return true
-	case InvalidScope:
+	case CiExchangeErrorErrorInvalidScope:
 		return true
-	case InvalidTarget:
+	case CiExchangeErrorErrorInvalidTarget:
 		return true
-	case ServerError:
+	case CiExchangeErrorErrorServerError:
 		return true
-	case SlowDown:
+	case CiExchangeErrorErrorSlowDown:
 		return true
-	case TemporarilyUnavailable:
+	case CiExchangeErrorErrorTemporarilyUnavailable:
 		return true
-	case UnsupportedGrantType:
+	case CiExchangeErrorErrorUnsupportedGrantType:
 		return true
 	default:
 		return false
@@ -1858,6 +1897,48 @@ func (e CleanupWarningCode) Valid() bool {
 	}
 }
 
+// Defines values for CliLoginKind.
+const (
+	CliLoginKindDevice CliLoginKind = "device"
+	CliLoginKindNpm    CliLoginKind = "npm"
+)
+
+// Valid indicates whether the value is a known member of the CliLoginKind enum.
+func (e CliLoginKind) Valid() bool {
+	switch e {
+	case CliLoginKindDevice:
+		return true
+	case CliLoginKindNpm:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CliLoginStatus.
+const (
+	CliLoginStatusApproved CliLoginStatus = "approved"
+	CliLoginStatusConsumed CliLoginStatus = "consumed"
+	CliLoginStatusDenied   CliLoginStatus = "denied"
+	CliLoginStatusPending  CliLoginStatus = "pending"
+)
+
+// Valid indicates whether the value is a known member of the CliLoginStatus enum.
+func (e CliLoginStatus) Valid() bool {
+	switch e {
+	case CliLoginStatusApproved:
+		return true
+	case CliLoginStatusConsumed:
+		return true
+	case CliLoginStatusDenied:
+		return true
+	case CliLoginStatusPending:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ClientSetupCredentials.
 const (
 	ClientSetupCredentialsEnv         ClientSetupCredentials = "env"
@@ -2413,6 +2494,93 @@ func (e DeliverySettingsMode) Valid() bool {
 	case DeliverySettingsModeAllExceptBlocked:
 		return true
 	case DeliverySettingsModeOnlyAllowed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeviceAuthorizationRequestSelfRotatable.
+const (
+	DeviceAuthorizationRequestSelfRotatableFalse DeviceAuthorizationRequestSelfRotatable = "false"
+	DeviceAuthorizationRequestSelfRotatableTrue  DeviceAuthorizationRequestSelfRotatable = "true"
+)
+
+// Valid indicates whether the value is a known member of the DeviceAuthorizationRequestSelfRotatable enum.
+func (e DeviceAuthorizationRequestSelfRotatable) Valid() bool {
+	switch e {
+	case DeviceAuthorizationRequestSelfRotatableFalse:
+		return true
+	case DeviceAuthorizationRequestSelfRotatableTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeviceGrantErrorError.
+const (
+	DeviceGrantErrorErrorAccessDenied         DeviceGrantErrorError = "access_denied"
+	DeviceGrantErrorErrorAuthorizationPending DeviceGrantErrorError = "authorization_pending"
+	DeviceGrantErrorErrorExpiredToken         DeviceGrantErrorError = "expired_token"
+	DeviceGrantErrorErrorInvalidGrant         DeviceGrantErrorError = "invalid_grant"
+	DeviceGrantErrorErrorInvalidRequest       DeviceGrantErrorError = "invalid_request"
+	DeviceGrantErrorErrorInvalidScope         DeviceGrantErrorError = "invalid_scope"
+	DeviceGrantErrorErrorServerError          DeviceGrantErrorError = "server_error"
+	DeviceGrantErrorErrorSlowDown             DeviceGrantErrorError = "slow_down"
+	DeviceGrantErrorErrorUnsupportedGrantType DeviceGrantErrorError = "unsupported_grant_type"
+)
+
+// Valid indicates whether the value is a known member of the DeviceGrantErrorError enum.
+func (e DeviceGrantErrorError) Valid() bool {
+	switch e {
+	case DeviceGrantErrorErrorAccessDenied:
+		return true
+	case DeviceGrantErrorErrorAuthorizationPending:
+		return true
+	case DeviceGrantErrorErrorExpiredToken:
+		return true
+	case DeviceGrantErrorErrorInvalidGrant:
+		return true
+	case DeviceGrantErrorErrorInvalidRequest:
+		return true
+	case DeviceGrantErrorErrorInvalidScope:
+		return true
+	case DeviceGrantErrorErrorServerError:
+		return true
+	case DeviceGrantErrorErrorSlowDown:
+		return true
+	case DeviceGrantErrorErrorUnsupportedGrantType:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeviceTokenTokenType.
+const (
+	DeviceTokenTokenTypeBearer DeviceTokenTokenType = "Bearer"
+)
+
+// Valid indicates whether the value is a known member of the DeviceTokenTokenType enum.
+func (e DeviceTokenTokenType) Valid() bool {
+	switch e {
+	case DeviceTokenTokenTypeBearer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeviceTokenRequestGrantType.
+const (
+	UrnIetfParamsOauthGrantTypeDeviceCode DeviceTokenRequestGrantType = "urn:ietf:params:oauth:grant-type:device_code"
+)
+
+// Valid indicates whether the value is a known member of the DeviceTokenRequestGrantType enum.
+func (e DeviceTokenRequestGrantType) Valid() bool {
+	switch e {
+	case UrnIetfParamsOauthGrantTypeDeviceCode:
 		return true
 	default:
 		return false
@@ -11853,8 +12021,36 @@ type AuthSettingsStatus struct {
 		// alone. With one or more, the local sign-in needs the password and an assertion of any one of them.
 		SecurityKeys []BreakGlassSecurityKey `json:"securityKeys"`
 	} `json:"breakGlass"`
+
+	// CliLogin The browser login of command-line tools (R-AUTH-034, R-AUTH-036), read-only from the Helm configuration.
+	CliLogin struct {
+		// NpmWebLogin `auth.cli_login.npm_web_login`.
+		NpmWebLogin bool `json:"npmWebLogin"`
+		PollBinding struct {
+			EquivalentRanges []string                                  `json:"equivalentRanges"`
+			Ipv4Prefix       int                                       `json:"ipv4Prefix"`
+			Ipv6Prefix       int                                       `json:"ipv6Prefix"`
+			Mode             AuthSettingsStatusCliLoginPollBindingMode `json:"mode"`
+		} `json:"pollBinding"`
+
+		// TokenTtlSeconds `auth.cli_login.token_ttl`: the lifetime of the token a login mints, before the personal token maximum caps it.
+		TokenTtlSeconds int `json:"tokenTtlSeconds"`
+
+		// TtlSeconds `auth.cli_login.ttl`: how long a started login waits.
+		TtlSeconds int `json:"ttlSeconds"`
+
+		// Warnings `poll_binding_off`: the binding is off, so npm's poll URL is a bearer URL (H-20). `no_trusted_proxies`: the binding
+		// is on while `server.trusted_proxies` is empty, so behind an edge proxy it compares the proxy's addresses (R-AUTH-034).
+		Warnings []AuthSettingsStatusCliLoginWarnings `json:"warnings"`
+	} `json:"cliLogin"`
 	Clients struct {
 		BasicEnabled bool `json:"basicEnabled"`
+
+		// NpmLegacyLogin `auth.clients.npm_legacy_login`: npm's legacy login takes a token as password (R-AUTH-035).
+		NpmLegacyLogin bool `json:"npmLegacyLogin"`
+
+		// NpmLogoutRevokes `auth.clients.npm_logout_revokes`: npm logout revokes the token it presents (R-AUTH-035).
+		NpmLogoutRevokes bool `json:"npmLogoutRevokes"`
 	} `json:"clients"`
 	Providers []AuthSettingsProvider `json:"providers"`
 	Sessions  struct {
@@ -11874,6 +12070,12 @@ type AuthSettingsStatus struct {
 // until the rotated Secret reaches it. `not_applicable`: the account is disabled. The password itself is never
 // part of the answer.
 type AuthSettingsStatusBreakGlassPasswordStatus string
+
+// AuthSettingsStatusCliLoginPollBindingMode defines model for AuthSettingsStatus.CliLogin.PollBinding.Mode.
+type AuthSettingsStatusCliLoginPollBindingMode string
+
+// AuthSettingsStatusCliLoginWarnings defines model for AuthSettingsStatus.CliLogin.Warnings.
+type AuthSettingsStatusCliLoginWarnings string
 
 // AuthSettingsTokens defines model for AuthSettingsTokens.
 type AuthSettingsTokens struct {
@@ -14675,6 +14877,90 @@ type CleanupWarning struct {
 // CleanupWarningCode defines model for CleanupWarning.Code.
 type CleanupWarningCode string
 
+// CliLogin A command-line login as the approval page shows it (R-AUTH-034 step 2, R-AUTH-036). It holds no secret: neither the poll
+// secret nor a token.
+type CliLogin struct {
+	// AddressDiffers Whether the browser's address differs from the one that started the login; the page then warns prominently.
+	AddressDiffers bool `json:"addressDiffers"`
+
+	// Client The tool's `client_id` of a device login.
+	Client *string `json:"client"`
+
+	// DecidedBy The username of the user who approved or denied the login.
+	DecidedBy *string   `json:"decidedBy"`
+	ExpiresAt time.Time `json:"expiresAt"`
+
+	// Kind `npm`: npm's web login; `device`: the device grant of another tool.
+	Kind CliLoginKind `json:"kind"`
+
+	// PublicId The login's address on the approval page.
+	PublicId string `json:"publicId"`
+
+	// RefusedPolls The polls of npm's address binding that came from outside the network that started the login (R-AUTH-034).
+	RefusedPolls struct {
+		Count       int        `json:"count"`
+		LastAddress *string    `json:"lastAddress"`
+		LastAt      *time.Time `json:"lastAt"`
+	} `json:"refusedPolls"`
+
+	// Registry The repository npm's login started at, `<projectKey>/<repoKey>`.
+	Registry *string `json:"registry"`
+
+	// RegistryUrl The registry URL npm logs in to.
+	RegistryUrl *string `json:"registryUrl"`
+
+	// RequestedAddress The client address that started the login.
+	RequestedAddress   *string   `json:"requestedAddress"`
+	RequestedAt        time.Time `json:"requestedAt"`
+	RequestedUserAgent *string   `json:"requestedUserAgent"`
+
+	// Status `consumed`: approved, and the client collected its token.
+	Status CliLoginStatus `json:"status"`
+
+	// Token The personal access token an approval mints.
+	Token struct {
+		// RegistryScope The narrower choice of npm's login, "only this registry" (read and deploy on `registry`); `null` for a device.
+		RegistryScope *TokenScope `json:"registryScope"`
+
+		// Scope The scope a device requested before a decision, the decided one after an approval; `null` for the approver's own rights.
+		Scope *TokenScope `json:"scope"`
+
+		// SelfRotatable What a device asked for before a decision, the decided value after an approval.
+		SelfRotatable bool `json:"selfRotatable"`
+
+		// TtlCapped Whether the personal token maximum cut `auth.cli_login.token_ttl`.
+		TtlCapped bool `json:"ttlCapped"`
+
+		// TtlSeconds The lifetime: before a decision the offered one (`auth.cli_login.token_ttl`, capped by the personal token maximum),
+		// the most an approver may choose; after an approval the decided one.
+		TtlSeconds int `json:"ttlSeconds"`
+	} `json:"token"`
+
+	// UserCode The user code of a device login, as the tool shows it.
+	UserCode *string `json:"userCode"`
+
+	// ViewerAddress The address of the browser that reads the record.
+	ViewerAddress *string `json:"viewerAddress"`
+}
+
+// CliLoginKind `npm`: npm's web login; `device`: the device grant of another tool.
+type CliLoginKind string
+
+// CliLoginStatus `consumed`: approved, and the client collected its token.
+type CliLoginStatus string
+
+// CliLoginApproval What the approver narrows (R-AUTH-034 step 2, R-AUTH-036); a member left out keeps what the login offers.
+type CliLoginApproval struct {
+	// Scope The ceiling a token puts on its owner's rights (R-AUTH-024). It never grants anything.
+	Scope *TokenScope `json:"scope,omitempty"`
+
+	// SelfRotatable `false` declines a device's request for a self-rotating token; `true` grants nothing it did not ask for.
+	SelfRotatable *bool `json:"selfRotatable,omitempty"`
+
+	// TtlSeconds A lifetime of at least 60 seconds and at most the offered `token.ttlSeconds`.
+	TtlSeconds *int `json:"ttlSeconds,omitempty"`
+}
+
 // ClientSetup defines model for ClientSetup.
 type ClientSetup struct {
 	Client      string                 `json:"client"`
@@ -15408,6 +15694,86 @@ type DeliverySwitchResult struct {
 
 	// Rule The subject's rule after the write; `null` where the subject inherits its state.
 	Rule *DeliveryRule `json:"rule"`
+}
+
+// DeviceAuthorization The device authorization response of RFC 8628 section 3.2 (R-AUTH-036).
+type DeviceAuthorization struct {
+	// DeviceCode The secret the tool polls with; it exists nowhere else.
+	DeviceCode string `json:"device_code"`
+
+	// ExpiresIn Seconds until the login expires: `auth.cli_login.ttl`.
+	ExpiresIn int `json:"expires_in"`
+
+	// Interval The seconds a tool waits between two polls; 5.
+	Interval int `json:"interval"`
+
+	// UserCode Eight letters of BCDFGHJKLMNPQRSTVWXZ in two groups, `WDJB-MJHT`; compared case-insensitively.
+	UserCode string `json:"user_code"`
+
+	// VerificationUri The device page, `<base>/ui/device`.
+	VerificationUri string `json:"verification_uri"`
+
+	// VerificationUriComplete The device page with the code filled in, `<base>/ui/device?code=…`.
+	VerificationUriComplete string `json:"verification_uri_complete"`
+}
+
+// DeviceAuthorizationRequest The device authorization request of RFC 8628 section 3.1 (R-AUTH-036).
+type DeviceAuthorizationRequest struct {
+	// ClientId The tool's name; free text the approval page shows.
+	ClientId string `json:"client_id"`
+
+	// Scope A token scope of R-AUTH-024 as JSON; none asks for the approver's own rights.
+	Scope *string `json:"scope,omitempty"`
+
+	// SelfRotatable `true` asks for a token that may rotate itself (R-AUTH-030).
+	SelfRotatable *DeviceAuthorizationRequestSelfRotatable `json:"self_rotatable,omitempty"`
+}
+
+// DeviceAuthorizationRequestSelfRotatable `true` asks for a token that may rotate itself (R-AUTH-030).
+type DeviceAuthorizationRequestSelfRotatable string
+
+// DeviceGrantError The OAuth error response of RFC 6749 section 5.2 with Quader's `requestId`.
+type DeviceGrantError struct {
+	Error DeviceGrantErrorError `json:"error"`
+
+	// ErrorDescription A sentence that names no secret.
+	ErrorDescription *string `json:"error_description,omitempty"`
+
+	// RequestId Equals the `X-Request-Id` response header.
+	RequestId string `json:"requestId"`
+}
+
+// DeviceGrantErrorError defines model for DeviceGrantError.Error.
+type DeviceGrantErrorError string
+
+// DeviceToken The token response of RFC 8628 section 3.5; never a refresh token (Q-AUTH-3).
+type DeviceToken struct {
+	// AccessToken A personal access token, `qdr_pat_…`, shown once.
+	AccessToken string `json:"access_token"`
+
+	// ExpiresIn Seconds until the token expires.
+	ExpiresIn int                  `json:"expires_in"`
+	TokenType DeviceTokenTokenType `json:"token_type"`
+}
+
+// DeviceTokenTokenType defines model for DeviceToken.TokenType.
+type DeviceTokenTokenType string
+
+// DeviceTokenRequest The device access token request of RFC 8628 section 3.4.
+type DeviceTokenRequest struct {
+	// ClientId Ignored; RFC 8628 lets a public client send it.
+	ClientId   *string                     `json:"client_id,omitempty"`
+	DeviceCode string                      `json:"device_code"`
+	GrantType  DeviceTokenRequestGrantType `json:"grant_type"`
+}
+
+// DeviceTokenRequestGrantType defines model for DeviceTokenRequest.GrantType.
+type DeviceTokenRequestGrantType string
+
+// DeviceVerification defines model for DeviceVerification.
+type DeviceVerification struct {
+	// UserCode The code the tool shows, case-insensitive; hyphens and spaces are ignored.
+	UserCode string `json:"userCode"`
 }
 
 // Digests defines model for Digests.
@@ -26221,6 +26587,9 @@ type CleanupRuleKey = string
 // CleanupRunId defines model for CleanupRunId.
 type CleanupRunId = openapi_types.UUID
 
+// CliLoginPublicId defines model for CliLoginPublicId.
+type CliLoginPublicId = string
+
 // ConfirmShadowing defines model for ConfirmShadowing.
 type ConfirmShadowing = string
 
@@ -29526,6 +29895,18 @@ type GetVulnerabilityTrendParams struct {
 	Kind *VulnerabilityKind `form:"kind,omitempty" json:"kind,omitempty"`
 }
 
+// ApproveCliLoginJSONRequestBody defines body for ApproveCliLogin for application/json ContentType.
+type ApproveCliLoginJSONRequestBody = CliLoginApproval
+
+// AuthorizeDeviceFormdataRequestBody defines body for AuthorizeDevice for application/x-www-form-urlencoded ContentType.
+type AuthorizeDeviceFormdataRequestBody = DeviceAuthorizationRequest
+
+// ExchangeDeviceCodeFormdataRequestBody defines body for ExchangeDeviceCode for application/x-www-form-urlencoded ContentType.
+type ExchangeDeviceCodeFormdataRequestBody = DeviceTokenRequest
+
+// VerifyDeviceCodeJSONRequestBody defines body for VerifyDeviceCode for application/json ContentType.
+type VerifyDeviceCodeJSONRequestBody = DeviceVerification
+
 // ExchangeCiTokenJSONRequestBody defines body for ExchangeCiToken for application/json ContentType.
 type ExchangeCiTokenJSONRequestBody = CiExchangeRequest
 
@@ -30843,6 +31224,24 @@ type ServerInterface interface {
 	// GetAuditTimeline Count the audit events per cell of a range
 	// (GET /api/v1/audit/timeline)
 	GetAuditTimeline(w http.ResponseWriter, r *http.Request, params GetAuditTimelineParams)
+	// GetCliLogin Read a command-line login waiting for its approval
+	// (GET /api/v1/auth/cli-logins/{publicId})
+	GetCliLogin(w http.ResponseWriter, r *http.Request, publicId CliLoginPublicId)
+	// ApproveCliLogin Approve a command-line login
+	// (POST /api/v1/auth/cli-logins/{publicId}/approve)
+	ApproveCliLogin(w http.ResponseWriter, r *http.Request, publicId CliLoginPublicId)
+	// DenyCliLogin Deny a command-line login
+	// (POST /api/v1/auth/cli-logins/{publicId}/deny)
+	DenyCliLogin(w http.ResponseWriter, r *http.Request, publicId CliLoginPublicId)
+	// AuthorizeDevice Start the browser login of a command-line tool (device grant)
+	// (POST /api/v1/auth/device/authorize)
+	AuthorizeDevice(w http.ResponseWriter, r *http.Request)
+	// ExchangeDeviceCode Collect the token of an approved device login
+	// (POST /api/v1/auth/device/token)
+	ExchangeDeviceCode(w http.ResponseWriter, r *http.Request)
+	// VerifyDeviceCode Find the device login of a typed user code
+	// (POST /api/v1/auth/device/verify)
+	VerifyDeviceCode(w http.ResponseWriter, r *http.Request)
 	// GetLoginOptions Read what the sign-in screen offers
 	// (GET /api/v1/auth/login-options)
 	GetLoginOptions(w http.ResponseWriter, r *http.Request)
@@ -33208,6 +33607,126 @@ func (siw *ServerInterfaceWrapper) GetAuditTimeline(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAuditTimeline(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCliLogin operation middleware
+func (siw *ServerInterfaceWrapper) GetCliLogin(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "publicId" -------------
+	var publicId CliLoginPublicId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "publicId", r.PathValue("publicId"), &publicId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "publicId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCliLogin(w, r, publicId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApproveCliLogin operation middleware
+func (siw *ServerInterfaceWrapper) ApproveCliLogin(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "publicId" -------------
+	var publicId CliLoginPublicId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "publicId", r.PathValue("publicId"), &publicId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "publicId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveCliLogin(w, r, publicId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DenyCliLogin operation middleware
+func (siw *ServerInterfaceWrapper) DenyCliLogin(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "publicId" -------------
+	var publicId CliLoginPublicId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "publicId", r.PathValue("publicId"), &publicId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "publicId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DenyCliLogin(w, r, publicId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AuthorizeDevice operation middleware
+func (siw *ServerInterfaceWrapper) AuthorizeDevice(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AuthorizeDevice(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExchangeDeviceCode operation middleware
+func (siw *ServerInterfaceWrapper) ExchangeDeviceCode(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExchangeDeviceCode(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VerifyDeviceCode operation middleware
+func (siw *ServerInterfaceWrapper) VerifyDeviceCode(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VerifyDeviceCode(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -57691,6 +58210,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/ci/issuances", wrapper.ListCiIssuances)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/ci/issuances/{tokenId}", wrapper.GetCiIssuance)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/ci/issuances/revoke", wrapper.RevokeCiIssuances)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/device/authorize", wrapper.AuthorizeDevice)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/device/token", wrapper.ExchangeDeviceCode)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/device/verify", wrapper.VerifyDeviceCode)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/auth/cli-logins/{publicId}", wrapper.GetCliLogin)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/cli-logins/{publicId}/approve", wrapper.ApproveCliLogin)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/cli-logins/{publicId}/deny", wrapper.DenyCliLogin)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/oidc/token", wrapper.ExchangeCiToken)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/ci/issuers", wrapper.ListProjectCiIssuers)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/ci/mappings", wrapper.ListProjectCiMappings)

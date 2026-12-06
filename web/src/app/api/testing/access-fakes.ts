@@ -908,7 +908,14 @@ export function sampleAuthSettings(): LoadedAuthSettings {
           maxPerUser: 20,
           recentAuthWindowSeconds: 3600,
         },
-        clients: { basicEnabled: true },
+        clients: { basicEnabled: true, npmLegacyLogin: true, npmLogoutRevokes: true },
+        cliLogin: {
+          npmWebLogin: true,
+          ttlSeconds: 600,
+          tokenTtlSeconds: 2_592_000,
+          pollBinding: { mode: 'network', ipv4Prefix: 24, ipv6Prefix: 56, equivalentRanges: [] },
+          warnings: [],
+        },
       },
     },
   };

@@ -37,8 +37,8 @@ func tokenCaller(*http.Request) (httpserver.Principal, error) {
 }
 
 // recentAuthOperations is the table of R-API-007 as far as the operations exist
-// in this build. The command-line login and configuration-as-code rows join when
-// those operations do; the CI identity rows are the issuer and mapping writes.
+// in this build. The configuration-as-code row joins when its operation does; the CI identity
+// rows are the issuer and mapping writes.
 var recentAuthOperations = []string{
 	"addPackageOwner", "bindRole", "createBastionToken", "createCiIssuer", "createCiMapping", "createProjectCiMapping",
 	"createExposureRule", "createPermissionPolicy", "createProjectPermissionPolicy", "createProjectServiceAccountTechnicalToken",
@@ -59,6 +59,8 @@ var recentAuthOperations = []string{
 	// owners (rightsWidening of recent_auth_membership_test.go).
 	"patchGroupMembers", "patchUserGroups", "updateGroup", "updateUser", "enableUser", "enableServiceAccount",
 	"enableProjectServiceAccount", "enableRepositoryServiceAccount", "updateRepositoryServiceAccount", "createProject",
+	// R-AUTH-034, R-AUTH-036: the decision of a command-line login, whose approval mints a token of the approver.
+	"approveCliLogin", "denyCliLogin",
 }
 
 func TestR_API_007_DocumentDeclaresRecentAuth(t *testing.T) {

@@ -56,6 +56,9 @@ type AuthServices struct {
 	// Accounts is the connected accounts at CI providers (R-AUTH-047) and the provider connections (R-CI-037); nil answers their
 	// operations with 503.
 	Accounts *account.Service
+	// TrustedProxies says that server.trusted_proxies names the edge; without it the settings status warns that npm's poll binding
+	// compares the edge's addresses (R-AUTH-034).
+	TrustedProxies bool
 	// Config is the auth section: the session windows, the provider issuers for a
 	// pending identity link, the break-glass username, the ceilings.
 	Config config.Auth

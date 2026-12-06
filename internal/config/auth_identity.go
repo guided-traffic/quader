@@ -90,6 +90,63 @@ type AuthTokenMax struct {
 type AuthClients struct {
 	Basic             AuthClientBasic `yaml:"basic"`
 	NuGetAPIKeyHeader bool            `yaml:"nuget_api_key_header" default:"true" doc:"Examine X-NuGet-ApiKey on the routes that declare the API key: NuGet push, delete, relist (R-AUTH-033)."`
+	// NpmLegacyLogin and NpmLogoutRevokes are npm's legacy login and its logout (R-AUTH-035).
+	NpmLegacyLogin   bool `yaml:"npm_legacy_login" default:"true" doc:"npm's legacy login (PUT -/user/org.couchdb.user:<name>) accepts an existing personal or service-account token as password and hands that same token back; off answers 401 (R-AUTH-035)."`
+	NpmLogoutRevokes bool `yaml:"npm_logout_revokes" default:"true" doc:"npm logout revokes the token it presents (reason npm-logout); a token shared by several machines then ends everywhere at one logout (R-AUTH-035)."`
+}
+
+// AuthCLILogin is auth.cli_login: the browser login of command-line tools, npm's web login and the device grant (R-AUTH-034,
+// R-AUTH-036). It is read from the values only; no runtime setting changes it.
+type AuthCLILogin struct {
+	TTL         time.Duration  `yaml:"ttl" default:"10m" validate:"min=1m,max=1h" doc:"How long a started command-line login waits for its approval and its poll (R-AUTH-034, R-AUTH-036); also the window of auth.rate_limit.device_code_failures."`
+	NpmWebLogin bool           `yaml:"npm_web_login" default:"true" doc:"npm's web login (POST -/v1/login); off answers 404, and npm falls back to its legacy login (R-AUTH-034)."`
+	TokenTTL    time.Duration  `yaml:"token_ttl" default:"720h" validate:"min=1m,max=876000h" doc:"Lifetime of the personal access token a command-line login mints, capped by the personal token maximum; the approver may choose a shorter one (R-AUTH-034, R-AUTH-036)."`
+	PollBinding CLIPollBinding `yaml:"poll_binding"`
+}
+
+// CLIPollBinding is auth.cli_login.poll_binding: the address binding of npm's poll (R-AUTH-034, Q-AUTH-8).
+type CLIPollBinding struct {
+	Mode             string   `yaml:"mode" default:"network" validate:"oneof=network|exact|off" doc:"Which poll of npm's web login receives the token: network (the starting address's /24 or /56, or one entry of equivalent_ranges), exact (the address itself or one entry), off (any poll: the poll URL is then a bearer URL, H-20)."`
+	IPv4Prefix       int      `yaml:"ipv4_prefix" default:"24" validate:"min=16,max=32" doc:"The IPv4 bits a poll shares with the starting address in mode network."`
+	IPv6Prefix       int      `yaml:"ipv6_prefix" default:"56" validate:"min=32,max=128" doc:"The IPv6 bits a poll shares with the starting address in mode network."`
+	EquivalentRanges []string `yaml:"equivalent_ranges" default:"[]" doc:"CIDR blocks of the egress pools whose addresses count as one network for the binding; an IPv4 entry at most /16 wide, an IPv6 entry at most /32 wide."`
+}
+
+// Validate checks the equivalent ranges of the binding (R-AUTH-034): each is a CIDR, an IPv4 entry no wider than /16 and an IPv6
+// entry no wider than /32; switching the binding off takes mode off.
+func (b *CLIPollBinding) Validate(r *Report) {
+	for _, e := range b.EquivalentRanges {
+		p, err := netip.ParsePrefix(e)
+		if err != nil {
+			r.Add("equivalent_ranges", "%q is not a CIDR block", e)
+			continue
+		}
+		switch p = unmapPrefix(p); {
+		case p.Addr().Is4() && p.Bits() < 16:
+			r.Add("equivalent_ranges", "%q is wider than /16; switching the binding off takes mode: off", e)
+		case p.Addr().Is6() && p.Bits() < 32:
+			r.Add("equivalent_ranges", "%q is wider than /32; switching the binding off takes mode: off", e)
+		}
+	}
+}
+
+// unmapPrefix turns an IPv4-mapped IPv6 prefix into the IPv4 prefix it names, and masks it.
+func unmapPrefix(p netip.Prefix) netip.Prefix {
+	if p.Addr().Is4In6() {
+		return netip.PrefixFrom(p.Addr().Unmap(), max(p.Bits()-96, 0)).Masked()
+	}
+	return p.Masked()
+}
+
+// Ranges returns the parsed equivalent ranges, masked and unmapped; an entry that does not parse is left out (Validate refused it).
+func (b CLIPollBinding) Ranges() []netip.Prefix {
+	var out []netip.Prefix
+	for _, e := range b.EquivalentRanges {
+		if p, err := netip.ParsePrefix(e); err == nil {
+			out = append(out, unmapPrefix(p))
+		}
+	}
+	return out
 }
 
 // AuthClientBasic switches Basic presentation of a token.
