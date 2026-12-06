@@ -532,6 +532,18 @@ func TestR_HA_060_RestoreJob(t *testing.T) {
 		}
 	})
 
+	t.Run("R-BAK-025 restore.existingBlobs: reuse and restore.deep render their flags; the schema takes refuse and reuse only", func(t *testing.T) {
+		_, docs := render(t, required(), restoreSets("restore.existingBlobs=reuse", "restore.deep=true")...)
+		if got := strings.Join(containerArgs(restorePod(docs)), " "); got != "backup restore "+backupID+" --existing-blobs reuse --deep" {
+			t.Errorf("args = %q", got)
+		}
+		_, docs = render(t, required(), restoreSets("restore.existingBlobs=refuse")...)
+		if got := strings.Join(containerArgs(restorePod(docs)), " "); got != "backup restore "+backupID {
+			t.Errorf("refuse, the default, adds a flag: %q", got)
+		}
+		renderFails(t, required(), restoreSets("restore.existingBlobs=keep"), "existingBlobs")
+	})
+
 	t.Run("a ServiceAccount of its own, neither the backup's nor the replicas'", func(t *testing.T) {
 		if got := str(pod, "serviceAccountName"); got != "quader-restore" {
 			t.Errorf("serviceAccountName = %q", got)

@@ -5338,6 +5338,16 @@
         "skipRevocationJournal": {
           "type": "boolean"
         },
+        "existingBlobs": {
+          "type": "string",
+          "enum": [
+            "refuse",
+            "reuse"
+          ]
+        },
+        "deep": {
+          "type": "boolean"
+        },
         "extraArgs": {
           "type": "array",
           "items": {

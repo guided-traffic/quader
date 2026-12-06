@@ -63,7 +63,7 @@ func TestR_STOR_026_TheResultsSerializeInTheShapeTheJobAPIShows(t *testing.T) {
 	}
 	for _, k := range []string{
 		`"dryRun":false`, `"connection":"default"`, `"prefixesDone":256`, `"prefixesTotal":256`, `"objectsSeen":0`,
-		`"orphansFound":0`, `"orphansDeleted":0`, `"bytesReclaimed":0`, `"adopted":0`, `"copiesMarked":0`, `"multipartAborted":0`,
+		`"orphansFound":0`, `"orphanBytes":0`, `"orphansDeleted":0`, `"bytesReclaimed":0`, `"adopted":0`, `"copiesMarked":0`, `"multipartAborted":0`,
 		`"stagingDeleted":0`, `"foreignKeys":0`, `"skipped":[{"connection":"secondary","reason":"circuit_open"}]`, `"errors":0`,
 	} {
 		if !strings.Contains(string(b), k) {

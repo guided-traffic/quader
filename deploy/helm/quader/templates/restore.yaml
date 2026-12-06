@@ -19,6 +19,12 @@ backup account nor the replicas' account holds the rights of a restore (R-BAK-01
 {{- if $r.identity.existingSecret }}
 {{- $args = concat $args (list "--identity-file" "/var/run/secrets/quader/backup-identity/identity.txt") }}
 {{- end }}
+{{- if eq $r.existingBlobs "reuse" }}
+{{- $args = concat $args (list "--existing-blobs" "reuse") }}
+{{- end }}
+{{- if $r.deep }}
+{{- $args = append $args "--deep" }}
+{{- end }}
 {{- $args = concat $args $r.extraArgs }}
 {{- if $r.serviceAccount.create }}
 ---

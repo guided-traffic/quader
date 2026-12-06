@@ -1,0 +1,179 @@
+//go:build integration
+
+package backup
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"sort"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/backup"
+	"github.com/guided-traffic/quader/internal/backup/format"
+	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/s3"
+	"github.com/guided-traffic/quader/test/integration/testenv"
+)
+
+// The restore onto existing blob stores (R-BAK-025) against PostgreSQL of the stack and two prefixes of its blob bucket: the old
+// installation's objects as its garbage collection and its uploads after the snapshot left them, four blobs of a few bytes.
+
+// oldInstallation writes what a stopped installation leaves at a prefix: its marker of the connection and the objects given.
+func oldInstallation(t *testing.T, c *s3.Client, prefix, installation, connection string, objects map[string][]byte) {
+	t.Helper()
+	m, err := json.Marshal(map[string]string{"installationId": installation, "connectionId": connection, "createdAt": "2026-11-01T00:00:00Z"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	objects[blob.MarkerKey(prefix)] = m
+	for k, b := range objects {
+		if err := c.Put(context.Background(), k, bytes.NewReader(b), int64(len(b)), blob.Checksum{}, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func objectKey(prefix string, d format.Digest) string { return blob.Key(prefix, blob.Digest(d)) }
+
+// reading is the object at key, nil when it is absent.
+func reading(t *testing.T, c *s3.Client, key string) []byte {
+	t.Helper()
+	rc, _, err := c.Get(context.Background(), key, nil)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = rc.Close() }()
+	var b bytes.Buffer
+	if _, err := b.ReadFrom(rc); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+func TestR_BAK_025_RestoreOntoAnExistingBlobStore(t *testing.T) {
+	src := newSource(t, 4)
+	ctx := context.Background()
+	var ds []format.Digest
+	for d := range src.seed.blobs {
+		ds = append(ds, d)
+	}
+	sort.Slice(ds, func(i, j int) bool { return ds[i].Less(ds[j]) })
+	content := src.seed.blobs
+
+	dst := src.destination()
+	first := dst.cfg.Storage.Connections[0].WithDefaults()
+	second := first
+	secondPrefix := first.KeyPrefix() + "-second"
+	second.ID, second.Prefix = "secondary", &secondPrefix
+	dst.cfg.Storage.Connections = append(dst.cfg.Storage.Connections, second)
+	testenv.RemoveObjectsAtCleanup(t, second.Bucket, secondPrefix)
+	// a short orphan age, so that the walk counts what was written seconds before it (min_age exceeds twice commit_deadline)
+	dst.cfg.Storage.Upload.CommitDeadline, dst.cfg.Storage.Orphans.MinAge = 500*time.Millisecond, 1500*time.Millisecond
+	c := dst.blobClient()
+	orphan := []byte("uploaded after the snapshot")
+	od := format.Digest(sha256.Sum256(orphan))
+	inst := src.m.InstallationID
+	// ds[0] and ds[1] lie as the snapshot knew them, ds[2] the old garbage collection deleted after it, ds[3] has another size, and
+	// an upload after the snapshot left an object no restored row stands for; the second connection holds a copy of ds[0]
+	oldInstallation(t, c, first.KeyPrefix(), inst, "default", map[string][]byte{
+		objectKey(first.KeyPrefix(), ds[0]): content[ds[0]], objectKey(first.KeyPrefix(), ds[1]): content[ds[1]],
+		objectKey(first.KeyPrefix(), ds[3]): content[ds[3]][:1], objectKey(first.KeyPrefix(), od): orphan,
+	})
+	oldInstallation(t, c, secondPrefix, inst, "secondary", map[string][]byte{objectKey(secondPrefix, ds[0]): content[ds[0]]})
+	written := time.Now()
+
+	t.Run("R-BAK-025 without --existing-blobs reuse the old prefix is refused and the way out named", func(t *testing.T) {
+		r, _ := dst.restorer(restorerOptions{})
+		_, err := r.Restore(ctx, backup.RestoreOptions{ID: src.id, Check: true, SkipRevocationJournal: true})
+		if backup.ExitCode(err) != backup.ExitPrecondition || !strings.Contains(err.Error(), "--existing-blobs reuse") {
+			t.Fatalf("err = %v", err)
+		}
+	})
+
+	// The first pod finds an installation still writing: it copies ds[1] onto the second connection after step 3 ended (past the
+	// margin, as the store's clock counts in seconds). The restore fails with exit 6 and finishes nothing.
+	opts := backup.RestoreOptions{ID: src.id, SkipRevocationJournal: true, ExistingBlobs: backup.ExistingBlobsReuse}
+	var loaded time.Time
+	r, out := dst.restorer(restorerOptions{writerSkew: time.Second, hook: func(ev string) {
+		switch ev {
+		case "step5":
+			loaded = time.Now()
+		case "adopt":
+			time.Sleep(time.Until(loaded.Add(2500 * time.Millisecond)))
+			k := objectKey(secondPrefix, ds[1])
+			if err := c.Put(ctx, k, bytes.NewReader(content[ds[1]]), int64(len(content[ds[1]])), blob.Checksum{}, nil); err != nil {
+				t.Error(err)
+			}
+		}
+	}})
+	_, err := r.Restore(ctx, opts)
+	t.Run("R-BAK-025 an installation that still writes into the reused store fails the restore with exit 6", func(t *testing.T) {
+		if backup.ExitCode(err) != backup.ExitPrecondition || backup.ErrorCode(err) != backup.CodeForeignWriter || !strings.Contains(err.Error(), "connection 'secondary': 1 objects") {
+			t.Fatalf("a live writer: %v\n%s", err, out)
+		}
+		if n := dst.stack.Number("SELECT count(*) FROM system_state WHERE key = 'restore_in_progress'"); n != 1 {
+			t.Fatal("the restore finished although an installation writes")
+		}
+	})
+
+	// The writer stopped: the Job's next pod resumes with the same --existing-blobs and walks again from its own start, after the
+	// orphan has passed min_age.
+	r, out = dst.restorer(restorerOptions{writerSkew: time.Second, hook: func(ev string) {
+		if ev == "adopt" {
+			time.Sleep(time.Until(written.Add(3 * time.Second)))
+		}
+	}})
+	rep, err := r.Restore(ctx, opts)
+	if err != nil {
+		t.Fatalf("the resumed restore: %v\n%s", err, out)
+	}
+	s := dst.stack
+
+	t.Run("R-BAK-025 step 3 kept what is the blob and copied exactly the deleted object and the one of another size", func(t *testing.T) {
+		for i, d := range ds {
+			k := objectKey(first.KeyPrefix(), d)
+			if got := reading(t, c, k); !bytes.Equal(got, content[d]) {
+				t.Errorf("%s holds %q, want %q", d.Hex(), got, content[d])
+			}
+			info, err := c.Head(ctx, k)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if kept := !info.LastModified.After(written); kept != (i < 2) {
+				t.Errorf("%s written at %s, the old objects at %s: kept %v", d.Hex(), info.LastModified, written, kept)
+			}
+		}
+	})
+	t.Run("R-BAK-025 the walk adopts the second connection's objects and reports the orphan; nothing is deleted", func(t *testing.T) {
+		// the first pod's walk adopted both before it failed on the writer; the resumed walk finds their rows and adopts nothing again
+		if len(rep.Connections) != 2 || rep.Connections[0].Location != backup.LocationReused || rep.Connections[0].Orphans != 1 ||
+			rep.Connections[0].OrphanBytes != int64(len(orphan)) || rep.Connections[1].Location != backup.LocationReused || rep.Connections[1].Adopted != 0 {
+			t.Fatalf("connections %+v", rep.Connections)
+		}
+		if got := s.Number("SELECT count(*) FROM blob_copies WHERE connection_id = 'secondary' AND state = 'present' AND verified_at IS NULL"); got != 2 {
+			t.Errorf("%d adopted copies on secondary, want 2 present and not verified", got)
+		}
+		if got := s.Number("SELECT count(*) FROM blob_copies WHERE connection_id = 'default' AND state = 'present'"); got != 4 {
+			t.Errorf("%d present copies on default, want 4", got)
+		}
+		if reading(t, c, objectKey(first.KeyPrefix(), od)) == nil {
+			t.Error("the orphan was deleted while deletions are paused")
+		}
+		if !strings.Contains(out.String(), "deletions are paused") {
+			t.Errorf("the summary does not say that deletions are paused:\n%s", out)
+		}
+	})
+	t.Run("R-BAK-025 the finish leaves the deletion pause set and records it in system.restored", func(t *testing.T) {
+		if got := s.Text("SELECT value #>> '{}' FROM system_state WHERE key = 'deletions_paused_reason'"); !strings.Contains(got, "backup "+string(src.id)+" onto existing blob stores") {
+			t.Errorf("pause reason %q", got)
+		}
+		if got := s.Text("SELECT details->>'existingBlobs' || '/' || (details->>'deletionsPaused') || '/' || (details->'connections'->0->>'orphans') FROM audit_event WHERE action = 'system.restored'"); got != "reuse/true/1" {
+			t.Errorf("system.restored = %q", got)
+		}
+	})
+	// What the orphan sweep does once deletions resume is R-STOR-026's own test (test/integration/blob/sweep_test.go).
+}

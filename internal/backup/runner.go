@@ -164,7 +164,59 @@ type RestoreOptions struct {
 	// Identities are the age identities of --identity-file, which open a backup encrypted client-side (R-BAK-027); nil restores
 	// only a backup that is not.
 	Identities *format.Identities
+	// ExistingBlobs is --existing-blobs: ExistingBlobsRefuse (also when empty) takes only empty blob prefixes, ExistingBlobsReuse
+	// restores onto the prefixes of this installation's stopped predecessor and keeps what they hold (R-BAK-025).
+	ExistingBlobs string
+	// Deep is --deep: every object step 3 keeps is read and hashed, and one whose bytes are not the blob is written again (R-BAK-025).
+	Deep bool
 }
+
+// The values of --existing-blobs (R-BAK-025).
+const (
+	ExistingBlobsRefuse = "refuse"
+	ExistingBlobsReuse  = "reuse"
+)
+
+// Reuse reports --existing-blobs reuse.
+func (o RestoreOptions) Reuse() bool { return o.ExistingBlobs == ExistingBlobsReuse }
+
+// ExistingBlobsMode is --existing-blobs with its default: refuse when it is empty.
+func (o RestoreOptions) ExistingBlobsMode() string {
+	if o.ExistingBlobs == "" {
+		return ExistingBlobsRefuse
+	}
+	return o.ExistingBlobs
+}
+
+// RestoreBlobCounts is what step 3 did with the listed digests (R-BAK-021, R-BAK-025): kept the object the sink held, copied one from
+// the pool where none was, or wrote one again whose object was there but not the blob's (another generation's key on an encrypted
+// sink, other bytes found by --deep).
+type RestoreBlobCounts struct {
+	Kept      int64 `json:"kept"`
+	Copied    int64 `json:"copied"`
+	Rewritten int64 `json:"rewritten"`
+}
+
+// RestoreConnection is one connection of the restoring configuration in the report (R-BAK-025): what check 5 found there (empty, or
+// reused: it holds this installation's objects) and, after a restore with --existing-blobs reuse, what the adoption walk did there:
+// the objects of live blobs it recorded as copies, the copies it marked for another size, the objects the restored database does not
+// reference that are older than storage.orphans.min_age (count and bytes; the orphan sweep removes them once deletions resume), and
+// the keys outside Quader's layout it left alone.
+type RestoreConnection struct {
+	ID          string `json:"id"`
+	Location    string `json:"location"`
+	Adopted     int    `json:"adopted"`
+	Marked      int    `json:"marked"`
+	Orphans     int    `json:"orphans"`
+	OrphanBytes int64  `json:"orphanBytes"`
+	ForeignKeys int    `json:"foreignKeys"`
+}
+
+// The values of RestoreConnection.Location.
+const (
+	LocationEmpty  = "empty"
+	LocationReused = "reused"
+)
 
 // RestoreReport is the summary a finished restore prints (R-BAK-021 step 9).
 type RestoreReport struct {
@@ -183,6 +235,14 @@ type RestoreReport struct {
 	// AlreadyRestored is true when the database holds the finished restore of this very backup: an earlier pod committed step 9
 	// and was killed before it exited, so the Job's next pod finds nothing to do (R-BAK-021).
 	AlreadyRestored bool `json:"alreadyRestored,omitempty"`
+	// ExistingBlobs is the restore's --existing-blobs, refuse or reuse (R-BAK-025).
+	ExistingBlobs string `json:"existingBlobs,omitempty"`
+	// Blobs is what step 3 did, absent when an earlier pod of the restore ran it.
+	Blobs *RestoreBlobCounts `json:"blobs,omitempty"`
+	// Connections is every configured connection: what check 5 found there and, with reuse, what the adoption walk did.
+	Connections []RestoreConnection `json:"connections,omitempty"`
+	// DeletionsPaused is true when the restore left the deletion pause set: a restore onto an existing blob store does (R-BAK-025).
+	DeletionsPaused bool `json:"deletionsPaused,omitempty"`
 }
 
 // Restorer restores a backup into an empty installation, or resumes an interrupted restore of the same backup.

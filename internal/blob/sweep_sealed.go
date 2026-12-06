@@ -97,6 +97,7 @@ func (s *sweep) sealedPage(ctx context.Context, conn *Connection, items []listed
 				continue // younger than minAge, or of no known age: an upload may still insert its row
 			}
 			res.OrphansFound++
+			res.OrphanBytes += max(it.o.Size, 0)
 			if s.deletionsOff() {
 				continue
 			}

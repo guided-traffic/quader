@@ -111,6 +111,9 @@ type RestoreMarker struct {
 	Phase       string       `json:"phase"`
 	StartedAt   time.Time    `json:"startedAt"`
 	StorageKeys []RestoreKey `json:"storageKeys,omitempty"`
+	// ExistingBlobs is the --existing-blobs the restore started with, refuse or reuse: a resumed restore with another refuses
+	// (backup-and-restore.md R-BAK-025). Empty is refuse.
+	ExistingBlobs string `json:"existingBlobs,omitempty"`
 }
 
 // RestoreKey is a row of storage_keys a restore drew: its identifier, connection, kind and generation, and its value sealed with the

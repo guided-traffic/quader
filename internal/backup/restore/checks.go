@@ -26,6 +26,8 @@ type state struct {
 	keys   backup.SealedKeys
 	opened *backup.OpenedKeys
 	drawn  []postgres.RestoreKey
+	// locations is what check 5 found at each connection, backup.LocationEmpty or backup.LocationReused (R-BAK-025).
+	locations map[string]string
 }
 
 // checkFailure is a failed check of R-BAK-020: exit 6, naming the check.
@@ -77,7 +79,10 @@ func (r *Restorer) runChecks(ctx context.Context, st *state, opts backup.Restore
 	if err := r.checkDatabase(ctx, st); err != nil {
 		return err
 	}
-	if err := r.checkBlobPrefix(ctx, st); err != nil {
+	if err := checkResumedMode(st, opts); err != nil {
+		return err
+	}
+	if err := r.checkBlobPrefix(ctx, st, opts); err != nil {
 		return err
 	}
 	if err := r.checkServer(ctx, st); err != nil {
@@ -200,29 +205,64 @@ func (r *Restorer) checkDatabase(ctx context.Context, st *state) error {
 // writes into, after an anchor, the blobs of this restore. The restored installation keeps the backup's installation id
 // (R-BAK-022), so a replica that starts on it accepts that marker; a marker of another installation, or of another connection,
 // would stop it.
-func (r *Restorer) checkBlobPrefix(ctx context.Context, st *state) error {
+//
+// With --existing-blobs reuse a location that holds objects passes on evidence that it is this installation's and that the restore
+// can read what it keeps (R-BAK-025): the marker names the backup's installation and this connection (an absent marker is no
+// evidence), every key lies in a family of storage.md R-STOR-059, and the connection's fixed properties agree with the backup's
+// storage keys. What each location was is recorded for the report.
+func (r *Restorer) checkBlobPrefix(ctx context.Context, st *state, opts backup.RestoreOptions) error {
 	sink, err := r.sink()
 	if err != nil {
 		return err
 	}
+	st.locations = map[string]string{}
 	for _, c := range r.d.Connections {
-		if err := r.checkConnectionPrefix(ctx, st, c, st.anchored && c.ID == sink.ID); err != nil {
+		anchoredSink := st.anchored && c.ID == sink.ID
+		if opts.Reuse() {
+			reused, err := r.checkReusedPrefix(ctx, st, c, anchoredSink)
+			if err != nil {
+				return err
+			}
+			if reused {
+				st.locations[c.ID] = backup.LocationReused
+				continue
+			}
+		} else if err := r.checkConnectionPrefix(ctx, st, c, anchoredSink); err != nil {
 			return err
 		}
+		st.locations[c.ID] = backup.LocationEmpty
 	}
 	return nil
 }
 
+// blobFamilies are the top-level names below which a connection keeps its blobs: sha256/ (R-STOR-001) and keyed/ (R-STOR-086).
+func blobFamilies() []string { return []string{"sha256/", "keyed/"} }
+
+// layoutFamilies are the families of storage.md R-STOR-059 a reused location may hold besides _probe/ and the marker.
+func layoutFamilies() []string { return []string{"sha256/", "keyed/", "_uploads/", "_journal/"} }
+
 // checkConnectionPrefix is check 5 on one connection.
 func (r *Restorer) checkConnectionPrefix(ctx context.Context, st *state, c Connection, allowBlobs bool) error {
 	where := fmt.Sprintf("the prefix of connection '%s'", c.ID)
-	key, err := c.Store.FirstForeign(ctx, allowBlobs)
+	var allowed []string
+	if allowBlobs {
+		allowed = blobFamilies()
+	}
+	key, err := c.Store.FirstForeign(ctx, allowed...)
 	if err != nil {
 		return err
 	}
 	if key != "" {
-		return checkFailure(5, "blob prefix", backup.CodeBlobPrefixNotEmpty, fmt.Errorf("%s is not empty: found %q", where, key))
+		return checkFailure(5, "blob prefix", backup.CodeBlobPrefixNotEmpty, fmt.Errorf(
+			"%s is not empty: found %q; restore into an empty prefix, or restore onto it with --existing-blobs reuse (restore.existingBlobs: reuse) once the installation that wrote it is stopped (R-BAK-025)",
+			where, key))
 	}
+	return r.checkMarker(ctx, st, c, where)
+}
+
+// checkMarker is the part of check 5 that reads the connection's marker: none, or one of this connection of the backup's
+// installation.
+func (r *Restorer) checkMarker(ctx context.Context, st *state, c Connection, where string) error {
 	m, found, err := c.Store.Marker(ctx)
 	switch {
 	case errors.Is(err, blob.ErrNotMarker):

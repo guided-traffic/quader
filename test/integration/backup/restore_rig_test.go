@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/app"
 	"github.com/guided-traffic/quader/internal/backup/format"
@@ -121,6 +122,8 @@ type restorerOptions struct {
 	journalFn func(context.Context, restore.JournalEnv) (restore.Journal, error)
 	// targetEndpoint replaces the target's endpoint in the copy source, so that the blob store sees another store.
 	targetEndpoint string
+	// writerSkew replaces the 5 minutes of the writer check of a restore onto existing blob stores (R-BAK-025).
+	writerSkew time.Duration
 }
 
 // restorer builds the Restorer the way cmd/quader does.
@@ -176,7 +179,8 @@ func (d *destination) restorer(o restorerOptions) (*restore.Restorer, *bytes.Buf
 		Connections: conns, Keys: ring,
 		Items:   app.RestoreItems(cfg, testenv.Quiet()),
 		Journal: journalFn,
-		Config:  cfg.Backup, Log: testenv.Quiet(), Out: &out, Pod: "restore-pod", Hook: o.hook,
+		Adopt:   app.RestoreAdopt(cfg, ring, testenv.Quiet()), WriterSkew: o.writerSkew,
+		Config: cfg.Backup, Log: testenv.Quiet(), Out: &out, Pod: "restore-pod", Hook: o.hook,
 	}), &out
 }
 

@@ -443,6 +443,7 @@ export interface DocPages {
     | 'after-the-restore'
     | 'check-that-a-backup-restores'
     | 'encrypt-the-database-files'
+    | 'only-the-database-was-lost'
     | 'read-an-encrypted-bucket-without-quader'
     | 'restore-a-backup'
     | 'restore-to-a-point-in-time'

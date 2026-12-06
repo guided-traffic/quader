@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -145,6 +146,10 @@ type fakeBlobs struct {
 	progressSet bool
 	// marker is the connection's marker below the blob prefix; nil for none.
 	marker *blob.Marker
+	// tops are further top-level names the prefix holds ("_journal/", "_uploads/", "other/").
+	tops []string
+	// deepReads counts the reads of --deep.
+	deepReads int
 }
 
 func (b *fakeBlobs) Has(_ context.Context, d format.Digest, size int64) (bool, error) {
@@ -190,9 +195,34 @@ func (b *fakeBlobs) CopyAs(context.Context, target.ObjectRef, string) error {
 	return target.ErrServerCopyUnavailable
 }
 
-func (b *fakeBlobs) FirstForeign(_ context.Context, allow bool) (string, error) {
-	b.allowSeen = allow
-	return b.foreign, nil
+// FirstForeign lists the top-level names of the prefix: b.foreign first, then b.tops and sha256/ when objects are held, each unless
+// allowed.
+func (b *fakeBlobs) FirstForeign(_ context.Context, allowed ...string) (string, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.allowSeen = slices.Contains(allowed, "sha256/")
+	if b.foreign != "" {
+		return b.foreign, nil
+	}
+	names := append([]string(nil), b.tops...)
+	if len(b.objs) > 0 {
+		names = append(names, "sha256/")
+	}
+	for _, n := range names {
+		if !slices.Contains(allowed, n) {
+			return "quader/" + n, nil
+		}
+	}
+	return "", nil
+}
+
+// Matches reads the object of the digest and hashes it (--deep).
+func (b *fakeBlobs) Matches(_ context.Context, d format.Digest, size int64) (bool, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.deepReads++
+	o, ok := b.objs[d]
+	return ok && int64(len(o)) == size && sha256.Sum256(o) == [32]byte(d), nil
 }
 
 // Marker is the connection's marker below the blob prefix: b.marker, or none.
@@ -637,7 +667,7 @@ func TestR_BAK_021_Phases(t *testing.T) {
 		e.sess.inspect.Anchor = string(e.id)
 		e.sess.inspect.Marker = &postgres.RestoreMarker{BackupID: string(e.id), Phase: postgres.PhaseBlobs}
 		st := &state{id: e.id, m: e.m, inspect: e.sess.inspect}
-		marker, err := e.restorer().stepSchema(context.Background(), st)
+		marker, err := e.restorer().stepSchema(context.Background(), st, backup.RestoreOptions{})
 		if err != nil || marker.Phase != postgres.PhaseBlobs {
 			t.Fatalf("marker = %+v, %v", marker, err)
 		}

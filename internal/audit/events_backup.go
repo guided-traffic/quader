@@ -12,7 +12,8 @@ package audit
 //   - system.backup.deleted: a backup was deleted by retention or by quader backup delete.
 //   - system.backup.target_adopted: a run adopted a target of an earlier incarnation (R-BAK-002).
 //   - system.restored: a restore finished; source is backup (R-BAK-021) or pitr (R-HA-025). journal is replayed, or skipped
-//     with --skip-revocation-journal.
+//     with --skip-revocation-journal. A restore of a backup adds existingBlobs (refuse, reuse) and step 3's blobs counts; with
+//     reuse also deletionsPaused and the adoption walk's counts per connection (R-BAK-025).
 //   - system.restore.journal_replayed: the revocation journal was replayed after a restore (R-BAK-024, R-HA-054); the data are
 //     the counts per outcome.
 

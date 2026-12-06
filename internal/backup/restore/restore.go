@@ -44,7 +44,12 @@ type Deps struct {
 	Items func(ctx context.Context, db meta.Runner, rec audit.Recorder) (fixup.CacheEraser, error)
 	// Journal builds the revocation journal of a source; nil means this binary cannot read one.
 	Journal func(ctx context.Context, env JournalEnv) (Journal, error)
-	Config  config.Backup
+	// Adopt runs the adoption walk of a restore onto existing blob stores over every configured connection (R-BAK-025); nil means
+	// this binary cannot, and a restore with --existing-blobs reuse fails at the walk.
+	Adopt func(ctx context.Context, env AdoptEnv) (AdoptReport, error)
+	// WriterSkew is the clock-skew margin of the walk's writer check; zero is DefaultWriterSkew. Only tests set it.
+	WriterSkew time.Duration
+	Config     config.Backup
 	// PartSize is storage.object_store.multipart.part_size: the part an encrypted sink's writes hold in memory (R-BAK-031).
 	PartSize int64
 	// Registry classifies the tables; nil means tables.Default().
@@ -74,6 +79,13 @@ type Restorer struct {
 	sinkKeys *sinkKeys
 	drawn    []*blobcrypt.StorageKey
 	marker   *postgres.RestoreMarker
+	// started is when this pod's restore began and step3Done when its step 3 ended, zero when an earlier pod ran it: the times
+	// the writer check of a restore onto existing blob stores measures from (R-BAK-025).
+	started, step3Done time.Time
+	// counts is what this pod's step 3 did, nil when an earlier pod ran it.
+	counts *backup.RestoreBlobCounts
+	// deep is --deep: step 3 reads and hashes every object it keeps (R-BAK-025).
+	deep bool
 }
 
 // partSize is the part of an encrypted sink's writes.
@@ -224,6 +236,12 @@ func (r *Restorer) classify(ctx context.Context, err error) error {
 
 func (r *Restorer) run(ctx context.Context, opts backup.RestoreOptions) (*backup.RestoreReport, error) {
 	s := r.d.Session
+	r.started, r.deep = r.d.Now(), opts.Deep
+	switch opts.ExistingBlobsMode() {
+	case backup.ExistingBlobsRefuse, backup.ExistingBlobsReuse:
+	default:
+		return nil, backup.Failf(backup.ExitUsage, backup.CodeConfig, "--existing-blobs is refuse or reuse, not %q (R-BAK-025)", opts.ExistingBlobs)
+	}
 	if err := s.Lock(ctx, r.d.Config.Database.MigrationWait); err != nil {
 		return nil, err
 	}
@@ -249,7 +267,10 @@ func (r *Restorer) run(ctx context.Context, opts backup.RestoreOptions) (*backup
 		return nil, err
 	}
 	r.progress()
-	rep := &backup.RestoreReport{BackupID: opts.ID, SnapshotAt: m.SnapshotAt, Journal: "replayed", Phases: map[string]float64{}}
+	rep := &backup.RestoreReport{
+		BackupID: opts.ID, SnapshotAt: m.SnapshotAt, Journal: "replayed", Phases: map[string]float64{},
+		ExistingBlobs: opts.ExistingBlobsMode(), Connections: r.reportConnections(st),
+	}
 	if opts.Check {
 		rep.Checked = true
 		rep.Journal = ""
@@ -275,27 +296,28 @@ func (r *Restorer) run(ctx context.Context, opts backup.RestoreOptions) (*backup
 		name string
 		fn   func() error
 	}{
-		{"schema", func() (err error) { marker, err = r.stepSchema(ctx, st); return err }},
+		{"schema", func() (err error) { marker, err = r.stepSchema(ctx, st, opts); return err }},
 		{"blobs", func() error { return r.stepBlobs(ctx, st, marker) }},
 		{"load", func() error { return r.stepLoad(ctx, st, marker, rep) }},
 		{"forward", func() error { return r.stepForward(ctx) }},
 		{"fixups", func() error { return r.stepFixups(ctx, st, marker) }},
 		{"caches", func() error { return r.stepCaches(ctx, st) }},
+		{"adopt", func() error { return r.stepAdopt(ctx, st, opts, rep) }},
 		{"journal", func() error { return r.stepJournal(ctx, st, opts, rep) }},
 		{"verify", func() error { return r.stepVerify(ctx, st) }},
-		{"finish", func() error { return r.stepFinish(ctx, st, rep) }},
+		{"finish", func() error { return r.stepFinish(ctx, st, opts, rep) }},
 	}
 	for _, s := range steps {
 		if err := phase(s.name, s.fn); err != nil {
 			return nil, err
 		}
 	}
-	r.summary(st)
+	r.summary(st, rep)
 	return rep, nil
 }
 
 // stepSchema is step 2: the anchor, then the migrations up to the backup's step with the marker committed in the last.
-func (r *Restorer) stepSchema(ctx context.Context, st *state) (*postgres.RestoreMarker, error) {
+func (r *Restorer) stepSchema(ctx context.Context, st *state, opts backup.RestoreOptions) (*postgres.RestoreMarker, error) {
 	s := r.d.Session
 	if st.inspect.Anchor == "" {
 		if err := s.SetAnchor(ctx, string(st.id)); err != nil {
@@ -303,7 +325,9 @@ func (r *Restorer) stepSchema(ctx context.Context, st *state) (*postgres.Restore
 		}
 	}
 	r.hook("step2:anchored")
-	fresh := postgres.RestoreMarker{BackupID: string(st.id), Phase: postgres.PhaseBlobs, StartedAt: r.d.Now().UTC(), StorageKeys: st.drawn}
+	fresh := postgres.RestoreMarker{
+		BackupID: string(st.id), Phase: postgres.PhaseBlobs, StartedAt: r.d.Now().UTC(), StorageKeys: st.drawn, ExistingBlobs: opts.ExistingBlobsMode(),
+	}
 	if _, err := s.MigrateTo(ctx, postgres.RestoreMigration{UpTo: st.m.Schema.Step, Marker: &fresh, After: func(sr postgres.StepResult) {
 		r.progress()
 		r.hook(fmt.Sprintf("step2:migrated:%d", sr.Version))
@@ -654,34 +678,65 @@ func (r *Restorer) verifyKeys(ctx context.Context) error {
 	return nil
 }
 
-// stepFinish is step 9: the finishing transaction.
-func (r *Restorer) stepFinish(ctx context.Context, st *state, rep *backup.RestoreReport) error {
+// stepFinish is step 9: the finishing transaction. A restore onto existing blob stores sets the deletion pause in it, recorded in
+// system.restored with what step 3 and the adoption walk did (R-BAK-025).
+func (r *Restorer) stepFinish(ctx context.Context, st *state, opts backup.RestoreOptions, rep *backup.RestoreReport) error {
 	r.hook("step9")
 	rec, err := r.recorder()
 	if err != nil {
 		return err
 	}
-	details, err := json.Marshal(map[string]any{
+	rep.Blobs = r.counts
+	d := map[string]any{
 		"source": "backup", "backupId": string(st.id), "snapshotAt": st.m.SnapshotAt.UTC().Format(time.RFC3339Nano), "journal": rep.Journal,
-	})
+		"existingBlobs": opts.ExistingBlobsMode(),
+	}
+	if r.counts != nil {
+		d["blobs"] = r.counts
+	}
+	if opts.Reuse() {
+		rep.DeletionsPaused = true
+		d["deletionsPaused"] = true
+		d["connections"] = rep.Connections
+	}
+	details, err := json.Marshal(d)
 	if err != nil {
 		return err
 	}
 	return r.d.Session.Finish(ctx, func(tx meta.Tx) error {
+		if opts.Reuse() {
+			if err := setPause(ctx, tx, string(st.id)); err != nil {
+				return err
+			}
+		}
 		return rec.RecordTx(ctx, tx, audit.Event{
 			Type: audit.EventRestored, Actor: audit.Actor{Kind: "system", Name: "backup"}, Outcome: audit.Success, Details: details,
 		})
 	})
 }
 
-// summary prints the next steps of R-BAK-021 step 9.
-func (r *Restorer) summary(st *state) {
-	_, _ = fmt.Fprintf(r.d.Out, `restored backup %s (snapshot %s)
-next steps:
+// summary prints the next steps of R-BAK-021 step 9, and after a restore onto existing blob stores what it kept and that deletions
+// are paused (R-BAK-025).
+func (r *Restorer) summary(st *state, rep *backup.RestoreReport) {
+	_, _ = fmt.Fprintf(r.d.Out, "restored backup %s (snapshot %s)\n", st.id, st.m.SnapshotAt.UTC().Format(time.RFC3339))
+	if rep.Blobs != nil {
+		_, _ = fmt.Fprintf(r.d.Out, "blobs: %d kept, %d copied, %d written again\n", rep.Blobs.Kept, rep.Blobs.Copied, rep.Blobs.Rewritten)
+	}
+	if rep.DeletionsPaused {
+		for _, c := range rep.Connections {
+			_, _ = fmt.Fprintf(r.d.Out, "connection %s (%s): %d objects adopted, %d copies marked, %d objects (%d bytes) the restored database does not reference, %d keys outside the layout\n",
+				c.ID, c.Location, c.Adopted, c.Marked, c.Orphans, c.OrphanBytes, c.ForeignKeys)
+		}
+		_, _ = fmt.Fprintf(r.d.Out, `deletions are paused (%s): nothing is deleted from the blob stores until an instance administrator resumes them
+  (Settings › Storage › Resume deletions, or quader admin maintenance resume-deletions); the orphan sweep then removes the objects the
+  restored database does not reference. Resume only once the old installation is stopped for good.
+`, pauseReason(string(st.id)))
+	}
+	_, _ = fmt.Fprint(r.d.Out, `next steps:
   - if this installation shall back up into the old target, set backup.adoptTarget: true for its CronJob (R-BAK-002)
   - review the access changes made after the snapshot (H-37) and the versions the journal replay reports as revived (R-BAK-024)
   - run the final helm upgrade with the normal values (restore.enabled off) to start web and worker
-`, st.id, st.m.SnapshotAt.UTC().Format(time.RFC3339))
+`)
 }
 
 func sortedKeys[V any](m map[string]V) []string {

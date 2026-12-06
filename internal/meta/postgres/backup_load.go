@@ -204,8 +204,11 @@ func (s *RestoreSession) Load(ctx context.Context, plan LoadPlan, src LoadSource
 	if err := s.setUserTriggers(ctx, tx, truncate, true); err != nil {
 		return res, err
 	}
-	// the keys a restore drew go with the marker: the TRUNCATE replaced storage_keys, and the fix-ups insert them (R-BAK-031)
-	if err := insertMarker(ctx, tx, RestoreMarker{BackupID: plan.Marker.BackupID, Phase: PhaseLoaded, StartedAt: plan.Marker.StartedAt, StorageKeys: plan.Marker.StorageKeys}); err != nil {
+	// the keys a restore drew go with the marker: the TRUNCATE replaced storage_keys, and the fix-ups insert them (R-BAK-031); so does
+	// the restore's --existing-blobs, which a resumed restore must repeat (R-BAK-025)
+	m := plan.Marker
+	m.Phase = PhaseLoaded
+	if err := insertMarker(ctx, tx, m); err != nil {
 		return res, err
 	}
 	if err := qs.RestoreEnsureAuditPartitions(ctx); err != nil {

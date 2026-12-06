@@ -48,8 +48,10 @@ type SweepConnectionResult struct {
 	PrefixesDone  int    `json:"prefixesDone"`
 	PrefixesTotal int    `json:"prefixesTotal"`
 	ObjectsSeen   int    `json:"objectsSeen"`
-	// OrphansFound is the objects below sha256/ without a blob row that are older than the run's minAge.
+	// OrphansFound is the objects below sha256/ without a blob row that are older than the run's minAge, and OrphanBytes their
+	// listed size.
 	OrphansFound   int   `json:"orphansFound"`
+	OrphanBytes    int64 `json:"orphanBytes"`
 	OrphansDeleted int   `json:"orphansDeleted"`
 	BytesReclaimed int64 `json:"bytesReclaimed"`
 	Adopted        int   `json:"adopted"`
@@ -101,6 +103,10 @@ type SweepOptions struct {
 	Checkpoint func(SweepCursor)
 	// Draining is closed when the replica begins its shutdown; the settle wait at the end ends at it with ErrHandedOver.
 	Draining <-chan struct{}
+	// Observe, when set, is called with every object the sweep lists below a connection's blob family (sha256/, keyed/): the
+	// restore onto existing blob stores tells by their times whether another installation still writes there
+	// (backup-and-restore.md R-BAK-025).
+	Observe func(connection string, o ObjectInfo)
 }
 
 // SweepJobArgs are the arguments of an orphan-sweep job, the body of POST /api/v1/system/tasks/orphan-sweep/run (R-STOR-026);
@@ -460,6 +466,9 @@ func (s *sweep) prefix(ctx context.Context, conn *Connection, hh string, res *Sw
 		var items []listed
 		for _, o := range page.Objects {
 			res.ObjectsSeen++
+			if s.o.Observe != nil {
+				s.o.Observe(conn.ID(), o)
+			}
 			if conn.KeyedNames() {
 				if !isKeyedName(conn.Prefix(), o.Key) {
 					s.foreignKey(conn, res, o.Key)
@@ -522,6 +531,7 @@ func (s *sweep) page(ctx context.Context, conn *Connection, items []listed, res 
 				continue // younger than minAge, or of no known age: an upload may still insert its row
 			}
 			res.OrphansFound++
+			res.OrphanBytes += max(it.o.Size, 0)
 			if s.deletionsOff() {
 				continue
 			}

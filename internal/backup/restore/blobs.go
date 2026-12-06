@@ -107,10 +107,13 @@ produce:
 	if got := hex.EncodeToString(sum.Sum(nil)); got != st.m.Blobs.SHA256 {
 		return backup.Failf(backup.ExitFailed, backup.CodeInternal, "the blob list has SHA-256 %s, the manifest says %s; run quader backup verify", got, st.m.Blobs.SHA256)
 	}
-	// The copies are verified when this process streamed and hashed every blob and skipped none (Q-BAK-72); an encrypted pool object
-	// written as it is was not hashed (R-BAK-031).
+	// The copies are verified when this process streamed and hashed every blob, or read and hashed what it kept (--deep), and none
+	// went server-side (Q-BAK-72, R-BAK-025); an encrypted pool object written as it is was not hashed (R-BAK-031).
 	r.streamedAll = cp.skipped.Load() == 0 && cp.server.Load() == 0 && cp.asIsN.Load() == 0
-	r.d.Log.Info("blobs copied", "connection", sink.ID, "copied", cp.copied.Load(), "skipped", cp.skipped.Load(), "server_side", cp.server.Load(), "streamed", cp.streamed.Load())
+	r.counts = &backup.RestoreBlobCounts{Kept: cp.skipped.Load() + cp.hashed.Load(), Copied: cp.copied.Load(), Rewritten: cp.rewritten.Load()}
+	r.step3Done = r.d.Now()
+	r.d.Log.Info("blobs copied", "connection", sink.ID, "copied", cp.copied.Load(), "kept", r.counts.Kept, "rewritten", cp.rewritten.Load(),
+		"server_side", cp.server.Load(), "streamed", cp.streamed.Load())
 	return nil
 }
 
@@ -123,10 +126,26 @@ type copier struct {
 	conn       Connection
 	asIsN      atomic.Int64
 	streamOnly atomic.Bool
-	copied     atomic.Int64
-	skipped    atomic.Int64
-	server     atomic.Int64
-	streamed   atomic.Int64
+	// copied is the objects written where none was, rewritten those written again over an object that was not the blob, skipped the
+	// objects kept on their size (and record), hashed those kept after --deep read and hashed them (R-BAK-025).
+	copied, rewritten, skipped, hashed atomic.Int64
+	server, streamed                   atomic.Int64
+	writes                             atomic.Int64
+}
+
+// keep counts an object step 3 keeps.
+func (c *copier) keep() {
+	if c.r.deep {
+		c.hashed.Add(1)
+	} else {
+		c.skipped.Add(1)
+	}
+	c.r.progress()
+}
+
+// stale logs an object the sink holds under the blob's name that is not the blob, which step 3 writes again (R-BAK-025).
+func (c *copier) stale(e format.BlobEntry) {
+	c.r.d.Log.Warn("an object of the blob store is not the blob it is named for; it is written again from the pool", "connection", c.conn.ID, "sha256", e.Digest.Hex())
 }
 
 func (c *copier) one(ctx context.Context, e format.BlobEntry) error {
@@ -134,14 +153,16 @@ func (c *copier) one(ctx context.Context, e format.BlobEntry) error {
 		return c.sealedOne(ctx, c.conn, e)
 	}
 	sink := c.sink
-	has, err := sink.Has(ctx, e.Digest, e.Size)
+	keep, present, err := c.sealedHas(ctx, c.conn, e)
 	if err != nil {
 		return err
 	}
-	if has {
-		c.skipped.Add(1)
-		c.r.progress()
+	if keep {
+		c.keep()
 		return nil
+	}
+	if present {
+		c.stale(e)
 	}
 	key := c.r.d.Layout.Pool(e.Digest)
 	if !c.streamOnly.Load() {
@@ -149,7 +170,7 @@ func (c *copier) one(ctx context.Context, e format.BlobEntry) error {
 		err := sink.CopyFrom(ctx, src, e.Digest, e.Size)
 		switch {
 		case err == nil:
-			c.done(true)
+			c.done(true, present)
 			return nil
 		case errors.Is(err, target.ErrServerCopyUnavailable):
 			if c.mode == "always" {
@@ -175,17 +196,23 @@ func (c *copier) one(ctx context.Context, e format.BlobEntry) error {
 	if err := sink.Put(ctx, e.Digest, e.Size, &progressReader{r: body, f: c.r.progress}); err != nil {
 		return fmt.Errorf("copy %s: %w", e.Digest.Hex(), err)
 	}
-	c.done(false)
+	c.done(false, present)
 	return nil
 }
 
-func (c *copier) done(server bool) {
+// done counts an object step 3 wrote, server-side or streamed, where none was or over one that was not the blob (rewrite).
+func (c *copier) done(server, rewrite bool) {
 	if server {
 		c.server.Add(1)
 	} else {
 		c.streamed.Add(1)
 	}
-	n := c.copied.Add(1)
+	if rewrite {
+		c.rewritten.Add(1)
+	} else {
+		c.copied.Add(1)
+	}
+	n := c.writes.Add(1)
 	c.r.progress()
 	c.r.hook(fmt.Sprintf("step3:copied:%d", n))
 }

@@ -118,16 +118,16 @@ func TestR_BAK_021_BlobSink(t *testing.T) {
 	})
 
 	t.Run("R-BAK-020 the listing finds a foreign key, skips probe objects, and takes the blobs after an anchor", func(t *testing.T) {
-		if key, err := sink.FirstForeign(ctx, false); err != nil || key == "" {
+		if key, err := sink.FirstForeign(ctx); err != nil || key == "" {
 			t.Fatalf("with blobs present and no anchor: %q, %v", key, err)
 		}
-		if key, err := sink.FirstForeign(ctx, true); err != nil || key != "" {
+		if key, err := sink.FirstForeign(ctx, "sha256/", "keyed/"); err != nil || key != "" {
 			t.Fatalf("with an anchor: %q, %v", key, err)
 		}
 		if err := sink.Probe(ctx, "pod-x"); err != nil {
 			t.Fatal(err)
 		}
-		if key, err := sink.FirstForeign(ctx, true); err != nil || key != "" {
+		if key, err := sink.FirstForeign(ctx, "sha256/", "keyed/"); err != nil || key != "" {
 			t.Fatalf("after a probe: %q, %v", key, err)
 		}
 	})
@@ -142,7 +142,7 @@ func TestR_BAK_021_BlobSink(t *testing.T) {
 			t.Cleanup(func() { _ = c.Delete(context.Background(), key) })
 		}
 		put(blob.MarkerKey(prefix), []byte(`{"installationId":"inst-a","connectionId":"default","createdAt":"2026-11-22T00:00:00Z"}`))
-		if key, err := sink.FirstForeign(ctx, true); err != nil || key != "" {
+		if key, err := sink.FirstForeign(ctx, "sha256/", "keyed/"); err != nil || key != "" {
 			t.Fatalf("the marker was taken for a foreign object: %q, %v", key, err)
 		}
 		m, found, err := sink.Marker(ctx)
@@ -150,7 +150,7 @@ func TestR_BAK_021_BlobSink(t *testing.T) {
 			t.Fatalf("marker %+v, found %v, %v", m, found, err)
 		}
 		put(prefix+"/stray", []byte("x"))
-		if key, err := sink.FirstForeign(ctx, true); err != nil || key != prefix+"/stray" {
+		if key, err := sink.FirstForeign(ctx, "sha256/", "keyed/"); err != nil || key != prefix+"/stray" {
 			t.Fatalf("another object beside the marker: %q, %v", key, err)
 		}
 	})

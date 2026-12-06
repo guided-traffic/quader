@@ -183,12 +183,16 @@ func (r *Restorer) prepareSink(st *state, marker *postgres.RestoreMarker) error 
 
 // sealedOne is step 3 for one entry when the sink is encrypted or the pool object is: the table above.
 func (c *copier) sealedOne(ctx context.Context, sink Connection, e format.BlobEntry) error {
-	if done, err := c.sealedHas(ctx, sink, e); err != nil || done {
-		if done {
-			c.skipped.Add(1)
-			c.r.progress()
-		}
+	keep, present, err := c.sealedHas(ctx, sink, e)
+	if err != nil {
 		return err
+	}
+	if keep {
+		c.keep()
+		return nil
+	}
+	if present {
+		c.stale(e)
 	}
 	pool := c.r.d.Layout.PoolObject(e)
 	var row backup.SealedKey
@@ -199,7 +203,7 @@ func (c *copier) sealedOne(ctx context.Context, sink Connection, e format.BlobEn
 				"pool object %s of backup %s is wrapped under the storage key %s, which the restored database does not hold", e.PoolName(), c.st.id, e.Pool)
 		}
 		if sink.Encrypted && row.Connection == sink.ID {
-			return c.asIs(ctx, sink, e, pool)
+			return c.asIs(ctx, sink, e, pool, present)
 		}
 	}
 	body, obj, err := c.r.d.Target.Get(ctx, pool)
@@ -244,7 +248,7 @@ func (c *copier) sealedOne(ctx context.Context, sink Connection, e format.BlobEn
 		}
 		return fmt.Errorf("copy %s: %w", e.PoolName(), err)
 	}
-	c.done(false)
+	c.done(false, present)
 	return nil
 }
 
@@ -254,42 +258,95 @@ func refused(id format.ID, e format.BlobEntry, err error) error {
 	return backup.Failf(backup.ExitFailed, backup.CodeMissingPoolObject, "pool object %s of backup %s does not authenticate: %v; quader backup verify --deep --key-ring reports it", e.PoolName(), id, err)
 }
 
-// sealedHas reports whether the sink holds the blob already (a resumed restore): on an encrypted sink an object at its name of S(L)
-// bytes whose record opens with the sink's keys, bound to the blob (R-STOR-077 steps 1 to 6); on a plain one an object of its size.
-func (c *copier) sealedHas(ctx context.Context, sink Connection, e format.BlobEntry) (bool, error) {
+// sealedHas reports whether step 3 keeps the object the sink holds under the blob's name (a resumed restore, or a restore onto an
+// existing blob store, R-BAK-025), and whether there is one at all (present: an object that is not kept is written again). On a plain
+// sink an object of its size is kept; on an encrypted one an object of S(L) bytes whose record opens with the sink's keys, bound to
+// the blob (R-STOR-077 steps 1 to 6), under the storage key the fix-up records for it (sinkKey): an object under another generation of
+// the sink's keys is written again, so that no copy row names a key its object does not use (R-STOR-100). With --deep a kept object
+// is read as well, through its record on an encrypted sink, and kept only when its bytes hash to the digest.
+func (c *copier) sealedHas(ctx context.Context, sink Connection, e format.BlobEntry) (keep, present bool, err error) {
 	if !sink.Encrypted {
-		return sink.Store.Has(ctx, e.Digest, e.Size)
+		has, err := sink.Store.Has(ctx, e.Digest, e.Size)
+		if err != nil || !has {
+			return false, false, err
+		}
+		if !c.r.deep {
+			return true, true, nil
+		}
+		ok, err := sink.Store.Matches(ctx, e.Digest, e.Size)
+		return ok, true, err
 	}
 	name, err := sink.Writer.Name(blob.Digest(e.Digest))
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	stored, err := blobcrypt.StoredSize(e.Size)
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	info, err := sink.Writer.Objects().Head(ctx, name)
 	switch {
 	case errors.Is(err, blob.ErrNotFound):
-		return false, nil
+		return false, false, nil
 	case err != nil:
-		return false, err
+		return false, false, err
 	case info.Size != stored:
-		return false, nil
+		return false, true, nil
 	}
 	dk, err := blobcrypt.Open(info.Metadata, c.r.sinkKeys.Lookup(ctx, sink.ID), blobcrypt.Want{
 		Known: true, Digest: e.Digest, Size: e.Size, StoredSize: stored, ObjectSize: info.Size,
 	})
 	if err != nil {
-		return false, nil //nolint:nilerr // an object that does not open is written again
+		return false, true, nil //nolint:nilerr // an object that does not open is written again
 	}
-	dk.Key.Destroy()
+	defer dk.Key.Destroy()
+	if dk.KeyID != c.r.sinkKey(c.st, sink, e) {
+		return false, true, nil
+	}
+	if !c.r.deep {
+		return true, true, nil
+	}
+	ok, err := c.readsAsBlob(ctx, sink, name, dk)
+	return ok, true, err
+}
+
+// readsAsBlob reads an encrypted sink's object through its record's data key and reports whether every segment authenticates and the
+// plaintext hashes to the digest the record binds (R-BAK-025 --deep). A failure of the store is an error.
+func (c *copier) readsAsBlob(ctx context.Context, sink Connection, name string, dk blobcrypt.DataKey) (bool, error) {
+	body, _, err := sink.Writer.Objects().Get(ctx, name, nil)
+	if errors.Is(err, blob.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = body.Close() }()
+	rd, err := blobcrypt.NewReader(&progressReader{r: body, f: c.r.progress}, dk, true)
+	if err != nil {
+		return false, nil //nolint:nilerr // a record the reader refuses is not the blob: written again
+	}
+	if _, err := io.Copy(io.Discard, rd); err != nil {
+		if _, refused := blobcrypt.ReasonOf(err); refused {
+			return false, nil
+		}
+		return false, err
+	}
 	return true, nil
+}
+
+// sinkKey is the storage key of the object step 3 writes for an entry on an encrypted sink, which the fix-up records in its copy row:
+// the pool object's own key when the pool object is wrapped under a key of the sink's id (written as it is), the sink's active key
+// otherwise (R-BAK-031).
+func (r *Restorer) sinkKey(st *state, sink Connection, e format.BlobEntry) string {
+	if row, ok := st.keys[e.Pool]; ok && e.Encrypted() && row.Connection == sink.ID {
+		return e.Pool
+	}
+	return r.sinkKeys.active.ID
 }
 
 // asIs writes an encrypted pool object wrapped under a key of the sink's own id as it is, with its record, under the sink's name of
 // the digest (R-BAK-031): server-side where the endpoints allow, else streamed through the pod; confirmed by its size and its record.
-func (c *copier) asIs(ctx context.Context, sink Connection, e format.BlobEntry, pool string) error {
+func (c *copier) asIs(ctx context.Context, sink Connection, e format.BlobEntry, pool string, present bool) error {
 	name, err := sink.Writer.Name(blob.Digest(e.Digest))
 	if err != nil {
 		return err
@@ -341,7 +398,7 @@ func (c *copier) asIs(ctx context.Context, sink Connection, e format.BlobEntry, 
 			info.Metadata[blobcrypt.MetaKey], stored, e.Pool)
 	}
 	c.asIsN.Add(1)
-	c.done(server)
+	c.done(server, present)
 	return nil
 }
 
@@ -427,10 +484,7 @@ func (r *Restorer) sinkCopies(st *state, sink Connection) func(ctx context.Conte
 			if err != nil {
 				return err
 			}
-			key := r.sinkKeys.active.ID
-			if row, ok := st.keys[e.Pool]; ok && e.Encrypted() && row.Connection == sink.ID {
-				key = e.Pool
-			}
+			key := r.sinkKey(st, sink, e)
 			if _, bad := damaged[e.Digest.Hex()]; bad {
 				key = ""
 			}

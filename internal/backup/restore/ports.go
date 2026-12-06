@@ -49,8 +49,12 @@ type BlobStore interface {
 	// Metadata repeats for a multipart copy). It returns target.ErrServerCopyUnavailable when it cannot (R-BAK-031).
 	CopyAs(ctx context.Context, src target.ObjectRef, key string) error
 	// FirstForeign returns the first key below the blob prefix that is neither a probe object nor the connection's marker
-	// <prefix>/_connection, and with allowBlobs not below sha256/ either; empty when there is none (R-BAK-020 check 5).
-	FirstForeign(ctx context.Context, allowBlobs bool) (string, error)
+	// <prefix>/_connection, nor below one of the allowed top-level names ("sha256/", "keyed/", …); empty when there is none
+	// (R-BAK-020 check 5, R-BAK-025).
+	FirstForeign(ctx context.Context, allowed ...string) (string, error)
+	// Matches reads the object of a digest on a plain connection and reports whether it is size bytes that hash to the digest
+	// (R-BAK-025 --deep); an absent object is false.
+	Matches(ctx context.Context, d format.Digest, size int64) (bool, error)
 	// Marker reads the connection's marker <prefix>/_connection: found is false when there is none, an object there that is
 	// no marker is blob.ErrNotMarker (storage.md R-STOR-051, R-BAK-030 check 5).
 	Marker(ctx context.Context) (m blob.Marker, found bool, err error)
@@ -83,6 +87,23 @@ type JournalEnv struct {
 	CredentialsFile string
 	// Recorder writes the audit events of the replay, in transactions of the restore's session.
 	Recorder audit.Recorder
+}
+
+// AdoptEnv is what the adoption walk of a restore onto existing blob stores runs with (R-BAK-025).
+type AdoptEnv struct {
+	// DB is the restore's session: the walk reads and writes the copy rows in transactions on it.
+	DB meta.Runner
+	// Installation is the backup's installation id, which every walked connection's marker must name (storage.md R-STOR-051).
+	Installation string
+	// Observe is called with every object the walk lists in a connection's blob family (sha256/, keyed/), for the writer check.
+	Observe func(connection string, o blob.ObjectInfo)
+}
+
+// AdoptReport is what the walk did per connection, in the order of the configuration.
+type AdoptReport struct {
+	Connections []blob.SweepConnectionResult
+	// Skipped names the connections the walk could not walk to their end, and why (blob.SweepSkip).
+	Skipped []blob.SweepSkip
 }
 
 // Journal is the revocation journal of the source as the restore needs it.

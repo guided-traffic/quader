@@ -42,7 +42,10 @@ commands:
   delete <id> [--yes] [--allow-last]   delete one backup, then sweep the pool (R-BAK-016)
   prune                          apply the retention policy and sweep the pool (R-BAK-016, R-BAK-017)
   restore <id> [--check] [--skip-revocation-journal] [--journal-credentials-file <path>] [--identity-file <path>]
-                                 restore a backup into an empty installation (R-BAK-020, R-BAK-021)
+          [--existing-blobs refuse|reuse] [--deep]
+                                 restore a backup into an empty installation, or onto this installation's
+                                 blob stores once the installation that wrote them is stopped (R-BAK-020,
+                                 R-BAK-021, R-BAK-025)
 
 exit codes: 0 ok, 1 failed, 2 usage or configuration, 3 another run is active, 4 foreign target,
 5 verify findings, 6 precondition not met, 75 temporary failure (retry)

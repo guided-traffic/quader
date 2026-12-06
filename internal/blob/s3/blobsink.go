@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"sync"
 
@@ -250,11 +251,33 @@ func (s *BlobSink) root() string {
 	return s.prefix + "/"
 }
 
+// Matches reads the object of the digest and reports whether it is the blob: size bytes that hash to d (R-BAK-025 --deep). An
+// absent object is false.
+func (s *BlobSink) Matches(ctx context.Context, d format.Digest, size int64) (bool, error) {
+	rc, _, err := s.c.Get(ctx, s.key(d), nil)
+	if errors.Is(err, blob.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = rc.Close() }()
+	h := sha256.New()
+	n, err := io.Copy(h, io.LimitReader(rc, size+1))
+	if err != nil {
+		return false, err
+	}
+	var got format.Digest
+	copy(got[:], h.Sum(nil))
+	return n == size && got == d, nil
+}
+
 // FirstForeign returns the first thing below the blob prefix that is neither a probe object, nor the connection's marker
-// <prefix>/_connection (which Marker reads), nor, with allowBlobs, a blob: the first other object directly below the prefix
-// or the first key prefix other than _probe/ (and sha256/ and keyed/, where an encrypted connection with keyed names keeps its
-// blobs, R-BAK-031). It lists with a delimiter, so a prefix full of blobs costs one request (R-BAK-020 check 5, R-BAK-030).
-func (s *BlobSink) FirstForeign(ctx context.Context, allowBlobs bool) (string, error) {
+// <prefix>/_connection (which Marker reads), nor a key prefix of allowed (top-level names such as "sha256/" and "keyed/", where a
+// connection keeps its blobs, R-BAK-031, or the other families of storage.md R-STOR-059 for a reused location, R-BAK-025): the
+// first other object directly below the prefix or the first key prefix other than _probe/ and the allowed ones. It lists with a
+// delimiter, so a prefix full of blobs costs one request (R-BAK-020 check 5, R-BAK-030).
+func (s *BlobSink) FirstForeign(ctx context.Context, allowed ...string) (string, error) {
 	root := s.root()
 	marker := blob.MarkerKey(s.prefix)
 	token := ""
@@ -270,7 +293,7 @@ func (s *BlobSink) FirstForeign(ctx context.Context, allowBlobs bool) (string, e
 		}
 		for _, p := range page.Prefixes {
 			name := strings.TrimPrefix(p, root)
-			if name == "_probe/" || (allowBlobs && (name == "sha256/" || name == "keyed/")) {
+			if name == "_probe/" || slices.Contains(allowed, name) {
 				continue
 			}
 			return p, nil

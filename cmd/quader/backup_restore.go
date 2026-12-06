@@ -31,12 +31,17 @@ func backupRestoreCmd(args []string, s streams) error {
 	skip := c.fs.Bool("skip-revocation-journal", false, "restore without replaying the revocation journal (R-BAK-024)")
 	journalCreds := c.fs.String("journal-credentials-file", "", "credentials that read the source's revocation journal when the blob-store credentials cannot")
 	identity := c.fs.String("identity-file", "", "a file of age identities (age-keygen's output), one of which opens a backup encrypted client-side (R-BAK-027)")
+	existing := c.fs.String("existing-blobs", backup.ExistingBlobsRefuse, "refuse: restore into empty blob prefixes only; reuse: restore onto this installation's blob prefixes once the installation that wrote them is stopped (R-BAK-025)")
+	deep := c.fs.Bool("deep", false, "read and hash every object the restore keeps, and write again one that is not its blob (R-BAK-025)")
 	pos, flags, names, err := parseBackup(c, args, 1)
 	if err != nil {
 		return err
 	}
 	if len(pos) != 1 {
 		return usageError{backupUsage}
+	}
+	if *existing != backup.ExistingBlobsRefuse && *existing != backup.ExistingBlobsReuse {
+		return usageError{"--existing-blobs is refuse or reuse\n\n" + backupUsage}
 	}
 	id, err := format.ParseID(pos[0])
 	if err != nil {
@@ -59,6 +64,7 @@ func backupRestoreCmd(args []string, s streams) error {
 	defer stop()
 	rep, err := restorer.Restore(ctx, backup.RestoreOptions{
 		ID: id, Check: *check, SkipRevocationJournal: *skip, JournalCredentialsFile: *journalCreds, Identities: ids,
+		ExistingBlobs: *existing, Deep: *deep,
 	})
 	if err != nil {
 		return err
@@ -71,11 +77,28 @@ func backupRestoreCmd(args []string, s streams) error {
 		return err
 	}
 	if rep.Checked {
-		_, err = fmt.Fprintf(s.stdout, "restore of %s: every precondition holds\n", rep.BackupID)
-		return err
+		if _, err = fmt.Fprintf(s.stdout, "restore of %s: every precondition holds\n", rep.BackupID); err != nil {
+			return err
+		}
+		return printLocations(s, rep)
 	}
 	_, err = fmt.Fprintf(s.stdout, "restored %s (snapshot %s), journal %s\n", rep.BackupID, rep.SnapshotAt.UTC().Format("2006-01-02T15:04:05Z"), rep.Journal)
 	return err
+}
+
+// printLocations prints what check 5 found at each connection (R-BAK-025): empty, or reused because it holds this installation's
+// objects.
+func printLocations(s streams, rep *backup.RestoreReport) error {
+	for _, c := range rep.Connections {
+		what := "empty"
+		if c.Location == backup.LocationReused {
+			what = "reused: holds this installation's objects"
+		}
+		if _, err := fmt.Fprintf(s.stdout, "  connection %s: %s\n", c.ID, what); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // newRestorer builds the Restorer of R-BAK-021: the database session (it takes the migration lock when the restore starts and
@@ -113,7 +136,8 @@ func newRestorer(env *backupEnv) (backup.Restorer, error) {
 		Session: session, Target: tgt, Layout: format.Layout{Prefix: cfg.Backup.Target.Prefix},
 		TargetEndpoint: tgt.Endpoint(), TargetBucket: tgt.Bucket(),
 		Connections: conns, Keys: ring,
-		Items: app.RestoreItems(cfg, env.log), Journal: restoreJournal(cfg, out, env.log), Config: cfg.Backup, Log: env.log, Out: env.stdout, Pod: env.instance,
+		Items: app.RestoreItems(cfg, env.log), Journal: restoreJournal(cfg, out, env.log), Adopt: app.RestoreAdopt(cfg, ring, env.log),
+		Config: cfg.Backup, Log: env.log, Out: env.stdout, Pod: env.instance,
 	}), nil
 }
 

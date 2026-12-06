@@ -1120,6 +1120,8 @@ restore:
   enabled: false                        # renders the restore Job, no migration Job and a suspended CronJob; every role and pool must have no replica
   backupId: ""                          # required with enabled; example: 20261028T020000Z-7f3a
   skipRevocationJournal: false          # only when the source's bucket is gone (R-BAK-024)
+  existingBlobs: refuse                 # refuse (empty blob prefixes only) | reuse (onto this installation's blob prefixes once the installation that wrote them is stopped; leaves deletions paused, R-BAK-025)
+  deep: false                           # read and hash every object the restore keeps, and write again one that is not its blob (R-BAK-025)
   extraArgs: []                         # appended to quader backup restore; example: [--check] for a run of the preconditions only
   identity:
     existingSecret: ""                  # your Secret whose key identity.txt (age-keygen's output) opens a backup encrypted to backup.encryption's recipients; mounted in the restore Job only (R-BAK-027); example: quader-backup-identity
