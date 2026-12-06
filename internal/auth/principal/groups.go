@@ -259,7 +259,7 @@ func (m *Manager) UpdateGroup(ctx context.Context, c Caller, name string, p Grou
 		if err := checkRevision(ctx, qs, g.ID, p.Expected, "The group"); err != nil {
 			return err
 		}
-		if g.Origin == "scim" && (p.Name != nil || p.Description != nil) {
+		if g.Origin == "scim" && !c.SCIM && (p.Name != nil || p.Description != nil) {
 			return managedBySCIM()
 		}
 		// The lock that binding a role to the group takes too: the auto-join check
@@ -417,7 +417,7 @@ func (m *Manager) DeleteGroup(ctx context.Context, c Caller, name string) error 
 			return NotFound("The group")
 		}
 		g := rows[0]
-		if g.Origin == "scim" {
+		if g.Origin == "scim" && !c.SCIM {
 			return managedBySCIM()
 		}
 		if err := guardRoleHolder(ctx, qs, c, g.ID); err != nil {
@@ -603,7 +603,7 @@ func (m *Manager) changeMembers(ctx context.Context, tx meta.Tx, qs *q.Queries, 
 	if len(changes) == 0 {
 		return nil
 	}
-	if g.origin == "scim" {
+	if g.origin == "scim" && !c.SCIM {
 		return managedBySCIM()
 	}
 	// A membership of a group that carries a role is a role binding in effect
@@ -622,6 +622,9 @@ func (m *Manager) changeMembers(ctx context.Context, tx meta.Tx, qs *q.Queries, 
 			rows, err := qs.IdentityAddMembership(ctx, q.IdentityAddMembershipParams{GroupID: g.id, MemberID: ch.id, Source: ch.source})
 			if postgres.IsState(err, "AI002") { // the trigger behind refuseProjectAccount
 				return projectAccountNotGroupable(ch.name)
+			}
+			if postgres.IsState(err, stateSCIMConnector) { // the trigger behind refuseProjectAccount's check of the connector
+				return scimConnectorNotGroupable()
 			}
 			if err != nil {
 				return err
@@ -688,6 +691,13 @@ func refuseProjectAccount(ctx context.Context, qs *q.Queries, ch memberChange) e
 	}
 	if len(projects) > 0 {
 		return projectAccountNotGroupable(ch.name)
+	}
+	connector, err := qs.ScimIsConnector(ctx, ch.id)
+	if err != nil {
+		return err
+	}
+	if connector {
+		return scimConnectorNotGroupable()
 	}
 	return nil
 }

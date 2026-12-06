@@ -85,6 +85,12 @@ func (p *Provider) mapClaims(v validated, userinfo claims, breakGlass string) (m
 		m.claims.Email, _ = e.(string)
 	}
 	m.claims.EmailVerified = emailVerified(v.claims, userinfo)
+	if p.scimClaim != "" {
+		m.claims.SCIMByClaim = true
+		if x, ok := merged(v.claims, userinfo, p.scimClaim); ok {
+			m.claims.SCIMExternalID, _ = x.(string)
+		}
+	}
 	if d, ok := merged(v.claims, userinfo, cfg.Claims.DisplayName); ok {
 		s, _ := d.(string)
 		// A login is not refused for its display name; the bidirectional controls, which would show the person under a name in another
@@ -118,6 +124,12 @@ func (p *Provider) mapClaims(v validated, userinfo claims, breakGlass string) (m
 		m.claims.Groups, m.claims.SkippedGroups = applyRules(cfg.GroupSync.Rules, groups)
 	}
 	return m, nil
+}
+
+// NormalizeUsername is the username rule of R-AUTH-007 for a name another source than a login brings: SCIM's userName
+// (R-AUTH-039) maps as the login provider's claim does, so that a SCIM user and its first login meet at one name.
+func NormalizeUsername(raw, prefix, breakGlass string) (string, bool) {
+	return normalizeUsername(raw, prefix, breakGlass)
 }
 
 // normalizeUsername is the username rule of R-AUTH-007: Unicode NFC, ASCII

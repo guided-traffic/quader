@@ -28,6 +28,10 @@ type Caller struct {
 	// API sets it for every request; nil is a caller with full rights (the
 	// admin command).
 	RoleHolders func(context.Context) error
+	// SCIM marks the SCIM connector (R-AUTH-039): the source of its events is scim, and it changes what the identity provider
+	// owns (users and groups of origin scim), which every other caller answers 409 managed_by_scim. Its RoleHolders is nil: under
+	// the owner's decision of 2026-12-06 (Q-AUTHZ-380) the identity provider reaches every user but the local administrator.
+	SCIM bool
 }
 
 // AdminBinder binds the system role admin to a principal in the transaction that
@@ -218,6 +222,9 @@ func disableSource(c Caller, o DisableOptions) string {
 }
 
 func sourceOf(c Caller) string {
+	if c.SCIM {
+		return "scim"
+	}
 	if c.Actor.Kind == "admin-cli" {
 		return "admin-cli"
 	}
@@ -627,6 +634,11 @@ func (m *Manager) UpdateUser(ctx context.Context, c Caller, name string, p UserP
 		if err := checkRevision(ctx, qs, id, p.Expected, "The user"); err != nil {
 			return err
 		}
+		if p.Email != nil || p.DisplayName != nil || p.Identities != nil {
+			if err := guardSCIMUser(ctx, qs, c, id); err != nil {
+				return err
+			}
+		}
 		if err := guardRoleHolder(ctx, qs, c, id); err != nil {
 			return err
 		}
@@ -740,111 +752,121 @@ var ErrNotDormant = errors.New("principal: the user is no longer dormant")
 // user fail with principal_disabled and, with RevokeTokens, revokes them
 // (R-AUTH-016). The break-glass account cannot be disabled here.
 func (m *Manager) DisableUser(ctx context.Context, c Caller, name string, o DisableOptions) error {
-	if o.Reason == "" {
-		o.Reason = "admin"
-	}
-	err := m.db.InTx(ctx, func(tx meta.Tx) error {
-		qs := Queries(tx)
-		pr, err := qs.IdentityPrincipalByName(ctx, q.IdentityPrincipalByNameParams{Kind: string(KindUser), Name: name})
-		if err != nil {
-			return err
-		}
-		if len(pr) == 0 {
-			return NotFound("The user")
-		}
-		if pr[0].IsBreakGlass {
-			return ErrBreakGlass
-		}
-		id := pr[0].ID
-		if err := guardRoleHolder(ctx, qs, c, id); err != nil {
-			return err
-		}
-		if o.DormantFor > 0 {
-			dormant, err := qs.IdentityUserStillDormant(ctx, q.IdentityUserStillDormantParams{ID: id, PeriodSecs: o.DormantFor.Seconds()})
-			if err != nil {
-				return err
-			}
-			if !dormant {
-				return ErrNotDormant
-			}
-		}
-		if _, err := qs.IdentitySetPrincipalStatus(ctx, q.IdentitySetPrincipalStatusParams{ID: id, Status: string(StatusDisabled)}); err != nil {
-			return err
-		}
-		if err := qs.IdentitySetUserDisabled(ctx, q.IdentitySetUserDisabledParams{ID: id, Reason: o.Reason}); err != nil {
-			return err
-		}
-		ended, err := qs.IdentityEndSessions(ctx, q.IdentityEndSessionsParams{ID: id, Reason: "principal_disabled"})
-		if err != nil {
-			return err
-		}
-		// The sessions that had ended already are withdrawn too, in a statement of their own that sees one that ended while the
-		// first waited for it (Q-AUTHZ-262).
-		if _, err := qs.WithdrawEndedSessionsOfPrincipal(ctx, id); err != nil {
-			return err
-		}
-		revoked := 0
-		if o.RevokeTokens {
-			// One token.revoked with its journal entry per token (Q-AUTH-198): the replay of user.disabled disables
-			// the user, and only these entries keep the tokens revoked when an administrator enables the user again
-			// after a restore.
-			ids, err := RevokeAllTokensTx(ctx, tx, m.rec, c, id, "principal_disabled", false)
-			if err != nil {
-				return err
-			}
-			revoked = len(ids)
-		}
-		if err := NotifyPrincipals(m.notify, tx, ChangePrincipal, id); err != nil {
-			return err
-		}
-		return m.record(ctx, tx, audit.Event{
-			Type: audit.EventUserDisabled, Outcome: audit.Success, Actor: c.Actor, Source: c.Source,
-			Subject: audit.Subject{Kind: "user", ID: id, Name: name}, Reason: o.Reason,
-			Details: details(map[string]any{"source": disableSource(c, o), "reason": o.Reason, "note": o.Note, "tokensRevoked": revoked, "sessionsEnded": len(ended)}),
-			Journal: details(map[string]string{"principalId": id, "username": name, "disabledReason": o.Reason}),
-		})
-	})
+	err := m.db.InTx(ctx, func(tx meta.Tx) error { return m.disableUserTx(ctx, tx, c, name, o) })
 	if errors.Is(err, ErrNotDormant) {
 		return err
 	}
 	return DBErr("principal.DisableUser", err)
 }
 
+// disableUserTx is [Manager.DisableUser] inside tx.
+func (m *Manager) disableUserTx(ctx context.Context, tx meta.Tx, c Caller, name string, o DisableOptions) error {
+	if o.Reason == "" {
+		o.Reason = "admin"
+	}
+	qs := Queries(tx)
+	pr, err := qs.IdentityPrincipalByName(ctx, q.IdentityPrincipalByNameParams{Kind: string(KindUser), Name: name})
+	if err != nil {
+		return err
+	}
+	if len(pr) == 0 {
+		return NotFound("The user")
+	}
+	if pr[0].IsBreakGlass {
+		return ErrBreakGlass
+	}
+	id := pr[0].ID
+	if err := guardRoleHolder(ctx, qs, c, id); err != nil {
+		return err
+	}
+	if o.DormantFor > 0 {
+		dormant, err := qs.IdentityUserStillDormant(ctx, q.IdentityUserStillDormantParams{ID: id, PeriodSecs: o.DormantFor.Seconds()})
+		if err != nil {
+			return err
+		}
+		if !dormant {
+			return ErrNotDormant
+		}
+	}
+	if _, err := qs.IdentitySetPrincipalStatus(ctx, q.IdentitySetPrincipalStatusParams{ID: id, Status: string(StatusDisabled)}); err != nil {
+		return err
+	}
+	if err := qs.IdentitySetUserDisabled(ctx, q.IdentitySetUserDisabledParams{ID: id, Reason: o.Reason}); err != nil {
+		return err
+	}
+	ended, err := qs.IdentityEndSessions(ctx, q.IdentityEndSessionsParams{ID: id, Reason: "principal_disabled"})
+	if err != nil {
+		return err
+	}
+	// The sessions that had ended already are withdrawn too, in a statement of their own that sees one that ended while the
+	// first waited for it (Q-AUTHZ-262).
+	if _, err := qs.WithdrawEndedSessionsOfPrincipal(ctx, id); err != nil {
+		return err
+	}
+	revoked := 0
+	if o.RevokeTokens {
+		// One token.revoked with its journal entry per token (Q-AUTH-198): the replay of user.disabled disables
+		// the user, and only these entries keep the tokens revoked when an administrator enables the user again
+		// after a restore.
+		ids, err := RevokeAllTokensTx(ctx, tx, m.rec, c, id, "principal_disabled", false)
+		if err != nil {
+			return err
+		}
+		revoked = len(ids)
+	}
+	if err := NotifyPrincipals(m.notify, tx, ChangePrincipal, id); err != nil {
+		return err
+	}
+	return m.record(ctx, tx, audit.Event{
+		Type: audit.EventUserDisabled, Outcome: audit.Success, Actor: c.Actor, Source: c.Source,
+		Subject: audit.Subject{Kind: "user", ID: id, Name: name}, Reason: o.Reason,
+		Details: details(map[string]any{"source": disableSource(c, o), "reason": o.Reason, "note": o.Note, "tokensRevoked": revoked, "sessionsEnded": len(ended)}),
+		Journal: details(map[string]string{"principalId": id, "username": name, "disabledReason": o.Reason}),
+	})
+}
+
 // EnableUser enables a user (R-AUTH-016). It does not resurrect revoked tokens.
 func (m *Manager) EnableUser(ctx context.Context, c Caller, name string) error {
-	err := m.db.InTx(ctx, func(tx meta.Tx) error {
-		qs := Queries(tx)
-		pr, err := qs.IdentityPrincipalByName(ctx, q.IdentityPrincipalByNameParams{Kind: string(KindUser), Name: name})
-		if err != nil {
-			return err
-		}
-		if len(pr) == 0 {
-			return NotFound("The user")
-		}
-		id := pr[0].ID
-		if err := guardRoleHolder(ctx, qs, c, id); err != nil {
-			return err
-		}
-		rows, err := qs.IdentitySetPrincipalStatus(ctx, q.IdentitySetPrincipalStatusParams{ID: id, Status: string(StatusActive)})
-		if err != nil {
-			return err
-		}
-		if err := qs.IdentitySetUserDisabled(ctx, q.IdentitySetUserDisabledParams{ID: id, Reason: ""}); err != nil {
-			return err
-		}
-		if len(rows) == 0 {
-			return nil // already active
-		}
-		if err := NotifyPrincipals(m.notify, tx, ChangePrincipal, id); err != nil {
-			return err
-		}
-		return m.record(ctx, tx, audit.Event{
-			Type: audit.EventUserEnabled, Outcome: audit.Success, Actor: c.Actor, Source: c.Source,
-			Subject: audit.Subject{Kind: "user", ID: id, Name: name},
-			Details: details(map[string]string{"source": sourceOf(c)}),
-		})
-	})
+	err := m.db.InTx(ctx, func(tx meta.Tx) error { return m.enableUserTx(ctx, tx, c, name) })
 	return DBErr("principal.EnableUser", err)
+}
+
+// enableUserTx is [Manager.EnableUser] inside tx. A user of origin scim is enabled by the identity provider alone (409
+// managed_by_scim): an administrator's enable would give access back that the provider took (R-AUTH-039, Q-AUTH-663).
+func (m *Manager) enableUserTx(ctx context.Context, tx meta.Tx, c Caller, name string) error {
+	qs := Queries(tx)
+	pr, err := qs.IdentityPrincipalByName(ctx, q.IdentityPrincipalByNameParams{Kind: string(KindUser), Name: name})
+	if err != nil {
+		return err
+	}
+	if len(pr) == 0 {
+		return NotFound("The user")
+	}
+	id := pr[0].ID
+	if err := guardSCIMUser(ctx, qs, c, id); err != nil {
+		return err
+	}
+	if err := guardRoleHolder(ctx, qs, c, id); err != nil {
+		return err
+	}
+	rows, err := qs.IdentitySetPrincipalStatus(ctx, q.IdentitySetPrincipalStatusParams{ID: id, Status: string(StatusActive)})
+	if err != nil {
+		return err
+	}
+	if err := qs.IdentitySetUserDisabled(ctx, q.IdentitySetUserDisabledParams{ID: id, Reason: ""}); err != nil {
+		return err
+	}
+	if len(rows) == 0 {
+		return nil // already active
+	}
+	if err := NotifyPrincipals(m.notify, tx, ChangePrincipal, id); err != nil {
+		return err
+	}
+	return m.record(ctx, tx, audit.Event{
+		Type: audit.EventUserEnabled, Outcome: audit.Success, Actor: c.Actor, Source: c.Source,
+		Subject: audit.Subject{Kind: "user", ID: id, Name: name},
+		Details: details(map[string]string{"source": sourceOf(c)}),
+	})
 }
 
 // DeleteUser deletes a user with its sessions, tokens, identity links and

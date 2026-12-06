@@ -1,0 +1,347 @@
+//go:build integration
+
+package identity
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	v1 "github.com/guided-traffic/quader/internal/api/v1"
+	"github.com/guided-traffic/quader/internal/api/v1/apitest"
+	"github.com/guided-traffic/quader/internal/app"
+	"github.com/guided-traffic/quader/internal/auth/principal"
+	"github.com/guided-traffic/quader/internal/auth/token"
+	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/scim"
+	"github.com/guided-traffic/quader/test/integration/idapi"
+)
+
+// SCIM provisioning over HTTP (R-AUTH-039): two replicas serve the SCIM routes behind the real authentication stage; the identity
+// provider is this test, sending the requests Entra ID and Okta send as their published guides describe them (a conformance replay
+// of the protocol subset, not a run against a live provider). Integration tier, one database, two replicas; bytes of data; about
+// ten seconds, most of it the revocation bound waited on twice and two runs of quader migrate.
+
+// scimAuth is the auth section with SCIM switched on for the provider corp, linked by username.
+func scimAuth(tokens config.AuthTokens, enabled bool) config.Auth {
+	a := idapi.AuthConfig(tokens)
+	a.SCIM = config.AuthSCIM{Enabled: enabled, LoginProvider: "corp", LinkBy: config.SCIMLinkByUsername}
+	return a
+}
+
+// serveSCIM is serve with the SCIM service of the replica's manager.
+func (r *replica) serveSCIM(val *apitest.Validator, enabled bool) *served {
+	r.t.Helper()
+	auth := scimAuth(r.tokenCfg, enabled)
+	svc, err := scim.New(scim.OptionsFrom(auth, r.manager, baseURL, nil))
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	h := idapi.Handler(r.t, idapi.Components{
+		Name: r.name, DB: r.db, Changes: r.changes, Stage: r.stage, Manager: r.manager, Tokens: r.tokens, Settings: r.settings,
+		Recorder: r.recorder, Auth: auth, BaseURL: baseURL, Validator: val, SCIM: svc,
+	})
+	s := &served{replica: r, srv: httptest.NewServer(h)}
+	r.t.Cleanup(s.srv.Close)
+	return s
+}
+
+// scimCall is a SCIM request with its media type.
+func (s *served) scimCall(method, path, bearer, body string) reply {
+	s.t.Helper()
+	var b any
+	if body != "" {
+		b = body
+	}
+	return s.call(method, "/api/v1/scim/v2"+path, bearer, b, "Content-Type", scim.MediaType)
+}
+
+func scimWant(t testing.TB, rp reply, status int, scimType string) map[string]any {
+	t.Helper()
+	if rp.Status != status || !strings.HasPrefix(rp.Header.Get("Content-Type"), scim.MediaType) && status != http.StatusNoContent {
+		t.Fatalf("want %d %s, got %d %q: %s", status, scimType, rp.Status, rp.Header.Get("Content-Type"), rp.Body)
+	}
+	if status == http.StatusNoContent {
+		return nil
+	}
+	m := rp.json(t)
+	if scimType != "" && m["scimType"] != scimType {
+		t.Fatalf("scimType %v, want %s: %s", m["scimType"], scimType, rp.Body)
+	}
+	return m
+}
+
+// migrateSCIM runs quader migrate with auth.scim set, the step the command composes into its declared state (app.SCIMStep).
+func (e *env) migrateSCIM(tokenFile string) error {
+	e.t.Helper()
+	cfg := &config.Config{Database: e.cfg}
+	cfg.Auth = scimAuth(defaultAuthTokens(), true)
+	cfg.Auth.SCIM.TokenFile = tokenFile
+	cfg.Auth.RevocationBound = revocationBound
+	cfg.Cluster = config.Cluster{EpochPollInterval: time.Second, EpochMaxStaleness: 20 * time.Second, ChangeRetention: time.Hour}
+	cfg.Health.WatchdogTimeout = 30 * time.Second
+	cfg.Audit = config.Audit{AsyncBuffer: 100, RetentionDays: 365}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	_, err := postgres.Migrate(ctx, e.cfg, postgres.MigrateOptions{
+		Instance: "it-migrate", Version: "0.1.0", Log: quiet, AuditRetentionDays: &cfg.Audit.RetentionDays,
+		Migrate:  config.Migrate{AdvisoryLockWait: 20 * time.Second, DDLLockTimeout: 2 * time.Second, DDLLockRetries: 3},
+		Declared: app.SCIMStep(cfg, "it-migrate", quiet),
+	})
+	return err
+}
+
+func scimToken(t *testing.T, s *served, admin string, status int) string {
+	t.Helper()
+	rp := s.call(post, "/api/v1/settings/auth/scim/token", admin, nil)
+	if rp.Status != status {
+		t.Fatalf("issue: %d %s", rp.Status, rp.Body)
+	}
+	if status != http.StatusCreated {
+		return rp.code()
+	}
+	v, _ := rp.json(t)["value"].(string)
+	return v
+}
+
+func TestR_AUTH_039_SCIMProvisioning(t *testing.T) {
+	e := newEnv(t)
+	a := e.newReplica("a", replicaOpts{valkey: vkLive})
+	fx := e.newFixture(a)
+	bgID := e.insertBreakGlass("breakglass")
+	b := e.newReplica("b", replicaOpts{valkey: vkLive})
+	val := apitest.New(t, v1.EmbeddedYAML())
+	sa, sb := a.serveSCIM(val, true), b.serveSCIM(val, true)
+	ctx := context.Background()
+
+	// quader migrate creates the connector; the settings page issues its token.
+	if err := e.migrateSCIM(""); err != nil {
+		t.Fatal(err)
+	}
+	tok := scimToken(t, sa, fx.adminToken, http.StatusCreated)
+
+	t.Run("R-AUTH-039 the SCIM routes admit the connector's token alone", func(t *testing.T) {
+		rp := sb.scimCall(http.MethodGet, "/Users", "", "")
+		m := scimWant(t, rp, 401, "")
+		if rp.Header.Get("WWW-Authenticate") == "" || m["status"] != "401" {
+			t.Fatalf("the anonymous refusal: %v %s", rp.Header, rp.Body)
+		}
+		alice := a.user("alice-scim")
+		scimWant(t, sb.scimCall(http.MethodGet, "/Users", a.pat(alice).Secret, ""), 401, "")
+		other := a.serviceAccount("other-bot")
+		scimWant(t, sb.scimCall(http.MethodGet, "/Users", a.sat(other).Secret, ""), 403, "")
+		off := a.serveSCIM(val, false)
+		scimWant(t, off.scimCall(http.MethodGet, "/ServiceProviderConfig", tok, ""), 404, "")
+		cfg := scimWant(t, sb.scimCall(http.MethodGet, "/ServiceProviderConfig", tok, ""), 200, "")
+		if p, _ := cfg["patch"].(map[string]any); p["supported"] != true {
+			t.Fatalf("patch support: %v", cfg)
+		}
+		// The connector holds no role and joins no group (AI012).
+		connector := e.scalarText(`SELECT principal_id::text FROM service_account WHERE scim_connector`)
+		if _, err := e.admin.Exec(ctx, `INSERT INTO authz_role_binding (role, principal_id) VALUES ('admin', $1::uuid)`, connector); err == nil {
+			t.Fatal("a role was bound to the connector")
+		}
+	})
+
+	var bobID, webID string
+	t.Run("R-AUTH-039 acceptance: create bob, add him to team-web, deactivate him", func(t *testing.T) {
+		u := scimWant(t, sa.scimCall(post, "/Users", tok, `{"schemas":["urn:ietf:params:scim:schemas:core:2.0:User"],
+			"externalId":"e-bob","userName":"Bob","active":true,"displayName":"Bob Builder",
+			"emails":[{"primary":true,"type":"work","value":"bob@corp.example"}],"name":{"givenName":"Bob","familyName":"Builder"}}`), 201, "")
+		bobID, _ = u["id"].(string)
+		if u["userName"] != "bob" || u["externalId"] != "e-bob" {
+			t.Fatalf("created %v", u)
+		}
+		scimWant(t, sb.scimCall(post, "/Users", tok, `{"userName":"bob"}`), 409, "uniqueness")
+		l := scimWant(t, sb.scimCall(http.MethodGet, "/Users?filter="+url.QueryEscape(`userName eq "Bob"`), tok, ""), 200, "")
+		if l["totalResults"] != float64(1) {
+			t.Fatalf("filter: %v", l)
+		}
+		scimWant(t, sb.scimCall(http.MethodGet, "/Users?filter="+url.QueryEscape(`userName sw "b"`), tok, ""), 400, "invalidFilter")
+		g := scimWant(t, sb.scimCall(post, "/Groups", tok, fmt.Sprintf(`{"schemas":["urn:ietf:params:scim:schemas:core:2.0:Group"],
+			"displayName":"team-web","externalId":"g-web","members":[{"value":%q}]}`, bobID)), 201, "")
+		webID, _ = g["id"].(string)
+		bob, err := a.manager.GetUser(ctx, "bob")
+		if err != nil || bob.Origin != "scim" || len(bob.Identities) != 1 || bob.Identities[0].Provider != "corp" || bob.Identities[0].Linked {
+			t.Fatalf("bob %+v %v", bob, err)
+		}
+		if !slices.Contains(bob.Groups, principal.Membership{Group: "team-web", Source: "scim"}) {
+			t.Fatalf("bob's groups %v", bob.Groups)
+		}
+		pat := a.pat(bob).Secret
+		if _, err := b.bearer(pat, "/api/v1/users/me"); err != nil {
+			t.Fatalf("bob's token before: %v", err)
+		}
+		u = scimWant(t, sb.scimCall(http.MethodPatch, "/Users/"+bobID, tok,
+			`{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"Replace","path":"active","value":"False"}]}`), 200, "")
+		if u["active"] != false {
+			t.Fatalf("after the patch %v", u)
+		}
+		waitFor(t, "bob's token refused on replica a", revocationBound+time.Second, func() bool {
+			_, err := a.bearer(pat, "/api/v1/users/me")
+			return err != nil
+		})
+		ev := b.rec.named("user.disabled")
+		if len(ev) != 1 || !strings.Contains(string(ev[0].Details), `"source":"scim"`) || ev[0].Reason != "scim" {
+			t.Fatalf("user.disabled %+v", ev)
+		}
+	})
+
+	t.Run("R-AUTH-039 a user of another origin is adopted at the first write", func(t *testing.T) {
+		dora := a.user("dora")
+		l := scimWant(t, sb.scimCall(http.MethodGet, "/Users?filter="+url.QueryEscape(`userName eq "dora"`), tok, ""), 200, "")
+		if l["totalResults"] != float64(1) {
+			t.Fatalf("dora is not visible: %v", l)
+		}
+		scimWant(t, sb.scimCall(http.MethodPut, "/Users/"+dora.ID, tok, `{"userName":"dora","externalId":"e-dora","displayName":"Dora"}`), 200, "")
+		if o := e.scalarText(`SELECT origin || '/' || scim_external_id FROM app_user WHERE principal_id = $1::uuid`, dora.ID); o != "scim/e-dora" {
+			t.Fatalf("dora's origin %q", o)
+		}
+		adopted := false
+		for _, ev := range b.rec.named("user.updated") {
+			adopted = adopted || ev.Subject.ID == dora.ID && strings.Contains(string(ev.Details), `"origin"`)
+		}
+		if !adopted {
+			t.Fatal("no user.updated with the field origin")
+		}
+		// A rename to a free name keeps the ID; a taken one is uniqueness.
+		scimWant(t, sb.scimCall(http.MethodPatch, "/Users/"+dora.ID, tok, `{"Operations":[{"op":"replace","value":{"userName":"bob"}}]}`), 409, "uniqueness")
+		u := scimWant(t, sa.scimCall(http.MethodPatch, "/Users/"+dora.ID, tok, `{"Operations":[{"op":"replace","path":"userName","value":"Dora2"}]}`), 200, "")
+		if u["userName"] != "dora2" || u["id"] != dora.ID {
+			t.Fatalf("rename %v", u)
+		}
+	})
+
+	t.Run("R-AUTH-039 SCIM never sees a group of another origin, nor the local administrator", func(t *testing.T) {
+		ops, err := a.manager.CreateGroup(ctx, admin, principal.NewGroup{Name: "ops"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		scimWant(t, sb.scimCall(post, "/Groups", tok, `{"displayName":"ops"}`), 409, "uniqueness")
+		l := scimWant(t, sb.scimCall(http.MethodGet, "/Groups?filter="+url.QueryEscape(`displayName eq "ops"`), tok, ""), 200, "")
+		if l["totalResults"] != float64(0) {
+			t.Fatalf("an admin group is listed: %v", l)
+		}
+		scimWant(t, sb.scimCall(http.MethodGet, "/Groups/"+ops.ID, tok, ""), 404, "")
+		scimWant(t, sb.scimCall(http.MethodGet, "/Users/"+bgID, tok, ""), 404, "")
+		scimWant(t, sb.scimCall(http.MethodPatch, "/Users/"+bgID, tok, `{"Operations":[{"op":"replace","path":"active","value":false}]}`), 404, "")
+		scimWant(t, sb.scimCall(http.MethodDelete, "/Users/"+bgID, tok, ""), 404, "")
+	})
+
+	t.Run("R-AUTH-039 under D2 the provider fills a role-bound group and disables an administrator", func(t *testing.T) {
+		e.exec(`INSERT INTO authz_role_binding (role, principal_id) VALUES ('admin', $1::uuid)`, webID)
+		carol := scimWant(t, sa.scimCall(post, "/Users", tok, `{"userName":"carol","externalId":"e-carol"}`), 201, "")
+		carolID, _ := carol["id"].(string)
+		scimWant(t, sb.scimCall(http.MethodPatch, "/Groups/"+webID, tok,
+			fmt.Sprintf(`{"Operations":[{"op":"Add","path":"members","value":[{"value":%q}]},{"op":"remove","path":"members[value eq \"%s\"]"}]}`, carolID, bobID)), 200, "")
+		if u, err := a.manager.GetUser(ctx, "carol"); err != nil || !u.IsAdmin {
+			t.Fatalf("carol through the role-bound group: %+v %v", u, err)
+		}
+		erin := a.user("erin")
+		e.bindAdmin(erin.ID)
+		scimWant(t, sb.scimCall(http.MethodPatch, "/Users/"+erin.ID, tok, `{"Operations":[{"op":"replace","path":"active","value":false}]}`), 200, "")
+		if st := e.scalarText(`SELECT status FROM principal WHERE id = $1::uuid`, erin.ID); st != "disabled" {
+			t.Fatalf("erin %s", st)
+		}
+	})
+
+	t.Run("R-AUTH-039 an administrator disables and deletes a SCIM user, never edits or enables it", func(t *testing.T) {
+		want(t, sa.call(http.MethodPatch, "/api/v1/users/carol", fx.adminToken, map[string]any{"displayName": "C"}, "If-Match", "*"), 409, "managed_by_scim")
+		want(t, sa.call(post, "/api/v1/users/bob/enable", fx.adminToken, nil), 409, "managed_by_scim")
+		if rp := sa.call(post, "/api/v1/users/carol/disable", fx.adminToken, nil); rp.Status != http.StatusNoContent && rp.Status != http.StatusOK {
+			t.Fatalf("the administrator's disable: %d %s", rp.Status, rp.Body)
+		}
+		// SCIM's active:true lifts its own disable, not an administrator's.
+		carolID := e.scalarText(`SELECT id::text FROM principal WHERE name = 'carol' AND kind = 'user'`)
+		scimWant(t, sb.scimCall(http.MethodPatch, "/Users/"+carolID, tok, `{"Operations":[{"op":"replace","path":"active","value":true}]}`), 409, "")
+		scimWant(t, sb.scimCall(http.MethodPatch, "/Users/"+bobID, tok, `{"Operations":[{"op":"replace","path":"active","value":true}]}`), 200, "")
+		scimWant(t, sb.scimCall(http.MethodDelete, "/Groups/"+webID, tok, ""), 204, "")
+		scimWant(t, sb.scimCall(http.MethodDelete, "/Users/"+bobID, tok, ""), 204, "")
+		scimWant(t, sb.scimCall(http.MethodGet, "/Users/"+bobID, tok, ""), 404, "")
+	})
+
+	t.Run("R-AUTH-039 with link_by external_id_claim the first login claims the link by the claim, never by the name", func(t *testing.T) {
+		u := scimWant(t, sa.scimCall(post, "/Users", tok, `{"userName":"frank","externalId":"oid-frank"}`), 201, "")
+		frankID, _ := u["id"].(string)
+		byClaim := func(c *principal.LoginClaims) { c.JIT, c.SCIMByClaim = false, true }
+		// The name alone claims nothing under the claim rule.
+		if _, err := a.provisioner.SignIn(ctx, claims("frank", "sub-other", byClaim)); err == nil {
+			t.Fatal("a login of the same name claimed the SCIM user's link")
+		}
+		p, err := a.provisioner.SignIn(ctx, claims("frank-renamed-at-idp", "sub-frank", byClaim, func(c *principal.LoginClaims) {
+			c.SCIMExternalID, c.SyncUsername = "oid-frank", false
+		}))
+		if err != nil || p.ID != frankID {
+			t.Fatalf("the claim's login: %+v %v, want %s", p, err, frankID)
+		}
+	})
+
+	t.Run("R-AUTH-039 a second issue replaces the token; a declared one rules it", func(t *testing.T) {
+		second := scimToken(t, sb, fx.adminToken, http.StatusCreated)
+		waitFor(t, "the first token refused", revocationBound+time.Second, func() bool {
+			return sa.scimCall(http.MethodGet, "/Schemas", tok, "").Status == http.StatusUnauthorized
+		})
+		scimWant(t, sa.scimCall(http.MethodGet, "/Schemas", second, ""), 200, "")
+
+		dir := t.TempDir()
+		declared := generated(t)
+		file := filepath.Join(dir, "token")
+		if err := os.WriteFile(file, []byte(declared+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.migrateSCIM(file); err != nil {
+			t.Fatal(err)
+		}
+		scimWant(t, sa.scimCall(http.MethodGet, "/Schemas", declared, ""), 200, "")
+		waitFor(t, "the issued token refused beside the declared one", revocationBound+time.Second, func() bool {
+			return sb.scimCall(http.MethodGet, "/Schemas", second, "").Status == http.StatusUnauthorized
+		})
+		if code := scimToken(t, sa, fx.adminToken, http.StatusConflict); code != "managed_by_config" {
+			t.Fatalf("issue beside the declared token: %s", code)
+		}
+		id := e.scalarText(`SELECT id::text FROM api_token WHERE created_via = 'configuration' AND revoked_at IS NULL`)
+		want(t, sa.call(http.MethodDelete, "/api/v1/tokens/"+id, fx.adminToken, nil), 409, "managed_by_config")
+		st := sa.call(http.MethodGet, "/api/v1/settings/auth", fx.adminToken, nil).json(t)
+		sc, _ := st["status"].(map[string]any)["scim"].(map[string]any)
+		if tk, _ := sc["token"].(map[string]any); tk["declared"] != true || sc["enabled"] != true || sc["users"] == float64(0) {
+			t.Fatalf("settings status %v", sc)
+		}
+		if err := e.migrateSCIM(""); err != nil {
+			t.Fatal(err)
+		}
+		waitFor(t, "the undeclared token refused", revocationBound+time.Second, func() bool {
+			return sa.scimCall(http.MethodGet, "/Schemas", declared, "").Status == http.StatusUnauthorized
+		})
+		// A value that was revoked is never stored again.
+		if err := e.migrateSCIM(file); err == nil || !strings.Contains(err.Error(), "revoked") {
+			t.Fatalf("a revoked value declared again: %v", err)
+		}
+	})
+}
+
+func generated(t *testing.T) string {
+	t.Helper()
+	v, err := token.Generate(token.TypeSAT)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+func (e *env) scalarText(sql string, args ...any) string {
+	e.t.Helper()
+	var v string
+	if err := e.admin.QueryRow(context.Background(), sql, args...).Scan(&v); err != nil {
+		e.t.Fatalf("%s: %v", sql, err)
+	}
+	return v
+}

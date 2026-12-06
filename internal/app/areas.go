@@ -28,6 +28,7 @@ import (
 	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/internal/project"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/scim"
 	"github.com/guided-traffic/quader/internal/secrets"
 	"github.com/guided-traffic/quader/internal/sysstate"
 	"github.com/guided-traffic/quader/internal/visibility"
@@ -146,6 +147,8 @@ type identityArea struct {
 	settings    *token.SettingsStore
 	// links are the links to one stored file (storage.md R-STOR-112): the stage resolves a link from its route's path.
 	links *filelinks.Service
+	// scim serves the SCIM routes (R-AUTH-039), answering them as switched off while auth.scim.enabled is false.
+	scim *scim.Service
 }
 
 // authzArea is the decision point and the policy service. The engine is the

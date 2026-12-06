@@ -48,6 +48,9 @@ func (s *Service) Revoke(ctx context.Context, c principal.Caller, id, reason str
 		if len(rows) == 0 {
 			return principal.NotFound("The token")
 		}
+		if rows[0].Type == string(TypeSAT) && rows[0].CreatedVia == ViaConfiguration {
+			return errSCIMDeclared() // the values file rules the SCIM connector's declared token (Q-AUTH-661)
+		}
 		out, err = s.revokeTree(ctx, tx, qs, c, id, reason, false)
 		return err
 	})

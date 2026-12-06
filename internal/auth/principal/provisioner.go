@@ -163,8 +163,16 @@ func (p *PGProvisioner) resolveUser(ctx context.Context, tx meta.Tx, qs *q.Queri
 	if len(rows) > 0 {
 		return rows[0], false, nil
 	}
+	if c.SCIMByClaim && c.SCIMExternalID != "" {
+		byClaim, err := qs.ScimClaimPendingLink(ctx, q.ScimClaimPendingLinkParams{
+			Subject: c.Subject, Issuer: c.Issuer, ProviderID: c.Provider, ExternalID: c.SCIMExternalID,
+		})
+		if err != nil || len(byClaim) > 0 {
+			return first(byClaim), false, err
+		}
+	}
 	claimed, err := qs.IdentityClaimPendingLink(ctx, q.IdentityClaimPendingLinkParams{
-		Subject: c.Subject, Issuer: c.Issuer, ProviderID: c.Provider, Username: c.Username,
+		Subject: c.Subject, Issuer: c.Issuer, ProviderID: c.Provider, Username: c.Username, SkipScim: c.SCIMByClaim,
 	})
 	if err != nil {
 		return "", false, err
@@ -456,4 +464,12 @@ func addedMarkedGroup(ctx context.Context, qs *q.Queries, userID string, added [
 		}
 	}
 	return false, nil
+}
+
+// first is the first element of ids, "" for none.
+func first(ids []string) string {
+	if len(ids) == 0 {
+		return ""
+	}
+	return ids[0]
 }

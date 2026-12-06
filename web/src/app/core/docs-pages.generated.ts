@@ -209,6 +209,10 @@ export interface DocPages {
     | 'users-from-claims'
     | 'users-groups-and-service-accounts'
     | 'where-the-settings-live';
+  'administer/scim-provisioning':
+    | 'keep-the-token-safe'
+    | 'switch-it-on'
+    | 'what-the-identity-provider-decides';
   'administer/tokens':
     | 'binding-tokens-to-endpoints'
     | 'lifetime-limits-and-defaults'
@@ -545,6 +549,7 @@ export interface DocPages {
     | 'projects'
     | 'remote-curation'
     | 'repositories'
+    | 'scim'
     | 'search'
     | 'service-accounts'
     | 'sessions'

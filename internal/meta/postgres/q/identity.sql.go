@@ -238,6 +238,8 @@ UPDATE user_identity SET subject = $1::text, issuer = $2::text, linked_at = now(
  WHERE id = (SELECT i.id FROM user_identity i JOIN principal p ON p.id = i.user_id
               WHERE i.provider_id = $3::text AND i.subject IS NULL
                 AND p.kind = 'user' AND p.name = $4::text
+                AND NOT ($5::boolean
+                         AND EXISTS (SELECT 1 FROM app_user u WHERE u.principal_id = i.user_id AND u.origin = 'scim'))
               LIMIT 1)
    AND subject IS NULL
 RETURNING user_id::text AS user_id
@@ -248,14 +250,17 @@ type IdentityClaimPendingLinkParams struct {
 	Issuer     string
 	ProviderID string
 	Username   string
+	SkipScim   bool
 }
 
+// skip_scim leaves the pending links of SCIM users to their externalId (auth.scim.link_by external_id_claim, R-AUTH-039).
 func (q *Queries) IdentityClaimPendingLink(ctx context.Context, arg IdentityClaimPendingLinkParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, identityClaimPendingLink,
 		arg.Subject,
 		arg.Issuer,
 		arg.ProviderID,
 		arg.Username,
+		arg.SkipScim,
 	)
 	if err != nil {
 		return nil, err

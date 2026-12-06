@@ -82,6 +82,8 @@ type Provider struct {
 	http        *http.Client // discovery, token endpoint, userinfo
 	jwksHTTP    *http.Client
 	secret      *secretSource
+	// scimClaim is auth.scim.external_id_claim when this is the SCIM login provider with link_by external_id_claim, else "".
+	scimClaim string
 
 	mu        sync.RWMutex
 	doc       *discovery

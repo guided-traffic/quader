@@ -152,6 +152,10 @@ type LoginClaims struct {
 	JIT bool
 	// SyncUsername renames the user to a changed mapped username (sync_username).
 	SyncUsername bool
+	// SCIMByClaim is set for a login of auth.scim.login_provider with link_by external_id_claim (R-AUTH-039): the pending link
+	// of a SCIM user is claimed by SCIMExternalID, the value of the configured claim, and never by the username.
+	SCIMByClaim    bool
+	SCIMExternalID string
 
 	// Source is where the login came from, for the audit events.
 	Source audit.Source

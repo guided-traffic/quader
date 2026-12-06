@@ -120,6 +120,10 @@ spec:
             {{- with include "quader.bastionTokensMount" . }}
             {{- . | nindent 12 }}
             {{- end }}
+            {{- /* The SCIM connector's token declared in scim.token, which quader migrate stores (R-AUTH-039). */}}
+            {{- with include "quader.scimTokenMount" . }}
+            {{- . | nindent 12 }}
+            {{- end }}
       volumes:
         - name: config
           configMap:
@@ -132,6 +136,9 @@ spec:
         {{- . | nindent 8 }}
         {{- end }}
         {{- with include "quader.bastionTokensVolume" . }}
+        {{- . | nindent 8 }}
+        {{- end }}
+        {{- with include "quader.scimTokenVolume" . }}
         {{- . | nindent 8 }}
         {{- end }}
 {{- end }}

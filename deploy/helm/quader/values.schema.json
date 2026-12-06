@@ -3348,6 +3348,28 @@
       },
       "additionalProperties": false
     },
+    "scim": {
+      "type": "object",
+      "description": "SCIM provisioning (R-AUTH-039): the Secret of the SCIM connector's declared token, rendered into config.auth.scim.token_file and mounted into the migration Job alone",
+      "properties": {
+        "token": {
+          "type": "object",
+          "properties": {
+            "existingSecret": {
+              "type": "string",
+              "default": ""
+            },
+            "key": {
+              "type": "string",
+              "minLength": 1,
+              "default": "token"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
     "signatures": {
       "type": "object",
       "description": "The trust anchors of the signatures on artifacts declared in the values (R-SIG-018): rendered into config.signatures.anchors and applied by the migration Job with the scope configuration",

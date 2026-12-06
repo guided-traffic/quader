@@ -393,5 +393,7 @@ without a ca of its own, which quader.storageConnectionsConfig sets.
 {{- include "quader.upstreamAccountsManagedConfig" (dict "root" . "managed" $managed) -}}
 {{- /* The Bastion registrations declared in bastions.declared, applied by the migration Job (R-BAS-127, templates/_bastions.tpl). */ -}}
 {{- include "quader.bastionsManagedConfig" (dict "root" . "managed" $managed) -}}
+{{- /* The SCIM connector's token declared in scim.token, applied by the migration Job (R-AUTH-039, templates/_scim.tpl). */ -}}
+{{- include "quader.scimManagedConfig" (dict "root" . "managed" $managed) -}}
 {{- $managed | mergeOverwrite (deepCopy .Values.config) | toYaml -}}
 {{- end -}}

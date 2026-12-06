@@ -140,6 +140,9 @@ func New(ctx context.Context, o Options) (*Service, error) {
 		if err != nil {
 			return nil, err
 		}
+		if sc := o.Auth.SCIM; sc.Enabled && sc.LoginProvider == id && sc.LinkBy == config.SCIMLinkByExternalIDClaim {
+			p.scimClaim = sc.ExternalIDClaim // the SCIM users' pending links are claimed by it (R-AUTH-039)
+		}
 		s.providers = append(s.providers, p)
 		s.byID[id] = p
 	}

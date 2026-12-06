@@ -320,6 +320,9 @@ func layerTable() []layerRule {
 
 		{"internal/httpserver", layerEdge},
 		{"internal/api", layerEdge},
+		// SCIM 2.0 provisioning (identity-and-authentication.md R-AUTH-039): the protocol's routes over principal.Manager, an edge
+		// beside the management API that hands its operations to it.
+		{"internal/scim", layerEdge},
 		{"internal/webui", layerEdge},
 		// The documentation site under /docs/ (R-API-054): the handler around the renderer of internal/manual.
 		{"internal/docserver", layerEdge},

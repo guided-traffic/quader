@@ -22,6 +22,7 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/scim"
 )
 
 // AuthServices are what the identity and login operations need beyond the
@@ -63,6 +64,8 @@ type AuthServices struct {
 	// TrustedProxies says that server.trusted_proxies names the edge; without it the settings status warns that npm's poll binding
 	// compares the edge's addresses (R-AUTH-034).
 	TrustedProxies bool
+	// SCIM serves the SCIM routes (R-AUTH-039); nil answers them as switched off.
+	SCIM *scim.Service
 	// Config is the auth section: the session windows, the provider issuers for a
 	// pending identity link, the break-glass username, the ceilings.
 	Config config.Auth

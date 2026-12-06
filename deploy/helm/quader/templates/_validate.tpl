@@ -296,6 +296,8 @@ fullnameOverride that fit. A name that carries a value of the installation (a po
 {{- include "quader.validateUpstreamAccounts" . -}}
 {{- /* The Bastion registrations declared in bastions.declared (R-BAS-127, templates/_bastions.tpl). */ -}}
 {{- include "quader.validateBastions" . -}}
+{{- /* The SCIM connector's token declared in scim.token (R-AUTH-039, templates/_scim.tpl). */ -}}
+{{- include "quader.validateSCIM" . -}}
 
 {{- /* The PrometheusRule (R-HA-045): a name in disabledAlerts that is no alert is a typo. */ -}}
 {{- $alertNames := include "quader.rules.names" . | fromJsonArray -}}

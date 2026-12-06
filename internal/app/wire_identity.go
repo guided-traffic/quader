@@ -24,6 +24,7 @@ import (
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/scim"
 )
 
 // TokenScopeOptions are the cross-area checks of token scope validation
@@ -105,9 +106,13 @@ func (a *App) wireIdentity(ctx context.Context, in infra) (identityArea, error) 
 	}
 	a.tokenSvc.set(tokens)
 	a.principals.set(manager)
+	scimSvc, err := scim.New(scim.OptionsFrom(cfg, manager, a.cfg.Server.BaseURL, a.tele.metrics.Registry()))
+	if err != nil {
+		return identityArea{}, err
+	}
 	return identityArea{
 		metrics: metrics, principals: principals, manager: manager, provisioner: provisioner, tokens: tokens, settings: settings,
-		links: links,
+		links: links, scim: scimSvc,
 	}, nil
 }
 
@@ -463,7 +468,7 @@ func (a *App) registerIdentityJobs(r *jobs.Registry) {
 func (a *App) authServices() v1.AuthServices {
 	id, ss, lg, lim := part[identityArea](a.parts), part[sessionsArea](a.parts), part[loginArea](a.parts), part[limitsArea](a.parts)
 	svc := v1.AuthServices{
-		Manager: id.manager, Tokens: id.tokens, Settings: id.settings, Config: a.cfg.Auth, PublicContent: a.publicContent,
+		Manager: id.manager, Tokens: id.tokens, Settings: id.settings, SCIM: id.scim, Config: a.cfg.Auth, PublicContent: a.publicContent,
 		EndpointConfigured: TokenScopeOptions(a.cfg).Endpoint,
 	}
 	// A nil *session.Store or *oidc.Service must not become a non-nil interface.

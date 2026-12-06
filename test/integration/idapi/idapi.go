@@ -34,6 +34,7 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/scim"
 )
 
 // Components are the parts of one replica the API needs.
@@ -74,6 +75,8 @@ type Components struct {
 	Options func(engine *authz.Engine, o *v1.Options)
 	// Routes, when set, mounts further routes on the router (the raw file path).
 	Routes func(engine *authz.Engine, r *httpserver.Router)
+	// SCIM serves the SCIM routes (R-AUTH-039); nil answers them as switched off.
+	SCIM *scim.Service
 }
 
 // APIConfig is the api section of the tests.
@@ -175,6 +178,7 @@ func Handler(t testing.TB, c Components) http.Handler {
 		API:    v1.Services{Config: APIConfig(), Store: c.DB, Audit: c.Recorder},
 		Auth: v1.AuthServices{
 			Manager: c.Manager, Tokens: c.Tokens, Settings: c.Settings, Sessions: c.Sessions, Login: c.Login, TokenRevocations: c.TokenRevocations, Config: c.Auth,
+			SCIM: c.SCIM,
 		},
 	}
 	if c.Options != nil {

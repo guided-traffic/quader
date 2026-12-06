@@ -34,8 +34,9 @@ commands:
   bastion token create <name> [--ttl 8760h]     print a Bastion token once (R-BAS-004)
   bastion token revoke <name> <token-id>        revoke a Bastion token (R-BAS-004)
   bastion token generate                        print a new Bastion token value for bastions.declared (R-BAS-127)
+  scim token generate                           print a new SCIM connector token value for auth.scim.token_file (R-AUTH-039)
 
-every command but storage offline and bastion token generate, which read no configuration, takes --config <file> and --log-level <level>`
+every command but storage offline, bastion token generate and scim token generate, which read no configuration, takes --config <file> and --log-level <level>`
 
 // adminCmd dispatches the bootstrap and recovery commands (R-ARCH-001,
 // R-AUTH-015).
@@ -60,6 +61,8 @@ func adminCmd(args []string, s streams) error {
 		return userCmd(args[1:], s)
 	case "bastion":
 		return bastionCmd(args[1:], s)
+	case "scim":
+		return scimCmd(args[1:], s)
 	case "backup":
 		return adminBackupCmd(args[1:], s)
 	case "storage":

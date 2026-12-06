@@ -742,6 +742,18 @@ An example of `bastions.declared`:
 </details>
 
 <details>
+<summary>SCIM provisioning · 2 values</summary>
+
+The identity provider (Entra ID, Okta) creates, disables and deletes users and fills its groups at \<base\_url\>/api/v1/scim/v2 with the token of the SCIM connector, the service account scim that the migration Job creates while config.auth.scim.enabled is true (with config.auth.scim.login\_provider, link\_by and external\_id\_claim). Its token is issued on Admin area \> Settings \> Authentication, or declared here: an existing Secret of the release namespace whose key holds a service-account token (qdr\_sat\_, 57 characters with its checksum; make one with `quader admin scim token generate`, which needs no database). Only the migration Job mounts it, read-only, at /var/run/secrets/quader/scim-token/token; the database keeps its hash. Declared, it is the connector's one token: the settings page issues none, a new value in the Secret replaces it at the next rollout, and taking the Secret out of the values revokes it. A missing Secret or a value that is not a service-account token stops the migration Job naming auth.scim.token\_file.
+
+| Value | Default and description |
+|---|---|
+| `scim.token.existingSecret` | `""`; empty = the token is issued on the settings page; example: quader-scim-token |
+| `scim.token.key` | `token`; default token |
+
+</details>
+
+<details>
 <summary>Quader's signing identity · 10 values</summary>
 
 One identity per installation: an ECDSA P-256 key with a code-signing certificate of the company's CA, with which Quader signs as a registry and issues its attestations. At most one source. The Secret (tls.crt: the leaf and its intermediates, tls.key: the key, ca.crt: the root) reaches the worker pods only, mounted at /var/run/secrets/quader/signing/; config.signing.identity.cert\_file, key\_file and ca\_file are set by the chart. A renewal reaches the workers without a restart and is announced before it signs (config.signing.identity.announce\_period). Without either source an administrator creates the identity in the admin area (Admin area › Settings › Signatures). The tuning keys are under config.signing.

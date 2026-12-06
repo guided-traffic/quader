@@ -1967,10 +1967,11 @@ type SecretKeyCanary struct {
 }
 
 type ServiceAccount struct {
-	PrincipalID  pgtype.UUID
-	Description  string
-	ProjectID    pgtype.UUID
-	RepositoryID pgtype.Int8
+	PrincipalID   pgtype.UUID
+	Description   string
+	ProjectID     pgtype.UUID
+	RepositoryID  pgtype.Int8
+	ScimConnector bool
 }
 
 type ServiceAccountRepositoryGrant struct {

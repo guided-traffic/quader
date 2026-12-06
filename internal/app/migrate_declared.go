@@ -74,6 +74,10 @@ func DeclaredState(cfg *config.Config, instance string, log *slog.Logger) func(c
 		if err := applyDeclaredBastions(ctx, s, changes, recorder, cfg, log); err != nil {
 			return err
 		}
+		// The SCIM connector and its declared token (R-AUTH-039).
+		if err := applyDeclaredSCIM(ctx, s, changes, recorder, cfg, log); err != nil {
+			return err
+		}
 		return ReconcileUpstream(ctx, s, changes, recorder, cfg, catalog.Default(), log)
 	}
 }

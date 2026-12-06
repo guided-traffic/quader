@@ -231,10 +231,13 @@ SELECT user_id::text AS user_id FROM user_identity
  WHERE issuer = sqlc.arg(issuer)::text AND subject = sqlc.arg(subject)::text;
 
 -- name: IdentityClaimPendingLink :many
+-- skip_scim leaves the pending links of SCIM users to their externalId (auth.scim.link_by external_id_claim, R-AUTH-039).
 UPDATE user_identity SET subject = sqlc.arg(subject)::text, issuer = sqlc.arg(issuer)::text, linked_at = now()
  WHERE id = (SELECT i.id FROM user_identity i JOIN principal p ON p.id = i.user_id
               WHERE i.provider_id = sqlc.arg(provider_id)::text AND i.subject IS NULL
                 AND p.kind = 'user' AND p.name = sqlc.arg(username)::text
+                AND NOT (sqlc.arg(skip_scim)::boolean
+                         AND EXISTS (SELECT 1 FROM app_user u WHERE u.principal_id = i.user_id AND u.origin = 'scim'))
               LIMIT 1)
    AND subject IS NULL
 RETURNING user_id::text AS user_id;

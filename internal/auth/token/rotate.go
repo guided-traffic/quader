@@ -90,6 +90,8 @@ func (s *Service) prepareRotate(ctx context.Context, r RotateRequest, old Record
 		return insertSpec{}, principal.NotFound("The token")
 	case old.Type == TypeCIT:
 		return insertSpec{}, forbidden(errs.CodeCITokenRestricted, "A CI token cannot be rotated.")
+	case old.Type == TypeSAT && old.CreatedVia == ViaConfiguration:
+		return insertSpec{}, errSCIMDeclared() // the values file rules the SCIM connector's declared token (Q-AUTH-661)
 	case r.Self && !old.SelfRotatable:
 		return insertSpec{}, forbidden(errs.CodeForbidden, "The token was not created with selfRotatable.")
 	}
