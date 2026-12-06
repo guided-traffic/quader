@@ -570,6 +570,13 @@ evaluator that enforces decisions, run in trace mode (R-API-034): nothing of the
 - **Cost.** At most six evaluations, each the work of one decision of the subject on the index; one principal or token lookup; at most
   two read-only transactions (a CI mapping's row; a name's state, owners, reservation, versions and the claim's mappings). Nothing is
   cached, audited or counted in `quader_authz_decisions`.
+- **The screens** (R-UI-028, Q-UI-1810, Q-UI-1811). `ExplainApi` ([explain-api.ts](../../web/src/app/api/explain-api.ts)) asks; the
+  page **Explain access** ([explain-page.ts](../../web/src/app/features/permissions/explain-page.ts)) takes its question from the
+  address; `<quader-explanation>` ([explanation.ts](../../web/src/app/features/permissions/explanation.ts)) draws an answer from the
+  step's codes ([explanation-words.ts](../../web/src/app/features/permissions/explanation-words.ts), the `detail` only for a check it
+  has no words for); `<quader-explain-why>` ([explain-why.ts](../../web/src/app/features/permissions/explain-why.ts)) asks for the
+  caller when opened (a package's own line, `package-owners.ts`); **Check access** of a personal token is
+  [token-check-dialog.ts](../../web/src/app/features/tokens/token-check-dialog.ts).
 
 ## Configuration
 

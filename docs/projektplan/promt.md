@@ -2244,6 +2244,28 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   `TestR_CI_015_APackageIsBoundToTheProjectThatFirstPublishesIt` (area `ci`, on its installation, nine requests, no package bytes of
   their own, 0.14 s). Per CI leg: unit +0.15 s, the shard of `ci` +0.15 s, `authz` +0 s, web +0, e2e 0; with 25 formats the same. The
   screens are X2.
+- **X2 built (the permission explainer's screens, R-UI-028; on X1), in a builder's worktree, landing pending.** **Explain access**
+  (`/admin/permissions/explain`, an entry of Access after Permission policies, for `policies:read`;
+  [Q-UI-1810](../spec/api-and-ui.md#q-ui-1810--explain-access-is-a-page-of-the-admin-area-whose-address-is-the-question)): the
+  question is the page's address (`?principal=&token=&action=&repository=&package=&path=&endpoint=`), asked as it opens; **Who** is a
+  person, group or service account from the person search, a CI mapping of the repository's project, a token by its ID or an anonymous
+  visitor. `<quader-explanation>` ([Q-UI-1811](../spec/api-and-ui.md#q-ui-1811--an-explanation-is-said-in-the-readers-words-and-the-trace-is-a-detail))
+  draws the decision with its reason code, one sentence, the subject's facts and every step in the reader's words with its sources
+  linked where the reader may open them, **Decides** on the step that decided, **Copy as text** and **Copy as JSON**, **Ask again**
+  (no live reading: an answer to a question at one moment). Entry points: **Explain access** on a user's, a group's and a service
+  account's page, **Explain** in a token's row (a user's page, the token list), **Test this policy** beside Save (a new tab with the
+  stored policy's first principal, action and covered repository; **Try it** stays the draft's, Q-UI-21). For oneself (Q-AUTHZ-401):
+  a package's Owners say "You can / cannot publish the next version here" with **Why?** (asked when opened, the short form: the
+  deciding step, **Every check** folded), and a personal token's row has **Check access** (a dialog). Not built: the entry points in a
+  file's Details, the no-access state (none exists, R-UI-003) and the claim tester, and the holders list on the page. Decided by the
+  development agent: the four kinds of Who; system-tier CI mappings by address only; a global policy named `explain`, as one named
+  `new` already, is not opened by its address. Tests: web unit `explanation.spec.ts` (9 tests, fakes, 0.7 s: the deny example's
+  ownership step and owners, the steps as an ordered list, the short form, copy, the words, the address, the page's question and its
+  refusal, Why? asking only when opened); `make ui-states` +3 states of **Check access** (opened, answered, failed; 390 and 1,440 px,
+  English and German); renders +5 screens (`explain` with five states, `admin-user-explain`, `policy-test`, `package-owners-why`,
+  `package-owners-why-not`), the seed adds one read-only token of the power user and one CI mapping with a templated grant; docs shot
+  `explain-access` new, `tokens-list`, `admin-user`, `admin-group-external` and `admin-tokens` taken again. Per CI leg: web unit
+  +0.7 s, ui-states +3 states, the render legs +5 screens, Go 0, integration 0, e2e 0; with 25 formats the same.
 - **The owner on W-82's preview (#82, the screens of the cleanup rules, the untagged images' retention, the remote cache cleanup),
   2026-12-06: "#82 freigeben"** — lands: W82-D (migration `00206`, `oci.untagged_manifest_retention` 90 days, a remote's cache cleanup,
   never by default) and W82-C (a repository's tab Cleanup with the previewing editor, a rule's page, the badge "Löschung geplant" with

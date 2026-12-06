@@ -17,7 +17,7 @@
         - button "About the column Last used"
       - columnheader "Actions"
   - rowgroup:
-    - row "laptop qdr_pat_<hint> Scope All repository permissions of the owner, without administration Expires <time> Last used Not used yet Created <time> Rotate laptop Revoke laptop":
+    - row "laptop qdr_pat_<hint> Scope All repository permissions of the owner, without administration Expires <time> Last used Not used yet Created <time> Check access laptop Rotate laptop Revoke laptop":
       - rowheader "laptop qdr_pat_<hint>":
         - text: laptop
         - code: qdr_pat_<hint>
@@ -29,7 +29,8 @@
       - cell "Created <time>":
         - text: Created
         - time: <time>
-      - cell "Rotate laptop Revoke laptop":
+      - cell "Check access laptop Rotate laptop Revoke laptop":
+        - button "Check access laptop"
         - button "Rotate laptop"
         - button "Revoke laptop"
 - heading "Advanced" [level=2]:

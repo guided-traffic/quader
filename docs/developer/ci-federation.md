@@ -220,7 +220,6 @@ waits is listed here with what it waits for; none of it has a test behind a tag.
 
 | Criterion | Needs |
 |---|---|
-| R-AUTHZ-014 "`POST /api/v1/authz/explain` lists the inline grants with `source.kind` `ci-inline`": the decision's sources already name them (`ci-inline:<issuer>/<mapping>#<n>`); the explainer is not built (Q-AUTHZ-27) | the explainer |
 | R-CI-030's drained cleanup over 100,000 rows (a node drained under the worker): W7 checks where the three tasks run, not a drain under one | a test with 100,000 expired rows and a worker node drained |
 
 The tests of W1 itself are [test/integration/ci](../../test/integration/ci) (`issuers_test.go`, `keys_test.go`, `declared_test.go`,

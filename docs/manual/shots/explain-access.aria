@@ -1,0 +1,28 @@
+- list "The checks in the order they are evaluated":
+  - listitem:
+    - paragraph: The principal is active.
+  - listitem:
+    - paragraph:
+      - code: deploy
+      - text: "is granted by one source:"
+    - list:
+      - listitem:
+        - link "The policy release-pipeline-readers-of-the-customer-portal of the project web-frontend , through sa:web-frontend/release-pipeline":
+          - /url: /ui/projects/web-frontend/policies/release-pipeline-readers-of-the-customer-portal
+          - text: The policy
+          - code: release-pipeline-readers-of-the-customer-portal
+          - text: of the project
+          - code: web-frontend
+          - text: ", through"
+          - code: sa:web-frontend/release-pipeline
+  - listitem:
+    - paragraph: "The name belongs to other owners: Decides"
+    - list:
+      - listitem:
+        - link "user:priya":
+          - /url: /ui/admin/users/priya
+  - listitem:
+    - paragraph:
+      - text: "Not checked here: the first version of a name that a remote member of a virtual repository serves needs"
+      - code: manage
+      - text: or a covering claim.

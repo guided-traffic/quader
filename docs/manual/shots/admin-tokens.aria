@@ -16,7 +16,23 @@
         - button "About the column Last used"
       - columnheader "Actions"
   - rowgroup:
-    - row "Select laptop laptop qdr_pat_<hint> Owner sam Scope All repository permissions of the owner, without administration Expires <time> Last used Not used yet Revoke laptop":
+    - 'row "Select build laptop, read-only build laptop, read-only qdr_pat_<hint> Owner priya Scope Repository grants: 1 Expires <time> Last used Not used yet Explain build laptop, read-only Revoke build laptop, read-only"':
+      - cell "Select build laptop, read-only":
+        - checkbox "Select build laptop, read-only"
+      - rowheader "build laptop, read-only qdr_pat_<hint>":
+        - text: build laptop, read-only
+        - code: qdr_pat_<hint>
+      - cell "Owner priya"
+      - 'cell "Scope Repository grants: 1"'
+      - cell "Expires <time>":
+        - text: Expires
+        - time: <time>
+      - cell "Last used Not used yet"
+      - cell "Explain build laptop, read-only Revoke build laptop, read-only":
+        - link "Explain build laptop, read-only":
+          - /url: /ui/admin/permissions/explain?token=<id>
+        - button "Revoke build laptop, read-only"
+    - row "Select laptop laptop qdr_pat_<hint> Owner sam Scope All repository permissions of the owner, without administration Expires <time> Last used Not used yet Explain laptop Revoke laptop":
       - cell "Select laptop":
         - checkbox "Select laptop"
       - rowheader "laptop qdr_pat_<hint>":
@@ -28,9 +44,11 @@
         - text: Expires
         - time: <time>
       - cell "Last used Not used yet"
-      - cell "Revoke laptop":
+      - cell "Explain laptop Revoke laptop":
+        - link "Explain laptop":
+          - /url: /ui/admin/permissions/explain?token=<id>
         - button "Revoke laptop"
-    - row "Select nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site qdr_sat_<hint> Owner sa:web-frontend/npm-internal/frontend-release-pipeline-of-the-customer-portal-team Scope All repository permissions of the owner, without administration Expires <time> Last used Not used yet Revoke nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site":
+    - row "Select nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site qdr_sat_<hint> Owner sa:web-frontend/npm-internal/frontend-release-pipeline-of-the-customer-portal-team Scope All repository permissions of the owner, without administration Expires <time> Last used Not used yet Explain nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site Revoke nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site":
       - cell "Select nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site":
         - checkbox "Select nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site"
       - rowheader "nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site qdr_sat_<hint>":
@@ -42,9 +60,11 @@
         - text: Expires
         - time: <time>
       - cell "Last used Not used yet"
-      - cell "Revoke nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site":
+      - cell "Explain nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site Revoke nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site":
+        - link "Explain nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site":
+          - /url: /ui/admin/permissions/explain?token=<id>
         - button "Revoke nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site"
-    - row "Select release release qdr_sat_<hint> Owner sa:web-frontend/npm-internal/frontend-release-pipeline-of-the-customer-portal-team Scope All repository permissions of the owner, without administration Expires <time> Last used <time> Revoke release":
+    - row "Select release release qdr_sat_<hint> Owner sa:web-frontend/npm-internal/frontend-release-pipeline-of-the-customer-portal-team Scope All repository permissions of the owner, without administration Expires <time> Last used <time> Explain release Revoke release":
       - cell "Select release":
         - checkbox "Select release"
       - rowheader "release qdr_sat_<hint>":
@@ -58,9 +78,11 @@
       - cell "Last used <time>":
         - text: Last used
         - time: <time>
-      - cell "Revoke release":
+      - cell "Explain release Revoke release":
+        - link "Explain release":
+          - /url: /ui/admin/permissions/explain?token=<id>
         - button "Revoke release"
-    - row "Select nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site qdr_sat_<hint> Owner sa:web-frontend/release-pipeline Scope All repository permissions of the owner, without administration Expires <time> Last used <time> Revoke nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site":
+    - row "Select nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site qdr_sat_<hint> Owner sa:web-frontend/release-pipeline Scope All repository permissions of the owner, without administration Expires <time> Last used <time> Explain nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site Revoke nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site":
       - cell "Select nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site":
         - checkbox "Select nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site"
       - rowheader "nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site qdr_sat_<hint>":
@@ -74,9 +96,11 @@
       - cell "Last used <time>":
         - text: Last used
         - time: <time>
-      - cell "Revoke nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site":
+      - cell "Explain nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site Revoke nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site":
+        - link "Explain nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site":
+          - /url: /ui/admin/permissions/explain?token=<id>
         - button "Revoke nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site"
-    - row "Select release release qdr_sat_<hint> Owner sa:web-frontend/release-pipeline Scope All repository permissions of the owner, without administration Expires <time> Last used Not used yet Revoke release":
+    - row "Select release release qdr_sat_<hint> Owner sa:web-frontend/release-pipeline Scope All repository permissions of the owner, without administration Expires <time> Last used Not used yet Explain release Revoke release":
       - cell "Select release":
         - checkbox "Select release"
       - rowheader "release qdr_sat_<hint>":
@@ -88,9 +112,11 @@
         - text: Expires
         - time: <time>
       - cell "Last used Not used yet"
-      - cell "Revoke release":
+      - cell "Explain release Revoke release":
+        - link "Explain release":
+          - /url: /ui/admin/permissions/explain?token=<id>
         - button "Revoke release"
-    - row "Select nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site qdr_sat_<hint> Owner sa:backup-reader Scope All repository permissions of the owner, without administration Expires <time> Last used Not used yet Revoke nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site":
+    - row "Select nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site qdr_sat_<hint> Owner sa:backup-reader Scope All repository permissions of the owner, without administration Expires <time> Last used Not used yet Explain nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site Revoke nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site":
       - cell "Select nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site":
         - checkbox "Select nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site"
       - rowheader "nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site qdr_sat_<hint>":
@@ -102,9 +128,11 @@
         - text: Expires
         - time: <time>
       - cell "Last used Not used yet"
-      - cell "Revoke nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site":
+      - cell "Explain nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site Revoke nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site":
+        - link "Explain nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site":
+          - /url: /ui/admin/permissions/explain?token=<id>
         - button "Revoke nightly-mirror-of-the-customer-portal-artifacts-for-the-dr-site"
-    - row "Select release release qdr_sat_<hint> Owner sa:backup-reader Scope All repository permissions of the owner, without administration Expires <time> Last used <time> Revoke release":
+    - row "Select release release qdr_sat_<hint> Owner sa:backup-reader Scope All repository permissions of the owner, without administration Expires <time> Last used <time> Explain release Revoke release":
       - cell "Select release":
         - checkbox "Select release"
       - rowheader "release qdr_sat_<hint>":
@@ -118,9 +146,11 @@
       - cell "Last used <time>":
         - text: Last used
         - time: <time>
-      - cell "Revoke release":
+      - cell "Explain release Revoke release":
+        - link "Explain release":
+          - /url: /ui/admin/permissions/explain?token=<id>
         - button "Revoke release"
-    - row "Select CI exchange gitlab-internal job 1 CI exchange gitlab-internal job 1 qdr_cit_<hint> Owner gitlab-internal/protected-release-branches-of-every-project Scope All repository permissions of the owner, without administration Expires <time> Expires soon Last used Not used yet Revoke CI exchange gitlab-internal job 1":
+    - row "Select CI exchange gitlab-internal job 1 CI exchange gitlab-internal job 1 qdr_cit_<hint> Owner gitlab-internal/protected-release-branches-of-every-project Scope All repository permissions of the owner, without administration Expires <time> Expires soon Last used Not used yet Explain CI exchange gitlab-internal job 1 Revoke CI exchange gitlab-internal job 1":
       - cell "Select CI exchange gitlab-internal job 1":
         - checkbox "Select CI exchange gitlab-internal job 1"
       - rowheader "CI exchange gitlab-internal job 1 qdr_cit_<hint>":
@@ -133,7 +163,9 @@
         - time: <time>
         - text: Expires soon
       - cell "Last used Not used yet"
-      - cell "Revoke CI exchange gitlab-internal job 1":
+      - cell "Explain CI exchange gitlab-internal job 1 Revoke CI exchange gitlab-internal job 1":
+        - link "Explain CI exchange gitlab-internal job 1":
+          - /url: /ui/admin/permissions/explain?token=<id>
         - button "Revoke CI exchange gitlab-internal job 1"
 - region "Revoke by value":
   - heading "Revoke by value" [level=2]

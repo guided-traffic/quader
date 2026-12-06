@@ -11,7 +11,7 @@ Decide who reads, publishes and administers: project roles and permission polici
   and an endpoint's exposure rules narrow them.
 - **No action implies another.** `deploy` does not include `read`.
 - **Content and administration are apart.** Roles and policies decide repository actions; system roles and a project's Owner decide
-  administration. The `admin` role is the one bridge: it passes every repository action too.
+  administration; the `admin` role also passes every repository action.
 
 ## How a request is decided
 
@@ -45,8 +45,8 @@ remote cache is filled only with the cache-fill action, and an owned package nam
 `authz.hide_existence: false`, or **Hide existence from callers without access** per repository, answers a refused read `403`
 for troubleshooting ([`authz`](../reference/configuration.md#authz)).
 
-Every replica decides from an in-memory copy of all policies, memberships and role bindings and applies a change within about a
-second; one that cannot confirm its copy for `authz.cache.max_staleness` answers `503 authz_stale`.
+Every replica applies a change within about a second; one that cannot confirm its copy for `authz.cache.max_staleness` answers
+`503 authz_stale`.
 
 ## Principals
 
@@ -57,7 +57,7 @@ second; one that cannot confirm its copy for `authz.cache.max_staleness` answers
 | Service account | `sa:partner`, `sa:web/partner` | The account and its tokens; the second belongs to project `web` |
 | CI mapping | `ci:gitlab-main/release`, `ci:gitlab-main/web/release` | The CI tokens the mapping contributed to ([CI pipelines](../use/ci-pipelines.md)) |
 
-Groups and memberships are looked up per request, so a change needs no new token. A policy cannot name `anonymous` or
+Group memberships count per request: a change needs no new token. A policy cannot name `anonymous` or
 `authenticated` (`principal_not_allowed`); a renamed user keeps its rights.
 
 ## Resources
@@ -73,8 +73,7 @@ A **global policy** names repositories with their project; a **project policy** 
 
 `*` and `?` never cross the `/`. **Package names** and **Paths** each take **Include** and **Exclude** patterns; an empty include list
 is unrestricted, an exclude always wins. In package names `**` also crosses `/`. A path pattern names a package or a folder, never a
-version or a file: `hidden/-/hidden-2.0.0.tgz` is refused. Keep a bad version from callers by blocking (triage, malware gate,
-delivery rule, exposure rule) or deleting it.
+version or a file: `hidden/-/hidden-2.0.0.tgz` is refused.
 
 | Format | Narrow it by |
 |---|---|
@@ -145,13 +144,24 @@ Fixed roles, bound to users, groups and service accounts of no project on **Admi
 **Who:** holders of `policies:write`; Owners for their project's policies
 
 1. **New policy** in a project's **Permission policies** writes a project policy; in **Admin area › Access › Permission policies** a
-   global one, marked **Global policy — applies to every repository**.
+   global one.
 2. **General**: a **Name** (fixed) and a **Description**.
 3. **Principals and actions**: **Add principal**, type part of a name, choose the match, tick actions or a **Preset**.
 4. **Repositories and patterns**: the **Repository selectors**; **Limit to package names or paths** with its **Pattern tester**.
 5. Check the **Preview**, then **Create policy**; a change ends with **Review and save**.
 
 **Try it** in the preview answers whether a principal may do an action on a repository under this draft alone, step by step.
+
+## Explain access
+
+**Who:** holders of `policies:read`
+
+Open **Admin area › Access › Explain access** (or **Explain access** on a principal's page, **Explain** at a token, **Test this
+policy** in the editor), choose **Who**, **Action**, **Repository** and **Package**, then **Explain**.
+
+![The checks of an answer in order, the one that decided marked](../shots/explain-access.light.png)
+
+**Decides** marks the check that decided. For yourself: **Why?** under a package's **Owners**, **Check access** at a token.
 
 ## Typical setups
 
@@ -162,6 +172,6 @@ publish in every repository of `web` without a policy.
 
 ### A CI service account of a project
 
-For CI jobs, prefer [CI pipelines](../use/ci-pipelines.md). Otherwise an Owner of `web` creates `sa:web/ci`, a project policy giving
-it `read` and `deploy` on `npm-internal` with package include `@web/*`, and `read` on what it installs from. Its token's scope names
-`web/npm-internal` with those actions, so a leaked token reads no **Internal** repository elsewhere.
+For CI jobs, prefer [CI pipelines](../use/ci-pipelines.md). Otherwise an Owner of `web` creates `sa:web/ci` and a project policy
+giving it `read` and `deploy` on `npm-internal`, package include `@web/*`; a token scoped to the same reads no **Internal**
+repository elsewhere when it leaks.

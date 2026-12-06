@@ -1,5 +1,8 @@
 - heading "sam" [level=1]
-- text: User Display name
+- text: User
+- link "Explain access":
+  - /url: /ui/admin/permissions/explain?principal=user:sam
+- text: Display name
 - textbox "Display name": Sam Taylor
 - text: Email
 - textbox "Email": sam@ui-dev.invalid
@@ -64,7 +67,7 @@
         - button "About the column Last used"
       - columnheader "Actions"
   - rowgroup:
-    - row "laptop qdr_pat_<hint> Scope All repository permissions of the owner, without administration Expires <time> Last used Not used yet Created <time> Revoke laptop":
+    - row "laptop qdr_pat_<hint> Scope All repository permissions of the owner, without administration Expires <time> Last used Not used yet Created <time> Explain laptop Revoke laptop":
       - rowheader "laptop qdr_pat_<hint>":
         - text: laptop
         - code: qdr_pat_<hint>
@@ -76,7 +79,9 @@
       - cell "Created <time>":
         - text: Created
         - time: <time>
-      - cell "Revoke laptop":
+      - cell "Explain laptop Revoke laptop":
+        - link "Explain laptop":
+          - /url: /ui/admin/permissions/explain?token=<id>
         - button "Revoke laptop"
 - heading "Sessions" [level=2]:
   - button "Sessions"

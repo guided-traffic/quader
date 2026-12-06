@@ -2068,7 +2068,8 @@ Services of `api/` (abstract class, HTTP implementation, fake in [api/testing/ac
 | `ProjectsApi` | `projects-api.ts` | projects (list, get, create, replace with `If-Match`, delete), members with their roles (`members`, `setMember`, `removeMember`: plain PUT and DELETE), the principal lookup (`lookupPrincipals(key, q, kinds)`, R-API-077), which the principal field calls inside a project; fake in [fakes-projects.ts](../../web/src/app/api/testing/fakes-projects.ts) |
 | `AuthSettingsApi` | `auth-settings-api.ts` | `GET`, `PATCH /settings/auth` with `If-Match`; `POST /settings/auth/scim/token` (`issueScimToken`) |
 | `PolicyApi`, `RolesApi` | `authz-api.ts` | policies (`PUT` with `If-Match`, `validate-policy`), roles, role bindings (`ApiClient.putBinding`) |
-| `PolicyExplainer` | `policy-explainer.ts` | the preview's "why can X do Y": `DraftPolicyExplainer` today, an implementation of `POST /authz/explain` once R-AUTHZ-024 is built |
+| `PolicyExplainer` | `policy-explainer.ts` | the preview's "why can X do Y" of the draft (`DraftPolicyExplainer`, Q-UI-21); the stored policies are explained by `ExplainApi` |
+| `ExplainApi` | `explain-api.ts` | `POST /authz/explain` (R-AUTHZ-024); fake in [fakes-explain.ts](../../web/src/app/api/testing/fakes-explain.ts). The answer is drawn by `<quader-explanation>` and asked inline by `<quader-explain-why>` ([features/permissions/](../../web/src/app/features/permissions/explanation.ts), R-UI-028) |
 
 Building blocks under [shared/access/](../../web/src/app/shared/access/): `TextField` and `SelectField` (label, hint,
 error text tied with `aria-describedby`; a `TextField` must name its field `width`, Q-UI-335; a `SelectField` takes the field width

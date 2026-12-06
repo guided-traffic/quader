@@ -14334,6 +14334,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 <details>
 <summary>Q-UI: 914 questions</summary>
+912 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+
+<details>
+<summary>Q-UI: 912 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15271,6 +15275,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1801](spec/api-and-ui.md#q-ui-1801--the-scim-token-is-issued-on-the-section-and-shown-once-a-declared-one-is-named-and-its-issue-unavailable) | The SCIM token is issued on the section and shown once; a declared one is named and its issue unavailable | Decided by the development agent | (a) **Issue token** without a question while there is none; **Issue new token** after a question once there is one; the value in `<quader-token-secret>` once; a declared token named with its Secret and **Issue new token** unavailable with the key | — |
 | [Q-UI-1802](spec/api-and-ui.md#q-ui-1802--a-scim-users-page-says-so-keeps-its-fields-read-only-and-offers-enable-only-after-an-administrators-disable) | A SCIM user's page says so, keeps its fields read-only and offers Enable only after an administrator's disable | Decided by the development agent | (a) The SCIM group's pattern: a muted line with its lock at the top, the two fields read-only without **Save changes**; **Disable**, **Delete**, the external flag and manual memberships stay; **Enable** after an administrator's disable, otherwise a line who enables it | — |
 | [Q-UI-1803](spec/api-and-ui.md#q-ui-1803--the-lists-of-users-and-groups-open-filtered-by-the-origin-the-address-names) | The lists of users and groups open filtered by the origin the address names | Decided by the development agent | (a) `?origin=<origin>` opens the list with that filter set, its chip shown; an origin the drawer does not offer is ignored | — |
+| [Q-UI-1810](spec/api-and-ui.md#q-ui-1810--explain-access-is-a-page-of-the-admin-area-whose-address-is-the-question) | Explain access is a page of the admin area whose address is the question | Decided by the development agent for the permission explainer's screens (2026-12-06, X2 of the plan of the explainer and delegated policy management), within the owner's rules "simple by default, details on demand" and "wherever a person is chosen, the person search" | (a) A page of the admin area, its address the question, linked filled in from the pages that name a principal or a token | — |
+| [Q-UI-1811](spec/api-and-ui.md#q-ui-1811--an-explanation-is-said-in-the-readers-words-and-the-trace-is-a-detail) | An explanation is said in the reader's words, and the trace is a detail | Decided by the development agent for the permission explainer's screens (2026-12-06, X2), within the owner's rules "simple by default, details on demand", "every load shows the spinner", "errors show all available info" and "no view needs a reload" | (a) The steps as sentences built from their codes, in the reader's language; the short form shows the deciding step and folds the trace | — |
 
 </details>
 

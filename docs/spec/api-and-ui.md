@@ -9,6 +9,8 @@ policies), R-API-044 (configuration as code), R-API-045 (diagnostics), R-API-046
 the operations are built), R-UI-002 (the session expiry warning), R-UI-008 (images embedded in a README), R-UI-011 (the control that
 invalidates a cache), R-UI-013 (copy and move dialog), R-UI-014 (trash can), R-UI-023 (quick setup),
 R-UI-028 (explainer), R-UI-032 (the page `/admin/settings/sign-in`), R-UI-034 (trash can and offline mode in the storage settings),
+invalidates a cache), R-UI-013 (copy and move dialog), R-UI-014 (trash can), R-UI-015 (file search), R-UI-023 (quick setup),
+R-UI-028 (the explainer's entry points in a file's Details, the no-access state and the claim tester), R-UI-032 (the page `/admin/settings/sign-in`), R-UI-034 (trash can and offline mode in the storage settings),
 R-UI-039 (webhooks), R-UI-040 (builds) and R-UI-279 to R-UI-281 (the CI view, connected accounts, picking a pipeline); the decision blocks record the state at the time of their decision.
 
 This page specifies Quader's management HTTP API and the Angular UI built on it. Part A fixes the
@@ -4343,7 +4345,7 @@ selected tab live in query parameters; a version of a package is an object with 
 | `/admin/groups`, `/admin/groups/{name}` | Groups | R-UI-025 |
 | `/admin/service-accounts`, `/admin/service-accounts/{name}` (an account of no project) | Service accounts of every project, with a project column | R-UI-026 |
 | `/admin/permissions`, `/admin/permissions/new`, `/admin/permissions/{name}` (a policy of no project) | Permission policies of every project, with a project column | R-UI-027 |
-| `/admin/permissions/explain` (`?principal=&action=&repository=&path=&package=`) | Explainer (P1, specified, not built) | R-UI-028 |
+| `/admin/permissions/explain` (`?principal=&token=&action=&repository=&package=&path=&endpoint=`) | Explain access: why a principal or a token can or cannot act on a repository ([Q-UI-1810](#q-ui-1810--explain-access-is-a-page-of-the-admin-area-whose-address-is-the-question)) | R-UI-028 |
 | `/admin/roles` | System role bindings | R-UI-024 |
 | `/admin/tokens` | Tokens | R-UI-030 |
 | `/admin/usage`, `/admin/usage/{kind}/{id}` | The usage of the instance and one caller's usage | R-UI-183, R-UI-184 |
@@ -5798,9 +5800,10 @@ Priority: **MVP** · Covers: UI-039, UI-040
   (R-UI-215, [Q-UI-1112](#q-ui-1112--a-navigation-column-sticks-beside-the-page-with-a-scroll-of-its-own-any-other-side-column-sticks-only-while-it-fits)) (a container query on the content area; the window's 960 px
   left the form 110 px wide at 1,024 px with the side bar open, R-UI-171; 59 rem keeps the preview beside a form of at
   least 20 rem in a window of 1,280 px with the side bar open, where a threshold of the form's full width had folded it
-  away) and a collapsible region above the save bar when it is narrower. The explainer (R-UI-028, P1) is its own screen, reached from the editor through "Test
-  this policy" (saved policies only, once the explainer ships), which opens it in a new tab with the policy's first principal and
-  repository filled in, so the draft in the editor stays untouched.
+  away) and a collapsible region above the save bar when it is narrower. The explainer (R-UI-028) is its own screen, reached from the editor through **Test
+  this policy** beside Save (a saved policy, for a reader with `policies:read` and `identities:read`), which opens it in a new tab with
+  the stored policy's first principal, its first action (`write` as `deploy`) and the first repository it covers filled in, so the draft
+  in the editor stays untouched.
 - Editor sections, following the policy model of
   [authorization.md](authorization.md): general (name on create only, description); principals
   (users, groups, service accounts) chosen per entry in the shared principal field (R-UI-150); a CI identity a stored entry names
@@ -5833,19 +5836,35 @@ Acceptance criteria:
 ### R-UI-028 · Effective-permission explainer
 Priority: **P1** · Covers: IAM-030
 
-- `/admin/permissions/explain` for callers with `policies:read`; the Details of a file's page (R-UI-010)
-  for repository managers.
-- Question form: "Why can [principal] [action] on [repository] [path or package]?", principal kinds
-  user, group, service account and CI identity mapping, or a token ID.
+Built ([Q-UI-1810](#q-ui-1810--explain-access-is-a-page-of-the-admin-area-whose-address-is-the-question),
+[Q-UI-1811](#q-ui-1811--an-explanation-is-said-in-the-readers-words-and-the-trace-is-a-detail)); not built: the Details of a file's page,
+the no-access state (R-UI-003 has none yet) and the claim tester as entry points, and the holders of a repository listed on the page.
+
+- **Explain access**, `/admin/permissions/explain`, an entry of the admin area's group Access after **Permission policies**, for a
+  holder of `policies:read` (the API decides: another principal needs `identities:read` too, another's token `tokens:read`,
+  [authorization.md](authorization.md) Q-AUTHZ-401). The address is the question (R-UI-003); a complete one is asked as the page
+  opens.
+- Question form: **Who** (a person, group or service account from the person search, R-UI-150; a CI mapping of the repository's
+  project; a token by its ID; an anonymous visitor), **Action** (one of R-AUTHZ-006, `read` preset), **Repository** (`project/key`),
+  **Package** (optional); under **Advanced** a path instead of a package and an endpoint whose exposure rules apply.
 - Answer from `POST /api/v1/authz/explain` (R-API-034):
-  - decision as icon plus text ("Allowed" or "Denied"), never colour alone, with the reason code;
-  - the trace steps as an ordered list (for example: grant from policy `team-web-publish` via group
-    `team-web` → ownership check → denied, owned by project 4711), each step linking to the policy,
-    mapping or owner list it names;
-  - the scope intersection when a token was given.
-- "Copy as text" and "Copy as JSON" for support tickets.
-- Entry points: user and group details, the policy editor ("Test this policy"), the no-access state
-  (R-UI-003), the claim tester.
+  - decision as icon plus text ("Allowed" or "Denied"), never colour alone, with the reason code and the status where it is not 200,
+    and one sentence of who can or cannot do what where;
+  - the facts of the subject: its principals, its project role and the members it came through, a token's ID, type and scope, the
+    endpoint or "none";
+  - the trace steps as an ordered list in evaluation order, each a sentence of the reader's language with an icon of its result, the
+    deciding step marked **Decides**, its sources and a name's owners each linking the page that holds it where the reader may open
+    it (a policy, a project's members, a repository's service account, a CI mapping, a principal);
+  - **Copy as text** and **Copy as JSON** (the answer as the API gave it) for support tickets; **Ask again**, since the answer is a
+    question at one moment and does not read again by itself.
+- Entry points: **Explain access** in the head of a user's, a group's and a service account's page (a repository's account asked
+  about its repository); **Explain** in each active token's row of a user's page and of the admin area's token list (`tokens:read`
+  as well); **Test this policy** in the policy editor (R-UI-027).
+- For the reader itself (Q-AUTHZ-401), in the short form (the decision, its sentence and the deciding step; **Every check** folds the
+  trace): a package's **Owners** (Q-UI-1770) say to a reader who may deploy in the repository "You can publish the next version here" or
+  "You cannot publish the next version here" (`authz/check` decides the line) with **Why?**, which asks when opened; the user settings'
+  **Personal tokens** have **Check access** in each active token's row, a dialog that asks about the token on a repository, an action
+  and a package.
 
 Acceptance criteria:
 
@@ -14932,9 +14951,10 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Choice:** (b). The result carries `scope: 'draft' | 'installation'` and the panel titles its verdicts "by this draft".
 
-**Rationale:** The server must stay the only decision point. The development agent revisits this when R-AUTHZ-024 ships.
+**Rationale:** The server must stay the only decision point. Revisited when R-AUTHZ-024 shipped (2026-12-06): **Try it** stays the
+draft's answer, and **Test this policy** asks the stored policies in the explainer (Q-UI-1810).
 
-**Applied in the spec:** R-UI-027 is unchanged; "Test this policy" (R-UI-028, P1) is not built.
+**Applied in the spec:** R-UI-027; "Test this policy" (R-UI-028) is built.
 
 ### Q-UI-22 · Users, groups and service accounts are edited without a version tag
 
@@ -36898,6 +36918,49 @@ The SCIM section's counts link to the users and groups SCIM provisioned. The lis
 | (c) No link | Plain numbers | Nothing to build | The reader searches the drawer for what the number counts |
 
 Applied: [user-list.ts](../../web/src/app/features/users/user-list.ts), [group-list.ts](../../web/src/app/features/groups/group-list.ts).
+### Q-UI-1810 · Explain access is a page of the admin area whose address is the question
+
+Status: **Decided by the development agent** for the permission explainer's screens (2026-12-06, X2 of the plan of the explainer and
+delegated policy management), within the owner's rules "simple by default, details on demand" and "wherever a person is chosen, the
+person search"; it stands until the owner objects. R-UI-028, R-UI-003, R-UI-027.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A page of the admin area, its address the question, linked filled in from the pages that name a principal or a token (chosen) | One place for a question an administrator asks of anyone; every entry point is a link, a support ticket can carry the address; Back and a reload ask it again | The address of a policy named `explain` is the explainer's, as `new` already is the editor's |
+| (b) A dialog opened from each entry point | No navigation | Six dialogs, or one that every page must host; nothing to bookmark or send |
+| (c) The policy editor's Try it, widened | One panel | The editor's question is the draft's; a person's question is not about one policy |
+
+| Question | Answer |
+|---|---|
+| The address | `?principal=&token=&action=&repository=&package=&path=&endpoint=`; a question with a subject, a repository and an action is asked as the page opens; **Explain** puts a changed question into the address (the same one is asked again) |
+| Who | A select of four: a person, group or service account (the person search with the admin area's suggestions, every service account); a CI mapping of the repository's project (the project's mappings, R-UI-150), which needs the repository first; a token by its ID (a token is named by its ID, never its value); an anonymous visitor. A system-tier mapping is asked by its address only |
+| The caller itself | Not on this page: it explains another principal, so a question without a subject asks nothing and says "Choose who to explain" |
+| The route | `explain` precedes `:name` beside `new`: a global policy named `explain` or `new` is reached from the list's search, not by typing its address |
+| Test this policy | A link beside Save that opens the page in a new tab with the stored policy's first principal, first action (`write` as `deploy`, its widest) and first covered repository; offered for a saved policy to a reader with `policies:read` and `identities:read` (a project's Owner may not explain a person, Q-AUTHZ-401) |
+| A token's row | **Explain** links the page with the token's ID where the reader holds `tokens:read` beside them; the owner's own list has **Check access**, a dialog (Q-UI-1811) |
+
+### Q-UI-1811 · An explanation is said in the reader's words, and the trace is a detail
+
+Status: **Decided by the development agent** for the permission explainer's screens (2026-12-06, X2), within the owner's rules
+"simple by default, details on demand", "every load shows the spinner", "errors show all available info" and "no view needs a reload";
+it stands until the owner objects. R-UI-028, R-AUTHZ-024.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The steps as sentences built from their codes, in the reader's language; the short form shows the deciding step and folds the trace (chosen) | German reads German; a plain user sees one sentence and the one reason, the trace is one click away | Each check, result and verdict needs its words, and a new check of the server shows its English `detail` until it gets them |
+| (b) The server's `detail` as it is | Nothing to translate | English sentences on a German screen |
+| (c) The full trace everywhere | One form | A plain user's **Why?** opens six to eight lines of evaluator steps for one answer |
+
+| Question | Answer |
+|---|---|
+| The decision | Icon and word (Allowed, Denied), the reason code beside it, the status where it is not 200; one sentence "The user alice cannot deploy @acme/frontend in web/npm-internal." |
+| A step | Its result's icon (allowed, refused, a fact, not applied, only for some CI jobs), its sentence, **Decides** on the step that decided; its sources and a name's owners as a list under it. A CI mapping's grant is counted from 1, as its editor counts it |
+| Links | Only to a page the reader may open: a global policy for `policies:read`, a project's policy for it or the project's Owner, a principal's page for `identities:read`, a CI mapping for `ci:read` or the Owner, a project's members for everyone |
+| Copy | **Copy as text** (the decision, the sentence, the principals, the role, the endpoint, each step with its codes and sources, the epoch) and **Copy as JSON** (the answer as given) |
+| Refresh | None by itself: the answer is to a question asked at one moment (R-UI-213 is about server state shown as current); **Ask again** asks once more, with the spinner on its button |
+| Loading | `<quader-loading>` with "Asking why." until the first answer; an asked question's refusal (403, 404, 422) shows the error notice with everything it carried |
+| **Why?** | A quiet inline fold that asks when opened, never before; on a package's line only for a reader who may deploy in the repository (a plain reader publishes nothing and sees no line) |
+| **Check access** | A dialog on the owner's own token list: repository, action, package; the answer in the short form inside the dialog's one scroll |
 
 ## What this does not cover
 

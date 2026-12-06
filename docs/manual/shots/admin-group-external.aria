@@ -1,5 +1,8 @@
 - heading "partners" [level=1]
-- text: Group Name
+- text: Group
+- link "Explain access":
+  - /url: /ui/admin/permissions/explain?principal=group:partners
+- text: Name
 - textbox "Name": partners
 - text: Origin
 - textbox "Origin": Created by an administrator
