@@ -2414,6 +2414,40 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   versions in three ranges, the host at a load of 43 to 45 beside other builders): the marks' statement `PackageViewDependentRanges`
   2.3 to 4.9 ms (350 rows), the page's statement 54 to 56 ms under that load, the read end to end 132 to 171 ms median (281 ms
   slowest); the quiet figures of 2026-11-26 (31 ms) are not comparable, a quiet re-run is left (packages.md).
+- **W43-A built (#43, runtimes' end of life in the grade, backend; H-982 closed), in a builder's worktree, landing pending with W43-B.**
+  **O1, decided by the development agent: (a)**, the image rule carried over unchanged (the owner's rule: a pattern decided at one format
+  holds for every format): a version is capped at C when it cannot run on any supported runtime, no supported release line admits its
+  declaration; every need's verdict and a target framework's own line's end stay facts of the answer. The options: (a) capped when no
+  supported line runs it (npm `^14` C, `>=0.10.0` not, NuGet practically never since .NET 10 runs older targets); (b) capped when its newest
+  target is unsupported (every NuGet package targeting net8.0 or older C since 2026-11-10); (c) capped when its oldest admitted runtime is
+  unsupported (nearly every npm package with `engines` C)
+  ([Q-VULN-304](../spec/vulnerability-scanning.md#q-vuln-304--a-package-is-capped-when-it-cannot-run-on-any-supported-release-of-its-runtime)).
+  The planner's decisions are recorded as [Q-VULN-305](../spec/vulnerability-scanning.md#q-vuln-305--the-end-of-life-data-is-endoflifedates-one-file-read-as-the-other-sources)
+  (endoflife.date's one file, MIT, default `online`, `eolFrom` not `isMaintained`, no settings beyond mode, url and repository, the
+  formats). Built: the source `eol` (`vulnerabilities.sources.eol.{mode,url,repository}`, task `vuln-sync-eol` `29 */6 * * *`, mirror path
+  `eol/products-full.json`, fixed bounds 64 MiB, 2,000 products, 1,000 lines of a kept product; every run, a `304` and the mode `off`
+  included, compares the ended lines with the day and makes npm's and NuGet's packages due for `vuln-grade`, R-VULN-056); migration
+  `00207_runtime_end_of_life` (`runtime_eol_line`, `vuln_source_state.ended_digest`, `package_runtimes`, `package_runtime_reads`, the
+  trigger to `package_grade_due`; the number is the next free one on origin/main at the commit, whoever lands later renumbers); the
+  extractors (npm `engines.node`, NuGet's target frameworks of its folders else of its groups, also after `nuget-contents`, Ansible
+  `requires_ansible`) and the task describe's `runtimes.Fill`; the leaf `internal/vuln/runtimeeol` (the products' table, the verdict, the
+  reader of the document) and a PEP 440 specifier in `formats/ansible/version`; the grade (`GradeOf(c, endOfLife, evaluated)`,
+  `VersionGrade.EndOfLife {kind os|runtime, name, since}`, `Runtimes`), the API (OpenAPI commit first: `eosl` replaced by `endOfLife`,
+  `runtimes[]` with `targetEndOfLife`, the sources' enum `eol`), the badges' `C · runtime end of life` (looks.json, the shared case table),
+  the Bastion's rank, badge and catalogue fingerprint (the packages that declare a runtime render again when a line ends). The format
+  contract's part for Thursday's formats: one row in `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed` (every registered format
+  named, with its products or none and why) and one extractor test; a runtime the table does not know adds its row to `runtimeeol.products`
+  and one verdict case. The web carries only what the API change needs (the words "runtime end of life" / "Support-Ende der Laufzeit" and
+  the rule sentence, the OS fact of the card on `endOfLife.kind os`); the card's facts, the lists' part beside N/A, the column help and the
+  sources row are W43-B's, with the renders. New gap H-2600 (a Helm chart's `kubeVersion` and a Debian suite have no end of life yet, W43-C).
+  Tests, each at its cheapest tier: `runtimeeol` verdict table, a day that passes, the NuGet targets, the document's bounds (unit, 2 ms,
+  a 3 KB cut of the real document); the PEP 440 table (unit, < 1 ms); the three extractors (unit, < 1 ms, a few hundred bytes each); the
+  grade, rank and Bastion equality with runtime cases (unit, < 1 ms); the stub's document and its `304` (unit, 10 ms, 1.5 KB); `vulnsync`
+  `TestR_VULN_056_TheEndOfLifeDataIsImportedAndADayPasses` and `…ReadFromTheMirrorRepository` (integration, about 4 s and 3 s beside the
+  stack's start, 1.5 KB); `vulnapi` `TestR_VULN_038_ARuntimeAtItsEndOfLifeCapsTheGrade` (integration, about 5 s beside the stack's start,
+  three npm publishes of a few hundred bytes); `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed` (unit, microseconds). CI: the
+  unit job gains well under a second, the integration shard d (`vuln*`) about 12 s, the web unit job nothing measurable. No e2e: no
+  client behaves differently. A new format adds one row and one extractor case, milliseconds.
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
   `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,

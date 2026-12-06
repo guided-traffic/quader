@@ -15162,10 +15162,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-215 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+217 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 215 questions</summary>
+<summary>Q-VULN: 217 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15384,6 +15384,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-301](spec/vulnerability-scanning.md#q-vuln-301--a-claimed-name-is-withheld-only-from-the-audits-that-reach-the-claiming-repository) | A claimed name is withheld only from the audits that reach the claiming repository | Decided by the owner on 2026-12-02 | (a) A name is internal for an audit only when a local repository the audited repository reaches claims it | [ADR-150](#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter) |
 | [Q-VULN-302](spec/vulnerability-scanning.md#q-vuln-302--the-version-report-of-a-caller-without-a-credential-is-kept-ten-seconds-per-version-and-holders) | The version report of a caller without a credential is kept ten seconds per version and holders | Decided by the development agent under the owner's rule of 2026-12-02 | (a), by availability: the cache costs nothing per caller. | — |
 | [Q-VULN-303](spec/vulnerability-scanning.md#q-vuln-303--an-image-that-holds-java-archives-says-that-they-were-not-analysed) | An image that holds Java archives says that they were not analysed | Decided by the development agent under the owner's rule that a client gets no wrong answer | (a) The check of the layers notes a regular file whose name ends in one of the four, the scanner states it with the analysis, the worker keeps it with the analysis and the scan row, the version report and its tab say it | — |
+| [Q-VULN-304](spec/vulnerability-scanning.md#q-vuln-304--a-package-is-capped-when-it-cannot-run-on-any-supported-release-of-its-runtime) | A package is capped when it cannot run on any supported release of its runtime | Decided by the development agent | (a), decided by the development agent. | — |
+| [Q-VULN-305](spec/vulnerability-scanning.md#q-vuln-305--the-end-of-life-data-is-endoflifedates-one-file-read-as-the-other-sources) | The end-of-life data is endoflife.date's one file, read as the other sources | Decided by the development agent | — | — |
 
 </details>
 <!-- coverage-gen:end decisions -->

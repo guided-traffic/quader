@@ -790,6 +790,16 @@ main installation's time of its last report of cache hits and of the last downlo
 (a new table's rows, so the validation scans little). Queries in
 [bastion_downloads.sql](../../internal/meta/postgres/queries/bastion_downloads.sql). Expand phase only.
 
+**00207_runtime_end_of_life** ([vulnerability-scanning.md](../spec/vulnerability-scanning.md) R-VULN-038, R-VULN-056, Q-VULN-304):
+`runtime_eol_line` (`product`, `line`, `release_date`, `eol_from`, `latest`; the lines of the source `eol`, replaced as a whole by an
+import), `vuln_source_state.ended_digest` (the digest of the lines with whether each had ended on the day of the last comparison),
+`package_runtimes` (`version_id` cascading with `package_versions`, `product`, `declared`) and `package_runtime_reads` (the mark of the
+extractor's version, as `package_dependency_reads` of 00139), and a statement trigger on `package_runtimes` that appends the package of a
+version whose runtimes were written or removed to `package_grade_due` (00194 is not edited). No key to `repositories`: the rows go with
+their version. Every table is `transient` ([tables_runtimes.go](../../internal/meta/postgres/tables_runtimes.go)). Queries in
+[package_runtimes.sql](../../internal/meta/postgres/queries/package_runtimes.sql) and `VulnRuntimeNeeds` of
+[vuln_api.sql](../../internal/meta/postgres/queries/vuln_api.sql). Expand phase only.
+
 ## The database's repository of the image scanning (00089)
 
 [00089_vuln_image_db_drop](../../internal/meta/postgres/migrations/00089_vuln_image_db_drop.sql) removes the private slot of the image

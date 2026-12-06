@@ -3139,6 +3139,7 @@ shared key is offered again on the next scheduler tick, so it is postponed, neve
 | `vuln-sync-osv` | From M4b, [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-004, R-VULN-005: incremental advisory sync per ecosystem, full when the state requires it; dedup key `vuln-sync-osv`; task parameter `{"acceptShrink": true}` for a manual run | `*/15 * * * *` (vulnerability-scanning.md) |
 | `vuln-sync-osv-full` | From M4b, R-VULN-004: full advisory sync, which also removes records the source no longer has; shares the dedup key `vuln-sync-osv` | `17 3 * * 0` (vulnerability-scanning.md) |
 | `vuln-sync-kev` | From M4b, R-VULN-008: the known-exploited catalog | `41 */6 * * *` (vulnerability-scanning.md) |
+| `vuln-sync-eol` | R-VULN-056: the end-of-life data of the runtimes package versions declare; compares the lines that have ended with the day | `29 */6 * * *` (vulnerability-scanning.md) |
 | `vuln-sync-trivy-db` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-035, R-VULN-044: resolves the image analyser's database through its repository and records the layer in use; queue `vuln`, exclusive | `23 */6 * * *` (vulnerability-scanning.md) |
 | `vuln-image-scan` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-033: finds a manifest whose wake-up was lost, one stored before the image scanning was switched on and those of a restored installation; queue `vuln`, coalesce | `*/5 * * * *` (vulnerability-scanning.md) |
 | `limits-cleanup` | [usage-and-limits.md](usage-and-limits.md) R-LIM-028: folds hourly usage rows older than 30 days into the daily sums, deletes expired usage rows, sums and blocks, and the rules and usage of deleted users, groups and technical tokens | `25 3 * * *` (usage-and-limits.md) |
@@ -3222,6 +3223,7 @@ maintenance:
     vuln-sync-osv: {enabled: true, schedule: "*/15 * * * *"}           # default (proposed); from M4b, owned by vulnerability-scanning.md R-VULN-025
     vuln-sync-osv-full: {enabled: true, schedule: "17 3 * * 0"}        # default (proposed); from M4b, owned by vulnerability-scanning.md R-VULN-025
     vuln-sync-kev: {enabled: true, schedule: "41 */6 * * *"}           # default (proposed); from M4b, owned by vulnerability-scanning.md R-VULN-025
+    vuln-sync-eol: {enabled: true, schedule: "29 */6 * * *"}           # default; owned by vulnerability-scanning.md R-VULN-025, R-VULN-056
     vuln-findings-retention: {enabled: true, schedule: "50 3 * * *"}   # default (proposed); from M4b, owned by vulnerability-scanning.md R-VULN-025
     # secrets-reencrypt is manual-only: no entry; one here stops startup
     remote-cache-cleanup: {enabled: true, schedule: "0 3 * * *"}       # default; owned by storage.md R-STOR-045

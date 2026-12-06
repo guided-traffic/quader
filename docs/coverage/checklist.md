@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 806 specified, 1,433 open. 1,457 spec requirements:
-817 cover catalog features, 640 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 806 specified, 1,433 open. 1,458 spec requirements:
+817 cover catalog features, 641 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -2969,7 +2969,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>640 requirements</summary>
+<summary>641 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3600,6 +3600,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-VULN-052 | Today's vulnerability database | P1 | [vulnerability-scanning.md](../spec/vulnerability-scanning.md) |
 | R-VULN-053 | The image scanning's page in the admin area | P1 | [vulnerability-scanning.md](../spec/vulnerability-scanning.md) |
 | R-VULN-055 | A public package's grade as a status badge | P1 | [vulnerability-scanning.md](../spec/vulnerability-scanning.md) |
+| R-VULN-056 | The end-of-life data of the runtimes | P1 | [vulnerability-scanning.md](../spec/vulnerability-scanning.md) |
 | R-VULN-024 | Metrics, audit events, alerts and status | MVP | [vulnerability-scanning.md](../spec/vulnerability-scanning.md) |
 | R-VULN-026 | Vulnerability data in backups and restores | MVP | [vulnerability-scanning.md](../spec/vulnerability-scanning.md) |
 | R-VULN-027 | Across replicas, without Valkey and during a drain | MVP | [vulnerability-scanning.md](../spec/vulnerability-scanning.md) |

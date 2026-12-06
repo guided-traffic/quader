@@ -6939,8 +6939,10 @@ Priority: **P1** · Covers: quader-only
   R-OPS-019), so a change a trigger missed stays at most an hour. A run renders only what changed: a unit (a package, a generic repository)
   is rendered again only when its fingerprint differs from the one it was rendered at. The fingerprint is read from the database in one
   statement per run, not rendered: the package's revision and versions, its findings (status, severity, what the page shows of them), its
-  files' verdicts and releases, the Debian contents' state, its signatures with their trust, the Ansible documentation built for it, and its
-  image scans' outcome, never a time of a check; a generic repository's: its files with their blobs, verdicts and releases and the
+  files' verdicts and releases, the Debian contents' state, its signatures with their trust, the Ansible documentation built for it, its
+  image scans' outcome, and the runtimes its versions declare with the digest of the lines of the end-of-life data that have ended
+  ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-056: a line's end renders the packages that declare a runtime again on its
+  day, with no other write), never a time of a check; a generic repository's: its files with their blobs, verdicts and releases and the
   signatures of each with their trust (H-2328); with the package's index entry and a salt of what changes every document at once (the
   public set, `docs`, the base URL, the README renderer's policy, the builder's revision). Apart from it the same statement reads the
   unit's malware checks (each file's `scanned_at`, set and set's date). A change of them alone, a rescan, renders what carries them and
@@ -7844,7 +7846,8 @@ The priority is the one of R-BAS-116 to R-BAS-126, whose pages these complete.
 - **A package's open findings per version** ([Q-BAS-403](#q-bas-403--a-packages-open-findings-per-version-are-a-document-of-their-own-without-the-time-of-their-check)).
   The document kind `packageVulnerabilities`, path `packages/<id>/vulnerabilities` (`iface.CataloguePackageVulnerabilities`, R-BAS-103), is
   the main installation's anonymous answer of `GET /api/v1/packages/{id}/vulnerabilities`: per version its grade with the counts of the open
-  findings (`needs_triage`, `confirmed`, `blocked`; no dismissed or resolved finding, W-35's B.4b), the fixable count, the end of life, the
+  findings (`needs_triage`, `confirmed`, `blocked`; no dismissed or resolved finding, W-35's B.4b), the fixable count, the end of life (an
+  image's OS or a package's runtime, `endOfLife`, with the verdicts of `runtimes`), the
   public state, over every public repository that holds the version, the worst first (R-VULN-038). The builder renders it with the package
   (R-BAS-104); the strip (R-BAS-106) takes each grade's `checkedAt` out and keeps it nowhere, since the column does not show it and the
   version's own report keeps its time in the version's state. The package's fingerprint already reads the findings and the image scans'

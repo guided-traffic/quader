@@ -3814,7 +3814,7 @@ kind belongs to one queue, and
 | `index` | `nuget-symbol-index` and later index builds | 2 |
 | `delivery` | webhook deliveries (P1) | 8 |
 | `mirror` | `mirror-pass` (phase 6b); `mirror-dispatch` runs on `maintenance` (Q-ARCH-321) | 2 |
-| `vuln` | the advisory sync: `vuln-sync-osv`, `vuln-sync-osv-full`, `vuln-sync-kev` | 1 |
+| `vuln` | the advisory sync: `vuln-sync-osv`, `vuln-sync-osv-full`, `vuln-sync-kev`, `vuln-sync-eol` | 1 |
 | `malware` | the malware scanning's job and its database task ([malware-scanning.md](malware-scanning.md) R-MAL-004, R-MAL-010) | 1 |
 | `signatures` | `signature-verify`, `signature-trust`, `signature-trust-root` ([signatures.md](signatures.md) R-SIG-011, R-SIG-012, R-SIG-017) | 1 |
 | `signing` | `signing` ([signatures.md](signatures.md) R-SIG-049) | 1 |
@@ -3999,6 +3999,7 @@ Normative rules:
 | `cluster-change-prune` | R-ARCH-018 | Scheduled every 10 minutes, `exclusive`. Deletes a `cluster_change` row once the next row of its area is older than `cluster.change_retention`. The newest row of each area is therefore always kept, and a replica that polled within the retention still finds the row at its last applied epoch, which change-area step 5 of R-ARCH-018 checks. Idempotent. |
 | `vuln-sync-osv`, `vuln-sync-osv-full` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-004 (from M4b) | Queue `vuln` (Q-ARCH-296). Dedup key `vuln-sync-osv`, shared by both kinds, `exclusive`, as for `gc` and `gc-full`. `MaxAttempts: 1`: a failed run waits for the next slot. A full sync checkpoints the index of its last committed batch and the archive's `ETag`. |
 | `vuln-sync-kev` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-008 (from M4b) | Queue `vuln` (Q-ARCH-296). `exclusive` under its name; `MaxAttempts: 1`, as every sync run of R-VULN-004 |
+| `vuln-sync-eol` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-056 | Queue `vuln` (Q-ARCH-296). `exclusive` under its name; `MaxAttempts: 1`, as every sync run of R-VULN-004. Compares the lines that have ended with the day on every run, the mode `off` included |
 | `vuln-evaluate` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-011 (from M4b) | Queue `default`. Dedup key `vuln-evaluate`, `coalesce`. Its work is read from tables, never from `args`: the advisories queued in `vuln_pending_evaluation` and the full evaluations requested in `vuln_source_state`, so an enqueue that a waiting job absorbs loses nothing (Q-VULN-18). Checkpoints after each batch. |
 | `vuln-rescan` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-011 (from M4b) | Dedup key `vuln-rescan:<repository id>`, `exclusive`; its manual trigger answers `409` with the running job. A run that finds other scanning inputs of its repository at its end than at its start runs again before it ends (Q-VULN-18). |
 | `vuln-findings-retention` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-014 (from M4b) | `exclusive` under its name; deletes in batches |

@@ -53,7 +53,8 @@ The page was the contract between the eight work packages that built the scannin
 | [internal/formats/untrusted](../../internal/formats/untrusted) | leaf | as before | moved from the edge layer to the leaf layer; it imports only `errs` (Q-VULN-23) |
 | [internal/vuln](../../internal/vuln) | domain | contract | `Status` and `CheckTransition`, `DismissalReason`, `ResolvedReason`, `Change`, `BlockReason`, `Evaluation`, `Trigger`; `Settings` (the repository member), `Policy`, `PolicyFor`, `BlockRow`, `Block`, `Verdict`; the ports `States`, `Evaluator`, `Advisories`; the job kinds, tasks and `SyncArgs` ([jobs.go](../../internal/vuln/jobs.go)); the cache names and `DataChange` ([coordination.go](../../internal/vuln/coordination.go)) |
 | [internal/vuln/store](../../internal/vuln/store) | domain | all, one file each | three kinds of content. The sqlc wrappers of the `vuln_*` tables, one file per query file ([sync.go](../../internal/vuln/store/sync.go), [evaluate.go](../../internal/vuln/store/evaluate.go), [enforce.go](../../internal/vuln/store/enforce.go), [audits.go](../../internal/vuln/store/audits.go), [api.go](../../internal/vuln/store/api.go), [ops.go](../../internal/vuln/store/ops.go); [convention](#queries)). The page cache of the NuGet vulnerability page, `Pages` over the registered cache `vuln_nuget_page` ([audits_pages.go](../../internal/vuln/store/audits_pages.go)). The database gauge source of R-VULN-024 ([gauges.go](../../internal/vuln/store/gauges.go)). It is a domain package, not a repository of tables only |
-| `internal/vuln/sync` | domain | A | the sync jobs online and offline, KEV, the source state, the guards, the checkpoint, `States` |
+| `internal/vuln/sync` | domain | A | the sync jobs online and offline, KEV, the runtimes' end-of-life data (`eol.go`), the source state, the guards, the checkpoint, `States` |
+| `internal/vuln/runtimeeol` | leaf | W-43 | the verdict on the runtimes package versions declare and the reader of the end-of-life data (R-VULN-038, R-VULN-056); imports `formats/npm/semver`, `formats/ansible/version`, `formats/untrusted` |
 | `internal/vuln/evaluate` | domain | B | the commit-hook and remote-miss evaluation, `vuln-evaluate`, `vuln-rescan`, the lifecycle, claimed-name matches, the retention task |
 | `internal/vuln/triage`, `internal/vuln/report` | domain | E | status changes and their events; the list, detail, summary, trend, export, advisory and sources queries, narrowed by permission |
 
@@ -168,7 +169,7 @@ A version is shown as a grade, S to E or N/A, as the owner's cogpit grades an im
 
 | Where | What |
 |---|---|
-| [grade.go](../../internal/vuln/report/grade.go) | `GradeOf(counts, eosl, evaluated)`, the thresholds `GradeAMaxLow` (10) and `GradeDMaxCritical` (5), `Rank` (the order of R-VULN-038), `tally` (the open findings of a version in a repository by severity and the fixable ones among them, R-VULN-040), `gradeIn` (a version in one repository: N/A, without counts and fixable, unless `evaluated`; an image's end of life, OS and oldest scan from its manifests, a package's data `syncedAt`), `worst` (several repositories, Q-VULN-155), `grades` (the core: holders, counts, scans, the evaluation per repository and name) and `LatestGrades` (a page of the packages list, by `PackageListKey`) |
+| [grade.go](../../internal/vuln/report/grade.go) | `GradeOf(counts, endOfLife, evaluated)`, `EndOfLife` (`os` from an image's manifests, `runtime` from the verdict on what a package declares), the thresholds `GradeAMaxLow` (10) and `GradeDMaxCritical` (5), `Rank` (the order of R-VULN-038), `tally` (the open findings of a version in a repository by severity and the fixable ones among them, R-VULN-040), `gradeIn` (a version in one repository: N/A, without counts and fixable, unless `evaluated`; an image's end of life, OS and oldest scan from its manifests, a package's runtime verdict and data `syncedAt`), `worst` (several repositories, Q-VULN-155), `grades` (the core: holders, counts, scans, the evaluation per repository and name) and `LatestGrades` (a page of the packages list, by `PackageListKey`) |
 | [versions.go](../../internal/vuln/report/versions.go) | `Version` sets `RepositoryVersion.Grade` per repository from `versionCounts` (the counts, not the listed findings, which stop at 1,000 per repository); an anonymous caller's through `versionVia` and the cache, `VersionNow` never through it (a badge's read); `Package` answers `VersionGrades` through `grades` |
 | [anonymous_cache.go](../../internal/vuln/report/anonymous_cache.go) | The cache `vuln_anonymous_version_report` (Q-VULN-302): `anonymousKey` (the snapshot's revision, the version, the holders with `w` for one read whole), `load` (a key not kept is computed once for every concurrent caller, under `cache.Cache.Load`'s fill rule), `weighVersions` (the byte estimate of the 32 MiB bound), 10 s (`AnonymousVersionsTTL`); `Snapshot` reads the revision before the repositories |
 | `queries/vuln_api.sql` | `VulnGradeHolders` (the readable repositories that hold `(name, version)` pairs, from `package_version_listing`, so a remote OCI tag counts) and `VulnGradeCounts` (open findings per repository, version and severity, and `fixable`, the ones with `fix_available`, Q-VULN-160); both take the pairs as two parallel arrays and the scope predicate of the other statements |
@@ -180,6 +181,43 @@ Tests: `TestR_VULN_038_*`, `TestR_VULN_039_*` in [grade_test.go](../../internal/
 image's end of life and OS); `TestR_VULN_020_R_VULN_039_PackageViews` in `test/integration/vulnapi` (the three operations with a
 covered and a not-covered repository); `TestR_VULN_038_AnImageAtTheEndOfLifeOfItsOSGradesCAtBest` and the grade D of
 `TestR_VULN_034_*` in `test/integration/vulnimage`; the UI's `grade-words.spec.ts` and `grade-components.spec.ts`.
+
+### The end of life of a runtime (R-VULN-038, R-VULN-056)
+
+A package version that cannot run on any supported release of the runtime it declares grades C at best, as an image on an OS at its end
+of life ([Q-VULN-304](../spec/vulnerability-scanning.md#q-vuln-304--a-package-is-capped-when-it-cannot-run-on-any-supported-release-of-its-runtime)).
+Three parts: the release lines of the source `eol`, what each version declares, and the verdict at read time.
+
+```mermaid
+flowchart LR
+  E["endoflife.date<br/>/api/v1/products/full<br/>(or eol/products-full.json)"] -->|vuln-sync-eol| L[("runtime_eol_line")]
+  X["publish, fill, describe,<br/>NuGet file list"] -->|"extractor of the format"| N[("package_runtimes")]
+  F["task describe (Fill)"] --> N
+  L --> V["runtimeeol.Judge<br/>(the server's day)"]
+  N --> V
+  V --> G["VersionGrade.EndOfLife,<br/>Runtimes"]
+  L -->|"ended set changed"| D[("package_grade_due")]
+```
+
+| Where | What |
+|---|---|
+| [internal/vuln/runtimeeol](../../internal/vuln/runtimeeol) | A leaf. `products()`, the table of the runtimes (`nodejs` node-semver loose, `dotnet` and `dotnetfx` target frameworks, `ansible-core` PEP 440) with the rule by which a declaration admits a line; `Judge` (a need is `supported`, `end_of_life` or `unknown`; a version is at its end of life when every need is), `DotNetNeed` and `IsDotNetStandard` (which runtime a NuGet target needs), `Decode` (the document within its fixed bounds, the kept products only) |
+| [internal/formats/ansible/version/specifier.go](../../internal/formats/ansible/version/specifier.go) | `ParseSpecifier`, `Specifier.Contains`: a PEP 440 specifier set over release segments |
+| [internal/packages/runtimes](../../internal/packages/runtimes) | `Need`, `Put` (replaces a version's rows, marks it read by `Reader`), `Fill` (the task describe's entry over each format's `Source`), `ProductsOf` and `Formats` (the formats that declare a runtime) |
+| `Runtimes` and `RuntimeSource` of [formatdata/npm](../../internal/formatdata/npm/runtimes.go), [formatdata/nuget](../../internal/formatdata/nuget/runtimes.go), [formatdata/ansible](../../internal/formatdata/ansible/dependencies.go) | The extractors, called beside `dependents.Put` where the version's facts are written (and after NuGet's `nuget-contents` read a file list) |
+| [sync/eol.go](../../internal/vuln/sync/eol.go) | `RunEOL`, the job `vuln-sync-eol`: `If-None-Match` or the mirror file, `Decode`, `runtime_eol_line` replaced in one transaction, and `markEnded` on every run (the mode `off` too): the digest of the lines with whether each has ended today against `vuln_source_state.ended_digest`; a difference marks the packages of `RuntimeFormats` (npm, NuGet) due and wakes `vuln-grade` |
+| [report/runtimes.go](../../internal/vuln/report/runtimes.go) | `judgements`: the needs of the holders (`VulnRuntimeNeeds`) and, when there are some, the lines of their products (`RuntimeEOLLines`), two statements per answer, judged with `s.now()` |
+| [00207_runtime_end_of_life.sql](../../internal/meta/postgres/migrations/00207_runtime_end_of_life.sql) | `runtime_eol_line`, `vuln_source_state.ended_digest`, `package_runtimes`, `package_runtime_reads`, the statement trigger that makes a package due when its versions' runtimes change |
+
+A format added later whose versions declare a runtime: an extractor and its `RuntimeSource` in `internal/formatdata/<id>` with one unit
+case, `Put` beside `dependents.Put`, its entry in the `runtimes.Fill` of `startRemoteDescribe`, its row in `runtimes.declarations` and in
+`TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed` ([formats/all](../../internal/formats/all/runtimes_test.go)); a runtime
+the table does not know adds its row to `runtimeeol.products` and one case of `TestR_VULN_038_TheVerdictOnARuntime`.
+
+Tests: `internal/vuln/runtimeeol` (the verdict table, a day that passes, the NuGet targets, the document's bounds; milliseconds, a 3 KB
+cut of the real document), the three extractors' cases, `TestR_VULN_038_APackageAtItsRuntimesEndOfLifeGradesCAtBest` (report),
+`TestR_VULN_056_*` in `test/integration/vulnsync` (import, `304`, a day that passes, the mirror), and
+`TestR_VULN_038_ARuntimeAtItsEndOfLifeCapsTheGrade` in `test/integration/vulnapi` (three npm publishes).
 
 ### The stored grade and the sort by grade (Q-UI-373)
 
@@ -254,7 +292,7 @@ retried within one second. The last state is a row of the per-replica state tabl
 
 | Package | Builds | Files it owns |
 |---|---|---|
-| **S** test advisory source | the HTTPS double of R-VULN-029: fixture archives, change files, single records, the KEV catalog, `ETag`, `304`, a `Range` switch and the faults | `test/osvstub/**`, `deploy/dev/osvstub.yaml`, the switch in `deploy/dev/e2e.sh` |
+| **S** test advisory source | the HTTPS double of R-VULN-029: fixture archives, change files, single records, the KEV catalog, the runtimes' end-of-life data (`EOLPath`, `SetEOL`), `ETag`, `304`, a `Range` switch and the faults | `test/osvstub/**`, `deploy/dev/osvstub.yaml`, the switch in `deploy/dev/e2e.sh` |
 | **A** advisory data | R-VULN-003 to R-VULN-008, the validation of R-VULN-025 against the registry; `States` | `internal/vuln/osv/**`, `internal/vuln/sync/**`, `internal/vuln/store/sync.go`, `queries/vuln_sync.sql`, `wire_vuln_sync.go`, the manual page of the sources |
 | **B** matching and findings | R-VULN-009 to R-VULN-014: the adapters, the corpus, the evaluation, the lifecycle, claimed-name matches, the retention; the `Evaluator` | `internal/vuln/match/affects.go` and its tests and `testdata`, `internal/vuln/evaluate/**`, `internal/vuln/store/evaluate.go`, `queries/vuln_evaluate.sql`, `internal/formats/npm/vuln.go`, `internal/formats/nuget/vuln.go`, the `WP-B` blocks of `wire_vuln.go`, the repository hook for the rescan |
 | **C** enforcement | R-VULN-015, R-VULN-016: the lateral join, `items.Live` with `VulnBlock`, the verdict in `formathost` and `files`, the refusal in the formats' shapes, the remote miss | `queries/vuln_enforce.sql`, `GetLiveItem` of `queries/files.sql`, `internal/items` (the lookup), `internal/files` and `internal/formathost` (the verdict after `ServeCheck`), the refusal renderers of `internal/formats/npm/errors.go` and `internal/formats/nuget/errors.go`, `internal/proxy` and its caller (the miss), `wireFiles` and `wireProxyEngine` (they take `vulnArea`) |
@@ -690,6 +728,7 @@ R-EP-012, the scanning switched off, and `reference_test.go` (`TestR_VULN_017_Th
 | [sync/finish.go](../../internal/vuln/sync/finish.go) | the final transaction of a run (`finishFull`, `finishIncremental`, `finishUnchanged`): state, watermark, epoch, `vuln_data` notification, the request of the full evaluation, `vuln-evaluate`, the import event |
 | [sync/failure.go](../../internal/vuln/sync/failure.go) | the failure record (`last_error`, the hourly `vulnerability.source.failed`), written only while the row carries the run's `attempted_at`; `recordEnd` and `interrupted` for a run whose context ended (`sync_lease_lost`, `sync_cancelled`, which leaves `failures` as they are, `sync_interrupted`); `guarded`, which records a panic of one ecosystem's sync (`sync_panicked`) and panics on to the worker (Q-VULN-80) |
 | [sync/kev.go](../../internal/vuln/sync/kev.go), [sync/mirror.go](../../internal/vuln/sync/mirror.go) | `RunKEV`; mode `repository` (`Mirror`, `RepositoryMirror` over the repository reader and the item store, `fullMirror`) |
+| [sync/eol.go](../../internal/vuln/sync/eol.go) | `RunEOL`, the runtimes' end-of-life data (R-VULN-056): `If-None-Match` or `eol/products-full.json` of the mirror, `runtimeeol.Decode`, `markEnded` on every run ([The end of life of a runtime](#the-end-of-life-of-a-runtime-r-vuln-038-r-vuln-056)) |
 | [sync/states.go](../../internal/vuln/sync/states.go) | `States`: the cache `vuln_source_state` on the area `vuln_data` (safety TTL 60 s), read once per change, the last state kept when the database cannot be read, `Stale` from `stale_after` at call time |
 | [app/wire_vuln_sync.go](../../internal/app/wire_vuln_sync.go) | the wiring: the outbound client of purpose `vuln_source`, the adapters from the catalog, the ecosystem check, the three kinds and tasks, `App.VulnSync()` |
 **What the others rely on**

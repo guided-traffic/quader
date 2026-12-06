@@ -751,6 +751,14 @@ the item store, [oci.md](oci.md#upload-sessions-r-stor-011); the in-memory host 
    `Names.Normalize` is the widest rule the format accepts anywhere (a remote may serve a name a local repository would refuse): `!ok` means the string is no name of the
    format, and routing then refuses it instead of looking up the spelling as written ([virtual.md](virtual.md)); a rule only local repositories apply belongs in `Inspect`.
    A route of kind `Upload` must not accept a write to a path that `Classify` marks computed (`Register` refuses it, R-ARCH-012); a change of rows that no client uploaded, such as a dist-tag, is an `Admin` route.
+   A format whose versions declare a runtime (a range of a language runtime, a target framework, a required tool version) writes it where
+   the version's facts are written: an extractor `Runtimes` and its `RuntimeSource` in `internal/formatdata/<id>` with one unit case,
+   `runtimes.Put` beside `dependents.Put`, its entry in the `runtimes.Fill` of `startRemoteDescribe`, and its row in
+   `runtimes.declarations` and in `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`
+   ([runtimes_test.go](../../internal/formats/all/runtimes_test.go)), which fails for a format it does not list, with the products or
+   with none and the reason. A runtime the end-of-life table does not know yet adds its row to `products()` of
+   [runtimeeol](../../internal/vuln/runtimeeol/runtimeeol.go) and one case of `TestR_VULN_038_TheVerdictOnARuntime`
+   ([vulnerability-scanning.md](../spec/vulnerability-scanning.md) R-VULN-056, [vulnerabilities.md](vulnerabilities.md#the-end-of-life-of-a-runtime-r-vuln-038-r-vuln-056)).
    A format with a package view says whether its versions have a major and minor order: it implements `formats.VersionLiner` in its
    `cleanup.go` with a table test and names the `Lines` of its kit sample, or names `NoVersionLine` in its View fixture (kit check 11
    fails otherwise). Where some of its versions must outlive every cleanup rule (a tag clients resolve, the newest an index lists), it

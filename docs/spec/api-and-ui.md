@@ -2882,7 +2882,7 @@ werden, dass dafür beim Ausliefern nicht jedes mal viel Rechenzeit gebraucht wi
 
 | Format | Vulnerabilities | Malware scan | Signature |
 |---|---|---|---|
-| npm, NuGet | graded from advisories | yes | yes |
+| npm, NuGet | graded from advisories, the end of life of the runtime a version declares (**C · runtime end of life**, R-VULN-038) | yes | yes |
 | OCI | an image graded by its scan, its OS's end of life; a chart **N/A · Not an image** | yes | yes |
 | Debian, Ansible Galaxy, ClamAV, generic files | **N/A · Not scanned** | yes | Debian always **No signature** (the index is signed, not the package) |
 
@@ -7805,8 +7805,10 @@ Acceptance criteria:
 Priority: **P1** · Covers: quader-only
 
 - **The text** is the grade and the count that decides it, as R-VULN-038 words it: "E · 13 Critical", "C · OS end of life",
-  "S · no known vulnerabilities", "N/A · Queued"; the letter at weight 600. **The rule** is the sentence of R-VULN-038's
-  table; for S of an image "No known vulnerabilities, and the OS is supported".
+  "C · runtime end of life" (German "Support-Ende der Laufzeit"), "S · no known vulnerabilities", "N/A · Queued"; the letter at weight
+  600. **The rule** is the sentence of R-VULN-038's table; for S of an image "No known vulnerabilities, and the OS is supported"; for a C
+  the runtime's end of life made, "Runtime end of life: no more security updates for the runtime it needs". The words follow
+  `endOfLife.kind` of the grade (R-VULN-039).
 - **N/A is never said bare** (the owner, 2026-11-25; [Q-UI-1120](#q-ui-1120--na-says-its-state-in-a-word-and-its-sentence-is-the-cells-description)).
   Beside the N/A shield stands the word of the grade's `state` (R-VULN-039), the server's, never a sentence of the server's: "Queued",
   "Scanning", "No scanner", "No database", "No advisory data", "Scan failed", "Scanning off", "Not matched", "Internal", "Not scanned",
