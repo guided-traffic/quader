@@ -813,6 +813,12 @@ holds an owner, export class `data`, cascading with its claim, its principal and
 `package_owner.reason` admits `reserved` (the CHECK of 00015, `package_owner_reason_check`, replaced). Queries in
 [claims.sql](../../internal/meta/postgres/queries/claims.sql) and [ownership.sql](../../internal/meta/postgres/queries/ownership.sql).
 Expand phase only.
+**00212_vuln_dismissal_until** ([vulnerability-scanning.md](../spec/vulnerability-scanning.md) R-VULN-031, Q-VULN-320): `vuln_finding`
+gains `dismissed_until` (the end of a dismissal, NULL for none) and `status_before_dismissal` (one of the open statuses, the one an
+ended dismissal returns to), both data in backups as the table is, and the partial index `vuln_finding_dismissed_until` on
+`(dismissed_until, id) WHERE status = 'dismissed' AND dismissed_until IS NOT NULL` that the task `vuln-dismissal-expiry` reads
+(`VulnDismissalsEndedLock` in [vuln_api.sql](../../internal/meta/postgres/queries/vuln_api.sql)). One transactional step, as 00037 built
+the table's other indexes: the index covers the dismissed findings with an end only. Expand phase only.
 
 ## The database's repository of the image scanning (00089)
 

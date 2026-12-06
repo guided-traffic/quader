@@ -3811,7 +3811,7 @@ kind belongs to one queue, and
 | Queue | Kinds (table below) | Slots per replica (default, proposed) |
 |---|---|---|
 | `default` | API operations and work a request starts: retention runs, `vuln-evaluate`, `vuln-rescan` | 4 |
-| `maintenance` | the scheduled housekeeping: `gc`, `gc-full`, sweeps, cleanups, prunes, `data_migration_*`, `secrets-reencrypt`, `vuln-findings-retention` | 1 |
+| `maintenance` | the scheduled housekeeping: `gc`, `gc-full`, sweeps, cleanups, prunes, `data_migration_*`, `secrets-reencrypt`, `vuln-findings-retention`, `vuln-dismissal-expiry` | 1 |
 | `index` | `nuget-symbol-index` and later index builds | 2 |
 | `delivery` | webhook deliveries (P1) | 8 |
 | `mirror` | `mirror-pass` (phase 6b); `mirror-dispatch` runs on `maintenance` (Q-ARCH-321) | 2 |
@@ -4004,6 +4004,7 @@ Normative rules:
 | `vuln-evaluate` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-011 (from M4b) | Queue `default`. Dedup key `vuln-evaluate`, `coalesce`. Its work is read from tables, never from `args`: the advisories queued in `vuln_pending_evaluation` and the full evaluations requested in `vuln_source_state`, so an enqueue that a waiting job absorbs loses nothing (Q-VULN-18). Checkpoints after each batch. |
 | `vuln-rescan` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-011 (from M4b) | Dedup key `vuln-rescan:<repository id>`, `exclusive`; its manual trigger answers `409` with the running job. A run that finds other scanning inputs of its repository at its end than at its start runs again before it ends (Q-VULN-18). |
 | `vuln-findings-retention` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-014 (from M4b) | `exclusive` under its name; deletes in batches |
+| `vuln-dismissal-expiry` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-031 | `exclusive` under its name; returns ended dismissals in batches of 500 |
 | `mirror-dispatch` | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-053 (phase 6b) | Queue `maintenance` (Q-ARCH-321), `exclusive` under its name, every minute. Ensures a `mirror_state` row per remote in mode `mirror` and enqueues the due passes. |
 | `mirror-pass` | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-053 (phase 6b) | Queue `mirror`, which any process that claims jobs, or a pool of its own ([ha-and-helm.md](ha-and-helm.md) R-HA-062), claims. Dedup key `mirror-pass:<repository id>`, `exclusive`; `MaxAttempts: 1`, no timeout. The pass's state lives in `mirror_state` and `mirror_pending`, not in the job's checkpoint, so that a pass outlives its jobs: a release continues it in another process that claims the queue, and a lost lease, a failure or a long rate-limit wait end the job and the next dispatch continues it under the fence of Q-ARCH-287. |
 

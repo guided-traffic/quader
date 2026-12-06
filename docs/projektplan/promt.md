@@ -2585,6 +2585,34 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   gone with the rule), subtests in `TestR_AUTHZ_022_RolesAndBindingsOverHTTP` and `TestR_AUTHZ_022_RoleBindings`; the web specs of
   the role bindings and the members screen. Every payload is a few rows; the run time of each leg falls (the 20 rounds of concurrent
   unbinds and the three race trials are gone).
+- **W-DM, time-limited dismissals (R-VULN-031), 2026-12-06: built in a builder's worktree, landing pending.** The plan
+  `.dev/wdismiss-plan.md`. **The owner's two answers (2026-12-06, as the lead relayed them):** D2, what a finding returns to when its
+  dismissal ends: "it returns to the status it had before it was dismissed" (option b,
+  [Q-VULN-320](../spec/vulnerability-scanning.md#q-vuln-320--a-finding-whose-dismissal-ends-returns-to-the-status-it-had-before-it-was-dismissed));
+  D1, whether a dismissal ends by itself: "Risk accepted" ends after 90 days by default, every other reason stays dismissed permanently
+  unless the triager sets an end (option c,
+  [Q-VULN-321](../spec/vulnerability-scanning.md#q-vuln-321--a-dismissal-for-an-accepted-risk-ends-after-90-days-every-other-reason-is-permanent)).
+  What landed: `dismissedUntil` on the finding, the merge patch, the bulk body and the CSV (422 `in_past`, `too_far`, `not_allowed`);
+  migration `00212_vuln_dismissal_until` (numbered at landing: `dismissed_until`, `status_before_dismissal`, a partial index); the task
+  `vuln-dismissal-expiry` (`13 * * * *`, queue `maintenance`) returns ended dismissals in the reopen's shape (`dismissal_expired`, `block:
+  set` and the journal entry when it blocks again); a re-detection after the end returns the same way; the dialog's *Dismissed for*
+  (Permanently, 30 days, 90 days, 1 year, Until a date) whose value follows the reason until touched; *Dismissed until* in the status
+  cell and on the finding page, which reads itself again every 30 s; the history row *Dismissal ended*; the Bastion catalogue strips
+  `dismissedUntil` with the other triage members. No knob: the default lives in the dialog, the API's default is permanent. Decided by
+  the development agent: [Q-VULN-322](../spec/vulnerability-scanning.md#q-vuln-322--a-dismissal-ends-by-an-hourly-task-in-the-shape-of-a-reopen-and-tells-nobody-in-advance)
+  (hourly task, no notice, no metric); gap [H-2630](../spec/vulnerability-scanning.md#h-2630--an-ending-dismissal-tells-nobody-in-advance).
+  The package page's findings were not given a timer of their own: they already read again whenever the version report's counts change
+  (`version-findings.ts`), and an end always changes the counts (dismissed is not open). **Tests and cost:** unit `internal/vuln/triage`
+  (`TestR_VULN_013_Validate`'s eight new rows, `TestR_VULN_013_ValidateBulk`, `TestR_VULN_031_Target`, `TestR_VULN_031_TheStatusAfterADismissal`,
+  `TestR_VULN_031_TheEndOfADismissalIsRecordedInTheShapeOfAReopen`; ms, no data), unit `internal/vuln/evaluate`
+  (`TestR_VULN_031_ARedetectionAfterTheEndReturnsAsTheEndWould`, ms), unit `internal/api/v1` (`TestR_VULN_031_TheEndOfADismissal`, ms),
+  `internal/vuln` and `internal/config` (the task's default, extended), web unit (`vulnerability-finding.spec.ts` four tests, about
+  1 s; one assertion in `vulnerability-report.spec.ts`), two dialog states (`triage-dismiss-risk`, `triage-dismiss-date`, about 2 s of
+  `make ui-states` per language), two render screens (`finding-dismiss` as admin, `security-dismissed` as auditor, EN and DE), and the
+  integration test `TestR_VULN_031_ADismissalEndsAndTheBlockSetInTriageReturns` (area `vulnblock`, 10.5 s on the loaded machine, most of it the worker replica's start and the claim of the job, one tarball of 192
+  bytes; it starts a worker replica beside the web replica and moves the end into the past by SQL instead of waiting). Every leg: the
+  shard that runs `vulnblock` gains about 10 s, the web unit job about 1 s, the UI states about 4 s; nothing per format, no e2e, no
+  kind leg.
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
   `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,

@@ -53,6 +53,11 @@ you may read.
 comment of up to 4,000 characters stays in the history. Tick several rows and select **Change status** to change them at once; the dialog
 reports each one's result.
 
+**Dismissed for** says how long the dismissal lasts: **Permanently**, **30 days**, **90 days**, **1 year** or **Until a date** (until the
+end of that day). It starts at **90 days** for **Risk accepted** and at **Permanently** for every other reason. When the time is over,
+Quader returns the finding within the hour to the status it had before: a blocked version is refused again, and the finding counts in
+the grade again. The status then reads **Dismissed until** the end; the history says **Dismissal ended**. Nobody is told in advance.
+
 > [!WARNING]
 > **Block downloads** refuses the version to every client of that repository and of the virtual repositories over it, with `403`. It
 > applies to that repository only. A malicious package is blocked without triage; dismissing its finding lifts the block.

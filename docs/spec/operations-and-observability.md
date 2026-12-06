@@ -3148,6 +3148,7 @@ shared key is offered again on the next scheduler tick, so it is postponed, neve
 | `vuln-image-scan` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-033: finds a manifest whose wake-up was lost, one stored before the image scanning was switched on and those of a restored installation; queue `vuln`, coalesce | `*/5 * * * *` (vulnerability-scanning.md) |
 | `limits-cleanup` | [usage-and-limits.md](usage-and-limits.md) R-LIM-028: folds hourly usage rows older than 30 days into the daily sums, deletes expired usage rows, sums and blocks, and the rules and usage of deleted users, groups and technical tokens | `25 3 * * *` (usage-and-limits.md) |
 | `vuln-findings-retention` | From M4b, R-VULN-014: deletes findings resolved longer than `vulnerabilities.findings.resolved_retention` ago | `50 3 * * *` (vulnerability-scanning.md) |
+| `vuln-dismissal-expiry` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-031: returns every dismissed finding whose end has passed to the status it had before it was dismissed, a block set in triage with it; queue `maintenance`, exclusive | `13 * * * *` (hourly, vulnerability-scanning.md) |
 | `malware-scan` | [malware-scanning.md](malware-scanning.md) R-MAL-004: discovery of blobs without a verdict, orphans, the cycle's marks; enqueues the job of the same name on the queue `malware` | `*/5 * * * *` (malware-scanning.md) |
 | `malware-sync-db` | [malware-scanning.md](malware-scanning.md) R-MAL-010: asks the updater `malware-updater-freshclam` for a new set of ClamAV's database and stores it in `upstream/clamav`, or reads it from the repository an installation names | `*/30 * * * *` (malware-scanning.md) |
 | `signature-verify` | [signatures.md](signatures.md) R-SIG-011: the discovery of the job of the same name, which asks the formats for the signatures of items in batches from a cursor; queue `signatures`, coalesce | `*/5 * * * *` (signatures.md) |
@@ -3229,6 +3230,7 @@ maintenance:
     vuln-sync-kev: {enabled: true, schedule: "41 */6 * * *"}           # default (proposed); from M4b, owned by vulnerability-scanning.md R-VULN-025
     vuln-sync-eol: {enabled: true, schedule: "29 */6 * * *"}           # default; owned by vulnerability-scanning.md R-VULN-025, R-VULN-056
     vuln-findings-retention: {enabled: true, schedule: "50 3 * * *"}   # default (proposed); from M4b, owned by vulnerability-scanning.md R-VULN-025
+    vuln-dismissal-expiry: {enabled: true, schedule: "13 * * * *"}     # default; owned by vulnerability-scanning.md R-VULN-031
     # secrets-reencrypt is manual-only: no entry; one here stops startup
     remote-cache-cleanup: {enabled: true, schedule: "0 3 * * *"}       # default; owned by storage.md R-STOR-045
     # webhook-retention and support-bundle-expiry are specified, not built: until a replica
