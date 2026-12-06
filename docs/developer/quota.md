@@ -6,7 +6,7 @@ the owner's #68). A quota is opt-in: no repository and no project has one until 
 | What | Where it lives | Who sets it |
 |---|---|---|
 | A repository's quota | `storage.quota` of the repository document (bytes, ≥ 1 MiB), local repositories only | the project's Owner, `repositories:write-config` |
-| A project's quota | `project_storage_quota` (migration `00209_storage_quotas`), `/api/v1/projects/{projectKey}/storage-quota` | `limits:write` (instance administrator) |
+| A project's quota | `project_storage_quota` (migration `00212_storage_quotas`), `/api/v1/projects/{projectKey}/storage-quota` | `limits:write` (instance administrator) |
 | A scope at its quota | `storage_limit_state`, written by the task `quota-watch` | nobody; transient |
 
 ## The admission

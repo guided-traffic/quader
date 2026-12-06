@@ -5,7 +5,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
-// Registration of the tables of 00209_storage_quotas (storage.md R-STOR-029): a project's quota is an administrator's decision and
+// Registration of the tables of 00212_storage_quotas (storage.md R-STOR-029): a project's quota is an administrator's decision and
 // data; the state of a scope at its quota is transient, derived again by the next run of quota-watch from the restored figures, which
 // writes the transitions of the restored state.
 func init() {

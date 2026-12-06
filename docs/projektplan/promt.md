@@ -2136,7 +2136,7 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
 - **W68-A built (2026-12-06): repository and project storage quotas** (#68, [R-STOR-029](../spec/storage.md#r-stor-029--quotas-and-capacity-thresholds),
   [R-STOR-049](../spec/storage.md#r-stor-049--the-storage-of-a-project), plan `.dev/w68-plan.md`). A local repository's `storage.quota` (the
   project's Owner) and a project's quota (`limits:write`, `GET/PUT/DELETE /api/v1/projects/{projectKey}/storage-quota`, migration
-  `00209_storage_quotas`, audit `storage.quota.changed`) refuse a client upload with `507 quota_exceeded` (`quota`, `scope`, `limitBytes`,
+  `00212_storage_quotas`, audit `storage.quota.changed`) refuse a client upload with `507 quota_exceeded` (`quota`, `scope`, `limitBytes`,
   `usedBytes`, the sentence, no `Retry-After`; OCI `413 SIZE_INVALID` with it) before its body is read, in one statement that reads the
   gross figure with the unfolded deltas (`internal/quota`): `/files/`, every format's `Ingest()` Spool and Link, the upload sessions'
   start, appends and finalize; one admission per request. Never asked: deletes, downloads, cleanup, moves, remote fills (O1), the
@@ -2144,8 +2144,8 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   repository's scheduled deletions would free and, for members, the project's figures with `cachedBytes`); the repository list's and the
   project's Size read the same gross number (folded plus unfolded). The task `quota-watch` (every minute) writes `storage.quota.reached`
   and `storage.quota.cleared` once per transition (`storage_limit_state`). The refusal uses the code `quota_exceeded`
-  that W68-C registered (`errs.CodeQuotaExceeded`), and its rejection counter `blob.Metrics.UploadRejected`; migration number 00209
-  because W68-C holds 00207 and the backup verification 00208. Screens: project settings (Size against the quota with the
+  that W68-C registered (`errs.CodeQuotaExceeded`), and its rejection counter `blob.Metrics.UploadRejected`; migration number 00212
+  because W68-C holds 00207, the backup verification 00208, the runtimes' end of life 00209, the local administrator's security keys 00210 and the name reservations 00211. Screens: project settings (Size against the quota with the
   meter, the quota field for administrators), the project and repository lists (meter where a quota is set), a local repository's
   settings (Storage quota, advanced), the repository page's line from 80 %, the upload dialogs' refusal, the three audit names;
   rendered in English and German, light and dark, 1,440, 1,024 and 390 px with a seed of quotas at 27 %, 85 %, 88 % and over its quota
