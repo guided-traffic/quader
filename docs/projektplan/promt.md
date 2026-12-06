@@ -2038,6 +2038,22 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   take the stamp but must ask it to hold back); [security/bastion.md](../security/bastion.md) H-2582 (a Bastion token moves the
   statistics of its distributed repositories). Tests: 5 unit (milliseconds, the bound test 0.5 s), integration `bastioniface` (about 1 s),
   `bastion` (inside the existing downloads test, about 1 s per variant; the world's stats flush set to 1 s), `cleanup` (about 4 s).
+- **Finding, run 47547099617 (2026-12-05, head 83673f3ab, W82-E): `TestValkeyClientFollowsASentinelFailover` red once, green in the
+  next run on 95903719e without a change (flake, not chased in this run).** The same day's lesson of run 47536082195 stands for every
+  landing: the lander runs its own full gate (build, `make generate-check`, `make lint`, the coverage tool's `-check` and `-links`,
+  `make web-test`, `make web-i18n-check`, `make ui-layout-test`, `make test` and the integration areas a change touches, with
+  `conventions` and `postgres`) before every push, also of a fix.
+- **The owner on the column Security of a list of packages, 2026-12-06: "Wieso bekomme ich bei Schwachstellen so eine unübersichtliche
+  Darstellung? Schwachstellen sind ohne Befund und Malware konnte auch nicht gefunden werden. Das ware doch mal zwei Befunde"** (screenshot
+  of the Upstream registries' packages: "[S] keine Befunde" over "✓ Geprüft"; ubuntu "[B] 2 Befunde · 2 behebbar"). **Cause:** the two
+  lines of `quader-security-cell` (#114 e) are the words of the two former columns Vulnerabilities and Malware scan, whose headers named
+  the subject; in the joint column Security neither line names its subject, and the two good results speak in two forms ("no findings",
+  a count; "Checked", the act). Options put to him: (a) each line names its subject in the same form, result then subject ("[S] keine
+  Schwachstellen" / "✓ keine Malware", "[B] 2 Schwachstellen · 2 behebbar"; the malware line's other states "Malware gefunden",
+  "Malware ungeprüft", "Malware nicht prüfbar"; the signatures' age stays in the hover), recommended; (b) one line "keine Befunde" when
+  both are clean, two only when one of them has something; (c) back to two columns. **The owner, 2026-12-06: "Option A"** — built for
+  every place that shows the cell (project, repository, namespace, search, Upstream registries, Bastion, the version tables), and for
+  the words of the same states wherever a list shows only one of the two (the owner's rule of 2026-11-19); preview before landing.
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
   `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,
