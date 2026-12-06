@@ -64,7 +64,7 @@ func TestM3Migrations(t *testing.T) {
 		}
 	})
 
-	t.Run("R-NUGET-010 NuGet's tables carry no trigram index, and pg_trgm lives in Quader's schema (Q-API-274)", func(t *testing.T) {
+	t.Run("R-NUGET-010 NuGet's tables carry no trigram index, and pg_trgm lives in Quader's schema", func(t *testing.T) {
 		if n := scalar[int](t, admin, `SELECT count(*) FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace
 		                               WHERE e.extname = 'pg_trgm' AND n.nspname = $1`, schemaName); n != 1 {
 			t.Errorf("pg_trgm in the schema %s: %d rows", schemaName, n)

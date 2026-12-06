@@ -27,9 +27,10 @@ says when suggestions return. The filter button at the end of the field narrows 
 
 ## How a name is matched
 
-Packages are found in this order, the closest first: the name equals your text, starts with it, has a word that starts with it, holds
-it (from three characters), or has a word like it (from four characters: a letter missing, one too many or another in a longer word,
-as in `quadrsetup` for `QuaderSetup`). Case does not matter, also for letters such as `Ö`. A typo in a short word may not be found.
+Packages are found in this order, the closest first: the name equals your text, starts with it, has a word that starts with it, or
+holds it (from three characters). Then come names with a word like your text (from four characters): a letter missing, one too many or
+another in a longer word, as in `quadrsetup` for `QuaderSetup`. Case does not matter, also for letters such as `Ö`. A typo in a short
+word may not be found.
 
 ## The results page
 

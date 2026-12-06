@@ -46,9 +46,7 @@ an update of the server's C library or ICU and silently corrupt the indexes buil
 | CloudNativePG | `bootstrap.initdb` with `encoding: UTF8`, `localeCollate: C`, `localeCType: C` (the operator's defaults) |
 | A managed service, or by hand | `CREATE DATABASE quader TEMPLATE template0 ENCODING 'UTF8' LOCALE_PROVIDER libc LC_COLLATE 'C' LC_CTYPE 'C'` |
 
-The search needs PostgreSQL's extension `pg_trgm` (contrib; trusted, so the database's owner may install it). The migration creates it
-in Quader's schema; the official PostgreSQL image and CloudNativePG's images ship it. A server without it, or a database where it lives
-in another schema, stops the migration with the command that fixes it.
+The search needs PostgreSQL's extension `pg_trgm`; the migration installs it.
 
 ## Get the chart
 
