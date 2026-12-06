@@ -157,6 +157,15 @@ A finished response is not left half delivered by an exiting replica either: a c
 bytes the peer has not acknowledged is held until it has (at most the commit grace), and one that is cut or still overdue is reset,
 so the client never takes a truncated body for a complete one and learns of a cut at once (Q-ARCH-187).
 
+## Checksum files (R-STOR-010)
+
+A checksum file beside a file (`<file>.sha256`, `.sha512`, `.sha1`, `.md5`) is decided twice: on its own path and on the file's, so a
+path pattern narrows it as it narrows the file (Q-STOR-642). Its answer is the blob row's digest, which the file's description shows to
+the same readers; the download gates do not apply to it. An uploaded one is checked against the computed digest and never stored when
+it differs, so a declared digest is always the content's. One uploaded before its file binds only the same uploader's upload of that
+file (Q-STOR-641): a holder of `deploy` cannot make another's upload fail by declaring a wrong checksum first, and holds at most
+10,000 such declarations per repository, each for `storage.sidecars.pending_ttl`.
+
 ## Buffers and restarts
 
 The download statistics and the repository activity are write-only buffers of a replica, flushed in batches and at shutdown; a crash
@@ -221,6 +230,7 @@ The gaps of the spec pages whose mechanism this page describes:
 - [H-552](../spec/storage.md#h-552--a-deduplication-hit-across-projects-can-be-told-apart-by-its-timing): a deduplication hit across projects can be told apart by its timing; it is H-13's signal, accepted by the owner for the cross-project case.
 - [H-14](../spec/storage.md#h-14--one-principal-holds-its-share-of-every-replicas-spool-and-many-principals-together-the-whole): one caller's bodies in flight hold at most its share of a replica's spool (50 %, at least one upload of `storage.upload.max_size`), but that share on every replica at once, and several callers together the whole.
 - [H-131](../spec/formats/generic.md#h-131--generic-content-is-served-as-stored-to-whoever-can-read-it): generic content is served as stored, to whoever can read it.
+- [H-2820](../spec/storage.md#h-2820--a-checksum-file-read-through-a-bastion-reaches-the-main-installation-every-time): a checksum file read through a Bastion reaches the main installation every time.
 
 ### H-659 · A delete job outlives the expiry of the credential that queued it
 

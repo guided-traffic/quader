@@ -1,6 +1,6 @@
 # Generic format
 
-Status: the local class is built (milestone M1: R-GENERIC-001 to R-GENERIC-008, R-GENERIC-016 to R-GENERIC-018; the format registers the class
+Status: the local class is built (milestone M1: R-GENERIC-001 to R-GENERIC-008, R-GENERIC-016 to R-GENERIC-018, and the checksum files of R-GENERIC-019; the format registers the class
 `local` alone, [generic.go](../../../internal/formats/generic/generic.go)). Not built: the remote class (R-GENERIC-009) and the virtual
 class (R-GENERIC-010); of R-GENERIC-011, the copy and move of items (the management API has no item copy or move operation), while its
 first rule, that a generic repository refuses nothing on format grounds, is R-GENERIC-004's and built; R-GENERIC-012, which waits for a
@@ -282,7 +282,6 @@ Of the configuration document of R-REPO-004 a generic local repository uses:
 | `layout` | read-only | `generic` (R-GENERIC-003) |
 | `priorityMember` | no | answers 422 `not_applicable` when `true` (no priority members for a format without package names) |
 | `local.packageOwnership`, `local.ownershipDomain`, `local.autoClaim` | no | 422 `not_applicable`: ownership and claims act on package names, and a generic item has none (R-AUTHZ-018) |
-| `local.caps` | no | 422 `not_applicable`: caps count package version groups (R-REPO-007) |
 | `storage` | yes | owned by [storage.md](../storage.md) |
 | `remote`, `virtual` | no | 422 `not_applicable` on a local repository |
 
@@ -479,6 +478,27 @@ Acceptance criteria:
   `TestR_AUTHZ_016_HiddenExistence`).
 - The catalogue's public set leaves the repository out (`TestR_GENERIC_018_TheCatalogueLeavesAnUnlistedRepositoryOut`); only a format
   that declares `Unlistable` takes the member (`TestR_GENERIC_018_OnlyAnUnlistableFormatIsUnlisted`).
+
+### R-GENERIC-019 · Checksum files beside a file
+Priority: **P1** · Covers: quader-only
+
+The generic format declares the catalogue fact `ChecksumSidecars` ([storage.md](../storage.md) R-STOR-010): curl, wget, PowerShell
+and the build tools that deploy raw files fetch and upload `<file>.sha256`, `.sha512`, `.sha1` and `.md5` beside a file, and `/files/`
+answers and checks them as R-STOR-010 specifies.
+
+- `curl -fsS …/files/web/generic-local/tools/w.bin.sha256` answers the file's SHA-256 in lowercase hex, which `sha256sum -c` reads
+  with the file's name after it; `.sha512`, `.sha1` and `.md5` alike, without any checksum file ever being uploaded.
+- `curl -T w.bin.sha256 …/tools/w.bin.sha256` before or after `w.bin` states the digest the client expects; a digest that differs is
+  refused with `409 checksum_mismatch`, and nothing is stored.
+- Through `/files/` a name ending in one of the four suffixes is a checksum file wherever no item has that path; the browser's upload
+  stores it as the file it is.
+
+Acceptance criteria:
+
+- Kit check 26 runs over the format and passes; a skip of it is refused (`TestR_STOR_010_KitChecksumSidecars`).
+- Through the stack, the four reads, an upload before and after the file, the bound and the sweep
+  (`TestR_STOR_010_ChecksumFiles` in `test/integration/files`).
+
 
 ## Non-conformant content and other formats
 

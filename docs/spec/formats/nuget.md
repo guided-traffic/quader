@@ -724,8 +724,8 @@ API ([package publish](https://learn.microsoft.com/en-us/nuget/api/package-publi
 - **Tombstones.** Every removal of a version from a local repository writes a `nuget_tombstone`
   row with the SHA-512 of the removed `.nupkg`, in the transaction that removes the version: hard
   delete through the protocol (R-NUGET-007), raw and management deletes (R-NUGET-005), a move to
-  another repository (R-NUGET-005), cleanup policies and repository caps
-  ([storage.md](../storage.md), P1). Unlisting and evicting a remote cache entry write none.
+  another repository (R-NUGET-005) and the cleanup rules
+  ([storage.md](../storage.md) R-STOR-040). Unlisting and evicting a remote cache entry write none.
   Tombstones survive the trash can and its purge. Restoring the version from the trash can
   (R-STOR-023) removes its tombstone in the restore transaction, because the original bytes come
   back. No API, UI or `quader admin` operation removes a tombstone, and a push of identical bytes is

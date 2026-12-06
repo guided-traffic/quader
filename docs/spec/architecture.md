@@ -809,6 +809,7 @@ quader/
 │   ├── textfold/                # the one case fold of text: Fold, Words, PrefixQuery, Pattern (leaf layer, R-HA-013, Q-HA-511)
 │   ├── rowfilter/               # a listing's row decision as data a statement applies, and its evaluation in Go (leaf layer, Q-API-489)
 │   ├── upstreamurl/             # the one builder of an upstream address: Join, Dir, Path, each segment encoded once (leaf layer, R-REPO-025)
+│   ├── sidecar/                 # the checksum files beside a stored file: Split, Body, Parse, Mismatch (leaf layer, storage.md R-STOR-010)
 │   ├── hopmark/                 # the loop mark of a remote's upstream requests (leaf layer, R-REPO-025)
 │   ├── panics/                  # Go and Contain: every goroutine of the request path, a panic logged and contained (leaf layer, R-ARCH-028)
 │   ├── syncwrite/               # the copy of a large local write, flushed every 32 MiB (leaf layer, vulnerability-scanning.md Q-VULN-225)
@@ -3348,13 +3349,24 @@ pages. Two more are specified on 2026-11-23
     the rows; a format whose lists cannot names why (`NoHeld`: a Debian remote's signed upstream indexes; its virtual repository keeps
     the version listed, [formats/debian.md](formats/debian.md) R-DEB-025). A format without the class remote skips it with the reason.
 
+Check 26 is specified with the checksum files ([storage.md](storage.md) R-STOR-010, built in `checks_sidecars.go`):
+
+26. Checksum files, for a format that declares the catalogue fact `ChecksumSidecars`: `Classify` puts `<path>.sha256`, `.sha512`,
+    `.sha1` and `.md5` of every content path of the fixture at the file's coordinate (kind `Content`, its package and version); a format
+    whose protocol is `/files/` is held to the shared answer of `internal/sidecar` over a file the Host stored (the path splits back to
+    the file, the answer is its digest in lowercase hex, an uploaded answer parses back to it, a differing one is `409
+    checksum_mismatch`); a format with a protocol of its own gives `Fixture.Sidecars` cases, each read through its routes for the four
+    algorithms and answered `200` `text/plain` with the stored file's digest. A format that does not declare the fact gives no such
+    case. A declaring format cannot skip it; in process, bytes, milliseconds.
+
 A check that cannot apply to a format is skipped in the format's test with a stated reason (generic
 has no routes, no clients and no package names); a skip without a reason fails the check, so a
 later class cannot pass a check vacuously. The kit also refuses a skip that the format contradicts:
 checks 1, 3, 7, 12 and 13 on a format that has routes, check 4 on one with a remote adapter, check 5 with a
 virtual adapter, check 6 with an `Upload` route, check 8 with clients, setup templates or a guide, check 9 with
 package names or a route that writes, check 10 with package names, check 11 with a view adapter, check 14 with a
-vulnerability adapter, check 15 with wiki content, checks 16 and 17 with a `Download` route. Checks 2 and 18 are never skipped. A check with nothing to run over (an empty fixture) fails unless it
+vulnerability adapter, check 15 with wiki content, checks 16 and 17 with a `Download` route, check 26 on a format that declares
+`ChecksumSidecars`. Checks 2 and 18 are never skipped. A check with nothing to run over (an empty fixture) fails unless it
 is skipped. npm and NuGet skip no check (`TestR_ARCH_010_NoCheckIsSkipped`); what a check of theirs does not look at
 is an entry of `NoRevision` or `NoContent`, each with its reason, in the format's `conformance_test.go`.
 

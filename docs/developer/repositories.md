@@ -239,11 +239,11 @@ The format catalog is [internal/formats/catalog](../../internal/formats/catalog/
 `ReaderOptions.Catalog` and `Options.Catalog` take a `*catalog.Registry`; nil is the process registry, so a test passes a
 registry of its own (see `testCatalog` in [validate_test.go](../../internal/repository/validate_test.go)). There is no
 mirror of the facts in this package or in the composition root. The model validates class, layout and the members that only
-some formats have (`PackageNames`, `PriorityMembers`, `PinsAndClaims`, `Caps`) against the entry. The decision point reads
+some formats have (`PackageNames`, `PriorityMembers`, `PinsAndClaims`) against the entry. The decision point reads
 the same entry for the package-name rule and the exposure facts (`catalog.Names`, `catalog.Exposure`). A remote format's upstream
 presets (`catalog.Facts.UpstreamPresets`, R-REPO-062) are read through `DefaultPreset()` (the URL an omitted `url` takes) and
 `PresetFor(url)` (the preset of a stored URL); `GET /api/v1/formats` serves them as `upstreamPresets`. The generic format sets none
-of them, so `priorityMember`, `local.packageOwnership`, `ownershipDomain`, `autoClaim` and `local.caps` answer
+of them, so `priorityMember`, `local.packageOwnership`, `ownershipDomain` and `autoClaim` answer
 `not_applicable` (R-GENERIC-008). `OwnershipDefault` is the `packageOwnership` of a format's local repositories while their
 document sets none (npm and NuGet: `enforce`): `applyOwnershipDefault` in [validate.go](../../internal/repository/validate.go)
 stores it on every create and update, so a replace or a merge patch that drops the member reverts it to the default and `off`

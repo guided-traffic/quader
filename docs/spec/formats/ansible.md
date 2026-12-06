@@ -122,7 +122,7 @@ Format registration (R-REPO-003):
 | Cache periods of a remote | metadata 600 s, not-found 300 s (the periods of the other formats for a mutable index) |
 | Pattern subject | `name`: the collection `<ns>.<name>` |
 | Package names | yes: the normalized `<ns>.<name>` (R-ANS-002); the documents of roles have a package name of their own (R-ANS-020) |
-| Priority members, pin rules, namespace claims | yes (R-ANS-022); repository caps no |
+| Priority members, pin rules, namespace claims | yes (R-ANS-022); checksum files beside a file no |
 | `packageOwnership` default of a local repository | `enforce` |
 | Package document | `collections/<ns>/<name>/collection.json`: a remote answers the shadowing check by asking for it (R-REPO-048) |
 | `ChecksumAlwaysVerified` | `true` (R-ANS-018: the archive digest is part of the protocol); the policies `ignore` and `pass-through` are refused with 422 `not_applicable` |

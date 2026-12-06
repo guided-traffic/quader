@@ -3942,6 +3942,36 @@ have to remember them, and one that forgets reserves only `quader.`.
 
 **Spec:** [api-and-ui.md](spec/api-and-ui.md) R-API-086, Q-API-490; [architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-334 · The format contract trades the fact Caps for ChecksumSidecars
+
+**Status:** Decided by the development agent on 2026-12-06, building the owner's O1 (a) of the storage plan ("Option A, vielleicht
+sprechen wir ein andermal nochmal darüber") and the development agent's O2 (a). It changes the frozen format contract and raises
+`ContractVersion` to 21.
+
+**Context.** `catalog.Facts.Caps` said whether a format supports repository caps (R-REPO-007); it was false for every format and only made
+`local.caps` answer `not_applicable`. The owner chose no repository caps beside the cleanup rules' `keepNewest` (Q-STOR-643). The checksum
+files of R-STOR-010 need the opposite kind of fact: whether a format's clients fetch and upload `<file>.sha256` and its kind beside a
+file, so that its protocol answers them from Quader's own digests and a new format states it once.
+
+**Decision.**
+- `catalog.Facts.Caps` goes (a removal: `ContractVersion` 21, every format moves). `local.caps` leaves the repository document, `caps`
+  leaves `GET /api/v1/formats`.
+- `catalog.Facts.ChecksumSidecars` is added: true for generic, false for npm, NuGet, OCI, Debian, Ansible Galaxy and the ClamAV
+  definitions. `GET /api/v1/formats` serves it as `checksumSidecars`. A declaring format answers through the leaf `internal/sidecar`, which
+  the format allowlist admits; the generic layer does it for `/files/`.
+- Kit check 26 holds a declaring format to it (the classification of a checksum file at its file's coordinate, the shared answer or the
+  format's own sidecar cases) and refuses its skip; a format that does not declare it gives no sidecar case.
+- `internal/formats/testdata/contract.txt` changes in the same change.
+
+**Consequences.** A new format states one boolean. Maven, path-shaped like generic, declares it and calls `internal/sidecar` from its
+routes with one sidecar case per route that serves a file (milliseconds in the kit). No format had caps to lose.
+
+**Alternatives considered.** Keeping `Caps` false everywhere for a later return of the caps: a fact nobody can set is a knob the owner
+did not ask for. A list of path-shaped formats in the generic layer instead of a fact: the contract's rule that a format's behaviour is
+declared by the format.
+
+**Spec:** [storage.md](spec/storage.md) R-STOR-010, Q-STOR-640, Q-STOR-643; [architecture.md](spec/architecture.md) R-ARCH-010 (check 26).
+
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
 **Status:** Decided by the owner's words of 2026-11-26 ("Wir brauchen eine Art Scan-Controller, der die Reihenfolge und Abfolge der
@@ -14072,6 +14102,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 <details>
 <summary>Q-STOR: 281 questions</summary>
+277 questions on [spec/storage.md](spec/storage.md).
+
+<details>
+<summary>Q-STOR: 277 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14362,6 +14396,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-625](spec/storage.md#q-stor-625--a-sets-repositories-are-part-of-its-document-a-repository-chooses-its-own-sets) | A set's repositories are part of its document, a repository chooses its own sets | Decided by the development agent | (a) The set's document carries its repositories, under its `If-Match`; a repository's settings choose its sets with `manage` on it (`PUT …/repositories/{repoKey}/property-sets`), raising each set's revision | — |
 | [Q-STOR-626](spec/storage.md#q-stor-626--a-virtual-repositorys-properties-are-its-serving-members-read-only) | A virtual repository's properties are its serving member's, read only | Decided by the development agent | (a) The read answers the properties of the item the virtual repository serves: the routing's members, local first, then the remote members' caches, the first that holds the path and that the caller may read, named by `resolvedFrom`; no upstream is asked; a write is `405` | — |
 | [Q-STOR-627](spec/storage.md#q-stor-627--the-header-quader-properties-is-strict-rfc-8941-with-numbers-and-tokens-as-text) | The header Quader-Properties is strict RFC 8941, with numbers and tokens as text | Decided by the development agent | (a) RFC 8941's dictionary: lower-case keys, strings and inner lists of strings, RFC 9651 display strings; an integer, a decimal or a token taken as its text; parameters, booleans, byte sequences and dates refused | — |
+| [Q-STOR-640](spec/storage.md#q-stor-640--checksum-files-are-answered-from-quaders-digests-with-no-policy-per-repository) | Checksum files are answered from Quader's digests, with no policy per repository | Decided by the development agent in the storage plan of 2026-12-06 (its O2, recorded in promt.md with the owner's answer to O1: "no knob unasked") | (a) No setting: every checksum file is answered from Quader's digests; an uploaded one is checked against them, `409` when it differs, before or after its file | [ADR-334](#adr-334--the-format-contract-trades-the-fact-caps-for-checksumsidecars) |
+| [Q-STOR-641](spec/storage.md#q-stor-641--a-checksum-file-sent-before-its-file-binds-only-its-uploaders-upload) | A checksum file sent before its file binds only its uploader's upload | Decided by the development agent | (a) A declaration binds the upload of the same uploader key (`authz.Subject.UploaderKey`; the anonymous callers share one) | — |
+| [Q-STOR-642](spec/storage.md#q-stor-642--a-checksum-file-is-decided-on-its-own-path-and-its-files-and-is-the-files-metadata) | A checksum file is decided on its own path and its file's, and is the file's metadata | Decided by the development agent | — | — |
+| [Q-STOR-643](spec/storage.md#q-stor-643--no-repository-caps-a-cleanup-rules-keepnewest-is-the-one-way-to-bound-versions) | No repository caps: a cleanup rule's keepNewest is the one way to bound versions | Decided by the owner on 2026-12-06 | (a) No separate caps; "keep the newest N" of a cleanup rule is the one way | [ADR-334](#adr-334--the-format-contract-trades-the-fact-caps-for-checksumsidecars) |
 
 </details>
 

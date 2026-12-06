@@ -42,9 +42,10 @@ quotas are P1.
 | File | Responsibility |
 |---|---|
 | [files/files.go](../../internal/files/files.go) | `Service`, `Options`, `Caller` (`Access`, `Subject`, `Actor`, `Source`, `Recheck`), the `Access` and `Items` interfaces, `decide` and `coordinate` (with the format's package and version), `recorder` (the `Extra` that records the allowed write), `locate` and `target.resolved` |
-| [files/formats.go](../../internal/files/formats.go) | the seam to the formats: `PathClass`, `Removal`, `Formats` (`Classify`, `ServeCheck`, `RawDeploy`, `CheckRemoval`); `classify`, `classifier` (the `authz.Classifier` of a listing), `admits` (the patterns on the package for a format whose patterns match names), `Classified` (the coordinate of the items operations' shared step) |
+| [files/formats.go](../../internal/files/formats.go) | the seam to the formats: `PathClass`, `Removal`, `Formats` (`Classify`, `ServeCheck`, `RawDeploy`, `ChecksumSidecars`, `CheckRemoval`); `classify`, `classifier` (the `authz.Classifier` of a listing), `admits` (the patterns on the package for a format whose patterns match names), `Classified` (the coordinate of the items operations' shared step) |
 | [files/deploy.go](../../internal/files/deploy.go) | `Deploy`: the coarse check, admission, spool, the fine check (`overwrite`), the commit through `items.Store.Commit`, folder creation |
 | [files/download.go](../../internal/files/download.go) | `Stat` (PostgreSQL only), `Open`, `Served` |
+| [files/sidecars.go](../../internal/files/sidecars.go), [sidecar](../../internal/sidecar/sidecar.go), [items/sidecars.go](../../internal/items/sidecars.go), [rawfiles/sidecar.go](../../internal/api/rawfiles/sidecar.go) | the checksum files beside a file (R-STOR-010): `sidecarRead` (a read `Stat` resolves where no item lives), `deploySidecar` and `applySidecars` (the pending declarations checked in a file's commit); the leaf `sidecar` (`Split`, `Body`, `Parse`, `Mismatch`, `MaxPending`); the store's `DeclareSidecar`, `ApplyPendingSidecars`, `SweepPendingSidecars` (the task `sidecar-sweep`, [wire_sidecars.go](../../internal/app/wire_sidecars.go)); the answers `serveSidecar` and `writeSidecar` |
 | [files/children.go](../../internal/files/children.go) | `ItemInfo`, `Stats`, `Children` (the per-entry decision is the store's `Visibility` callback) |
 | [files/delete.go](../../internal/files/delete.go) | `Delete`: the decisions, then `items.Store.Delete` with the subtree check as its callback and, in its `Extra`, the recorded write and the format's `CheckRemoval` |
 | [items/](../../internal/items/) | the store; see [items.md](items.md) |
@@ -173,6 +174,26 @@ A folder without its trailing slash is `301` to the URL with it; the folder (or 
 HTML for `Accept: text/html`, JSON otherwise, in pages (`limit`, `cursor`), names HTML-escaped and every link `./` plus the
 percent-encoded name.
 
+## Checksum files
+
+A repository whose format declares `catalog.Facts.ChecksumSidecars` (the generic format; `Formats.ChecksumSidecars` asks the
+catalogue) answers `<file>.sha256`, `.sha512`, `.sha1` and `.md5` where no item has that path (R-STOR-010):
+
+- **Read.** `Stat` finds no item, `sidecarRead` splits the path, decides `read` on the file's path as well (Q-STOR-642), looks the
+  file up and returns `Resolved.Sidecar`; `serveSidecar` writes the hex of the blob row's digest through the document header set. No gate,
+  no download count, no content address (a Bastion passes it through, H-2820).
+- **Upload.** After `deploy` was decided on the request's path, `sidecarPath` finds no item there and `deploySidecar` decides `deploy` on
+  the file's path, reads at most 4 KiB, parses the first word (`sidecar.Parse`), decides again after the body and hands the declaration to
+  `items.Store.DeclareSidecar`: one transaction that locks the file (`LockSidecarFile`), compares, and records the declared digest (201)
+  or keeps a row of `pending_sidecars` for the uploader (202) under `sidecar.MaxPending`.
+  The UI's content route sets `DeployRequest.Literal`: its upload stores the file it is given (Q-STOR-642).
+- **The file's commit.** `deployFile`'s `Extra` runs `ApplyPendingSidecars` before the recorded write: it takes the uploader's rows of the
+  path (`TakePendingSidecars`) and refuses the commit with 409 when a live one differs; the rows stay then (the rollback), so the client
+  corrects its checksum file or waits out `storage.sidecars.pending_ttl`.
+
+The statements are in [sidecars.sql](../../internal/meta/postgres/queries/sidecars.sql); the format's side is kit check 26
+([checks_sidecars.go](../../internal/formats/formattest/checks_sidecars.go)).
+
 ## Delete
 
 `Delete` decides `delete` on the path, then hands the subtree to `items.Store.Delete` with the decision on every item as its
@@ -256,7 +277,8 @@ the request's index (`Decider.Begin(ctx, sub, key)`, R-ARCH-011 step 2, Q-ARCH-4
 | Tier | Where | Proves |
 |---|---|---|
 | unit | [internal/files](../../internal/files/files_test.go), [internal/items](../../internal/items/items_test.go), [edge](../../internal/api/edge/) (`content_test.go`, `conditional_test.go`, `digest_test.go`, `links_test.go`), [rawfiles](../../internal/api/rawfiles/) (`rawfiles_test.go`, `access_test.go`), [httpserver/content_test.go](../../internal/httpserver/content_test.go) | the generic layer's decisions on one holder and the post-body re-check, the content response (R-ARCH-007 headers, 200/206/304/412/416, HEAD without an open, abort on a failed body, counting), range and conditional rules, `Repr-Digest`, the item description, the directory index escaping, invalid paths before everything else, one index per request, route parity with the document, the content header wrapper |
-| integration | [test/integration/files](../../test/integration/files/) | E1.4 (201 then 200, a range of 100 bytes, digest mismatch, `evil.svg`), R-GENERIC-002 to -007, hidden existence byte for byte, the overwrite permission, listings filtered by grants, folder and job deletes, statistics and activity, the 500 MiB upload through the spool (heap and spool file measured), a download cut at the shutdown deadline and resumed on another replica, uploads during a rollout restart, concurrent writers and the folder protocol, the item store's commit order and rollback and the delete hooks ([items.md](items.md)), the repository API (contract suite of E1.6, validation, ETag views, merge patch, delete job, idempotency across replicas) |
+| unit | [files/sidecars_test.go](../../internal/files/sidecars_test.go), [sidecar](../../internal/sidecar/sidecar_test.go), kit check 26 ([kit_sidecars_test.go](../../internal/formats/formattest/kit_sidecars_test.go)) | the checksum files: the path rule, the hex answer, the parse, both decisions, pending and recorded declarations; in memory, milliseconds |
+| integration | [test/integration/files](../../test/integration/files/) | E1.4 (201 then 200, a range of 100 bytes, digest mismatch, `evil.svg`), the checksum files (`TestR_STOR_010_ChecksumFiles`: the four reads, an upload after and before the file, another uploader, the bound of 10,000 and the sweep; about 4 s, bytes), R-GENERIC-002 to -007, hidden existence byte for byte, the overwrite permission, listings filtered by grants, folder and job deletes, statistics and activity, the 500 MiB upload through the spool (heap and spool file measured), a download cut at the shutdown deadline and resumed on another replica, uploads during a rollout restart, concurrent writers and the folder protocol, the item store's commit order and rollback and the delete hooks ([items.md](items.md)), the repository API (contract suite of E1.6, validation, ETag views, merge patch, delete job, idempotency across replicas) |
 
 Run the area with the shared stack:
 `set -a; . .dev/integration/env; set +a; go test -count=1 -tags integration ./test/integration/files/...`.
@@ -266,5 +288,5 @@ Valkey is not part of it: nothing in the transfer needs it.
 
 ## Decisions
 
-[Q-STOR-17 to Q-STOR-21, Q-STOR-143 to Q-STOR-146](../spec/storage.md#decisions), [Q-ARCH-40 to Q-ARCH-43, Q-ARCH-206 to Q-ARCH-208](../spec/architecture.md#decisions),
+[Q-STOR-17 to Q-STOR-21, Q-STOR-143 to Q-STOR-146, Q-STOR-640 to Q-STOR-642](../spec/storage.md#decisions), [Q-ARCH-40 to Q-ARCH-43, Q-ARCH-206 to Q-ARCH-208](../spec/architecture.md#decisions),
 [Q-GENERIC-6](../spec/formats/generic.md#decisions), [Q-API-32 to Q-API-34](../spec/api-and-ui.md#decisions).

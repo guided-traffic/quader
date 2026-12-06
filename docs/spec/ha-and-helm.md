@@ -1270,8 +1270,7 @@ this list:
 
 - **Storage maintenance runs.** Garbage collection, the orphan sweep, retention runs, the scrub and
   remote-cache cleanup are kept apart by exclusive job keys in the job table
-  ([architecture.md](architecture.md) R-ARCH-016), not by a lease; cap enforcement claims its
-  outbox rows with `FOR UPDATE SKIP LOCKED` ([storage.md](storage.md) R-STOR-044). Their safety
+  ([architecture.md](architecture.md) R-ARCH-016), not by a lease. Their safety
   rests on row locks and, for S3 deletes, on the hand-over rule of [storage.md](storage.md)
   R-STOR-024: two overlapping runs cannot delete a referenced blob, so exclusion is an efficiency
   property there ([storage.md](storage.md) Q-STOR-13). They write through the main pool and need no
@@ -3865,11 +3864,11 @@ ALTER TABLE system_state
   ADD COLUMN deletions_paused_reason text;
 ```
 
-- GC, the orphan sweep, retention runs, cap enforcement ([storage.md](storage.md) R-STOR-044) and
+- GC, the orphan sweep, retention runs and
   remote-cache cleanup (R-STOR-045) MUST check the pause before every batch of deletions, and skip
   the batch while it is set. A paused collection or sweep run ends with `result.paused: true`; a
-  paused retention run ends `stopped` with `error.code = deletions_paused`; cap enforcement claims
-  nothing while the pause is set (R-STOR-024, R-STOR-026, R-STOR-040, R-STOR-044, R-STOR-045).
+  paused retention run ends `stopped` with `error.code = deletions_paused`
+  (R-STOR-024, R-STOR-026, R-STOR-040, R-STOR-045).
 - `quader admin maintenance pause-deletions --reason …` sets the pause by hand, for example
   before a planned restore drill. A pause that is already set keeps its time and reason; a change writes the audit event
   `system.deletions_paused`.

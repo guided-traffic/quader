@@ -492,9 +492,8 @@ availability only.
   switched on, `availability.mode: offline` (R-REPO-041, R-REPO-042, R-REPO-030), and the `mirror` section: after the restore the
   remote stores what the tightened setting refused, asks an upstream an administrator took offline, or mirrors again what was
   excluded. Real when the upstream was compromised after the restore point.
-- **What a local repository accepts from clients.** `storage.checksumPolicy` raised to `verify-client` and lowered upload limits
-  ([R-STOR-010](../spec/storage.md#r-stor-010--client-checksum-policy-and-digest-sidecar-files)): deploys the tightened policy
-  refused are accepted again.
+- **What a local repository accepts from clients.** Lowered upload limits (`storage.maxUploadSize`,
+  [R-STOR-004](../spec/storage.md#r-stor-004--upload-pipeline-admission-spool-and-single-pass-hashing)): uploads the tightened limit refused are accepted again.
 - **npm.** `serveRemovedVersions` switched off ([R-NPM-026](../spec/formats/npm.md#r-npm-026--versions-removed-upstream)): a remote
   serves the cached tarball of a version its upstream removed again. `latestGuard` switched on, and `latestStrategy` and
   `distTagStrategy` changed (R-NPM-030): a publish moves `latest` again, and a virtual repository merges the dist-tags as before.

@@ -1674,8 +1674,8 @@ T-16; "F4" means it stays in FULL.md F4 for a later phase; "Not offered" means Q
 | PKG-DOCKER-025 Delete a multi-platform tag | Built through `DELETE` by digest and the item store | R-OCI-018 |
 | PKG-DOCKER-026 Tag syntax | Built | R-OCI-002 |
 | PKG-DOCKER-027 Overwrite permission | Built through `overwrite` | R-OCI-006, R-OCI-013 |
-| PKG-DOCKER-028 Maximum unique tags | F4, with the repository caps (R-REPO-007, R-STOR-044) | Deferred |
-| PKG-DOCKER-029 Retention of overwritten tags | F4, with the repository caps | Deferred |
+| PKG-DOCKER-028 Maximum unique tags | A cleanup rule's `keepNewest` bounds the tags of each image; there are no repository caps | [storage.md](../storage.md) R-STOR-038, Q-STOR-643 |
+| PKG-DOCKER-029 Retention of overwritten tags | The manifest an overwritten tag pointed at is kept for the untagged retention; no count of kept revisions | R-OCI-018, [storage.md](../storage.md) Q-STOR-643 |
 | PKG-DOCKER-030 Shared download statistics | F4 | Deferred |
 | PKG-DOCKER-031 Deleting images and tags | Built | R-OCI-018, R-OCI-019 |
 | PKG-DOCKER-032 Promotion | F4, with copy and move (R-STOR-019) | Deferred |
@@ -1708,7 +1708,7 @@ T-16; "F4" means it stays in FULL.md F4 for a later phase; "Not offered" means Q
 | Entry | Decision | Where |
 |---|---|---|
 | PKG-OCI-001 Three classes | Built; one format for Docker and OCI | R-OCI-001, Q-OCI-1 |
-| PKG-OCI-002 Local settings (tag limits, retention) | F4, with the repository caps | Deferred |
+| PKG-OCI-002 Local settings (tag limits, retention) | The cleanup rules and the untagged retention; no tag limit among the settings | R-OCI-018, [storage.md](../storage.md) R-STOR-038, Q-STOR-643 |
 | PKG-OCI-003 Proxying OCI registries | Built; the `ns` parameter is ignored | R-OCI-021, Q-OCI-13 |
 | PKG-OCI-004 Virtual repositories | Built; the lists are merged per request, decided for the caller in every member (Q-OCI-161) | R-OCI-027 |
 | PKG-OCI-005 Addressing | Built | R-OCI-001 |
@@ -2014,7 +2014,6 @@ tag, and the manifest it pointed at stays pullable by digest until the untagged 
 | Catalog ID | Priority | Note |
 |---|---|---|
 | PKG-DOCKER-014 | P2 | Docker login through a browser session (a credential helper); tokens from the UI cover it. |
-| PKG-DOCKER-028, PKG-DOCKER-029, PKG-OCI-002 | P1 | Tag caps and kept tag revisions arrive with the repository caps (R-REPO-007, R-STOR-044), which need the format's version-group hook. |
 | PKG-DOCKER-030 | P2 | Download statistics shared across the tags of a digest. |
 | PKG-DOCKER-032, PKG-OCI-012 | P1 | Promotion and moving referrers with their subject arrive with copy and move (R-STOR-019). |
 | PKG-DOCKER-036 | P2 | Fetching and caching foreign layers; their manifests are accepted and served (R-OCI-013). |

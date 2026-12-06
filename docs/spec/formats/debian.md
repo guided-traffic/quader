@@ -111,7 +111,7 @@ Format registration (R-REPO-003):
 | Cache periods of a remote | metadata 600 s, not-found 300 s (Q-DEB-29) |
 | Pattern subject | `name`: the binary package name |
 | Package names | yes; normalization is the identity after the grammar of R-DEB-002 (upper case is refused, never folded) |
-| Priority members, pin rules and namespace claims | yes; repository caps no |
+| Priority members, pin rules and namespace claims | yes; checksum files beside a file no |
 | `packageOwnership` default of a local repository | `enforce` |
 | Package document | none: `PackageDocumentPath` reports `ok` false, because an APT archive has no document per package; a remote answers the shadowing check from its parsed index rows (R-DEB-023, Q-REPO-270) |
 | `VerifyAnnouncedDigests` | `false`: a by-hash digest is always verified because it addresses the file (the remote adapter's `DigestAddressed`, R-DEB-021); a pool file is verified when a parsed index names its digest (R-DEB-022) |

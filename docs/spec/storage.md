@@ -2,10 +2,13 @@
 
 Status: built, except R-STOR-010 (the client checksum policy and digest sidecars), R-STOR-019
 (copy and move), R-STOR-022 and R-STOR-023 (the trash can), R-STOR-029's
+Status: built, except R-STOR-009 (properties at deploy time), R-STOR-019 (copy and move), R-STOR-020 and R-STOR-021 (item properties and property sets), R-STOR-022 and R-STOR-023 (the trash can), R-STOR-029's
 capacity thresholds (and with them the member `quota` of the storage summary, Q-STOR-370; its repository and project quotas are built),
-R-STOR-043 to R-STOR-045
-(build cleanup, repository caps, the unused remote-cache expiry) and R-STOR-034's `proxy_credentials_file`, which a replica refuses at
-start; the format hook `VersionGroup` is not in the contract (below). The cleanup rules (R-STOR-037 to R-STOR-042) are built.
+R-STOR-043 and R-STOR-045
+(build cleanup, the unused remote-cache expiry) and R-STOR-034's `proxy_credentials_file`, which a replica refuses at start. The
+cleanup rules (R-STOR-037 to R-STOR-042) are built; there are no repository caps beside them, a rule's `keepNewest` bounds what a
+repository keeps ([Q-STOR-643](#q-stor-643--no-repository-caps-a-cleanup-rules-keepnewest-is-the-one-way-to-bound-versions), the
+owner's O1 of 2026-12-06).
 
 This page specifies how Quader keeps package content and the metadata that describes it: the
 content-addressed blob store on one or several S3-compatible object-store connections (INV-4,
@@ -59,7 +62,7 @@ Catalog entries of the three source pages that this page does not own:
 |---|---|---|
 | ART-006, ART-040, ART-041, ART-048, ART-049 | [api-and-ui.md](api-and-ui.md) | UI screens; they consume the APIs specified here. |
 | ART-031 | [authorization.md](authorization.md) | Effective permissions of an item are an evaluation of the permission model. |
-| ART-050, RMT-017, RMT-021, RMT-028, REPO-019, REPO-025, REPO-027 | [repositories-and-proxy.md](repositories-and-proxy.md) | Repository settings and remote-cache metadata semantics. This page specifies the storage mechanisms those settings drive (R-STOR-014, R-STOR-044, R-STOR-045). |
+| ART-050, RMT-017, RMT-021, RMT-028, REPO-019 | [repositories-and-proxy.md](repositories-and-proxy.md) | Repository settings and remote-cache metadata semantics. This page specifies the storage mechanisms those settings drive (R-STOR-014, R-STOR-045). |
 | OPS-065 | [operations-and-observability.md](operations-and-observability.md) | The task framework: schedules under `maintenance.tasks.<name>`, the task and job API, job visibility (R-OPS-019). The storage tasks run on it; their semantics, parameters and results are specified here (R-STOR-025 to R-STOR-028, R-STOR-045; Q-STOR-10). |
 | SRCH-008 | no page yet | Checksum search; the indexes it needs are defined in R-STOR-003. |
 
@@ -72,7 +75,6 @@ offer, used throughout this page:
 | `OnCommit` | inside the commit transaction of an upload and of a remote artifact fill (`CommitEvent.Origin`) | Create or update the package and version rows, mark the lead item, write format metadata. The event carries the `PackageWriter` bound to the transaction, which increments `packages.rev_seq` on every write of generic rows (once per package per transaction), and the format's data port (R-STOR-003, architecture.md R-ARCH-009). |
 | `OnItemsRemoved`, and the optional `OnItemsRestored` | inside the delete transaction (milestone M2; reason `delete` only). The trash, move and restore transactions run them from P1: until the trash exists the item store has no restore hook and `OnItemsRestored`, an optional interface found when the format registers (`formats.ItemsRestorer`, Q-ARCH-256), is never called | Keep format indexes consistent (an npm packument no longer lists a removed version); the event names each removed item and the version it belonged to, and carries the `PackageWriter`, which increments `packages.rev_seq`. Formats with version tombstones write them on removal and remove a restored version's tombstone (R-STOR-022, R-STOR-023). The sync delete and every batch of the `items-delete` job raise it, in the removing transaction. |
 | `VersionLiner`, `CleanupProtector` (optional) | by the cleanup rules (R-STOR-038) | Name a version's release line, and the versions of a package no rule removes (npm dist-tag targets, Debian's newest per suite). A rule removes a version through the item store and `OnItemsRemoved`, so no hook of its own removes anything ([ADR-332](../decisions.md#adr-332--cleanup-rules-one-engine-over-every-formats-versions)). |
-| `VersionGroup` (P1; not yet in the contract) | after a push, for repository caps | Name the group whose variants a cap counts (snapshot base version, image name). It joins the contract as an optional interface with the caps it serves (R-ARCH-025, Q-ARCH-256). |
 
 ## Blob store layout
 
@@ -139,9 +141,8 @@ Priority: **MVP** · Covers: ART-008, STOR-004
   exist only for client compatibility and search and MUST NOT be used to decide that two contents
   are equal (deduplication, deploy by checksum).
 - Each file item MUST additionally keep the digests the deploying client declared (*declared
-  digests*), separately from the computed ones, together with a flag that records a declared
-  digest that disagreed with the content (only reachable through sidecar uploads, R-STOR-010; a
-  mismatching declaration on the upload request itself rejects the upload).
+  digests*), separately from the computed ones. A declared digest always equals the computed one: a declaration that disagrees
+  with the content is refused with `409`, on the upload request itself and as a checksum file (R-STOR-010), and never stored.
 - Digests MUST appear in: the deploy response (R-STOR-007), item information (R-STOR-016), listings
   (SHA-256 and SHA-1 per file, R-STOR-017), download responses (`ETag` and `Repr-Digest`,
   R-STOR-012) and digest sidecar files (R-STOR-010).
@@ -168,7 +169,7 @@ The tables below are the storage core. Other pages add tables and columns throug
 
 - `repositories` holds identity and class; the configuration document `config` belongs to
   [repositories-and-proxy.md](repositories-and-proxy.md) except its `storage` member, which this
-  page defines (`maxUploadSize`, `quota`, `downloadLinks` of R-STOR-014, `checksumPolicy`).
+  page defines (`maxUploadSize`, `quota`, `downloadLinks` of R-STOR-014).
 - `items` holds files and folders. A file references one blob. Folders are rows so that they can
   carry properties and be created explicitly; implicit folders (created as parents of a file) are
   removed when their last child goes, explicit ones stay.
@@ -284,7 +285,6 @@ CREATE TABLE items (
     declared_sha512    bytea,
     declared_sha1      bytea,
     declared_md5       bytea,
-    declared_mismatch  boolean NOT NULL DEFAULT false,
     explicit_folder    boolean NOT NULL DEFAULT false,
     generated          boolean NOT NULL DEFAULT false, -- format-generated metadata document
     version_id         bigint REFERENCES package_versions (id) ON DELETE SET NULL,
@@ -366,6 +366,18 @@ CREATE TABLE storage_usage_deltas (             -- append-only, folded by the wo
 );
 -- the fold takes rows in id order by the primary key; the one other index serves the mirror's byte bound
 CREATE INDEX storage_usage_deltas_repo ON storage_usage_deltas (repo_id) WHERE repo_id IS NOT NULL; -- 00203, CONCURRENTLY: one repository's unfolded deltas (repositories-and-proxy.md R-REPO-052, Q-REPO-159)
+
+CREATE TABLE pending_sidecars (                 -- a checksum file uploaded before its file (R-STOR-010); transient
+    repo_id    bigint NOT NULL,                 -- no foreign key: a deleted repository's rows expire with the sweep
+    path       text COLLATE "C" NOT NULL,       -- the file's canonical path
+    uploader   text NOT NULL,                   -- the uploader key; a declaration binds only its uploader's upload (Q-STOR-641)
+    algorithm  text NOT NULL CHECK (algorithm IN ('sha256', 'sha512', 'sha1', 'md5')),
+    digest     bytea NOT NULL,                  -- its length the algorithm's
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (repo_id, path, uploader, algorithm)
+);
+CREATE INDEX pending_sidecars_uploader ON pending_sidecars (repo_id, uploader); -- the bound of 10,000 per uploader and repository
+CREATE INDEX pending_sidecars_created ON pending_sidecars (created_at);         -- the task sidecar-sweep
 ```
 
 </details>
@@ -930,42 +942,61 @@ Acceptance criteria:
 - A file named `a;b=c.txt` uploaded to `…/files/web/generic-local/dir/a;b=c.txt` keeps its name and
   gets no property.
 
-### R-STOR-010 · Client checksum policy and digest sidecar files
+### R-STOR-010 · Checksum files beside a file
 Priority: **P1** · Covers: ART-009
 
-- Every repository has `config.storage.checksumPolicy`: `verify-client` or `trust-server`.
-  Default (proposed): `verify-client` for the Maven-family formats, `trust-server` for all
-  others.
-- A request for `<file>.sha256`, `<file>.sha512`, `<file>.sha1` or `<file>.md5` through `/files`
-  where no item with that exact path exists is a *sidecar* request:
-  - `trust-server`: answer `200` with the lowercase hex digest from the blob row
-    (`text/plain`).
-  - `verify-client`: answer `200` only if the client declared that digest and it matched; `404`
-    if it was never declared; `409` while a declared value disagrees.
-- A `PUT` of a sidecar path where the target file exists is not stored as an item: the body is
-  parsed as a hex digest and recorded as the declared digest of the target (match: `201`;
-  mismatch: `declared_mismatch = true`, answer `201` under `trust-server`, `409` under
-  `verify-client`). A sidecar uploaded before its file is kept in the short-lived PostgreSQL table
-  `pending_sidecars` and applied when the file arrives (`storage.sidecars.pending_ttl`), whichever
-  replica receives the file (INV-18).
-- A mismatching `Repr-Digest` on the upload of the file itself is always rejected (R-STOR-004);
-  the policy governs only declarations that arrive separately.
+A *checksum file* (sidecar) is the path of a file plus `.sha256`, `.sha512`, `.sha1` or `.md5`, which build tools fetch to check a
+download and upload to state what they deployed. A format opts in with the catalogue fact `ChecksumSidecars`
+([architecture.md](architecture.md) R-ARCH-008); the generic format does ([formats/generic.md](formats/generic.md) R-GENERIC-019),
+the formats whose clients read their digests from the format's documents (npm, NuGet, OCI, Debian, Ansible Galaxy, the ClamAV
+definitions) do not, and a checksum file is then a path like any other. A format that opts in answers them through `internal/sidecar`:
+the generic layer for `/files/`, the format's own route otherwise; kit check 26 holds it to that ([architecture.md](architecture.md)
+R-ARCH-010). There is no per-repository policy: Quader computes all four digests of every byte (R-STOR-002), so its own answer is
+always right ([Q-STOR-640](#q-stor-640--checksum-files-are-answered-from-quaders-digests-with-no-policy-per-repository)).
+
+- **Read.** `GET` or `HEAD` of a checksum file's path where no item has that exact path and the file exists answers `200`
+  `text/plain; charset=utf-8` with the lowercase hex of the file's digest from its blob row and nothing else. An item stored at the
+  exact path is served as itself. The read is decided as `read` on the request's path and on the file's
+  ([Q-STOR-642](#q-stor-642--a-checksum-file-is-decided-on-its-own-path-and-its-files-and-is-the-files-metadata)); the checksum
+  is the file's metadata, as its description is (R-STOR-016): the gates of a download (malware, vulnerabilities, signatures) do not
+  apply, and no download counts (R-STOR-015).
+- **Upload after the file.** A `PUT` of a checksum file's path where no item has that exact path and the file exists stores no item:
+  it needs `deploy` on the request's path and on the file's, the body's first word is parsed as hex of the algorithm's length (upper
+  or lower case, a file name after it as `sha256sum` writes it; at most 4,096 bytes; else `400 checksum_invalid`), and in one
+  transaction that locks the file: equal to the computed digest is `201` with the file's description, recorded as its declared
+  digest (R-STOR-016 `declaredDigests`); different is `409 checksum_mismatch` with the members `path`, `algorithm`, `declared` and
+  `computed`, and nothing is recorded.
+- **Upload before the file.** Where no file lives at the path yet, the declaration waits in the table `pending_sidecars` and the answer
+  is `202` with `{"path", "algorithm", "state": "pending", "expiresAt"}`. The file's commit transaction takes the uploader's
+  declarations of its path, whichever replica receives the file (INV-18): one that differs refuses the file with `409
+  checksum_mismatch` and nothing is stored (the declaration stays until a new upload corrects it or it expires); equal ones become
+  its declared digests. A declaration binds only the same uploader's upload
+  ([Q-STOR-641](#q-stor-641--a-checksum-file-sent-before-its-file-binds-only-its-uploaders-upload)), lives at most
+  `storage.sidecars.pending_ttl`, and an uploader holds at most 10,000 in a repository (`429 pending_checksums_limit` with
+  `Retry-After`; a constant, `sidecar.MaxPending`). The task `sidecar-sweep` removes the expired ones (R-OPS-019).
+- In a repository of a format that opts in, a client's upload of a name ending in one of the four suffixes where no item has its path
+  is a checksum file. The UI's upload (the content route of R-API-025) stores such a name as the file it is given, and an item
+  already at the path is replaced as any file (Q-STOR-642).
+- A mismatching `Repr-Digest` on the upload of the file itself is always refused (R-STOR-004).
+- Checksum files are not listed (R-STOR-017). Through a Bastion a checksum file is a `/files/` read like a file's; its answer carries
+  no content address, so the Bastion passes it through ([bastion.md](bastion.md) R-BAS-058, H-2820).
 
 Configuration:
 
 ```yaml
 storage:
   sidecars:
-    pending_ttl: 1h      # default (proposed)
+    pending_ttl: 1h      # default; at least 1m
 ```
 
 Acceptance criteria:
 
-- `mvn deploy` against a `verify-client` Maven repository uploads `.sha1` and `.md5` files; a
-  following `curl …/w-1.0.jar.sha1` returns the digest; a manual `curl -T wrong.sha1 …/w-1.0.jar.sha1`
-  makes the same request answer `409`.
-- In a `trust-server` generic repository, `curl …/widget.bin.sha256` returns the digest without
-  any sidecar ever being uploaded.
+- In a generic repository, `curl …/widget.bin.sha256` returns the digest without any checksum file ever being uploaded; `.sha512`,
+  `.sha1` and `.md5` alike.
+- `curl -T widget.bin.sha1 …/widget.bin.sha1` with the right digest answers `201`, and the item's `declaredDigests.sha1` holds it; a
+  wrong one answers `409 checksum_mismatch` naming both digests, and no item `widget.bin.sha1` exists.
+- A wrong `.sha256` uploaded before its file (`202`) makes the file's upload answer `409`; after the corrected checksum file the
+  file's upload answers `201`.
 
 ### R-STOR-011 · Multi-request upload sessions
 Priority: **P1** · Covers: quader-only
@@ -2167,7 +2198,6 @@ Priority: **MVP** · Covers: ART-027, ART-001
   "updatedAt": "2026-10-28T10:02:41.009Z",
   "digests": { "sha256": "…", "sha512": "…", "sha1": "…", "md5": "…" },
   "declaredDigests": { "sha512": "…", "sha1": "…" },
-  "declaredMismatch": false,
   "contentStatus": "ok",
   "package": { "name": "@acme/widget", "version": "1.4.0", "lead": true },
   "upstreamUrl": null,
@@ -2199,8 +2229,8 @@ Priority: **P1** · Covers: ART-028, ART-042
   (every name HTML-escaped, every link written as `./` followed by the percent-encoded name so that
   a name such as `javascript:x` stays a relative path, the same CSP as R-STOR-012 without
   `sandbox`, no scripts), JSON
-  (the same entries) otherwise. Under the repository's checksum policy (R-STOR-010) sidecar
-  entries appear next to files.
+  (the same entries) otherwise. Checksum files (R-STOR-010) are no items and are not listed: a client that wants one fetches it by
+  its path.
 - The HTML index is rendered by Quader, not stored content, so it carries no `Content-Disposition`.
   It still carries `nosniff` and `Cross-Origin-Resource-Policy: same-site` (`same-origin` when the
   session cookie authenticated the request, [architecture.md](architecture.md) R-ARCH-007). The core's writer
@@ -2542,8 +2572,7 @@ Priority: **P1** · Covers: ART-036, RET-038
 - With the trash can enabled, deletions of items in **local** repositories set `trashed_at`,
   `trashed_by` and a `trash_operation` id on every affected item (and version row) instead of
   removing them. This applies to user deletes (R-STOR-018), overwrites of user-deployed files
-  (R-STOR-005), retention policies unless they bypass it (R-STOR-037), and repository caps
-  (R-STOR-044). Remote-cache deletes, generated items and repository deletion bypass it.
+  (R-STOR-005), retention policies unless they bypass it (R-STOR-037). Remote-cache deletes, generated items and repository deletion bypass it.
 - Trashed items are invisible to every protocol endpoint, `/files`, listings and package
   metadata; they remain blob references, count toward physical storage, and do not count
   toward the storage quotas (R-STOR-029).
@@ -6577,7 +6606,7 @@ Acceptance criteria (built, [test/integration/cleanup](../../test/integration/cl
 - `POST /api/v1/cleanup-rules` with the key `disable-all` answers `422 reserved_name`.
 
 ### R-STOR-038 · Conditions, patterns and protections
-Priority: **P1** · Covers: RET-003, RET-004, RET-005, RET-006, RET-007, RET-008, RET-022
+Priority: **P1** · Covers: RET-003, RET-004, RET-005, RET-006, RET-007, RET-008, RET-022, RET-035, REPO-025, REPO-027
 
 - **Conditions** (`spec.conditions`); every given one holds (AND), and at least one is required, so a rule never selects a whole
   scope by accident:
@@ -6595,6 +6624,11 @@ Priority: **P1** · Covers: RET-003, RET-004, RET-005, RET-006, RET-007, RET-008
 - **The format's order** is the stored sort key ([api-and-ui.md](api-and-ui.md) Q-API-429): versions the format ranks, highest
   first, then the strings it does not rank (an image tag `latest`, `sha-1a2b`) newest first by their time (Q-API-431). The package's
   **latest version** is its highest release, else its highest pre-release, else the newest unranked string.
+- **Bounding a CI repository.** A rule with `keepNewest` alone removes every version but the newest N of each package, an image's
+  tags included: a CI that pushes on every commit is bounded by it within the rule's schedule
+  (`cleanup.min_schedule_interval`, 6 h by default, down to one minute). There is no separate cap on push
+  ([Q-STOR-643](#q-stor-643--no-repository-caps-a-cleanup-rules-keepnewest-is-the-one-way-to-bound-versions)); an image's removed tag
+  frees its layers after the untagged retention ([formats/oci.md](formats/oci.md) R-OCI-018) either way.
 - **Release lines** come from the format's optional `formats.VersionLiner` ([architecture.md](architecture.md) R-ARCH-008,
   [ADR-331](../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules)): a version's major, minor and patch and its
   line (an OCI tag's variant, so `-alpine` tags are measured against `-alpine` tags). The reference of a line is its latest release,
@@ -6840,68 +6874,6 @@ retention:
   build_retention_wait: 60s    # default (proposed); longest wait of a PUT with "wait": true
 ```
 
-### R-STOR-044 · Repository caps enforced on push
-Priority: **P1** · Covers: RET-035
-
-The caps themselves (maximum distinct snapshots per artifact, maximum distinct tags per image,
-kept revisions per overwritten tag) are repository settings owned by
-[repositories-and-proxy.md](repositories-and-proxy.md). This page specifies enforcement.
-
-- All three caps are counts (RET-035): distinct snapshot versions per artifact, distinct tag names
-  per image, kept revisions per tag name. Federated repositories are not part of the MVP (INV-5);
-  when they arrive, they use the same count semantics, not an age in days.
-- After a push, the format plug-in's `VersionGroup` (an optional interface added with the caps, R-ARCH-025) names the affected group, and the push's
-  commit transaction appends one row (repository, group, push time) to the table `cap_outbox`.
-  Rows are only inserted and deleted, never updated, so concurrent pushes to one group never wait
-  for each other or for enforcement.
-- A loop on every `worker` replica (R-STOR-046) runs every `retention.caps.interval`. One
-  iteration is one transaction: it locks up to 100 outbox rows with `FOR UPDATE SKIP LOCKED`,
-  evaluates each group among them, removes the oldest variants beyond the cap through the normal
-  delete path, oldest first, and deletes exactly the rows it locked. Each variant is removed by
-  the version row the evaluation read, so a tag re-pushed meanwhile, which has a new current
-  version row, is not removed.
-  - A push that commits during an iteration has a row the iteration did not lock, so its group is
-    evaluated again. No push is lost, as it would be with one upserted row per group, where a push
-    whose upsert met the row locked by a running evaluation would add nothing that the evaluation
-    could still see.
-  - A worker drained or lost mid-iteration rolls back, and its rows wait for another worker.
-  - Two workers may evaluate one group at once when they locked different rows of it. Each removes
-    only what is beyond the cap in the state it read, a variant the other already removed is
-    skipped, and removals take their locks oldest first, so the outcome is that of one evaluation
-    of the later state and the two cannot deadlock. No lease and no Valkey lock is involved.
-  - While the deletion pause of R-STOR-024 is set, the loop claims nothing.
-- "Oldest" is the earliest `created_at` of the variant's current version row: for a snapshot its
-  deploy time, for a tag the time the tag name last received a push (a re-pushed tag counts as
-  new). No tag name is exempt, `latest` included; a tag that keeps receiving pushes is never the
-  oldest.
-- Removals by caps go to the trash can when it is enabled (R-STOR-022), for snapshots and tags
-  alike, and are audited like any delete.
-- Enforcement is lazy: only groups that received a push are evaluated; lowering a cap does not
-  shrink groups until their next push.
-- For kept tag revisions, a revision is a hidden version row of the tag; when a tag is removed
-  by the tag cap or a policy, its kept revisions go with it.
-- A snapshot cap below 2 is rejected (an in-flight multi-file deploy would otherwise remove its
-  own siblings).
-
-Configuration:
-
-```yaml
-retention:
-  caps:
-    interval: 5m      # default (proposed)
-```
-
-Acceptance criteria:
-
-- With a tag cap of 3 on `docker-local`, pushing tags `t1`–`t4` of one image leaves `t2`–`t4`
-  within one interval; `t1` is in the trash can.
-- With the same cap, pushing `latest`, `t1`, `t2`, re-pushing `latest`, then pushing `t3` removes
-  `t1`, not `latest`.
-- With a tag cap of 3 and two `worker` replicas, 20 tags of one image are pushed concurrently
-  through three `web` replicas while the loop runs with `retention.caps.interval: 1s`. One
-  interval after the last push, exactly the 3 newest tags remain, `cap_outbox` is empty, and
-  `pg_stat_database.deadlocks` has not grown.
-
 ### R-STOR-045 · Unused remote-cache expiry
 Priority: **P1** · Covers: RET-036
 
@@ -6968,7 +6940,7 @@ load exceeds one replica (INV-12), so no mechanism on this page may depend on th
 | Uploads (R-STOR-004 to R-STOR-010), downloads (R-STOR-012 to R-STOR-014), item operations up to `storage.delete.max_sync_items`, remote-cache fills | `web` | Any replica serves any request; metadata in PostgreSQL, content in S3 |
 | Multi-request upload sessions (R-STOR-011, P1) | `web` | Session row and parts in PostgreSQL, bytes in one S3 multipart upload; each request may reach another replica |
 | Download-statistics buffer (R-STOR-015) | `web` | Per replica; flushed every interval and at shutdown, in item order |
-| Usage fold (R-STOR-003), cap enforcement (R-STOR-044, P1) | `worker`, every replica | Loops that lock their rows with `FOR UPDATE SKIP LOCKED`; any number of workers, no lease |
+| Usage fold (R-STOR-003) | `worker`, every replica | A loop that locks its rows with `FOR UPDATE SKIP LOCKED`; any number of workers, no lease |
 | Collection, orphan sweep, scrub, reconciliation, remote-cache cleanup (R-STOR-025 to R-STOR-027, R-STOR-045, R-STOR-056) | `worker` | Jobs of the queue `maintenance` with an exclusive dedup key in the job table (Q-STOR-10, Q-STOR-13); each walks every connection of the worker's configuration |
 | Storage summary (R-STOR-028) | `worker` | The task of [operations-and-observability.md](operations-and-observability.md) R-OPS-023; reads are served by any `web` replica from its snapshot table |
 | Cleanup runs, build retention, background deletes, copies, moves and trash restorations (R-STOR-018, R-STOR-019, R-STOR-023, R-STOR-040, R-STOR-043) | `worker` | Jobs of the queue `default` ([architecture.md](architecture.md) R-ARCH-016; a cleanup run exclusive per run, its start through the row lock of `cleanup_run_gate`, R-STOR-040); the task `cleanup-dispatch` on the queue `maintenance` |
@@ -7003,7 +6975,7 @@ load exceeds one replica (INV-12), so no mechanism on this page may depend on th
   - on `worker`: jobs are released with their checkpoints (R-STOR-025, R-STOR-026, R-STOR-045),
     retention runs continue on another worker (R-STOR-040), a collector waits for its S3 calls
     and hands its unfinished claims over before its job is released (R-STOR-024), and an
-    interrupted fold or cap iteration rolls back (R-STOR-003, R-STOR-044).
+    interrupted fold rolls back (R-STOR-003).
 
 Acceptance criteria:
 
@@ -7048,7 +7020,7 @@ leaves for storage.
   | `pending_sidecars` | `transient` | Declarations waiting for a file for at most `storage.sidecars.pending_ttl` |
   | `repository_usage`, `storage_usage_totals`, `storage_usage_deltas` | `data` | Exported, then recomputed by the restore (below) |
   | `storage_findings`, `storage_events`, `storage_counts` | `data` | The history of the stored content, most wanted after a disaster (R-STOR-108 to R-STOR-110, Q-STOR-515); the copies the restore writes as `missing` open findings of their own, and the task `storage-history` resolves the restored open findings no copy holds any more |
-  | every other table of this page | `data` | Items (trashed ones included), packages, versions, properties, download statistics, property sets, the cleanup rules, their marks, exceptions, runs and run items, `cleanup_run_gate` (its one row; a run caught running is failed `worker_lost` by the restored installation's dispatch), `cap_outbox` (pending cap evaluations; evaluating a group again is harmless) |
+  | every other table of this page | `data` | Items (trashed ones included), packages, versions, properties, download statistics, property sets, the cleanup rules, their marks, exceptions, runs and run items, `cleanup_run_gate` (its one row; a run caught running is failed `worker_lost` by the restored installation's dispatch) |
 
 - **Restore fix-ups.** In the fix-up transaction of R-BAK-022 the restore calls
   `storage_usage_recount()` (R-STOR-003), because the `blobs` filter drops rows that the exported
@@ -7231,7 +7203,7 @@ Durations use Go duration syntax (`h`, `m`, `s`; there is no `d` unit); sizes us
 (`KiB`, `MiB`, `GiB`). Runtime settings (trash can, system quota) live in PostgreSQL and are
 changed through `PUT /api/v1/settings/storage` with `If-Match` (R-STOR-022). Readiness has no storage key: the opt-in
 `health.require_object_store` belongs to R-OPS-001 (R-STOR-036). The internal loops
-(`storage.usage.fold_interval` and `retention.caps.interval` on every `worker` replica,
+(`storage.usage.fold_interval` on every `worker` replica,
 `storage.stats.flush_interval` on every `web` replica, R-STOR-046) are not maintenance tasks and
 keep their own interval keys. There is no storage key for Valkey: storage uses it only through
 [architecture.md](architecture.md) (R-STOR-046). Startup validation refuses
@@ -8164,7 +8136,7 @@ of unfinished claims at release, the end-of-run pass, `storage.gc.handover_delay
 other jobs, acceptance criteria with a paused and with a drained collector), R-STOR-005
 (`blob_wait_timeout` above twice `delete_settle`), R-STOR-025 (queue, job key, drain), R-STOR-040
 (dedup key, the run limit through `retention_run_gate`, drain, lost worker), R-STOR-041 (stop
-through the job state), R-STOR-044 (append-only `SKIP LOCKED` outbox), R-STOR-046.
+through the job state), R-STOR-044 (append-only `SKIP LOCKED` outbox; gone with the caps, Q-STOR-643), R-STOR-046.
 Cross-page: [ha-and-helm.md](ha-and-helm.md) R-HA-006 (garbage collection, the orphan sweep and
 retention runs leave the list of lease holders) and R-HA-002 (its acceptance criterion identifies
 the GC worker through `job.locked_by`, not `quader_lease_held`);
@@ -12657,6 +12629,80 @@ Status: **Decided by the development agent**; it stands until the owner objects.
 | (c) A lenient parser of its own grammar | Upper-case keys | A header no library writes and the next reader parses otherwise |
 
 **Applied in the spec:** R-STOR-009.
+### Q-STOR-640 · Checksum files are answered from Quader's digests, with no policy per repository
+
+Status: **Decided by the development agent** in the storage plan of 2026-12-06 (its O2, recorded in promt.md with the owner's answer to
+O1: "no knob unasked"); it stands until the owner objects. Built: [R-STOR-010](#r-stor-010--checksum-files-beside-a-file),
+[internal/sidecar](../../internal/sidecar/sidecar.go).
+
+Context: R-STOR-010 specified `config.storage.checksumPolicy` with `verify-client` (answer only a checksum the client uploaded, `404`
+otherwise) and `trust-server` (answer Quader's own). Quader computes all four digests of every byte in one pass (R-STOR-002), so its own
+answer is always right; under `verify-client` a file a curl or the UI stored without checksum files answers `404` to a build that fetches
+its `.sha1`, which then warns or fails though the bytes are right. A wrong checksum a client uploads is caught either way.
+
+| Option | For | Against |
+|---|---|---|
+| (a) No setting: every checksum file is answered from Quader's digests; an uploaded one is checked against them, `409` when it differs, before or after its file (chosen) | Nothing to choose; a build always finds its checksums; a wrong upload is refused, not recorded | A client that wants Quader to answer only what it uploaded has no way to say so |
+| (b) The setting as specified, `verify-client` the default for Maven-like formats | The specified behaviour | A `404` for content that is right; one more field in the advanced settings |
+| (c) (a) now, the setting only if a format's planner finds a client that needs `verify-client` | No knob until one is needed | The same as (a) until then |
+
+**Applied in the spec:** R-STOR-010 rewritten, R-STOR-002 (the flag `declared_mismatch` and the member `declaredMismatch` are gone: no
+declaration that differs is ever stored), R-STOR-016, R-STOR-017 (checksum files are not listed), R-STOR-003 (`storage` has no
+`checksumPolicy`). Revisit: when Maven's planner finds a client that needs `verify-client`, (c).
+
+### Q-STOR-641 · A checksum file sent before its file binds only its uploader's upload
+
+Status: **Decided by the development agent** (WS-C of the storage plan); it stands until the owner objects. Built:
+[sidecars.go](../../internal/items/sidecars.go), `00224_checksum_sidecars.sql`.
+
+Context: a declaration uploaded before its file refuses the file's upload with `409` when it differs. Applied to every upload of the path,
+a holder of `deploy` could block another's upload of a file it may not overwrite, for the lifetime of its declaration, by uploading a wrong
+checksum file first.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A declaration binds the upload of the same uploader key (`authz.Subject.UploaderKey`; the anonymous callers share one) (chosen) | A checksum file is a client's statement about its own deploy, as a build sends it; nobody blocks another's upload | A declaration made with one credential and a file uploaded with another are not checked against each other |
+| (b) Every upload of the path | The plan's first wording | One deployer blocks another's upload for `storage.sidecars.pending_ttl` |
+
+**Applied in the spec:** R-STOR-010, the table `pending_sidecars` (its key holds the uploader).
+
+### Q-STOR-642 · A checksum file is decided on its own path and its file's, and is the file's metadata
+
+Status: **Decided by the development agent**; it stands until the owner objects. Built: [sidecars.go](../../internal/files/sidecars.go).
+
+- **Two decisions.** Every request of `/files/` is decided on its path before an item is looked up (R-AUTHZ-016); whether the path is a
+  checksum file is known only after the lookup that finds no item there. The read or upload is then decided again on the file's path,
+  so it needs the action on both: a path pattern that admits `**/*.jar` and not `**/*.jar.sha1` refuses the checksum file. The other
+  way, deciding the file's path alone, would need the lookup before the decision.
+- **Metadata, not a download.** The checksum is a digest of the blob row, as the file's description shows it (R-STOR-016): the malware
+  gate, the vulnerability block and the signatures gate do not apply, no download counts (R-STOR-015) and the download limits admit
+  nothing; a file the gates refuse still answers its checksum.
+- **Not listed.** A listing shows what is stored; a folder of 1,000 files would grow to 5,000 derived rows.
+- **The UI's upload stores files.** A person who uploads `notes.md5` in the browser means that file; the content route (R-API-025)
+  stores it as given, and a read of its path then serves it as itself. Clients of `/files/` keep the checksum semantics.
+
+### Q-STOR-643 · No repository caps: a cleanup rule's keepNewest is the one way to bound versions
+
+Status: **Decided by the owner on 2026-12-06**, "Option A, vielleicht sprechen wir ein andermal nochmal darüber": option (a) of the
+storage plan's O1, a topic to come back to. Built: the caps are removed from the repository document, the catalogue and the spec.
+
+Context: R-REPO-007 and R-STOR-044 specified three counts per local repository (`local.caps`: `maxVariantsPerGroup`, `maxTagsPerImage`,
+`keptTagRevisions`), enforced after each push by an outbox and a worker loop. Only the refusal was built: no format could count a group
+(`catalog.Facts.Caps` was false for all, the hook `VersionGroup` never joined the contract). The cleanup rules of #82 keep the newest N
+versions of every package in the format's order (R-STOR-038), on a schedule of at most every 6 hours, configurable down to one minute;
+an OCI tag removed by any rule frees its layers only after the untagged retention's 90 days.
+
+| Option | For | Against |
+|---|---|---|
+| (a) No separate caps; "keep the newest N" of a cleanup rule is the one way (chosen) | One concept on one screen; nothing new to build; a cap on push would free no byte of an image sooner | A count is enforced within the rule's schedule, not within minutes of a push |
+| (b) A cleanup rule may also run after each push for the pushed package | One engine | One more choice in the editor; helps only formats whose removal frees bytes at once |
+| (c) The caps as specified | The specified behaviour | Two ways to say the same thing on the same screen; an outbox and a loop of their own |
+| (d) A hard cap refusing the push beyond N | A hard bound | Breaks a CI that pushes on every commit instead of bounding it |
+
+**Applied in the spec:** R-STOR-044 and [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-007 are removed (their catalogue
+entries RET-035, REPO-025 and REPO-027 are covered by R-STOR-038), `local.caps` leaves the repository document (an unknown member now),
+`caps` leaves `GET /api/v1/formats`, `retention.caps` and `cap_outbox` are gone, R-STOR-038 says how a rule bounds a CI repository. Maven's
+planner decides the unit of a snapshot for the cleanup engine when Maven arrives.
 
 ## What this does not cover
 
@@ -12777,3 +12823,10 @@ week of W-STOR did not take. Closed when matrix parameters are read in a format'
 Component: the properties of a package version (R-STOR-020, Q-STOR-621). Subject: a tag of a remote OCI repository, which owns no
 version row and therefore no lead item. Live today: the version page offers no properties for such a tag; its manifest's file has its
 own (`…/properties?path=<the manifest's path>`). What makes it real: a team that annotates images pulled through a remote by their tag.
+### H-2820 · A checksum file read through a Bastion reaches the main installation every time
+
+Component: the checksum files of `/files/` (R-STOR-010) through a Bastion ([bastion.md](bastion.md) R-BAS-058). Subject: a build that
+fetches `<file>.sha1` after each download of a generic repository a Bastion distributes. Live since the checksum files are built
+(2026-12-06). The answer is Quader's rendering of the blob row and carries no content address, so the Bastion keeps nothing and forwards
+every such read; the file itself it serves from its cache. What makes it real: many builds behind a Bastion that fetch the checksum files
+of a large file set; each read is some 100 bytes and one decision on the main installation. Not measured.

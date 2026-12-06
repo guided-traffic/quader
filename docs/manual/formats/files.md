@@ -64,13 +64,14 @@ quader_curl --fail "https://quader.example.com/files/web/assets/releases/?limit=
 - **Media type.** Without `Content-Type`, Markdown, text, JSON, YAML, TOML and CSV are recognized by their extension, anything else is `application/octet-stream`. Every file is served as a download, never as a page.
 - **List.** A page holds 1,000 entries (`limit` up to 10,000); `nextCursor` goes on as `cursor`.
 - **Properties.** The header `Quader-Properties` or `;key=value` right after the repository key (`/files/web/assets;build.number=17/…`) stores [properties](../use/properties.md) with the file; this needs **annotate** too.
+- **Checksum files.** `<file>.sha256`, `.sha512`, `.sha1` and `.md5` answer the file's checksum in hexadecimal; no list shows them. An uploaded one is checked: `201` when it matches, `409` when not. One uploaded before its file fails that file's upload if they differ.
 
 | Status | Code | Meaning |
 |---|---|---|
 | 401 | `invalid_token` | The token is unknown, expired or revoked, or the variable is empty |
 | 403 | `forbidden`, `not_admitted` | The token lacks the permission, or the patterns refuse the path |
 | 404 | `not_found` | The file, repository or project does not exist, or you may not read it |
-| 409 | `conflict`, `path_conflict` | Bytes differ from the `Repr-Digest`; a file where a folder is, or the other way round |
+| 409 | `conflict`, `checksum_mismatch`, `path_conflict` | Bytes differ from the `Repr-Digest` or a checksum file; a file where a folder is, or the other way round |
 | 413 | `payload_too_large` | Larger than the installation's or the repository's limit |
 | 422 | `reserved_property` | A property key below `quader.` or a format's namespace |
 

@@ -2500,6 +2500,26 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   bytes, bounds set to 3 items and 5 values, the API, deploy by header and matrix, `annotate` refused, a virtual repository, the sets;
   about 6 s). Per CI leg: unit +1 s, the shard of `files` +6 s, web +0 (only the generated types, the fixture and five audit names),
   e2e 0; with 25 formats the same, since a format adds nothing.
+- **WS-C built (2026-12-06), in a builder's worktree, landing pending: checksum files beside a file (R-STOR-010) and the repository
+  caps removed (the owner's O1 (a)).** What O1 decides was built and nothing more: no repository caps and no `checksumPolicy` setting
+  are built; `local.caps` (now an unknown member, 400), `catalog.Facts.Caps`, the formats list's `caps`, R-REPO-007 and R-STOR-044 are
+  removed, their catalogue entries RET-035, REPO-025 and REPO-027 are covered by R-STOR-038, which says how `keepNewest` bounds a CI
+  repository ([Q-STOR-643](../spec/storage.md#q-stor-643--no-repository-caps-a-cleanup-rules-keepnewest-is-the-one-way-to-bound-versions),
+  the topic stays on the list to come back to). Checksum files: the leaf `internal/sidecar`, the catalogue fact `ChecksumSidecars`
+  (generic declares it, `GET /api/v1/formats` serves it as `checksumSidecars`), `GET`/`HEAD` of `<file>.sha256|.sha512|.sha1|.md5`
+  answered from the blob row, `PUT` checked (201, `409 checksum_mismatch` with both digests, `400 checksum_invalid`), one before its
+  file kept in `pending_sidecars` (202) and checked in the file's commit, at most 10,000 per uploader and repository (`429
+  pending_checksums_limit`), the task `sidecar-sweep` (`*/10 * * * *`), kit check 26, `declared_mismatch` and `declaredMismatch`
+  dropped; the format contract goes to version 21 (`Caps` traded for `ChecksumSidecars`, ADR-334); migration
+  `00224_checksum_sidecars` (renumbered at landing; `pending_sidecars` has no foreign key, its rows of a deleted repository expire). Decided by the development agent: Q-STOR-640 (no policy, O2),
+  Q-STOR-641 (a declaration binds only its uploader's upload), Q-STOR-642 (decided on both paths; metadata, no gate, not listed; the UI's upload stores a name like `notes.md5` as a file); gap
+  H-2820 (a checksum read through a Bastion is forwarded every time). Tests: unit `internal/sidecar` (3 tests, strings), `internal/files`
+  (9 subtests in memory), kit check 26 (`kit_sidecars_test.go`, 6 subtests; generic's run of it), `internal/bastion/engine` (a checksum file forwarded each time,
+  never kept), each in milliseconds;
+  integration `TestR_STOR_010_ChecksumFiles` in `test/integration/files` (one replica, a file of 18 bytes, 10,000 rows of 16 bytes
+  inserted by one statement for the bound: about 4 s). Per push: unit under a second, the `files` shard about +4 s. Per format: one that
+  opts in adds the fact and, with a protocol of its own, one sidecar case per route that serves a file (milliseconds); one that does
+  not adds nothing.
 - **Search D-S1 presented, 2026-12-06 (find a piece inside a word, "setup" in `QuaderSetup.msi`):** (a) yes, with PostgreSQL's
   extension `pg_trgm` (trusted in the pinned `postgres:18.6`), recommended — Q-API-274 (the development agent's own rule of no
   extension) named this as its reason to reconsider; (b) an index Quader builds itself; (c) no, whole name or start of a word. **The

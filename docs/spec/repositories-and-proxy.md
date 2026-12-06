@@ -1,6 +1,6 @@
 # Repositories and pull-through proxy
 
-Status: built, except R-REPO-007 (repository caps), R-REPO-014 (batch operations), R-REPO-015 (quick setup), R-REPO-018 (nested virtual
+Status: built, except R-REPO-014 (batch operations), R-REPO-015 (quick setup), R-REPO-018 (nested virtual
 repositories), R-REPO-034 (client certificates for upstreams), R-REPO-044 (pass-through mode), R-REPO-046 (the cleanup of unused cache
 content), the rebuild of npm's and NuGet's derived rows of R-REPO-016, the runtime switch of R-REPO-031, the custom headers of
 R-REPO-036 and the named proxies of R-REPO-037, all P1.
@@ -37,7 +37,7 @@ pulled forward by the mirror mode, Q-REPO-143), BEYOND-028 of
 
 | Topic | Owner |
 |---|---|
-| Base tables (`repositories`, `items`, `blobs`, `packages`), upload and download pipeline, spool, delete, copy, move, properties, property sets, trash can, garbage collection, quotas, repository caps enforcement, the remote-cache cleanup job | [storage.md](storage.md) |
+| Base tables (`repositories`, `items`, `blobs`, `packages`), upload and download pipeline, spool, delete, copy, move, properties, property sets, trash can, garbage collection, quotas, the remote-cache cleanup job | [storage.md](storage.md) |
 | Permission model, cache-fill rule, virtual-repository gate, capabilities and roles, projects, package ownership, existence hiding | [authorization.md](authorization.md) |
 | Format plug-in interface in Go, job framework, change areas and signals (R-ARCH-018), the Valkey usage map and client (R-ARCH-030, R-ARCH-031), `cluster.FlightLock` (R-ARCH-033), per-replica state rules (R-ARCH-032), process shutdown (R-ARCH-024), the stored-secret key | [architecture.md](architecture.md) |
 | npm and NuGet: document classes, metadata merge, URL rewrite details, digest sources, version-removal tracking, format settings | [formats/npm.md](formats/npm.md), [formats/nuget.md](formats/nuget.md) |
@@ -199,8 +199,8 @@ Priority: **MVP** · Covers: REPO-006
   each needs, one of them the default (`UpstreamPresets`, R-REPO-062); the probe resource of the upstream test (R-REPO-024;
   npm: `-/ping`, empty for a format whose URL is the service index); default metadata and not-found cache periods; the
   subject of include and exclude patterns (`name` or `path`, R-REPO-005); whether it supports
-  priority members (R-REPO-022), pin rules and namespace claims (R-REPO-023), and repository caps
-  (R-REPO-007); its package-name normalization; for formats with package names, the
+  priority members (R-REPO-022), pin rules and namespace claims (R-REPO-023), and checksum files beside a
+  file ([storage.md](storage.md) R-STOR-010); its package-name normalization; for formats with package names, the
   `packageOwnership` its local repositories hold while their document sets none
   ([authorization.md](authorization.md) R-AUTHZ-018, Q-AUTHZ-2, Q-AUTHZ-155: `enforce` for npm and
   NuGet); and, for formats with package names, the
@@ -251,7 +251,7 @@ API:
       "patternSubject": "name",
       "priorityMembers": true,
       "pinsAndClaims": true,
-      "caps": false
+      "checksumSidecars": false
     }
   ]
 }
@@ -284,7 +284,7 @@ read (R-REPO-010) and the object body of configuration as code
 | `unlisted` | A caller who reads the repository only by its level fetches a file by its path and lists nothing; a format whose clients read no listing only (`unlistable` of the format list), `not_applicable` on any other; journaled with the authorization settings | `false` (absent) | [formats/generic.md](formats/generic.md) R-GENERIC-018 |
 | `layout` | R-REPO-006, read-only | the format's layout | this page |
 | `project` | The key of the repository's project, taken from the address of the create request (R-REPO-009); read-only, changed only by a move (R-REPO-060) | — (every repository is in one project) | [R-AUTHZ-026](authorization.md) |
-| `local` | `packageOwnership`, `ownershipDomain` ([R-AUTHZ-018](authorization.md), [R-AUTHZ-020](authorization.md)); `autoClaim` (R-REPO-023); `caps` (R-REPO-007). An omitted `packageOwnership` is the format's default, stored with the document; `ownershipDomain` answers `not_applicable` until R-AUTHZ-020 (P1) is built (Q-AUTHZ-155) | see owners | mixed |
+| `local` | `packageOwnership`, `ownershipDomain` ([R-AUTHZ-018](authorization.md), [R-AUTHZ-020](authorization.md)); `autoClaim` (R-REPO-023). An omitted `packageOwnership` is the format's default, stored with the document; `ownershipDomain` answers `not_applicable` until R-AUTHZ-020 (P1) is built (Q-AUTHZ-155) | see owners | mixed |
 | `remote` | R-REPO-024; `cacheFillAction` within it is [R-AUTHZ-008](authorization.md) | — | this page |
 | `virtual` | R-REPO-017 | — | this page |
 | `storage` | Upload size, quota, the opt-out of signed download links (`downloadLinks`, R-STOR-014), client checksum policy | see owner | [storage.md](storage.md) |
@@ -408,43 +408,6 @@ Acceptance criteria:
   `"layout":"maven-2"` for an npm repository returns 422 `validation_failed` with `unsupported_layout` in `errors[]`.
 - After `npm publish` of `@acme/util@1.4.0`, the tarball item belongs to package `@acme/util`,
   version `1.4.0`.
-
-### R-REPO-007 · Repository caps
-Priority: **P1** · Covers: REPO-025, REPO-027
-
-The caps are settings here; [R-STOR-044](storage.md) enforces them after each push, and the format
-plug-in's version-group hook decides what a group is.
-
-| Member (`local.caps.…`) | Meaning | Default (proposed) | Constraint |
-|---|---|---|---|
-| `maxVariantsPerGroup` | Distinct snapshot or pre-release variants kept per version group (format-defined) | `0` (no cap) | `0` or ≥ 2 |
-| `maxTagsPerImage` | Distinct tag names kept per image (container formats) | `0` (no cap) | ≥ 0 |
-| `keptTagRevisions` | Earlier revisions kept per tag name when a tag is overwritten (container formats) | `0` | ≥ 0 |
-
-- All three caps are counts, never ages (RET-035): distinct variants per version group, distinct
-  tag names per image, kept revisions per tag name. Federated repositories are not part of the
-  MVP (INV-5); when they arrive, their caps use the same count semantics, not an age in days.
-- When a cap is exceeded, the oldest entries beyond it are removed ([R-STOR-044](storage.md)).
-  "Oldest" is the earliest creation of the entry's current version: a variant's deploy time, and
-  for a tag the time the tag name last received a push, so a re-pushed tag counts as new and a tag
-  that keeps receiving pushes is never the oldest. No tag name is exempt, `latest` included.
-- Removals by caps go to the trash can when it is enabled ([R-STOR-022](storage.md)), for
-  snapshots and tags alike, and are audited like any delete. When a tag is removed, its kept
-  revisions go with it.
-- A cap the format does not support answers 422 `validation_failed` with `not_applicable` in `errors[]`.
-- A variant cap of 1 is refused with 422 `out_of_range`: an in-flight multi-file deploy would remove
-  its own siblings.
-- The container API version and the legacy manifest switch of REPO-027 belong to the container
-  format page.
-
-Acceptance criteria:
-
-- `PATCH` with `{"local":{"caps":{"maxVariantsPerGroup":1}}}` returns 422 `out_of_range`; with `5`
-  it is stored and read back.
-- On an npm repository, `maxTagsPerImage: 3` returns 422 `validation_failed` with `not_applicable` in `errors[]`.
-- With the container format and `maxTagsPerImage: 3` on `docker-local`, pushing `latest`, `t1`,
-  `t2`, re-pushing `latest`, then pushing `t3` removes `t1`, not `latest`, and `t1` is in the trash
-  can ([R-STOR-044](storage.md)).
 
 ## Repository management API
 
@@ -922,7 +885,7 @@ transaction that writes them (the comparison that fills `changes`):
 
 The other members are not journaled ([Q-REPO-246](#q-repo-246--patterns-auto-claims-virtual-members-pin-rules-and-the-vulnerabilities-member-are-journaled-upstream-storage-and-format-settings-are-not)):
 `description`, `adminNotes`, `priorityMember`, `virtual.deployTarget`, `virtual.mergedMetadataTtlSeconds`, the `remote` section
-apart from `cacheFillAction` and `delivery.mode`, `storage` apart from `downloadLinks`, `local.caps`, `local.ownershipDomain` and the format members. A restore reverts them; the
+apart from `cacheFillAction` and `delivery.mode`, `storage` apart from `downloadLinks`, `local.ownershipDomain` and the format members. A restore reverts them; the
 security-relevant ones are [H-569](../security/backup-and-restore.md#h-569--upstream-storage-and-format-settings-of-a-repository-come-back-with-a-restore).
 `disabled`, `visibility`, `hideExistence`, `local.packageOwnership` and `remote.cacheFillAction` keep the events of
 R-AUTHZ-031. A widening part of an update that also narrows (a pattern added to an include list, a member added) is not part of
@@ -5614,7 +5577,7 @@ MVP and P1 entries of the covered catalog pages that this page does not specify:
 | REPO-029, REPO-040 | [formats/npm.md](formats/npm.md) |
 | REPO-030, REPO-031 | [formats/nuget.md](formats/nuget.md) |
 | REPO-022, REPO-023, REPO-024, REPO-026, REPO-041, RMT-036 | the Maven-family format page, not yet in the page table |
-| REPO-027 (container API version, legacy manifests), REPO-043 | the container format page, not yet in the page table; the tag caps of REPO-027 are R-REPO-007 |
+| REPO-027 (container API version, legacy manifests), REPO-043 | the container format page, not yet in the page table; the tag caps of REPO-027 are a cleanup rule's `keepNewest` ([storage.md](storage.md) R-STOR-038, Q-STOR-643) |
 | REPO-003 | the generic format page, not yet in the page table |
 | UI part of REPO-007 | [api-and-ui.md](api-and-ui.md) |
 
@@ -9230,7 +9193,7 @@ bears access and what withdraws a version.
 | `vulnerabilities` | yes | More blocking withholds versions (R-VULN-002, R-VULN-015) |
 | `disabled`, `visibility`, `hideExistence`, `local.packageOwnership`, `remote.cacheFillAction` | by R-AUTHZ-031 | Their own events |
 | `virtual.deployTarget` | no | A write through the virtual address runs with the target's permissions (R-REPO-021): the target routes, it grants nothing |
-| `priorityMember`, `virtual.mergedMetadataTtlSeconds`, `description`, `adminNotes`, `local.caps` | no | Order, freshness, text and retention: none changes what a caller may reach |
+| `priorityMember`, `virtual.mergedMetadataTtlSeconds`, `description`, `adminNotes` | no | Order, freshness and text: none changes what a caller may reach |
 | `remote` (URL, extra hosts, credentials, integrity, availability, mirror) and `storage` | no, H-569 | They decide how Quader talks to an upstream and what it accepts from it and from clients, not what a caller may reach; re-applying them cannot be checked against the restored upstream state |
 | format members (`npm`, `nuget`) | no, H-569 | The format pages own them (R-REPO-004); a format page that withholds versions through a member flags its own event |
 

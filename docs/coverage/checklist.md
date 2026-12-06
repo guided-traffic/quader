@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 807 specified, 1,432 open. 1,459 spec requirements:
-818 cover catalog features, 641 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 807 specified, 1,432 open. 1,458 spec requirements:
+816 cover catalog features, 642 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -122,9 +122,9 @@ Catalog page: [repositories.md](../features/repositories.md) · specified by pri
 | REPO-022 | Deployment checksum policy | P1 | open | – |
 | REPO-023 | Release and snapshot handling | P1 | open | – |
 | REPO-024 | Snapshot naming behavior | P1 | open | – |
-| REPO-025 | Maximum unique snapshots | P1 | specified | [R-REPO-007](../spec/repositories-and-proxy.md) |
+| REPO-025 | Maximum unique snapshots | P1 | specified | [R-STOR-038](../spec/storage.md) |
 | REPO-026 | Descriptor consistency check | P1 | open | – |
-| REPO-027 | Container tag limits and retention | P1 | specified | [R-REPO-007](../spec/repositories-and-proxy.md) |
+| REPO-027 | Container tag limits and retention | P1 | specified | [R-STOR-038](../spec/storage.md) |
 | REPO-028 | Force authentication per repository | MVP | specified | [R-NUGET-012](../spec/formats/nuget.md), [R-REPO-004](../spec/repositories-and-proxy.md) |
 | REPO-029 | npm local repository settings | MVP | specified | [R-NPM-006](../spec/formats/npm.md) |
 | REPO-030 | NuGet local and virtual repository settings | MVP | specified | [R-NUGET-003](../spec/formats/nuget.md) |
@@ -861,7 +861,7 @@ Catalog page: [retention-and-cleanup.md](../features/retention-and-cleanup.md) �
 | RET-032 | Archive storage overview | Later | open | – |
 | RET-033 | Archive and restore logging | Later | open | – |
 | RET-034 | Artifact-level archive policy (older archive) | Later | open | – |
-| RET-035 | Maximum unique snapshots, unique tags and tag revisions | P1 | specified | [R-STOR-044](../spec/storage.md) |
+| RET-035 | Maximum unique snapshots, unique tags and tag revisions | P1 | specified | [R-STOR-038](../spec/storage.md) |
 | RET-036 | Unused-cache expiry on remote repositories | P1 | specified | [R-STOR-045](../spec/storage.md) |
 | RET-037 | Retention parameters per build name | P1 | specified | [R-STOR-043](../spec/storage.md) |
 | RET-038 | Trash can interaction | P1 | specified | [R-STOR-022](../spec/storage.md) |
@@ -2969,7 +2969,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>641 requirements</summary>
+<summary>642 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3355,6 +3355,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-DEB-035 | Test suites | P2 | [formats/debian.md](../spec/formats/debian.md) |
 | R-DEB-036 | The upstream catalogue and the delivery rules of a Debian remote | P1 | [formats/debian.md](../spec/formats/debian.md) |
 | R-GENERIC-018 | An unlisted repository: a file opens by its address and nothing lists it | P1 | [formats/generic.md](../spec/formats/generic.md) |
+| R-GENERIC-019 | Checksum files beside a file | P1 | [formats/generic.md](../spec/formats/generic.md) |
 | R-NPM-026 | Versions removed upstream | MVP | [formats/npm.md](../spec/formats/npm.md) |
 | R-NPM-050 | A version a remote cached is described as a published one | P1 | [formats/npm.md](../spec/formats/npm.md) |
 | R-NPM-051 | The README of a version is read from its tarball when it is not stored | P1 | [formats/npm.md](../spec/formats/npm.md) |
