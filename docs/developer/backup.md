@@ -226,14 +226,15 @@ Integration, against the shared stack: `restore_full_test.go` (the end-to-end cr
 R-API-050 and sends nothing but `GET`. It lives with the other system screens in
 [web/src/app/features/system/backups/](../../web/src/app/features/system/backups/); the page's header
 ([system-page.ts](../../web/src/app/features/system/system-page.ts)) holds its **Pause automatic refresh** and **Refresh now**. The
-dashboard reads the same summary for its row **Last backup** (R-UI-165).
+dashboard reads the same summary for its row **Last backup** (R-UI-165) and its `verification` for the mark beside it
+(`verificationMark` of [dashboard-model.ts](../../web/src/app/features/system/dashboard-model.ts), Q-UI-1742).
 
 | File | Responsibility |
 |---|---|
-| [api/backups-api.ts](../../web/src/app/api/backups-api.ts) | `BackupsApi` (`runs`, `run`, `summary`) over the generated shapes; no method that is not a GET |
-| [api/testing/fakes-backups.ts](../../web/src/app/api/testing/fakes-backups.ts) | `FakeBackupsApi`, `sampleRun`, `sampleSummary` for the component specs |
-| [backups-page.ts](../../web/src/app/features/system/backups/backups-page.ts), `.html`, `.scss` | the tab: status, run in progress, runs with filters (`operation`, `state` query parameters) and "Load more", the open run, stored backups, restore notice; refresh on the status screen's interval (Q-BAK-36), paused and triggered by the page's header through `SystemRefresh` |
-| [backups-model.ts](../../web/src/app/features/system/backups/backups-model.ts) | pure functions: `stateView` (badge tone, icon, word and hint per state, Q-BAK-37), durations, result accessors, `manualRunCommand` |
+| [api/backups-api.ts](../../web/src/app/api/backups-api.ts) | `BackupsApi` (`runs`, `run`, `summary`, `verifications`) over the generated shapes; no method that is not a GET |
+| [api/testing/fakes-backups.ts](../../web/src/app/api/testing/fakes-backups.ts) | `FakeBackupsApi`, `sampleRun`, `sampleSummary`, `sampleVerification` for the component specs |
+| [backups-page.ts](../../web/src/app/features/system/backups/backups-page.ts), `.html`, `.scss` | the tab: status, the card Verification (the summary's `verification`), run in progress, runs with filters (`operation`, `state` query parameters) and "Load more", the open run, the verifications with their rows opened in place (20 findings, then **Show all**, Q-UI-1740), stored backups, restore notice; refresh on the status screen's interval (Q-BAK-36), paused and triggered by the page's header through `SystemRefresh` |
+| [backups-model.ts](../../web/src/app/features/system/backups/backups-model.ts) | pure functions: `stateView` (badge tone, icon, word and hint per state, Q-BAK-37), `verificationView` (green only without a finding), `findingsText`, `triggerText`, `findingKindText`, durations, result accessors, `manualRunCommand` |
 | [backup-state.ts](../../web/src/app/features/system/backups/backup-state.ts) | the state as the standard badge |
 | [manual-run-panel.ts](../../web/src/app/features/system/backups/manual-run-panel.ts) | the `kubectl` command with the copy button; placeholders while `manualRun` is empty |
 | [core/http/problem-messages-backup.ts](../../web/src/app/core/http/problem-messages-backup.ts) | one translated sentence per failure code of [exit.go](../../internal/backup/exit.go) (R-UI-042) |

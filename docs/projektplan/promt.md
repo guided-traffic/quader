@@ -2478,6 +2478,24 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   and a third login for the database administrator, and against H-555 it buys nothing more than (a); (c) the worker replicas verify
   as a task: no second CronJob, but the internet-facing replicas would need read access to every backup, which R-BAK-015's split
   forbids. W79-C (web) builds on W79-A's OpenAPI shapes.
+- **W79-C built (2026-12-06), in a builder's worktree on W79-A, landing pending: the screens of #79.** The Backups tab's card
+  **Verification** beside Status (the summary's `verification`: last verification with its age, "Overdue" or "Never verified", the
+  result "No findings" green and nothing else green, "n findings" or "Failed" red with the code's sentence, the code and the server's
+  message under Technical details, **Newest backup in the target** with "Older than expected" while `targetBehind`, trigger, pod,
+  interval, the note on `database.backup_role` behind the heading's info sign only where `backupLoginSeparate` is false); the list
+  **Verifications** under Runs (start, trigger, pod, result, newest backup, findings, duration, "Load more", read again with the
+  status by `live()`; a row opens in place to its facts and its first 20 findings, **Show all findings (n)** grows the page, the
+  findings beyond the stored 1,000 a count); the runs' operation filter without `verify`; the dashboard's row **Last backup** with the
+  worst mark of the verification ("n findings" red, "Not verified", "Target behind"), none beside "No backup yet". Sentences for the
+  stored codes `identity_mismatch` and `record_refused`. Decided by the development agent: Q-UI-1740 (card and list, the badge says
+  what was found), Q-UI-1741 (a finding by kind, object and backup; no filter of the list), Q-UI-1742 (the dashboard's one mark; a
+  failed verification is "Not verified" there and red on the tab). The render seed writes three `backup_verification` rows (clean,
+  three findings, failed); the walk `backupVerifications` answers the summary in the browser for the findings, failed and
+  never-verified card. Tests: component `backups-page.spec.ts` +11 (card states, list, opened row with 25 of 1,500 findings, refresh,
+  filter, axe), `dashboard.spec.ts` +1, `dashboard-model.spec.ts` +1, about 1.5 s together, fixtures of KB; journey `16-backups` one
+  step (the card and the list, the verifications' GET), about 0.3 s; renders: the screen `admin-system-backups-verification` (four
+  states, 37 s measured locally in one UI layout part) and one state of `admin-dashboard` (about 6 s). Per push: web unit about +1.5 s,
+  the layout part that holds the screen about +43 s; per format nothing.
 - **W111-A built (#111, H-2223: Used-by marks whose range holds the version on the page), in a builder's worktree, landing pending.**
   Two decisions the owner left to the development agent, **decided by the development agent**:
   - D1, which version of a dependent stands on version V's page (rule: a version's page is where that version is judged; "simple by

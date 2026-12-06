@@ -14271,7 +14271,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-910 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+913 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
 <summary>Q-UI: 910 questions</summary>
@@ -14283,6 +14283,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 <details>
 <summary>Q-UI: 910 questions</summary>
+<summary>Q-UI: 913 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15204,6 +15205,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1730](spec/api-and-ui.md#q-ui-1730--a-repositorys-names-are-a-closed-section-of-its-settings-one-row-per-claim) | A repository's names are a closed section of its settings, one row per claim | Decided by the development agent for #32 A3 (2026-12-06), within the owner's #32-D1 "Option A" (a reservation is a manual claim with owners, [Q-AUTHZ-344](spec/authorization.md#q-authz-344--a-name-reservation-is-a-manual-claim-with-owners)) and his rule "simple by default, details on demand" | — | — |
 | [Q-UI-1731](spec/api-and-ui.md#q-ui-1731--the-person-field-searches-the-members-a-maintainer-reads-and-names-a-projects-ci-mapping) | The person field searches the members a Maintainer reads, and names a project's CI mapping | Decided by the development agent for #32 A3 (2026-12-06) under R-UI-150's "the field never widens" (Q-UI-581) | (a) A Maintainer searches the project's members, which every member reads | — |
 | [Q-UI-1770](spec/api-and-ui.md#q-ui-1770--a-packages-owners-are-a-block-of-its-details-who-may-publish-a-fold-read-when-opened) | A package's owners are a block of its Details, who may publish a fold read when opened | Decided by the development agent for #113 A4 (2026-12-06), within the owner's #32-D1 "Option A" and his rules "simple by default, details on demand", "wherever a person is chosen, the person search", "one scrollbar per page" | (a) The owners a block of the package's closed **Details**, with their changes; who may publish a fold under them, read when opened | — |
+| [Q-UI-1740](spec/api-and-ui.md#q-ui-1740--the-verification-of-the-target-is-a-card-beside-the-status-and-a-list-under-the-runs) | The verification of the target is a card beside the status and a list under the runs | Decided by the development agent under the owner's rules "green only for a positive status" (2026-11-02), "errors show all available info" (2026-11-25), "one scrollbar per page" (2026-11-25) and "settings help behind an info sign" (2026-11-27) | (a) A card **Verification** beside Status and a list **Verifications** under Runs | — |
+| [Q-UI-1741](spec/api-and-ui.md#q-ui-1741--an-opened-verification-lists-its-findings-by-kind-object-and-backup) | An opened verification lists its findings by kind, object and backup | Decided by the development agent | — | — |
+| [Q-UI-1742](spec/api-and-ui.md#q-ui-1742--the-dashboard-names-the-worst-of-the-verification-beside-the-last-backup) | The dashboard names the worst of the verification beside the last backup | Decided by the development agent under the owner's rule "every place that shows the same thing" (2026-11-19) | — | — |
 
 </details>
 

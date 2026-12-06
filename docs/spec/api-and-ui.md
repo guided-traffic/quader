@@ -7173,7 +7173,20 @@ configured through the chart and the configuration file, and restored by a Helm 
   exported, blobs and bytes copied against the totals, its pod and its start time, refreshed with
   the status screen's interval and pause control (R-UI-038). A run whose lease has expired is
   shown as "stopped without finishing; the next run marks it abandoned".
-- **Runs.** The list of `GET /api/v1/system/backups` with filters for operation and state (the head of every list, **Filters**
+- **Verification** ([Q-UI-1740](#q-ui-1740--the-verification-of-the-target-is-a-card-beside-the-status-and-a-list-under-the-runs)), a card
+  beside Status, from the summary's `verification` (R-API-050, [backup-and-restore.md](backup-and-restore.md) R-BAK-019): the time and
+  age of the last verification that ended, "Overdue" (warning) by the summary's rule or "Never verified" (warning); its result as a
+  badge, "No findings" (green, the only green), "n findings" or "Failed" (red), a failure with its code's sentence, its code and the
+  server's message under Technical details; **Newest backup in the target** with its ID and snapshot time and "Older than expected"
+  (warning) while `targetBehind`; the trigger, the pod and the expected interval. Where `backupLoginSeparate` is false, the heading's
+  info sign says "The backup uses the replicas' database login (database.backup_role is empty), so it could write this record too."
+- **Verifications.** Under the runs, the list of `GET /api/v1/system/backups/verifications` with "Load more": start, trigger, pod, the
+  result's badge, the newest backup it checked, findings and duration. A row opens in place (**Details**) to its facts (ID, target,
+  complete backups, snapshot, depth, unauthenticated objects, backups retention deleted meanwhile, Job, version, end), a failure as on the
+  card, and its first 20 findings (kind, object, backup); **Show all n findings** grows the page with every finding the record stores,
+  and those beyond the stored 1,000 are a count with the hint that `quader backup verify` prints them all. Nothing in the row scrolls by
+  itself (R-UI-215).
+- **Runs.** The list of `GET /api/v1/system/backups` with filters for operation (`create`, `delete`; a verification is no run) and state (the head of every list, **Filters**
   and its drawer with the chips of the set ones, [Q-UI-566](#q-ui-566--the-jobs-and-the-backup-runs-take-the-head-of-every-list)) and
   "Load more": start, operation, pod, state, backup ID, snapshot time, duration, database bytes,
   blobs copied and warnings. State labels carry icon and text. `interrupted` reads "interrupted by
@@ -7213,6 +7226,10 @@ Acceptance criteria:
   request with a method other than GET or HEAD.
 - With `manualRun.cronJob` set to a 52-character name, the copied command, run with `kubectl`,
   creates the Job, and its name has at most 63 characters.
+- Component tests: the card shows "No findings" green and nothing else green, findings red with their count, "Overdue", "Older than
+  expected" and "Never verified" as warnings, a failure with its sentence, code and message, and the note behind the sign only without a
+  backup login of its own; an opened verification shows 20 findings, **Show all** the rest, the unstored ones as a count; the runs'
+  operation filter offers no Verify; the list is read again with the status without a reload.
 
 ### R-UI-051 · Avatar upload
 Priority: **MVP** · Covers: quader-only
@@ -9283,15 +9300,20 @@ a missing or overdue backup is seen on the first screen of the admin area, witho
 - The dashboard's card **Operations** has the row **Last backup**: the time of the last success in the list's form ("3 hours
   ago", the date and time its title, Q-UI-431), with the warning badge **Overdue** beside it when the backup summary says so
   (R-API-050: older than 1.5 times the expected interval), or the warning badge **No backup yet** while no run has succeeded.
+- Beside the time, the worst the newest verification of the target says (R-BAK-019,
+  [Q-UI-1742](#q-ui-1742--the-dashboard-names-the-worst-of-the-verification-beside-the-last-backup)): **n findings** (red), **Not
+  verified** (warning: never, overdue, or the newest failed) or **Target behind** (warning: `targetBehind`); nothing while it found the
+  newest backup whole and in time, and nothing beside **No backup yet**, which says it all.
 - The card's foot links **View backups** to the tab **Backups** (`/admin/system/backups`), beside **View jobs**.
-- The row and the link read `GET /api/v1/system/backups/summary`, the operation the Backups tab shows its status from; no new
-  field. A caller whose summary is refused, or an installation whose summary cannot be read, gets the card without the row and
+- The row and the link read `GET /api/v1/system/backups/summary`, the operation the Backups tab shows its status from; the
+  verification's mark reads its `verification`, no new request. A caller whose summary is refused, or an installation whose summary cannot be read, gets the card without the row and
   the link; the rest of the dashboard is unchanged. The summary is read again with the dashboard's refresh.
 
 Acceptance criteria:
 
 - Unit tests: the row shows the time of the last success and links the Backups tab; "Overdue" and "No backup yet" are warning
-  badges; a refused summary leaves the row and the link out; the dashboard has no serious axe violation.
+  badges; findings are red with their count, "Not verified" and "Target behind" warnings, no mark beside "No backup yet"; a refused
+  summary leaves the row and the link out; the dashboard has no serious axe violation.
 
 ### R-UI-166 · The start page is the list of projects
 Priority: **MVP** · Covers: quader-only
@@ -36647,6 +36669,44 @@ objects. R-API-048, R-UI-007, R-UI-220.
 | Who may publish | A fold **Who may publish the next version** (a package) or **Who may publish a new name** (each repository of the page of a name), offered where the effective read admits the caller (`policies:read`, or `manage` on the package or the repository), read when opened and every 30 s while open. Rows: every principal with `deploy` (a verdict other than `none`), those who may publish first; **Principal**, **Through** (a role in a project, a policy as a link, the repository's service account, a system role, a CI mapping's grant with "only for the jobs whose claims match"), for a namespace **Names**, and **May publish** in words (As an owner, Manages the repository, Administrator, Yes, Only if added as an owner, Only if named in the reservation, Only through someone who manages the repository). Ten rows, then **Show all N** grows the page (R-UI-215). One line under it: a token can hold less than its owner; a group's members publish through the group (H-2651) |
 | A plain reader | Sees the owners and nothing to change or open: the read of the owners needs `read` (R-AUTHZ-019) |
 | The Bastion | No owners: the block is the main installation's act at `PACKAGE_OWNERS_ACT` (R-UI-223) |
+### Q-UI-1740 · The verification of the target is a card beside the status and a list under the runs
+
+Status: **Decided by the development agent** under the owner's rules "green only for a positive status" (2026-11-02), "errors show all
+available info" (2026-11-25), "one scrollbar per page" (2026-11-25) and "settings help behind an info sign" (2026-11-27); it stands until
+the owner objects. R-UI-048, backup-and-restore.md R-BAK-019, Q-BAK-85 (W79-C).
+
+The backup's verification left the run table (Q-BAK-85), so the tab lost the place it was shown: a verify row among the runs.
+
+| Option | What | For | Against |
+|---|---|---|---|
+| (a) A card **Verification** beside Status and a list **Verifications** under Runs (chosen) | Two plain facts side by side, each with its source: what the run table says, what the target holds | The plan's shape; the record the backup cannot write stands apart from the one it can | One more card and list on the tab |
+| (b) The verification as lines of the Status card | One card | Shorter | Mixes the run table's facts with the target's, which H-555 keeps apart |
+| (c) Verifications as rows of Runs again, read from the second table | One list | Familiar | A list of two records with two sets of columns; the operation filter would name what is no run |
+
+The badge says what a verification found, not only that it ran: a completed one without findings is the one green state, one with
+findings is red with the count ("1,234 findings"), a failed one red, an interrupted one neutral with "it says nothing about the target"
+(as a run's, R-BAK-012). The list's column State carries the same badge, its help says so for every row. A failure carries its code's
+sentence, the code and the server's message under Technical details, on the card and in the opened row; `identity_mismatch` and
+`record_refused` got sentences of their own. The opened row is bounded at 20 findings and **Show all** grows the page, never a box that
+scrolls. The note on the backup login stands behind the heading's info sign, shown only where `backupLoginSeparate` is false.
+
+### Q-UI-1741 · An opened verification lists its findings by kind, object and backup
+
+Status: **Decided by the development agent**; it stands until the owner objects. R-UI-048, R-BAK-019.
+
+A finding has a kind, a backup, an object and sometimes the server's words. The kind is translated ("Missing", "Wrong size", "Wrong
+content", "Wrong checksum"), the object and the backup are code, and the server's words stand under Technical details with the kind's
+code, never as the screen's own sentence (R-UI-214). No filter of the list: the API's `state` and `trigger` filters stay for a script; the
+list is short (`backup.run_history`) and the tab's plain path is the newest result.
+
+### Q-UI-1742 · The dashboard names the worst of the verification beside the last backup
+
+Status: **Decided by the development agent** under the owner's rule "every place that shows the same thing" (2026-11-19); it stands until
+the owner objects. R-UI-165, R-BAK-019.
+
+One mark at most, the worst: **n findings** (red), else **Not verified** (warning) for a verification that never ran, is overdue or
+failed, else **Target behind** (warning). A failed verification is "Not verified" here and red on the tab: the dashboard says that the
+target's state is unknown, the tab says why. Beside **No backup yet** no mark: without a backup the verification has nothing to add.
 
 ## What this does not cover
 

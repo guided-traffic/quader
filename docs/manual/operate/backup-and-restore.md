@@ -78,15 +78,17 @@ Escrow the identity beside the key ring, never in the cluster or the target: wit
 **Who:** holders of `settings:read`
 **Where:** **Admin area › System › System status › Backups**
 
-![The Backups tab: the last success and the newest runs](../shots/backups.light.png)
+![The Backups tab: the last success, the verification and the newest runs](../shots/backups.light.png)
 
 The read-only tab shows the last success, **Overdue** past 1.5 times the expected interval, or **No backup yet**; then the
 **Last failure**, the **Run in progress** with its phase, the **Runs**, and the **Stored backups** the newest run found. **Start a backup now** gives the `kubectl` command; one backup runs at a time. A drain ends a run as
 **Interrupted**; the Job retries it.
 
+**Verification** shows the newest check of the target, **Verifications** each with its findings.
+
 ## Check that a backup restores
 
-The CronJob `quader-backup-verify` checks the newest backup daily at 07:00, without a key, and records the result where
+The CronJob `quader-backup-verify` checks the newest backup daily at 07:00, without a key, recording where
 the backup's login cannot write. Give it a read-only key with `secrets.backupTargetReader`. Alerts report its findings
 ([runbook](runbook.md)). A deep check by hand:
 
@@ -101,7 +103,7 @@ kubectl -n quader logs -f job/quader-verify-deep
 ```
 
 `--deep` hashes every blob object, `--key-ring <dir>` decrypts encrypted ones. Findings exit `5`; the next backup copies each damaged
-blob again, or names it. Without `database.backup_role` the backup could write the record too. Only a restore into a
+blob again, or names it. Only a restore into a
 second namespace proves the installation comes back. `backup list` and `backup delete <id>` run as Jobs from `quader-backup`. A
 backup is complete when `<prefix>/backups/<id>/manifest.json` exists.
 

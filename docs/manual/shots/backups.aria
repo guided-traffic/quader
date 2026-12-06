@@ -6,6 +6,27 @@
     - text: (<time>)
   - term: Expected interval
   - definition: 1 d
+- region "Verification":
+  - heading "Verification About Verification" [level=2]:
+    - text: Verification
+    - button "About Verification"
+  - term: Last verification
+  - definition:
+    - time: <time>
+    - text: (<time>)
+  - term: Result
+  - definition: No findings
+  - term: Newest backup in the target
+  - definition:
+    - code: <time>-00b1
+    - text: ·
+    - time: <time>
+  - term: Trigger
+  - definition: Scheduled
+  - term: Pod
+  - definition: quader-backup-verify-29912700-k2m4p
+  - term: Expected interval
+  - definition: 1 d
 - region "Runs":
   - heading "Runs" [level=2]
   - button "Filters"
@@ -71,6 +92,63 @@
         - cell "Warnings 0"
         - cell "Details of the run of pod quader-backup-29909520-q2w9d":
           - button "Details of the run of pod quader-backup-29909520-q2w9d": Details
+- region "Verifications":
+  - heading "Verifications" [level=2]
+  - table "Verifications of the target, newest first":
+    - caption: Verifications of the target, newest first
+    - rowgroup:
+      - row "Started Trigger Pod State About the column State Newest backup About the column Newest backup Findings Duration Actions":
+        - columnheader "Started"
+        - columnheader "Trigger"
+        - columnheader "Pod"
+        - columnheader "State About the column State":
+          - text: State
+          - button "About the column State"
+        - columnheader "Newest backup About the column Newest backup":
+          - text: Newest backup
+          - button "About the column Newest backup"
+        - columnheader "Findings"
+        - columnheader "Duration"
+        - columnheader "Actions"
+    - rowgroup:
+      - row "<time> Trigger Scheduled Pod quader-backup-verify-29912700-k2m4p State No findings Newest backup <time>-00b1 Findings 0 Duration 3 min Details of the verification of pod quader-backup-verify-29912700-k2m4p":
+        - rowheader "<time>":
+          - time: <time>
+        - cell "Trigger Scheduled"
+        - cell "Pod quader-backup-verify-29912700-k2m4p"
+        - cell "State No findings"
+        - cell "Newest backup <time>-00b1"
+        - cell "Findings 0"
+        - cell "Duration 3 min"
+        - cell "Details of the verification of pod quader-backup-verify-29912700-k2m4p":
+          - button "Details of the verification of pod quader-backup-verify-29912700-k2m4p": Details
+      - row:
+        - cell
+      - row "<time> Trigger Scheduled Pod quader-backup-verify-29911260-r8t3w State 3 findings Newest backup <time>-00b2 Findings 3 Duration 2 min Details of the verification of pod quader-backup-verify-29911260-r8t3w":
+        - rowheader "<time>":
+          - time: <time>
+        - cell "Trigger Scheduled"
+        - cell "Pod quader-backup-verify-29911260-r8t3w"
+        - cell "State 3 findings"
+        - cell "Newest backup <time>-00b2"
+        - cell "Findings 3"
+        - cell "Duration 2 min"
+        - cell "Details of the verification of pod quader-backup-verify-29911260-r8t3w":
+          - button "Details of the verification of pod quader-backup-verify-29911260-r8t3w": Details
+      - row:
+        - cell
+      - row "<time> Trigger Scheduled Pod quader-backup-verify-29909820-b6n1c State Failed Findings 0 Duration 31 s Details of the verification of pod quader-backup-verify-29909820-b6n1c":
+        - rowheader "<time>":
+          - time: <time>
+        - cell "Trigger Scheduled"
+        - cell "Pod quader-backup-verify-29909820-b6n1c"
+        - cell "State Failed"
+        - cell "Findings 0"
+        - cell "Duration 31 s"
+        - cell "Details of the verification of pod quader-backup-verify-29909820-b6n1c":
+          - button "Details of the verification of pod quader-backup-verify-29909820-b6n1c": Details
+      - row:
+        - cell
 - region "Stored backups":
   - heading "Stored backups" [level=2]
   - paragraph:
