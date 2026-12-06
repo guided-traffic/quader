@@ -7,7 +7,7 @@ import { provideFakeApis } from '../../api/testing/fakes';
 import { FakeProjectsApi } from '../../api/testing/fakes-projects';
 import { FakeSearchApi } from '../../api/testing/fakes-search';
 import { expectAccessible, principalSearchAnswered, settle, sleep, text, typeInto, waitUntil } from '../../testing/screen';
-import { PrincipalChoice, PrincipalField, PrincipalKind, choiceFromRef } from './principal-field';
+import { PrincipalChoice, PrincipalField, PrincipalKind, choiceFromRef, searchLocal } from './principal-field';
 
 @Component({
   imports: [PrincipalField],
@@ -22,6 +22,8 @@ import { PrincipalChoice, PrincipalField, PrincipalKind, choiceFromRef } from '.
         [project]="project()"
         [accounts]="accounts()"
         [exclude]="exclude()"
+        [local]="local()"
+        [help]="help()"
         [(value)]="value"
         (picked)="picked.set($event)"
       />
@@ -29,6 +31,8 @@ import { PrincipalChoice, PrincipalField, PrincipalKind, choiceFromRef } from '.
   `,
 })
 class Host {
+  readonly local = signal<readonly PrincipalChoice[] | null>(null);
+  readonly help = signal('');
   readonly kinds = signal<readonly PrincipalKind[]>(['user', 'group']);
   readonly multiple = signal(false);
   readonly project = signal<string | null>(null);
@@ -277,5 +281,33 @@ describe('The principal field (R-UI-150)', () => {
     expect(choiceFromRef('group:web-leads')).toMatchObject({ kind: 'group', name: 'web-leads' });
     expect(choiceFromRef('user:alice')).toMatchObject({ kind: 'user', name: 'alice' });
     expect(choiceFromRef('ci:gitlab/release')).toMatchObject({ kind: 'other', name: 'ci:gitlab/release' });
+    // Where the field names CI mappings, a project's mapping reads as one; a CI repository identity stays a CI identity (Q-UI-1731).
+    expect(choiceFromRef('ci:gitlab-com/web/release', true)).toMatchObject({ kind: 'ci_mapping', name: 'release', detail: 'gitlab-com' });
+    expect(choiceFromRef('ci:gitlab-com:repo:4711', true)).toMatchObject({ kind: 'other' });
+  });
+
+  it('R-UI-150 a list the field searches itself matches names and words of display names, and asks no server', async () => {
+    const local: PrincipalChoice[] = [
+      { ref: 'user:alice', kind: 'user', name: 'alice', displayName: 'Alice Archer', id: 'a1' },
+      { ref: 'user:bob', kind: 'user', name: 'bob', displayName: 'Robert Archer' },
+      { ref: 'group:team-web', kind: 'group', name: 'team-web' },
+    ];
+    expect(searchLocal(local, 'arch', ['user', 'group']).items.map((c) => c.ref)).toEqual(['user:alice', 'user:bob']);
+    expect(searchLocal(local, 'web', ['user', 'group']).items.map((c) => c.ref)).toEqual(['group:team-web']);
+    expect(searchLocal(local, 'web', ['user']).items).toEqual([]);
+    const r = await render((h) => {
+      h.project.set('web');
+      h.local.set(local);
+    });
+    typeInto(r.root, 'Bind to', 'zz');
+    await waitUntil(r.fixture, principalSearchAnswered, 'the answer for "zz"');
+    expect(text(r.root)).toContain('No member of the project matches “zz”.');
+    expect(r.projects.lookups).toEqual([]);
+    expect(r.search.requests).toEqual([]);
+  });
+
+  it('R-UI-267 the field takes a help sign after its label', async () => {
+    const r = await render((h) => h.help.set('Only these may publish.'));
+    expect(r.root.querySelector('quader-help button')!.getAttribute('aria-label')).toContain('Bind to');
   });
 });

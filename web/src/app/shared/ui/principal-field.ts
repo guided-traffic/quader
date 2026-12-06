@@ -14,11 +14,13 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { CiApi } from '../../api/ci-api';
 import { LimitsApi } from '../../api/limits-api';
 import { ProjectsApi } from '../../api/projects-api';
 import { SearchApi, SuggestionKind } from '../../api/search-api';
 import { ActiveOption, heldEnter, optionDomId } from './active-option';
 import { QuaderAvatar } from './avatar';
+import { Help } from './help';
 import { Loading } from './loading';
 import { ProjectMark } from './project-mark';
 import { localAdministratorName } from '../access/local-administrator';
@@ -26,9 +28,10 @@ import { localAdministratorName } from '../access/local-administrator';
 /**
  * The kinds of principal a field names. A technical token and a CI project are the two kinds of the download limits' rule dialog
  * (R-UI-179): no policy names them, so their matches come from the limits' own suggestions. A project is no principal, but it is chosen
- * the same way where one is named (a Bastion's projects, R-UI-240): its matches come from the admin area's suggestions of projects.
+ * the same way where one is named (a Bastion's projects, R-UI-240): its matches come from the admin area's suggestions of projects. A CI
+ * mapping of the project (`ci:<issuer>/<project>/<mapping>`) owns names (R-AUTHZ-018): its matches are the project's mappings (Q-UI-1731).
  */
-export type PrincipalKind = 'user' | 'group' | 'service_account' | 'technical_token' | 'ci_project' | 'project';
+export type PrincipalKind = 'user' | 'group' | 'service_account' | 'technical_token' | 'ci_project' | 'project' | 'ci_mapping';
 
 /** The kinds the principal lookup of a project and the admin area's suggestions know. */
 type DirectoryKind = 'user' | 'group' | 'service_account';
@@ -61,8 +64,26 @@ export const PRINCIPAL_MIN_CHARS = 2;
 /** Matches the admin area's search asks for per kind (R-API-060 allows 10). */
 const SUGGEST_LIMIT = 10;
 
-/** The reference of a principal as the field holds it: kind and name parsed from `user:`, `group:` or `sa:`. */
-export function choiceFromRef(ref: string): PrincipalChoice {
+/** The reference of a project's CI mapping, `ci:<issuer>/<project>/<mapping>`, as an owner names it (R-AUTHZ-018). */
+export function ciMappingRef(issuer: string, project: string, mapping: string): string {
+  return `ci:${issuer}/${project}/${mapping}`;
+}
+
+/** A project's CI mapping from its reference: the mapping's name and its issuer; null for any other CI identity. */
+function ciMappingOf(ref: string): PrincipalChoice | null {
+  const m = /^ci:([^/:]+)\/([^/]+)\/([^/]+)$/.exec(ref);
+  return m ? { ref, kind: 'ci_mapping', name: m[3]!, project: m[2]!, detail: m[1]! } : null;
+}
+
+/**
+ * The reference of a principal as the field holds it: kind and name parsed from `user:`, `group:` or `sa:`. `ci:` is a project's CI
+ * mapping where the field names that kind (`ciMappings`), and a CI identity (`other`) everywhere else.
+ */
+export function choiceFromRef(ref: string, ciMappings = false): PrincipalChoice {
+  if (ciMappings) {
+    const mapping = ciMappingOf(ref);
+    if (mapping) return mapping;
+  }
   const at = ref.indexOf(':');
   const prefix = at < 0 ? '' : ref.slice(0, at);
   const name = at < 0 ? ref : ref.slice(at + 1);
@@ -101,6 +122,25 @@ export function refOf(kind: PrincipalKind, name: string): string {
 
 let nextId = 1;
 
+/** Matches a field shows of a list it searches itself, as many as the project's lookup answers (R-API-077). */
+const LOCAL_LIMIT = 20;
+
+/**
+ * The principals of a list the field searches itself (`local`): of the kinds asked, those whose name, display name or a word of it
+ * starts with the text, compared lower-cased, as the project's lookup matches (R-API-077); at most `LOCAL_LIMIT`.
+ */
+export function searchLocal(
+  list: readonly PrincipalChoice[],
+  text: string,
+  kinds: readonly PrincipalKind[],
+): { items: PrincipalChoice[]; more: boolean } {
+  const needle = text.trim().toLowerCase();
+  const starts = (value: string | null | undefined): boolean =>
+    !!value && [value.toLowerCase(), ...value.toLowerCase().split(/[\s._/@-]+/)].some((w) => w.startsWith(needle));
+  const found = list.filter((c) => kinds.includes(c.kind as PrincipalKind) && (starts(c.name) || starts(c.displayName)));
+  return { items: found.slice(0, LOCAL_LIMIT), more: found.length > LOCAL_LIMIT };
+}
+
 /**
  * Places the open list (fixed, in the top layer) under its field, as wide as the field and at most half the window or 24 rem high;
  * above the field where the room below is smaller than the list and the room above larger, as a menu flips.
@@ -133,8 +173,9 @@ function placeList(popup: HTMLElement, anchor: HTMLElement): void {
  * Where the matches come from decides who may search (Q-UI-581): inside a project (`project`) the project's principal lookup
  * (Q-AUTHZ-182), which its Owner and a holder of `identities:read` call; everywhere else the suggestions of the admin area's
  * kinds (`GET /api/v1/search/suggestions`, `identities:read`). A technical token and a CI project, the kinds of the download
- * limits' rules, come from `GET /api/v1/limits/subjects` (inside a project with `project`). The field never widens what its
- * caller may search: a refused search shows its failure.
+ * limits' rules, come from `GET /api/v1/limits/subjects` (inside a project with `project`). A CI mapping of the project comes from the
+ * project's mappings; a caller who may not call the lookup searches a list it read itself (`local`, the project's members, Q-UI-1731).
+ * The field never widens what its caller may search: a refused search shows its failure.
  *
  * A combobox with a listbox (the ARIA pattern): the focus stays in the input, `aria-activedescendant` names the active match,
  * the arrows move it, Enter takes it, Escape closes the list and then empties the text, Backspace on an empty text removes the
@@ -145,10 +186,17 @@ function placeList(popup: HTMLElement, anchor: HTMLElement): void {
 @Component({
   selector: 'quader-principal-field',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Loading, ProjectMark, QuaderAvatar],
+  imports: [Help, Loading, ProjectMark, QuaderAvatar],
   template: `
     <div class="field">
-      <label class="field-label" [for]="inputId">{{ label() }}</label>
+      @if (help()) {
+        <!-- As a text field's (R-UI-267): the help sign after the label's last word, outside the label. -->
+        <span class="field-label-line"
+          ><label class="field-label help-anchor" [for]="inputId">{{ label() }}</label><quader-help [text]="help()" [about]="label()"
+        /></span>
+      } @else {
+        <label class="field-label" [for]="inputId">{{ label() }}</label>
+      }
       <div #anchor class="anchor field-w-name" [class.full]="width() === 'full'">
         <div class="box text-input" [class.invalid]="!!error()" [class.readonly]="readonly()">
           @if (chosen().length > 0) {
@@ -465,12 +513,15 @@ function placeList(popup: HTMLElement, anchor: HTMLElement): void {
 export class PrincipalField {
   private readonly projectsApi = inject(ProjectsApi);
   private readonly limitsApi = inject(LimitsApi);
+  private readonly ciApi = inject(CiApi);
   private readonly searchApi = inject(SearchApi);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly label = input.required<string>();
   readonly name = input('');
   readonly hint = input('');
+  /** What the field decides, behind the help sign after the label (R-UI-267); empty shows no sign. */
+  readonly help = input('');
   readonly error = input<string | null>(null);
   readonly readonly = input(false);
   /** The kinds the field names; users only by default. */
@@ -488,6 +539,14 @@ export class PrincipalField {
   readonly exclude = input<readonly string[]>([]);
   /** The field's width: a name (the default) or the column. */
   readonly width = input<'name' | 'full'>('name');
+  /**
+   * The principals the field searches itself, in place of the project's lookup or the admin area's suggestions, for the kinds user,
+   * group and service account: the project's members, for a caller who may read them but not call the lookup (a Maintainer, Q-UI-1731).
+   * Null asks the server. The field never widens what its caller may read: the list is one the caller read.
+   */
+  readonly local = input<readonly PrincipalChoice[] | null>(null);
+  /** What the screen already knows of the chosen references (a member's avatar and display name), so that their chips show it. */
+  readonly described = input<readonly PrincipalChoice[]>([]);
   /** The chosen references. */
   readonly value = model<readonly string[]>([]);
   /** A principal was chosen from the list, with what its row showed. */
@@ -508,7 +567,11 @@ export class PrincipalField {
   private generation = 0;
   private abort: AbortController | null = null;
 
-  protected readonly chosen = computed(() => this.value().map((ref) => this.known().get(ref) ?? choiceFromRef(ref)));
+  protected readonly chosen = computed(() => {
+    const described = new Map(this.described().map((c) => [c.ref, c]));
+    const ci = this.kinds().includes('ci_mapping');
+    return this.value().map((ref) => this.known().get(ref) ?? described.get(ref) ?? choiceFromRef(ref, ci));
+  });
   protected readonly matches = computed(() => {
     const skip = new Set([...this.exclude(), ...this.value()]);
     return this.found().filter((m) => !skip.has(m.ref));
@@ -531,9 +594,12 @@ export class PrincipalField {
     if (phase === 'done' && this.matches().length === 0) {
       const text = this.text().trim();
       return {
-        text: this.kinds().includes('user')
-          ? $localize`:@@principal-field.none-user:Nobody matches “${text}:text:”. A person can be found after their first sign-in.`
-          : $localize`:@@principal-field.none:Nothing matches “${text}:text:”.`,
+        text:
+          this.local() !== null
+            ? $localize`:@@principal-field.none-member:No member of the project matches “${text}:text:”.`
+            : this.kinds().includes('user')
+              ? $localize`:@@principal-field.none-user:Nobody matches “${text}:text:”. A person can be found after their first sign-in.`
+              : $localize`:@@principal-field.none:Nothing matches “${text}:text:”.`,
         failed: false,
       };
     }
@@ -616,6 +682,7 @@ export class PrincipalField {
       case 'technical_token':
         return 'key';
       case 'ci_project':
+      case 'ci_mapping':
         return 'rocket_launch';
       case 'group':
         return 'groups';
@@ -636,6 +703,7 @@ export class PrincipalField {
     if (c.kind === 'other') return $localize`:@@principal-field.kind-other:CI identity`;
     if (c.kind === 'technical_token') return c.detail || $localize`:@@principal-field.kind-technical-token:Technical token`;
     if (c.kind === 'ci_project') return c.detail || $localize`:@@principal-field.kind-ci-project:CI project`;
+    if (c.kind === 'ci_mapping') return $localize`:@@principal-field.kind-ci-mapping:CI mapping of ${c.detail ?? ''}:issuer:`;
     return c.project
       ? $localize`:@@principal-field.kind-project-account:Service account of ${c.project}:project:`
       : $localize`:@@principal-field.kind-account:Service account`;
@@ -755,12 +823,40 @@ export class PrincipalField {
     const limitKinds = all.flatMap((k) => (k === 'technical_token' ? ['technicalToken' as const] : k === 'ci_project' ? ['ci' as const] : []));
     const kinds = all.filter((k): k is DirectoryKind => k === 'user' || k === 'group' || k === 'service_account');
     const none = Promise.resolve({ items: [], more: false });
-    const [directory, subjects, projects] = await Promise.all([
-      kinds.length > 0 ? this.searchDirectory(text, kinds, signal) : none,
+    const local = this.local();
+    const [directory, subjects, projects, mappings] = await Promise.all([
+      kinds.length === 0 ? none : local ? Promise.resolve(searchLocal(local, text, kinds)) : this.searchDirectory(text, kinds, signal),
       limitKinds.length > 0 ? this.searchSubjects(text, limitKinds, signal) : none,
       all.includes('project') ? this.searchProjects(text, signal) : none,
+      all.includes('ci_mapping') ? this.searchMappings(text) : none,
     ]);
-    return { items: [...directory.items, ...subjects.items, ...projects.items], more: directory.more || subjects.more || projects.more };
+    return {
+      items: [...directory.items, ...subjects.items, ...projects.items, ...mappings.items],
+      more: directory.more || subjects.more || projects.more || mappings.more,
+    };
+  }
+
+  /**
+   * The project's CI mappings whose name or issuer holds the text (`GET /api/v1/projects/{key}/ci/mappings`, its Owner and `ci:read`),
+   * read once per field: a mapping that is switched off is not offered, as a disabled user is not (Q-UI-1731).
+   */
+  private mappingList: Promise<readonly PrincipalChoice[]> | null = null;
+  private async searchMappings(text: string): Promise<{ items: PrincipalChoice[]; more: boolean }> {
+    const project = this.project();
+    if (!project) return { items: [], more: false };
+    this.mappingList ??= this.ciApi.listMappings('', project).then(
+      (all) =>
+        all
+          .filter((m) => m.enabled)
+          .map((m): PrincipalChoice => ({ ref: ciMappingRef(m.issuer, project, m.name), kind: 'ci_mapping', name: m.name, project, detail: m.issuer })),
+      (e: unknown) => {
+        this.mappingList = null;
+        throw e;
+      },
+    );
+    const needle = text.toLowerCase();
+    const items = (await this.mappingList).filter((m) => m.name.toLowerCase().includes(needle) || (m.detail ?? '').toLowerCase().includes(needle));
+    return { items: items.slice(0, LOCAL_LIMIT), more: items.length > LOCAL_LIMIT };
   }
 
   /** The projects whose key or display name matches, from the admin area's suggestions (R-API-060): what the caller may see. */

@@ -1,0 +1,275 @@
+import { ApiError } from '../../api/problem';
+import { ProjectsApi } from '../../api/projects-api';
+import { RepositoriesApi, Repository } from '../../api/repositories-api';
+import { CiApi } from '../../api/ci-api';
+import { FakeRepositoriesApi, GENERIC_FORMAT, PACKAGE_FORMAT } from '../../api/testing/fakes-catalog';
+import { FakeClaimsApi, claim, reservationOwner } from '../../api/testing/fakes-claims';
+import { FakeCiApi, sampleMapping } from '../../api/testing/fakes-ci';
+import { FakeProjectsApi } from '../../api/testing/fakes-projects';
+import { ClaimsApi } from '../../api/claims-api';
+import { SessionApi } from '../../api/session-api';
+import { FakeSessionApi } from '../../api/testing/fakes';
+import {
+  button,
+  choosePrincipal,
+  expectAccessible,
+  openSection,
+  renderScreen,
+  saveButton,
+  sectionHeadings,
+  settle,
+  text,
+} from '../../testing/screen';
+import { inputOf, newRow, rowFieldOf, rowsOf, sameClaims } from './names-model';
+import { RepositoryDetail } from './repository-detail';
+
+const NPM = { ...PACKAGE_FORMAT, pinsAndClaims: true };
+
+const NPM_LOCAL = {
+  key: 'npm-internal',
+  project: 'web',
+  class: 'local',
+  format: 'npm',
+  description: 'Internal packages',
+  visibility: { artifacts: 'private', wiki: 'private' },
+  local: { packageOwnership: 'enforce' },
+} as unknown as Repository;
+
+const REF = 'web/npm-internal';
+
+interface Options {
+  readonly capabilities?: readonly string[];
+  readonly repository?: Repository;
+  readonly consumer?: boolean;
+  readonly claims?: ReturnType<typeof claim>[];
+}
+
+async function openNames(options: Options = {}) {
+  const r = await renderScreen(RepositoryDetail, {
+    inputs: { project: 'web', key: 'npm-internal' },
+    ...(options.capabilities ? { capabilities: options.capabilities } : {}),
+    setup: (get) => {
+      const repos = get(RepositoriesApi) as FakeRepositoriesApi;
+      repos.formatsResult = [GENERIC_FORMAT, NPM];
+      repos.repositories.push(options.repository ?? NPM_LOCAL);
+      repos.consumerOnly = options.consumer ?? false;
+      (get(ClaimsApi) as FakeClaimsApi).claims.set(REF, options.claims ?? []);
+      (get(ProjectsApi) as FakeProjectsApi).memberLists['web'] = [
+        { project: 'web', principal: 'user:alice', kind: 'user', name: 'alice', displayName: 'Alice Archer', id: 'a1', avatarUrl: null, role: 'developer' },
+        { project: 'web', principal: 'group:team-web', kind: 'group', name: 'team-web', role: 'developer' },
+      ];
+    },
+  });
+  await openSection(r.fixture, r.root, 'Names');
+  const section = [...r.root.querySelectorAll<HTMLElement>('quader-repository-names')][0]!;
+  return { ...r, section, claims: r.get(ClaimsApi) as FakeClaimsApi, projects: r.get(ProjectsApi) as FakeProjectsApi };
+}
+
+describe('The section Names of a repository (R-UI-087)', () => {
+  describe('the rows (names-model)', () => {
+    it('R-UI-087 a stored reservation without owners stays closed, and a row without owners is no reservation', () => {
+      const rows = rowsOf([
+        claim({ pattern: '@acme/*', reservation: { owners: [reservationOwner('group:team-web')] } }),
+        claim({ pattern: '@old/*', reservation: { owners: [] } }),
+        claim({ pattern: '@open/*' }),
+        claim({ pattern: 'left-pad', source: 'auto' }),
+      ]);
+      expect(rows.map((r) => r.pattern)).toEqual(['@acme/*', '@old/*', '@open/*']);
+      expect(inputOf(rows).claims.map((c) => c.reservation)).toEqual([{ owners: ['group:team-web'] }, { owners: [] }, null]);
+      expect(sameClaims(rows, rowsOf([]))).toBe(false);
+      expect(inputOf([{ ...newRow(), pattern: ' @x/* ' }]).claims).toEqual([{ pattern: '@x/*', scope: 'members', reservation: null }]);
+      expect(rowFieldOf('/claims/2/reservation/owners/0')).toEqual({ index: 2, field: 'reservation' });
+      expect(rowFieldOf('/claims/0/pattern')).toEqual({ index: 0, field: 'pattern' });
+      expect(rowFieldOf('/removeAuto/0')).toBeNull();
+    });
+  });
+
+  it('R-UI-087 a local npm repository has Names after Access details; opened it lists each claim, its owners and the names claimed by a first publish', async () => {
+    const r = await openNames({
+      claims: [
+        claim({ pattern: '@acme/*', reservation: { owners: [reservationOwner('user:alice'), reservationOwner('group:team-web')] } }),
+        claim({ pattern: '@partner/*' }),
+        claim({ pattern: 'left-pad', source: 'auto' }),
+        claim({ pattern: 'right-pad', source: 'auto' }),
+      ],
+    });
+    const headings = sectionHeadings(r.root);
+    expect(headings.indexOf('Names')).toBe(headings.indexOf('Access details') + 1);
+    const rows = [...r.section.querySelectorAll('[data-testid="names-row"]')];
+    expect(rows.length).toBe(2);
+    expect(rows[0]!.querySelector<HTMLInputElement>('input[name="claim-pattern-0"]')!.value).toBe('@acme/*');
+    // A member's chip shows the display name the members list carries; a group its name.
+    expect(text(rows[0]!.querySelector('quader-principal-field')!)).toContain('Alice Archer');
+    expect(text(rows[0]!.querySelector('quader-principal-field')!)).toContain('team-web');
+    expect(text(r.section.querySelector('[data-testid="names-auto"]')!)).toMatch(/^2\s+names were claimed by their first publish\.$/);
+    // The administrator holds repositories:write-config: where a claim applies is a field of every row, its default a value in it.
+    expect(rows[1]!.querySelector<HTMLSelectElement>('select')!.value).toBe('members');
+    await expectAccessible(r.section);
+  });
+
+  it('R-UI-087 a new reserved prefix is written with every manual claim and the loaded tag, and the section says so', async () => {
+    const r = await openNames({ claims: [claim({ pattern: '@partner/*' })] });
+    button(r.section, /Add a name/).click();
+    await settle(r.fixture);
+    const inputs = r.section.querySelectorAll<HTMLInputElement>('input[name^="claim-pattern-"]');
+    inputs[1]!.value = '@acme/*';
+    inputs[1]!.dispatchEvent(new Event('input'));
+    await settle(r.fixture);
+    // The administrator searches the project's lookup.
+    const fields = r.section.querySelectorAll('quader-principal-field');
+    await choosePrincipal(r.fixture, fields[1]!, 'Reserved for', 'web', 'web-leads');
+    expect(r.fixture.componentInstance.hasUnsavedChanges()).toBe(true);
+    saveButton(r.section).click();
+    await settle(r.fixture);
+    expect(r.claims.writes).toEqual([
+      {
+        ref: REF,
+        etag: '"1"',
+        confirmShadowing: null,
+        input: {
+          claims: [
+            { pattern: '@partner/*', scope: 'members', reservation: null },
+            { pattern: '@acme/*', scope: 'members', reservation: { owners: ['group:web-leads'] } },
+          ],
+        },
+      },
+    ]);
+    expect(r.projects.lookups.at(-1)).toMatchObject({ key: 'web', q: 'web', kinds: ['user', 'group', 'service_account'] });
+    expect(r.fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('R-UI-087 an empty pattern is refused in the screen before any call', async () => {
+    const r = await openNames();
+    expect(text(r.section.querySelector('[data-testid="names-none"]')!)).toBe('No name or prefix is claimed by hand yet.');
+    button(r.section, /Add a name/).click();
+    await settle(r.fixture);
+    saveButton(r.section).click();
+    await settle(r.fixture);
+    expect(r.claims.writes).toEqual([]);
+    expect(text(r.section)).toContain('Enter a name or a prefix.');
+  });
+
+  it('R-AUTHZ-018 a reservation whose last owner was deleted stays closed until it is lifted, which writes null', async () => {
+    const r = await openNames({ claims: [claim({ pattern: '@old/*', reservation: { owners: [] } }), claim({ pattern: '@b/*' })] });
+    expect(text(r.section.querySelector('[data-testid="names-closed"]')!)).toContain('No owner is left');
+    // Another change writes the closed reservation back as it is.
+    r.section.querySelectorAll<HTMLButtonElement>('.row-tools button')[1]!.click();
+    await settle(r.fixture);
+    saveButton(r.section).click();
+    await settle(r.fixture);
+    expect(r.claims.writes.at(-1)!.input.claims).toEqual([{ pattern: '@old/*', scope: 'members', reservation: { owners: [] } }]);
+    button(r.section, 'Lift the reservation').click();
+    await settle(r.fixture);
+    saveButton(r.section).click();
+    await settle(r.fixture);
+    expect(r.claims.writes.at(-1)!.input.claims).toEqual([{ pattern: '@old/*', scope: 'members', reservation: null }]);
+  });
+
+  it('R-UI-042 a 412 that only a first publish caused is written again on the new tag, without a dialog', async () => {
+    const r = await openNames({ claims: [claim({ pattern: '@a/*' })] });
+    r.claims.beforeWrite = (ref) => {
+      r.claims.beforeWrite = null;
+      r.claims.claims.set(ref, [...r.claims.claims.get(ref)!, claim({ pattern: 'new-name', source: 'auto' })]);
+      r.claims.versions.set(ref, 2);
+    };
+    r.section.querySelector<HTMLButtonElement>('.row-tools button')!.click();
+    await settle(r.fixture);
+    saveButton(r.section).click();
+    await settle(r.fixture);
+    expect(r.claims.writes.map((w) => w.etag)).toEqual(['"1"', '"2"']);
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+    expect(r.claims.claims.get(REF)!.map((c) => c.pattern)).toEqual(['new-name']);
+  });
+
+  it('R-AUTHZ-018 an owner the server refuses is named at its row, in the screen\'s words', async () => {
+    const r = await openNames({ claims: [claim({ pattern: '@a/*', reservation: { owners: [reservationOwner('sa:other/deploy')] } })] });
+    r.claims.failure = new ApiError(
+      422,
+      { code: 'validation_failed', errors: [{ pointer: '/claims/0/reservation/owners/0', code: 'principal_outside_project', detail: 'x' }] },
+      null,
+    );
+    r.section.querySelector<HTMLInputElement>('input[name="claim-pattern-0"]')!.value = '@b/*';
+    r.section.querySelector<HTMLInputElement>('input[name="claim-pattern-0"]')!.dispatchEvent(new Event('input'));
+    await settle(r.fixture);
+    saveButton(r.section).click();
+    await settle(r.fixture);
+    const row = r.section.querySelector('[data-testid="names-row"]')!;
+    expect(text(row)).toContain('A service account of another project cannot own names here.');
+    expect(text(r.section.querySelector('quader-error-summary')!)).toContain('@b/*, Reserved for');
+  });
+
+  it('R-UI-087 where package ownership is off the section says so and offers no new reservation', async () => {
+    const r = await openNames({
+      repository: { ...NPM_LOCAL, local: { packageOwnership: 'off' } } as unknown as Repository,
+      claims: [claim({ pattern: '@a/*' }), claim({ pattern: '@kept/*', reservation: { owners: [reservationOwner('group:team-web')] } })],
+    });
+    expect(text(r.section.querySelector('[data-testid="names-ownership-off"]')!)).toBe('A reservation needs package ownership; it is off here.');
+    const rows = r.section.querySelectorAll('[data-testid="names-row"]');
+    expect(rows[0]!.querySelector('quader-principal-field')).toBeNull();
+    expect(rows[1]!.querySelector('quader-principal-field')).not.toBeNull();
+  });
+
+  it('R-UI-150 a Maintainer in the reduced view edits the names and searches the project\'s members, never the lookup', async () => {
+    const r = await openNames({ capabilities: [], consumer: true, claims: [claim({ pattern: '@a/*' })] });
+    expect(r.section).toBeDefined();
+    const field = r.section.querySelector('quader-principal-field')!;
+    await choosePrincipal(r.fixture, field, 'Reserved for', 'ali', 'Alice Archer');
+    expect(r.projects.lookups).toEqual([]);
+    // Without repositories:write-config the scope is no field: a claim of such a caller applies where it always does.
+    expect(r.section.querySelector('select')).toBeNull();
+    saveButton(r.section).click();
+    await settle(r.fixture);
+    expect(r.claims.writes.at(-1)!.input.claims).toEqual([{ pattern: '@a/*', scope: 'members', reservation: { owners: ['user:alice'] } }]);
+  });
+
+  it('R-REPO-023 a claim of every virtual repository leaves a caller without repositories:write-config reading, not editing', async () => {
+    const r = await openNames({ capabilities: [], consumer: true, claims: [claim({ pattern: '@a/*', scope: 'global' })] });
+    expect(text(r.section.querySelector('[data-testid="names-global-locked"]')!)).toContain('only an administrator changes the names');
+    expect(r.section.querySelector<HTMLInputElement>('input[name="claim-pattern-0"]')!.readOnly).toBe(true);
+    expect(r.section.querySelector('[data-testid="names-add"]')).toBeNull();
+    expect([...r.section.querySelectorAll('button')].some((b) => /Save changes/.test(b.textContent ?? ''))).toBe(false);
+  });
+
+  it('R-UI-150 an Owner names a CI mapping of the project as an owner', async () => {
+    const r = await renderScreen(RepositoryDetail, {
+      inputs: { project: 'web', key: 'npm-internal' },
+      setup: (get) => {
+        const repos = get(RepositoriesApi) as FakeRepositoriesApi;
+        repos.formatsResult = [GENERIC_FORMAT, NPM];
+        repos.repositories.push(NPM_LOCAL);
+        (get(ClaimsApi) as FakeClaimsApi).claims.set(REF, [claim({ pattern: '@a/*' })]);
+        (get(CiApi) as FakeCiApi).mappings = [sampleMapping({ name: 'web-release', tier: 'project:web', project: 'web' })];
+      },
+    });
+    await openSection(r.fixture, r.root, 'Names');
+    const section = r.root.querySelector<HTMLElement>('quader-repository-names')!;
+    await choosePrincipal(r.fixture, section.querySelector('quader-principal-field')!, 'Reserved for', 'web-rel', 'web-release');
+    expect(text(section.querySelector('quader-principal-field .chips')!)).toContain('web-release');
+    saveButton(section).click();
+    await settle(r.fixture);
+    expect((r.get(ClaimsApi) as FakeClaimsApi).writes.at(-1)!.input.claims[0]!.reservation).toEqual({
+      owners: ['ci:gitlab-com/web/web-release'],
+    });
+  });
+
+  it('R-UI-087 a reader of the configuration who holds no manage sees the names read-only', async () => {
+    const r = await renderScreen(RepositoryDetail, {
+      inputs: { project: 'web', key: 'npm-internal' },
+      capabilities: ['repositories:read-config'],
+      setup: (get) => {
+        const repos = get(RepositoriesApi) as FakeRepositoriesApi;
+        repos.formatsResult = [GENERIC_FORMAT, NPM];
+        repos.repositories.push(NPM_LOCAL);
+        (get(ClaimsApi) as FakeClaimsApi).claims.set(REF, [claim({ pattern: '@a/*' })]);
+        (get(SessionApi) as FakeSessionApi).allow = () => false;
+      },
+    });
+    await openSection(r.fixture, r.root, 'Names');
+    const section = r.root.querySelector<HTMLElement>('quader-repository-names')!;
+    expect(section.querySelector<HTMLInputElement>('input[name="claim-pattern-0"]')!.readOnly).toBe(true);
+    // A row without a reservation shows no empty owner field to a reader.
+    expect(section.querySelector('quader-principal-field')).toBeNull();
+    expect(section.querySelector('[data-testid="names-add"]')).toBeNull();
+    expect([...section.querySelectorAll('button')].some((b) => /Save changes/.test(b.textContent ?? ''))).toBe(false);
+  });
+});

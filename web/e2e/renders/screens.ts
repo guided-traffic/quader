@@ -68,6 +68,7 @@ import { clamavDatabases, clamavRegistry, clamavRow, definitionsExpected, defini
 import { accountsNone, accountsOne, accountsOutcome, accountsThree, providerConnections, userAccounts } from './ci-accounts';
 import { pickerBitbucket, pickerBounce, pickerEmpty, pickerErrors, pickerGitLab, pickerSetting, pickerSteps } from './ci-picker';
 import { mirrorFilled } from './mirror';
+import { namesLong, namesNone, namesOff, namesOpened, namesReserved, namesSearch } from './names';
 import { badgeTip, cleanupTab, debRule, editorWalk, executeAsked, instanceRule, npmOnceRule, npmRule, ociRule } from './cleanup';
 import { badgeHead, formsHead, headLoading, longReadmeHead, manyVersionsHead, rowCommand, rowCommandFromList, threeRepositoriesHead, versionHead } from './version-heads';
 import { deprecatedCollection, deprecationActs } from './deprecations';
@@ -4655,6 +4656,12 @@ export const screens: readonly Screen[] = [
   { id: 'project-service-account', path: `${P}/service-accounts/${projectServiceAccount}`, kinds: owners, walk: technicalTokens },
   // A repository's service account and the section of the repository's settings that lists them (R-UI-181).
   { id: 'repository-service-account', path: `${P}/repositories/npm-internal/service-accounts/${repositoryServiceAccount}`, kinds: owners, walk: technicalTokens },
+  // The section Names (R-UI-087, Q-UI-1730): three claims and a reservation with the person search open, no manual claim, long ID
+  // prefixes one of which applies in every virtual repository, and package ownership switched off with a reservation kept from before.
+  { id: 'repository-settings-names', path: `${P}/repositories/${namesReserved.repo}/settings`, kinds: owners, walk: namesSearch, de: true },
+  { id: 'repository-settings-names-none', path: `${P}/repositories/${namesNone.repo}/settings`, kinds: ['power'], walk: namesOpened, de: true },
+  { id: 'repository-settings-names-long', path: `${O}/repositories/${namesLong.repo}/settings`, kinds: admins, walk: namesOpened, de: true },
+  { id: 'repository-settings-names-off', path: `${P}/repositories/${namesOff.repo}/settings`, kinds: ['power'], walk: namesOpened, de: true },
   { id: 'repository-settings-service-accounts', path: `${P}/repositories/npm-internal/settings`, kinds: owners, walk: repositoryAccounts },
   // The issuers available to projects (R-CI-035): none as seeded, one, three, and the project's mapping suspended (renders/states.ts).
   { id: 'project-ci', path: `${P}/ci`, kinds: owners, walk: projectCiChoices },

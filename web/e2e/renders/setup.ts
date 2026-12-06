@@ -38,6 +38,7 @@ import { seedFileLinks } from './file-links';
 import { seedSizes } from './sizes';
 import { seedCleanup } from './cleanup';
 import { clearStorageQuotas, seedStorageQuotas } from './quotas';
+import { seedNames } from './names';
 
 /**
  * The global setup of `make ui-renders`: waits for the edge (the dev server of the UI development profile), seeds the data
@@ -105,6 +106,8 @@ export default async function setup(): Promise<void> {
     seedSignatures();
     // A few cleanup rules and their runs, after the content they mark: no run deletes (storage.md R-STOR-037 to R-STOR-042).
     await seedCleanup(admin);
+    // The claims and reservations of the section Names, after the power user's publishes under them (R-UI-087, Q-UI-1730).
+    await seedNames(admin);
     // The remotes of public registries were offline through the seed, which so reached no public registry.
     await publicRemotesOnline(admin);
     // The profile's Bastion mirrors the public catalogue of the seed (R-UI-230): after everything the catalogue shows.

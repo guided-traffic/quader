@@ -130,6 +130,10 @@
             }
           </quader-disclosure>
         }
+        @if (namesSection() && manages()) {
+          <!-- The claims and their reservations for a holder of manage who reads no configuration (a Maintainer, Q-UI-1730). -->
+          <quader-repository-names [project]="project()" [repository]="key()" [format]="c.format" [canEdit]="namesEditable()" />
+        }
         @if (debSection() && manages()) {
           <ng-container *ngTemplateOutlet="debPanels" />
         }
@@ -455,6 +459,18 @@
               <ng-container *ngTemplateOutlet="save; context: { $implicit: 'access', suffix: sectionLabel('access') }" />
             </form>
           </quader-disclosure>
+        }
+
+        <!-- The claims of a local repository and their reservations (R-UI-087, Q-UI-1730): after Access details, for every format with
+             claims; every reader of the configuration sees them, a holder of manage edits them. -->
+        @if (namesSection()) {
+          <quader-repository-names
+            [project]="project()"
+            [repository]="key()"
+            [format]="repo.format"
+            [ownership]="packageOwnership()"
+            [canEdit]="namesEditable()"
+          />
         }
 
         <!-- >>> malware -->

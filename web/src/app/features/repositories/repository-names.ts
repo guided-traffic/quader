@@ -1,0 +1,562 @@
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
+import { ClaimsApi, RepositoryClaim, RepositoryClaims } from '../../api/claims-api';
+import { ApiError, FieldProblem } from '../../api/problem';
+import { ProjectsApi } from '../../api/projects-api';
+import { Versioned } from '../../api/repositories-api';
+import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
+import { Notifier } from '../../core/notifier';
+import { SessionStore } from '../../core/session-store';
+import { SelectField, SelectOption, TextField } from '../../shared/access/fields';
+import { ConflictResolver } from '../../shared/conflict-dialog';
+import { ErrorNotice } from '../../shared/error-notice';
+import { ErrorSummary, SummaryItem, fieldMessage } from '../../shared/field-errors';
+import { asApiError, valueOf } from '../../shared/paged-resource';
+import { Busy } from '../../shared/ui/busy';
+import { Disclosure } from '../../shared/ui/disclosure';
+import { Loading } from '../../shared/ui/loading';
+import { PrincipalChoice, PrincipalField, PrincipalKind, choiceFromRef } from '../../shared/ui/principal-field';
+import { NameRow, RowField, autoCount, holdsGlobal, inputOf, newRow, rowFieldOf, rowsOf, sameClaims } from './names-model';
+import { repositoryWarningText } from './repository-warnings';
+import { ShadowingConfirm } from './shadowing-dialog';
+
+/** The example of a pattern per format (R-REPO-023): what a team's prefix looks like there. */
+const EXAMPLES: Readonly<Record<string, string>> = {
+  npm: '@acme/*',
+  nuget: 'Acme.*',
+  oci: 'team/**',
+  ansible: 'acme.*',
+  deb: 'acme-*',
+};
+
+/** The sentence of a refused owner or reservation, in the screen's language (R-UI-214); else the field's message. */
+export function ownerProblemText(problem: FieldProblem): string {
+  switch (problem.code) {
+    case 'not_applicable':
+      return $localize`:@@repo.names.problem.ownership-off:A reservation needs package ownership, and it is off in this repository.`;
+    case 'unknown_principal':
+      return $localize`:@@repo.names.problem.unknown:This owner does not exist.`;
+    case 'principal_outside_project':
+      return $localize`:@@repo.names.problem.outside-project:A service account of another project cannot own names here.`;
+    case 'principal_outside_repository':
+      return $localize`:@@repo.names.problem.outside-repository:A service account of another repository cannot own names here.`;
+    case 'principal_not_allowed':
+      return $localize`:@@repo.names.problem.not-allowed:This kind of principal cannot own names.`;
+    case 'out_of_range':
+      return $localize`:@@repo.names.problem.no-owner:A new reservation needs an owner.`;
+    default:
+      return fieldMessage(problem);
+  }
+}
+
+/**
+ * The closed section **Names** of a local repository's settings (R-UI-087, Q-UI-1730), after **Access details**, for every format with
+ * claims: the manual claims of the repository as rows, each its pattern, where it applies and **Reserved for**, the people, groups,
+ * service accounts and CI mappings that alone may start a new name under it (R-AUTHZ-018 rule 1, Q-AUTHZ-344); one line with the
+ * number of names a first publish claimed. It reads the claims when first opened and again while open (R-UI-213); one save writes
+ * every manual claim with the loaded `ETag`, through the shadowing confirmation (R-REPO-048) and recent authentication. A 412 that only
+ * a publish's automatic claim caused is written again on the new tag; any other opens the conflict dialog. Editable for a holder of
+ * `manage`, and only by a holder of `repositories:write-config` while a claim applies in every virtual repository.
+ */
+@Component({
+  selector: 'quader-repository-names',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [Busy, Disclosure, ErrorNotice, ErrorSummary, Loading, PrincipalField, SelectField, TextField],
+  template: `
+    <quader-disclosure
+      i18n-heading="@@repo.names.heading"
+      heading="Names"
+      i18n-hint="@@repo.names.hint"
+      hint="The names this repository claims, and who may publish a new name under them."
+      [note]="dirty() ? unsavedNote : ''"
+      [(expanded)]="expanded"
+    >
+      <form (submit)="save($event)" novalidate data-testid="repo-names">
+        @if (loadFailure(); as e) {
+          <quader-error-notice [error]="e" (retry)="load()" />
+        } @else if (claims() === null) {
+          <quader-loading i18n="@@repo.names.loading">Loading the names.</quader-loading>
+        } @else {
+          @if (ownership() === 'off') {
+            <!-- Why a reservation is not offered, nothing to act on here: no icon, as ⓘ is the help sign alone (Q-UI-1628). -->
+            <p class="banner-warning" role="note" data-testid="names-ownership-off">
+              <span i18n="@@repo.names.ownership-off">A reservation needs package ownership; it is off here.</span>
+            </p>
+          }
+          @if (globalLocked()) {
+            <p class="hint" data-testid="names-global-locked" i18n="@@repo.names.global-locked">
+              A claim here applies in every virtual repository, so only an administrator changes the names of this repository.
+            </p>
+          }
+          @for (w of warnings(); track w) {
+            <p class="banner-warning" role="status">
+              <span class="material-icons inline warn" aria-hidden="true">warning</span>
+              <span>{{ w }}</span>
+            </p>
+          }
+          @if (summary().length > 0) {
+            <quader-error-summary [items]="summary()" [error]="failure()" />
+          } @else if (failure(); as e) {
+            <quader-error-notice [error]="e" />
+          }
+
+          @if (rows().length === 0) {
+            <p class="empty-line" data-testid="names-none" i18n="@@repo.names.none">No name or prefix is claimed by hand yet.</p>
+          } @else {
+            @if (editable()) {
+              <p class="hint pattern-hint">{{ patternHint() }}</p>
+            }
+            <ul class="rows" data-testid="names-rows">
+              @for (r of rows(); track r.id; let i = $index) {
+                <li>
+                  <fieldset class="row" [id]="rowId(r)" tabindex="-1" data-testid="names-row">
+                    <legend class="visually-hidden">{{ rowLegend(r, i) }}</legend>
+                    <div class="row-fields">
+                      <quader-text-field
+                        width="full"
+                        i18n-label="@@repo.names.pattern"
+                        label="Name or prefix"
+                        [name]="'claim-pattern-' + i"
+                        [value]="r.pattern"
+                        (valueChange)="setPattern(r.id, $event)"
+                        [readonly]="!editable()"
+                        [error]="errorOf(i, 'pattern')"
+                      />
+                      @if (scopeShown(r)) {
+                        @if (editable()) {
+                          <quader-select-field
+                            i18n-label="@@repo.names.scope"
+                            label="Applies"
+                            [name]="'claim-scope-' + i"
+                            [options]="scopeOptions"
+                            [value]="r.scope"
+                            (valueChange)="setScope(r.id, $event)"
+                            [error]="errorOf(i, 'scope')"
+                          />
+                        } @else {
+                          <quader-text-field width="name" i18n-label="@@repo.names.scope" label="Applies" [value]="scopeText(r)" [readonly]="true" />
+                        }
+                      }
+                    </div>
+                    @if (reservationShown(r)) {
+                      <quader-principal-field
+                        i18n-label="@@repo.names.reserved-for"
+                        label="Reserved for"
+                        [name]="'claim-owners-' + i"
+                        [multiple]="true"
+                        [kinds]="ownerKinds()"
+                        [project]="project()"
+                        [local]="ownerSource()"
+                        [described]="memberChoices()"
+                        [value]="r.owners"
+                        (valueChange)="setOwners(r.id, $event)"
+                        [readonly]="!editable()"
+                        [error]="errorOf(i, 'reservation')"
+                        [help]="reservedHelp"
+                      />
+                    }
+                    @if (r.closed && r.owners.length === 0) {
+                      <p class="hint closed" data-testid="names-closed">
+                        <ng-container i18n="@@repo.names.closed">No owner is left: only those who manage the repository publish a new name under it.</ng-container>
+                        @if (editable()) {
+                          &ngsp;<button class="link" type="button" (click)="lift(r.id)" i18n="@@repo.names.lift">Lift the reservation</button>
+                        }
+                      </p>
+                    }
+                    @if (editable()) {
+                      <div class="row-tools">
+                        <button class="btn btn-tertiary btn-sm" type="button" (click)="remove(r.id)">
+                          <span class="material-icons" aria-hidden="true">delete</span>
+                          <ng-container i18n="@@repo.names.remove">Remove</ng-container>
+                          <span class="visually-hidden"> {{ rowLegend(r, i) }}</span>
+                        </button>
+                      </div>
+                    }
+                  </fieldset>
+                </li>
+              }
+            </ul>
+          }
+          @if (editable()) {
+            <p class="add">
+              <button class="btn btn-default" type="button" (click)="add()" data-testid="names-add">
+                <span class="material-icons" aria-hidden="true">add</span>
+                <ng-container i18n="@@repo.names.add">Add a name</ng-container>
+              </button>
+            </p>
+          }
+          @if (autoClaimed() > 0) {
+            <p class="hint auto" data-testid="names-auto">{{ autoLine() }}</p>
+          }
+          @if (editable()) {
+            <div class="actions">
+              <button class="btn btn-confirm" type="submit" [disabled]="!dirty() || saving()" [quaderBusy]="saving()">
+                <ng-container i18n="@@repo.settings.save">Save changes</ng-container>
+                <span class="visually-hidden"> ({{ heading }})</span>
+              </button>
+              @if (dirty()) {
+                <button class="btn btn-tertiary" type="button" (click)="discard()" i18n="@@repo.edit.reset">Discard changes</button>
+              }
+            </div>
+          }
+        }
+      </form>
+    </quader-disclosure>
+  `,
+  styles: `
+    .hint {
+      margin: 0 0 var(--quader-space-3);
+    }
+    .empty-line {
+      margin: 0 0 var(--quader-space-3);
+    }
+    .rows {
+      display: flex;
+      flex-direction: column;
+      gap: var(--quader-space-3);
+      margin: 0 0 var(--quader-space-3);
+      padding: 0;
+      list-style: none;
+    }
+    .row {
+      min-inline-size: 0;
+      margin: 0;
+      padding: var(--quader-space-3) var(--quader-space-3) 0;
+      border: 1px solid var(--quader-border);
+      border-radius: var(--quader-radius-m);
+    }
+    .row:focus-visible {
+      outline: var(--quader-focus-ring);
+    }
+    /* The pattern takes the row's width (a pattern's field, Q-UI-334); where it applies stands under it. */
+    .row-fields {
+      display: block;
+    }
+    .closed {
+      margin-block-start: calc(-1 * var(--quader-space-2));
+    }
+    .link {
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--quader-link);
+      font: inherit;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+    .row-tools {
+      display: flex;
+      justify-content: flex-end;
+      margin-block: calc(-1 * var(--quader-space-2)) var(--quader-space-2);
+    }
+    .add {
+      margin: 0 0 var(--quader-space-3);
+    }
+    .auto {
+      margin-block-end: var(--quader-space-3);
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--quader-space-2);
+    }
+  `,
+})
+export class RepositoryNamesSection {
+  private readonly api = inject(ClaimsApi);
+  private readonly projectsApi = inject(ProjectsApi);
+  private readonly session = inject(SessionStore);
+  private readonly notifier = inject(Notifier);
+  private readonly shadowing = inject(ShadowingConfirm);
+  private readonly conflicts = inject(ConflictResolver);
+
+  readonly project = input.required<string>();
+  /** The repository's key within the project. */
+  readonly repository = input.required<string>();
+  readonly format = input('');
+  /** `local.packageOwnership` of the stored document; null where the view does not carry it (the reduced view of R-REPO-010). */
+  readonly ownership = input<'enforce' | 'off' | null>(null);
+  /** The caller holds `manage` on the repository, and it is not being deleted. */
+  readonly canEdit = input(false);
+
+  protected readonly heading = $localize`:@@repo.names.heading:Names`;
+  protected readonly unsavedNote = $localize`:@@repo.settings.unsaved:Unsaved changes`;
+  protected readonly reservedHelp = $localize`:@@repo.names.reserved-help:Only these may publish a new name under the pattern; names that already have owners keep them.`;
+  protected readonly scopeOptions: readonly SelectOption[] = [
+    { value: 'members', label: $localize`:@@repo.names.scope.members:In the virtual repositories that contain this one` },
+    { value: 'global', label: $localize`:@@repo.names.scope.global:In every virtual repository` },
+  ];
+
+  protected readonly expanded = signal(false);
+  private readonly ref = computed(() => `${this.project()}/${this.repository()}`);
+  /** The claims as last read, for the number of automatic claims; null until the first read. */
+  protected readonly claims = signal<readonly RepositoryClaim[] | null>(null);
+  /** The rows as stored when the person began to edit, and the tag of that read. */
+  private readonly base = signal<readonly NameRow[]>([]);
+  private etag = '';
+  protected readonly rows = signal<readonly NameRow[]>([]);
+  protected readonly loadFailure = signal<ApiError | null>(null);
+  protected readonly failure = signal<ApiError | null>(null);
+  protected readonly saving = signal(false);
+  protected readonly warnings = signal<readonly string[]>([]);
+  /** Rows the screen refuses before any call: an empty pattern. */
+  private readonly emptyPatterns = signal<ReadonlySet<number>>(new Set());
+
+  readonly dirty = computed(() => this.claims() !== null && !sameClaims(this.base(), this.rows()));
+  protected readonly canGlobal = computed(() => this.session.has('repositories:write-config'));
+  /** A claim of scope `global` is stored and the caller may not keep it: every write would be refused (R-REPO-023). */
+  protected readonly globalLocked = computed(() => this.canEdit() && !this.canGlobal() && holdsGlobal(this.claims() ?? []));
+  protected readonly editable = computed(() => this.canEdit() && !this.globalLocked());
+  protected readonly autoClaimed = computed(() => autoCount(this.claims() ?? []));
+  protected readonly patternHint = computed(() => {
+    const example = EXAMPLES[this.format()] ?? EXAMPLES['npm']!;
+    return $localize`:@@repo.names.pattern-hint:A name, or the start of names followed by * or **, such as ${example}:example:.`;
+  });
+
+  /** The Owner of the project and a holder of `identities:read` call the project's lookup; anyone else searches the members (Q-UI-1731). */
+  private readonly mayLookUp = computed(() => this.session.has('identities:read') || this.session.isOwnerOf(this.project()));
+  protected readonly ownerKinds = computed<readonly PrincipalKind[]>(() => {
+    const kinds: PrincipalKind[] = this.mayLookUp() ? ['user', 'group', 'service_account'] : ['user', 'group'];
+    if (this.session.has('ci:read') || this.session.isOwnerOf(this.project())) kinds.push('ci_mapping');
+    return kinds;
+  });
+  /**
+   * The project's members (R-AUTHZ-026), read while the section is open by a caller who may change it: what a chip of a member shows,
+   * and the field's matches for a caller who may not call the lookup. A failed read leaves the chips with their references.
+   */
+  private readonly members = resource({
+    params: () => (this.expanded() && this.canEdit() ? this.project() : undefined),
+    loader: ({ params }) => this.projectsApi.members(params),
+  });
+  protected readonly memberChoices = computed<readonly PrincipalChoice[]>(() =>
+    (valueOf(this.members) ?? []).map((m) => ({
+      ref: m.principal,
+      kind: m.kind,
+      name: m.name,
+      displayName: m.displayName ?? null,
+      id: m.id ?? null,
+      avatarUrl: m.avatarUrl ?? null,
+    })),
+  );
+  protected readonly ownerSource = computed(() => (this.mayLookUp() ? null : this.memberChoices()));
+
+  protected readonly autoLine = computed(() => {
+    const n = this.autoClaimed();
+    return n === 1
+      ? $localize`:@@repo.names.auto-one:1\u00a0name was claimed by its first publish.`
+      : $localize`:@@repo.names.auto-many:${n}:count:\u00a0names were claimed by their first publish.`;
+  });
+
+  /** Every field problem of the last write, as the summary's lines; a pointer outside the rows stays with the notice. */
+  protected readonly summary = computed<readonly SummaryItem[]>(() => {
+    const rows = this.rows();
+    const items: SummaryItem[] = [];
+    rows.forEach((r, i) => {
+      for (const field of ['pattern', 'scope', 'reservation'] as const) {
+        const message = this.errorOf(i, field);
+        if (message) items.push({ label: `${this.rowLegend(r, i)}, ${this.fieldLabel(field)}`, message, targetId: this.rowId(r) });
+      }
+    });
+    return items;
+  });
+
+  constructor() {
+    // The section reads its claims when it is first opened (R-UI-087: a closed section whose content is read from the server).
+    effect(() => {
+      if (!this.expanded()) return;
+      untracked(() => {
+        if (this.claims() === null && this.loadFailure() === null) void this.load();
+      });
+    });
+    // A publish claims a name, another person changes the claims: read again while the section is open (R-UI-213).
+    live({
+      reload: () => this.read(),
+      every: () => (this.claims() !== null ? LIVE_SLOW_MS : null),
+      when: () => this.expanded(),
+    });
+  }
+
+  /** The first read, when the section is first opened; again by the notice's Retry, whose notice stays while it reads (R-UI-216). */
+  protected async load(): Promise<void> {
+    try {
+      await this.read();
+      this.loadFailure.set(null);
+    } catch (e) {
+      this.loadFailure.set(asApiError(e));
+    }
+  }
+
+  /**
+   * Reads the claims. Without unsaved edits the rows and the tag take what is stored; with them only the number of automatic claims
+   * moves, and the save meets what changed by its tag.
+   */
+  private async read(): Promise<void> {
+    const read = await this.api.get(this.ref());
+    if (!this.dirty() && !this.saving()) this.adopt(read);
+    else this.claims.set(read.value.claims);
+  }
+
+  private adopt(read: Versioned<RepositoryClaims>): void {
+    const rows = rowsOf(read.value.claims);
+    this.claims.set(read.value.claims);
+    this.base.set(rows);
+    this.rows.set(rows);
+    this.etag = read.etag;
+    this.emptyPatterns.set(new Set());
+  }
+
+  protected rowId(r: NameRow): string {
+    return `names-row-${r.id}`;
+  }
+
+  protected rowLegend(r: NameRow, i: number): string {
+    const pattern = r.pattern.trim();
+    return pattern ? pattern : $localize`:@@repo.names.row-new:New name ${i + 1}:n:`;
+  }
+
+  private fieldLabel(field: RowField): string {
+    switch (field) {
+      case 'pattern':
+        return $localize`:@@repo.names.pattern:Name or prefix`;
+      case 'scope':
+        return $localize`:@@repo.names.scope:Applies`;
+      case 'reservation':
+        return $localize`:@@repo.names.reserved-for:Reserved for`;
+    }
+  }
+
+  /** Where a row's scope stands: for a holder of `repositories:write-config`, and on a row of scope `global` for every reader. */
+  protected scopeShown(r: NameRow): boolean {
+    return this.canGlobal() || r.scope === 'global';
+  }
+
+  protected scopeText(r: NameRow): string {
+    return this.scopeOptions.find((o) => o.value === r.scope)?.label ?? r.scope;
+  }
+
+  /**
+   * **Reserved for** stands on an editable row where a reservation can be made, and on every row that holds one. Where package ownership
+   * is off a new reservation is refused (Q-AUTHZ-344), so a row without one shows none.
+   */
+  protected reservationShown(r: NameRow): boolean {
+    if (r.owners.length > 0) return true;
+    return this.editable() && this.ownership() !== 'off' && !r.closed;
+  }
+
+  protected errorOf(index: number, field: RowField): string | null {
+    if (field === 'pattern' && this.emptyPatterns().has(this.rows()[index]?.id ?? -1)) {
+      return $localize`:@@repo.names.problem.empty:Enter a name or a prefix.`;
+    }
+    const failure = this.failure();
+    if (!failure) return null;
+    for (const [pointer, problem] of failure.fieldErrors) {
+      const at = rowFieldOf(pointer);
+      if (at && at.index === index && at.field === field) return field === 'reservation' ? ownerProblemText(problem) : fieldMessage(problem);
+    }
+    return null;
+  }
+
+  private update(id: number, change: (r: NameRow) => NameRow): void {
+    this.rows.update((rows) => rows.map((r) => (r.id === id ? change(r) : r)));
+  }
+
+  protected setPattern(id: number, pattern: string): void {
+    this.update(id, (r) => ({ ...r, pattern }));
+    if (pattern.trim() !== '') this.emptyPatterns.update((s) => new Set([...s].filter((v) => v !== id)));
+  }
+
+  protected setScope(id: number, scope: string): void {
+    this.update(id, (r) => ({ ...r, scope: scope === 'global' ? 'global' : 'members' }));
+  }
+
+  /** Naming an owner of a closed reservation reopens it to them; removing the last owner of one lifts it (an empty field: not reserved). */
+  protected setOwners(id: number, owners: readonly string[]): void {
+    this.update(id, (r) => ({ ...r, owners, closed: owners.length > 0 ? false : r.closed }));
+  }
+
+  protected lift(id: number): void {
+    this.update(id, (r) => ({ ...r, closed: false }));
+  }
+
+  protected add(): void {
+    this.rows.update((rows) => [...rows, newRow()]);
+  }
+
+  protected remove(id: number): void {
+    this.rows.update((rows) => rows.filter((r) => r.id !== id));
+  }
+
+  protected discard(): void {
+    this.rows.set(this.base());
+    this.failure.set(null);
+    this.emptyPatterns.set(new Set());
+  }
+
+  protected async save(event: Event): Promise<void> {
+    event.preventDefault();
+    if (!this.dirty() || this.saving() || !this.editable()) return;
+    const rows = this.rows();
+    const empty = new Set(rows.filter((r) => r.pattern.trim() === '').map((r) => r.id));
+    this.emptyPatterns.set(empty);
+    this.failure.set(null);
+    this.warnings.set([]);
+    if (empty.size > 0) return;
+    this.saving.set(true);
+    try {
+      const saved = await this.write(rows);
+      if (saved) {
+        this.adopt(saved);
+        this.warnings.set((saved.value.warnings ?? []).map((w) => repositoryWarningText(w)));
+        this.notifier.status($localize`:@@repo.names.saved:Names saved.`);
+      }
+    } catch (e) {
+      this.failure.set(asApiError(e));
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  /**
+   * Writes the rows with the loaded tag, through the shadowing confirmation (R-REPO-048). A 412 reads again: where the manual claims
+   * are still those the person began with, only a publish's automatic claim moved the tag, and the write goes again on the new tag;
+   * otherwise the conflict dialog of R-UI-042 decides. Null when the person cancelled or took the stored claims.
+   */
+  private async write(rows: readonly NameRow[]): Promise<Versioned<RepositoryClaims> | null> {
+    const input = inputOf(rows);
+    let etag = this.etag;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.shadowing.run((confirm) => this.api.put(this.ref(), input, etag, confirm));
+      } catch (e) {
+        const error = asApiError(e);
+        if (error.status !== 412 || attempt > 0) throw e;
+        const theirs = await this.api.get(this.ref());
+        const stored = rowsOf(theirs.value.claims);
+        if (sameClaims(stored, this.base())) {
+          etag = theirs.etag;
+          continue;
+        }
+        const decision = await this.conflicts.resolve({
+          mine: { claims: rows.map((r) => this.rowText(r)) },
+          theirs: { claims: stored.map((r) => this.rowText(r)) },
+          fields: { '/claims': this.heading },
+        });
+        if (decision === 'overwrite') {
+          etag = theirs.etag;
+          continue;
+        }
+        if (decision === 'reload') this.adopt(theirs);
+        return null;
+      }
+    }
+  }
+
+  /** A row as the conflict dialog lists it: the pattern, where it applies when that is every virtual repository, its owners. */
+  private rowText(r: NameRow): string {
+    const parts = [r.pattern.trim()];
+    if (r.scope === 'global') parts.push(this.scopeText(r));
+    const names = r.owners.map((o) => choiceFromRef(o, true).name).join(', ');
+    if (r.owners.length > 0) parts.push($localize`:@@repo.names.conflict-reserved:Reserved for ${names}:owners:`);
+    else if (r.closed) parts.push($localize`:@@repo.names.conflict-closed:Reserved, no owner left`);
+    return parts.join(' · ');
+  }
+}

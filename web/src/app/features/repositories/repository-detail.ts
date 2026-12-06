@@ -3,7 +3,7 @@ import { TimePipe } from '../../shared/time-pipe';
 import { TechnicalDetails } from '../../shared/technical-details';
 import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
 import { DocumentBlock } from '../../shared/document-block';
-import { Component, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, resource, signal, untracked, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { newIdempotencyKey } from '../../api/client';
 import { collectAll } from '../../api/pagination';
@@ -77,6 +77,7 @@ import { repositoryWarningText } from './repository-warnings';
 import { MalwareSwitchStore } from '../../core/malware-switch';
 import { RepositoryMalwareSection } from './repository-malware';
 import { RepositorySignaturesSection, SignatureSettingsChange } from './repository-signatures';
+import { RepositoryNamesSection } from './repository-names';
 // >>> download-links
 import { RepositoryDownloadLinksSection } from './repository-download-links';
 // <<< download-links
@@ -129,6 +130,7 @@ type LazySection = 'deb-keys' | 'deb-index' | 'ansible-imports' | 'ansible-tombs
     RepositorySyncsSection,
     RepositoryLimitsSection,
     RepositoryMalwareSection,
+    RepositoryNamesSection,
     RepositorySignaturesSection,
     RepositoryVisibilityBlock,
     DistributionMark,
@@ -358,7 +360,8 @@ export class RepositoryDetail implements HasUnsavedChanges {
    * it to someone who may not edit the repository's settings, or not even read them. Asked only for a repository with such a panel.
    */
   private readonly manageRight = resource({
-    params: () => (this.debSection() || this.ansibleTombstonesSection() || this.mirrorCapable() ? this.ref() : undefined),
+    params: () =>
+      this.debSection() || this.ansibleTombstonesSection() || this.mirrorCapable() || this.namesSection() ? this.ref() : undefined,
     loader: async ({ params }) => (await this.session.check([{ repository: params, action: 'manage' }]))[0] || this.session.hasRole('admin'),
   });
   /**
@@ -389,8 +392,26 @@ export class RepositoryDetail implements HasUnsavedChanges {
   protected readonly consumerPanels = computed(
     () =>
       this.consumer() !== null &&
-      (this.ansibleImportsSection() || (this.manages() && (this.debSection() || this.ansibleTombstonesSection() || this.consumerMirrorShown()))),
+      (this.ansibleImportsSection() ||
+        (this.manages() && (this.debSection() || this.ansibleTombstonesSection() || this.consumerMirrorShown() || this.namesSection()))),
   );
+  /**
+   * The section **Names** (R-UI-087, Q-UI-1730): a local repository of a format with claims (`pinsAndClaims`, R-REPO-023), outside the
+   * project `upstream`; in the settings for every reader of the configuration, in the reduced view for a holder of `manage`.
+   */
+  protected readonly namesSection = computed(() => {
+    const repo = this.stored() ?? this.consumer();
+    if (repo?.class !== 'local' || isUpstreamProject(this.project())) return false;
+    return (valueOf(this.formats) ?? []).find((f) => f.name === repo.format)?.pinsAndClaims === true;
+  });
+  /** The claims are written by a holder of `manage` (R-REPO-023), while the repository is not being deleted. */
+  protected readonly namesEditable = computed(() => this.manages() && this.stored()?.lifecycle !== 'deleting');
+  /** `local.packageOwnership` of the stored document, which decides whether a reservation applies (R-AUTHZ-018). */
+  protected readonly packageOwnership = computed<'enforce' | 'off' | null>(() => {
+    const own = (this.stored()?.local as { packageOwnership?: unknown } | undefined)?.packageOwnership;
+    return own === 'enforce' || own === 'off' ? own : null;
+  });
+  private readonly names = viewChild(RepositoryNamesSection);
   /**
    * The repository's service accounts (R-UI-181, R-AUTH-046): for a holder of `identities:read` and an Owner of the project, on an
    * active repository.
@@ -542,7 +563,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
   }
 
   hasUnsavedChanges(): boolean {
-    return this.patches().size > 0;
+    return this.patches().size > 0 || (this.names()?.dirty() ?? false);
   }
 
   protected setForm(form: RepositoryForm): void {

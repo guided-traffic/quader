@@ -138,10 +138,11 @@ export class ApiClient {
 
   /**
    * Replaces a resource. `etag` is the tag the caller loaded (R-API-012): the UI never sends
-   * `If-Match: *` on its own, so the parameter has no wildcard overload.
+   * `If-Match: *` on its own, so the parameter has no wildcard overload. `params` are the query of an operation that takes one
+   * (`confirmShadowing` of a claims write).
    */
-  put<T>(url: string, body: unknown, etag: string): Promise<ApiResponse<T>> {
-    return this.send<T>('PUT', url, body, { headers: { 'If-Match': etag } });
+  put<T>(url: string, body: unknown, etag: string, params?: QueryParams): Promise<ApiResponse<T>> {
+    return this.send<T>('PUT', url, body, { params, headers: { 'If-Match': etag } });
   }
 
   /** JSON Merge Patch of a resource (R-API-013) with the loaded `ETag`; `params` are the query of an operation that takes one. */
