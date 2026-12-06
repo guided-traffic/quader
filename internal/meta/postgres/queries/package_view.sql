@@ -35,8 +35,8 @@
 -- name (an Ansible role's <owner>.<name> for its package role/<id>, R-ANS-056); q_ranks holds the rank the format gave each of q_ids
 -- (0 to 999, a format that does not rank gives 0). The relevance of a package (R-ANS-057, Q-ANS-121, the ladder of R-API-062) is 5000
 -- when its name or display name is q, 4000 when one starts with q, 3000 when a word of one starts with q (q_word, textfold.WordStart),
--- 2000 when one holds q, 1000 when a word of one is like q (pg_trgm's strict word similarity, the operator <<%, while q_fuzzy: a text
--- of textfold.MinSimilar characters or more), plus the highest rank of its matched versions; q and name_prefix are
+-- 2000 when one holds q, 1000 when one holds a word like q as a whole word (q_similar, textfold.WholeWords of the words
+-- SearchSimilarWords found for a text of textfold.MinSimilar characters or more, '' for none), plus the highest rank of its matched versions; q and name_prefix are
 -- folded by the caller and compared with the folded names (name_fold, display_fold, Q-HA-511). A text first takes the packages whose
 -- name or display name holds it (q_like, textfold.Contains) or is like it, through packages_name_trgm (00207), and the packages of
 -- the versions the format matched (q_ids), so vis reads the versions of the matching packages only (H-1683); relevance sorts the
@@ -123,9 +123,10 @@ WITH walk AS (
      AND (NOT sqlc.arg(has_repos)::boolean OR p.repo_id = ANY(sqlc.arg(repos)::bigint[]))
      AND (sqlc.arg(name_prefix)::text = '' OR starts_with(p.name_fold, sqlc.arg(name_prefix)::text))
      AND (sqlc.arg(q)::text = '' OR p.id = ANY(ARRAY(
+           SELECT m.id FROM packages m WHERE m.name_fold LIKE sqlc.arg(q_like)::text OR m.display_fold LIKE sqlc.arg(q_like)::text
+           UNION
            SELECT m.id FROM packages m
-            WHERE m.name_fold LIKE sqlc.arg(q_like)::text OR m.display_fold LIKE sqlc.arg(q_like)::text
-               OR (sqlc.arg(q_fuzzy)::boolean AND (sqlc.arg(q)::text <<% m.name_fold OR sqlc.arg(q)::text <<% m.display_fold))
+            WHERE sqlc.arg(q_similar)::text <> '' AND (m.name_fold ~ sqlc.arg(q_similar)::text OR m.display_fold ~ sqlc.arg(q_similar)::text)
            UNION
            SELECT l.package_id FROM package_version_listing l WHERE l.id = ANY(sqlc.arg(q_ids)::bigint[]))))
      AND (sqlc.arg(exact_name)::text = '' OR (r.format = sqlc.arg(exact_format)::text AND (p.name COLLATE "C") = sqlc.arg(exact_name)::text))
@@ -148,13 +149,13 @@ WITH walk AS (
                                    WHEN starts_with(min(v.name_fold), sqlc.arg(q)::text) THEN 4000
                                    WHEN min(v.name_fold) ~ sqlc.arg(q_word)::text THEN 3000
                                    WHEN strpos(min(v.name_fold), sqlc.arg(q)::text) > 0 THEN 2000
-                                   WHEN sqlc.arg(q_fuzzy)::boolean AND sqlc.arg(q)::text <<% min(v.name_fold) THEN 1000
+                                   WHEN sqlc.arg(q_similar)::text <> '' AND min(v.name_fold) ~ sqlc.arg(q_similar)::text THEN 1000
                                    ELSE 0 END),
                              (CASE WHEN min(v.display_fold) = sqlc.arg(q)::text THEN 5000
                                    WHEN starts_with(min(v.display_fold), sqlc.arg(q)::text) THEN 4000
                                    WHEN min(v.display_fold) ~ sqlc.arg(q_word)::text THEN 3000
                                    WHEN strpos(min(v.display_fold), sqlc.arg(q)::text) > 0 THEN 2000
-                                   WHEN sqlc.arg(q_fuzzy)::boolean AND sqlc.arg(q)::text <<% min(v.display_fold) THEN 1000
+                                   WHEN sqlc.arg(q_similar)::text <> '' AND min(v.display_fold) ~ sqlc.arg(q_similar)::text THEN 1000
                                    ELSE 0 END)) + COALESCE(max(qr.rank), 0) END)::bigint AS relevance,
          (array_agg(v.vid ORDER BY CASE WHEN v.sort_key >= '\x01'::bytea AND NOT v.prerelease THEN 0
                                         WHEN v.sort_key >= '\x01'::bytea THEN 1 ELSE 2 END,
@@ -175,7 +176,7 @@ WITH walk AS (
    GROUP BY v.format, v.name
   HAVING (sqlc.arg(q)::text = '' OR strpos(min(v.name_fold), sqlc.arg(q)::text) > 0
           OR strpos(min(v.display_fold), sqlc.arg(q)::text) > 0 OR bool_or(qr.id IS NOT NULL)
-          OR (sqlc.arg(q_fuzzy)::boolean AND (sqlc.arg(q)::text <<% min(v.name_fold) OR sqlc.arg(q)::text <<% min(v.display_fold))))
+          OR (sqlc.arg(q_similar)::text <> '' AND (min(v.name_fold) ~ sqlc.arg(q_similar)::text OR min(v.display_fold) ~ sqlc.arg(q_similar)::text)))
      AND (sqlc.arg(keyword)::text = '' OR bool_or(v.vid = ANY(sqlc.arg(keyword_ids)::bigint[])))
      AND (NOT sqlc.arg(depends)::boolean OR bool_or(v.vid = ANY(sqlc.arg(depends_ids)::bigint[])))
      AND (NOT sqlc.arg(has_from)::boolean OR min(v.created_at) >= NULLIF(sqlc.arg(created_from)::text, '')::timestamptz)

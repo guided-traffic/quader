@@ -22333,7 +22333,7 @@ export interface components {
         };
         /**
          * @description The rung of the ladder a name matched the text on (R-API-062, Q-API-500): equal; starts with it; a word starts with it; holds it
-         *     elsewhere; a word is like it (pg_trgm's strict word similarity of at least 0.5). Absent where no name was asked.
+         *     elsewhere; it holds a word like it (pg_trgm's similarity of at least 0.4 to one of the 8 most similar words of all names). Absent where no name was asked.
          * @enum {string}
          */
         NameMatch: "exact" | "prefix" | "word" | "part" | "similar";

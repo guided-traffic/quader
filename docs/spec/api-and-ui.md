@@ -3196,8 +3196,8 @@ matches in either case; its **terms** are its parts between white space.
 |---|---|---|---|
 | repository | every term is part of `<project>/<key>` | 0 the key or `<project>/<key>` equals `q`; 1 the key starts with `q`; 2 `<project>/<key>` starts with `q`; 3 any other | `<project>/<key>`, byte order |
 | project | every term is part of the key or of the display name | 0 the key equals `q`; 1 the key starts with `q`; 2 the display name or one of its words starts with `q`; 3 any other | key |
-| package | the folded name starts with `q`; every **word** of `q` begins a word of the name (a word is a run of letters, marks and digits of the folded text, `textfold.Words`); the name or display name holds `q` (3 characters or more); or a word of it is like `q` (4 characters or more, pg_trgm's strict word similarity of at least 0.5) ([Q-API-274](#q-api-274--names-are-matched-on-trigrams-pg_trgm-beside-the-name-prefix-and-the-word-prefixes), [Q-API-500](#q-api-500--every-search-of-names-matches-on-one-ladder-equal-prefix-word-start-part-similar)) | 0 the name equals `q`; 1 the name starts with `q`; 2 by words; 3 holds `q`; 4 a word like `q`, the most similar first | the name, byte order; then the format |
-| file | the ladder of R-API-028: equal, prefix, a word that starts with `q`, a part (3 characters or more), a word like `q` (4 or more); a checksum-shaped `q` the files with that content | the rung | the folded name, byte order (a similar one by its similarity first) |
+| package | the folded name starts with `q`; every **word** of `q` begins a word of the name (a word is a run of letters, marks and digits of the folded text, `textfold.Words`); the name or display name holds `q` (3 characters or more); or it holds, as a whole word, one of the 8 words of all names most like `q` (`q` one word of 4 characters or more, pg_trgm's similarity of at least 0.4) ([Q-API-274](#q-api-274--names-are-matched-on-trigrams-pg_trgm-beside-the-name-prefix-and-the-word-prefixes), [Q-API-500](#q-api-500--every-search-of-names-matches-on-one-ladder-equal-prefix-word-start-part-similar)) | 0 the name equals `q`; 1 the name starts with `q`; 2 by words; 3 holds `q`; 4 a word like `q`, the most similar first | the name, byte order; then the format |
+| file | the ladder of R-API-028: equal, prefix, a word that starts with `q`, a part (3 characters or more), a word like `q` (one word of 4 or more); a checksum-shaped `q` the files with that content | the rung | the folded name, byte order (a similar one by its similarity first) |
 | user | every term is part of the username or of the display name | 0 the username equals `q`; 1 the username starts with `q`; 2 the display name or one of its words starts with `q`; 3 any other | username |
 | group | every term is part of the name | 0 equal; 1 starts with `q`; 3 any other | name |
 | service account | every term is part of the stored name; active accounts only (R-API-078) | 0 equal; 1 starts with `q`; 3 any other | name |
@@ -3258,8 +3258,8 @@ How each kind is read ([Q-API-273](#q-api-273--repositories-are-matched-over-the
 |---|---|---|---|
 | repository | the repositories of the request's grant index, in memory; no statement | — | every active repository, 10,000 in the reference environment ([architecture.md](architecture.md) R-ARCH-027 P-15) |
 | project | one statement over `project`, as the project list | none | every project |
-| package | statement A: names that start with `q` in the repositories the caller reads whole or in part, as the range `low <= p.name_fold < high`, where `low` is the folded `q` and `high` the least string above every string that starts with `q`, ordered by the same expression, at most 200 rows; statement B, only when A found fewer than `limit + 1` readable packages: names or display names whose words begin with the words of `q` (`p.name_words @@ to_tsquery('simple', 'w1:* & w2:*')`), without A's rows, at most 200 rows. Every row needs a live, served version: `EXISTS` over `package_version_listing` (`package_versions_live`), without the withheld versions of the formats, read as `GET /api/v1/packages` reads them, a check per candidate row (`OFFSET 0` keeps the planner from turning it into a join over every version; measured on 2026-11-28, [packages.md](../developer/packages.md#the-package-list-and-the-suggestions-with-50000-packages-h-1683-measured)). Statement C, only when A and B found fewer than `limit + 1` readable packages and `q` holds 3 characters or more: names or display names that hold `q` (`LIKE`, a part) or, with 4 characters or more, have a word like it (`q <<% name_fold`, pg_trgm's strict word similarity), without A's and B's rows, the parts first, then the most similar, at most 200 rows. All run in one transaction after `SET LOCAL plan_cache_mode = force_custom_plan` | A: `packages_name_fold`; B: `packages_name_words`; C: `packages_name_trgm` | 600 candidate rows, one served-version check each |
-| file | the file search of R-API-028 with `limit` rows: one statement per rung, in order, until `limit + 1` readable files are found; a checksum one statement; beside `package` only repositories of formats without package names by name (Q-API-501) | `items_name_fold`, `items_name_trgm`, `items_blob`, `blobs_sha1`, `blobs_md5`, `blobs_sha512` | 10,000 rows read while files the caller may not list are skipped |
+| package | statement A: names that start with `q` in the repositories the caller reads whole or in part, as the range `low <= p.name_fold < high`, where `low` is the folded `q` and `high` the least string above every string that starts with `q`, ordered by the same expression, at most 200 rows; statement B, only when A found fewer than `limit + 1` readable packages: names or display names whose words begin with the words of `q` (`p.name_words @@ to_tsquery('simple', 'w1:* & w2:*')`), without A's rows, at most 200 rows. Every row needs a live, served version: `EXISTS` over `package_version_listing` (`package_versions_live`), without the withheld versions of the formats, read as `GET /api/v1/packages` reads them, a check per candidate row (`OFFSET 0` keeps the planner from turning it into a join over every version; measured on 2026-11-28, [packages.md](../developer/packages.md#the-package-list-and-the-suggestions-with-50000-packages-h-1683-measured)). Statement C, only when A and B found fewer than `limit + 1` readable packages and `q` holds 3 characters or more: names or display names that hold `q` (`LIKE`, a part) or, with 4 characters or more, hold a similar word of the vocabulary as a whole word (`SearchSimilarWords` over `search_words`, then `name_fold ~` the words), without A's and B's rows, the parts first, then the most similar, at most 200 rows. All run in one transaction after `SET LOCAL plan_cache_mode = force_custom_plan` | A: `packages_name_fold`; B: `packages_name_words`; C: `packages_name_trgm` | 600 candidate rows, one served-version check each |
+| file | the file search of R-API-028 with `limit` rows: the similar words of the vocabulary, then one statement per rung, in order, until `limit + 1` readable files are found; a checksum one statement; beside `package` only repositories of formats without package names by name (Q-API-501) | `search_words_trgm`, `items_name_fold`, `items_name_trgm`, `items_blob`, `blobs_sha1`, `blobs_md5`, `blobs_sha512` | 10,000 rows read while files the caller may not list are skipped |
 | user, group, service account | one statement each over `principal` with `app_user` (and `user_avatars` for the avatar), `user_group` or `service_account`, `kind` fixed: a name (no capital letter by its rule) by `strpos` of the folded terms, a user's display name by `textfold.Pattern` of each term (Q-HA-511), ranked in the statement and cut at `limit + 1` | none (`principal` is unique on `kind, name`) | every user, group or service account |
 
 - The words of a tsquery are the folded words of `q` (letters, marks and digits, `textfold.Words`), so no operator of the tsquery
@@ -22071,25 +22071,26 @@ requirements name the extension; it ships with PostgreSQL's contrib, in the offi
 
 ### Q-API-500 · Every search of names matches on one ladder: equal, prefix, word start, part, similar
 
-Status: **Decided by the development agent** on 2026-12-06, from the owner's "die best mögliche Suche" (Q-API-274); it stands until the
-owner objects.
+Status: **Decided by the development agent** on 2026-12-06, from the owner's "die best mögliche Suche" (Q-API-274); the way of the
+similar rung revised the same day, when the first build read every name a typo of a common word resembled (0.9 s); it stands until
+the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) One ladder for every search the change touches, best first: the folded name equals the text; starts with it; a word of it starts with it (the text follows a character that is no ASCII letter or digit and nothing outside ASCII); holds it (3 characters or more); has a word like it (4 characters or more, pg_trgm's `strict_word_similarity` of at least 0.5, `textfold.SimilarityThreshold`) (chosen) | `textfold.Match`; the file search ranks by it, the package suggestions (statement C) and the package list's `relevance` (5000 to 1000) too | A typo, a letter missing or one too many still finds; the ranks tell an exact hit from a guess; one rule to learn | Words of three letters get no similar match; under C a punctuation mark outside ASCII counts as a letter at a word's start |
-| (b) Similarity for every text, the plain `similarity()` | pg_trgm's whole-string similarity | Finds short texts too | A short text is similar to everything; a part of a long name scores low |
-| (c) Substring only | `LIKE '%text%'` | Simple | No typo is found |
+| (a) One ladder for every search the change touches, best first: the folded name equals the text; starts with it; a word of it starts with it (the text follows a character that is no ASCII letter or digit and nothing outside ASCII); holds it (3 characters or more); holds as a whole word one of the 8 words of all names most like the text (a text of one word, 4 characters or more, pg_trgm's `similarity` of at least 0.4, `textfold.SimilarityThreshold`, `textfold.SimilarWords`, `textfold.HasSimilar`) (chosen) | `textfold.Match`; the vocabulary `search_words` (00207) of the words of every file's and package's name, kept by triggers; the file search ranks by the ladder, the package suggestions (statement C) and the package list's `relevance` (5000 to 1000) too | A typo, a letter missing, added or changed still finds; the ranks tell an exact hit from a guess; one rule to learn; the similar rung checks thousands of words, not millions of names | Words of three letters get no similar match; under C a punctuation mark outside ASCII counts as a letter at a word's start |
+| (b) The text against every name: `strict_word_similarity` through the trigram index (the first build) | `text <<% name_fold` | No table to keep | The index hands the check every name that shares the threshold's share of the text's trigrams: `pluginn` beside `plugin` in a fifth of 1,000,000 files took 0.9 s at 0.5, `pluign` 0.95 s at 0.4 |
+| (c) A GiST trigram index read nearest first (`<<<->`) | Stops after the page | No table to keep | Measured 0.5 to 2.3 s for the same texts at 1,000,000 files, a 139 MB index built in 26 s, a file row's write 48 % dearer |
+| (d) Substring only | `LIKE '%text%'` | Simple | No typo is found |
 
-**Choice:** (a). **Rationale:** the strict word similarity compares the text with the words of a name, so `quadrsetup` finds
-`QuaderSetup-1.4.msi` (0.64) and `buton` `@web/button` (0.63), while `libs` does not match every `lib…` (0.33). The threshold is
-pg_trgm's default of 0.5, which every transaction of a search sets (`pg_trgm.strict_word_similarity_threshold`). 0.4 was measured
-too: it finds a letter left out or changed in a word of six letters (`plugn`, `plugen` against `plugin`: 0.44, 0.40), but the trigram
-index hands the check every name that shares that share of the text's trigrams, and more texts then make it read every name that starts
-like a common word (`pluign` took 0.95 s at 1,000,000 files at 0.4, 0.06 s at 0.5;
-[search.md](../developer/search.md#measured-at-1000000-files), H-2616). So a typo of a short word may not be found, and two swapped
-letters are not (`pluign`: 0.27, H-2614). Below 4 characters a typo is another word, and two characters
-inside words match too much to rank (`re`), so a part starts at 3. The rung is each row's `match` in the file search, which the UI can
-show ("similar names").
+**Choice:** (a). **Rationale:** measured on 2026-12-06 at 1,000,000 files ([search.md](../developer/search.md#measured-at-1000000-files)):
+the vocabulary holds 9,894 words (2.8 MB with its index); the words like a text take under a millisecond, and each of the 8 most similar
+words is a branch of its own, planned for its word, so a rare word reads the trigram index and a common one walks the order of the name
+to the page. That makes the threshold a question of what is found, not of cost: 0.4 finds a letter left out, added or changed in a
+word of six letters (`plugn`, `pluginn`, `plugen` against `plugin`: 0.44 to 0.67), which pg_trgm's default of 0.5 does not, while
+`libs` stays apart from `libfoo` (0.33). Two letters swapped in a short word stay below it (`pluign`: 0.27, H-2614). The text must be
+one word: compared with single words, `team-a` is like `team` (0.71) and would find every name with that word. Below 4 characters
+a typo is another word, and two characters inside words match too much to rank (`re`), so a part starts at 3. The rung is each row's
+`match` in the file search, which the UI can show ("similar names").
 
 **Applied in the spec:** R-API-028, R-API-029, R-API-062, R-API-064.
 
@@ -36439,20 +36440,18 @@ mögliche Suche") holds for every search; the file search and the package search
 ### H-2614 · Two letters swapped in a short word are not found as a similar name
 
 Stage: the similar rung of every search on the ladder (Q-API-500). Trigrams count the pieces of three letters two texts share; a
-swap of two neighbouring letters breaks three of them, so `pluign` scores 0.27 against `plugin`, and a letter left out of a word of six
-letters 0.44 (`plugn`), both below the threshold of 0.5 (measured at 1,000,000 files: nothing found). A letter left out, added or
-changed in a word of eight letters or more is found. Live; a lower threshold finds more at a cost measured at 0.4 (Q-API-500), and an
-edit distance (the extension `fuzzystrmatch`) over the trigram candidates would find a swap, at a cost not measured.
+swap of two neighbouring letters breaks three of them, so `pluign` scores 0.27 against `plugin` (measured at 1,000,000 files: nothing
+found), while a letter left out of a word of six letters is found (`plugn`: 0.44, above the threshold of 0.4). Live; an edit distance
+(the extension `fuzzystrmatch`) over the vocabulary's words would find a swap, at a cost not measured.
 
-### H-2616 · A near variant of a very common word makes the similar rung read every name that starts like it
+### H-2616 · The similar rung follows the 8 words of all names most like the text, readable or not
 
-Stage: the similar rung of the file search and of the package searches (Q-API-500). The trigram index hands the check every name that
-shares at least half of the text's trigrams; for a text that starts like a word of many names (`pluginn`, `plugn` beside `plugin` in a
-fifth of 1,000,000 files) those are all checked, 0.9 s for the page, measured on 2026-12-06
-([search.md](../developer/search.md#measured-at-1000000-files)). Every other text measured answered within 100 ms. Live, bounded by the
-rate classes; real for a registry where one word starts a large share of all file names. What would end it: a vocabulary of the words of
-the names, matched for similar words first (a small table), then the files that hold those words through the part's index; or a GiST
-index read nearest first (`<<<->`), which stops at the page.
+Stage: the similar rung of the file search and of the package searches (Q-API-500). The words like the text are chosen from the
+vocabulary of every name (`search_words`), also of names the caller may not read, and only the 8 most similar are followed; a name the
+caller may read that holds only the ninth is not found as similar, and which words fill the 8 depends on names outside the caller's
+reach. No row and no word the caller may not read is answered; the text is ranked among readable names only. The vocabulary keeps the
+words of deleted names (a word no live name holds leads to no row). Live; real for a text with many similar words across an
+installation. What would end it: a vocabulary per repository, at the cost of a word row per repository and word.
 
 ### H-2221 · A Helm chart's dependencies are not matched to the charts Quader holds
 

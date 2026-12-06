@@ -2676,6 +2676,18 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   the glob, the virtual repository, the cursor across pages and after hidden rows, the unchanged answer, the suggestions and the package
   searches' part and typo; `TestR_API_028_AFileSearchCostsABoundedNumberOfStatements` (integration `querybudget`, about 13 s, 10,000
   tiny rows) and the kind `file` in `TestR_API_064_…` (no extra time). CI: shard b gains about 38 s; a format adds nothing.
+- **WS-A: H-2616 closed at the coordinator's word (2026-12-06), before the landing.** A typo of a common word's start took 0.9 s at
+  1,000,000 files (`pluginn`, `plugn`). Both written fixes measured on the same rows: a GiST index read nearest first took 0.5 to 2.3 s
+  (139 MB, a write 48 % dearer); a vocabulary of the names' words took 0.1 to 30 ms per typo once each similar word is a branch planned
+  for its word. Built: `search_words` in `00207_file_search` (kept by triggers on `items` and `packages`, registered as data), the
+  similar rung reads the 8 words most like a one-word text (`SearchSimilarWords`, a word that holds the text left out) and then the
+  names that hold them as whole words, for files (`SearchFilesSimilar`, one slot per word), the package suggestions and the package
+  list. The threshold is now 0.4 (`plugn` finds `plugin`); a text of several words gets no similar rung (`team-a` would find every
+  `team`). Q-API-500 rewritten, H-2616 narrowed to what remains (the 8 words are chosen among all names, readable or not), H-2614 now
+  only the swapped letters. Measured after (load 30 to 39): every file request 8 to 77 ms, the worst typo 64 ms (`pluginn`, before 923
+  ms), `plugn` 63 ms with 50 rows (before 891 ms and nothing); the package list for `plugn` 162 ms (its statement 47 ms), its
+  suggestions 92 ms. Tests: 2 unit tests (`textfold`: whole words, one word; `items`: the steps of a text of several words), the
+  integration tests unchanged in time and data.
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
   `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,

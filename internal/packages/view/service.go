@@ -12,7 +12,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -86,10 +85,27 @@ func (s *Service) read(ctx context.Context, fn func(*q.Queries) error) error {
 }
 
 // readSettings are the settings of every transaction of the service: no JIT compilation (Q-API-428), and the similarity of a similar
-// name that the operator <<% of the package list's text and of the suggestions' statement C reads (textfold.SimilarityThreshold,
-// Q-API-500).
-const readSettings = "SELECT set_config('jit', 'off', true), set_config('pg_trgm.strict_word_similarity_threshold', '" +
+// word that the operator % of SearchSimilarWords reads (textfold.SimilarityThreshold, Q-API-500).
+const readSettings = "SELECT set_config('jit', 'off', true), set_config('pg_trgm.similarity_threshold', '" +
 	textfold.SimilarityThreshold + "', true)"
+
+// SimilarRe is the expression of the names that hold a word of the vocabulary like the text as a whole word (SearchSimilarWords,
+// textfold.WholeWords), "" for a text shorter than textfold.MinSimilar or without similar words. The similar rung of the package
+// searches reads it (Q-API-500).
+func SimilarRe(ctx context.Context, qs *q.Queries, text string) (string, error) {
+	if !textfold.HasSimilar(text) {
+		return "", nil
+	}
+	rows, err := qs.SearchSimilarWords(ctx, q.SearchSimilarWordsParams{NameText: text, MaxRows: textfold.SimilarWords})
+	if err != nil {
+		return "", err
+	}
+	words := make([]string, len(rows))
+	for i, r := range rows {
+		words[i] = r.Word
+	}
+	return textfold.WholeWords(words), nil
+}
 
 func tooBroad(what string) error {
 	return errs.E(errs.Invalid, errs.CodeInvalid, what+" covers more versions than one request decides; narrow it by format, repository or name.")
@@ -502,6 +518,15 @@ func (s *Service) List(ctx context.Context, sc Scope, f Filter, o Order, after *
 	if err != nil {
 		return nil, err
 	}
+	similar := ""
+	if f.Q != "" {
+		if err := s.read(ctx, func(qs *q.Queries) (err error) {
+			similar, err = SimilarRe(ctx, qs, textfold.Fold(f.Q))
+			return err
+		}); err != nil {
+			return nil, err
+		}
+	}
 	walk := walks(f, o)
 	var walkRepos []int64
 	if walk {
@@ -514,7 +539,7 @@ func (s *Service) List(ctx context.Context, sc Scope, f Filter, o Order, after *
 		Withheld: ids(withheld), Formats: keys(formats), HasRepos: f.HasRepositories, Repos: ids(repos),
 		NamePrefix: textfold.Fold(f.NamePrefix), Whole: ids(sc.whole), Rows: keys(sc.rows), Readable: sc.readableArg(),
 		Q: textfold.Fold(f.Q), QLike: textfold.Contains(textfold.Fold(f.Q)), QWord: textfold.WordStart(textfold.Fold(f.Q)),
-		QFuzzy: utf8.RuneCountInString(textfold.Fold(f.Q)) >= textfold.MinSimilar, QIds: ids(qIDs), QRanks: ranks(qRanks),
+		QSimilar: similar, QIds: ids(qIDs), QRanks: ranks(qRanks),
 		Keyword: f.Keyword, KeywordIds: ids(kwIDs), Signed: f.Signed,
 		Deprecated: f.Deprecated, DeprecatedIds: ids(depIDs), Depends: f.DependsOn != "", DependsIds: ids(dependIDs), Names: keys(f.Names),
 		HasFrom: f.CreatedFrom != nil, CreatedFrom: stamp(f.CreatedFrom),

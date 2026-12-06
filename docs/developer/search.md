@@ -16,7 +16,7 @@ Every one of these searches matches a folded name ([textfold](../../internal/tex
 | `prefix` | starts with it | the same range, in the name's order | 2 |
 | `word` | has a word that starts with it: the text follows a character of ASCII that is no letter or digit (`WordStart`, a fixed bracket of separators, so pg_trgm reads the word's start from it) | trigram GIN (`~`) | 2 |
 | `part` | holds it anywhere else (`Contains`, `LIKE` with `%`, `_`, `\` escaped) | trigram GIN (`LIKE`) | 3 |
-| `similar` | has a word like it: `strict_word_similarity` ≥ 0.5 (`<<%`, `SimilarityThreshold`, set in every search's transaction) | trigram GIN (`<<%`) | 4 |
+| `similar` | holds as a whole word one of the 8 words of all names most like the text (`SearchSimilarWords`: pg_trgm's `similarity` ≥ 0.4, `SimilarityThreshold`, set in every search's transaction; words that hold the text are left out, their names are parts) | the vocabulary's trigram GIN (`%`), then per word the name's trigram GIN or the name's order (`WholeWords`) | one word of 4 |
 
 `MatchOf` is the same ladder in Go, for the rung a row reports (`match`) and the rank of a package suggestion.
 
@@ -42,11 +42,14 @@ GET /api/v1/search/items?name=setup
 | [00207_file_search.sql](../../internal/meta/postgres/migrations/00207_file_search.sql) | `pg_trgm`, `items.name_fold` and the indexes ([database.md](database.md#the-file-search-and-the-trigram-indexes-00207)) |
 
 - **Steps.** `relevance` with a name reads tier 1 (equal and prefix: the exact name sorts first in byte order), tier 2 (word start),
-  tier 3 (part, from 3 characters), then the similar rung (from 4), each ordered by `(name_fold, id)` (the similar one by its score
-  first) and each run only while the page has room. `name` and `modifiedAt` read one statement with every rung (tier 9). Each statement
+  tier 3 (part, from 3 characters), then the similar rung (a text of one word from 4), each ordered by `(name_fold, id)` and each run
+  only while the page has room. The similar rung first reads the words like the text from the vocabulary (`SearchSimilarWords`, under a
+  millisecond), then `SearchFilesSimilar`: one `UNION ALL` branch per word, at most 8, each planned for its word (a rare word reads
+  `items_name_trgm`, a common one walks `items_name_fold` to the page), in the order of the word's similarity, then of the name; a row of a
+  later word that holds an earlier one is dropped in Go (`Hit.dup`), since a filter for it would make a walk read every name. `name` and `modifiedAt` read one statement with every rung (tier 9). Each statement
   is planned for its values (`plan_cache_mode = force_custom_plan`): the `CASE` on the tier and every empty filter fold to constants,
   and the planner chooses between a walk of `items_name_fold` that stops at the page (a common text) and the trigram index (a rare one).
-- **Cursor.** `["v", step, score, name_fold, id, modified_at]` after a row the caller sees; `["h", step, seal]` after a row it may not
+- **Cursor.** `["v", step, score, name_fold, id, modified_at, word]` after a row the caller sees (the similar word for the last rung); `["h", step, seal]` after a row it may not
   list (the id sealed by the ring's cursor key, read back with `SearchFilePosition`); `["s", step]` at the start of a step. A page reads
   at most 10,000 rows while it skips hidden ones, in chunks that double from `limit + 1` to 5,000.
 - **No per-format code.** A file's package comes from `items.version_id`; a format adds nothing to the search or its tests.
@@ -56,9 +59,13 @@ GET /api/v1/search/items?name=setup
 - **Suggestions** ([suggest.go](../../internal/packages/view/suggest.go) `suggestStatements`): statement A (prefix), B (words), and C
   (`SearchPackagesByTrigram`: a part or a similar name over `packages_name_trgm`, the parts first, then the most similar), each only
   while the readable packages found leave room. A row of C is ranked by `ladderRank`, the better of its name and display name.
-- **The list's text** (`PackageViewList`): `vis` keeps the versions of the packages whose name or display name holds `q` or is like it,
-  and of the versions the format matched (`q_ids`), as `p.id = ANY(ARRAY(…))`, so the aggregation reads the matching packages only; the
-  relevance is 5000 to 1000 by the rung, plus the format's rank. `Service.read` sets the similarity threshold with the JIT switch.
+- **The list's text** (`PackageViewList`): `vis` keeps the versions of the packages whose name or display name holds `q` or a similar
+  word (`q_similar`, `view.SimilarRe`: one statement for the words before the list), and of the versions the format matched (`q_ids`), as
+  `p.id = ANY(ARRAY(…))` over a `UNION` whose parts each read `packages_name_trgm`, so the aggregation reads the matching packages only;
+  the relevance is 5000 to 1000 by the rung, plus the format's rank. `Service.read` sets the similarity threshold with the JIT switch.
+- **The vocabulary** (`search_words`, 00207): the words of every file's and package's folded names, added by triggers on `items` and
+  `packages` (`search_words_of`), 9,894 words for the 1,020,000 names below. It is what keeps the similar rung's cost independent of
+  how many names hold a word.
 
 ## Measured at 1,000,000 files
 
@@ -68,43 +75,46 @@ repositories written by SQL, one blob for every ten files, names of the developm
 about a fifth of them, "setup" of a few percent, `QuaderSetup-<n>.msi` ten files), and 100,000 npm packages; an administrator, one
 replica; the median of five requests after a first. Other builders ran on the machine beside it.
 
-| Request (`GET`) | Median | Rows |
+The machine ran other builders beside it (load average 30 to 39 on 20 cores during the run of the numbers below); a statement's time
+under `EXPLAIN ANALYZE` is the steadier figure.
+
+| Request (`GET`) | Before the vocabulary | After |
 |---|---|---|
-| `/api/v1/search/items?name=quadersetup` (10 files: part) | 76 ms | 10 |
-| `…?name=quadrsetup` (a letter missing in a long word: the similar rung) | 91 ms | 10 |
-| `…?name=plugin` (a word of a fifth of the files: prefix and word start fill the page) | 26 ms | 50 |
-| `…?name=setup` (a word of a few percent: word start, part) | 42 ms | 50 |
-| `…?name=re` (two letters: prefix, word start) | 31 ms | 50 |
-| `…?name=qz` (two letters nothing holds) | 12 ms | 0 |
-| `…?name=zzzzzz` (nothing holds it: every rung runs) | 37 ms | 0 |
-| `…?name=pluign` (two letters of `plugin` swapped: not similar, H-2614) | 63 ms | 0 |
-| `…?name=plugn` (a letter of `plugin` missing: 0.44, not similar) | 891 ms | 0 |
-| `…?name=pluginn` (a letter added: similar to 200,000 names) | 923 ms | 50 |
-| `…?checksum=<sha256>` (10 copies) | 24 ms | 10 |
-| `…?pathGlob=**/*.msi` | 45 ms | 10 |
-| `…?name=plugin&sort=name`, `&sort=-modifiedAt`, the second page | 56 ms, 71 ms, 42 ms | 50 |
-| `/api/v1/search/suggestions?q=quadrsetup&kind=file`, `q=plugin&kind=file` | 29 ms, 14 ms | 5 |
-| `…?q=plugin&kind=repository,package,project,file` (the top bar) | 72 ms | 10 |
-| `/api/v1/packages?q=plugin&sort=relevance&limit=50` (100,000 packages, 3,260 hold it) | 251 ms | 50 |
-| `…?q=pluign`, `…?q=quadrsetup` | 141 ms, 285 ms | 0, 10 |
-| `/api/v1/search/suggestions?q=pluign&kind=package`, `q=uadersetu` (statement C) | 120 ms, 173 ms | 0, 5 |
+| `/api/v1/search/items?name=quadersetup` (10 files: part) | 76 ms | 48 ms |
+| `…?name=quadrsetup` (a letter missing in a long word: similar) | 91 ms | 77 ms |
+| `…?name=plugin` (a word of a fifth of the files: prefix and word start fill the page) | 26 ms | 52 ms |
+| `…?name=plugn` (a letter of `plugin` missing: similar at 0.4) | 891 ms, not found at 0.5 | 63 ms, 50 rows |
+| `…?name=pluginn` (a letter added: similar) | 923 ms | 64 ms |
+| `…?name=pluign` (two letters swapped: no similar word, H-2614) | 63 ms | 31 ms |
+| `…?name=setup` (word start, part) | 42 ms | 23 ms |
+| `…?name=re`, `…?name=qz` (two letters, common and absent) | 31 ms, 12 ms | 19 ms, 8 ms |
+| `…?name=zzzzzz` (nothing holds it: every rung runs) | 37 ms | 22 ms |
+| `…?checksum=<sha256>` (10 copies), `…?pathGlob=**/*.msi` | 24 ms, 45 ms | 12 ms, 11 ms |
+| `…?name=plugin&sort=name`, `&sort=-modifiedAt`, the second page | 56, 71, 42 ms | 32, 41, 25 ms |
+| `/api/v1/search/suggestions?q=quadrsetup&kind=file`, `q=plugin&kind=file`, the top bar with files | 29, 14, 72 ms | 28, 20, 46 ms |
+| `/api/v1/packages?q=plugin&sort=relevance&limit=50` (100,000 packages, 3,260 hold it) | 251 ms | 114 ms |
+| `…?q=plugn`, `…?q=pluign`, `…?q=quadrsetup` | not measured, 141 ms, 285 ms | 162 ms (50 rows), 70 ms, 101 ms |
+| `/api/v1/search/suggestions?q=plugn&kind=package`, `q=pluign`, `q=uadersetu` | not measured, 120 ms, 173 ms | 92 ms, 43 ms, 59 ms |
 
-The statements, under `EXPLAIN (ANALYZE, BUFFERS)` with the values the service sends: tier 1 for `plugin` 0.2 ms (a walk of
-`items_name_fold`), tier 2 for `plugin` 3.5 ms and for `re` 25 ms (the trigram index reads the word's start from the expression; with a
-negated bracket of separators it read every row, 370 ms for `qz` in the first run), tier 3 for `setup` 138 ms and for `quadersetup`
-0.3 ms, the similar rung for `quadrsetup` 5.7 ms, the order of the name with every rung 76 ms, of the time 0.8 ms (a backward walk of
-`items_modified`), a checksum 0.1 ms. The package list's statement for `q=plugin` took 29 ms with the trigram prefilter and 1,354 ms
-when every package passes it, which is what it read before (every visible version, then the text per package, H-1683).
+The statements under `EXPLAIN (ANALYZE, BUFFERS)` with the values the service sends: the similar rung for `pluginn` 29 ms (4,972 ms in
+the first build of the slots, whose branches filtered the earlier words and walked every name), for `plugn` 6 ms, for `quadrsetup` 0.5
+ms; tier 1 for `plugin` 0.1 ms, tier 2 for `plugin` 3.4 ms and for `re` 12 ms (the trigram index reads the word's start from the
+expression; with a negated bracket of separators it read every row, 370 ms for `qz` in the first run), tier 3 for `setup` 103 ms and for
+`quadersetup` 0.3 ms, the order of the name with every rung 5 ms, of the time 0.3 ms, a checksum 0.07 ms. The package list's statement:
+32 ms for `q=plugin` and 47 ms for `q=plugn`, against 589 ms when every package passes the prefilter, which is what it read before
+(every visible version, then the text per package, H-1683).
 
-Writing a file row: 10,000 rows by one `INSERT` took 1.11 s with the indexes of 00207 and 0.53 s without them (111 and 53 µs a row;
-in a quieter run 76 and 66 µs). The sizes at 1,000,000 files: `items` 208 MB, `items_live_path` 92 MB, `items_name_trgm` 62 MB,
-`items_name_fold` 53 MB, `items_modified` 31 MB, `blobs_sha512` 12 MB (100,000 blobs).
+**The ways of the similar rung, measured on the same rows** (`QUADER_TEST_MEASURE_ALTERNATIVES=1`, SQL beside the product, the median of three
+`EXPLAIN ANALYZE`): the trigram index over the names (the first build) took 0.29 to 1.77 s for the typos `pluginn`, `plugn`, `pluign`,
+`plugen`, `setpu`, `dockr`; a GiST index read nearest first (`<<<->`, the 51 nearest, then the threshold) 0.5 to 2.3 s, a 139 MB index
+built in 26 s, a file row's write 48 % dearer; the vocabulary 0.1 to 30 ms for those words once each word was planned as a constant
+(2.1 s and 3.8 s while one statement looked the names up per word through a lateral join, planned without its word). The vocabulary
+was built.
 
-**The threshold of the similar rung.** The trigram index hands the check every name that shares the threshold's share of the text's
-trigrams, so a near variant of a word that starts a fifth of the names makes the check read those 200,000 names: `pluginn` and
-`plugn` took 0.9 s at the threshold 0.5. At 0.4 (the first run) `plugn` and `plugen` are found, and `pluign` took 0.95 s as well;
-0.5, pg_trgm's default, keeps that cost to fewer texts and finds a typo of a word of eight letters or more
-([H-2616](../spec/api-and-ui.md#h-2616--a-near-variant-of-a-very-common-word-makes-the-similar-rung-read-every-name-that-starts-like-it)).
+Writing a file row: 10,000 rows by one `INSERT` took 0.84 s with the indexes and the vocabulary's trigger of 00207 and 0.37 s without
+them (84 and 37 µs a row); the trigger alone added about 12 % in the comparison of the alternatives. The sizes at 1,000,000 files:
+`items` 208 MB, `items_live_path` 92 MB, `items_name_trgm` 62 MB, `items_name_fold` 53 MB, `items_modified` 31 MB, `blobs_sha512` 12 MB
+(100,000 blobs), `search_words` with its index 2.8 MB.
 
 ## What is not built
 
@@ -112,4 +122,6 @@ trigrams, so a near variant of a word that starts a fifth of the names makes the
   ([H-2613](../spec/api-and-ui.md#h-2613--the-other-searches-are-not-on-the-ladder-yet)).
 - A name wholly outside ASCII gets no trigrams under the C character type ([H-2612](../spec/api-and-ui.md#h-2612--a-name-of-letters-outside-ascii-is-matched-as-a-part-through-a-wider-read)),
   and two swapped letters are no similar name ([H-2614](../spec/api-and-ui.md#h-2614--two-letters-swapped-in-a-short-word-are-not-found-as-a-similar-name)).
+- The similar rung follows the 8 words of all names most like the text, readable or not
+  ([H-2616](../spec/api-and-ui.md#h-2616--the-similar-rung-follows-the-8-words-of-all-names-most-like-the-text-readable-or-not)).
 - `property` of R-API-028 (R-API-026 is not built) and the file search on a Bastion (Q-API-503).

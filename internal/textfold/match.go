@@ -22,8 +22,9 @@ const (
 	MatchWord
 	// MatchPart is a name that holds the text anywhere else; only a text of at least [MinPart] characters matches so.
 	MatchPart
-	// MatchSimilar is a name with a word like the text (pg_trgm's strict word similarity of at least [SimilarityThreshold]): a
-	// letter left out, one too many or another in a longer word; only a text of at least [MinSimilar] characters matches so.
+	// MatchSimilar is a name with a word like the text (pg_trgm's similarity of at least [SimilarityThreshold] to one of the
+	// [SimilarWords] most similar words of all names): a letter left out, one too many or another; only a text of at least
+	// [MinSimilar] characters matches so.
 	MatchSimilar
 	// MatchNone is no match of the first four rungs: a row the database found similar, or no row of a name search.
 	MatchNone
@@ -53,13 +54,32 @@ const MinPart = 3
 // MinSimilar is the least number of characters of a text that matches a similar name: below it a typo is a different word.
 const MinSimilar = 4
 
-// SimilarityThreshold is the least strict word similarity (pg_trgm) of a similar name, the value of
-// pg_trgm.strict_word_similarity_threshold that every transaction of a search sets (pg_trgm's default). It decides the cost as well
-// as the finding: the trigram index hands every name that shares this share of the text's trigrams to the check, so at 0.4 a typo of a
-// common word's start (pluign) had the check read every name that starts like it, a second at 1,000,000 files, while at 0.5 it reads a
-// few dozen (docs/developer/search.md). A letter left out or added in a word of eight letters or more is found (quadrsetup: 0.64);
-// in a word of six it may not be (plugn: 0.44), and two letters swapped in a short word are not (pluign: 0.27, H-2614).
-const SimilarityThreshold = "0.5"
+// SimilarityThreshold is the least trigram similarity (pg_trgm's similarity) of a word of a name to the text for the similar rung, the
+// value of pg_trgm.similarity_threshold that every transaction of a search sets. The text is matched against the words of all names
+// (the table search_words) and only then the names that hold the most similar words are read, so the threshold no longer decides
+// how many names are checked: 0.4 finds a letter left out, added or changed in a word of six letters (plugn, pluginn, plugen against
+// plugin: 0.44 to 0.67), which pg_trgm's default of 0.5 does not, and keeps libs from matching lib-words (0.33). Two letters swapped in a
+// short word stay below it (pluign: 0.27, H-2614).
+const SimilarityThreshold = "0.4"
+
+// HasSimilar reports whether the similar rung runs for a folded text: one word (no separator of [WordStart] in it) of at least
+// [MinSimilar] characters. A text of several words is no word to compare with the vocabulary's words: "team-a" would find every name
+// with the word team.
+func HasSimilar(text string) bool {
+	if utf8.RuneCountInString(text) < MinSimilar {
+		return false
+	}
+	for _, r := range text {
+		if !nameWordRune(r) {
+			return false
+		}
+	}
+	return true
+}
+
+// SimilarWords is the most words of the vocabulary the similar rung follows, the most similar first: each is one planned branch of the
+// statement, so a rare word reads the trigram index and a common one walks the order of the name to the page.
+const SimilarWords = 8
 
 // MatchOf is the rung on which a folded name matches a folded text, MatchNone when it matches none of the first four; a name the
 // database found similar is MatchNone here and MatchSimilar by the statement that found it.
@@ -154,8 +174,58 @@ func WordStart(text string) string {
 	return b.String()
 }
 
+// WholeWords is the regular expression in PostgreSQL's syntax that matches a folded name holding one of the words as a whole word:
+// between the start or a separator of [WordStart] and the end or such a separator. "" for no word. Every code point of a word is an
+// escape, so nothing of it is an operator, and pg_trgm reads the words' trigrams from the expression.
+func WholeWords(words []string) string {
+	if len(words) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString(wordBoundary)
+	b.WriteByte('(')
+	for i, w := range words {
+		if i > 0 {
+			b.WriteByte('|')
+		}
+		b.WriteString(RegexpLiteral(w))
+	}
+	b.WriteByte(')')
+	b.WriteString(wordEnd)
+	return b.String()
+}
+
+// HasWord reports whether a folded name holds the word as a whole word, as [WholeWords] matches it.
+func HasWord(name, word string) bool {
+	for i := 0; word != "" && i+len(word) <= len(name); {
+		j := strings.Index(name[i:], word)
+		if j < 0 {
+			return false
+		}
+		at, end := i+j, i+j+len(word)
+		before, after := at == 0, end == len(name)
+		if !before {
+			r, _ := utf8.DecodeLastRuneInString(name[:at])
+			before = !nameWordRune(r)
+		}
+		if !after {
+			r, _ := utf8.DecodeRuneInString(name[end:])
+			after = !nameWordRune(r)
+		}
+		if before && after {
+			return true
+		}
+		_, size := utf8.DecodeRuneInString(name[at:])
+		i = at + size
+	}
+	return false
+}
+
 // wordBoundary is the start of a word in a folded name: the name's start, or a character of ASCII that is no letter and no digit.
 const wordBoundary = `(^|[\u0001-\u002f\u003a-\u0040\u005b-\u0060\u007b-\u007f])`
+
+// wordEnd is the end of a word in a folded name: a separator of [wordBoundary], or the name's end.
+const wordEnd = `([\u0001-\u002f\u003a-\u0040\u005b-\u0060\u007b-\u007f]|$)`
 
 // PrefixBounds are the bounds of the names that start with the text in byte order: low is the text, high the least string above
 // every string that starts with it, the text with its last character raised by one (a character above which none exists is dropped

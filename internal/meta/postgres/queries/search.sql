@@ -48,8 +48,8 @@ SELECT p.id, p.repo_id, (p.name COLLATE "C")::text AS name, p.display_name, r.fo
 
 -- name: SearchPackagesByTrigram :many
 -- Statement C of R-API-064, only when A and B leave room: the packages whose folded name or display name holds the text (contains,
--- textfold.Contains; a text of 3 characters or more) or has a word like it (fuzzy, pg_trgm's strict word similarity of at least 0.5
--- through the operator <<%; a text of 4 or more), through packages_name_trgm (00207), without the packages of A and B (skip). The
+-- textfold.Contains; a text of 3 characters or more) or holds a similar word as a whole word (similar_re, textfold.WholeWords of the
+-- words SearchSimilarWords found; a text of 4 or more), through packages_name_trgm (00207), without the packages of A and B (skip). The
 -- parts come before the similar names, the most similar first (score), then by name. Its check of a served version is A's.
 SELECT p.id, p.repo_id, (p.name COLLATE "C")::text AS name, p.display_name, r.format,
        GREATEST(strict_word_similarity(sqlc.arg(name_text)::text, COALESCE(p.name_fold, '')),
@@ -58,13 +58,24 @@ SELECT p.id, p.repo_id, (p.name COLLATE "C")::text AS name, p.display_name, r.fo
   JOIN repositories r ON r.id = p.repo_id
  WHERE p.repo_id = ANY(sqlc.arg(repos)::bigint[])
    AND ((sqlc.arg(contains)::text <> '' AND (p.name_fold LIKE sqlc.arg(contains)::text OR p.display_fold LIKE sqlc.arg(contains)::text))
-        OR (sqlc.arg(fuzzy)::boolean AND (sqlc.arg(name_text)::text <<% p.name_fold OR sqlc.arg(name_text)::text <<% p.display_fold)))
+        OR (sqlc.arg(similar_re)::text <> '' AND (p.name_fold ~ sqlc.arg(similar_re)::text OR p.display_fold ~ sqlc.arg(similar_re)::text)))
    AND NOT (p.id = ANY(sqlc.arg(skip)::bigint[]))
    AND EXISTS (SELECT 1 FROM package_version_listing pv
                 WHERE pv.package_id = p.id AND pv.trashed_at IS NULL AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[])) OFFSET 0)
  ORDER BY (CASE WHEN sqlc.arg(contains)::text <> '' AND (p.name_fold LIKE sqlc.arg(contains)::text OR p.display_fold LIKE sqlc.arg(contains)::text)
                 THEN 0 ELSE 1 END),
           score DESC, p.name_fold, r.format, p.repo_id
+ LIMIT sqlc.arg(max_rows)::int;
+
+-- name: SearchSimilarWords :many
+-- The words of the names of files and packages (search_words, 00207) like the text: pg_trgm's similarity of at least the transaction's
+-- pg_trgm.similarity_threshold (textfold.SimilarityThreshold) through search_words_trgm, the most similar first, at most max_rows
+-- (textfold.SimilarWords). The similar rung of every search reads the names that hold these words (Q-API-500). A word that holds the
+-- text is left out: its names are on the rung of a part already.
+SELECT s.word, similarity(sqlc.arg(name_text)::text, s.word)::real AS score
+  FROM search_words s
+ WHERE s.word % sqlc.arg(name_text)::text AND strpos(s.word, sqlc.arg(name_text)::text) = 0
+ ORDER BY score DESC, s.word
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: SearchProjects :many

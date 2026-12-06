@@ -312,6 +312,10 @@ CREATE INDEX items_name_fold ON items (name_fold, id) WHERE kind = 'file' AND tr
 CREATE INDEX items_name_trgm ON items USING gin (name_fold gin_trgm_ops) WHERE kind = 'file' AND trashed_at IS NULL; -- part, word start, similar
 CREATE INDEX items_modified  ON items (modified_at, id) WHERE kind = 'file' AND trashed_at IS NULL;        -- the order of the last change
 CREATE INDEX items_name_fold_pending ON items (id) WHERE kind = 'file' AND name_fold IS NULL;               -- the fill's rows
+-- The words of the names of files and packages (search_words_of: runs of 3 to 40 characters between ASCII separators, a letter in
+-- them, no long digest), added by the triggers items_search_words and packages_search_words, read first by the similar rung (Q-API-500).
+CREATE TABLE search_words (word text COLLATE "C" PRIMARY KEY);
+CREATE INDEX search_words_trgm ON search_words USING gin (word gin_trgm_ops);
 
 ALTER TABLE package_versions
     ADD FOREIGN KEY (lead_item_id) REFERENCES items (id) ON DELETE SET NULL;

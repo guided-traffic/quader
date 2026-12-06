@@ -15713,7 +15713,7 @@ type FileHit struct {
 	Malware *MalwareStatus `json:"malware,omitempty"`
 
 	// Match The rung of the ladder a name matched the text on (R-API-062, Q-API-500): equal; starts with it; a word starts with it; holds it
-	// elsewhere; a word is like it (pg_trgm's strict word similarity of at least 0.5). Absent where no name was asked.
+	// elsewhere; it holds a word like it (pg_trgm's similarity of at least 0.4 to one of the 8 most similar words of all names). Absent where no name was asked.
 	Match *NameMatch `json:"match,omitempty"`
 
 	// MediaType `application/octet-stream` when none was recorded.
@@ -15803,7 +15803,7 @@ type FileSuggestion struct {
 	Format string `json:"format"`
 
 	// Match The rung of the ladder a name matched the text on (R-API-062, Q-API-500): equal; starts with it; a word starts with it; holds it
-	// elsewhere; a word is like it (pg_trgm's strict word similarity of at least 0.5). Absent where no name was asked.
+	// elsewhere; it holds a word like it (pg_trgm's similarity of at least 0.4 to one of the 8 most similar words of all names). Absent where no name was asked.
 	Match *NameMatch `json:"match,omitempty"`
 
 	// Name The file's name, the last segment of `path`.
@@ -17811,7 +17811,7 @@ type MoveRepositoryRequest struct {
 }
 
 // NameMatch The rung of the ladder a name matched the text on (R-API-062, Q-API-500): equal; starts with it; a word starts with it; holds it
-// elsewhere; a word is like it (pg_trgm's strict word similarity of at least 0.5). Absent where no name was asked.
+// elsewhere; it holds a word like it (pg_trgm's similarity of at least 0.4 to one of the 8 most similar words of all names). Absent where no name was asked.
 type NameMatch string
 
 // NamespaceClaim defines model for NamespaceClaim.

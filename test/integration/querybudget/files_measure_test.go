@@ -42,7 +42,7 @@ func TestMeasureTheFileSearch(t *testing.T) {
 	st.Bind("admin", ada)
 	tok := st.Token(ada, scope.Scope{Inherit: true, Admin: true})
 	st.Exec(`SET jit = off`)
-	st.Exec(`SELECT set_config('pg_trgm.strict_word_similarity_threshold', $1, false)`, textfold.SimilarityThreshold)
+	st.Exec(`SELECT set_config('pg_trgm.similarity_threshold', $1, false)`, textfold.SimilarityThreshold)
 
 	words := `ARRAY['react','vue','angular','logging','extensions','core','common','utils','plugin','setup','config','client','server',
 	  'http','json','yaml','parser','test','build','tools','data','cache','store','auth','crypto','image','video','audio','widget','manage',
@@ -77,20 +77,23 @@ func TestMeasureTheFileSearch(t *testing.T) {
 	st.Exec(`ANALYZE items, blobs`)
 	t.Logf("MEASURE seeded 1,000,000 files in %s", took.Round(time.Second))
 
-	// The cost of writing a file row: 10,000 rows with the indexes of 00207 and without them.
+	// The cost of writing a file row: 10,000 rows with the indexes and the words' trigger of 00207 and without them.
 	with := seedFiles(1_000_001, 1_010_000)
 	st.Exec(`DROP INDEX items_name_fold, items_name_trgm, items_modified, items_name_fold_pending`)
+	st.Exec(`ALTER TABLE items DISABLE TRIGGER items_search_words`)
 	without := seedFiles(1_010_001, 1_020_000)
+	st.Exec(`ALTER TABLE items ENABLE TRIGGER items_search_words`)
 	st.Exec(`CREATE INDEX items_name_fold ON items (name_fold, id) WHERE kind = 'file' AND trashed_at IS NULL`)
 	st.Exec(`CREATE INDEX items_name_trgm ON items USING gin (name_fold gin_trgm_ops) WHERE kind = 'file' AND trashed_at IS NULL`)
 	st.Exec(`CREATE INDEX items_modified ON items (modified_at, id) WHERE kind = 'file' AND trashed_at IS NULL`)
 	st.Exec(`CREATE INDEX items_name_fold_pending ON items (id) WHERE kind = 'file' AND name_fold IS NULL`)
 	st.Exec(`ANALYZE items`)
-	t.Logf("MEASURE 10,000 file rows by one INSERT: %s with the indexes of 00207, %s without (%.1f and %.1f µs a row)", with.Round(time.Millisecond),
+	t.Logf("MEASURE 10,000 file rows by one INSERT: %s with the indexes and the trigger of 00207, %s without (%.1f and %.1f µs a row)", with.Round(time.Millisecond),
 		without.Round(time.Millisecond), float64(with.Microseconds())/10_000, float64(without.Microseconds())/10_000)
 	var sizes []string
 	st.Query(`SELECT c.relname || ' ' || pg_size_pretty(pg_relation_size(c.oid)) FROM pg_class c
-	           WHERE c.relname IN ('items', 'items_name_fold', 'items_name_trgm', 'items_modified', 'items_live_path', 'blobs_sha512')
+	           WHERE c.relname IN ('items', 'items_name_fold', 'items_name_trgm', 'items_modified', 'items_live_path', 'blobs_sha512',
+	                               'search_words', 'search_words_trgm')
 	           ORDER BY c.relname`, func(rows pgx.Rows) error {
 		var s string
 		if err := rows.Scan(&s); err != nil {
@@ -99,7 +102,7 @@ func TestMeasureTheFileSearch(t *testing.T) {
 		sizes = append(sizes, s)
 		return nil
 	})
-	t.Logf("MEASURE sizes: %s", strings.Join(sizes, ", "))
+	t.Logf("MEASURE sizes: %s; %s words", strings.Join(sizes, ", "), st.Text(`SELECT count(*)::text FROM search_words`))
 
 	// The packages: 100,000 npm packages of one version each, the same names' shapes.
 	key, pre := st.VersionKey("npm", "1.0.0")
@@ -159,6 +162,8 @@ func TestMeasureTheFileSearch(t *testing.T) {
 		{"packages, list q=plugin by relevance", "/api/v1/packages?q=plugin&sort=relevance&limit=50"},
 		{"packages, list q=pluign by relevance", "/api/v1/packages?q=pluign&sort=relevance&limit=50"},
 		{"packages, list q=quadrsetup", "/api/v1/packages?q=quadrsetup&sort=relevance&limit=50"},
+		{"packages, list q=plugn (a letter missing)", "/api/v1/packages?q=plugn&sort=relevance&limit=50"},
+		{"packages, suggestions plugn", "/api/v1/search/suggestions?q=plugn&kind=package"},
 		{"packages, suggestions buton-like typo pluign", "/api/v1/search/suggestions?q=pluign&kind=package"},
 		{"packages, suggestions a part, uadersetu", "/api/v1/search/suggestions?q=uadersetu&kind=package"},
 	}
@@ -179,18 +184,42 @@ func TestMeasureTheFileSearch(t *testing.T) {
 	})
 	repos := "'{" + strings.Join(ids, ",") + "}'"
 	lit := func(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
+	similarWords := func(text string) []string {
+		var words []string
+		if len([]rune(text)) < textfold.MinSimilar {
+			return nil
+		}
+		st.Query(`SELECT word FROM search_words WHERE word % $1 AND strpos(word, $1) = 0 ORDER BY similarity($1, word) DESC, word LIMIT $2`, func(rows pgx.Rows) error {
+			var w string
+			if err := rows.Scan(&w); err != nil {
+				return err
+			}
+			words = append(words, w)
+			return nil
+		}, text, textfold.SimilarWords)
+		return words
+	}
 	byName := func(tier int, text string) map[string]string {
 		low, high, ok := textfold.PrefixBounds(text)
 		contains := ""
 		if len([]rune(text)) >= textfold.MinPart {
 			contains = textfold.Contains(text)
 		}
+		words := similarWords(text)
+		slots := map[string]string{}
+		for k := 1; k <= textfold.SimilarWords; k++ {
+			slots["re"+strconv.Itoa(k)] = "''"
+			if k <= len(words) {
+				slots["re"+strconv.Itoa(k)] = lit(textfold.WholeWords(words[k-1 : k]))
+			}
+		}
 		return map[string]string{
+			"re1": slots["re1"], "re2": slots["re2"], "re3": slots["re3"], "re4": slots["re4"], "re5": slots["re5"], "re6": slots["re6"],
+			"re7": slots["re7"], "re8": slots["re8"], "similar_re": lit(textfold.WholeWords(words)),
 			"repos": repos, "cs_kind": "''", "cs_hex": "''", "path_low": "''", "path_high": "''", "path_re": "''", "glob_like": "''",
 			"created_from": "''", "created_to": "''", "modified_from": "''", "modified_to": "''", "has_dl": "false", "dl_from": "''",
 			"dl_to": "''", "not_dl": "''", "tier": strconv.Itoa(tier), "low": lit(low), "has_high": strconv.FormatBool(ok), "high": lit(high),
-			"contains": lit(contains), "word": lit(textfold.WordStart(text)), "fuzzy": strconv.FormatBool(len([]rune(text)) >= textfold.MinSimilar),
-			"name_text": lit(text), "has_after": "false", "after_name": "''", "after_id": "0", "after_score": "0", "max_rows": "51",
+			"contains": lit(contains), "word": lit(textfold.WordStart(text)), "has_after": "false", "after_name": "''", "after_id": "0", "after_score": "0", "max_rows": "51",
 			"descending": "true", "after_time": "''",
 		}
 	}
@@ -217,6 +246,8 @@ func TestMeasureTheFileSearch(t *testing.T) {
 		{"tier 3 (part) quadersetup", "SearchFilesByName", 3, "quadersetup"},
 		{"similar quadrsetup", "SearchFilesSimilar", 0, "quadrsetup"},
 		{"similar pluign", "SearchFilesSimilar", 0, "pluign"},
+		{"similar pluginn", "SearchFilesSimilar", 0, "pluginn"},
+		{"similar plugn", "SearchFilesSimilar", 0, "plugn"},
 		{"tier 9 (sort=name) plugin", "SearchFilesByName", 9, "plugin"},
 		{"tier 2 (word start) re", "SearchFilesByName", 2, "re"},
 		{"modified, tier 9 plugin", "SearchFilesByModified", 9, "plugin"},
@@ -235,7 +266,7 @@ func TestMeasureTheFileSearch(t *testing.T) {
 			"walk": "false", "descending": "false", "walk_repos": "'{}'", "after_name": "''", "after_format": "''", "has_after": "false",
 			"withheld": "'{}'", "whole": "'{" + npm + "}'", "rows": "'{}'", "readable": "'{}'", "formats": "'{npm}'", "has_repos": "false",
 			"repos": "'{}'", "name_prefix": "''", "q": lit(text), "q_like": lit(like), "q_word": lit(textfold.WordStart(text)),
-			"q_fuzzy": strconv.FormatBool(len([]rune(text)) >= textfold.MinSimilar), "q_ids": "'{}'", "q_ranks": "'{}'", "exact_name": "''",
+			"q_similar": lit(textfold.WholeWords(similarWords(text))), "q_ids": "'{}'", "q_ranks": "'{}'", "exact_name": "''",
 			"exact_format": "''", "names": "'{}'", "keyword": "''", "keyword_ids": "'{}'", "depends": "false", "depends_ids": "'{}'",
 			"has_from": "false", "created_from": "''", "has_to": "false", "created_to": "''", "signed": "false", "deprecated": "false",
 			"deprecated_ids": "'{}'", "sort": "'relevance'", "after_time": "''", "after_relevance": "0", "after_grade": "0", "max_rows": "51",
@@ -244,4 +275,110 @@ func TestMeasureTheFileSearch(t *testing.T) {
 	}
 	plan("package list q=plugin", testenv.QueryText(t, "package_view.sql", "PackageViewList", list("plugin", textfold.Contains("plugin"))))
 	plan("package list q=plugin, every package through the prefilter", testenv.QueryText(t, "package_view.sql", "PackageViewList", list("plugin", "%")))
+	plan("package list q=plugn", testenv.QueryText(t, "package_view.sql", "PackageViewList", list("plugn", textfold.Contains("plugn"))))
+
+	if os.Getenv("QUADER_TEST_MEASURE_ALTERNATIVES") != "" {
+		measureTypoAlternatives(t, st, repos)
+	}
+}
+
+// measureTypoAlternatives compares the two ways of H-2616 on the seeded rows, as SQL beside the product: (A) a vocabulary of the names'
+// words with a trigram index, the similar words first, then the names that hold each as a word in the order of the name; (B) a GiST
+// trigram index read nearest first (<<<->), the nearest 51 names, then the threshold. Each statement's execution time is the median of
+// three EXPLAIN ANALYZE runs at the thresholds 0.4 and 0.5.
+func measureTypoAlternatives(t *testing.T, st *testenv.Stack, repos string) {
+	t.Helper()
+	execMs := func(sql string) float64 {
+		var ms []float64
+		for range 3 {
+			v := 0.0
+			st.Query("EXPLAIN (ANALYZE) "+sql, func(rows pgx.Rows) error {
+				var l string
+				if err := rows.Scan(&l); err != nil {
+					return err
+				}
+				if strings.HasPrefix(strings.TrimSpace(l), "Execution Time:") {
+					f := strings.Fields(l)
+					v, _ = strconv.ParseFloat(f[2], 64)
+				}
+				return nil
+			})
+			ms = append(ms, v)
+		}
+		slices.Sort(ms)
+		return ms[1]
+	}
+	sep := `[\u0001-\u002f\u003a-\u0040\u005b-\u0060\u007b-\u007f]`
+	t0 := time.Now()
+	st.Exec(`CREATE TABLE measure_words (word text COLLATE "C" PRIMARY KEY)`)
+	st.Exec(`INSERT INTO measure_words SELECT DISTINCT w FROM items, regexp_split_to_table(name_fold, '` + sep + `+') w
+	          WHERE kind = 'file' AND length(w) BETWEEN 3 AND 40 AND w ~ '[a-z\u0080-\U0010ffff]' AND NOT (length(w) >= 16 AND w ~ '^[0-9a-f]+$')`)
+	st.Exec(`CREATE INDEX measure_words_trgm ON measure_words USING gin (word gin_trgm_ops)`)
+	st.Exec(`ANALYZE measure_words`)
+	t.Logf("MEASURE alt A: the vocabulary of 1,020,000 names built in %s, %s words, %s", time.Since(t0).Round(time.Millisecond),
+		st.Text(`SELECT count(*)::text FROM measure_words`),
+		st.Text(`SELECT pg_size_pretty(pg_total_relation_size('measure_words'))`))
+	t0 = time.Now()
+	st.Exec(`CREATE INDEX measure_items_gist ON items USING gist (name_fold gist_trgm_ops) WHERE kind = 'file' AND trashed_at IS NULL`)
+	st.Exec(`ANALYZE items`)
+	t.Logf("MEASURE alt B: the GiST index built in %s, %s", time.Since(t0).Round(time.Second),
+		st.Text(`SELECT pg_size_pretty(pg_relation_size('measure_items_gist'))`))
+	vocab := func(text string) string {
+		return `WITH w AS MATERIALIZED (
+		          SELECT m.word, similarity('` + text + `', m.word)::real AS score FROM measure_words m
+		           WHERE m.word % '` + text + `' ORDER BY score DESC, m.word LIMIT 20)
+		        SELECT x.id, x.name_fold, w.score FROM w CROSS JOIN LATERAL (
+		          SELECT i.id, i.name_fold FROM items i
+		           WHERE i.kind = 'file' AND i.trashed_at IS NULL AND i.repo_id = ANY(` + repos + `::bigint[])
+		             AND i.name_fold ~ ('(^|` + sep + `)' || w.word || '(` + sep + `|$)')
+		             AND i.name_fold NOT LIKE '%` + text + `%'
+		           ORDER BY i.name_fold, i.id LIMIT 51) x
+		        ORDER BY w.score DESC, w.word, x.name_fold, x.id LIMIT 51`
+	}
+	gist := func(text string) string {
+		return `SELECT * FROM (SELECT i.id, i.name_fold, '` + text + `' <<<-> i.name_fold AS d FROM items i
+		          WHERE i.kind = 'file' AND i.trashed_at IS NULL AND i.repo_id = ANY(` + repos + `::bigint[])
+		          ORDER BY d LIMIT 51) x WHERE d <= 1 - current_setting('pg_trgm.strict_word_similarity_threshold')::real`
+	}
+	old := func(text string) string {
+		return `SELECT i.id, i.name_fold, strict_word_similarity('` + text + `', i.name_fold) AS s FROM items i
+		         WHERE i.kind = 'file' AND i.trashed_at IS NULL AND i.repo_id = ANY(` + repos + `::bigint[])
+		           AND '` + text + `' <<% i.name_fold AND i.name_fold NOT LIKE '%` + text + `%' ORDER BY s DESC, i.name_fold, i.id LIMIT 51`
+	}
+	for _, th := range []string{"0.4", "0.5"} {
+		st.Exec(`SELECT set_config('pg_trgm.similarity_threshold', $1, false), set_config('pg_trgm.strict_word_similarity_threshold', $1, false)`, th)
+		for _, text := range []string{"pluginn", "plugn", "pluign", "plugen", "quadrsetup", "setpu", "zzzzzz", "dockr"} {
+			var hits string
+			st.Query(`SELECT count(*)::text FROM (`+vocab(text)+`) v`, func(rows pgx.Rows) error { return rows.Scan(&hits) })
+			var gh string
+			st.Query(`SELECT count(*)::text FROM (`+gist(text)+`) v`, func(rows pgx.Rows) error { return rows.Scan(&gh) })
+			t.Logf("MEASURE alt threshold %s %-11s now (<<%% on items_name_trgm) %8.1f ms | A vocabulary %7.1f ms, %s rows | B GiST nearest %7.1f ms, %s rows",
+				th, text, execMs(old(text)), execMs(vocab(text)), hits, execMs(gist(text)), gh)
+		}
+	}
+	// The cost of writing a file row with each: A's trigger that adds the row's words, B's index.
+	st.Exec(`CREATE FUNCTION measure_words_add() RETURNS trigger LANGUAGE plpgsql AS $f$
+	         BEGIN
+	           INSERT INTO measure_words (word)
+	           SELECT w FROM regexp_split_to_table(NEW.name_fold, '` + sep + `+') w
+	            WHERE length(w) BETWEEN 3 AND 40 AND w ~ '[a-z\u0080-\U0010ffff]' AND NOT (length(w) >= 16 AND w ~ '^[0-9a-f]+$')
+	           ON CONFLICT DO NOTHING;
+	           RETURN NULL;
+	         END $f$`)
+	insert := func(from, to int) time.Duration {
+		t0 := time.Now()
+		st.Exec(`INSERT INTO items (repo_id, path, parent_path, kind, blob_sha256, size, name_fold)
+		         SELECT r.id, 'alt/' || n || '/plugin-' || n || '.jar', 'alt/' || n, 'file', (SELECT blob_sha256 FROM items LIMIT 1), 1,
+		                'plugin-' || n || '.jar'
+		           FROM generate_series($1::int, $2::int) n JOIN repositories r ON r.key = 'gen-' || (n % 100)`, from, to)
+		return time.Since(t0)
+	}
+	withGist := insert(2_000_001, 2_010_000)
+	st.Exec(`DROP INDEX measure_items_gist`)
+	without := insert(2_010_001, 2_020_000)
+	st.Exec(`CREATE TRIGGER measure_items_words AFTER INSERT ON items FOR EACH ROW WHEN (NEW.kind = 'file')
+	         EXECUTE FUNCTION measure_words_add()`)
+	withTrigger := insert(2_020_001, 2_030_000)
+	t.Logf("MEASURE alt 10,000 file rows by one INSERT: %s with neither, %s with B's GiST index, %s with A's trigger",
+		without.Round(time.Millisecond), withGist.Round(time.Millisecond), withTrigger.Round(time.Millisecond))
 }

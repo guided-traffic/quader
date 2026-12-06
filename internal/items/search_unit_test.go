@@ -17,6 +17,7 @@ func TestR_API_028_TheStepsOfASearch(t *testing.T) {
 		{SearchQuery{Text: "ab"}, []searchStep{{tier: 1}, {tier: 2}}},
 		{SearchQuery{Text: "abc"}, []searchStep{{tier: 1}, {tier: 2}, {tier: 3}}},
 		{SearchQuery{Text: "setup"}, []searchStep{{tier: 1}, {tier: 2}, {tier: 3}, {similar: true}}},
+		{SearchQuery{Text: "team-a"}, []searchStep{{tier: 1}, {tier: 2}, {tier: 3}}}, // several words: no similar rung
 		{SearchQuery{Text: "setup", Sort: SortName}, []searchStep{{tier: 9}}},
 		{SearchQuery{Text: "setup", Sort: SortModified}, []searchStep{{tier: 9, byTime: true}}},
 		{SearchQuery{}, []searchStep{{tier: 0}}},
@@ -35,12 +36,12 @@ func TestR_API_028_ACursorReadsBack(t *testing.T) {
 	s := &Store{cursors: newProcessKeys()}
 	steps := SearchQuery{Text: "setup"}.steps()
 	at := time.Date(2026, 12, 6, 10, 0, 0, 123456000, time.UTC)
-	h := Hit{ID: 42, NameFold: "settup.exe", ModifiedAt: at, score: 0.625, step: 3}
-	step, pos, err := s.searchStart(context.Background(), nil, SearchQuery{Text: "setup", After: visibleKeys(h)}, steps)
-	if err != nil || step != 3 || pos == nil || pos.id != 42 || pos.name != "settup.exe" || pos.score != 0.625 || !pos.time.Equal(at) {
+	h := Hit{ID: 42, NameFold: "settup.exe", ModifiedAt: at, score: 0.625, word: "settup", step: 3}
+	step, pos, err := s.searchStart(context.Background(), nil, SearchQuery{Text: "setup", After: visibleKeys(h)}, steps, nil)
+	if err != nil || step != 3 || pos == nil || pos.id != 42 || pos.name != "settup.exe" || pos.score != 0.625 || pos.word != "settup" || !pos.time.Equal(at) {
 		t.Fatalf("%d %+v %v", step, pos, err)
 	}
-	step, pos, err = s.searchStart(context.Background(), nil, SearchQuery{Text: "setup", After: []string{"s", "2"}}, steps)
+	step, pos, err = s.searchStart(context.Background(), nil, SearchQuery{Text: "setup", After: []string{"s", "2"}}, steps, nil)
 	if err != nil || step != 2 || pos != nil {
 		t.Fatalf("%d %+v %v", step, pos, err)
 	}
@@ -52,7 +53,7 @@ func TestR_API_028_ACursorReadsBack(t *testing.T) {
 		{"h", "1", hiddenPosition + "42.process.AAAA"},
 		{"h", "1", sealPosition(newProcessKeys(), 0, searchSealScope, 42)},
 	} {
-		if _, _, err := s.searchStart(context.Background(), nil, SearchQuery{Text: "setup", After: bad}, steps); err == nil {
+		if _, _, err := s.searchStart(context.Background(), nil, SearchQuery{Text: "setup", After: bad}, steps, nil); err == nil {
 			t.Errorf("%q was taken", bad)
 		}
 	}

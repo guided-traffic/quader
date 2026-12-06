@@ -80,3 +80,36 @@ func TestR_API_064_ThePrefixBounds(t *testing.T) {
 		t.Fatal("no bound above the last code point")
 	}
 }
+
+// TestR_API_028_AWholeWord: the similar rung reads the names that hold a similar word as a whole word, in Go (HasWord) as in the
+// database's expression (WholeWords).
+func TestR_API_028_AWholeWord(t *testing.T) {
+	goRE := func(pg string) *regexp.Regexp {
+		u := regexp.MustCompile(`\\u([0-9a-f]{4})|\\U([0-9a-f]{8})`)
+		return regexp.MustCompile(u.ReplaceAllString(pg, `\x{$1$2}`))
+	}
+	re := goRE(WholeWords([]string{"plugin", "setup"}))
+	for name, want := range map[string]bool{
+		"plugin": true, "my-plugin-1.jar": true, "x/setup.msi": true, "plugins.jar": false, "myplugin": false, "quadersetup.msi": false,
+		"öplugin": false, "plugin1": false,
+	} {
+		if got := re.MatchString(name); got != want {
+			t.Errorf("WholeWords on %q = %v", name, got)
+		}
+		if got := HasWord(name, "plugin") || HasWord(name, "setup"); got != want {
+			t.Errorf("HasWord on %q = %v", name, got)
+		}
+	}
+	if WholeWords(nil) != "" || HasWord("plugin", "") {
+		t.Fatal("no word matches nothing")
+	}
+}
+
+// TestR_API_028_TheSimilarRungTakesOneWord: a text of one word of four characters or more is compared with the vocabulary's words.
+func TestR_API_028_TheSimilarRungTakesOneWord(t *testing.T) {
+	for text, want := range map[string]bool{"plugn": true, "ölmann": true, "plu": false, "team-a": false, "a b c d": false, "": false} {
+		if HasSimilar(text) != want {
+			t.Errorf("HasSimilar(%q) = %v", text, !want)
+		}
+	}
+}

@@ -42,3 +42,51 @@ CREATE INDEX blobs_sha512 ON blobs (sha512);
 -- 5. The package searches on trigrams (R-API-062, R-API-029): a part of the folded name or display name and a similar one, for the
 --    suggestions' statement C and the prefilter of the package list's text.
 CREATE INDEX packages_name_trgm ON packages USING gin (name_fold gin_trgm_ops, display_fold gin_trgm_ops);
+
+-- 6. The words of the names (Q-API-500): every word of a file's folded name and of a package's folded name and display name, once, with
+--    its trigrams. The similar rung matches a text against these words first (a few thousand rows where the names are millions) and
+--    then reads the names that hold the most similar ones as whole words, so a typo of a word that a fifth of the names hold costs
+--    milliseconds instead of a check of every such name (measured, docs/developer/search.md). A word is a run between the separators
+--    of textfold.WordStart (ASCII that is no letter and no figure) of 3 to 40 characters with a letter in it; a long run of hexadecimal
+--    characters (a digest in an image's blob name) is no word, a checksum finds that file. Words are added by the writers' rows through
+--    the triggers below and never removed: a word no live name holds leads to no row. The table is exported with the data (a restore
+--    loads it with the triggers off).
+CREATE TABLE search_words (
+    word text COLLATE "C" PRIMARY KEY
+);
+CREATE INDEX search_words_trgm ON search_words USING gin (word gin_trgm_ops);
+
+CREATE FUNCTION search_words_of(name text) RETURNS SETOF text
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS $$
+  SELECT DISTINCT w FROM regexp_split_to_table(name, '[\u0001-\u002f\u003a-\u0040\u005b-\u0060\u007b-\u007f]+') AS w
+   WHERE char_length(w) BETWEEN 3 AND 40 AND w ~ '[a-z\u0080-\U0010ffff]' AND NOT (char_length(w) >= 16 AND w ~ '^[0-9a-f]+$')
+$$;
+
+-- The words go in sorted, so two writers that add the same new words wait for each other in one order; a deadlock between two
+-- transactions of several files each is retried as every 40P01 (R-ARCH-019).
+CREATE FUNCTION search_words_add_item() RETURNS trigger
+    LANGUAGE plpgsql AS $$
+BEGIN
+    INSERT INTO search_words (word) SELECT w FROM search_words_of(NEW.name_fold) AS w ORDER BY w ON CONFLICT DO NOTHING;
+    RETURN NULL;
+END $$;
+
+CREATE FUNCTION search_words_add_package() RETURNS trigger
+    LANGUAGE plpgsql AS $$
+BEGIN
+    INSERT INTO search_words (word)
+    SELECT w FROM (SELECT search_words_of(NEW.name_fold) UNION SELECT search_words_of(COALESCE(NEW.display_fold, ''))) AS x(w)
+     ORDER BY w ON CONFLICT DO NOTHING;
+    RETURN NULL;
+END $$;
+
+CREATE TRIGGER items_search_words AFTER INSERT OR UPDATE OF name_fold ON items
+    FOR EACH ROW WHEN (NEW.kind = 'file' AND NEW.name_fold IS NOT NULL) EXECUTE FUNCTION search_words_add_item();
+CREATE TRIGGER packages_search_words AFTER INSERT OR UPDATE OF name_fold, display_fold ON packages
+    FOR EACH ROW WHEN (NEW.name_fold IS NOT NULL) EXECUTE FUNCTION search_words_add_package();
+
+-- The packages stored before this step have their folds (00172); the files get theirs from the fill, whose update adds their words.
+INSERT INTO search_words (word)
+SELECT DISTINCT w FROM packages p, LATERAL (SELECT search_words_of(p.name_fold) UNION SELECT search_words_of(COALESCE(p.display_fold, ''))) AS x(w)
+ WHERE p.name_fold IS NOT NULL
+ON CONFLICT DO NOTHING;

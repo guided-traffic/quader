@@ -105,7 +105,7 @@ func TestMeasureUsedBy(t *testing.T) {
 		sql := testenv.QueryText(t, "package_view.sql", "PackageViewList", map[string]string{
 			"sort": "'name'", "descending": "false", "max_rows": "26", "withheld": "'{}'::bigint[]", "formats": "'{npm}'::text[]",
 			"has_repos": "false", "repos": "'{}'::bigint[]", "name_prefix": "''", "exact_name": "''", "exact_format": "''",
-			"whole": "'" + whole + "'::bigint[]", "rows": "'{}'::text[]", "readable": "'{}'", "q": "''", "q_like": "''", "q_word": "''", "q_fuzzy": "false", "q_ids": "'{}'::bigint[]", "q_ranks": "'{}'::integer[]",
+			"whole": "'" + whole + "'::bigint[]", "rows": "'{}'::text[]", "readable": "'{}'", "q": "''", "q_like": "''", "q_word": "''", "q_similar": "''", "q_ids": "'{}'::bigint[]", "q_ranks": "'{}'::integer[]",
 			"keyword": "''", "keyword_ids": "'{}'::bigint[]", "signed": "false", "deprecated": "false", "deprecated_ids": "'{}'::bigint[]",
 			"depends": "true", "depends_ids": "'" + ids + "'::bigint[]", "has_from": "false", "created_from": "''", "has_to": "false",
 			"created_to": "''", "has_after": "false", "after_name": "''", "after_format": "''", "after_time": "''", "after_relevance": "0", "after_grade": "0",

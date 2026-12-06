@@ -13,12 +13,12 @@ import (
 
 const fileSearchSettings = `-- name: FileSearchSettings :exec
 SELECT set_config('plan_cache_mode', 'force_custom_plan', true), set_config('jit', 'off', true),
-       set_config('pg_trgm.strict_word_similarity_threshold', $1::text, true)
+       set_config('pg_trgm.similarity_threshold', $1::text, true)
 `
 
 // The settings of a search's transaction: every statement planned for its values (a generic plan cannot know whether the text makes
 // the name's B-tree or its trigrams the cheaper read, Q-API-283), no JIT compilation, which costs more than a page reads (Q-API-428),
-// and the similarity of a similar name (threshold, textfold.SimilarityThreshold), which the operator <<% reads.
+// and the similarity of a similar word (threshold, textfold.SimilarityThreshold), which the operator % of SearchSimilarWords reads.
 func (q *Queries) FileSearchSettings(ctx context.Context, threshold string) error {
 	_, err := q.db.Exec(ctx, fileSearchSettings, threshold)
 	return err
@@ -56,27 +56,20 @@ func (q *Queries) ItemNameFoldsPending(ctx context.Context, maxRows int32) ([]It
 }
 
 const searchFilePosition = `-- name: SearchFilePosition :many
-SELECT COALESCE(i.name_fold, '')::text AS name_fold, i.modified_at,
-       strict_word_similarity($1::text, COALESCE(i.name_fold, ''))::real AS score
+SELECT COALESCE(i.name_fold, '')::text AS name_fold, i.modified_at
   FROM items i
- WHERE i.id = $2::bigint AND i.kind = 'file'
+ WHERE i.id = $1::bigint AND i.kind = 'file'
 `
-
-type SearchFilePositionParams struct {
-	NameText string
-	ID       int64
-}
 
 type SearchFilePositionRow struct {
 	NameFold   string
 	ModifiedAt pgtype.Timestamptz
-	Score      float32
 }
 
-// The keys of a row a cursor names by its sealed id (the last row a page scanned, which the caller may not read): its folded name, its
-// last change and its similarity to the text.
-func (q *Queries) SearchFilePosition(ctx context.Context, arg SearchFilePositionParams) ([]SearchFilePositionRow, error) {
-	rows, err := q.db.Query(ctx, searchFilePosition, arg.NameText, arg.ID)
+// The keys of a row a cursor names by its sealed id (the last row a page scanned, which the caller may not read): its folded name and
+// its last change; the caller finds the similar word it holds.
+func (q *Queries) SearchFilePosition(ctx context.Context, id int64) ([]SearchFilePositionRow, error) {
+	rows, err := q.db.Query(ctx, searchFilePosition, id)
 	if err != nil {
 		return nil, err
 	}
@@ -84,7 +77,7 @@ func (q *Queries) SearchFilePosition(ctx context.Context, arg SearchFilePosition
 	items := []SearchFilePositionRow{}
 	for rows.Next() {
 		var i SearchFilePositionRow
-		if err := rows.Scan(&i.NameFold, &i.ModifiedAt, &i.Score); err != nil {
+		if err := rows.Scan(&i.NameFold, &i.ModifiedAt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -169,17 +162,17 @@ SELECT i.id, i.repo_id, (i.path COLLATE "C")::text AS path, COALESCE(i.name_fold
          WHEN 9 THEN (i.name_fold >= $17::text AND (NOT $18::boolean OR i.name_fold < $19::text))
                  OR i.name_fold ~ $20::text
                  OR ($21::text <> '' AND i.name_fold LIKE $21::text)
-                 OR ($22::boolean AND $23::text <<% i.name_fold)
+                 OR ($22::text <> '' AND i.name_fold ~ $22::text)
          ELSE true END
-   AND (NOT $24::boolean
-        OR CASE WHEN $25::boolean
-                THEN (i.modified_at, i.id) < (NULLIF($26::text, '')::timestamptz, $27::bigint)
-                ELSE (i.modified_at, i.id) > (NULLIF($26::text, '')::timestamptz, $27::bigint) END)
- ORDER BY (CASE WHEN NOT $25::boolean THEN i.modified_at END) ASC,
-          (CASE WHEN NOT $25::boolean THEN i.id END) ASC,
-          (CASE WHEN $25::boolean THEN i.modified_at END) DESC,
-          (CASE WHEN $25::boolean THEN i.id END) DESC
- LIMIT $28::int
+   AND (NOT $23::boolean
+        OR CASE WHEN $24::boolean
+                THEN (i.modified_at, i.id) < (NULLIF($25::text, '')::timestamptz, $26::bigint)
+                ELSE (i.modified_at, i.id) > (NULLIF($25::text, '')::timestamptz, $26::bigint) END)
+ ORDER BY (CASE WHEN NOT $24::boolean THEN i.modified_at END) ASC,
+          (CASE WHEN NOT $24::boolean THEN i.id END) ASC,
+          (CASE WHEN $24::boolean THEN i.modified_at END) DESC,
+          (CASE WHEN $24::boolean THEN i.id END) DESC
+ LIMIT $27::int
 `
 
 type SearchFilesByModifiedParams struct {
@@ -204,8 +197,7 @@ type SearchFilesByModifiedParams struct {
 	High         string
 	Word         string
 	Contains     string
-	Fuzzy        bool
-	NameText     string
+	SimilarRe    string
 	HasAfter     bool
 	Descending   bool
 	AfterTime    string
@@ -252,8 +244,7 @@ func (q *Queries) SearchFilesByModified(ctx context.Context, arg SearchFilesByMo
 		arg.High,
 		arg.Word,
 		arg.Contains,
-		arg.Fuzzy,
-		arg.NameText,
+		arg.SimilarRe,
 		arg.HasAfter,
 		arg.Descending,
 		arg.AfterTime,
@@ -327,11 +318,11 @@ SELECT i.id, i.repo_id, (i.path COLLATE "C")::text AS path, COALESCE(i.name_fold
          WHEN 9 THEN (i.name_fold >= $17::text AND (NOT $18::boolean OR i.name_fold < $19::text))
                  OR i.name_fold ~ $21::text
                  OR ($20::text <> '' AND i.name_fold LIKE $20::text)
-                 OR ($22::boolean AND $23::text <<% i.name_fold)
+                 OR ($22::text <> '' AND i.name_fold ~ $22::text)
          ELSE true END
-   AND (NOT $24::boolean OR (i.name_fold, i.id) > ($25::text, $26::bigint))
+   AND (NOT $23::boolean OR (i.name_fold, i.id) > ($24::text, $25::bigint))
  ORDER BY i.name_fold, i.id
- LIMIT $27::int
+ LIMIT $26::int
 `
 
 type SearchFilesByNameParams struct {
@@ -356,8 +347,7 @@ type SearchFilesByNameParams struct {
 	High         string
 	Contains     string
 	Word         string
-	Fuzzy        bool
-	NameText     string
+	SimilarRe    string
 	HasAfter     bool
 	AfterName    string
 	AfterID      int64
@@ -394,8 +384,8 @@ type SearchFilesByNameRow struct {
 //
 // The name, by tier (textfold.Match): 0 no name; 1 the name starts with the text (low, high: textfold.PrefixBounds of name_text), equal first; 2 a
 // word of the name starts with it (word: textfold.WordStart), not a prefix; 3 the name holds it (contains: textfold.Contains), not at
-// a word's start; 9 any of them or a similar name (the order of the name or of the time with a text). fuzzy asks for pg_trgm's
-// strict word similarity (the operator <<%, threshold textfold.SimilarityThreshold, 0.5) where the text is long enough (textfold.MinSimilar).
+// a word's start; 9 any of them or a similar name (the order of the name or of the time with a text). similar_re is the expression of
+// the names that hold one of the similar words of the text as a whole word (SearchSimilarWords, textfold.WholeWords), ” for none.
 func (q *Queries) SearchFilesByName(ctx context.Context, arg SearchFilesByNameParams) ([]SearchFilesByNameRow, error) {
 	rows, err := q.db.Query(ctx, searchFilesByName,
 		arg.Repos,
@@ -419,8 +409,7 @@ func (q *Queries) SearchFilesByName(ctx context.Context, arg SearchFilesByNamePa
 		arg.High,
 		arg.Contains,
 		arg.Word,
-		arg.Fuzzy,
-		arg.NameText,
+		arg.SimilarRe,
 		arg.HasAfter,
 		arg.AfterName,
 		arg.AfterID,
@@ -457,45 +446,90 @@ func (q *Queries) SearchFilesByName(ctx context.Context, arg SearchFilesByNamePa
 }
 
 const searchFilesSimilar = `-- name: SearchFilesSimilar :many
-SELECT i.id, i.repo_id, (i.path COLLATE "C")::text AS path, COALESCE(i.name_fold, '')::text AS name_fold, COALESCE(i.size, 0)::bigint AS size,
-       COALESCE(i.media_type, '')::text AS media_type, i.created_at, i.modified_at, i.blob_sha256, COALESCE(i.version_id, 0)::bigint AS version_id,
-       i.generated, strict_word_similarity($1::text, i.name_fold)::real AS score
-  FROM items i
- WHERE i.kind = 'file' AND i.trashed_at IS NULL AND i.repo_id = ANY($2::bigint[])
-   AND ($3::text = ''
-        OR ($3::text = 'sha256' AND i.blob_sha256 = decode($4::text, 'hex'))
-        OR ($3::text <> 'sha256' AND i.blob_sha256 = ANY(ARRAY(
+WITH f AS NOT MATERIALIZED (
+  SELECT i.id, i.repo_id, (i.path COLLATE "C")::text AS path, i.name_fold, COALESCE(i.size, 0)::bigint AS size,
+         COALESCE(i.media_type, '')::text AS media_type, i.created_at, i.modified_at, i.blob_sha256, COALESCE(i.version_id, 0)::bigint AS version_id,
+         i.generated
+    FROM items i
+   WHERE i.kind = 'file' AND i.trashed_at IS NULL AND i.repo_id = ANY($13::bigint[])
+   AND ($14::text = ''
+        OR ($14::text = 'sha256' AND i.blob_sha256 = decode($15::text, 'hex'))
+        OR ($14::text <> 'sha256' AND i.blob_sha256 = ANY(ARRAY(
               SELECT b.sha256 FROM blobs b
-               WHERE CASE $3::text WHEN 'sha1' THEN b.sha1 WHEN 'md5' THEN b.md5 ELSE b.sha512 END
-                     = decode($4::text, 'hex')))))
-   AND ($5::text = '' OR (i.path >= $5::text AND ($6::text = '' OR i.path < $6::text)))
-   AND ($7::text = '' OR i.path ~ $7::text)
-   AND ($8::text = '' OR i.name_fold LIKE $8::text)
-   AND ($9::text = '' OR i.created_at >= NULLIF($9::text, '')::timestamptz)
-   AND ($10::text = '' OR i.created_at < NULLIF($10::text, '')::timestamptz)
-   AND ($11::text = '' OR i.modified_at >= NULLIF($11::text, '')::timestamptz)
-   AND ($12::text = '' OR i.modified_at < NULLIF($12::text, '')::timestamptz)
-   AND (NOT $13::boolean OR EXISTS (
+               WHERE CASE $14::text WHEN 'sha1' THEN b.sha1 WHEN 'md5' THEN b.md5 ELSE b.sha512 END
+                     = decode($15::text, 'hex')))))
+   AND ($16::text = '' OR (i.path >= $16::text AND ($17::text = '' OR i.path < $17::text)))
+   AND ($18::text = '' OR i.path ~ $18::text)
+   AND ($19::text = '' OR i.name_fold LIKE $19::text)
+   AND ($20::text = '' OR i.created_at >= NULLIF($20::text, '')::timestamptz)
+   AND ($21::text = '' OR i.created_at < NULLIF($21::text, '')::timestamptz)
+   AND ($22::text = '' OR i.modified_at >= NULLIF($22::text, '')::timestamptz)
+   AND ($23::text = '' OR i.modified_at < NULLIF($23::text, '')::timestamptz)
+   AND (NOT $24::boolean OR EXISTS (
          SELECT 1 FROM item_download_stats s
           WHERE s.item_id = i.id AND s.last_download_at IS NOT NULL
-            AND ($14::text = '' OR s.last_download_at >= NULLIF($14::text, '')::timestamptz)
-            AND ($15::text = '' OR s.last_download_at < NULLIF($15::text, '')::timestamptz)))
-   AND ($16::text = '' OR NOT EXISTS (
+            AND ($25::text = '' OR s.last_download_at >= NULLIF($25::text, '')::timestamptz)
+            AND ($26::text = '' OR s.last_download_at < NULLIF($26::text, '')::timestamptz)))
+   AND ($27::text = '' OR NOT EXISTS (
          SELECT 1 FROM item_download_stats s
-          WHERE s.item_id = i.id AND s.last_download_at >= NULLIF($16::text, '')::timestamptz))
-   AND $1::text <<% i.name_fold
-   AND NOT (i.name_fold >= $17::text AND (NOT $18::boolean OR i.name_fold < $19::text))
-   AND i.name_fold !~ $20::text
-   AND ($21::text = '' OR i.name_fold NOT LIKE $21::text)
-   AND (NOT $22::boolean
-        OR (-strict_word_similarity($1::text, i.name_fold), i.name_fold, i.id)
-           > (-$23::real, $24::text, $25::bigint))
- ORDER BY score DESC, i.name_fold, i.id
- LIMIT $26::int
+          WHERE s.item_id = i.id AND s.last_download_at >= NULLIF($27::text, '')::timestamptz))
+     AND NOT (i.name_fold >= $28::text AND (NOT $29::boolean OR i.name_fold < $30::text))
+     AND i.name_fold !~ $31::text
+     AND ($32::text = '' OR i.name_fold NOT LIKE $32::text)
+)
+SELECT u.slot::int AS slot, u.id, u.repo_id, u.path, COALESCE(u.name_fold, '')::text AS name_fold, u.size, u.media_type, u.created_at, u.modified_at, u.blob_sha256,
+       u.version_id, u.generated
+  FROM (
+  (SELECT 1 AS slot, f.id, f.repo_id, f.path, f.name_fold, f.size, f.media_type, f.created_at, f.modified_at, f.blob_sha256, f.version_id, f.generated FROM f
+     WHERE $1::text <> '' AND f.name_fold ~ $1::text
+       AND (NOT $2::boolean OR (f.name_fold, f.id) > ($3::text, $4::bigint))
+     ORDER BY f.name_fold, f.id LIMIT $5::int)
+  UNION ALL
+  (SELECT 2 AS slot, f.id, f.repo_id, f.path, f.name_fold, f.size, f.media_type, f.created_at, f.modified_at, f.blob_sha256, f.version_id, f.generated FROM f
+     WHERE $6::text <> '' AND f.name_fold ~ $6::text
+     ORDER BY f.name_fold, f.id LIMIT $5::int)
+  UNION ALL
+  (SELECT 3 AS slot, f.id, f.repo_id, f.path, f.name_fold, f.size, f.media_type, f.created_at, f.modified_at, f.blob_sha256, f.version_id, f.generated FROM f
+     WHERE $7::text <> '' AND f.name_fold ~ $7::text
+     ORDER BY f.name_fold, f.id LIMIT $5::int)
+  UNION ALL
+  (SELECT 4 AS slot, f.id, f.repo_id, f.path, f.name_fold, f.size, f.media_type, f.created_at, f.modified_at, f.blob_sha256, f.version_id, f.generated FROM f
+     WHERE $8::text <> '' AND f.name_fold ~ $8::text
+     ORDER BY f.name_fold, f.id LIMIT $5::int)
+  UNION ALL
+  (SELECT 5 AS slot, f.id, f.repo_id, f.path, f.name_fold, f.size, f.media_type, f.created_at, f.modified_at, f.blob_sha256, f.version_id, f.generated FROM f
+     WHERE $9::text <> '' AND f.name_fold ~ $9::text
+     ORDER BY f.name_fold, f.id LIMIT $5::int)
+  UNION ALL
+  (SELECT 6 AS slot, f.id, f.repo_id, f.path, f.name_fold, f.size, f.media_type, f.created_at, f.modified_at, f.blob_sha256, f.version_id, f.generated FROM f
+     WHERE $10::text <> '' AND f.name_fold ~ $10::text
+     ORDER BY f.name_fold, f.id LIMIT $5::int)
+  UNION ALL
+  (SELECT 7 AS slot, f.id, f.repo_id, f.path, f.name_fold, f.size, f.media_type, f.created_at, f.modified_at, f.blob_sha256, f.version_id, f.generated FROM f
+     WHERE $11::text <> '' AND f.name_fold ~ $11::text
+     ORDER BY f.name_fold, f.id LIMIT $5::int)
+  UNION ALL
+  (SELECT 8 AS slot, f.id, f.repo_id, f.path, f.name_fold, f.size, f.media_type, f.created_at, f.modified_at, f.blob_sha256, f.version_id, f.generated FROM f
+     WHERE $12::text <> '' AND f.name_fold ~ $12::text
+     ORDER BY f.name_fold, f.id LIMIT $5::int)
+  ) u
+ ORDER BY u.slot, u.name_fold, u.id
+ LIMIT $5::int
 `
 
 type SearchFilesSimilarParams struct {
-	NameText     string
+	Re1          string
+	HasAfter     bool
+	AfterName    string
+	AfterID      int64
+	MaxRows      int32
+	Re2          string
+	Re3          string
+	Re4          string
+	Re5          string
+	Re6          string
+	Re7          string
+	Re8          string
 	Repos        []int64
 	CsKind       string
 	CsHex        string
@@ -516,14 +550,10 @@ type SearchFilesSimilarParams struct {
 	High         string
 	Word         string
 	Contains     string
-	HasAfter     bool
-	AfterScore   float32
-	AfterName    string
-	AfterID      int64
-	MaxRows      int32
 }
 
 type SearchFilesSimilarRow struct {
+	Slot       int32
 	ID         int64
 	RepoID     int64
 	Path       string
@@ -535,14 +565,30 @@ type SearchFilesSimilarRow struct {
 	BlobSha256 []byte
 	VersionID  int64
 	Generated  bool
-	Score      float32
 }
 
-// The last rung: the names with a word like the text and on no rung above, the most similar first (score, the strict word similarity),
-// then by name. The filters are SearchFilesByName's.
+// The last rung: the names that hold a word of the vocabulary like the text (SearchSimilarWords) and are on no rung above. re1 to re8
+// are the expressions of the similar words as whole words (textfold.WholeWords of one word each), the most similar first, ” for a
+// slot not used; each slot is a branch of its own, planned for its word, so a rare word reads items_name_trgm and a common one walks
+// items_name_fold to the page. The rows come in the order of the slot, then of the name; the caller knows each slot's word and
+// similarity, drops a row of a later slot that holds an earlier slot's word (which a filter here would make a walk read every name for),
+// and a cursor in a slot is the caller's re1 with after.
+// The CTE keeps the column name_fold as stored, so each branch's expression and order read items_name_trgm and items_name_fold. The
+// filters are SearchFilesByName's.
 func (q *Queries) SearchFilesSimilar(ctx context.Context, arg SearchFilesSimilarParams) ([]SearchFilesSimilarRow, error) {
 	rows, err := q.db.Query(ctx, searchFilesSimilar,
-		arg.NameText,
+		arg.Re1,
+		arg.HasAfter,
+		arg.AfterName,
+		arg.AfterID,
+		arg.MaxRows,
+		arg.Re2,
+		arg.Re3,
+		arg.Re4,
+		arg.Re5,
+		arg.Re6,
+		arg.Re7,
+		arg.Re8,
 		arg.Repos,
 		arg.CsKind,
 		arg.CsHex,
@@ -563,11 +609,6 @@ func (q *Queries) SearchFilesSimilar(ctx context.Context, arg SearchFilesSimilar
 		arg.High,
 		arg.Word,
 		arg.Contains,
-		arg.HasAfter,
-		arg.AfterScore,
-		arg.AfterName,
-		arg.AfterID,
-		arg.MaxRows,
 	)
 	if err != nil {
 		return nil, err
@@ -577,6 +618,7 @@ func (q *Queries) SearchFilesSimilar(ctx context.Context, arg SearchFilesSimilar
 	for rows.Next() {
 		var i SearchFilesSimilarRow
 		if err := rows.Scan(
+			&i.Slot,
 			&i.ID,
 			&i.RepoID,
 			&i.Path,
@@ -588,7 +630,6 @@ func (q *Queries) SearchFilesSimilar(ctx context.Context, arg SearchFilesSimilar
 			&i.BlobSha256,
 			&i.VersionID,
 			&i.Generated,
-			&i.Score,
 		); err != nil {
 			return nil, err
 		}

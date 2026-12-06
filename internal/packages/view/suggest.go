@@ -34,8 +34,8 @@ type SuggestQuery struct {
 	// TSQuery is the to_tsquery text of the words of Text; "" when the text has no word, and then statement B does not run.
 	TSQuery string
 	// Contains is the LIKE pattern of a name that holds Text (textfold.Contains), "" for a text shorter than textfold.MinPart; Fuzzy
-	// asks for the names with a word like Text (a text of textfold.MinSimilar characters or more). Statement C runs when either is
-	// asked.
+	// asks for the names that hold a word of the vocabulary like Text (a text of textfold.MinSimilar characters or more: SimilarRe).
+	// Statement C runs when either finds something to ask.
 	Contains string
 	Fuzzy    bool
 	// Limit is the number of packages the answer shows.
@@ -199,8 +199,18 @@ func suggestStatements(ctx context.Context, qs *q.Queries, sq SuggestQuery, repo
 	if (sq.Contains == "" && !sq.Fuzzy) || found() > sq.Limit {
 		return nil
 	}
+	similar := ""
+	if sq.Fuzzy {
+		var err error
+		if similar, err = SimilarRe(ctx, qs, sq.Text); err != nil {
+			return err
+		}
+	}
+	if sq.Contains == "" && similar == "" {
+		return nil
+	}
 	rows, err := qs.SearchPackagesByTrigram(ctx, q.SearchPackagesByTrigramParams{
-		Repos: repos, NameText: sq.Text, Contains: sq.Contains, Fuzzy: sq.Fuzzy, Skip: ids(skip), Withheld: withheld,
+		Repos: repos, NameText: sq.Text, Contains: sq.Contains, SimilarRe: similar, Skip: ids(skip), Withheld: withheld,
 		MaxRows: SuggestCandidates,
 	})
 	if err != nil {

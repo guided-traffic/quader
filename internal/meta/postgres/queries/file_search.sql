@@ -12,8 +12,8 @@
 --   created_*, modified_*, dl_*, not_dl   the date filters as RFC 3339 text, '' for none; has_dl asks for a download at all
 -- The name, by tier (textfold.Match): 0 no name; 1 the name starts with the text (low, high: textfold.PrefixBounds of name_text), equal first; 2 a
 -- word of the name starts with it (word: textfold.WordStart), not a prefix; 3 the name holds it (contains: textfold.Contains), not at
--- a word's start; 9 any of them or a similar name (the order of the name or of the time with a text). fuzzy asks for pg_trgm's
--- strict word similarity (the operator <<%, threshold textfold.SimilarityThreshold, 0.5) where the text is long enough (textfold.MinSimilar).
+-- a word's start; 9 any of them or a similar name (the order of the name or of the time with a text). similar_re is the expression of
+-- the names that hold one of the similar words of the text as a whole word (SearchSimilarWords, textfold.WholeWords), '' for none.
 
 -- name: SearchFilesByName :many
 SELECT i.id, i.repo_id, (i.path COLLATE "C")::text AS path, COALESCE(i.name_fold, '')::text AS name_fold, COALESCE(i.size, 0)::bigint AS size,
@@ -51,20 +51,27 @@ SELECT i.id, i.repo_id, (i.path COLLATE "C")::text AS path, COALESCE(i.name_fold
          WHEN 9 THEN (i.name_fold >= sqlc.arg(low)::text AND (NOT sqlc.arg(has_high)::boolean OR i.name_fold < sqlc.arg(high)::text))
                  OR i.name_fold ~ sqlc.arg(word)::text
                  OR (sqlc.arg(contains)::text <> '' AND i.name_fold LIKE sqlc.arg(contains)::text)
-                 OR (sqlc.arg(fuzzy)::boolean AND sqlc.arg(name_text)::text <<% i.name_fold)
+                 OR (sqlc.arg(similar_re)::text <> '' AND i.name_fold ~ sqlc.arg(similar_re)::text)
          ELSE true END
    AND (NOT sqlc.arg(has_after)::boolean OR (i.name_fold, i.id) > (sqlc.arg(after_name)::text, sqlc.arg(after_id)::bigint))
  ORDER BY i.name_fold, i.id
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: SearchFilesSimilar :many
--- The last rung: the names with a word like the text and on no rung above, the most similar first (score, the strict word similarity),
--- then by name. The filters are SearchFilesByName's.
-SELECT i.id, i.repo_id, (i.path COLLATE "C")::text AS path, COALESCE(i.name_fold, '')::text AS name_fold, COALESCE(i.size, 0)::bigint AS size,
-       COALESCE(i.media_type, '')::text AS media_type, i.created_at, i.modified_at, i.blob_sha256, COALESCE(i.version_id, 0)::bigint AS version_id,
-       i.generated, strict_word_similarity(sqlc.arg(name_text)::text, i.name_fold)::real AS score
-  FROM items i
- WHERE i.kind = 'file' AND i.trashed_at IS NULL AND i.repo_id = ANY(sqlc.arg(repos)::bigint[])
+-- The last rung: the names that hold a word of the vocabulary like the text (SearchSimilarWords) and are on no rung above. re1 to re8
+-- are the expressions of the similar words as whole words (textfold.WholeWords of one word each), the most similar first, '' for a
+-- slot not used; each slot is a branch of its own, planned for its word, so a rare word reads items_name_trgm and a common one walks
+-- items_name_fold to the page. The rows come in the order of the slot, then of the name; the caller knows each slot's word and
+-- similarity, drops a row of a later slot that holds an earlier slot's word (which a filter here would make a walk read every name for),
+-- and a cursor in a slot is the caller's re1 with after.
+-- The CTE keeps the column name_fold as stored, so each branch's expression and order read items_name_trgm and items_name_fold. The
+-- filters are SearchFilesByName's.
+WITH f AS NOT MATERIALIZED (
+  SELECT i.id, i.repo_id, (i.path COLLATE "C")::text AS path, i.name_fold, COALESCE(i.size, 0)::bigint AS size,
+         COALESCE(i.media_type, '')::text AS media_type, i.created_at, i.modified_at, i.blob_sha256, COALESCE(i.version_id, 0)::bigint AS version_id,
+         i.generated
+    FROM items i
+   WHERE i.kind = 'file' AND i.trashed_at IS NULL AND i.repo_id = ANY(sqlc.arg(repos)::bigint[])
    AND (sqlc.arg(cs_kind)::text = ''
         OR (sqlc.arg(cs_kind)::text = 'sha256' AND i.blob_sha256 = decode(sqlc.arg(cs_hex)::text, 'hex'))
         OR (sqlc.arg(cs_kind)::text <> 'sha256' AND i.blob_sha256 = ANY(ARRAY(
@@ -86,14 +93,47 @@ SELECT i.id, i.repo_id, (i.path COLLATE "C")::text AS path, COALESCE(i.name_fold
    AND (sqlc.arg(not_dl)::text = '' OR NOT EXISTS (
          SELECT 1 FROM item_download_stats s
           WHERE s.item_id = i.id AND s.last_download_at >= NULLIF(sqlc.arg(not_dl)::text, '')::timestamptz))
-   AND sqlc.arg(name_text)::text <<% i.name_fold
-   AND NOT (i.name_fold >= sqlc.arg(low)::text AND (NOT sqlc.arg(has_high)::boolean OR i.name_fold < sqlc.arg(high)::text))
-   AND i.name_fold !~ sqlc.arg(word)::text
-   AND (sqlc.arg(contains)::text = '' OR i.name_fold NOT LIKE sqlc.arg(contains)::text)
-   AND (NOT sqlc.arg(has_after)::boolean
-        OR (-strict_word_similarity(sqlc.arg(name_text)::text, i.name_fold), i.name_fold, i.id)
-           > (-sqlc.arg(after_score)::real, sqlc.arg(after_name)::text, sqlc.arg(after_id)::bigint))
- ORDER BY score DESC, i.name_fold, i.id
+     AND NOT (i.name_fold >= sqlc.arg(low)::text AND (NOT sqlc.arg(has_high)::boolean OR i.name_fold < sqlc.arg(high)::text))
+     AND i.name_fold !~ sqlc.arg(word)::text
+     AND (sqlc.arg(contains)::text = '' OR i.name_fold NOT LIKE sqlc.arg(contains)::text)
+)
+SELECT u.slot::int AS slot, u.id, u.repo_id, u.path, COALESCE(u.name_fold, '')::text AS name_fold, u.size, u.media_type, u.created_at, u.modified_at, u.blob_sha256,
+       u.version_id, u.generated
+  FROM (
+  (SELECT 1 AS slot, f.* FROM f
+     WHERE sqlc.arg(re1)::text <> '' AND f.name_fold ~ sqlc.arg(re1)::text
+       AND (NOT sqlc.arg(has_after)::boolean OR (f.name_fold, f.id) > (sqlc.arg(after_name)::text, sqlc.arg(after_id)::bigint))
+     ORDER BY f.name_fold, f.id LIMIT sqlc.arg(max_rows)::int)
+  UNION ALL
+  (SELECT 2 AS slot, f.* FROM f
+     WHERE sqlc.arg(re2)::text <> '' AND f.name_fold ~ sqlc.arg(re2)::text
+     ORDER BY f.name_fold, f.id LIMIT sqlc.arg(max_rows)::int)
+  UNION ALL
+  (SELECT 3 AS slot, f.* FROM f
+     WHERE sqlc.arg(re3)::text <> '' AND f.name_fold ~ sqlc.arg(re3)::text
+     ORDER BY f.name_fold, f.id LIMIT sqlc.arg(max_rows)::int)
+  UNION ALL
+  (SELECT 4 AS slot, f.* FROM f
+     WHERE sqlc.arg(re4)::text <> '' AND f.name_fold ~ sqlc.arg(re4)::text
+     ORDER BY f.name_fold, f.id LIMIT sqlc.arg(max_rows)::int)
+  UNION ALL
+  (SELECT 5 AS slot, f.* FROM f
+     WHERE sqlc.arg(re5)::text <> '' AND f.name_fold ~ sqlc.arg(re5)::text
+     ORDER BY f.name_fold, f.id LIMIT sqlc.arg(max_rows)::int)
+  UNION ALL
+  (SELECT 6 AS slot, f.* FROM f
+     WHERE sqlc.arg(re6)::text <> '' AND f.name_fold ~ sqlc.arg(re6)::text
+     ORDER BY f.name_fold, f.id LIMIT sqlc.arg(max_rows)::int)
+  UNION ALL
+  (SELECT 7 AS slot, f.* FROM f
+     WHERE sqlc.arg(re7)::text <> '' AND f.name_fold ~ sqlc.arg(re7)::text
+     ORDER BY f.name_fold, f.id LIMIT sqlc.arg(max_rows)::int)
+  UNION ALL
+  (SELECT 8 AS slot, f.* FROM f
+     WHERE sqlc.arg(re8)::text <> '' AND f.name_fold ~ sqlc.arg(re8)::text
+     ORDER BY f.name_fold, f.id LIMIT sqlc.arg(max_rows)::int)
+  ) u
+ ORDER BY u.slot, u.name_fold, u.id
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: SearchFilesByModified :many
@@ -129,7 +169,7 @@ SELECT i.id, i.repo_id, (i.path COLLATE "C")::text AS path, COALESCE(i.name_fold
          WHEN 9 THEN (i.name_fold >= sqlc.arg(low)::text AND (NOT sqlc.arg(has_high)::boolean OR i.name_fold < sqlc.arg(high)::text))
                  OR i.name_fold ~ sqlc.arg(word)::text
                  OR (sqlc.arg(contains)::text <> '' AND i.name_fold LIKE sqlc.arg(contains)::text)
-                 OR (sqlc.arg(fuzzy)::boolean AND sqlc.arg(name_text)::text <<% i.name_fold)
+                 OR (sqlc.arg(similar_re)::text <> '' AND i.name_fold ~ sqlc.arg(similar_re)::text)
          ELSE true END
    AND (NOT sqlc.arg(has_after)::boolean
         OR CASE WHEN sqlc.arg(descending)::boolean
@@ -142,10 +182,9 @@ SELECT i.id, i.repo_id, (i.path COLLATE "C")::text AS path, COALESCE(i.name_fold
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: SearchFilePosition :many
--- The keys of a row a cursor names by its sealed id (the last row a page scanned, which the caller may not read): its folded name, its
--- last change and its similarity to the text.
-SELECT COALESCE(i.name_fold, '')::text AS name_fold, i.modified_at,
-       strict_word_similarity(sqlc.arg(name_text)::text, COALESCE(i.name_fold, ''))::real AS score
+-- The keys of a row a cursor names by its sealed id (the last row a page scanned, which the caller may not read): its folded name and
+-- its last change; the caller finds the similar word it holds.
+SELECT COALESCE(i.name_fold, '')::text AS name_fold, i.modified_at
   FROM items i
  WHERE i.id = sqlc.arg(id)::bigint AND i.kind = 'file';
 
@@ -172,6 +211,6 @@ UPDATE items i
 -- name: FileSearchSettings :exec
 -- The settings of a search's transaction: every statement planned for its values (a generic plan cannot know whether the text makes
 -- the name's B-tree or its trigrams the cheaper read, Q-API-283), no JIT compilation, which costs more than a page reads (Q-API-428),
--- and the similarity of a similar name (threshold, textfold.SimilarityThreshold), which the operator <<% reads.
+-- and the similarity of a similar word (threshold, textfold.SimilarityThreshold), which the operator % of SearchSimilarWords reads.
 SELECT set_config('plan_cache_mode', 'force_custom_plan', true), set_config('jit', 'off', true),
-       set_config('pg_trgm.strict_word_similarity_threshold', sqlc.arg(threshold)::text, true);
+       set_config('pg_trgm.similarity_threshold', sqlc.arg(threshold)::text, true);

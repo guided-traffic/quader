@@ -151,7 +151,7 @@ SELECT p.id, p.repo_id, (p.name COLLATE "C")::text AS name, p.display_name, r.fo
   JOIN repositories r ON r.id = p.repo_id
  WHERE p.repo_id = ANY($2::bigint[])
    AND (($3::text <> '' AND (p.name_fold LIKE $3::text OR p.display_fold LIKE $3::text))
-        OR ($4::boolean AND ($1::text <<% p.name_fold OR $1::text <<% p.display_fold)))
+        OR ($4::text <> '' AND (p.name_fold ~ $4::text OR p.display_fold ~ $4::text)))
    AND NOT (p.id = ANY($5::bigint[]))
    AND EXISTS (SELECT 1 FROM package_version_listing pv
                 WHERE pv.package_id = p.id AND pv.trashed_at IS NULL AND NOT (pv.id = ANY($6::bigint[])) OFFSET 0)
@@ -162,13 +162,13 @@ SELECT p.id, p.repo_id, (p.name COLLATE "C")::text AS name, p.display_name, r.fo
 `
 
 type SearchPackagesByTrigramParams struct {
-	NameText string
-	Repos    []int64
-	Contains string
-	Fuzzy    bool
-	Skip     []int64
-	Withheld []int64
-	MaxRows  int32
+	NameText  string
+	Repos     []int64
+	Contains  string
+	SimilarRe string
+	Skip      []int64
+	Withheld  []int64
+	MaxRows   int32
 }
 
 type SearchPackagesByTrigramRow struct {
@@ -181,15 +181,15 @@ type SearchPackagesByTrigramRow struct {
 }
 
 // Statement C of R-API-064, only when A and B leave room: the packages whose folded name or display name holds the text (contains,
-// textfold.Contains; a text of 3 characters or more) or has a word like it (fuzzy, pg_trgm's strict word similarity of at least 0.5
-// through the operator <<%; a text of 4 or more), through packages_name_trgm (00207), without the packages of A and B (skip). The
+// textfold.Contains; a text of 3 characters or more) or holds a similar word as a whole word (similar_re, textfold.WholeWords of the
+// words SearchSimilarWords found; a text of 4 or more), through packages_name_trgm (00207), without the packages of A and B (skip). The
 // parts come before the similar names, the most similar first (score), then by name. Its check of a served version is A's.
 func (q *Queries) SearchPackagesByTrigram(ctx context.Context, arg SearchPackagesByTrigramParams) ([]SearchPackagesByTrigramRow, error) {
 	rows, err := q.db.Query(ctx, searchPackagesByTrigram,
 		arg.NameText,
 		arg.Repos,
 		arg.Contains,
-		arg.Fuzzy,
+		arg.SimilarRe,
 		arg.Skip,
 		arg.Withheld,
 		arg.MaxRows,
@@ -360,6 +360,48 @@ func (q *Queries) SearchServiceAccounts(ctx context.Context, arg SearchServiceAc
 	for rows.Next() {
 		var i SearchServiceAccountsRow
 		if err := rows.Scan(&i.Name, &i.Description, &i.ProjectKey); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchSimilarWords = `-- name: SearchSimilarWords :many
+SELECT s.word, similarity($1::text, s.word)::real AS score
+  FROM search_words s
+ WHERE s.word % $1::text AND strpos(s.word, $1::text) = 0
+ ORDER BY score DESC, s.word
+ LIMIT $2::int
+`
+
+type SearchSimilarWordsParams struct {
+	NameText string
+	MaxRows  int32
+}
+
+type SearchSimilarWordsRow struct {
+	Word  string
+	Score float32
+}
+
+// The words of the names of files and packages (search_words, 00207) like the text: pg_trgm's similarity of at least the transaction's
+// pg_trgm.similarity_threshold (textfold.SimilarityThreshold) through search_words_trgm, the most similar first, at most max_rows
+// (textfold.SimilarWords). The similar rung of every search reads the names that hold these words (Q-API-500). A word that holds the
+// text is left out: its names are on the rung of a part already.
+func (q *Queries) SearchSimilarWords(ctx context.Context, arg SearchSimilarWordsParams) ([]SearchSimilarWordsRow, error) {
+	rows, err := q.db.Query(ctx, searchSimilarWords, arg.NameText, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SearchSimilarWordsRow{}
+	for rows.Next() {
+		var i SearchSimilarWordsRow
+		if err := rows.Scan(&i.Word, &i.Score); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

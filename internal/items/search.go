@@ -17,7 +17,9 @@ import (
 // The search of files (api-and-ui.md R-API-028): the live files of the repositories a caller reads whole or in part, narrowed by the
 // filters, a page at a time by keyset. A name is matched on the ladder of textfold.Match and the page is ranked by it: the rungs are
 // read one after the other (SearchFilesByName for exact and prefix, word start, part, then SearchFilesSimilar), each in the order of
-// the folded name, so a rung that fills the page leaves the ones below it unread and every statement can stop at the page. A file of
+// the folded name, so a rung that fills the page leaves the ones below it unread and every statement can stop at the page. The similar
+// rung reads the names that hold the words of the vocabulary most like the text (SearchSimilarWords, search_words): one slot per
+// word, the most similar word first, so no name is checked for its similarity (Q-API-500). A file of
 // a repository the caller reads in part is decided by the caller's visibility (the Files listing's rule, internal/files), and a page
 // reads at most searchScanLimit rows, so a page may hold fewer hits than its limit and still carry a cursor (as a folder's listing).
 
@@ -101,8 +103,11 @@ type Hit struct {
 	Generated bool
 	// Match is the rung the name matched on, MatchNone without a text.
 	Match textfold.Match
-	// score is the similarity of a hit of the last rung, the key of its order.
+	// score and word are the similarity and the similar word of a hit of the last rung, the keys of its order; dup marks a row of a
+	// later word's slot that holds an earlier word, which that word's slot lists.
 	score float32
+	word  string
+	dup   bool
 	step  int
 }
 
@@ -147,7 +152,7 @@ func (sq SearchQuery) steps() []searchStep {
 	if n >= textfold.MinPart {
 		out = append(out, searchStep{tier: 3})
 	}
-	if n >= textfold.MinSimilar {
+	if textfold.HasSimilar(sq.Text) {
 		out = append(out, searchStep{similar: true})
 	}
 	return out
@@ -156,9 +161,29 @@ func (sq SearchQuery) steps() []searchStep {
 // searchPos is a position in a step: the keys of its order of the last row read.
 type searchPos struct {
 	score float32
+	word  string
 	name  string
 	id    int64
 	time  time.Time
+}
+
+// similarWord is a word of the vocabulary like the text, with its similarity.
+type similarWord struct {
+	word  string
+	score float32
+}
+
+// similarWords reads the words of the vocabulary like the text, the most similar first, for a text long enough to have similar words.
+func similarWords(ctx context.Context, qs *q.Queries, text string) ([]similarWord, error) {
+	if !textfold.HasSimilar(text) {
+		return nil, nil
+	}
+	rows, err := qs.SearchSimilarWords(ctx, q.SearchSimilarWordsParams{NameText: text, MaxRows: textfold.SimilarWords})
+	out := make([]similarWord, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, similarWord{word: r.Word, score: r.Score})
+	}
+	return out, err
 }
 
 func invalidSearchCursor() error {
@@ -174,11 +199,15 @@ func (s *Store) Search(ctx context.Context, sq SearchQuery, visible HitVisibilit
 		if err := qs.FileSearchSettings(ctx, textfold.SimilarityThreshold); err != nil {
 			return err
 		}
-		start, pos, err := s.searchStart(ctx, qs, sq, steps)
+		similar, err := similarWords(ctx, qs, sq.Text)
 		if err != nil {
 			return err
 		}
-		r := searchRun{s: s, qs: qs, sq: sq, steps: steps, visible: visible, want: want}
+		start, pos, err := s.searchStart(ctx, qs, sq, steps, similar)
+		if err != nil {
+			return err
+		}
+		r := searchRun{s: s, qs: qs, sq: sq, steps: steps, visible: visible, want: want, similar: similar}
 		page, err = r.run(ctx, start, pos)
 		return err
 	})
@@ -195,6 +224,8 @@ type searchRun struct {
 	want    int
 	hits    []Hit
 	scanned int
+	// similar are the words of the vocabulary like the text, the most similar first.
+	similar []similarWord
 }
 
 // run reads the steps from start, the first after pos, until the page is full, the steps end or the scan limit is reached.
@@ -213,7 +244,7 @@ func (r *searchRun) run(ctx context.Context, start int, pos *searchPos) (SearchP
 			r.scanned += len(rows)
 			if len(rows) > 0 {
 				h := rows[len(rows)-1]
-				last, pos = &h, &searchPos{score: h.score, name: h.NameFold, id: h.ID, time: h.ModifiedAt}
+				last, pos = &h, &searchPos{score: h.score, word: h.word, name: h.NameFold, id: h.ID, time: h.ModifiedAt}
 			}
 			ok, err := r.decide(ctx, rows)
 			if err != nil {
@@ -270,12 +301,12 @@ func (r *searchRun) page(resume int, last *Hit, lastVisible bool) SearchPage {
 func visibleKeys(h Hit) []string {
 	return []string{
 		"v", strconv.Itoa(h.step), strconv.FormatFloat(float64(h.score), 'g', -1, 32), h.NameFold, strconv.FormatInt(h.ID, 10),
-		h.ModifiedAt.UTC().Format(time.RFC3339Nano),
+		h.ModifiedAt.UTC().Format(time.RFC3339Nano), h.word,
 	}
 }
 
 // searchStart reads the cursor: the step to begin with and the position in it, nil to begin the step at its start.
-func (s *Store) searchStart(ctx context.Context, qs *q.Queries, sq SearchQuery, steps []searchStep) (int, *searchPos, error) {
+func (s *Store) searchStart(ctx context.Context, qs *q.Queries, sq SearchQuery, steps []searchStep, similar []similarWord) (int, *searchPos, error) {
 	k := sq.After
 	if len(k) == 0 {
 		return 0, nil, nil
@@ -290,14 +321,14 @@ func (s *Store) searchStart(ctx context.Context, qs *q.Queries, sq SearchQuery, 
 	switch {
 	case k[0] == "s" && len(k) == 2:
 		return step, nil, nil
-	case k[0] == "v" && len(k) == 6:
+	case k[0] == "v" && len(k) == 7:
 		score, err1 := strconv.ParseFloat(k[2], 32)
 		id, err2 := strconv.ParseInt(k[4], 10, 64)
 		t, err3 := time.Parse(time.RFC3339Nano, k[5])
 		if err1 != nil || err2 != nil || err3 != nil {
 			return 0, nil, invalidSearchCursor()
 		}
-		return step, &searchPos{score: float32(score), name: k[3], id: id, time: t}, nil
+		return step, &searchPos{score: float32(score), word: k[6], name: k[3], id: id, time: t}, nil
 	case k[0] == "h" && len(k) == 3:
 		seal, ok := cutHidden(k[2])
 		if !ok {
@@ -307,14 +338,24 @@ func (s *Store) searchStart(ctx context.Context, qs *q.Queries, sq SearchQuery, 
 		if !ok {
 			return 0, nil, invalidSearchCursor()
 		}
-		rows, err := qs.SearchFilePosition(ctx, q.SearchFilePositionParams{NameText: sq.Text, ID: id})
+		rows, err := qs.SearchFilePosition(ctx, id)
 		if err != nil {
 			return 0, nil, err
 		}
 		if len(rows) != 1 {
 			return 0, nil, invalidSearchCursor()
 		}
-		return step, &searchPos{score: rows[0].Score, name: rows[0].NameFold, id: id, time: rows[0].ModifiedAt.Time}, nil
+		pos := &searchPos{name: rows[0].NameFold, id: id, time: rows[0].ModifiedAt.Time}
+		if steps[step].similar {
+			// the first similar word the name holds is the slot the row was read in; the word itself stays out of the cursor
+			for _, w := range similar {
+				if textfold.HasWord(pos.name, w.word) {
+					pos.word, pos.score = w.word, w.score
+					break
+				}
+			}
+		}
+		return step, pos, nil
 	}
 	return 0, nil, invalidSearchCursor()
 }
@@ -333,6 +374,9 @@ func (r *searchRun) decide(ctx context.Context, rows []Hit) ([]bool, error) {
 	var ask []Hit
 	var at []int
 	for i, h := range rows {
+		if h.dup {
+			continue
+		}
 		if r.sq.Whole[h.RepoID] {
 			out[i] = true
 			continue
@@ -362,16 +406,16 @@ type searchFilters struct {
 	createdFrom, createdTo, modifiedFrom, modifiedTo string
 	hasDl                                            bool
 	dlFrom, dlTo, notDl                              string
-	low, high, contains, word, text                  string
-	hasHigh, fuzzy                                   bool
+	low, high, contains, word, similarRe             string
+	hasHigh                                          bool
 }
 
-func (sq SearchQuery) filters() searchFilters {
+func (sq SearchQuery) filters(similar []similarWord) searchFilters {
 	f := searchFilters{
 		csKind: sq.Checksum.Kind, csHex: sq.Checksum.Hex, pathLow: sq.PathLow, pathHigh: sq.PathHigh, pathRe: sq.PathRegexp,
 		globLike: sq.GlobLike, createdFrom: stamp(sq.CreatedFrom), createdTo: stamp(sq.CreatedTo), modifiedFrom: stamp(sq.ModifiedFrom),
 		modifiedTo: stamp(sq.ModifiedTo), hasDl: sq.DownloadedFrom != nil || sq.DownloadedTo != nil, dlFrom: stamp(sq.DownloadedFrom),
-		dlTo: stamp(sq.DownloadedTo), notDl: stamp(sq.NotDownloadedSince), text: sq.Text,
+		dlTo: stamp(sq.DownloadedTo), notDl: stamp(sq.NotDownloadedSince),
 	}
 	if sq.Text != "" {
 		f.low, f.high, f.hasHigh = textfold.PrefixBounds(sq.Text)
@@ -380,7 +424,11 @@ func (sq SearchQuery) filters() searchFilters {
 		if n >= textfold.MinPart {
 			f.contains = textfold.Contains(sq.Text)
 		}
-		f.fuzzy = n >= textfold.MinSimilar
+		words := make([]string, len(similar))
+		for i, w := range similar {
+			words[i] = w.word
+		}
+		f.similarRe = textfold.WholeWords(words)
 	}
 	return f
 }
@@ -394,7 +442,7 @@ func stamp(t *time.Time) string {
 
 // fetch reads at most limit rows of a step after pos.
 func (r *searchRun) fetch(ctx context.Context, st searchStep, pos *searchPos, limit int32) ([]Hit, error) {
-	f := r.sq.filters()
+	f := r.sq.filters(r.similar)
 	var out []Hit
 	add := func(id, repo int64, p, nameFold string, size int64, media string, created, modified time.Time, sha []byte, version int64,
 		generated bool, score float32,
@@ -411,18 +459,32 @@ func (r *searchRun) fetch(ctx context.Context, st searchStep, pos *searchPos, li
 	}
 	switch {
 	case st.similar:
+		slots := r.similarSlots(pos)
+		if len(slots) == 0 {
+			return nil, nil
+		}
 		p := q.SearchFilesSimilarParams{
 			Repos: r.sq.Repos, CsKind: f.csKind, CsHex: f.csHex, PathLow: f.pathLow, PathHigh: f.pathHigh, PathRe: f.pathRe,
 			GlobLike: f.globLike, CreatedFrom: f.createdFrom, CreatedTo: f.createdTo, ModifiedFrom: f.modifiedFrom, ModifiedTo: f.modifiedTo,
-			HasDl: f.hasDl, DlFrom: f.dlFrom, DlTo: f.dlTo, NotDl: f.notDl, NameText: f.text, Low: f.low, HasHigh: f.hasHigh, High: f.high,
+			HasDl: f.hasDl, DlFrom: f.dlFrom, DlTo: f.dlTo, NotDl: f.notDl, Low: f.low, HasHigh: f.hasHigh, High: f.high,
 			Word: f.word, Contains: f.contains, MaxRows: limit,
 		}
-		if pos != nil {
-			p.HasAfter, p.AfterScore, p.AfterName, p.AfterID = true, pos.score, pos.name, pos.id
+		res := []*string{&p.Re1, &p.Re2, &p.Re3, &p.Re4, &p.Re5, &p.Re6, &p.Re7, &p.Re8}
+		for i, w := range slots {
+			*res[i] = textfold.WholeWords([]string{w.word})
+		}
+		if pos != nil && len(slots) > 0 && slots[0].word == pos.word {
+			p.HasAfter, p.AfterName, p.AfterID = true, pos.name, pos.id
 		}
 		rows, err := r.qs.SearchFilesSimilar(ctx, p)
 		for _, x := range rows {
-			add(x.ID, x.RepoID, x.Path, x.NameFold, x.Size, x.MediaType, x.CreatedAt.Time, x.ModifiedAt.Time, x.BlobSha256, x.VersionID, x.Generated, x.Score)
+			k := min(max(int(x.Slot), 1), len(slots)) - 1
+			add(x.ID, x.RepoID, x.Path, x.NameFold, x.Size, x.MediaType, x.CreatedAt.Time, x.ModifiedAt.Time, x.BlobSha256, x.VersionID, x.Generated, slots[k].score)
+			h := &out[len(out)-1]
+			h.word = slots[k].word
+			for _, earlier := range slots[:k] {
+				h.dup = h.dup || textfold.HasWord(h.NameFold, earlier.word) // listed in the earlier word's slot
+			}
 		}
 		if err != nil {
 			return nil, err
@@ -432,7 +494,7 @@ func (r *searchRun) fetch(ctx context.Context, st searchStep, pos *searchPos, li
 			Repos: r.sq.Repos, CsKind: f.csKind, CsHex: f.csHex, PathLow: f.pathLow, PathHigh: f.pathHigh, PathRe: f.pathRe,
 			GlobLike: f.globLike, CreatedFrom: f.createdFrom, CreatedTo: f.createdTo, ModifiedFrom: f.modifiedFrom, ModifiedTo: f.modifiedTo,
 			HasDl: f.hasDl, DlFrom: f.dlFrom, DlTo: f.dlTo, NotDl: f.notDl, Tier: st.tier, Low: f.low, HasHigh: f.hasHigh, High: f.high,
-			Word: f.word, Contains: f.contains, Fuzzy: f.fuzzy, NameText: f.text, Descending: r.sq.Desc, MaxRows: limit,
+			Word: f.word, Contains: f.contains, SimilarRe: f.similarRe, Descending: r.sq.Desc, MaxRows: limit,
 		}
 		if pos != nil {
 			p.HasAfter, p.AfterTime, p.AfterID = true, pos.time.UTC().Format(time.RFC3339Nano), pos.id
@@ -449,7 +511,7 @@ func (r *searchRun) fetch(ctx context.Context, st searchStep, pos *searchPos, li
 			Repos: r.sq.Repos, CsKind: f.csKind, CsHex: f.csHex, PathLow: f.pathLow, PathHigh: f.pathHigh, PathRe: f.pathRe,
 			GlobLike: f.globLike, CreatedFrom: f.createdFrom, CreatedTo: f.createdTo, ModifiedFrom: f.modifiedFrom, ModifiedTo: f.modifiedTo,
 			HasDl: f.hasDl, DlFrom: f.dlFrom, DlTo: f.dlTo, NotDl: f.notDl, Tier: st.tier, Low: f.low, HasHigh: f.hasHigh, High: f.high,
-			Contains: f.contains, Word: f.word, Fuzzy: f.fuzzy, NameText: f.text, MaxRows: limit,
+			Contains: f.contains, Word: f.word, SimilarRe: f.similarRe, MaxRows: limit,
 		}
 		if pos != nil {
 			p.HasAfter, p.AfterName, p.AfterID = true, pos.name, pos.id
@@ -466,6 +528,23 @@ func (r *searchRun) fetch(ctx context.Context, st searchStep, pos *searchPos, li
 		out[i].step = r.stepIndex(st)
 	}
 	return out, nil
+}
+
+// similarSlots are the similar words a statement of the similar rung reads after pos, in their order (the most similar first, then by
+// word), at most the statement's slots: from the cursor's word on when it is still among them, else the words that follow its place.
+func (r *searchRun) similarSlots(pos *searchPos) []similarWord {
+	words := r.similar
+	if pos != nil {
+		at := len(words)
+		for i, w := range words {
+			if w.word == pos.word || w.score < pos.score || (w.score == pos.score && w.word > pos.word) {
+				at = i
+				break
+			}
+		}
+		words = words[at:]
+	}
+	return words[:min(len(words), textfold.SimilarWords)]
 }
 
 // stepIndex is the index of a step in the query's order.

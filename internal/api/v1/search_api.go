@@ -359,7 +359,7 @@ func (s *Server) suggestPackages(ctx context.Context, acc *edge.Access, sr sugge
 	n := utf8.RuneCountInString(sr.text)
 	sq := view.SuggestQuery{
 		Text: sr.text, Low: low, High: high, HasHigh: ok, TSQuery: textfold.PrefixQuery(sr.text), Limit: sr.limit,
-		Fuzzy: n >= textfold.MinSimilar,
+		Fuzzy: textfold.HasSimilar(sr.text),
 	}
 	if n >= textfold.MinPart {
 		sq.Contains = textfold.Contains(sr.text)

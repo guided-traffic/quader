@@ -623,6 +623,7 @@ of the trigram matching of the package searches (R-API-062, Q-API-274 as the own
 | `items_modified` | B-tree `(modified_at, id)` of the live files: the order of the last change |
 | `blobs_sha512` | A file found by an npm `sha512-` integrity, as `blobs_sha1` and `blobs_md5` find SHA-1 and MD5 |
 | `packages_name_trgm` | GIN of `name_fold` and `display_fold`: statement C of the suggestions and the package list's prefilter of `q` |
+| `search_words`, `search_words_trgm` | The vocabulary: every word of a file's or a package's folded names (`search_words_of`), added by the triggers `items_search_words` and `packages_search_words` (sorted, `ON CONFLICT DO NOTHING`), never removed; the migration adds the stored packages' words, the fill's update of `name_fold` the files'. Registered as data (`tables_search.go`): a restore loads it with the triggers off |
 
 The statements are [file_search.sql](../../internal/meta/postgres/queries/file_search.sql); [search.md](search.md) has the request path
 and the measurement at 1,000,000 files.

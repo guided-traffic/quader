@@ -1955,6 +1955,10 @@ type SchemaState struct {
 	CompatFloor string
 }
 
+type SearchWord struct {
+	Word string
+}
+
 type SecretKeyCanary struct {
 	KeyID       string
 	Ciphertext  string
