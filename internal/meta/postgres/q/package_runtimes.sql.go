@@ -156,7 +156,7 @@ const runtimeEOLEndedDigest = `-- name: RuntimeEOLEndedDigest :one
 SELECT ended_digest FROM vuln_source_state WHERE source = 'eol' AND ecosystem = ''
 `
 
-// The digest of the lines that had ended on the day of the source eol's last comparison; NULL before one (00207).
+// The digest of the lines that had ended on the day of the source eol's last comparison; NULL before one (00209).
 func (q *Queries) RuntimeEOLEndedDigest(ctx context.Context) ([]byte, error) {
 	row := q.db.QueryRow(ctx, runtimeEOLEndedDigest)
 	var ended_digest []byte

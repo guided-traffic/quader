@@ -64,7 +64,7 @@ SELECT u.product, u.line, NULLIF(u.release_date, '')::date, NULLIF(u.eol_from, '
                unnest(sqlc.arg(latests)::text[]) AS latest) u;
 
 -- name: RuntimeEOLEndedDigest :one
--- The digest of the lines that had ended on the day of the source eol's last comparison; NULL before one (00207).
+-- The digest of the lines that had ended on the day of the source eol's last comparison; NULL before one (00209).
 SELECT ended_digest FROM vuln_source_state WHERE source = 'eol' AND ecosystem = '';
 
 -- name: RuntimeEOLSetEndedDigest :exec

@@ -7933,7 +7933,7 @@ For generic repositories the owner chose (a) of #32-D2: they stay out (H-21).
 [formats/ansible.md](formats/ansible.md) H-845, [api-and-ui.md](api-and-ui.md) R-API-007. Code:
 [reservation.go](../../internal/authz/reservation.go), `judge` in [ownership.go](../../internal/authz/ownership.go),
 [reservations.go](../../internal/repository/reservations.go), [journal_replay_reservations.go](../../internal/repository/journal_replay_reservations.go),
-migration `00207_namespace_claim_reservations`. Tests: `TestR_AUTHZ_018_AReservationDecidesTheFirstPublishUnderItsPattern`,
+migration `00211_namespace_claim_reservations`. Tests: `TestR_AUTHZ_018_AReservationDecidesTheFirstPublishUnderItsPattern`,
 `TestR_AUTHZ_018_AClaimUnderAReservationRecordsItsOwners`, `TestR_REPO_023_AReservationIsAManualClaimWithOwners`,
 `TestR_NUGET_010_AReservedIDIsVerified`, and in the integration areas `TestR_AUTHZ_018_AReservationRefusesAndAdmits` (authz) and
 `TestR_NUGET_010_AnIDClaimedUnderAReservationIsVerified` (nuget).

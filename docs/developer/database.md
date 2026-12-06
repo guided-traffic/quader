@@ -436,11 +436,11 @@ long reader).
 | Table | Purpose | Key columns other areas reference | Class |
 |---|---|---|---|
 | `user_identity` | The (issuer, subject) link of an OIDC user; a NULL `subject` is a pending link | `user_id` (to `app_user`), `provider_id`, `issuer`, `subject`, `UNIQUE (issuer, subject)`, `UNIQUE (user_id, provider_id)` | data |
-| `ui_session` | Server-side UI sessions with the SHA-256 of the cookie secret and of the CSRF value | `id`, `secret_sha256`, `principal_id` (kind `user`), `authenticated_at`, `last_seen_at`, `idle_timeout`, `absolute_expires_at`, `ended_at`, `end_reason`, `break_glass_key` (00207: the declared security key a local administrator session was opened with, NULL for the password alone and for every other session) | transient |
+| `ui_session` | Server-side UI sessions with the SHA-256 of the cookie secret and of the CSRF value | `id`, `secret_sha256`, `principal_id` (kind `user`), `authenticated_at`, `last_seen_at`, `idle_timeout`, `absolute_expires_at`, `ended_at`, `end_reason`, `break_glass_key` (00210: the declared security key a local administrator session was opened with, NULL for the password alone and for every other session) | transient |
 | `cli_login` | Command-line logins (R-AUTH-034, R-AUTH-036; P1, created with the login state, Q-AUTH-17) | `id`, `public_id_sha256`, `poll_secret_sha256`, `status`, `decided_by`, `expires_at` | transient |
 | `auth_lockout` | The local administrator lockout, the only limiter counted in PostgreSQL (R-AUTH-038); one row `account_key = 'break-glass'` | `failures`, `window_started_at`, `locked_until` | data |
 | `break_glass_password` (00178) | The local administrator's passwords the replicas mounted, as HMAC-SHA-256 under the sealed key of `break_glass_fingerprint_key`; the highest `generation` is the newest; `ui_session.break_glass_generation` names a session's (Q-AUTH-610) | `generation`, `fingerprint` (unique), `first_seen_at` | data |
-| `break_glass_challenge_used` (00207) | The security-key challenges a local administrator sign-in has used, by SHA-256, claimed in one statement before the password is verified, so an assertion is accepted once on whichever replica (R-AUTH-048, Q-AUTH-618); the claim deletes the expired rows, so the table holds at most two minutes of challenges | `challenge_sha256`, `expires_at` | transient |
+| `break_glass_challenge_used` (00210) | The security-key challenges a local administrator sign-in has used, by SHA-256, claimed in one statement before the password is verified, so an assertion is accepted once on whichever replica (R-AUTH-048, Q-AUTH-618); the claim deletes the expired rows, so the table holds at most two minutes of challenges | `challenge_sha256`, `expires_at` | transient |
 
 Provider configuration, the local administrator's password and security keys, and the other limiters (credential failures, flow starts, wrong
 device codes) have no table: the first three are YAML and mounted files (R-AUTH-004, R-AUTH-014, R-AUTH-048), the limiters are
@@ -806,7 +806,7 @@ their version. Every table is `transient` ([tables_runtimes.go](../../internal/m
 session of `auth_method = 'break_glass'` carries one. The challenge route writes no row: the challenge travels in a sealed cookie, and
 `ClaimBreakGlassChallenge` in [login.sql](../../internal/meta/postgres/queries/login.sql) inserts it once and deletes the expired rows in
 the same statement. Expand phase only.
-**00207_namespace_claim_reservations** ([authorization.md](../spec/authorization.md) R-AUTHZ-018 rule 1, Q-AUTHZ-344;
+**00211_namespace_claim_reservations** ([authorization.md](../spec/authorization.md) R-AUTHZ-018 rule 1, Q-AUTHZ-344;
 [repositories-and-proxy.md](../spec/repositories-and-proxy.md) R-REPO-023): `namespace_claims.reserved` (a manual claim only, a
 partial index for the reserved claims of a repository), `namespace_claim_owners` (the owners of a reservation as `package_owner`
 holds an owner, export class `data`, cascading with its claim, its principal and its CI issuer, the `a_not_anonymous` trigger), and

@@ -2116,7 +2116,7 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   a new name under it is published by its owners, `manage` or `content:bypass` (anyone else 403 `name_reserved`) and claimed for the
   reservation's owners (reason `reserved`); the rule sits in `judge` behind the host seam, so npm, NuGet, OCI, Ansible Galaxy, Debian and
   every later format with claims get it with no code of their own; generic stays out (H-21 rewritten to that remainder). Migration
-  `00207_namespace_claim_reservations` (`reserved` column, `namespace_claim_owners`, reason `reserved`; renumber at landing if another
+  `00211_namespace_claim_reservations` (`reserved` column, `namespace_claim_owners`, reason `reserved`; renumber at landing if another
   lands first), claims GET/PUT with owners and `PUT …/claims` behind recent authentication (its OpenAPI is the first code commit, which A2
   and X1 build on), the warnings `reservation_names_owned` and `reservations_inert`, the journal of a reservation created and an owner
   removed with its replay, `GET …/owners` naming the covering reservation, the namespace page's claims with their owners, NuGet's
