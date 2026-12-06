@@ -115,8 +115,9 @@ help: ## List the targets
 ##@ Build
 
 .PHONY: build
-build: ## Build the static binary into bin/quader (CGO_ENABLED=0, -trimpath, version via ldflags)
+build: ## Build the static binaries bin/quader and bin/quader-bastion (CGO_ENABLED=0, -trimpath, version via ldflags)
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/quader ./cmd/quader
+	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/quader-bastion ./cmd/quader-bastion
 
 .PHONY: web-ci
 web-ci: ## npm ci in web/ (Node from web/.nvmrc; fails when package.json and the lockfile disagree)

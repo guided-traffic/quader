@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/bastion/iface"
-	"github.com/guided-traffic/quader/internal/bastion/servedknown"
+	"github.com/guided-traffic/quader/internal/bastionmain/servedknown"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"

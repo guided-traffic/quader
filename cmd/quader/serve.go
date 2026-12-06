@@ -12,7 +12,9 @@ import (
 	"github.com/guided-traffic/quader/internal/vuln/scanner"
 )
 
-// serveBastion runs one replica of the role bastion (R-BAS-001). The role has a configuration tree of its own,
+// serveBastion runs one replica of the role bastion (R-BAS-001) from the product's binary. The Bastion's own binary is
+// cmd/quader-bastion; this path stays only while the chart quader-bastion runs the product image, and goes with
+// internal/app/bastion.go when the Bastion's image ships (W99-B). The role has a configuration tree of its own,
 // so it is chosen here, before the main tree is loaded, by --role and by nothing else: process.role is not a
 // key of the Bastion's tree. A key of another section stops startup with an error that names the key and the
 // role.

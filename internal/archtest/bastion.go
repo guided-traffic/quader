@@ -1,7 +1,10 @@
 package archtest
 
-// bastionRoot is the tree of the quader Bastion's own code (R-BAS-001, Q-BAS-22).
-const bastionRoot = "internal/bastion"
+// bastionRoot is the tree of the quader Bastion's own code, bastionCmd the Bastion's own binary (R-BAS-001, Q-BAS-22).
+const (
+	bastionRoot = "internal/bastion"
+	bastionCmd  = "cmd/quader-bastion"
+)
 
 // bastionAllowed is what the Bastion's packages may import from this module besides their own tree
 // (R-BAS-001, Q-BAS-51). The role runs none of the main installation's subsystems: no PostgreSQL, no object
@@ -9,7 +12,10 @@ const bastionRoot = "internal/bastion"
 // no remote repositories. The list is the platform the role shares with the others:
 //
 //   - internal/errs, internal/config, internal/buildinfo: error kinds, the configuration trees (the Bastion's
-//     is config.BastionConfig) and the version;
+//     is config.BastionConfig) and the version. internal/config is shared whole (D1 of #99, decided by the development
+//     agent): it holds the main installation's sections and their validation beside the Bastion's tree, standard library and
+//     yaml only, read once at start from the chart's file and reached by no request; the remainder is H-2585 in
+//     docs/spec/bastion.md;
 //   - internal/qname: the address of a repository (project and key) and the one parser of the protocol paths, standard
 //     library only (Q-REPO-212, R-BAS-018);
 //   - internal/observability and its health package: logs, metrics, traces and the probes;
@@ -41,8 +47,9 @@ const bastionRoot = "internal/bastion"
 // The match is the exact package, so a package that did not exist when the rule was written is refused by
 // default. A new entry names the requirement that justifies it.
 //
-// The rule is transitive (Q-BAS-129): what the allowed packages import in turn is held to the same list plus
-// bastionTransitive, so the Bastion's dependency closure is these lists and nothing else.
+// The rule is transitive (Q-BAS-129) and rooted at the Bastion's binary, cmd/quader-bastion, as well as at every package of
+// its tree: what the allowed packages import in turn is held to the same list plus bastionTransitive, so what the binary links
+// of this module is these lists and nothing else.
 func bastionAllowed() []string {
 	return []string{
 		"internal/errs", "internal/config", "internal/buildinfo", "internal/qname",
@@ -129,7 +136,8 @@ func CheckBastionGUIImports(module string, pkgs []Package) []Violation {
 // enable them: it opens no PostgreSQL pool, no object store of the main installation and builds no
 // authorization engine (R-BAS-001; proven at runtime by TestR_BAS_001_TheRoleOpensNoConnectionToPostgreSQL in
 // internal/bastion/server). A package that is neither here nor allowed above and enters the closure is a
-// violation that names the chain. Narrowing them means splitting the importing platform package (H-473).
+// violation that names the chain. Narrowing them means splitting the importing platform package (H-473); the split is
+// W99-S, which deletes this list.
 func bastionTransitive() map[string]transitiveEntry {
 	cluster := []string{"internal/cluster"}
 	httpserver := []string{"internal/httpserver"}
@@ -162,13 +170,14 @@ type transitiveEntry struct {
 	reason    string
 }
 
-// CheckBastionImports implements the import rule of R-BAS-001 as an allowlist, transitively. A package of the
-// Bastion's tree imports from this module only the packages of bastionAllowed, its own tree and the scoped
-// allowances; any other edge, including the PostgreSQL stores, the blob store, the authorization engine, the
-// formats, the sessions and the jobs, is a violation that names the edge. What the allowed platform packages
-// import in turn must be allowed or listed in bastionTransitive with its reason; a package that enters the
-// closure otherwise is a violation that names the chain from the Bastion's package.
-func CheckBastionImports(module string, pkgs []Package) []Violation {
+// CheckBastionBinary implements the import rule of R-BAS-001 as an allowlist, transitively, from the Bastion's binary
+// (cmd/quader-bastion) and every package of its tree. Such a package imports from this module only the packages of
+// bastionAllowed, the Bastion's tree and the scoped allowances; any other edge, including the PostgreSQL stores, the blob
+// store, the authorization engine, the formats, the sessions and the jobs, is a violation that names the edge. What the
+// allowed platform packages import in turn must be allowed or listed in bastionTransitive with its reason; a package that
+// enters the closure otherwise is a violation that names the chain from the binary or the Bastion's package. The match is
+// exact, so a package written later, a format's among them, is refused until it is listed with its reason.
+func CheckBastionBinary(module string, pkgs []Package) []Violation {
 	var out []Violation
 	byRel := make(map[string]Package, len(pkgs))
 	for _, p := range pkgs {
@@ -178,7 +187,7 @@ func CheckBastionImports(module string, pkgs []Package) []Violation {
 	var queue []step
 	seen := map[string]bool{}
 	for _, p := range pkgs {
-		if !under(p.Rel, bastionRoot) {
+		if p.Rel != bastionCmd && !under(p.Rel, bastionRoot) {
 			continue
 		}
 		for _, imp := range p.Imports {
@@ -195,7 +204,7 @@ func CheckBastionImports(module string, pkgs []Package) []Violation {
 			}
 			out = append(out, Violation{
 				Rule: "R-BAS-001", From: p.Rel, To: target,
-				Detail: "the role bastion enables none of the main installation's subsystems; its packages import the platform packages of bastionAllowed (internal/archtest/bastion.go) and their own tree, and nothing else",
+				Detail: "the Bastion links none of the main installation's subsystems; its binary and its packages import the platform packages of bastionAllowed (internal/archtest/bastion.go) and its own tree, and nothing else",
 			})
 		}
 	}
@@ -216,7 +225,7 @@ func CheckBastionImports(module string, pkgs []Package) []Violation {
 					seen[cur.pkg+" -> "+target] = true
 					out = append(out, Violation{
 						Rule: "R-BAS-001", From: cur.pkg, To: target,
-						Detail: "enters the dependency closure of the role bastion through " + cur.via + " -> " + target + "; list the edge in bastionTransitive with its reason (internal/archtest/bastion.go) or stop the platform package importing it",
+						Detail: "enters the dependency closure of the Bastion's binary through " + cur.via + " -> " + target + "; list the edge in bastionTransitive with its reason (internal/archtest/bastion.go) or stop the platform package importing it",
 					})
 				}
 				continue
@@ -225,6 +234,175 @@ func CheckBastionImports(module string, pkgs []Package) []Violation {
 				seen[target] = true
 				queue = append(queue, step{target, cur.via + " -> " + target})
 			}
+		}
+	}
+	sortViolations(out)
+	return out
+}
+
+// bastionModuleBan is a third-party library a read-only, token-only Bastion never contains, matched by its import path: the path
+// itself or a path below it.
+type bastionModuleBan struct{ prefix, why string }
+
+// bastionModuleBans are the libraries of the main installation's subsystems that a Bastion must never link (R-BAS-001, the owner's
+// Bastion principles of 2026-11-26: read-only by construction, token, PAT or certificate only, the smallest footprint). They hold
+// for a shared platform package that gains such an import later, which the module allowlist of CheckBastionBinary does not see
+// because the import is third-party. Not a positive list of modules: that would turn every update of a dependency into a red test.
+func bastionModuleBans() []bastionModuleBan {
+	const signing = "the signing and the verification of signatures are the main installation's"
+	const api = "the management API: the Bastion serves none (R-BAS-018)"
+	return []bastionModuleBan{
+		{"github.com/jackc", "PostgreSQL: the Bastion has no database (R-BAS-001)"},
+		{"filippo.io/age", "the backups' encryption: the Bastion makes and restores no backup"},
+		{"github.com/ProtonMail/go-crypto", signing},
+		{"github.com/sigstore", signing},
+		{"github.com/notaryproject", signing},
+		{"github.com/theupdateframework", signing},
+		{"github.com/veraison/go-cose", signing},
+		{"github.com/digitorus", signing},
+		{"github.com/getkin/kin-openapi", api},
+		{"github.com/oapi-codegen", api},
+		{"go.etcd.io/bbolt", "a local database file: the Bastion keeps nothing of its own but caches"},
+	}
+}
+
+// bastionModuleHeld are the banned libraries the Bastion's binary still contains, by the ban's path, each with the packages of this
+// module whose import brings it in and why. Each importer is a package of bastionTransitive or the platform package that imports
+// one; the entries go with the split of those packages (W99-S, H-473), which deletes this list. The Bastion runs none of it
+// (TestR_BAS_001_TheRoleOpensNoConnectionToPostgreSQL).
+func bastionModuleHeld() map[string]transitiveEntry {
+	return map[string]transitiveEntry{
+		"github.com/jackc": {
+			[]string{"internal/cluster", "internal/meta/postgres", "internal/meta/postgres/q"},
+			"internal/cluster's change log, leases and replica registry (lease_held.go, lease_manager.go, replica_registry.go) and the PostgreSQL store it imports share the package with the Valkey client the Bastion uses; the Bastion opens no pool",
+		},
+		"filippo.io/age": {
+			[]string{"internal/backup/format"},
+			"internal/blob/s3 names the restore's digest type of internal/backup/format (blobsink.go) in the package that owns the AWS SDK; the Bastion's cache never encrypts or reads a backup",
+		},
+	}
+}
+
+// bastionBanOf returns the ban that matches an import path.
+func bastionBanOf(path string) (bastionModuleBan, bool) {
+	for _, b := range bastionModuleBans() {
+		if under(path, b.prefix) {
+			return b, true
+		}
+	}
+	return bastionModuleBan{}, false
+}
+
+// CheckBastionModules implements the module ban of R-BAS-001: the dependency closure of the Bastion's binary, third-party code
+// included, holds no package of bastionModuleBans but through the edges bastionModuleHeld names. A violation names the chain from
+// the binary to the first banned package; what a banned library imports of its own is not named again.
+func CheckBastionModules(module string, graph Graph) []Violation {
+	root := module + "/" + bastionCmd
+	if _, ok := graph[root]; !ok {
+		return []Violation{{Rule: "R-BAS-001", From: bastionCmd, Detail: "the Bastion's binary is missing from the package graph; the module ban is rooted at it"}}
+	}
+	held := bastionModuleHeld()
+	var out []Violation
+	via := map[string]string{root: bastionCmd}
+	queue := []string{root}
+	for len(queue) > 0 {
+		cur := queue[0]
+		queue = queue[1:]
+		_, curBanned := bastionBanOf(cur)
+		for _, imp := range graph[cur] {
+			chain := via[cur] + " -> " + rel(module, imp)
+			if b, banned := bastionBanOf(imp); banned && !curBanned {
+				if e, ok := held[b.prefix]; !ok || !inList(rel(module, cur), e.importers) {
+					out = append(out, Violation{
+						Rule: "R-BAS-001", From: rel(module, cur), To: imp,
+						Detail: "a library the Bastion never contains (" + b.why + "; bastionModuleBans, internal/archtest/bastion.go): " + chain,
+					})
+					continue
+				}
+			}
+			if _, seen := via[imp]; !seen {
+				via[imp] = chain
+				queue = append(queue, imp)
+			}
+		}
+	}
+	sortViolations(out)
+	return out
+}
+
+// productCmd is the product's binary.
+const productCmd = "cmd/quader"
+
+// productBastionAllowed are the packages of the Bastion's tree the product's binary may link: the wire contract the main
+// installation's side speaks (internal/bastion/iface) and the figures of the public catalogue's transfer both sides read
+// (internal/bastion/cataloguebounds). Both are leaves (layers.go).
+func productBastionAllowed() []string {
+	return []string{"internal/bastion/iface", "internal/bastion/cataloguebounds"}
+}
+
+// productBastionHeld is the one edge from the product's binary into the Bastion's server the reverse rule admits, with its
+// reason: `quader serve --role bastion` (internal/app/bastion.go) runs the Bastion from the product image while the chart
+// quader-bastion has no image of its own. W99-B ships that image and deletes the role and this edge.
+func productBastionHeld() map[string]transitiveEntry {
+	return map[string]transitiveEntry{
+		"internal/bastion/server": {
+			[]string{"internal/app"},
+			"the chart quader-bastion runs `quader serve --role bastion` from the product image until the Bastion's image ships (W99-B)",
+		},
+	}
+}
+
+// CheckProductHoldsNoBastion implements the reverse rule of R-BAS-001: the dependency closure of the product's binary holds of the
+// Bastion's tree only productBastionAllowed, past the edges of productBastionHeld, and no package of this module outside the
+// Bastion's tree and its binary imports the Bastion's server but through those edges. A violation names the chain from
+// cmd/quader or the edge.
+func CheckProductHoldsNoBastion(module string, pkgs []Package) []Violation {
+	byRel := make(map[string]Package, len(pkgs))
+	for _, p := range pkgs {
+		byRel[p.Rel] = p
+	}
+	held := productBastionHeld()
+	isHeld := func(from, to string) bool {
+		e, ok := held[to]
+		return ok && inList(from, e.importers)
+	}
+	var out []Violation
+	for _, p := range pkgs {
+		if p.Rel == bastionCmd || under(p.Rel, bastionRoot) {
+			continue
+		}
+		for _, imp := range p.Imports {
+			if target := rel(module, imp); target == "internal/bastion/server" && !isHeld(p.Rel, target) {
+				out = append(out, Violation{
+					Rule: "R-BAS-001", From: p.Rel, To: target,
+					Detail: "the Bastion's server is the binary quader-bastion's alone; the product's packages never link it",
+				})
+			}
+		}
+	}
+	via := map[string]string{productCmd: productCmd}
+	queue := []string{productCmd}
+	for len(queue) > 0 {
+		cur := queue[0]
+		queue = queue[1:]
+		for _, imp := range byRel[cur].Imports {
+			target := rel(module, imp)
+			if target == imp || isHeld(cur, target) {
+				continue
+			}
+			if _, seen := via[target]; seen {
+				continue
+			}
+			chain := via[cur] + " -> " + target
+			via[target] = chain
+			if under(target, bastionRoot) && !inList(target, productBastionAllowed()) {
+				out = append(out, Violation{
+					Rule: "R-BAS-001", From: cur, To: target,
+					Detail: "the product's binary links of the Bastion's tree only its wire contract (productBastionAllowed, internal/archtest/bastion.go): " + chain,
+				})
+				continue
+			}
+			queue = append(queue, target)
 		}
 	}
 	sortViolations(out)

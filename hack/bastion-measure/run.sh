@@ -99,7 +99,7 @@ bastion:
       dir: "$E4/cache-$name"
 $6
 YAML
-  "$E4/quader" serve --role bastion --config "$E4/$name.yaml" >> "$E4/logs/$name.log" 2>&1 &
+  "$E4/quader-bastion" --config "$E4/$name.yaml" >> "$E4/logs/$name.log" 2>&1 &
   echo $! > "$(pidfile "$name")"
   wait_ready "$ops"
   # Ready means the cache backend answered; the handshake with the main installation follows.

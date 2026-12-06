@@ -5,8 +5,8 @@
 # (make ui-dev-backend, or what make ui-renders starts); runs in the foreground and ends with Ctrl-C or a TERM.
 #
 # Profile-side only: the script builds the Bastion's application into the worktree's embed tree (npm run build:embed's
-# bastion-gui part) and a binary of its own at <state>/bin/quader-bastion; nothing of it reaches an image, a chart or the
-# configuration of a release.
+# bastion-gui part) and the Bastion's binary (cmd/quader-bastion) at <state>/bin/quader-bastion; nothing of it reaches an image, a
+# chart or the configuration of a release.
 #
 # The registration goes through the management API as the break-glass account at every start: the registration ui-dev (kept when it
 # exists), the switches gui and docs on, a token when <state>/bastion/token is missing. Once the replica's handshake has reported its
@@ -46,7 +46,7 @@ bin="$state/bin/quader-bastion"
 if [ "${UI_BASTION_BUILD:-1}" != 0 ] || [ ! -x "$bin" ]; then
   # The Bastion's bundle into internal/bastion/gui/dist/<locale> (git ignores it), then the binary that embeds it.
   (cd web && node scripts/build-embed.mjs bastion-gui)
-  CGO_ENABLED=0 go build -trimpath -o "$bin" ./cmd/quader
+  CGO_ENABLED=0 go build -trimpath -o "$bin" ./cmd/quader-bastion
 fi
 
 # The management API as the break-glass account: a session in a cookie jar of this run, its CSRF token from the jar.
@@ -144,7 +144,7 @@ ui:
         <datenschutz@example.com>.
 YAML
 
-"$bin" serve --role bastion --config "$dir/quader.yaml" &
+"$bin" --config "$dir/quader.yaml" &
 pid=$!
 trap 'kill -TERM "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; rm -f "$jar"' EXIT INT TERM
 

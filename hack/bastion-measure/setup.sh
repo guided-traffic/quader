@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Prepares the measurement of a client's command through a Bastion (W34-E4): on the stores of the worktree's own instance of the
 # UI development profile (make ui-dev-up), it writes the certificates, the main installation's and the Bastion's configuration,
-# builds quader, migrates, registers the Bastion and writes an administrator's service account token. Nothing here enters the
-# product; the state lives in <ui-dev state>/e4. Run it again after make ui-dev-down PURGE=1.
+# builds quader and quader-bastion, migrates, registers the Bastion and writes an administrator's service account token. Nothing
+# here enters the product; the state lives in <ui-dev state>/e4. Run it again after make ui-dev-down PURGE=1.
 #
 #   hack/bastion-measure/setup.sh
 #
@@ -97,6 +97,7 @@ maintenance:
 YAML
 
 CGO_ENABLED=0 go build -trimpath -o "$E4/quader" ./cmd/quader
+CGO_ENABLED=0 go build -trimpath -o "$E4/quader-bastion" ./cmd/quader-bastion
 CGO_ENABLED=0 go build -trimpath -o "$E4/e4" ./tools/bastionmeasure
 "$E4/quader" migrate up --config "$E4/main.yaml"
 

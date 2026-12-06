@@ -509,11 +509,12 @@ func TestFixtureModules(t *testing.T) {
 }
 
 var (
-	realOnce sync.Once
-	realRoot string
-	realMod  string
-	realPkgs []Package
-	realErr  error
+	realOnce  sync.Once
+	realRoot  string
+	realMod   string
+	realPkgs  []Package
+	realGraph Graph
+	realErr   error
 )
 
 func realTree(t *testing.T) (root, module string, pkgs []Package) {
@@ -525,12 +526,19 @@ func realTree(t *testing.T) (root, module string, pkgs []Package) {
 			return
 		}
 		realRoot = filepath.Dir(strings.TrimSpace(string(out)))
-		realMod, realPkgs, realErr = ListPackages(realRoot)
+		realMod, realPkgs, realGraph, realErr = ListGraph(realRoot)
 	})
 	if realErr != nil {
 		t.Fatal(realErr)
 	}
 	return realRoot, realMod, realPkgs
+}
+
+// realGraphOf is the whole graph of realTree's `go list` run, third-party and standard library included.
+func realGraphOf(t *testing.T) Graph {
+	t.Helper()
+	realTree(t)
+	return realGraph
 }
 
 func TestEndpointConstruction(t *testing.T) {
@@ -655,7 +663,9 @@ func TestRealTree(t *testing.T) {
 		all = append(all, CheckModuleImportBans(module, pkgs)...)
 		all = append(all, CheckModuleBans(module, pkgs)...)
 		all = append(all, CheckStorageValkey(pkgs)...)
-		all = append(all, CheckBastionImports(module, pkgs)...)
+		all = append(all, CheckBastionBinary(module, pkgs)...)
+		all = append(all, CheckBastionModules(module, realGraphOf(t))...)
+		all = append(all, CheckProductHoldsNoBastion(module, pkgs)...)
 		all = append(all, CheckBastionGUIImports(module, pkgs)...)
 		all = append(all, CheckDocsSiteImports(module, pkgs)...)
 		wantClean(t, all)

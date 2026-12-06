@@ -11,7 +11,7 @@ defaults or of a client's version. Nothing here enters the product.
   development profile (`make ui-dev-up`: PostgreSQL, Valkey and SeaweedFS in containers), with TLS, no scanner, the Bastion's base
   URL in `server.additional_base_urls`, and this machine's loopback address in the registration's `egress`, which `run.sh main` sets
   once the main installation is ready.
-- **The Bastion**: the working tree's `quader serve --role bastion`, one replica, the volume backend, no Valkey, every figure at its
+- **The Bastion**: the working tree's `quader-bastion` (`cmd/quader-bastion`), one replica, the volume backend, no Valkey, every figure at its
   default unless a run names one. Before each cold run it is restarted with an empty cache.
 - **The clients**: the format journeys' client images (`quader-e2e-clients`, `-nugetclients`, `-ociclients-docker`, `-ociclients-podman`,
   `-aptclients-debian13`, `-ansibleclients-core217`, each built on the pin of `tools/versions.env` by its `make *-clients-image`

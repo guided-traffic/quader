@@ -68,24 +68,37 @@ type listedPackage struct {
 	}
 }
 
+// Graph is every package `go list -deps ./...` names, of this module, of the standard library and of the third-party modules, by
+// full import path with its direct imports: what a check reads that follows a binary's closure out of the module
+// (CheckBastionModules).
+type Graph map[string][]string
+
 // ListPackages runs `go list -deps -json ./...` in dir and returns the packages
 // of the main module with their direct imports, and the module path.
 func ListPackages(dir string) (module string, pkgs []Package, err error) {
+	module, pkgs, _, err = ListGraph(dir)
+	return module, pkgs, err
+}
+
+// ListGraph is ListPackages that also returns the whole graph of the same `go list` run.
+func ListGraph(dir string) (module string, pkgs []Package, graph Graph, err error) {
 	cmd := exec.CommandContext(context.Background(), "go", "list", "-deps", "-json=ImportPath,Imports,DepOnly,Module", "./...")
 	cmd.Dir = dir
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	if err := cmd.Run(); err != nil {
-		return "", nil, fmt.Errorf("go list -deps -json ./... in %s: %w\n%s", dir, err, errb.String())
+		return "", nil, nil, fmt.Errorf("go list -deps -json ./... in %s: %w\n%s", dir, err, errb.String())
 	}
+	graph = Graph{}
 	dec := json.NewDecoder(&out)
 	for {
 		var lp listedPackage
 		if err := dec.Decode(&lp); err == io.EOF {
 			break
 		} else if err != nil {
-			return "", nil, fmt.Errorf("decoding go list output: %w", err)
+			return "", nil, nil, fmt.Errorf("decoding go list output: %w", err)
 		}
+		graph[lp.ImportPath] = lp.Imports
 		if lp.Module == nil || !lp.Module.Main || lp.DepOnly {
 			continue
 		}
@@ -93,10 +106,10 @@ func ListPackages(dir string) (module string, pkgs []Package, err error) {
 		pkgs = append(pkgs, Package{ImportPath: lp.ImportPath, Rel: rel(module, lp.ImportPath), Imports: lp.Imports})
 	}
 	if module == "" {
-		return "", nil, fmt.Errorf("go list in %s returned no package of the main module", dir)
+		return "", nil, nil, fmt.Errorf("go list in %s returned no package of the main module", dir)
 	}
 	sort.Slice(pkgs, func(i, j int) bool { return pkgs[i].ImportPath < pkgs[j].ImportPath })
-	return module, pkgs, nil
+	return module, pkgs, graph, nil
 }
 
 // rel returns the path of an import relative to the module ("" for the root).
