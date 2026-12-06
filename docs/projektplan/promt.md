@@ -2183,6 +2183,124 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   0.5 s, 2 KiB) and the index in `TestR_STOR_011_TheCapCountAndTheCleaningListingUseTheirIndexes` (integration, inside the
   existing EXPLAIN, < 0.1 s). Every leg: the unit job about 0.1 s, the shard that runs `uploads` about 0.6 s; no format adds anything.
   Not verified: MinIO's and Ceph's codes against the products themselves (from their documentation, tested against a fake store).
+- **Built (2026-12-06), Option A and "a", on the builder's branch, not yet landed**
+  (Q-UI-1708, specified with the column when it lands).
+  **Words:** the grade's statement "no vulnerabilities", "1 vulnerability", "N vulnerabilities · M fixable" (German "keine Schwachstellen",
+  "N Schwachstellen · M behebbar"), every N/A state with its subject (`checkSummary`: "Vulnerability scan queued", "No vulnerability
+  scanner", German "Schwachstellen-Prüfung wartet", "Kein Schwachstellen-Scanner"); the malware mark "No malware", "Malware found",
+  "Malware not checkable", "Malware unchecked", "Malware released" (German "keine Malware", "Malware gefunden", "Malware nicht prüfbar",
+  "Malware ungeprüft", "Malware freigegeben"), in every list, a version's facts and a file's fact, so also in lists that show only one of
+  the two. **Form:** `TableColumn.pair` of the data table (`split` on Vulnerabilities and Malware scan, `joined` on Security after them);
+  the table shows the two apart where it fits with them at their natural widths and every other column at its least, joined where not,
+  stacked (joined) below that, measured in the same task as the stacking; a group's tables switch together (`pairForm`); a cell across the
+  row (`data-row-span`) spans the columns shown; every list of packages and versions (project, namespace, search, a repository's list and
+  its opened versions, a package's versions, the Upstream registries', the Bastion's) through `securityColumns`. **Decided by the
+  development agent:** Released reads "Malware released" (a person's release of bytes for download, whatever their verdict); the N/A states
+  take "Vulnerability scan" or "Vulnerabilities" as their subject, the version page's card keeps the bare word under its heading; the split
+  test counts the pair at its natural widths, not at its least (two wrapped values read worse than the joined column); a phrase of the
+  grade and, in the joined column, the malware word wrap between their words, and the statement's dot leads the part after it (without that
+  the search's packages stacked at 1,024 px); a grade's N/A warning colour is a class of its own (`tone-warn`), the statement is no status of
+  one line; a file's sentence beside "No malware" says "checked with the ClamAV database of …"; an internal name's N/A reads "Vulnerabilities
+  not matched" as an unknown upstream's ("(internal)" after it stood in four lines of a German joined cell; the details say why); the
+  joined column keeps 8 px before its text and 4 after (not 12 and 12), its lines wrap from 11 rem on (so the name keeps its room), and a
+  column of figures in a list of packages (Versions, Downloads) 8 px each side: so the German lists stay tables at 1,024 px (Q-UI-1702), a repository's npm list with Downloads at 694 px of
+  697 (722 before), the NuGet versions table with the widest row at 694 (706 before); a name below 9 rem was tried and broke "Mehr
+  anzeigen" and "portal/gateway", a soft hyphen broke "Schwachstellen", both refused by the render check `broken`. The status badges keep
+  their approved words: their label names the subject, so the reason of Option A does not hold there.
+  **Tests and their cost:** unit (Vitest, milliseconds each, no data beyond a few rows): three cases of `A pair of columns apart or joined (R-UI-174)` in `data-table.spec.ts`
+  (apart, joined, stacked; stable at a width; the cells' forms, the span and the stacked names), one in `table-group.spec.ts`, the words
+  in `grade-words.spec.ts` (every N/A state, the German build), `malware-mark.spec.ts`, `malware-status.spec.ts`, the list specs; the render
+  check `pair` (`pairs` of a screen) on two existing screens, `malware-marks-packages` and `malware-marks-versions`, a few DOM queries at 1,440
+  and 1,024 px, no new screen, no seconds a CI leg gains beyond them. The rows carry the cells of both forms, so the renders' walks find a
+  visible mark (`:visible`) and a row's expander by its `aria-controls` (a narrower name showed "Show more" beside it); the manual's shots
+  with the old words were taken again (`make docs-shots`). Renders (not committed): the Upstream registries' packages (its rows faked as the
+  owner's screenshot), a repository's packages, a package's versions, the search and the Bastion's versions and packages, in English and
+  German, light and dark, 1,440, 1,024 and 390 px. The walk `malware-marks-folder` stops at its unchecked file: the seed's quarantine folder
+  holds none on this instance (every file had a verdict), not this change's.
+- **#25-D1 presented, 2026-12-06 (what the local administrator's second factor is, and where it is declared):** (a) a security key
+  or passkey (WebAuthn) whose public key is declared in the values (`config.auth.break_glass.security_keys`), recommended — the only
+  option after which H-17's sentence is false, recovery is a values edit; (b) TOTP with the seed in the same Secret (whoever reads the
+  Secret reads the seed); (c) both. **The owner: "#25-D1 gerne Option A, sorge aber dafür, dass mehrere Security-Keys/Passkeys
+  registriert werden können."** — the values hold a list of keys, each with a name; any one of them signs in; removing one ends the
+  sessions it opened; the registration page turns each further key into its own entry.
+- **#25-D2 presented, 2026-12-06 (may the local administrator still sign in with the password alone while no key is declared):** (a)
+  yes, the settings status and the session banner say "password alone", H-17 narrows to installations without a declared key,
+  recommended; (b) no, `403 security_key_not_declared`. **The owner: "Option A".** On his installation the development agent declares
+  his key in the values once he has registered it.
+- **#32-D1 presented, 2026-12-06 (what a name reservation is):** (a) a manual claim of a local repository may name owners; then only
+  they or a holder of `manage` may publish a new name under it, and the new name belongs to them; a claim without owners works as today,
+  recommended (R-REPO-023 already says a manual claim reserves a scope or prefix before its first publish; only the "who" was missing);
+  (b) a reservation object beside the claims (a reservation without its claim leaves dependency confusion open); (c) reserved
+  installation-wide by an administrator. **The owner: "Option A".**
+- **#32-D2 presented, 2026-12-06 (generic repositories):** (a) generic stays out — no package names, no owners, no claims, nothing a
+  client resolves by name through a virtual repository; a team's area there stays a folder narrowed by a policy or its own repository,
+  recommended; (b) folder reservations for generic alone. **The owner: "Option A".**
+- **Block C of FULL.md audited against main (2026-12-06, `.dev/full-c-audit.md`), the scope presented:** (a) four more global
+  features by Wednesday (file search R-API-028/R-UI-015, restore onto an existing blob store R-BAK-025, the permission explainer of
+  R-AUTHZ-024, time-limited vulnerability dismissals R-VULN-031), recommended; (b) every open global item that fits by Wednesday;
+  (c) none. **The owner: "Schreibe dir bitte alle diese tollen Features auf. Wir dürfen sie nicht vergessen und kommen darauf zurück.
+  Ansonderen Option b bitte"** — built by Wednesday evening, in this order, as builder slots free up: file search; restore onto an
+  existing blob store (after #79); the permission explainer (after #113); time-limited vulnerability dismissals; Valkey endpoint mode
+  without Sentinel; properties on files and packages, property sets and properties at deploy (R-STOR-020, R-STOR-021, R-STOR-009);
+  delegated policy management (R-AUTHZ-025); repository caps on push (R-STOR-044); checksum sidecar files (R-STOR-010); SCIM
+  (R-AUTH-039); the browser login handoff by device code (R-AUTH-036). What does not make it by Wednesday is named to him then.
+  **Kept for later by his word, not to be forgotten (global features that do not fit by Wednesday, to come back to after the new
+  formats have started):** webhooks with signed payloads, retries and a delivery log; configuration as code (repositories, policies,
+  CI mappings declared); build metadata (spec page `builds.md` to write); notifications (needs SMTP; with them the e-mail invitation
+  he set to later, "Option c, aber erst später"); a trash can; copy and move of files and packages; curation policies at the remote
+  boundary (spec page to write; Q-VULN-20's severity threshold); further risk facts for curation (licences, project health); a
+  separate content origin in the browser; CI-mapping delegations outside projects (R-CI-023); the format-specific rest of M6 (npm
+  login and search, external dependency rewrite, metadata recalculation, upload without the npm client, npm trusted publishing and
+  provenance, NuGet autocomplete, symbol server and symbol proxy, metadata reindex); GitLab subgroup IDs (his "to be discussed").
+  FULL.md's block C statuses are updated when FULL.md is opened again with the new formats.
+- **Storage O1 presented, 2026-12-06 (what a repository cap adds beside the cleanup rules' "keep the newest N"):** (a) no separate
+  caps — "keep the newest N" is the one way, the cap settings and their spec (R-REPO-007, R-STOR-044) go, Maven snapshots become units of
+  the cleanup engine when Maven arrives, recommended (removing an OCI tag frees its layers only after the untagged window of 90 days, so
+  a cap on push frees nothing sooner for images); (b) a cleanup rule may also run after each push; (c) caps as specified; (d) a hard cap
+  refusing the push. **The owner: "Option A, vielleicht sprechen wir ein andermal nochmal darüber"** — a topic to come back to (on the
+  list for later). Decided by the development agent in the same plan: checksum files get no `checksumPolicy` setting; every checksum
+  file is answered from Quader's own digests and an uploaded one that differs is refused with 409; the setting comes only if Maven's
+  planner finds a client that needs it (the owner's rule: no knob unasked).
+- **Search D-S1 presented, 2026-12-06 (find a piece inside a word, "setup" in `QuaderSetup.msi`):** (a) yes, with PostgreSQL's
+  extension `pg_trgm` (trusted in the pinned `postgres:18.6`), recommended — Q-API-274 (the development agent's own rule of no
+  extension) named this as its reason to reconsider; (b) an index Quader builds itself; (c) no, whole name or start of a word. **The
+  owner: "pg_trgm für die Suche: auf jeden Fall! Suchen in anderer Software nervt mich oft weil sie so schlecht sind. Ich möchte, dass
+  wir die best mögliche Suche direkt an anfrang an bauen."** — Q-API-274 is revised: `pg_trgm` is a requirement of the database. Read
+  by the development agent as a standing rule for every search in Quader (header field, its suggestions, the Packages tab, the search
+  results, file search): substring and typo-tolerant matching through trigram indexes, results ranked by how well they match (exact,
+  prefix, word start, substring, similarity), fast at millions of rows; the Packages tab's full read (H-1683) goes with it.
+- **Valkey D1 presented, 2026-12-06 (is a managed Valkey behind a primary endpoint a production topology):** (a) yes, beside Sentinel —
+  INV-12 and ADR-092 widened, `highAvailability.enforce` accepts `mode: endpoint`, Sentinel stays the reference CI runs, recommended;
+  (b) built but refused by `enforce`; (c) not built. **The owner: "a) Ja, neben Sentinel."** Decided by the development agent in the
+  same planning round: delegated policy management (R-AUTHZ-025) as project policies with one fixed rule (a manager the project's Owner
+  named may add and remove entries of that policy with at most the actions it holds there, never `manage`, never its own entry; no mode
+  setting; instance-wide policies stay with administrators); a restore onto existing blob stores leaves a visible deletion pause
+  (Settings › Storage, a gauge, an alert after 24 h) that an instance administrator ends with a confirmed "Resume deletions"; a
+  time-limited dismissal returns the finding to its status before the dismissal, and its default period is 90 days for "Risk accepted"
+  and permanent for the other reasons (a value in the field); the command-line login is npm's web and legacy login plus the device grant
+  on one approval page.
+- **SCIM D2 presented, 2026-12-06 (how far the identity provider reaches through SCIM):** (a) everything it owns — disable or delete
+  any user but the local administrator and the last administrator, fill its groups fully including role-bound ones, recommended (a
+  leaked SCIM token can make someone a role holder: new gap); (b) take access away, never add a role holder; (c) never touch role
+  holders. **The owner: "Option A, einzig der lokal Admin kann nicht gesteuert werden. Ein Konzept wie der "letzten Admin" gibt es bei
+  und nicht. Darum kümmern wir uns nicht."** — the local administrator is the only account SCIM cannot change; no "last administrator"
+  rule is built.
+- **SCIM and the last administrator, presented 2026-12-06:** the development agent corrected that a last-administrator rule exists
+  (R-AUTHZ-022, `LastAdminGuard` in `internal/auth/principal/guards.go`, 409 `last_admin` on unbinding or dormancy while the local
+  administrator is disabled) and asked whether SCIM keeps it: (a) yes, (b) SCIM bypasses it, (c) remove it everywhere. **The owner:
+  "LastAdminGuard ist ein Konzept das ich ablehne. Es soll ausgebaut werden. Es ist möglich und teilweise auch Sinnvoll eine Instanz
+  ohne Admin zu betreiben und den lokalen Admin nur auf verlangen über die Helm Values zu konfigurieren. Da wir hochverfügbarkeit
+  unterstützen, kann der lokale Admin jederzeit ein oder ausgeschaltet werden."** — R-AUTHZ-022's last-administrator rule is removed
+  from the code, the API (409 `last_admin`), the screens (the disabled Unbind with its reason) and the spec; an instance may run
+  without any administrator; recovery is switching the local administrator on through the Helm values (a rolling restart, no outage).
+- **The owner, right after, on the project-level rule: "Auch last_owner wird nicht benötigt. Wenn ein Projekt keinen Owner mehr hat,
+  wird ggf. ein lokaler Admin konfiguriert und dieser weißt einem Projekt einen neuen Owner zu."** — `last_owner` is removed with
+  `last_admin` (code, API 409 `last_owner`, screens, spec); a project without an Owner is a valid state; an administrator (if need be
+  the local administrator switched on in the values) names a new Owner.
+- **The owner, 2026-12-06 afternoon: "Ich habe heute keine Zeit jede Aufgabe einzeln freizugeben. Bitte automatisch freigeben"** — for
+  today the development agent approves each preview itself after looking at the renders (both schemes, wide and narrow, realistic
+  data) and lands it; the previews stay published, and each landing names what was approved this way, so he can object later. This
+  covers #111 "Used by" and #68 W68-A (published 2026-12-06) and every package of the global features landed today.
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
   `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,
