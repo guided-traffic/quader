@@ -1,5 +1,5 @@
 import { Page, Route, expect, request } from '@playwright/test';
-import { publicGradedPackage, publicMalwarePackage, publicReadmePackage } from './advisories';
+import { publicGradedPackage, publicMalwarePackage, publicReadmePackage, runtimePublicPackage } from './advisories';
 import { markedNewest, markedVersion } from './malware-marks';
 import { bastionGradeDetails } from './grade-details';
 import { docsDeb } from './debdocs';
@@ -344,6 +344,8 @@ export const bastionScreens: readonly Screen[] = [
   // findings, one clean), Set up client of an npm, an OCI and a generic repository (whose configure step defines the function a file's
   // command calls), and the installation's form of a time.
   { id: 'bastion-versions-graded', path: `${pkg(publicGradedPackage)}/-/versions`, kinds: ['anonymous'], de: true },
+  // A public package whose Node.js has ended (R-VULN-038): its D stands, and its card names the runtime's end of life, at a Bastion too.
+  { id: 'bastion-version-runtime', path: `${ver(runtimePublicPackage, runtimePublicPackage.version)}?tab=vulnerabilities`, kinds: ['anonymous'], expected: lookups, de: true },
   { id: 'bastion-setup-npm', path: `${P}/repositories/npm-open-source/setup?client=npm`, kinds: ['anonymous'], walk: setupSteps, de: true },
   { id: 'bastion-setup-oci', path: `${P}/repositories/${remoteSource.key}/setup?client=docker`, kinds: ['anonymous'], walk: setupSteps, de: true },
   // The owner's screen of 2026-11-28: an image's long description in the list of a public repository, closed and opened (R-UI-275).

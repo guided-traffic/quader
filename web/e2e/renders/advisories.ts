@@ -30,6 +30,8 @@ export interface VendorVersion {
   readonly tag?: string;
   /** The README the tarball and the package document carry, none by default. */
   readonly readme?: string;
+  /** The runtimes the manifest declares (`engines`), whose end of life the grade weighs (R-VULN-038); none by default. */
+  readonly engines?: Record<string, string>;
 }
 
 /**
@@ -38,7 +40,8 @@ export interface VendorVersion {
  * the C of 0.9.2; image-convert-tools carries the counts of the owner's reference card, 112 of them with a fix.
  */
 export const vendorPackages: readonly VendorVersion[] = [
-  { repo: 'npm-vendor', name: 'date-format-lite', version: '2.1.0', counts: {}, grade: 'S' },
+  // A runtime that is supported (R-VULN-038): Node.js 22, 24 and 26 run it, so its end of life is no cap.
+  { repo: 'npm-vendor', name: 'date-format-lite', version: '2.1.0', counts: {}, grade: 'S', engines: { node: '>=18' } },
   // One finding rated None (G5-55): an advisory whose CVSS vector scores 0.0, so that the badge of None is rendered.
   { repo: 'npm-vendor', name: 'tiny-colors', version: '1.2.0', counts: { low: 2, none: 1 }, grade: 'A' },
   { repo: 'npm-vendor', name: 'yaml-loader-compat', version: '3.0.0', counts: { medium: 6, low: 4 }, grade: 'B' },
@@ -54,7 +57,15 @@ export const vendorPackages: readonly VendorVersion[] = [
     fixable: 112,
     fixedIn: '4.0.2',
   },
+  // No finding, but every release of Node.js that runs 1.4.2 has ended (R-VULN-038, Q-VULN-304): C, "runtime end of life"; 1.0.0 runs on
+  // any Node.js from 0.10 on, today's too: S. Last, so that no record of the others moves (they have none); 1.4.2 is published last and
+  // is the newest, which a list grades.
+  { repo: 'npm-vendor', name: 'stream-buffer-legacy', version: '1.0.0', counts: {}, grade: 'S', engines: { node: '>=0.10' } },
+  { repo: 'npm-vendor', name: 'stream-buffer-legacy', version: '1.4.2', counts: {}, grade: 'C', engines: { node: '^14' } },
 ];
+
+/** The vendored package that grades C by its runtime's end of life alone (R-VULN-038). */
+export const runtimeEndedPackage = { format: 'npm', name: 'stream-buffer-legacy', version: '1.4.2' } as const;
 
 /** The package whose page the renders open with the grade E. */
 export const gradedPackage = { format: 'npm', name: 'image-convert-tools', version: '4.0.1' } as const;
@@ -103,7 +114,16 @@ export const manyVersionPackages: readonly VendorVersion[] = manyVersions();
 export const publicPackages: readonly VendorVersion[] = [
   { project: 'platform', repo: 'npm-open-source', name: 'config-merge', version: '2.3.0', counts: { high: 2, medium: 3, low: 4 }, grade: 'C', fixable: 5, fixedIn: '2.4.0' },
   { project: 'platform', repo: 'npm-open-source', name: 'config-merge', version: '2.4.0', counts: {}, grade: 'S' },
-  { project: 'platform', repo: 'npm-open-source', name: 'tar-stream-lite', version: '1.0.4', counts: { critical: 2, high: 1, unknown: 1 }, grade: 'D' },
+  // Its runtime ended too (Node.js 10 and 14, R-VULN-038): the worse grade of its findings stands, the end of life beside it, at a Bastion too.
+  {
+    project: 'platform',
+    repo: 'npm-open-source',
+    name: 'tar-stream-lite',
+    version: '1.0.4',
+    counts: { critical: 2, high: 1, unknown: 1 },
+    grade: 'D',
+    engines: { node: '>=10 <15' },
+  },
   // A public package with a README, which a Bastion's page of it opens on (bastion.md R-BAS-126, R-UI-232).
   {
     project: 'platform',
@@ -128,6 +148,9 @@ export const publicPackages: readonly VendorVersion[] = [
 
 /** The public package whose versions carry the malware states of the Bastion's renders (R-UI-258). */
 export const publicMalwarePackage = { format: 'npm', name: 'checksum-stream', versions: ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0'] } as const;
+
+/** The public package whose Node.js has ended beside its findings (R-VULN-038), on a Bastion's version page. */
+export const runtimePublicPackage = { format: 'npm', name: 'tar-stream-lite', version: '1.0.4' } as const;
 
 /** The public package with a README (R-UI-232). */
 export const publicReadmePackage = { format: 'npm', name: 'yaml-lines', version: '1.2.0' } as const;

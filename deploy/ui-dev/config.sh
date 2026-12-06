@@ -182,6 +182,11 @@ vulnerabilities:
       ecosystems: [npm]
     kev:
       mode: "off"
+    # The runtimes' end of life (R-VULN-056) from the cut of endoflife.date's document the seed uploads into the same mirror
+    # (web/e2e/renders/seed.ts syncEndOfLife), so that a package whose runtime has ended grades C without a request to the network.
+    eol:
+      mode: repository
+      repository: platform/advisory-mirror
 $images
 $malware
 $repositories

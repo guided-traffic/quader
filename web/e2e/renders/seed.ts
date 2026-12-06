@@ -13,10 +13,11 @@ import {
   manyVersionsPackage,
   publicGradedPackage,
   publicPackages,
+  runtimeEndedPackage,
   vendorPackages,
   zipArchive,
 } from './advisories';
-import { edge, stateDir } from './paths';
+import { edge, root, stateDir } from './paths';
 import { screenUpload, screenUploadPackage, screenUploadSymbols } from './screen-upload';
 
 /**
@@ -245,6 +246,8 @@ export interface NpmSeed {
   readonly dependencies?: Record<string, string>;
   readonly devDependencies?: Record<string, string>;
   readonly tag?: string;
+  /** The runtimes the manifest declares (`engines`, R-VULN-038). */
+  readonly engines?: Record<string, string>;
 }
 
 /** The packages the power user publishes, through the formats' own routes. */
@@ -737,6 +740,7 @@ export function npmPublishBody(edge: string, project: string, p: NpmSeed): objec
     license: 'MIT',
     ...(p.dependencies ? { dependencies: p.dependencies } : {}),
     ...(p.devDependencies ? { devDependencies: p.devDependencies } : {}),
+    ...(p.engines ? { engines: p.engines } : {}),
     repository: { type: 'git', url: 'https://git.example.invalid/web/ui-kit.git' },
   };
   const entries = [tarEntry('package/package.json', Buffer.from(JSON.stringify(manifest, null, 2)))];
@@ -849,6 +853,30 @@ export async function syncAdvisories(admin: Api): Promise<void> {
 }
 
 /**
+ * The runtimes' end-of-life data of the renders (R-VULN-056): the profile reads it from the mirror repository (deploy/ui-dev/config.sh),
+ * and the seed uploads the cut of endoflife.date's document that the unit tests read (internal/vuln/runtimeeol/testdata, 3 KB, the lines
+ * of 2026-12-06), runs `vuln-sync-eol` and waits until the vendored package whose Node.js has ended grades C by it (R-VULN-038). The
+ * document's days are fixed, today is the run's: a line that ends later ends in the renders on its day.
+ */
+export async function syncEndOfLife(admin: Api): Promise<void> {
+  const file = `/api/v1/projects/${advisoryMirror.project}/repositories/${advisoryMirror.key}/content/eol/products-full.json`;
+  const doc = readFileSync(join(root, 'internal', 'vuln', 'runtimeeol', 'testdata', 'products-full.json'));
+  await expectStatus(await admin.put(file, doc, { 'Content-Type': 'application/json' }), [200, 201], 'upload the end-of-life data');
+  await expectStatus(await admin.post('/api/v1/system/tasks/vuln-sync-eol/run', {}), [202, 409], 'run the end-of-life sync');
+  const id = await idOf(admin, runtimeEndedPackage.name);
+  for (let i = 0; i < 120; i++) {
+    const res = await admin.get(`/api/v1/packages/${id}/versions/${runtimeEndedPackage.version}/vulnerabilities`);
+    if (res.ok()) {
+      const report = (await res.json()) as { repositories: { grade?: { grade: string; endOfLife?: { kind: string } } }[] };
+      if (report.repositories.some((r) => r.grade?.grade === 'C' && r.grade.endOfLife?.kind === 'runtime')) return;
+    }
+    if (i % 30 === 29) await expectStatus(await admin.post('/api/v1/system/tasks/vuln-sync-eol/run', {}), [202, 409], 'run the end-of-life sync again');
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  throw new Error(`the end-of-life data was not imported within two minutes: ${runtimeEndedPackage.name}@${runtimeEndedPackage.version} is not C by its runtime`);
+}
+
+/**
  * The trend over 30 days (G5-54): the seed's findings are all detected within its own minutes, so the chart showed one day. The
  * findings of the many-version package are spread by SQL over the 30 days before, each on a day of its own from its id, so the bands
  * rise over the month. None is resolved by SQL: a status is the triage's, and the grades of the versions table stay as the cycle made
@@ -897,8 +925,13 @@ async function fetchOnce(ctx: APIRequestContext, auth: Record<string, string>): 
   }
 }
 
-/** A `.nupkg`: the nuspec and one library, as `dotnet pack` builds it; the same version gives the same bytes, so a second push replays. */
+/**
+ * A `.nupkg`: the nuspec and one library, as `dotnet pack` builds it; the same version gives the same bytes, so a second push replays. The
+ * first version targets net6.0, whose own release line ended and which .NET 10 runs (R-VULN-038: no cap, the fact on its card); the
+ * others net8.0.
+ */
 function nupkg(id: string, version: string): Buffer {
+  const target = version === nugetPackage.versions[0] ? 'net6.0' : 'net8.0';
   const nuspec = `<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
   <metadata>
@@ -911,8 +944,8 @@ function nupkg(id: string, version: string): Buffer {
     <repository type="git" url="https://git.example.invalid/platform/logging.git" />
     <tags>logging diagnostics</tags>
     <dependencies>
-      <group targetFramework="net8.0">
-        <dependency id="Microsoft.Extensions.Logging.Abstractions" version="8.0.0" />
+      <group targetFramework="${target}">
+        <dependency id="Microsoft.Extensions.Logging.Abstractions" version="${target === 'net6.0' ? '6.0.0' : '8.0.0'}" />
       </group>
       <group targetFramework=".NETStandard2.0" />
     </dependencies>
@@ -921,7 +954,7 @@ function nupkg(id: string, version: string): Buffer {
 `;
   return zipArchive([
     { name: `${id}.nuspec`, data: Buffer.from(nuspec) },
-    { name: `lib/net8.0/${id}.dll`, data: Buffer.from(`MZ ${id} ${version}`) },
+    { name: `lib/${target}/${id}.dll`, data: Buffer.from(`MZ ${id} ${version}`) },
   ]);
 }
 
@@ -1497,7 +1530,8 @@ function notesCollection(namespace: string, name: string, version: string): Buff
   const files: [string, Buffer][] = [
     ['CHANGELOG.md', Buffer.from(changelog)],
     ['README.md', Buffer.from(`# ${namespace}.${name}\n\nRelease notes in the play, version ${version}.\n`)],
-    ['meta/runtime.yml', Buffer.from("requires_ansible: '>=2.15.0'\n")],
+    // ansible-core 2.9 and 2.10 only, both ended (R-VULN-038): N/A, its end of life beside it.
+    ['meta/runtime.yml', Buffer.from("requires_ansible: '>=2.9,<2.11'\n")],
   ];
   return archive(namespace, name, version, files, ['meta']);
 }

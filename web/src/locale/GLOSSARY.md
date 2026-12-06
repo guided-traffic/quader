@@ -111,6 +111,7 @@ unless the line is too short, and then breaks at the joint with a hyphen; withou
 | known exploited (CISA list) | bekannt ausgenutzt |
 | resolved (finding) | behoben |
 | grade (of a version, S to E and N/A), severity bar, end of life (of an OS), scanned | Bewertung, Schweregrad-Balken, Support-Ende, geprüft |
+| runtime (a version declares, R-VULN-038), runtime end of life, end-of-life data (the source `eol`), supported (a runtime), supported by a newer release | Laufzeit, Support-Ende der Laufzeit, Daten zum Support-Ende, unterstützt, von einer neueren Version unterstützt |
 | advisory source, mirror repository | Advisory-Quelle, Spiegel-Repository |
 | security dashboard (admin area), advisory ID (CVE, GHSA) | Sicherheits-Dashboard, Advisory-Kennung |
 | mirror (mode of a remote repository), pull-through, pass (of a mirror) | Mirror, Pull-through, Durchlauf |

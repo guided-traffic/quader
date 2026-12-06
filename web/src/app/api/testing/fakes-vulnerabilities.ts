@@ -226,6 +226,7 @@ export class FakeVulnerabilitiesApi extends VulnerabilitiesApi {
   sourceStates: VulnerabilitySourceState[] = [
     sampleSource({ ecosystem: 'npm' }),
     sampleSource({ ecosystem: 'NuGet' }),
+    sampleSource({ source: 'eol', ecosystem: '', records: 25 }),
     sampleSource({ source: 'kev', ecosystem: '' }),
   ];
   /** The history of a finding the fake keeps, by id. */
@@ -608,6 +609,19 @@ export function sampleImageScan(builtAt = SAMPLE_DATABASE_TODAY.builtAt!, digest
 export function sampleEndOfLife(kind: 'os' | 'runtime' = 'os', name = kind === 'os' ? 'alpine 3.12.0' : 'Node.js'): Partial<VulnerabilityGrade> {
   return { endOfLife: { kind, name, since: kind === 'os' ? null : '2023-04-30' } };
 }
+
+/**
+ * The runtimes of a grade (R-VULN-038): `^14`, every line of Node.js that runs it ended (30.04.2023), the C of the end of life;
+ * `>=18`, supported; a NuGet target `net6.0` whose own line ended (12.11.2024) and which .NET 10 runs; an Ansible collection's
+ * `>=2.9,<2.11`, ended beside N/A.
+ */
+export const SAMPLE_RUNTIMES = {
+  nodeEnded: { product: 'nodejs', name: 'Node.js', declared: '^14', state: 'end_of_life', since: '2023-04-30' },
+  nodeLive: { product: 'nodejs', name: 'Node.js', declared: '>=18', state: 'supported', since: null },
+  dotnetOlderTarget: { product: 'dotnet', name: '.NET', declared: 'net6.0', state: 'supported', since: null, targetEndOfLife: '2024-11-12' },
+  ansibleEnded: { product: 'ansible-core', name: 'ansible-core', declared: '>=2.9,<2.11', state: 'end_of_life', since: '2022-11-07' },
+  unknown: { product: 'nodejs', name: 'Node.js', declared: '>=40', state: 'unknown', since: null },
+} as const satisfies Record<string, NonNullable<VulnerabilityGrade['runtimes']>[number]>;
 
 /** A version's grade as the API answers it (R-VULN-039): evaluated with the given open findings, or N/A not covered. */
 export function sampleGrade(

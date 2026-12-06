@@ -44,7 +44,7 @@ import {
 import { fileCommands, folderUpload, rowFileCommands } from './file-commands';
 import { linkedFile, linkedFilePage, shareByLink, shareFromRow } from './file-links';
 import { descriptionOpened, repositoryItems } from './descriptions';
-import { gradedPackage, manyVersionsPackage, publicGradedPackage } from './advisories';
+import { gradedPackage, manyVersionsPackage, publicGradedPackage, runtimeEndedPackage } from './advisories';
 import { screenUpload, screenUploadPackage, screenUploadSymbols } from './screen-upload';
 import { anonymousCard, anonymousEndOfLife, anonymousFindings } from './anonymous-vulnerabilities';
 import { bastionScreens } from './bastion-gui';
@@ -4082,6 +4082,13 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-nuget-head', path: ver(O, nugetPackage, nugetPackage.versions[1]), kinds: ['plain'], walk: versionHead, de: true },
   { id: 'package-version-npm', path: ver(P, npmPackage, '1.1.0'), kinds: all, de: true },
   { id: 'package-version-npm-graded', path: ver(P, gradedPackage, gradedPackage.version), kinds: all },
+  // A runtime's end of life (R-VULN-038, R-UI-093): the card of an npm version whose Node.js has ended (C), of a NuGet version that targets
+  // net6.0, whose own line ended and which .NET 10 runs (not capped, the fact said), and of an Ansible collection whose ansible-core has
+  // ended (N/A, the fact beside it); the versions table that says it of one version and not of the other.
+  { id: 'package-version-runtime-ended', path: `${ver(P, runtimeEndedPackage, runtimeEndedPackage.version)}?tab=vulnerabilities`, kinds: ['plain'], walk: gradeDetailsVersion(false), de: true },
+  { id: 'package-version-runtime-nuget', path: `${ver(O, nugetPackage, nugetPackage.versions[0])}?tab=vulnerabilities`, kinds: ['plain'], walk: gradeDetailsVersion(false), de: true },
+  { id: 'package-version-runtime-ansible', path: `${ver(O, { format: 'ansible', name: notesName }, ansibleNotesPackage.versions[0])}?tab=vulnerabilities`, kinds: ['plain'], walk: gradeDetailsVersion(false), de: true },
+  { id: 'package-runtime-versions', path: table(P, runtimeEndedPackage), kinds: ['plain'], de: true, tables: versionList },
   { id: 'package-version-npm-many', path: ver(P, manyVersionsPackage, '3.7.0'), kinds: ['plain'] },
   { id: 'package-version-npm-fixed', path: ver(P, { format: 'npm', name: 'xml-stream-parser' }, '0.9.2'), kinds: ['plain'] },
   // A finding rated None (G5-55): its badge on the version's tab of findings.
@@ -4784,7 +4791,7 @@ export const screens: readonly Screen[] = [
   { id: 'audit-search-chips', path: '/ui/admin/audit', kinds: admins, walk: auditSearchChips, tables: 'quader-audit-log quader-data-table', de: true },
   { id: 'security-audit-search', path: '/ui/security/audit', kinds: ['auditor'], walk: auditSearch, tables: 'quader-audit-log quader-data-table', de: true },
   { id: 'security-audit-search-chips', path: '/ui/security/audit', kinds: ['auditor'], walk: auditSearchChips, tables: 'quader-audit-log quader-data-table', de: true },
-  { id: 'admin-advisory-sources', path: '/ui/admin/advisory-sources', kinds: admins, walk: databaseCommandsOpen },
+  { id: 'admin-advisory-sources', path: '/ui/admin/advisory-sources', kinds: admins, walk: databaseCommandsOpen, de: true },
   // The auditor reads the sources (settings:read).
   { id: 'admin-advisory-sources-read', path: '/ui/admin/advisory-sources', kinds: ['auditor'] },
   { id: 'admin-system', path: '/ui/admin/system', kinds: admins, walk: systemScanners },

@@ -18,6 +18,7 @@ import {
   seedUpstreamRegistries,
   seedUsage,
   syncAdvisories,
+  syncEndOfLife,
 } from './seed';
 import { authFile, edge, outDir, stateDir } from './paths';
 import { seedMalwareContent, seedMalwareVerdicts } from './malware';
@@ -91,6 +92,8 @@ export default async function setup(): Promise<void> {
     // verdicts, after the long sync so that the worker's own record of the signature files is done (R-SIG-035 to R-SIG-038).
     await seedSignatureSettings(admin);
     await syncAdvisories(admin);
+    // After the content, whose runtimes it judges (R-VULN-056).
+    await syncEndOfLife(admin);
     // Not while the trust job judges the rows of an earlier epoch again: it would overwrite the seed's (signatures.ts trustSettled).
     await trustSettled(admin);
     seedSignatures();

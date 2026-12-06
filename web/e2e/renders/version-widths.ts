@@ -36,7 +36,7 @@ export async function* widestRow(page: Page): AsyncGenerator<string> {
         grade: 'E',
         open: { critical: 2, high: 40, medium: 900, low: 203, none: 0, unknown: 0 },
         fixable: 112,
-            checkedAt: new Date(Date.now() - 3 * 3_600_000).toISOString(),
+        checkedAt: new Date(Date.now() - 3 * 3_600_000).toISOString(),
         evaluation: 'evaluated',
         state: 'checked',
         stateSince: null,
