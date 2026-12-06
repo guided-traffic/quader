@@ -2496,12 +2496,14 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   key's session and does not end it on a request, the start ends it (the older replicas of a rollout that declares a key must not end
   the newer ones' sessions); the series of a sign-in is created at 0 at the start of a replica with the account enabled, so the alert
   sees the first one; a chart test now checks that every label an alert selects is a label of the registered family (the first
-  build of the alert selected `auth_method`, which matches nothing). Tests: unit `TestR_AUTH_048_*` in `internal/auth/oidc` (the
+  build of the alert selected `auth_method`, which matches nothing). Found by the rotation tests of the area `login` on the way: the
+  first statement that ends a removed key's sessions ended every password session at the start of a replica without a key (`x = ANY`
+  of an empty array is false even for a null `x`); fixed before landing. Tests: unit `TestR_AUTH_048_*` in `internal/auth/oidc` (the
   verifier with a software authenticator for ES256, EdDSA, RS256 and nine refusals, the sealed cookie, the RP ID, a refused key
   without a statement or a slot; under 1 s, bytes, RSA key generation the longest), `internal/config` (the key list's rules, about
   0.3 s), `internal/api/login` and `internal/api/v1` (ms); integration `TestR_AUTH_048_ASecurityKeySignsInOnEveryReplica` in
-  `test/integration/login` (two replicas, about 15 Argon2id verifications, about 12 s, bytes); chart: the two rule tests of the alert and
-  the label check (promtool, about a second). CI: unit about +1 s, integration shard of `login` about +12 s, chart about +1 s; 0 per
+  `test/integration/login` (two replicas, about 15 Argon2id verifications, 19 s on the loaded host, bytes); chart: the two rule tests of the alert and
+  the label check (promtool, about a second). CI: unit about +1 s, integration shard of `login` about +19 s, chart about +1 s; 0 per
   format.
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
