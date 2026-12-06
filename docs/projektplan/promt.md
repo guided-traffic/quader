@@ -2211,6 +2211,8 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   Not verified: MinIO's and Ceph's codes against the products themselves (from their documentation, tested against a fake store).
 - **Built (2026-12-06), Option A and "a", on the builder's branch, not yet landed**
   (Q-UI-1708, specified with the column when it lands).
+- **Built (2026-12-06), Option A and "a", on the builder's branch, not yet landed**
+  ([Q-UI-1708](../spec/api-and-ui.md#q-ui-1708--a-list-shows-vulnerabilities-and-malware-scan-apart-where-it-has-the-room-and-joined-where-it-has-not-each-line-naming-its-subject)).
   **Words:** the grade's statement "no vulnerabilities", "1 vulnerability", "N vulnerabilities · M fixable" (German "keine Schwachstellen",
   "N Schwachstellen · M behebbar"), every N/A state with its subject (`checkSummary`: "Vulnerability scan queued", "No vulnerability
   scanner", German "Schwachstellen-Prüfung wartet", "Kein Schwachstellen-Scanner"); the malware mark "No malware", "Malware found",

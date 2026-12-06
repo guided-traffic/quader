@@ -15156,6 +15156,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1706](spec/api-and-ui.md#q-ui-1706--a-remotes-cache-expiry-is-a-choice-whose-default-keeps-every-file) | A remote's cache expiry is a choice whose default keeps every file | Decided by the development agent under the same rule | — | — |
 | [Q-UI-1707](spec/api-and-ui.md#q-ui-1707--a-packages-versions-are-read-again-for-the-marks-of-a-cleanup-run) | A package's versions are read again for the marks of a cleanup run | Decided by the development agent under the owner's rule "no view needs a reload" (2026-11-24) | — | — |
 | [Q-UI-1709](spec/api-and-ui.md#q-ui-1709--used-by-marks-only-a-range-that-does-not-hold-the-version-or-cannot-be-read) | Used by marks only a range that does not hold the version or cannot be read | Decided by the development agent on 2026-12-06 | (a) A mark only for the exceptions: **other version**, a neutral badge, where the range does not hold; **range not read**, muted, where it cannot be told; nothing where it holds; the sentence with both values on hover and focus | — |
+| [Q-UI-1708](spec/api-and-ui.md#q-ui-1708--a-list-shows-vulnerabilities-and-malware-scan-apart-where-it-has-the-room-and-joined-where-it-has-not-each-line-naming-its-subject) | A list shows Vulnerabilities and Malware scan apart where it has the room and joined where it has not, each line naming its subject | Decided by the owner on 2026-12-06 | — | — |
 
 </details>
 

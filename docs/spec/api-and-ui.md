@@ -4499,7 +4499,8 @@ Priority: **MVP** · Covers: UI-008, ART-048
 - Table (Q-UI-314): the package (its name, its format after the name, with its description as the muted second line, never cut),
   **Latest**, the latest version (the word of a repository's package table,
   [Q-UI-432](#q-ui-432--the-package-list-says-latest-as-the-package-table-of-a-repository-does)) with when it was published under it,
-  its **Vulnerabilities** and **Malware scan** (R-UI-094, R-UI-255, one column **Security** where the rows carry both), and at the
+  its **Vulnerabilities** and **Malware scan** (R-UI-094, R-UI-255; where the rows carry both, apart where the table has the room and
+  one column **Security** where it has not, [Q-UI-1708](#q-ui-1708--a-list-shows-vulnerabilities-and-malware-scan-apart-where-it-has-the-room-and-joined-where-it-has-not-each-line-naming-its-subject)), and at the
   row's end the button of the format's client verb with the latest version's commands
   ([R-UI-269](#r-ui-269--every-list-of-things-a-client-fetches-offers-its-command)). The format is its icon and its name, small and
   muted as a second line is, never the icon alone (the icon is the format owner's logo where the owner's terms allow it, else the
@@ -7956,13 +7957,14 @@ their severity (R-VULN-022). The list shows the grade; the bar and the facts are
 - **A list of packages shows its newest versions' grades and malware scans** (the owner, 2026-11-29, on his Bastion's project tab
   Packages: "Wieso sehe ich im Bastion die Vulnerabilities nicht mehr? … Im Allgemeinen sollen auf der Übersichtsseite immer die
   Vulnerabilities und Malware-Analyse der neusten veröffentlichten Version stehen"): every list of packages, at the main installation
-  and at a Bastion, shows both in one column **Security**, the grade over the malware scan's word (R-UI-255), sorted by the grade, one help
-  for every list's rows (`packageSecurityColumns` of [security-cell.ts](../../web/src/app/shared/vulnerability/security-cell.ts); the
-  owner's "#114: Option e" of 2026-12-04, H-2173). A list with grades and no malware states keeps **Vulnerabilities**
-  (`packageGradeColumn` of [grade-words.ts](../../web/src/app/shared/vulnerability/grade-words.ts)); a repository's opened versions show
-  the same column with the size under the version. With it a list of packages is a
-  table at 1,440 px and stacks at 1,024 px, the Bastion's too, as a repository's list does
-  ([Q-UI-1666](#q-ui-1666--a-repositorys-image-and-package-list-is-a-table-at-1440-px-in-both-languages-a-header-longer-than-its-values-may-wrap-and-the-name-takes-10-rem-at-least)).
+  and at a Bastion, shows both: the two columns **Vulnerabilities** and **Malware scan** where the list has the room for them, and one
+  column **Security**, the grade over the malware scan's word (R-UI-255), where it has not (the owner's "#114: Option e" of 2026-12-04,
+  H-2173, and his "a" of 2026-12-06, [Q-UI-1708](#q-ui-1708--a-list-shows-vulnerabilities-and-malware-scan-apart-where-it-has-the-room-and-joined-where-it-has-not-each-line-naming-its-subject)).
+  The list decides by its own room, before it stacks (R-UI-174). Both forms sort by the grade, and each column's help says what it means
+  for every row, **Security**'s for both lines (`securityColumns` of [security-cell.ts](../../web/src/app/shared/vulnerability/security-cell.ts),
+  `gradeColumn` of [grade-words.ts](../../web/src/app/shared/vulnerability/grade-words.ts)). A list with grades and no malware states
+  keeps **Vulnerabilities** alone; a repository's opened versions decide the same way, with the size under the version. Each line names
+  its subject ("no vulnerabilities", "No malware", the owner's "Option A" of 2026-12-06).
 
 *Built on 2026-11-29:* `package-table.ts` (a project's packages and the Bastion's), `search-results.ts`, `namespace-page`, the column
 shared with `repository-items.ts`. English and German.
@@ -8345,8 +8347,10 @@ owner's reference screen's; its look is Quader's own.
   [Q-UI-1191](#q-ui-1191--a-version-shows-three-tags-and-n-more-whose-tooltip-names-the-others)), and the mark **Pre-release**; under
   them the version's size as a muted line, an image's beside its digest, with no column and no sort of its own (R-API-080: a size that is
   not known is the shared no-value with a title that says why, a partial size has **≥** before it and a title that says what it counts)),
-  **Security** (the grade of R-UI-112 on the row's first line and the malware scan's word of R-UI-255 under it, each opening its own
-  details; it sorts by the grade; the grade's counts wrap between their parts. A table without grades keeps **Malware scan** alone (an
+  **Vulnerabilities** and **Malware scan** where the table has the room for both on one line each, else **Security** (the grade of
+  R-UI-112 on the row's first line and the malware scan's word of R-UI-255 under it), decided by the table's own room
+  ([Q-UI-1708](#q-ui-1708--a-list-shows-vulnerabilities-and-malware-scan-apart-where-it-has-the-room-and-joined-where-it-has-not-each-line-naming-its-subject));
+  each value opens its own details; the grade's column and **Security** sort by the grade; the grade's counts wrap between their parts. A table without grades keeps **Malware scan** alone (an
   Ansible collection, a Debian package), one without malware states **Vulnerabilities** alone; grades show only when the answer carries
   one other than N/A: a format that is not scanned and a package of internal names are N/A in every row, Q-UI-377), **Published** (an image's
   **Pushed**, or **Fetched** where only remote repositories hold its newest version, [Q-UI-1314](#q-ui-1314--an-images-date-is-pushed-or-fetched-on-every-screen)),
@@ -8372,9 +8376,10 @@ Acceptance criteria:
 
 - Unit: of 120 versions the table shows 50, then 100 after **Load more**, and 50 again after a new search; `beta` narrows to the
   pre-release, `latest` to the version the tag points at; each column's sort orders the rows and is the address's; the grade cell
-  of `E` with 1,145 findings and 112 with a fix reads "1,145 findings · 112 fixable" beside its shield (R-UI-091: the letter is
-  the shield's and is not written again); with grades and malware states the column **Security** holds the grade over the malware
-  scan's word and sorts by the grade, and the size stands under the version (`package-detail.spec.ts`, `package-versions-model.spec.ts`).
+  of `E` with 1,145 findings and 112 with a fix reads "1,145 vulnerabilities · 112 fixable" beside its shield (R-UI-091: the letter is
+  the shield's and is not written again); with grades and malware states the rows carry the pair **Vulnerabilities** and **Malware
+  scan** and the column **Security**, which holds the grade over the malware scan's word, and the grade's column and **Security** sort by
+  the grade (Q-UI-1708), and the size stands under the version (`package-detail.spec.ts`, `package-versions-model.spec.ts`).
 - Rendered (rule 11): the package pages of npm (`@acme/ui-kit`, the many-version `chart-render-kit` filtered and sorted by grade,
   `image-convert-tools`, the longest name), the image `portal/web`, the NuGet, Debian and Ansible packages of the seed, as plain
   user, power user and administrator; the image `tools/agent` of the remote `platform/image-cache`, whose tags show a known size, a
@@ -8448,8 +8453,9 @@ fix. The page that opened before said **Vulnerabilities (1145)** in its tab and 
 numbers whose relation the reader had to know.
 
 - `<quader-grade>` (R-UI-143; `<quader-version-grade>` until 2026-11-18) shows the shield, which carries the letter, and "1,145
-  findings · 112 fixable" (the sum of `open` and `fixable` of the
-  grade, R-VULN-040), "no findings" for S, "not scanned" for N/A; its tooltip names the rule of the letter and every count. The
+  vulnerabilities · 112 fixable" (the sum of `open` and `fixable` of the
+  grade, R-VULN-040), "no vulnerabilities" for S, the state with its subject for N/A ("Vulnerabilities not scanned"; the owner's "Option
+  A" of 2026-12-06, Q-UI-1708); its tooltip names the rule of the letter and every count. The
   versions table and the version page's facts show it; the card of each repository on the tab keeps the rule and the bar
   ([Q-UI-454](#q-ui-454--a-version-says-its-grade-total-and-fixable-findings-once-the-tab-carries-no-count)).
 - The tab **Vulnerabilities** carries no count.
@@ -8457,8 +8463,8 @@ numbers whose relation the reader had to know.
 Acceptance criteria:
 
 - Unit: the grade E with 13 Critical, 160 High, 113 Medium, 16 Low and 843 Unknown of which 112 have a fix reads "1,145
-  findings · 112 fixable" beside the shield E, and "Grade E · 1,145 findings · 112 fixable" as text; S "no findings"; N/A "not
-  scanned"; the tab's label is "Vulnerabilities".
+  vulnerabilities · 112 fixable" beside the shield E, and "Grade E · 1,145 vulnerabilities · 112 fixable" as text; S "no
+  vulnerabilities"; N/A its state with its subject; the tab's label is "Vulnerabilities".
 
 ### R-UI-120 · Set up client is one page of a repository
 Priority: **MVP** · Covers: quader-only
@@ -8707,21 +8713,27 @@ decides the letter ("2 High" beside the shield C), the package's versions table 
 reader sees the two one after the other ([Q-UI-556](#q-ui-556--a-repositorys-list-of-packages-says-a-grade-as-the-versions-table-does)).
 
 - `<quader-grade>` ([grade.ts](../../web/src/app/shared/vulnerability/grade.ts)) is the one statement of a grade beside its shield:
-  the total of the open findings and how many have a fix ("1,145 findings · 112 fixable"), "no findings" without one, "not scanned"
-  for N/A, and "OS end of life" last for an image whose OS is ("OS end of life" alone when it has no finding). The letter stands on
-  the shield only (R-UI-091, revised 2026-11-18); a screen reader hears "Grade E · 1,145 findings · 112 fixable". Its tooltip is the
-  rule of the letter and every count.
+  the total of the open findings and how many have a fix ("1,145 vulnerabilities · 112 fixable"), "no vulnerabilities" without one,
+  the state of an N/A grade with its subject ("Vulnerability scan queued", "No vulnerability scanner", `checkSummary` of
+  [grade-words.ts](../../web/src/app/shared/vulnerability/grade-words.ts)), and "OS end of life" last for an image whose OS is ("OS end
+  of life" alone when it has no finding). Each names its subject, the result first, in the form of the malware scan's word beside it
+  (the owner's "Option A" of 2026-12-06, [Q-UI-1708](#q-ui-1708--a-list-shows-vulnerabilities-and-malware-scan-apart-where-it-has-the-room-and-joined-where-it-has-not-each-line-naming-its-subject)).
+  The letter stands on the shield only (R-UI-091, revised 2026-11-18); a screen reader hears "Grade E · 1,145 vulnerabilities · 112
+  fixable". Its tooltip is the rule of the letter and every count.
 - It stands in the column **Vulnerabilities** of a repository's list of packages and of the versions an opened row lists, in the
   versions table of a package and in the facts of a version: four places, one wording. The card of a version's page keeps the
   deciding count, the rule and the bar (R-UI-093).
-- Each part of the statement stays on one line; where the cell is narrow, the statement breaks between its parts.
+- A count stays with its word, and the dot leads the part after it ("· 112 fixable"); where the cell is narrow, the statement breaks
+  between its parts, and a phrase of one part ("Vulnerabilities not matched") between its words where the cell is narrower
+  than it (Q-UI-1708: on one line, it stacked the search's packages at 1,024 px). In the joined column **Security** the malware scan's
+  word under it wraps the same way; elsewhere it keeps one line. Its warning's colour is the text's, not a status of one line.
 
 Acceptance criteria:
 
 - Unit (`grade-components.spec.ts`): E with 13 Critical, 160 High, 113 Medium, 16 Low and 843 Unknown of which 112 have a fix reads
-  "Grade E · 1,145 findings · 112 fixable", its tooltip "More than 5 Critical: 13 Critical · …"; S "no findings", N/A "not
-  scanned", an image at its end of life "OS end of life". Unit (`repository-content.spec.ts`): the list of an npm repository and its
-  opened row say "5 findings · 1 fixable" for C with 2 High and 3 Low of which 1 has a fix.
+  "Grade E · 1,145 vulnerabilities · 112 fixable", its tooltip "More than 5 Critical: 13 Critical · …"; S "no vulnerabilities", a
+  queued N/A "Vulnerability scan queued", an image at its end of life "OS end of life". Unit (`repository-content.spec.ts`): the list
+  of an npm repository and its opened row say "5 vulnerabilities · 1 fixable" for C with 2 High and 3 Low of which 1 has a fix.
 - Rendered (rule 11): `repository-npm-vendor`, `repository-oci` and `package-npm-graded` at 1440 and 390 px.
 
 ### R-UI-144 · An empty repository says what fills it, and for whom
@@ -9427,6 +9439,12 @@ renders, 2026-11-18).
   word and the help sign beside the arrow; the lists of a repository's images and packages are tables at 1,440 px with the side bar in
   English and German, and stack at 1,024 px with it
   ([Q-UI-1666](#q-ui-1666--a-repositorys-image-and-package-list-is-a-table-at-1440-px-in-both-languages-a-header-longer-than-its-values-may-wrap-and-the-name-takes-10-rem-at-least)).
+- Before it stacks, a list with a pair of columns joins them (`pair` of
+  [data-table.ts](../../web/src/app/shared/ui/data-table.ts)): **Vulnerabilities** and **Malware scan** stand apart where the table fits
+  with the two at their natural widths and every other column at its least, and as one column **Security** where it does not; only where
+  the joined form does not fit at its least either do the rows stack, and a block then shows **Security**. The tables of a group switch
+  together (R-UI-277), and the decision is a function of the widths alone, so it is the same each time it is measured at one width
+  ([Q-UI-1708](#q-ui-1708--a-list-shows-vulnerabilities-and-malware-scan-apart-where-it-has-the-room-and-joined-where-it-has-not-each-line-naming-its-subject)).
 - A stacked row is the name with its actions on the first line, then one line per field: its column's name in a column as wide as
   the list's longest name, at most two fifths of the list, and its value beside it, so a field stands at the same place in every
   block ([Q-UI-1050](#q-ui-1050--a-stacked-row-is-a-grid-of-names-and-values-one-field-a-line)). The column is never narrower than
@@ -12253,16 +12271,22 @@ gerne, wie lange dieser Scan her ist, welchen Stand der Malware Scanner zu diese
 es heute von diesem Scanner gibt? Welche Version hat der Stand heute und wann haben wir diese heruntergeladen?"
 
 - **The mark** (`<quader-malware-mark>`, [malware-mark.ts](../../web/src/app/shared/malware/malware-mark.ts)): the state in one word
-  ([Q-UI-1510](#q-ui-1510--one-word-per-state-checked-malware-not-checkable-unchecked-released)), **Checked**, **Malware**, **Not
-  checkable**, **Unchecked** or **Released**, with a glyph before it, as a button whose details open on demand (R-UI-256). The word comes
-  from the member `malware` of the answer (R-MAL-039): a file's verdict, or a unit's, decided by its worst stored part (Q-MAL-128).
+  ([Q-UI-1510](#q-ui-1510--one-word-per-state-checked-malware-not-checkable-unchecked-released)), naming its subject, the result first,
+  in the form of the grade's statement beside it (the owner's "Option A" of 2026-12-06,
+  [Q-UI-1708](#q-ui-1708--a-list-shows-vulnerabilities-and-malware-scan-apart-where-it-has-the-room-and-joined-where-it-has-not-each-line-naming-its-subject)):
+  **No malware**, **Malware found**, **Malware not checkable**, **Malware unchecked** or **Malware released** (German **keine Malware**,
+  **Malware gefunden**, **Malware nicht prüfbar**, **Malware ungeprüft**, **Malware freigegeben**), with a glyph before it, as a button
+  whose details open on demand (R-UI-256). The word comes from the member `malware` of the answer (R-MAL-039): a file's verdict, or a
+  unit's, decided by its worst stored part (Q-MAL-128). A status badge keeps the short words of its approved sheet beside its label
+  **Malware scan** (R-MAL-043).
 - **How current a check is** ([Q-UI-1511](#q-ui-1511--the-tone-and-the-glyph-of-checked-say-how-current-the-check-is)): **Checked** is
   green with a shield (`verified_user`) while its recheck is not overdue, under today's signatures or older ones (`age` `current`,
   `older`, `due`); amber with a shield and a question mark (`gpp_maybe`) once it is overdue; in the text's colour with a plain shield
   (`shield`) where no class is known (a copy without its check's set, R-UI-258). How old the signatures were the details say (then and
-  today). **Malware** is red, **Not checkable** amber, **Unchecked** neutral and amber where the installation lacks a scanner or
-  signatures (Q-UI-1214), **Released** neutral. The colour is never alone: the word, the glyph's shape and the accessible name ("Malware
-  scan: Checked, under older signatures. Details") carry the state.
+  today). **Malware found** is red, **Malware not checkable** amber, **Malware unchecked** neutral and amber where the installation lacks
+  a scanner or signatures (Q-UI-1214), **Malware released** neutral. The colour is never alone: the word, the glyph's shape and the
+  accessible name ("Malware scan: No malware, under older signatures. Details") carry the state. (**Checked** names the clean state of
+  the decision records before 2026-12-06, the mark's **No malware**.)
 - **Where it stands** (every place that lists or shows an artifact, in every format;
   [Q-UI-1513](#q-ui-1513--a-column-malware-scan-in-every-list-of-artifacts-its-help-said-for-the-lists-rows),
   [Q-UI-1516](#q-ui-1516--a-versions-page-shows-the-mark-beside-its-grade-its-files-and-each-image-part-the-file-page-keeps-its-sentence)):
@@ -12271,8 +12295,9 @@ es heute von diesem Scanner gibt? Welche Version hat der Stand heute und wann ha
   remote's stored versions in the tab Upstream, the tab Downloads for a row that names a stored version); in a folder of files (a file's
   row; a folder has none); on a version's page beside its grade, in its **Files** tab per file and in an image's parts per manifest,
   config and layer; at the end of each line of **Used by**; and on a file's page as its fact **Malware scan**, with the sentence it had.
-  A list of packages or versions that shows grades too has the mark under the grade in one column **Security** (the owner's "#114: Option
-  e" of 2026-12-04, R-UI-110, R-UI-094). A list shows the column while its answer carries the member, which it does while the scanning is on (Q-MAL-130); the ClamAV
+  A list of packages or versions that shows grades too has its column **Malware scan** beside **Vulnerabilities** where it has the room,
+  and the mark under the grade in one column **Security** where it has not (the owner's "#114: Option e" of 2026-12-04 and his "a" of
+  2026-12-06, R-UI-110, R-UI-094, Q-UI-1708). A list shows the column while its answer carries the member, which it does while the scanning is on (Q-MAL-130); the ClamAV
   definitions, a `.deb`'s files and an upstream's search hits carry none (R-MAL-001, nothing stored). A row of such a list whose answer
   carries no member (a folder, a version not stored) shows the dash in the column
   (`<quader-no-value>`, R-UI-146), never an empty cell.
@@ -33688,7 +33713,12 @@ backend), so option (a)'s "Against" is gone.
 
 Status: **Decided by the development agent on 2026-11-27** (W-36's plan, B.2, built) — selected from the options below; it stands until the
 owner objects. R-UI-255. It amends Q-UI-876's words for the lists. Which tone a **Checked** takes the owner revised
-on 2026-11-29 (green while not overdue, Q-UI-1511); the words stand.
+on 2026-11-29 (green while not overdue, Q-UI-1511). **The words revised by the owner on 2026-12-06** ("Option A",
+[Q-UI-1708](#q-ui-1708--a-list-shows-vulnerabilities-and-malware-scan-apart-where-it-has-the-room-and-joined-where-it-has-not-each-line-naming-its-subject)):
+each names its subject, the result first, as the grade's statement beside it does: **No malware**, **Malware found**, **Malware not
+checkable**, **Malware unchecked**, **Malware released** (German **keine Malware**, **Malware gefunden**, **Malware nicht prüfbar**,
+**Malware ungeprüft**, **Malware freigegeben**). The states, tones and glyphs stand; a status badge keeps the short words below beside
+its label **Malware scan**.
 
 Context: the owner, 2026-11-26: "vielleicht besser mit kurzem Text damit der Zustand mit einem Wort transportiert werden kann".
 
@@ -36143,6 +36173,89 @@ objects. R-UI-282, R-UI-213.
 A package page reads its versions again only when its summary changes (a version added, removed or downloaded). A mark changes no summary.
 The page now reads them every minute while a version carries a mark (its **Keep** and its deletion show) and every fifth minute otherwise (a
 mark a run set shows): one request per 500 versions every five minutes for a page that is seen.
+### Q-UI-1708 · A list shows Vulnerabilities and Malware scan apart where it has the room and joined where it has not, each line naming its subject
+
+Status: **Decided by the owner on 2026-12-06**, in two answers. First, on the column **Security** of the Upstream registries' packages
+("[S] keine Befunde" over "✓ Geprüft"): "Wieso bekomme ich bei Schwachstellen so eine unübersichtliche Darstellung? Schwachstellen sind
+ohne Befund und Malware konnte auch nicht gefunden werden. Das ware doch mal zwei Befunde", and of the three options put to him: "Option
+A". Then: "Können wir nicht auch wenn der Platz nicht ausreicht eine Spalte anzeigen, es bei ausreichend großem Monitor dann aber in
+getrennten Spalten darstellen? (Die mit Option A entschiedene Umbenennung soll weiter durchgeführt werden", and of two: "a". By his rule a
+pattern decided at one place applies wherever the same thing shows (2026-11-19). R-UI-094, R-UI-110, R-UI-112, R-UI-143, R-UI-174,
+R-UI-255; revises Q-UI-1510's words and H-2173's one column.
+
+**The words (Option A).** Each line of the cell names its subject, the result first, and both checks speak in the same form:
+
+| State | English | German |
+|---|---|---|
+| A grade with findings | "2 vulnerabilities · 2 fixable", "1 vulnerability · 0 fixable" | "2 Schwachstellen · 2 behebbar", "1 Schwachstelle · 0 behebbar" |
+| A grade without | "no vulnerabilities" ("OS end of life" stays as it is) | "keine Schwachstellen" |
+| N/A (`checkSummary`) | "Vulnerability scan queued", "… running", "… failed", "… off", "No vulnerability scanner", "No vulnerability database", "No vulnerability advisories", "Vulnerabilities not matched" (also for an internal name, whose reason the details say), "Vulnerabilities not scanned (no image)", "Vulnerabilities not checked yet", "Vulnerabilities unchecked", "Vulnerabilities not scanned" | "Schwachstellen-Prüfung wartet", "… läuft", "… fehlgeschlagen", "… aus", "Kein Schwachstellen-Scanner", "Keine Schwachstellen-Datenbank", "Keine Schwachstellen-Advisories", "Schwachstellen nicht abgeglichen", "Schwachstellen nicht geprüft (kein Image)", "Schwachstellen noch nicht geprüft", "Schwachstellen ungeprüft", "Schwachstellen nicht geprüft" |
+| The malware scan (`malwareMarkLook`) | "No malware", "Malware found", "Malware not checkable", "Malware unchecked", "Malware released" | "keine Malware", "Malware gefunden", "Malware nicht prüfbar", "Malware ungeprüft", "Malware freigegeben" |
+
+They stand wherever the same states show as a word: every list's grade (`<quader-grade>`) and mark (`<quader-malware-mark>`), in the joint
+column and in the two columns, in lists that show only one of them, a version's facts and a file's fact (whose sentence beside the mark
+says "checked with the ClamAV database of …", no longer "No malware found …", which the mark now says). The signatures' age and the
+phrases stay in the accessible name and the details. Decided by the development agent: **Released** reads "Malware released": the state
+is a person's release of bytes for download whatever their verdict (R-MAL-025), and the form keeps the subject first as the other states
+of the mark do; the details say who released it and what was found. The N/A states take "Vulnerability scan" or "Vulnerabilities" as
+their subject in the same form; the card of a version's tab, whose heading names the subject, keeps the bare word (`checkWord`). A status
+badge keeps its short words beside its label **Malware scan**, which names the subject: its pictures are the sheet the owner approved on
+2026-12-01 (R-MAL-043), and whether they follow is his to say.
+
+**The form (a).** `TableColumn.pair` of [data-table.ts](../../web/src/app/shared/ui/data-table.ts): `split` on **Vulnerabilities** and
+**Malware scan**, `joined` on **Security** after them (`securityColumns` of
+[security-cell.ts](../../web/src/app/shared/vulnerability/security-cell.ts)). A row has a cell for each of the three; the table marks each
+with its form (`data-pair`) and the stylesheet hides the form it does not show (the host's class `pair-joined`). The table decides by its
+own room, before it stacks (R-UI-174): apart where it fits with the pair's two columns at their natural widths and every other column at
+its least (`splitNeed`), joined where it does not, stacked (joined) where the joined form does not fit at its least either. Not a
+viewport's width: a table beside the pinned side bar, in the search or at the Bastion has less room than the screen, and German words
+are longer. Apart at the least widths alone would split a table whose two values then wrap, which reads worse than the joined column
+whose two lines each keep their line. The decision is a function of widths measured in a known state, each form laid out and measured in
+the same task, so it is the same each time at one width and nothing flickers. A group's tables (R-UI-277) report both forms and switch
+together: apart only where every table of the group has the room (`pairForm` of
+[table-group.ts](../../web/src/app/shared/ui/table-group.ts)). A cell across the row (`data-row-span`, the versions opened under a
+package's row) spans the columns shown. Both forms sort by the grade where the list sorts by it; each column's help says what it means
+for every row, **Security**'s for both lines.
+
+| Option of the form | What it means | For | Against |
+|---|---|---|---|
+| (a) The table decides by its own room (**chosen**) | Apart, joined, stacked, measured as stacking is | A table narrower than the screen (side bar, search, Bastion) and longer German words decide for themselves | Three cells per row where both show |
+| (b) A fixed screen width (apart from 1,440 px) | A media query | Simple | Wrong wherever the table has less room than the screen |
+
+To keep the joined column narrow, a phrase of the grade's statement and, in that column, the malware scan's word wrap between their
+words where the cell is narrower than they are (a count keeps its word, R-UI-045), and the dot of the statement leads the part after it.
+The joined column keeps 8 px before its text and 4 px after it instead of 12 and 12, and a column of figures in a list of packages
+(Versions, Downloads: a header wider than its numbers) 8 px each side: so the German lists stay tables at 1,024 px beside the side bar,
+as Q-UI-1702 and H-2173 hold them. The joined cell's lines wrap from 11 rem on, so its natural width leaves the name, which prefers the
+room, what it needs: at one line, "Keine Schwachstellen-Datenbank" took a German image list's name to its least and broke its "Weniger
+anzeigen". A narrower name was tried and refused: below 9 rem a repository's row broke "Mehr anzeigen" (99 px)
+and "portal/gateway" inside themselves. Measured on 2026-12-06 in instance 2 of the UI profile with the render seed's rows, German, the
+table's own measurement against its room (each column at its least, the table at no width):
+
+| List (German) | Room at 1,024 px | Joined, with 12 px | Joined, now | Form at 1,024 px | At 1,440 px |
+|---|---|---|---|---|---|
+| A repository's npm packages, `npm-vendor` (Package 168, Latest 139, Versions 85, Security 180, Downloads 92, Actions 32) | 697 | 722 | 694 | joined | apart |
+| A NuGet package's versions with the widest row of `package-nuget-widest-row` (Version 170, Security 180, Published 146, Last download 150, Actions 48) | 697 | 706 | 694 | joined | apart |
+| A package's versions (`@acme/build-helpers`), a project's packages, the search's packages, the Upstream registries' packages | 697 | fits | fits | joined | apart |
+
+English needs less in each and keeps every list a table at 1,024 px. The Bastion has no side bar and more room.
+
+Code: [data-table.ts](../../web/src/app/shared/ui/data-table.ts), [table-group.ts](../../web/src/app/shared/ui/table-group.ts),
+[_list-screens.scss](../../web/src/styles/_list-screens.scss), [security-cell.ts](../../web/src/app/shared/vulnerability/security-cell.ts),
+[grade-words.ts](../../web/src/app/shared/vulnerability/grade-words.ts), [malware-mark.ts](../../web/src/app/shared/malware/malware-mark.ts);
+the lists `package-table.ts`, `search-results.ts`, `namespace-page`, `repository-items.ts`, `repository-item-versions.ts`,
+`package-detail-view` (both applications).
+
+**Checked by:** unit tests `A pair of columns apart or joined (R-UI-174)` of [data-table.spec.ts](../../web/src/app/shared/ui/data-table.spec.ts) (apart, joined,
+stacked joined; stable at a width; the cells' forms, the span, the stacked names) and `R-UI-277 the tables of a group show their pair …` of
+[table-group.spec.ts](../../web/src/app/shared/ui/table-group.spec.ts) (a group switches together), the words in
+[grade-words.spec.ts](../../web/src/app/shared/vulnerability/grade-words.spec.ts) (every N/A state, the German build) and
+[malware-mark.spec.ts](../../web/src/app/shared/malware/malware-mark.spec.ts); the render check `pair` (`pairs` of a screen in
+`screens.ts`: apart at 1,440 px, joined at 1,024 px) on `malware-marks-packages` (a project's packages) and `malware-marks-versions`
+(a package's versions), in English and German.
+
+**Applied in the spec:** R-UI-094, R-UI-110, R-UI-112, R-UI-143, R-UI-174, R-UI-255; Q-UI-1510; H-2173; malware-scanning.md R-MAL-003
+and the section Scanning.
 
 ## What this does not cover
 
@@ -36192,6 +36305,11 @@ holders differ, Q-UI-457) stacks it at 1,024 px, as a list of more columns than 
 ([Q-UI-1702](#q-ui-1702--a-list-of-packages-has-no-columns-format-and-updated)): every list of packages keeps the same 12 px each side
 (`.package-list` beside `.versions-table` in [_list-screens.scss](../../web/src/styles/_list-screens.scss)), with the format after the
 name and the time under the version; a project's list then needs 538 px of the 697 in German, a repository's npm list 682.
+
+*Extended on 2026-12-06* by the owner's "a" ([Q-UI-1708](#q-ui-1708--a-list-shows-vulnerabilities-and-malware-scan-apart-where-it-has-the-room-and-joined-where-it-has-not-each-line-naming-its-subject)):
+the column **Security** is the joined form of the pair **Vulnerabilities** and **Malware scan**, which a table shows apart where it has the
+room; at 1,024 px beside the side bar the tables of versions keep the joined form measured above, and the words of each line name their
+subject ("keine Schwachstellen", "keine Malware").
 
 ### H-2172 · An image's date word follows the version's holders, not each row
 

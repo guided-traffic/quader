@@ -29,7 +29,7 @@ Where several such repositories hold the package, choose one under **Repository*
 | Badge | Says |
 |---|---|
 | Vulnerabilities | The grade and the count that decides it, such as `B · 4 Medium`; `N/A · Not scanned` for a format that is not scanned |
-| Malware scan | **Checked**, **Checked · recheck overdue**, **Malware**, **Not checkable**, **Unchecked** or **Released** |
+| Malware scan | **Checked**, **Checked · recheck overdue**, **Malware**, **Not checkable**, **Unchecked** or **Released**: the badge's label names the subject, so its words are shorter than a list's ("No malware", "Malware found") |
 | Signature | **Verified · public**, **Verified · internal**, **Signed · signer not trusted**, **Invalid signature** or **No signature** |
 
 - A badge of a package follows its newest version; a badge of a version stays with that version.
