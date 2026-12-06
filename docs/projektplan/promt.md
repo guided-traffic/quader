@@ -2182,6 +2182,24 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   0.01 s), `TestR_AUTHZ_024_TheEffectiveReadTakesOneCoordinate` (`internal/api/v1`, the parameters, under 0.01 s); integration `TestR_AUTHZ_024_EffectiveReadGate` (area `authz`, in process, no package bytes: its six reads 0.13 s, the
   two-replica world it builds 11.4 s on the loaded machine of 2026-12-06, about 2 s unloaded). Per CI leg: unit +0.01 s, the shard of
   `authz` +2 s, web +0, e2e 0; with 25 formats the same. The screens are A4.
+- **#32 A3 built (the section Names of a repository's settings, web; on A1 and A2), in a builder's worktree, landing pending.** A local
+  repository whose format has claims gets the closed section **Names** after **Access details** ([R-UI-087](../spec/api-and-ui.md#r-ui-087--the-repositorys-settings-page),
+  [Q-UI-1730](../spec/api-and-ui.md#q-ui-1730--a-repositorys-names-are-a-closed-section-of-its-settings-one-row-per-claim)): one row
+  per manual claim with **Name or prefix**, **Applies** (for a holder of `repositories:write-config`) and **Reserved for**, the person
+  field of many; **Lift the reservation** for one whose last owner was deleted; the number of names claimed by a first publish; one
+  **Save changes** of every manual claim with `If-Match` through the shadowing confirmation and recent authentication, a 412 that only
+  an automatic claim caused written again on the new tag; read again every 30 s while open; a Maintainer finds it under the reduced
+  view's facts. The person field (R-UI-150, R-UI-152) gains the kind **CI mapping** of the project, a list it searches itself (the
+  project's members, for a Maintainer, [Q-UI-1731](../spec/api-and-ui.md#q-ui-1731--the-person-field-searches-the-members-a-maintainer-reads-and-names-a-projects-ci-mapping)),
+  a help sign and the members' rows for its chips. Decided by the development agent (Q-UI-1730, Q-UI-1731): rows of one form, not a
+  dialog per claim; **Applies** only for whoever may write `global`, a stored `global` claim leaving a Maintainer reading; a closed
+  reservation kept by `[]` until lifted; a Maintainer searches the members, never a widened lookup. Open: a Maintainer is not told that
+  ownership is off (H-2660); the members source is unpaged (H-2661). Manual: [repositories.md](../manual/administer/repositories.md#settings-every-repository-has) (a row of the settings),
+  no screenshot. Tests: web unit `repository-names.spec.ts` (12 cases, fakes, no data, about 1.5 s) and two cases in
+  `principal-field.spec.ts` (about 0.5 s, the search's pause). Renders: `repository-settings-names` (power user and administrator, with
+  the person search open), `-none`, `-long`, `-off`, both schemes, 1,440, 1,024 and 390 px, English and German, seeded by
+  [names.ts](../../web/e2e/renders/names.ts) (three claim writes and one patch, no package bytes). Per CI leg: web unit +2 s, the render
+  legs +4 screens, unit 0, integration 0, e2e 0; with 25 formats the same.
 - **The owner on W-82's preview (#82, the screens of the cleanup rules, the untagged images' retention, the remote cache cleanup),
   2026-12-06: "#82 freigeben"** — lands: W82-D (migration `00206`, `oci.untagged_manifest_retention` 90 days, a remote's cache cleanup,
   never by default) and W82-C (a repository's tab Cleanup with the previewing editor, a rule's page, the badge "Löschung geplant" with

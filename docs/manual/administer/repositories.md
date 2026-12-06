@@ -33,6 +33,7 @@ are reserved.
 | **Administrator notes** | empty | Shown only to the project's Owner and holders of `repositories:read-config`, at most 8,000 characters |
 | **Include patterns**, **Exclude patterns** | empty: everything | What a local or virtual repository admits; an exclude wins. Up to 100 each; **Pattern syntax** explains `*`, `**`, `?` and `\` |
 | **Hide existence from callers without access** | the installation's setting | `404` instead of `403` to a refused read |
+| **Names** (local, not generic) | none | Names and prefixes it claims; only those a prefix is **Reserved for**, or a manager, start names there |
 | **Download links** | on | Off keeps every download streamed by Quader ([Download links](download-links.md#a-repositorys-opt-out)) |
 | **Disable repository**, in **Advanced** | off | Serves and accepts nothing, keeps its content; virtual repositories skip it |
 
@@ -80,7 +81,7 @@ When a virtual repository combines a local and a remote member, a public package
 
 | Defence | What it does |
 |---|---|
-| Namespace claim of a local repository | A claimed name resolves only from the claimant: scope `members` in the virtual repositories containing it, `global` in all of the format, refusing it at its remotes. By default a first publish claims its name; a claim with owners lets only them and `manage` holders start names under it |
+| Namespace claim of a local repository | A claimed name resolves only from the claimant: in the virtual repositories containing it, or in all of the format and refused at its remotes. A first publish claims its name |
 | Shadowing check | A first publish of a name a remote member serves needs a claim or `manage` (`403 shadows_remote_package`). A change, switch-on or claim removal that shadows lists the names first, audited |
 | Pin rule of a virtual repository | Package names come only from the listed members |
 
@@ -91,8 +92,8 @@ Client audits through the claimant, or a virtual repository holding it, omit the
 
 ## Settings that are set through the API
 
-Claims, pin rules, package ownership and these members of the repository document have no field. The closed section **API** shows
-the **Stored document**; change it with `PATCH` and `If-Match` ([Management API](../reference/api.md#repositories)).
+Pin rules, package ownership and these members have no field. The closed section **API** shows the
+**Stored document**; change it with `PATCH` and `If-Match` ([Management API](../reference/api.md#repositories)).
 
 | Member | What it sets |
 |---|---|

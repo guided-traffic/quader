@@ -7721,7 +7721,8 @@ The settings page follows the style guide's settings pages: one column of at mos
 4. **Members** (virtual), open: the editor of R-UI-022 with its own save.
 5. Closed: **Mirror** (status above the settings, R-UI-021, and the format's `mirror` member), **<Display name> settings**, **Access
    details** (include and exclude patterns, Hide existence; of a remote only Hide existence, R-CUR-002, and none on a well-known remote,
-   whose Hide existence is the product's), **Administrator notes**, **Signatures** (the background fetch of a remote and
+   whose Hide existence is the product's), **Names** (a local repository of a format with claims: its manual claims and their
+   reservations, below), **Administrator notes**, **Signatures** (the background fetch of a remote and
    the gate **Only artifacts with a verified signature can be downloaded from this repository**, [signatures.md](signatures.md)
    R-SIG-040 and R-SIG-074), **Download links** (every repository but a system repository: the repository's opt-out of
    signed links, disabled with its reason where it cannot act, R-UI-201, Q-UI-956), **Signing keys** and **Indexes** (Debian local and virtual), **Import tasks** and **Tombstones**
@@ -7751,6 +7752,28 @@ The settings page follows the style guide's settings pages: one column of at mos
   | **Tombstones** (Ansible local) | `manage` (list and clear) | With `manage` |
   | **Mirror** status with **Run a pass now** (a remote that can mirror) | read-config, `manage` or Owner (status); write-config, `manage` or Owner (run) | With `manage`, while the status read says `mode: mirror`: the reduced view carries no mode, and the status is a read the API already answers that caller. **Pause**, **Resume** and the settings stay with editors |
   | **Import tasks** (Ansible local and virtual) | `read` | Every reader |
+  | **Names** (a local repository of a format with claims) | `read` (the claims); `manage` (the write), `repositories:write-config` while a claim applies in every virtual repository | With `manage` (a Maintainer) |
+- **Names** (*added on 2026-12-06*, the owner's #32-D1 "Option A",
+  [Q-UI-1730](#q-ui-1730--a-repositorys-names-are-a-closed-section-of-its-settings-one-row-per-claim)): after **Access details**, on a
+  local repository whose format has claims (`pinsAndClaims`: npm, NuGet, OCI, Ansible Galaxy, Debian and every later one that declares
+  it; never generic). It reads `GET …/claims` when first opened and again every 30 s while open (R-UI-213), with the spinner's
+  "Loading the names." until the first answer. Each manual claim is a row: **Name or prefix** (a field as wide as the column, a pattern's width), **Applies** (**In the
+  virtual repositories that contain this one**, the default and a value in the field, or **In every virtual repository**; a field only for
+  a holder of `repositories:write-config`, else read-only on a row of scope `global` and absent on the others) and **Reserved for**, the
+  person field of R-UI-150 with many choices (users, groups, service accounts and the project's CI mappings; empty is no reservation),
+  whose help sign says "Only these may publish a new name under the pattern; names that already have owners keep them." A stored
+  reservation whose last owner was deleted says "No owner is left: only those who manage the repository publish a new name under it."
+  with **Lift the reservation**, and is written back with `[]` until lifted (Q-AUTHZ-344). **Remove** per row, **Add a name**, one line
+  "N names were claimed by their first publish." when automatic claims exist, and with none "No name or prefix is claimed by hand yet." Where package ownership is off the section says "A reservation needs package ownership; it is off here." and offers **Reserved
+  for** only on a row that holds a reservation. A caller without `repositories:write-config` while a claim of scope `global` is stored
+  reads "A claim here applies in every virtual repository, so only an administrator changes the names of this repository." and no field
+  is editable. **Save changes** writes every manual claim (`PUT …/claims`) with the loaded `ETag`, through the shadowing confirmation of
+  R-REPO-048 and the recent authentication the route asks; a 412 that only an automatic claim caused (the manual claims read again are
+  those the person began with) is written again on the new tag, any other opens the conflict dialog of R-UI-042. An empty pattern is
+  refused before the call ("Enter a name or a prefix."); a refused field stands at its row and in the error summary, a refused owner in
+  the screen's words; the write's warnings (`reservation_names_owned`, `claim_overlaps`) stand above the rows. Leaving the page with an
+  unsaved row asks first. German: **Namen**, **Name oder Präfix**, **Gilt**, **Reserviert für**, **Namen hinzufügen**, **Reservierung
+  aufheben**.
 - A repository of the project `upstream` shows what R-UI-190 says: the product's members read-only, the state, the level, the
   address and the account with a link to its page in the admin area, and the narrowing settings editable.
 
@@ -7759,6 +7782,13 @@ Acceptance criteria:
 - The settings of a remote OCI repository show Key, Description, Visibility and Upstream open, every other section closed, and no
   tab. Saving a changed description sends `{"description": …}` and nothing else.
 - With an unsaved include pattern in the closed Access details, the section says "Unsaved changes", and leaving the page asks.
+- Web unit (`repository-names.spec.ts`): **Names** stands after Access details of a local npm repository and lists each claim with its
+  owners and the line of automatic claims; a new reserved prefix writes every manual claim with the loaded tag; an empty pattern asks no
+  call; a closed reservation is written with `[]` and lifted to `null`; a 412 of an automatic claim is written again without a dialog; a
+  refused owner stands at its row; ownership off says so; a Maintainer edits in the reduced view and searches the members; a stored
+  `global` claim leaves a caller without `repositories:write-config` reading; an Owner names a CI mapping; a reader without `manage`
+  reads. Rendered: `repository-settings-names` (with the person search open), `-none`, `-long`, `-off`, light and dark, 1,440, 1,024
+  and 390 px, English and German.
 
 ### R-UI-201 · The repository's settings: the section Download links
 Priority: **P1** · Covers: STOR-032
@@ -8973,7 +9003,13 @@ the match ([Q-UI-580](#q-ui-580--one-shared-field-names-a-principal-everywhere-a
   ([Q-UI-581](#q-ui-581--the-field-searches-what-its-caller-may-already-search)): with a project, the project's lookup
   (R-API-077, its Owner and `identities:read`); without one, the suggestions of the admin area's kinds (R-API-078, `identities:read`).
   The admin area offers the instance-wide service accounts, the accounts that a role, a group or a global policy can name; a filter by
-  owner or actor offers every account. A disabled user is not offered.
+  owner or actor offers every account. A disabled user is not offered. A caller who may not call the lookup but reads the project's
+  members (a Maintainer) searches those members (`local`: users and groups whose name or a word of the display name starts with the
+  text, at most 20, "No member of the project matches “…”." when none does); a **CI mapping** of the project
+  (`ci:<issuer>/<project>/<mapping>`, the kind an owner names, R-AUTHZ-018) comes from the project's mappings (its Owner and `ci:read`),
+  each with the rocket icon and "CI mapping of `<issuer>`"; a mapping that is switched off is not offered
+  ([Q-UI-1731](#q-ui-1731--the-person-field-searches-the-members-a-maintainer-reads-and-names-a-projects-ci-mapping)).
+- **Help:** a field may carry the help sign of R-UI-267 after its label, as a text field does.
 - **Keyboard and assistive technology**, by the combobox pattern of WAI-ARIA with a listbox: the focus stays in the input,
   `aria-activedescendant` names the active row; ↓ and ↑ move it, Enter takes it (and never submits the form around the field while
   there is text), Escape closes the list and then empties the text, Backspace on an empty text removes the last chip of a field of
@@ -8998,13 +9034,16 @@ Acceptance criteria:
   `aria-activedescendant`, Enter takes the match (default prevented) and the chip replaces the input of a field of one; Escape closes
   and then empties; many choices are chips and Backspace removes the last; nothing found, more and a failed search say so; with a
   project the lookup answers with the field's kinds and the search API is not asked; the admin area offers instance-wide accounts and
-  a filter every account; a taken reference is not offered; the open list passes axe.
+  a filter every account; a taken reference is not offered; the open list passes axe; a list the field searches itself matches names
+  and words of display names and asks no server; a project's CI mapping reads as one where the field names that kind; the help sign
+  stands after the label.
 - Unit, per place of R-UI-152 (`role-bindings.spec.ts`, `groups.spec.ts`, `policy-editor.spec.ts`, `policy-list-table.spec.ts`,
   `project-screens.spec.ts`, `project-members.spec.ts`, `projects.spec.ts`, `ci-editor-screens.spec.ts`, `audit-log.spec.ts`,
-  `token-admin.spec.ts`, `user-list-table.spec.ts`, `users.spec.ts`): the principal is chosen from the search and the write or the
-  filter carries the form the API takes.
+  `token-admin.spec.ts`, `user-list-table.spec.ts`, `users.spec.ts`, `repository-names.spec.ts`): the principal is chosen from the
+  search and the write or the filter carries the form the API takes.
 - Rendered (rule 11): `admin-roles` and `admin-group` with the state `search` (the matches open under **Bind to** and **Add a member**),
-  as administrator, light and dark, at 1440 and 390 px.
+  as administrator, light and dark, at 1440 and 390 px; `repository-settings-names` with the state `search` (the lookup's matches and
+  the project's CI mappings under **Reserved for**).
 
 ### R-UI-151 · A member of a group shows its avatar, its name and its username
 Priority: **MVP** · Covers: quader-only
@@ -9037,6 +9076,7 @@ The places of the UI that name a user, a group or a service account, as the buil
 | **Token administration**, filter **Owner** (R-UI-030) | user, service account (every account) | one | suggestions | the username or `sa:<name>` |
 | **Audit log**, filter **Actor** (R-UI-037) | user, service account (every account) | one | suggestions | the actor's name |
 | **Users**, filter **Group** (R-UI-024) | group | one | suggestions | the group's name |
+| A repository's settings, **Names**, **Reserved for** (R-UI-087) | user, group, service account, CI mapping of the project; a Maintainer users and groups | many | the project's lookup and its CI mappings; a Maintainer the project's members | the references |
 
 Looked at and not a place that names a principal: the exposure rule editor (package names and versions), the vulnerability triage
 (a status and a justification), a CI mapping's **Policies** (policies, not principals; they keep the name picker of Q-UI-334), the
@@ -36519,6 +36559,44 @@ R-UI-015, Q-UI-969.
 
 **Choice:** (a).
 
+### Q-UI-1730 · A repository's names are a closed section of its settings, one row per claim
+
+Status: **Decided by the development agent** for #32 A3 (2026-12-06), within the owner's #32-D1 "Option A" (a reservation is a manual
+claim with owners, [Q-AUTHZ-344](authorization.md#q-authz-344--a-name-reservation-is-a-manual-claim-with-owners)) and his rule "simple by
+default, details on demand"; it stands until the owner objects. R-UI-087.
+
+| Question | Answer |
+|---|---|
+| Where the claims are edited | A closed section **Names** after **Access details** of a local repository whose format has claims; never the creation flow. A Maintainer, who reads no configuration, finds it under the facts of the reduced view, as the other panels of `manage` |
+| One form or one dialog per claim | One form of rows with one **Save changes**: the API writes every manual claim at once (`PUT …/claims` with `If-Match`), so a save per row would be the same write with a stale tag after each |
+| What a row shows | **Name or prefix**, **Applies**, **Reserved for**: the reservation is not a second object but who a claim is reserved for, so it is the claim's field. Empty is no reservation |
+| **Applies** | Only a holder of `repositories:write-config` may write `global`, so only that caller gets the field; the default `members` is its value. Anyone else sees `global` read-only where it is stored and nothing on a row of `members` |
+| A stored `global` claim and a Maintainer | Every write keeps it, which needs `repositories:write-config`: the section says so once and is read-only, rather than offering a save the server refuses |
+| A reservation with no owner left | Kept closed (`[]`) until **Lift the reservation**: the empty field alone would otherwise write `null` and reopen the prefix by a save of another row |
+| Package ownership off | A sentence, and **Reserved for** only on rows that hold a reservation: a new one is refused there |
+| The automatic claims | One line with their number; they are not edited here (`removeAuto` stays an API matter) |
+| A 412 | The claims are read again; where the manual claims are those the person began with, a publish's automatic claim moved the tag and the write goes again; otherwise the conflict dialog lists both sets |
+| A refused owner | The screen's sentence per code (`principal_outside_project`, `unknown_principal`, `not_applicable` …) at its row, and in the summary |
+
+### Q-UI-1731 · The person field searches the members a Maintainer reads, and names a project's CI mapping
+
+Status: **Decided by the development agent** for #32 A3 (2026-12-06) under R-UI-150's "the field never widens" (Q-UI-581); it stands until
+the owner objects.
+
+Context: a reservation's owners are chosen by a holder of `manage`. The project's lookup answers its Owner and `identities:read`; a
+Maintainer holds `manage` but may call neither the lookup nor the admin area's suggestions. An owner may also be a CI mapping.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A Maintainer searches the project's members, which every member reads (chosen) | Nothing is opened that the caller could not read; no API change | Only members: a group outside the project or a person who is no member is named through the API or by an Owner |
+| (b) Open the lookup to `manage` | Every principal of the installation | Widens H-392's lookup to every Maintainer of every project, the exposure Q-AUTHZ-182 bounded |
+| (c) Type a reference | — | The owner's rule: nobody types `user:` |
+
+The CI mapping is a kind of its own: the project's mappings (its Owner and `ci:read`, the same answer the CI screens read), searched by
+name and issuer, a switched-off one not offered; its chip names the mapping and "CI mapping of `<issuer>`". A CI repository identity
+(`ci:<issuer>:repo:<id>`) stays a stored chip **CI identity**, set through the API (Q-UI-583). The field takes the members' rows
+(`described`) so that a member's chip shows the avatar and the display name a claim's owner list does not carry.
+
 ## What this does not cover
 
 ### H-2690 · A file of a disabled repository offers its address in the search
@@ -36574,6 +36652,17 @@ caller may read that holds only the ninth is not found as similar, and which wor
 reach. No row and no word the caller may not read is answered; the text is ranked among readable names only. The vocabulary keeps the
 words of deleted names (a word no live name holds leads to no row). Live; real for a text with many similar words across an
 installation. What would end it: a vocabulary per repository, at the cost of a word row per repository and word.
+### H-2660 · A Maintainer is not told that package ownership is off
+
+Stage: R-UI-087's section **Names** in the reduced view, Q-UI-1730. The reduced view of R-REPO-010 carries no `local`, so a Maintainer's
+section cannot say "A reservation needs package ownership; it is off here." and offers **Reserved for** on every row; a new reservation
+there is refused with `422 not_applicable`, which the row then shows in the screen's words. Live for a Maintainer of a repository whose
+ownership is off; an Owner and an administrator read the full document and see the sentence.
+
+### H-2661 · A Maintainer's person field loads every member of the project at once
+
+Stage: R-UI-150's members source (Q-UI-1731). `GET /api/v1/projects/{key}/members` has no paging, so the field of a Maintainer reads every
+member when **Names** opens and searches them in the browser. Not measured for a project of hundreds of members; dormant until one exists.
 
 ### H-2221 · A Helm chart's dependencies are not matched to the charts Quader holds
 
