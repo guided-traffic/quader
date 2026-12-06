@@ -73,3 +73,5 @@ every `qdr_` value. The device code travels in a POST body. No audit event carri
   the start and the legacy login tell an unauthenticated caller whether a repository key names an npm repository.
 - [H-2721](../spec/identity-and-authentication.md#h-2721--distributed-starts-fill-cli_login-without-a-cap): starts from many addresses fill
   `cli_login` without a cap across addresses.
+- [H-2760](../spec/api-and-ui.md#h-2760--the-approval-pages-warning-of-another-address-compares-exact-addresses): the approval page warns
+  of another address by an exact comparison, so a dual-stack or pooled network gets a warning for its own login.

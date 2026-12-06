@@ -2664,6 +2664,23 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   test requirement, about 25 s, 5 of them the device grant's first interval, bytes); e2e: npm's `login` case of each npm, pnpm and
   Yarn 4 row (two PTY runs of a few seconds each, replacing the three to five refusal runs it held). CI: unit +1 s, the integration
   shard holding `login` +25 s, the npm e2e leg about ±0 s; 0 per other format.
+- **W-ID-B built (the command-line login, screens; `.dev/widentity-plan.md` §2.2), in a builder's worktree on top of W-ID-A, landing
+  pending.** api-and-ui.md R-UI-004: the approval page `/cli-login/{publicId}` (npm's `loginUrl`; the registry or the tool and its code,
+  the address, program and time of the start and until when it waits; the warning to approve only a login just started, the prominent
+  one of another address, the refused polls with R-AUTH-034's sentence; **The token** with npm's two accesses or a device's requested
+  scope, the lifetime as a choice, a device's self-rotation as a box it may decline; **Approve** and **Deny**; one calm line per decided
+  state; read every 2 s while undecided or waiting for the client; a login that is gone as the server's 404 with every fact and no Retry)
+  and the device page `/device` (the code filled in from `?code=`, sent only by **Continue**; a wrong code under the field with the
+  answer, the limit as the 429 with its `Retry-After`; **Continue** opens the approval page of the verified login). Both in the shell
+  behind `signedInGuard`, which sends a visitor of public content to sign in. Decided by the development agent (Q-UI-1790 to Q-UI-1794):
+  the device page leads to the approval page; the code of `verification_uri_complete` is filled in, not sent; the pages stand in the shell
+  and send a visitor to sign in; the lifetime is the offered one or 7 days, 1 day, 1 hour, the access two choices for npm; the local
+  administrator sees the login and the reason, no decision. New gap H-2760 (the warning of another address compares exact addresses).
+  The manual's section of the browser login names the device page's steps. Tests: Vitest `cli-login.spec.ts` (15 cases, about 1.1 s,
+  fixtures) and three cases of `auth-guard.spec.ts` (about 0.3 s); the render walks `cli-login` (8 states) and `device` (5 states) as
+  the plain user, English and German, measured locally 41 s and 20 s per language (three widths, both schemes, 78 pictures per language; the
+  walks start four logins at the server per width and write nothing else). CI: web unit about +1.5 s; the legs of ui-layout render English only, so the parts holding the
+  two screens gain about 41 s and 20 s; 0 per format.
 - **W25-A built (#25, the server of the local administrator's second factor; the owner's #25-D1 (a) with several keys and #25-D2 (a)
   of 2026-12-06), in a builder's worktree, landing pending.** identity-and-authentication.md R-AUTH-048: security keys or passkeys
   declared by their public keys in `auth.break_glass.security_keys` (named, at most 16, P-256, Ed25519 or RSA of 2048 bits and more;

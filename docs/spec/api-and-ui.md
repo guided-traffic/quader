@@ -460,7 +460,7 @@ Package-manager protocol endpoints keep their ecosystem's error formats (format 
 SCIM errors (R-API-046). The OAuth token endpoints answer OAuth error responses
 ([RFC 6749 §5.2](https://www.rfc-editor.org/rfc/rfc6749#section-5.2), `application/json`) instead:
 the CI exchange `POST /api/v1/auth/oidc/token` (R-API-035, with `reason` and `requestId`) and the
-device token endpoint `POST /api/v1/auth/device/token` (P1, R-AUTH-036 in
+device token endpoint `POST /api/v1/auth/device/token` (R-AUTH-036 in
 [identity-and-authentication.md](identity-and-authentication.md)).
 
 | Member | Content |
@@ -1117,7 +1117,7 @@ back:
 | Optimistic concurrency (R-API-012) | Revision columns in PostgreSQL | Every replica computes the same `ETag`; a restore lifts every revision column, so an `ETag` from before it never matches |
 | Seeing one's own grant change (R-API-052) | The epoch the client sends in `Quader-Authz-Min-Epoch`, checked against `cluster_epoch` in PostgreSQL | Any replica waits for a grant index at least that new, or answers `412` when the database never reached it |
 | UI sessions, CSRF tokens, recent authentication, browser sign-in | Session and login-flow rows ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-006, R-AUTH-010, R-AUTH-011, R-AUTH-012) | A CSRF token or a re-authentication obtained through one replica counts on every other |
-| Command-line login approval and polling (P1) | The `cli_login` row (R-AUTH-034, R-AUTH-036) | The UI's 2 s refresh (R-UI-004) and the client's polls may each reach another replica |
+| Command-line login approval and polling | The `cli_login` row (R-AUTH-034, R-AUTH-036) | The UI's 2 s refresh (R-UI-004) and the client's polls may each reach another replica |
 | Event streams (`text/event-stream`) | The event `id` | Below |
 | A resumed audit export | The client's `from` and the event IDs it already holds | Below |
 
@@ -1307,7 +1307,7 @@ Priority: **MVP** · Covers: quader-only
 | `/api/v1/vulnerabilities/…` | Vulnerability findings, triage, export, advisories, summary, trend, sources, claimed-name matches (from M4b) | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-013, R-VULN-020, R-VULN-021 | [vulnerability-scanning.md](vulnerability-scanning.md) |
 | `/api/v1/users`, `/api/v1/groups`, `/api/v1/service-accounts`, `/api/v1/projects/{projectKey}/service-accounts…`, `/api/v1/tokens` | Identities and tokens | R-API-031, R-API-032 | [identity-and-authentication.md](identity-and-authentication.md) |
 | `/api/v1/permission-policies`, `/api/v1/projects/{projectKey}/policies…`, `/api/v1/roles`, `/api/v1/role-bindings`, `/api/v1/authz/…` | Authorization | R-API-033, R-API-034 | [authorization.md](authorization.md) |
-| `/api/v1/auth/cli-logins/…`, `/api/v1/auth/device/…` | Command-line login approval and device flow (P1; screens in R-UI-004) | R-AUTH-034, R-AUTH-036 | [identity-and-authentication.md](identity-and-authentication.md) |
+| `/api/v1/auth/cli-logins/…`, `/api/v1/auth/device/…` | Command-line login approval and device flow (screens in R-UI-004) | R-AUTH-034, R-AUTH-036 | [identity-and-authentication.md](identity-and-authentication.md) |
 | `/api/v1/ci/…`, `/api/v1/projects/{projectKey}/ci/…`, `/api/v1/auth/oidc/token` | CI identity | R-API-035 | [ci-federation.md](ci-federation.md) |
 | `/api/v1/settings/…`, `/api/v1/system/banner`, `/api/v1/system/maintenance`, `/api/v1/system/proxy-offline` | Settings | R-API-037 | the page per setting |
 | `/api/v1/system/…` | Version, information, replicas, jobs, tasks, diagnostics, cache flush (P1), stored-secret key ring, backup runs | R-API-038, R-API-024, R-API-045, R-API-049, R-API-050 | [operations-and-observability.md](operations-and-observability.md), [architecture.md](architecture.md), [backup-and-restore.md](backup-and-restore.md) |
@@ -4362,8 +4362,8 @@ selected tab live in query parameters; a version of a package is an object with 
 | `/login` (`?auto_sign_in=false`), `/logged-out` | Sign-in, signed out | R-UI-004 |
 | `/login/security-key` | Registration of the local administrator's security key, public | R-UI-004, R-AUTH-048 |
 | `/legal/imprint`, `/legal/privacy` | The imprint and the privacy notice: no session needed; in the shell for a caller who runs the application, alone otherwise; Page not found while no language has a text | R-UI-225 |
-| `/cli-login/{publicId}` | Command-line login approval of `npm login` (P1, specified, not built; R-AUTH-034) | R-UI-004 |
-| `/device` (`?code=`) | Device-code login approval for other command-line tools (P1, specified, not built; R-AUTH-036) | R-UI-004 |
+| `/cli-login/{publicId}` | The approval page of a command-line login: `npm login`'s `loginUrl`, and where `/device` leads after its code (R-AUTH-034, Q-UI-1790) | R-UI-004 |
+| `/device` (`?code=`) | The device page of the device grant: the code of another command-line tool, filled in from `?code=` (R-AUTH-036, Q-UI-1791) | R-UI-004 |
 | anything else | Not found, with a search field | — |
 
 </details>
@@ -4472,23 +4472,32 @@ The flow and its security properties are owned by
   sign the user straight back in while the IdP session is still alive. The page offers "Sign in
   again", which opens `/login`.
 - Sign-out in one tab signs out every other tab of the same browser (`BroadcastChannel`).
-- Command-line login approval (P1). The flows, the `cli_login` record and the texts are owned by
+- Command-line login approval. The flows, the `cli_login` record and the texts are owned by
   R-AUTH-034 and R-AUTH-036 in [identity-and-authentication.md](identity-and-authentication.md).
-  Both screens need a session; without one the UI starts the sign-in with `return_to` set to the
-  screen. Approve and deny send the CSRF header and need recent authentication (R-API-007).
-  - `/cli-login/{publicId}` is the `loginUrl` that `npm login` opens. It renders
-    `GET /api/v1/auth/cli-logins/{publicId}`: the client kind and registry URL; the requesting
-    address, user agent and request time; the resulting token's lifetime and scope; the warning to
-    approve only a login the user just started; a prominent warning when the browser's address
-    differs from the requesting address; and every refused poll with its address, its time and
-    the text of R-AUTH-034. While the screen is open it refreshes the record every 2 seconds, so a
-    refusal before or after the decision appears without a reload; leaving the screen stops the
-    refresh. "Approve" (with an optional narrower scope or shorter lifetime) and "Deny" are final.
+  Both screens stand in the shell and need a session: without one the UI starts the sign-in with `returnTo` set to the screen, also
+  where public content lets a visitor in (Q-UI-1792). Approve and deny send the CSRF header and need recent authentication
+  (R-API-007); a decision that needs it opens the dialog "Confirm it is you" and shows its answer (R-UI-216).
+  - `/cli-login/{publicId}` is the `loginUrl` that `npm login` opens, and where `/device` leads. It renders
+    `GET /api/v1/auth/cli-logins/{publicId}` under the heading "Approve npm login" or "Approve command-line login" ("npm login" or
+    "Command-line login" once decided): the registry URL, or
+    the tool's `client_id` and its code; the requesting address, user agent and request time, and until when the login waits; the
+    warning to approve only a login the user just started; a prominent warning when the browser's address differs from the
+    requesting address; and the refused polls with their count, the address and time of the last one and the text of R-AUTH-034.
+    While the login is undecided or waits for its client the screen reads it every 2 seconds (R-UI-213), so a refusal before or after
+    the decision appears without a reload; leaving the screen stops the refresh. Under **The token**: for npm the access "All your
+    repository permissions, without administration" or "Only this registry" (Q-AUTH-641), for a device the scope it asked for, and the
+    lifetime as a choice (Q-UI-1793). "Approve" and "Deny" are final; after them one calm line says what was decided, by whom when it
+    was not the viewer, and what the client does now, and the facts show the token's access and lifetime. A login that is gone (never
+    started, expired, decided and collected) is the server's 404 with every fact and no Retry. The local administrator sees the login
+    and the reason in place of the decision (Q-UI-1794).
   - `/device` is the `verification_uri` of the device flow; `verification_uri_complete` adds
-    `?code=`. The screen takes the user code as R-AUTH-036 requires, then shows the same record
-    plus the tool's `client_id`. When the tool asked for `self_rotatable=true`, the screen shows
-    that request, explains that the token could then renew itself, and lets the approver decline
-    it; the issued PAT records the outcome as `selfRotatable`.
+    `?code=`, which fills the field; only **Continue** sends the code (Q-UI-1791). A code no login waits for is the sentence under the
+    field with the answer's facts, the limit of wrong codes the 429 with its `Retry-After`. **Continue** opens `/cli-login/{publicId}`
+    of the ID the verification issued (Q-UI-1790), which shows the same record plus the tool's `client_id` and its code. When the tool
+    asked for `self_rotatable=true`, the screen shows that request as the checked box "Let the tool renew its token itself", explains
+    that the token could then renew itself, and lets the approver decline it; the issued PAT records the outcome as `selfRotatable`.
+  - Code: [cli-login.ts](../../web/src/app/features/cli-login/cli-login.ts), [device-code.ts](../../web/src/app/features/cli-login/device-code.ts),
+    `signedInGuard` of [auth-guard.ts](../../web/src/app/core/auth-guard.ts).
 
 Acceptance criteria:
 
@@ -4517,11 +4526,18 @@ Acceptance criteria:
 - With one provider, auto-redirect on, nothing public and `rp_initiated_logout` false,
   signing out lands on `/ui/{locale}/logged-out` and stays there. The browser sends no request to
   the identity provider until the user selects "Sign in again".
-- (P1) With `/ui/en/cli-login/{publicId}` open, a poll of the login's `doneUrl` from outside the
+- With `/ui/en/cli-login/{publicId}` open, a poll of the login's `doneUrl` from outside the
   starting network appears on the screen as a refused poll with its address within 4 seconds,
-  without a reload.
-- (P1) On `/ui/en/device`, approving a request with `self_rotatable=true` and declining the
-  self-rotation issues a PAT whose `POST /api/v1/tokens/current/rotate` answers 403.
+  without a reload. Tests: [cli-login.spec.ts](../../web/src/app/features/cli-login/cli-login.spec.ts) (the page's read every 2 s on the
+  test's clock); the refused poll itself is the server's, `test/integration/login/cli_login_test.go`.
+- On `/ui/en/device`, approving a request with `self_rotatable=true` and declining the
+  self-rotation issues a PAT whose `POST /api/v1/tokens/current/rotate` answers 403. Tests:
+  [cli-login.spec.ts](../../web/src/app/features/cli-login/cli-login.spec.ts) (the declined box sends `selfRotatable: false`); the 403 of
+  a token that may not rotate itself is `TestR_AUTH_030_Rotation` (`test/integration/identity/tokens_test.go`). Not tested end to end:
+  no test approves a device login with the box declined and then rotates its token.
+- A visitor of an installation with public content who opens `/ui/en/cli-login/{publicId}` or `/ui/en/device?code=…` lands on the
+  sign-in screen with the page as `returnTo`. Tests: [auth-guard.spec.ts](../../web/src/app/core/auth-guard.spec.ts). The render walks
+  `cli-login` and `device` ([cli-login.ts](../../web/e2e/renders/cli-login.ts), English and German) picture every state.
 
 ### R-UI-005 · Permission-driven rendering
 Priority: **MVP** · Covers: UI-005
@@ -36862,6 +36878,93 @@ ownership is off; an Owner and an administrator read the full document and see t
 
 Stage: R-UI-150's members source (Q-UI-1731). `GET /api/v1/projects/{key}/members` has no paging, so the field of a Maintainer reads every
 member when **Names** opens and searches them in the browser. Not measured for a project of hundreds of members; dormant until one exists.
+### Q-UI-1790 · The device page leads to the approval page of the login it found
+
+Status: **Decided by the development agent** on 2026-12-06 (W-ID-B); it stands until the owner objects. R-UI-004, R-AUTH-036.
+
+The verification of a typed code issues the public ID the page addresses the login by (Q-AUTH-642). The page can keep that ID in its
+own state or move to the address of the login.
+
+| Option | What | For | Against |
+|---|---|---|---|
+| (a) **Continue** opens `/cli-login/{publicId}`, replacing `/device` in the history (chosen) | One approval page for npm and the device grant | A reload, and the return from "Confirm it is you" (whose sign-in comes back to the current address), land on the record; one page holds the states, the live read and the decisions | The public ID stands in the browser's history, as npm's `loginUrl` does |
+| (b) The device page shows the record in place | The address stays `/device` | Nothing of the login in the address | A reload or a sign-in again shows the empty field; typing the code again issues another ID, and a wrong one counts |
+
+**Choice:** (a). The ID opens the record only for a signed-in person, and the decisions need a recent sign-in.
+
+Applied: [device-code.ts](../../web/src/app/features/cli-login/device-code.ts) (`verify`).
+
+### Q-UI-1791 · The code of `verification_uri_complete` is filled in, not sent
+
+Status: **Decided by the development agent** on 2026-12-06 (W-ID-B); it stands until the owner objects. R-UI-004, R-AUTH-036.
+
+RFC 8628 §3.3.1 lets the verification URI carry the code and asks that the person still compares it with the device's.
+
+| Option | What | For | Against |
+|---|---|---|---|
+| (a) The code stands in the field, **Continue** sends it (chosen) | One press more | The person reads the code beside the terminal's before anything happens, as §3.3.1 asks; an address with a wrong code spends none of the person's five | One press more than (b) |
+| (b) The page sends the code as it opens | The record at once | One press less | A link someone sent spends a wrong code, or opens another person's login without a look at the code (H-15) |
+
+**Choice:** (a). The approval page shows the code once more beside what the tool asks for.
+
+Applied: [device-code.ts](../../web/src/app/features/cli-login/device-code.ts).
+
+### Q-UI-1792 · The approval pages stand in the shell and send a visitor to sign in
+
+Status: **Decided by the development agent** on 2026-12-06 (W-ID-B); it stands until the owner objects. R-UI-004, R-UI-057.
+
+With public content the shell lets a visitor in (R-UI-057), but a decision mints a token of the person in the browser, so the pages have
+nothing to show a visitor.
+
+| Option | What | For | Against |
+|---|---|---|---|
+| (a) In the shell, with the guard `signedInGuard`: a visitor goes to the sign-in screen with the page as `returnTo` (chosen) | The top bar names the account that approves | The person sees whose token the approval mints; the sign-in comes back to the page | The shell's navigation stands beside a page that needs none |
+| (b) Alone, as the sign-in screen (`bare`) | A focused page | Nothing but the decision | Which account approves is nowhere on the page; a second layout of the session's dialog and errors |
+
+**Choice:** (a). The route data `sessionOnly` makes "Continue without signing in" after an ended session lead to the start page.
+
+Applied: `signedInGuard` of [auth-guard.ts](../../web/src/app/core/auth-guard.ts), [app.routes.ts](../../web/src/app/app.routes.ts).
+
+### Q-UI-1793 · The lifetime is a choice of the offered one and shorter ones, the access two choices for npm
+
+Status: **Decided by the development agent** on 2026-12-06 (W-ID-B) under the owner's rule "simple by default, details on demand"; it stands
+until the owner objects. R-UI-004, R-AUTH-034, R-AUTH-036, Q-AUTH-641.
+
+The API takes any lifetime from 60 seconds to the offered one and any narrower scope (R-AUTH-024).
+
+| Option | What | For | Against |
+|---|---|---|---|
+| (a) A select of the offered lifetime (`auth.cli_login.token_ttl`, capped) and 7 days, 1 day and 1 hour below it; for npm two radios, "All your repository permissions, without administration" and "Only this registry"; for a device the scope it asked for as a line (chosen) | The default stands in the field; one press approves | A plain user approves the offer; the narrower choices are those a login needs | No free lifetime, no repository list on the page |
+| (b) The token form of the profile page (dates, scope editor) | Every scope | Everything the API takes | A form of a dozen fields between a person and `npm login` |
+
+**Choice:** (a). The body of an approval carries only what the person narrowed, so a plain **Approve** keeps the login's offer.
+
+Applied: [cli-login.ts](../../web/src/app/features/cli-login/cli-login.ts) (`lifetimeOptions`, `approvalOf`).
+
+### Q-UI-1794 · The local administrator sees the login and the reason, no decision
+
+Status: **Decided by the development agent** on 2026-12-06 (W-ID-B); it stands until the owner objects. R-UI-004, Q-AUTH-644.
+
+The API refuses both decisions to the local administrator (`403 break_glass_restricted`), and the record reads.
+
+| Option | What | For | Against |
+|---|---|---|---|
+| (a) The record, and in place of the decision the sentence that the local administrator holds no tokens and should sign in with an own account (chosen) | No button that can only fail | The reason before a press | The local administrator cannot deny a login it finds suspicious; the login expires within `auth.cli_login.ttl` |
+| (b) The buttons, and the refusal as the answer's notice | As for everyone | One page for all | A failure the page knew before |
+
+**Choice:** (a). The device page shows the same sentence in place of its field.
+
+Applied: [cli-login.ts](../../web/src/app/features/cli-login/cli-login.ts), [device-code.ts](../../web/src/app/features/cli-login/device-code.ts).
+
+## What this does not cover
+
+### H-2760 · The approval page's warning of another address compares exact addresses
+
+Stage: R-UI-004, the prominent warning of `/cli-login/{publicId}`. Subject: `addressDiffers` of `GET /api/v1/auth/cli-logins/{publicId}`
+compares the browser's address with the starting one exactly, while npm's poll is bound to the network (`/24`, `/56`, R-AUTH-034). A
+browser that reaches Quader over IPv6 while npm on the same machine starts over IPv4, or through another address of the same egress pool,
+is warned that the login came from elsewhere. Live on every dual-stack network and behind egress pools; what makes it real is a person
+who learns to ignore the warning. Nothing of it reaches a token: the warning decides nothing.
 
 ### H-2221 · A Helm chart's dependencies are not matched to the charts Quader holds
 

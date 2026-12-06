@@ -14323,6 +14323,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 <details>
 <summary>Q-UI: 925 questions</summary>
+915 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+
+<details>
+<summary>Q-UI: 915 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15251,6 +15255,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1763](spec/api-and-ui.md#q-ui-1763--the-results-page-reads-its-shown-tab-again-every-30-s) | The results page reads its shown tab again every 30 s | Decided by the development agent on 2026-12-06 under the owner's rule "no view needs a reload" (2026-11-24) | — | — |
 | [Q-UI-1764](spec/api-and-ui.md#q-ui-1764--a-file-hit-is-a-table-row-at-1024-px-its-size-under-its-name-and-one-act-for-every-format) | A file hit is a table row at 1,024 px: its size under its name, and one act for every format | Decided by the development agent on 2026-12-06, from the renders of the tab Files | (a) The size on the name's second line with the folder; the act the terminal sign of a list's row for every file | — |
 | [Q-UI-1770](spec/api-and-ui.md#q-ui-1770--a-packages-owners-are-a-block-of-its-details-who-may-publish-a-fold-read-when-opened) | A package's owners are a block of its Details, who may publish a fold read when opened | Decided by the development agent for #113 A4 (2026-12-06), within the owner's #32-D1 "Option A" and his rules "simple by default, details on demand", "wherever a person is chosen, the person search", "one scrollbar per page" | (a) The owners a block of the package's closed **Details**, with their changes; who may publish a fold under them, read when opened | — |
+| [Q-UI-1790](spec/api-and-ui.md#q-ui-1790--the-device-page-leads-to-the-approval-page-of-the-login-it-found) | The device page leads to the approval page of the login it found | Decided by the development agent on 2026-12-06 (W-ID-B) | (a) **Continue** opens `/cli-login/{publicId}`, replacing `/device` in the history | — |
+| [Q-UI-1791](spec/api-and-ui.md#q-ui-1791--the-code-of-verification_uri_complete-is-filled-in-not-sent) | The code of `verification_uri_complete` is filled in, not sent | Decided by the development agent on 2026-12-06 (W-ID-B) | (a) The code stands in the field, **Continue** sends it | — |
+| [Q-UI-1792](spec/api-and-ui.md#q-ui-1792--the-approval-pages-stand-in-the-shell-and-send-a-visitor-to-sign-in) | The approval pages stand in the shell and send a visitor to sign in | Decided by the development agent on 2026-12-06 (W-ID-B) | (a) In the shell, with the guard `signedInGuard`: a visitor goes to the sign-in screen with the page as `returnTo` | — |
+| [Q-UI-1793](spec/api-and-ui.md#q-ui-1793--the-lifetime-is-a-choice-of-the-offered-one-and-shorter-ones-the-access-two-choices-for-npm) | The lifetime is a choice of the offered one and shorter ones, the access two choices for npm | Decided by the development agent on 2026-12-06 (W-ID-B) under the owner's rule "simple by default, details on demand" | (a) A select of the offered lifetime (`auth.cli_login.token_ttl`, capped) and 7 days, 1 day and 1 hour below it; for npm two radios, "All your repository permissions, without administration" and "Only this registry"; for a device the scope it asked for as a line | — |
+| [Q-UI-1794](spec/api-and-ui.md#q-ui-1794--the-local-administrator-sees-the-login-and-the-reason-no-decision) | The local administrator sees the login and the reason, no decision | Decided by the development agent on 2026-12-06 (W-ID-B) | (a) The record, and in place of the decision the sentence that the local administrator holds no tokens and should sign in with an own account | — |
 
 </details>
 

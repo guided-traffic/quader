@@ -104,8 +104,9 @@ curl --silent --data grant_type=urn:ietf:params:oauth:grant-type:device_code --d
   https://quader.example.com/api/v1/auth/device/token   # every 5 seconds until you approved the code in the browser
 ```
 
-Approve only a login you just started: whoever made the page can receive the token. pnpm, Yarn and `npm login --auth-type=legacy`
-take an existing token as password instead.
+Open the `verification_uri` in your browser, enter the `user_code` and press **Continue**; the page shows the tool and its code to
+compare before you **Approve**. Approve only a login you just started: whoever made the page can receive the token. pnpm, Yarn and
+`npm login --auth-type=legacy` take an existing token as password instead.
 
 ## Personal and service-account tokens
 
