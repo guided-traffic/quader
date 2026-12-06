@@ -17,8 +17,10 @@ func delegateFixture() (Subject, Policy, map[string]stored) {
 	lead := Subject{Kind: principal.KindUser, ID: "u-lead", Name: "lead-web", Groups: []principal.GroupRef{{ID: "g-web", Name: "team-web"}}}
 	current := Policy{PolicyInput: PolicyInput{
 		Name: "web/team-web-publish", Description: "Team web publishes", ResourceType: "repository", Project: &web,
-		Resources: Resources{Repositories: []string{"npm-internal"}, Packages: PatternLists{Include: []string{"@web/*"}, Exclude: []string{}},
-			Paths: PatternLists{Include: []string{}, Exclude: []string{}}},
+		Resources: Resources{
+			Repositories: []string{"npm-internal"}, Packages: PatternLists{Include: []string{"@web/*"}, Exclude: []string{}},
+			Paths: PatternLists{Include: []string{}, Exclude: []string{}},
+		},
 	}}
 	had := map[string]stored{
 		"g-web":   {ref: "group:team-web", actions: SetOf(Annotate, Deploy, Read)},
@@ -62,7 +64,9 @@ func without(list []resolvedEntry, id string) []resolvedEntry {
 	return out
 }
 
-func replaced(list []resolvedEntry, e resolvedEntry) []resolvedEntry { return append(without(list, e.id), e) }
+func replaced(list []resolvedEntry, e resolvedEntry) []resolvedEntry {
+	return append(without(list, e.id), e)
+}
 
 func TestR_AUTHZ_025_DelegatedManagerChangesEntries(t *testing.T) {
 	lead, current, had := delegateFixture()
