@@ -206,10 +206,15 @@ longer holds. Live only during such a rollout; the next summary after it counts 
 
 ### H-2422 · A connection's capacity is the operator's statement
 
-Component: `capacity` of a connection's element (storage.md R-STOR-050, R-STOR-106, Q-STOR-503). Subject: what the storage page says of a
-store's room. A store reports no capacity through S3, so the page shows the stored bytes against what the operator wrote; nothing checks the
-statement against the provider's quota or the bucket's real limit, and nothing refuses an upload when the use passes it. A wrong statement
-makes the page say "nearly full" too early or never. Live wherever `capacity` is set; dormant where it is empty, which states none.
+Component: `capacity` of a connection's element (storage.md R-STOR-050, R-STOR-106, Q-STOR-503) and the capacity guard of R-STOR-029.
+Subject: what the storage page says of a store's room, and when uploads and new cache fills are refused. A store reports no capacity through
+S3, so the guard measures the stored bytes against what the operator wrote; nothing checks the statement against the provider's quota or the
+bucket's real limit. A statement too small refuses every client upload and every new cache fill from its refusal level although the store
+has room (the error names the level and the figures, and an administrator raises the level in Settings › Storage or the statement in the
+chart); one too large lets the store fill up before the guard warns, and then the store's own refusal is the answer (R-STOR-036, a full
+store answers `507`). The guard also counts every blob once while each connection holds every blob, so a connection whose provider counts
+copies, versions or an encrypted connection's overhead fills earlier than the figure says. Live wherever `capacity` is set; dormant where
+it is empty, which states none and guards nothing.
 
 ### H-2423 · A replica that dies loses up to a minute of counts
 

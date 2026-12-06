@@ -4071,7 +4071,8 @@ CI: the sets `npm`, `nuget`, `oci` and `access-long` (the journey) of Test and R
   (E6b.4), and the fence and the lost lease are the integration tier's.
 - A drain of a `packages` replica during a pass: the drains of R-HA-059 variant A and the roles (`drain-roles`) run clients, not a pass. The pool's process lost and the throttled pass moving are covered by the set `npm-ha` (above); the loss of the Valkey primary and the outage of Valkey during a pass are not (a pass with Valkey stopped is `TestNPMHA_R_REPO_058_ValkeyStoppedForAWholeMirrorPass`).
 - The status through a `packages` pod: the management API is the `api` role's.
-- `maxBytes`, quota and capacity bounds ([H-506](../spec/repositories-and-proxy.md)) are the integration tier's.
+- `maxBytes`, the project's quota and the capacity guard's bound ([R-REPO-052](../spec/repositories-and-proxy.md)) are the unit and the integration tier's
+  (`TestR_REPO_052_TheProjectQuotaAndTheCapacityStopAMirror`, `TestR_STOR_029_TheCapacityStopsAMirrorAndRefusesANewFill`).
 
 ## The upgrade tests
 

@@ -716,7 +716,10 @@ Priority: **P1** · Covers: RMT-027
 - **Bounds of a bulk**, each a value in the form that the person may lower: `maxVersions` (`proxy.downloads.max_versions_per_bulk`,
   10,000 by default; a package's bulk takes the newest so many), `maxBytes` (`proxy.downloads.max_bytes_per_bulk`, 100 GiB),
   `includePrereleases` (true). A size the upstream does not announce counts when the file is stored: the bulk stops adding rows when the
-  stored bytes of its rows reach `maxBytes`, and ends `bounded`.
+  stored bytes of its rows reach `maxBytes`, and ends `bounded`. Every step of the expansion also stops at the storage bounds of
+  [storage.md](storage.md) R-STOR-029: the repository's project at its storage quota (code `bulk_quota`) or the installation at its
+  capacity guard's warning level (code `bulk_capacity`); the versions queued before still download
+  ([storage.md](storage.md) Q-STOR-603).
 - **A range of a package's versions** (the owner, 2026-11-25: "nicht nur einfach alle Versionen herunterzuladen, sondern alle Versionen ab
   einer bestimmten Version", "ggf. AB einer bestimmten Version, oder bis zu einer bestimmten Version";
   [Q-CUR-190](#q-cur-190--a-packages-bulk-takes-a-range-of-versions-by-two-bounds-in-the-formats-own-order) to
@@ -949,7 +952,7 @@ Priority: **P1** · Covers: RMT-027
   |---|---|
   | `class` | closed list: `upstream_not_found`, `upstream_auth`, `upstream_rate_limited`, `upstream_error`, `upstream_unexpected`, `network`, `tls`, `egress_denied`, `integrity`, `content_refused`, `gate_refused`, `circuit_open`, `bound`, `storage`, `internal` |
   | `step` | closed list: `plan` (reading the documents that name the files), `resolve` (the host's name), `connect`, `tls` (the handshake or the certificate's verification), `request`, `status` (an answer whose status is no success), `body` (reading the body), `verify` (digest, size, media type), `gate` (the vulnerability miss gate), `store` (the object store or the database) |
-  | `code` | the error code of the engine (`upstream_unreachable`, `tls_untrusted`, `upstream_integrity_mismatch`, `vulnerability_blocked`, …; `internal/errs/codes.go`), or one of the queue's own: `download_timeout`, `circuit_open`, `spool_busy`, `preempted`, and a bulk's `catalogue_not_offered`, `catalogue_unavailable`, `bulk_max_versions`, `bulk_max_bytes`, `bulk_stored_bytes` ([Q-CUR-169](#q-cur-169--a-download-failure-is-said-in-the-screens-language-from-its-code-the-servers-english-sentence-folds-under-it)) |
+  | `code` | the error code of the engine (`upstream_unreachable`, `tls_untrusted`, `upstream_integrity_mismatch`, `vulnerability_blocked`, …; `internal/errs/codes.go`), or one of the queue's own: `download_timeout`, `circuit_open`, `spool_busy`, `preempted`, and a bulk's `catalogue_not_offered`, `catalogue_unavailable`, `bulk_max_versions`, `bulk_max_bytes`, `bulk_stored_bytes`, `bulk_quota`, `bulk_capacity` ([Q-CUR-169](#q-cur-169--a-download-failure-is-said-in-the-screens-language-from-its-code-the-servers-english-sentence-folds-under-it)) |
   | `file` | the repository path of the file that failed |
   | `address` | the address asked: scheme, host, port and path; the query is dropped (a signed address of a CDN carries a credential in it) and the sentence says so |
   | `target` | the address the upstream named and Quader refused to ask, without its query: the host of `foreign_host_denied` (neither the upstream nor one of `extraHosts`) or the cleartext address of `insecure_redirect` (Q-CUR-169) |
@@ -1039,7 +1042,7 @@ Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curati
   Q-CUR-193); `origin` is `person`, `request` (a request's examination), `allow` (Q-CUR-141) or `sync` (a run of the sync `sync`,
   R-CUR-027, whose `versionsRefused` counts the versions it left out as not delivered);
   `failure` is the expansion's, in a row's form, or the note of the bound that stopped it (class `bound`, codes `bulk_max_versions`,
-  `bulk_max_bytes`, `bulk_stored_bytes`); `rows` counts its rows by state.
+  `bulk_max_bytes`, `bulk_stored_bytes`, `bulk_quota`, `bulk_capacity`); `rows` counts its rows by state.
 - A failure's `code` and its members are what a client says the failure from; `detail` is an English sentence for a script and an
   administrator, and `target` names the address Quader refused to ask (R-CUR-011, Q-CUR-169).
 - The list's `limit` ([Q-CUR-175](#q-cur-175--the-list-answers-the-limit-beside-its-counts-for-every-reader)): `{"since", "until",
@@ -1933,7 +1936,9 @@ syncronisieren aber auch hier wieder.. ggf. AB einer bestimmten Version, oder bi
   it is disabled, offline or no longer remote (`disabled`); `remote.syncs.paused` holds (`paused`); the rows of the sync's previous run
   have not all ended (`overlapped`: it looks again at the next dispatch, so a run starts at its time or once its previous run ended,
   whichever is later); the upstream's limit holds the queue (R-CUR-011, `limited`: it looks again at the limit's time); the repository's
-  folded bytes reach `remote.syncs.maxBytes` (`bounded`, [Q-CUR-246](#q-cur-246--a-repositorys-syncs-stop-at-a-byte-bound-of-their-own)).
+  folded bytes reach `remote.syncs.maxBytes` (`bounded`, [Q-CUR-246](#q-cur-246--a-repositorys-syncs-stop-at-a-byte-bound-of-their-own)),
+  or a storage bound of [storage.md](storage.md) R-STOR-029 holds: the project at its storage quota or the installation at its capacity
+  guard's warning level (`bounded` as well, the bound in the look's log line, [storage.md](storage.md) Q-STOR-603).
   Every other outcome, `started` among them, looks again an interval later. The sync keeps `last_run_at`, `next_run_at` and the outcome
   of the last look. A raised interval applies from the next look on; a lowered one moves, in the transaction of the settings write, every
   sync's next run to at most the new interval after its last run (now for one that never ran), so it applies at once.
@@ -3587,6 +3592,8 @@ an opened bulk, as the list's dash. The codes and their sentences:
 | `bulk_max_versions` | The bulk download queued as many versions as its limit allows and adds no more. | Der Sammeldownload hat so viele Versionen eingereiht, wie seine Grenze erlaubt, und reiht keine weiteren ein. |
 | `bulk_max_bytes` | The announced sizes of the queued versions reach the bulk download's size limit; it adds no more. | Die angekündigten Größen der eingereihten Versionen erreichen die Größengrenze des Sammeldownloads; er reiht keine weiteren ein. |
 | `bulk_stored_bytes` | The versions of the bulk download stored as much as its size limit allows; it adds no more. | Die Versionen des Sammeldownloads haben so viel gespeichert, wie seine Größengrenze erlaubt; er reiht keine weiteren ein. |
+| `bulk_quota` | The project holds its storage quota; the bulk download adds no more. | Das Projekt hat seine Speicher-Quota erreicht; der Sammeldownload reiht keine weiteren ein. |
+| `bulk_capacity` | The installation's storage reached its warning level; the bulk download adds no more. | Der Speicher der Installation hat seine Warnstufe erreicht; der Sammeldownload reiht keine weiteren ein. |
 | class `upstream_not_found` (`not_found`) | The upstream does not have this file. Check the package's name and version. | Der Upstream hat diese Datei nicht. Prüfen Sie Namen und Version des Pakets. |
 | class `upstream_auth` (`upstream_auth_failed`) | The upstream refused the repository's credentials. A Maintainer or Owner checks them in the repository's settings. | Der Upstream hat die Zugangsdaten des Repositorys abgelehnt. Ein Maintainer oder Eigentümer prüft sie in den Einstellungen des Repositorys. |
 | class `upstream_rate_limited` (`upstream_rate_limited`; with a Retry-After / without) | The upstream limits how often Quader may ask it and asked to wait {seconds} s; the next attempt waits that long. | Der Upstream begrenzt, wie oft Quader ihn fragen darf, und bat, {seconds} s zu warten; der nächste Versuch wartet so lange. |
@@ -4049,8 +4056,9 @@ Test: `TestR_CUR_027_ASyncFetchesATagThatMovedAgain`.
 
 Status: **Decided by the development agent** (2026-11-25) — selected from the options below; it stands until the owner objects.
 
-Context: no repository-wide byte bound applies to queue work (quotas, R-STOR-029, are not built: H-506); `remote.mirror.maxBytes` is the
-mirror's, frozen for an Owner (Q-REPO-142).
+Context: no repository-wide byte bound applied to queue work when this was decided (the quotas of R-STOR-029 came with #68: since then a
+sync also stops at its project's quota and at the capacity guard's warning level, [storage.md](storage.md) Q-STOR-603);
+`remote.mirror.maxBytes` is the mirror's, frozen for an Owner (Q-REPO-142).
 
 | Option | What it means | For | Against |
 |---|---|---|---|

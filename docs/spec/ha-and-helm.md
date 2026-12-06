@@ -970,7 +970,7 @@ unit since W-37's package P1 ([Q-HA-505](#q-ha-505--capacity-is-a-key-of-the-ele
           force_path_style: false
           credentials_source: default # default | webIdentity | static
           encrypted: false            # the default of storage.md R-STOR-075; true: the provider keeps ciphertext only; no Secret of the chart for it
-          capacity: ""                # empty states none; example: 5TiB, at least 1GiB; shown on the storage page, never enforced (storage.md R-STOR-106)
+          capacity: ""                # empty states none; example: 5TiB, at least 1GiB; shown on the storage page, the base of the capacity guard (storage.md R-STOR-029, R-STOR-106)
   secrets:
     storageConnections: []            # one entry per connection that needs a Secret; example:
     #  - connectionId: default        # matches config.storage.connections[].id
@@ -4999,7 +4999,10 @@ config:
         credentials_source: default     # default | webIdentity | static (an entry of secrets.storageConnections with existingSecret)
         role_arn: ""                    # example (webIdentity): arn:aws:iam::123456789012:role/quader-blobs
         encrypted: false                # true: Quader encrypts the connection's blobs and keeps the keys, so its provider reads ciphertext only; fixed once it holds data; keep the key ring and the export of the storage keys (storage.md R-STOR-075, R-STOR-090)
-        capacity: ""                    # what the store may hold, empty states none; example: 5TiB (at least 1GiB). Shown against the stored bytes on the storage page, never enforced (storage.md R-STOR-106)
+        capacity: ""                    # what the store may hold, empty states none; example: 5TiB (at least 1GiB). Shown against the stored bytes on the storage page; the smallest of the connections without drain is the base of the capacity guard below (storage.md R-STOR-029, R-STOR-106)
+    capacity:                           # the capacity guard (storage.md R-STOR-029), in percent of the smallest stated capacity
+      warn_percent: 0                   # default: declares nothing, the administrator's level applies (80 until changed); a value here (1 to 100; example: 85) wins and is read-only in Quader
+      limit_percent: 0                  # default: declares nothing, the administrator's level applies (95 until changed); from it uploads and new cache fills are refused; a value here wins and is read-only
     upload:
       max_size: 10GiB                   # must fit the spool
     gc:

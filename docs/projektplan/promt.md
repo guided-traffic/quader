@@ -2319,6 +2319,36 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   0.5 s, 2 KiB) and the index in `TestR_STOR_011_TheCapCountAndTheCleaningListingUseTheirIndexes` (integration, inside the
   existing EXPLAIN, < 0.1 s). Every leg: the unit job about 0.1 s, the shard that runs `uploads` about 0.6 s; no format adds anything.
   Not verified: MinIO's and Ceph's codes against the products themselves (from their documentation, tested against a fake store).
+- **#68, package W68-B (2026-12-06): the capacity guard and the bounds of the background additions.** Built on the plan of W-68 (§ 2.2,
+  § 2.3, § 2.6, P7, P8, P10, P11, P16) and the owner's "#68-O1: Wie du empfohlen hast" ([R-STOR-029](../spec/storage.md#r-stor-029--quotas-and-capacity-thresholds)).
+  (1) **The guard:** the smallest `capacity` a connection without `drain` states is the base, none stated is no guard; two levels,
+  `storage.capacity.warn_percent` and `limit_percent` (declared, read-only) or the administrator's (`system_state` key `storage_capacity`,
+  `GET/PUT /api/v1/settings/storage`, `storage.capacity.changed`), 80 and 95 until changed. At the refusal level a client upload answers
+  `507 quota_exceeded` with `quota` and `scope` `system`, in the quotas' one admission statement, and a client's cache miss of an artifact is
+  refused before its upstream is asked (P10); what is cached is served, metadata documents, links, refills and the system repositories of
+  `upstream` are not asked (Q-STOR-602). (2) **The background additions** stop at the project's quota and at the warning level: a mirror's
+  pass ends `bound_reached` with the bound `quota` or `capacity`, a sync's look `bounded`, a bulk's expansion `bulk_quota` or `bulk_capacity`
+  (Q-STOR-603; no migration: the sync's outcome keeps its CHECK). (3) **Warnings:** quota-watch records `storage.capacity.warning`,
+  `.limit_reached`, `.cleared` once per transition by a swap of the `system_state` key `storage_capacity_state` (Q-STOR-604: the
+  `storage_limit_state` CHECK admits the quotas' scopes only), with a log line; the gauge `quader_storage_quota_used_ratio` from PostgreSQL
+  on every replica; the summary's member `quota` (Q-STOR-370 revised). (4) **Screens:** Settings › Storage gets the section **Capacity** (the
+  use against the capacity with its meter, each connection's statement, **Warn at (%)** and **Refuse uploads at (%)** as values in their
+  fields, read-only when declared), the tile **Stored** against the capacity in the guard's tone and linking to the section, the column
+  **Use** by the guard's levels; every screen of a holder of `settings:read` carries a notice above the content from the warning level
+  (Q-STOR-605); the mirror's words name the project's quota and the storage's warning level; the downloads' words `bulk_quota` and
+  `bulk_capacity`; the refusal's sentence for `scope` `system`. **Decided by the development agent** (recorded in the spec): Q-STOR-600 to
+  Q-STOR-605. Revised: Q-STOR-370, Q-STOR-503, H-2422, H-506, R-REPO-052, R-STOR-028, R-STOR-050, R-STOR-106, R-OPS-023, R-CUR-010,
+  R-CUR-027. No migration. **Tests:** unit `TestR_STOR_029_TheCapacityLevels`, `…TheAdministratorsLevels`, `…TheCapacityGuard`
+  (`internal/quota`, ms, no data), two cases of `internal/config` (ms), `TestR_REPO_052_TheProjectQuotaAndTheCapacityStopAMirror`
+  (`internal/mirror`, ms), two rows each of the sync's and the bulk's bound tests (`internal/remotecuration/queue`, ms), the web's
+  `capacity-section.spec.ts` (six cases, 0.5 s) and a row of `quota.spec.ts`; integration `TestR_STOR_029_TheCapacityGuard` (area `quota`,
+  about 9 s, a few bytes, the stored bytes set on `storage_usage_totals`) and `TestR_STOR_029_TheCapacityStopsAMirrorAndRefusesANewFill`
+  (area `mirror`, about 8 s, three tarballs of a few hundred bytes). Per CI leg: unit under 0.1 s, web 0.5 s, the shard with
+  `quota` about 9 s, the shard with `mirror` about 8 s, e2e 0; with 25 formats the same (nothing per format). Rendered:
+  `admin-settings-storage-capacity` (unset, set, nearly full with the notice, full, declared) and `repository-settings-npm-mirror-storage-bound`
+  (the bounds `quota` and `capacity`), EN and DE, light and dark, 390, 1,024 and 1,440 px. Not verified: what the guard does against a real
+  store that fills (the store's own `507` is W68-C's), and the warning level against a provider whose bytes differ from the plain bytes
+  (encrypted connections, versions; H-2422).
 - **Built (2026-12-06), Option A and "a", on the builder's branch, not yet landed**
   (Q-UI-1708, specified with the column when it lands).
 - **Built (2026-12-06), Option A and "a", on the builder's branch, not yet landed**

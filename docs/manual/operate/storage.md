@@ -20,7 +20,7 @@ delete nothing and are audited. Adding, draining and removing a connection: [Mai
 | **Encryption** | **Encrypted** (by Quader on every connection), **Partly**, **Provider only** (server-side encryption), **Off** |
 | **Integrity** | **Verified**, **Checking**, **Behind**, **Repairing**, **Damaged** (a blob without a whole copy) |
 | **Problems** | **None**, **Resolved**, **Open**, **Ongoing**, over the period chosen beside the title (24 hours to a year, 30 days unless chosen) |
-| **Stored** | The stored bytes and blobs |
+| **Stored** | The stored bytes and blobs; with a stated capacity against it, **Nearly full** and **Full** at the levels of [Capacity](#capacity) |
 
 **One store** and **Off** are no faults: one store without Quader's encryption is the plain setup. The page reads again every 30 seconds
 while seen; copies, scrub coverage and damage come from the hourly task `storage-summary`, which **Count now** runs at once. The history
@@ -30,7 +30,8 @@ is kept for `storage.history.retention`.
 
 One row per connection in the order of the configuration, which is the order of uploads and of reads. **State** says **Active**,
 **Filling** (a new connection the reconciliation fills), **Draining**, **Drained**, **Detached** or **Unreachable on *m* of *n*
-replicas**. **Use** shows the stored bytes against the `capacity` you stated, **Nearly full** from 80 %; Quader refuses no upload for it.
+replicas**. **Use** shows the stored bytes against the `capacity` you stated, **Nearly full** and **Full** at the levels of
+[Capacity](#capacity).
 The chevron opens each setting of the connection with its key, never a credential.
 
 ## Availability
@@ -73,6 +74,19 @@ repairs a damaged one from another connection; **Scrub now** starts it. **Findin
 A strip per connection, one cell per hour to week of the period: red where clients were refused, amber where Quader absorbed a fault.
 The list below names each outage, failed start check, damaged copy or refused upload, and whether it lasts. A replica records an outage
 only after five failures in a row opened its circuit.
+
+## Capacity
+
+An object store reports no free space, so Quader guards the `capacity` you state per connection; the smallest of the connections without
+`drain` counts, and none stated guards nothing.
+
+| Level | Default | From it |
+|---|---|---|
+| **Warn at** | 80 % | Administrators see a notice on every screen; mirrors, syncs and bulk downloads add nothing; `storage.capacity.warning` is audited |
+| **Refuse uploads at** | 95 % | Every upload and every new download into a remote's cache answers `507 quota_exceeded`; what is stored stays readable |
+
+Change the levels in the section, or declare `config.storage.capacity.warn_percent` and `limit_percent` in the values, which then win
+and are read-only. The gauge `quader_storage_quota_used_ratio` carries the share for alerts.
 
 ## Download links
 

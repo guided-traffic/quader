@@ -42,6 +42,6 @@ accepted: uploads stay refused until the project or repository holds less.
 
 - Uploads already running when a quota is reached may pass it slightly.
 - A quota is at least 1 MiB. There is no default quota for new projects.
-- The installation's own capacity limit (the store's stated capacity) is not built yet.
+- The installation's own limit, the stated capacity of its store, is the [capacity guard](../operate/storage.md#capacity).
 
 The API is in the reference ([projects](../reference/api.md#projects)); the code in [Error codes](../reference/error-codes.md).

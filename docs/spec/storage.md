@@ -609,7 +609,8 @@ Metrics (names per [operations-and-observability.md](operations-and-observabilit
 conventions): `quader_spool_used_bytes` (the budget that running uploads hold), `quader_spool_free_bytes` (free space of the spool volume,
 read at the start too; the image scanner's spool exports both, [operations-and-observability.md](operations-and-observability.md) Q-OPS-237),
 `quader_storage_upload_rejections_total{reason}` with the reasons `too_large`, `spool_budget`, `spool_volume`, `principal_share`,
-`digest_mismatch`, and from the session service and the object store `staged_bytes` (R-STOR-011) and `store_full` (R-STOR-036).
+`digest_mismatch`, and from the session service and the object store `staged_bytes` (R-STOR-011) and `store_full` (R-STOR-036), and from
+the quotas' admission `quota` and `capacity` (R-STOR-029).
 
 Acceptance criteria:
 
@@ -3139,7 +3140,8 @@ Priority: **P1** · Covers: STOR-039
 `Latest`, `RunJob`, the gauges), the statements of [storage_summary.sql](../../internal/meta/postgres/queries/storage_summary.sql), the
 task's registration in [wire_storage_summary.go](../../internal/app/wire_storage_summary.go), the read path in
 [storage_connections_api.go](../../internal/api/v1/storage_connections_api.go); the snapshot table is migration 00109. The member `quota`
-is not built ([Q-STOR-370](#q-stor-370--the-storage-summary-has-no-member-quota-until-the-quota-settings-exist)).
+is built with the capacity guard (W68-B of #68): read with the snapshot, from the levels in force and the answering replica's stated
+capacity ([Q-STOR-370](#q-stor-370--the-storage-summarys-member-quota-is-the-capacity-guard-read-at-the-read)).
 
 - The `storage-summary` task, its schedule, the snapshot table and the response envelope
   (`computedAt`, `durationMs`) are owned by
@@ -3174,7 +3176,7 @@ is not built ([Q-STOR-370](#q-stor-370--the-storage-summary-has-no-member-quota-
     "damaged": { "missing": 0, "corrupt": 0 },
     "copies": { "target": 2, "perBlob": [ { "copies": 2, "blobs": 410859, "bytes": 1880456282624 }, { "copies": 1, "blobs": 1234, "bytes": 12884901888 } ],
                 "belowTarget": { "blobs": 1234, "bytes": 12884901888 } },
-    "quota": { "enabled": true, "capacityBytes": 5497558138880, "usedRatio": 0.3444, "warnPercent": 80, "limitPercent": 95 },
+    "quota": { "capacityBytes": 5497558138880, "usedRatio": 0.3444, "warnPercent": 80, "limitPercent": 95 },
     "repositories": [
       { "project": "web", "key": "npm-local", "class": "local", "format": "npm", "files": 52011, "folders": 8812, "bytes": 81233920123, "packages": 812, "versions": 9120, "shareOfLogicalBytes": 0.0197 }
     ]
@@ -3193,7 +3195,7 @@ is not built ([Q-STOR-370](#q-stor-370--the-storage-summary-has-no-member-quota-
   | `damaged` | Blob counts per `content_status` other than `ok` (R-STOR-027). |
   | `copies` | The copies of the installation per blob (R-STOR-106): `target`, `perBlob[]` (`copies`, `blobs`, `bytes`) and `belowTarget` (`blobs`, `bytes`); bytes are the blobs' plain bytes. |
   | `connections[]` | Per connection that is not retired (R-STOR-061): `id`, `presentCopies`, `presentBytes` (stored bytes), `missingCopies`, `corruptCopies`, `verifiedWithinPeriod` (present copies read whole within the connection's `scrub_period` of the computing worker, 720 h for a connection it does not configure), `scrubOverdue` (not within the period and a day, Q-STOR-266), `backlogBlobs` and `backlogBytes` (live blobs and their plain bytes without a present copy on it), `fillRatio` (`presentCopies` / `blobs.count`, `1` when there is no blob), `soleCopies` (live blobs whose only present copy lies there, [Q-STOR-371](#q-stor-371--the-summary-counts-the-blobs-only-one-connection-holds)), `soleBytes` (their plain bytes) and `keyedCopies` (present copies that name a storage key, R-STOR-106); counted over the copies of live blobs. The copies per storage key (R-STOR-088) are kept for the connections' list and not served here. |
-  | `quota` | The system quota settings of R-STOR-029 and `usedRatio = blobs.bytes / capacityBytes`; `capacityBytes` and `usedRatio` are `null` when no capacity is configured. Not built: the member is absent until R-STOR-029's settings exist (Q-STOR-370). |
+  | `quota` | The capacity guard of R-STOR-029: `warnPercent` and `limitPercent` in force at the read, `capacityBytes` the answering replica's stated capacity and `usedRatio = blobs.bytes / capacityBytes` of the snapshot, rounded to four decimals; `capacityBytes` and `usedRatio` are `null` when no connection states a capacity (Q-STOR-370). |
   | `repositories[]` | One entry per local and remote repository, and per virtual repository that holds generated items (Q-STOR-215); a virtual repository without items is not listed. `packages` and `versions` count untrashed rows. |
 
 - **Per-repository share (STOR-039).** `shareOfLogicalBytes` is the repository's logical bytes
@@ -3219,8 +3221,8 @@ Acceptance criteria:
 ### R-STOR-029 · Quotas and capacity thresholds
 Priority: **P1** · Covers: STOR-040, OPS-066
 
-Status: the repository and the project quotas are built (the owner's #68 of 2026-12-06, package W68-A); the installation's capacity
-guard below is not built yet (package W68-B).
+Status: built (the owner's #68 of 2026-12-06): the repository and the project quotas with package W68-A, the installation's capacity
+guard and the bounds of the background additions with package W68-B ([internal/quota/capacity.go](../../internal/quota/capacity.go)).
 
 The download limits of [usage-and-limits.md](usage-and-limits.md) do not count storage: a repository's and a project's storage quota
 are this requirement's.
@@ -3262,7 +3264,8 @@ asked before the project's.
   `usedBytes`, and a sentence that names the limit, the figures and who can raise it. On npm endpoints the body follows R-NPM-005 of
   [formats/npm.md](formats/npm.md) with `code: "quota_exceeded"` and that sentence; NuGet clients show the status line
   `507 (Insufficient Storage)`; OCI answers `413 SIZE_INVALID` with the sentence as `message` (R-OCI-008); Ansible Galaxy, Debian and
-  generic files answer the `507` in their own error shape. The refusal counts in `quader_storage_upload_rejections_total{reason="quota"}`.
+  generic files answer the `507` in their own error shape. The refusal counts in `quader_storage_upload_rejections_total{reason="quota"}`,
+  the capacity guard's in `{reason="capacity"}`.
 - **Clients retry a `5xx`:** npm twice by default, after 10 s and 60 s, so `npm publish` reports a quota failure after about 70 s; NuGet
   with exponential backoff over a few seconds. Every retry is refused again at admission. This delay is the accepted cost of naming the
   cause in the status code (Q-STOR-7).
@@ -3283,14 +3286,35 @@ R-OPS-019) reads every repository and project with a quota and records each tran
 deletes in the event's transaction decides which run records it. A scope whose quota was removed, or that is gone, leaves the table
 without an event: the removal is its own event (`storage.quota.changed`, `repository.updated`).
 
-**The capacity guard (not built, W68-B).** An object store does not report free space through the S3 API, so capacity is stated, not
-measured: the smallest `capacity` among the target connections (R-STOR-050, R-STOR-106) is the base, with a warn level and a refusal
-level in percent (80 and 95 until changed, declared in the configuration or set in Settings › Storage; a declared value is read-only).
-Above the warn level: a warning log, the gauge `quader_storage_quota_used_ratio`, audit transitions and a notice to the instance's
-administrators; at the refusal level every client upload and every remote fill is refused with `507 quota_exceeded`, `quota: "system"`.
-The background passes of a mirrored remote ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-052), its syncs and its bulk
-downloads stop at a repository or project quota (bound `quota`) and at the warn level (bound `capacity`) and end `bound_reached`; they
-never answer `507`. Until W68-B lands, a mirror's own `maxBytes` is its only byte bound.
+**The capacity guard.** An object store does not report free space through the S3 API, so capacity is stated, not measured: the
+smallest `capacity` a connection without `drain` states (R-STOR-050, R-STOR-106) is the base; no connection states one, no guard (no
+switch of its own, P7 of #68). Two levels in percent of it decide, each a whole number from 1 to 100, the warning below the refusal:
+
+- **The levels.** `storage.capacity.warn_percent` and `storage.capacity.limit_percent` of the configuration declare a level; `0` (the
+  default) declares nothing, and the administrator's level applies, 80 and 95 until changed: `GET` and `PUT /api/v1/settings/storage`
+  (`settings:read`, `settings:write`; audited as `storage.capacity.changed`), the section **Capacity** of Settings › Storage. A declared
+  level is in force and read-only: a write that changes it answers `409 managed_by_config`, the screen shows it read-only with where it is
+  set ([Q-STOR-600](#q-stor-600--the-capacity-guards-levels-one-key-declared-per-level)).
+- **From the warning level:** quota-watch records `storage.capacity.warning` once and logs a warning, the gauge
+  `quader_storage_quota_used_ratio` shows the share, every screen of a holder of `settings:read` carries a notice above its content with the
+  figures and a link to the section ([Q-STOR-605](#q-stor-605--the-administrators-notice-is-its-own-line-above-the-content)), and the
+  background additions stop (below).
+- **From the refusal level:** every client upload is refused like at a quota, `507 quota_exceeded` with `quota` and `scope` `system`,
+  `limitBytes` the level's bytes and `usedBytes` the stored bytes, in the same statement as the quotas' admission; a client's cache miss of
+  an artifact is refused the same way before its upstream is asked (P10), while what is cached is served
+  ([Q-STOR-602](#q-stor-602--a-cache-fill-is-refused-at-the-refusal-level-before-its-upstream-is-asked-artifacts-only)). quota-watch records
+  `storage.capacity.limit_reached` once; below the warning level again `storage.capacity.cleared`. The product's own writes and its system
+  repositories are never refused.
+- **The figure.** An admission reads the folded total of the live blobs' plain bytes (`storage_usage_totals.physical_bytes`, R-STOR-003),
+  which lags by the fold's interval; the settings, the notice, quota-watch and the gauge read it with the deltas the fold has not taken
+  (the tile Stored's figure, R-STOR-107) ([Q-STOR-601](#q-stor-601--an-admission-reads-the-folded-physical-total-the-screens-the-total-with-its-deltas)).
+- **The background additions** of a remote repository stop at its project's quota (a remote takes no quota of its own, Q-STOR-575) and at
+  the warning level, so that they never take the installation to the level at which client uploads are refused: a mirror's pass ends
+  `bound_reached` with the bound `quota` or `capacity` ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-052); a sync's look
+  ends `bounded`, and a bulk download's expansion ends with the code `bulk_quota` or `bulk_capacity`
+  ([remote-curation.md](remote-curation.md) R-CUR-010, R-CUR-027;
+  [Q-STOR-603](#q-stor-603--a-syncs-look-stays-bounded-a-bulk-names-its-storage-bound)). They never answer `507`.
+- Nothing is deleted at a level, and no level starts a cleanup.
 
 - The spool volume is the only replica-local disk on the upload path; its thresholds are checked when an upload is admitted (R-STOR-004).
 
@@ -3304,6 +3328,14 @@ Acceptance criteria:
 - `PUT /api/v1/projects/{projectKey}/storage-quota` answers 403 without `limits:write`, 201 for a first quota, 412 for a stale `If-Match`.
 - `quota-watch` records `storage.quota.reached` once per scope however often it runs, and `storage.quota.cleared` once the scope has room.
 - Every format answers the host's refusal in its own shape: `507` with the sentence, OCI `413 SIZE_INVALID` with it.
+- With one connection stating `capacity: 1GiB`: `GET /api/v1/settings/storage` reads 80 and 95 and the state `ok`; a `PUT` of 96 and 95
+  answers 422, of 70 and 95 200 with one `storage.capacity.changed`, a repeat none; at 75 % stored an upload passes and quota-watch
+  records `storage.capacity.warning` once; at 96 % an upload answers `507` with `quota` and `scope` `system` and stores nothing, a delete
+  passes, quota-watch records `storage.capacity.limit_reached`; the summary's `quota` carries the levels and `usedRatio`; at 10 % quota-watch
+  records `storage.capacity.cleared` (integration, `test/integration/quota`, `TestR_STOR_029_TheCapacityGuard`).
+- With the same capacity at 85 % a mirror's pass stores nothing and ends `bound_reached` with the bound `capacity` while a client's miss is
+  fetched; at 96 % a client's new miss answers `507 quota_exceeded` and stores nothing, and the cached tarball is served (integration,
+  `test/integration/mirror`, `TestR_STOR_029_TheCapacityStopsAMirrorAndRefusesANewFill`).
 
 ### R-STOR-049 · The storage of a project
 Priority: **MVP** · Covers: quader-only
@@ -3804,8 +3836,9 @@ Priority: **P1** · Covers: STOR-011, STOR-012
 - **`drain: true`** takes a connection out (R-STOR-051): no upload goes to it, the reconciliation makes sure every blob it holds lies on
   the other connections, and then its copies are deleted.
 - **`capacity`** is what the operator states the store may hold, a size with its unit (`5TiB`), empty by default: a store reports no
-  capacity (R-STOR-029), so the storage page shows the stored bytes against this statement, and nothing enforces it (R-STOR-106,
-  [Q-STOR-503](#q-stor-503--capacity-is-a-statement-shown-and-never-enforced)). Built with W-37's package P1.
+  capacity (R-STOR-029), so the storage page shows the stored bytes against this statement, and the smallest statement of the connections
+  without `drain` is the base of the capacity guard (R-STOR-029, R-STOR-106,
+  [Q-STOR-503](#q-stor-503--capacity-is-the-operators-statement-shown-and-the-base-of-the-capacity-guard)). Built with W-37's package P1.
 - **One connection stays as simple as today.** The plain path is one element with an `id` and a bucket (and, with static keys, one
   Secret in the chart): `storage.connections: [{bucket: quader-blobs}]`, whose `id` is `default`. Every other key has its default in the field;
   the minimum of copies, the reconciliation and the scrub need no setting. An installation with one connection behaves as before this
@@ -3866,7 +3899,7 @@ storage:
       drain: false                        # default
       encrypted: false                    # default; true: Quader encrypts the connection's blobs (R-STOR-075)
       keyed_names: true                   # default with encrypted: true; refused with encrypted: false (R-STOR-086)
-      capacity: ""                        # default: empty = none stated; example: 5TiB; shown, never enforced (R-STOR-106)
+      capacity: ""                        # default: empty = none stated; example: 5TiB; shown, the base of the capacity guard (R-STOR-029, R-STOR-106)
   object_store:                           # the client of every connection (R-STOR-033 to R-STOR-035)
     http:
       max_connections: 256                # default; per connection and replica
@@ -5971,12 +6004,12 @@ Priority: **P1** · Covers: quader-only
 - **The connections' list (R-STOR-061)** adds what PostgreSQL and the answering replica know: `encryptedSince`, `firstSeenAt`,
   `passStartedAt`, `capacityBytes`, a storage key's `retiredAt` and the settings `sseKmsKeyId` and `sseBucketKey`.
 - **`capacity`** is an optional key of a connection's element (R-STOR-050), a size of at least `1GiB`, empty by default; it is the
-  operator's statement, shown against the stored bytes and never enforced
-  ([Q-STOR-503](#q-stor-503--capacity-is-a-statement-shown-and-never-enforced)). R-STOR-029's system capacity and its refusals stay their own,
-  unbuilt.
+  operator's statement, shown against the stored bytes, and the smallest statement of the connections without `drain` is the base of the
+  capacity guard of R-STOR-029, which warns and then refuses uploads and new cache fills
+  ([Q-STOR-503](#q-stor-503--capacity-is-the-operators-statement-shown-and-the-base-of-the-capacity-guard)).
 - The figures are up to an hour old; the page says when they were counted
   ([object-store-connections.md](../security/object-store-connections.md) H-2420). The target is one worker's configuration (H-2421);
-  the capacity is a statement nothing checks (H-2422).
+  the capacity is a statement nothing checks against the store (H-2422).
 
 Acceptance criteria:
 
@@ -7041,7 +7074,7 @@ storage:
       drain: false                       # default
       encrypted: false                   # default; true: Quader encrypts the connection's blobs (R-STOR-075)
       keyed_names: true                  # default with encrypted: true; refused with encrypted: false (R-STOR-086)
-      capacity: ""                       # default: empty = none stated; example: 5TiB, at least 1GiB; shown, never enforced (R-STOR-106)
+      capacity: ""                       # default: empty = none stated; example: 5TiB, at least 1GiB; shown, the base of the capacity guard (R-STOR-029, R-STOR-106)
   object_store:                          # every connection's client (R-STOR-033 to R-STOR-035)
     http:
       max_connections: 256               # default (proposed)
@@ -11278,9 +11311,12 @@ object of the family `_probe/` and nothing in PostgreSQL.
 **Choice:** (a). **Applied in the spec:** R-STOR-074 (as built); code: [testlink.go](../../internal/downloadlinks/testlink.go), the problem
 code `connection_unavailable` in [codes.go](../../internal/errs/codes.go).
 
-### Q-STOR-370 · The storage summary has no member quota until the quota settings exist
+### Q-STOR-370 · The storage summary's member quota is the capacity guard read at the read
 
-Status: **Decided by the development agent** while building package F of the several connections; the owner reviews it.
+Status: **Decided by the development agent** while building package F of the several connections; revised with the capacity guard
+(W68-B of #68, 2026-12-06): the member is built, read at the read from the levels in force and the answering replica's capacity against
+the snapshot's `blobs.bytes`, without `enabled` (no switch exists, P7 of #68), because a level an administrator changes would otherwise
+show the old value for up to an hour. The original choice below held until then.
 
 Context: R-STOR-028 lists `quota` with the system quota settings of R-STOR-029 (`PUT /api/v1/settings/storage`), which are not built: no
 setting, no enforcement, nothing to read.
@@ -11717,9 +11753,11 @@ replica that configures it, and R-STOR-052 counts them for the content state.
 
 **Choice:** (a). **Applied in the spec:** R-STOR-106; code: `StorageSummaryCopies`.
 
-### Q-STOR-503 · Capacity is a statement, shown and never enforced
+### Q-STOR-503 · Capacity is the operator's statement, shown and the base of the capacity guard
 
-Status: **Decided by the development agent** while building W-37's package P1; the owner reviews it.
+Status: **Decided by the development agent** while building W-37's package P1; revised with the capacity guard (W68-B of #68,
+2026-12-06, the plan's P7): the smallest statement of the connections without `drain` is the guard's base, no second capacity and no
+switch; the option (c) below was built as the owner's #68. The original choice: (a), shown and never enforced.
 
 Context: the owner wants the storage page to show use against capacity. A store reports no capacity (R-STOR-029); the connections are
 set in the chart (the owner's decision 9).
@@ -12385,6 +12423,86 @@ instance", "simple by default, details on demand", "no invented options"); it st
   the Owner divides it with repository quotas, which only ever narrow it (both bounds apply).
 - No default quota and no "quota of new projects": an empty field is none.
 - The repository's quota stays in the advanced part of its settings, never a step of creation.
+
+### Q-STOR-600 · The capacity guard's levels: one key, declared per level
+
+Status: **Decided by the development agent** under the owner's rules ("values file rules them all", Q-AUTHZ-235; "a default is a value in
+the field"; "no invented options") while building W68-B (2026-12-06); it stands until the owner objects. Built:
+[R-STOR-029](#r-stor-029--quotas-and-capacity-thresholds), [capacity.go](../../internal/quota/capacity.go).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Two configuration keys, each `0` declaring nothing, and one `system_state` key `storage_capacity` holding both administrator's levels (chosen) | A declared level wins alone; the other stays the administrator's | One read beside the admission's in the same statement; a level declared alone leaves the other editable | A declared refusal level below the administrator's warning level: the warning is then taken as the refusal level (no warning before the refusal) |
+| (b) Two `system_state` keys, as the plan named them | — | The plan's names | Two reads, and a write of both is two rows |
+| (c) Declared means both | One switch | Simpler | Declaring one level would freeze the other, a knob nobody asked for |
+
+**Choice:** (a). A level is a whole number of percent from 1 to 100, the warning below the refusal at every write (`422`); a write of a
+declared level with its own value passes, so a document read and sent back works. A stored level outside the range is not used.
+
+### Q-STOR-601 · An admission reads the folded physical total; the screens the total with its deltas
+
+Status: **Decided by the development agent** (the plan's P2 of #68) while building W68-B (2026-12-06); it stands until the owner objects.
+Built: `QuotaAdmission` and `CapacityAdmission` of [quota.sql](../../internal/meta/postgres/queries/quota.sql), `Capacity` of
+[capacity.go](../../internal/quota/capacity.go).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) An upload's and a fill's admission read `storage_usage_totals.physical_bytes` only; the settings, the notice, quota-watch and the gauge read it with the unfolded deltas (chosen) | Two primary-key reads per admission | The physical deltas (`repo_id IS NULL`) have no index; a scan of them per upload grows with the upload rate | The guard lags the fold (`storage.usage.fold_interval`, 5 s): uploads in that window can pass the level by what they hold |
+| (b) Every read with the deltas | One number | The tile and the refusal agree to the byte | A sequential scan of the deltas per upload; an index for it is a migration and a second index on the hottest table of the write path |
+
+**Choice:** (a). The lag of a fold interval is far below what a level of percent of terabytes means; the refusal's `usedBytes` says the
+figure it decided on.
+
+### Q-STOR-602 · A cache fill is refused at the refusal level before its upstream is asked, artifacts only
+
+Status: **Decided by the development agent** under the plan's P10 and P11 of #68 (accepted with the owner's "#68-O1: Wie du empfohlen hast")
+while building W68-B (2026-12-06); it stands until the owner objects. Built: `AdmitFill` of [capacity.go](../../internal/quota/capacity.go),
+the step before the fetch in [artifact.go](../../internal/proxy/artifact.go).
+
+- A client's miss of an artifact of a remote repository asks the guard after the remote's own checks (offline, circuit, negative cache, the
+  populate check, the vulnerability gate) and before the upstream: at the refusal level it is answered `507 quota_exceeded` with `scope`
+  `system`, in the format's shape, and nothing is fetched. A `HEAD` stores nothing and is not asked.
+- **Not asked:** what is cached (a hit, also a stale one), a link of content the installation holds under another path (it adds no physical
+  bytes), the refill of a copy found damaged (it restores what was cached), metadata documents (small, and refreshing them keeps installs
+  of cached versions working), the system repositories of the project `upstream` (the product's own, P11), and a mirror's own engine (its
+  pass stops at the warning level before).
+- A quota never refuses a fill (Q-STOR-575).
+
+### Q-STOR-603 · A sync's look stays `bounded`; a bulk names its storage bound
+
+Status: **Decided by the development agent** while building W68-B (2026-12-06); it stands until the owner objects. Built: `syncCheck` of
+[sync.go](../../internal/remotecuration/queue/sync.go), `expand` of [bulk.go](../../internal/remotecuration/queue/bulk.go).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A sync's look ends `bounded` for its own `maxBytes`, the project's quota and the warning level alike; a bulk's expansion ends with `bulk_quota` or `bulk_capacity` (chosen) | The sync's word names the three bounds; the bulk's names the one | No migration: `last_outcome` has a CHECK of its six values (00130); a bulk's code is free text | A sync's screen does not say which of the three holds; the log line of the look does |
+| (b) Two new outcomes `quota` and `capacity` | — | Exact on the screen | A migration of a CHECK for one word, during a landing of several packages |
+
+**Choice:** (a). A bulk's versions queued before the bound still download: the overshoot is bounded by the repository's waiting rows
+(`proxy.downloads.max_waiting_per_repository`), as a mirror's by its concurrency.
+
+### Q-STOR-604 · quota-watch records the guard's state in its own system_state key
+
+Status: **Decided by the development agent** while building W68-B (2026-12-06); it stands until the owner objects. Built:
+[watch_capacity.go](../../internal/quota/watch_capacity.go).
+
+The guard's transitions are recorded once per transition by a swap of the `system_state` key `storage_capacity_state` (`warning`, `limit`
+or `none`, none while never written) from the state the run read: the run whose swap changes the row writes the event in the same
+transaction. `storage_limit_state` (00212) keeps the quotas' scopes only: its CHECK admits `repository` and `project`, and widening it
+would be a migration for a row that one key holds as well. A restore brings the key back with the restored database; the next run then
+records the transition from the restored state, as for the quotas.
+
+### Q-STOR-605 · The administrators' notice is its own line above the content
+
+Status: **Decided by the development agent** under the plan's P16 of #68 while building W68-B (2026-12-06); it stands until the owner
+objects. Built: [capacity-notice.ts](../../web/src/app/shared/capacity-notice.ts).
+
+- Shown to a holder of `settings:read` (the instance's administrators and auditors), on every screen of the main area, while the guard is
+  at or above its warning level: the figures, what stops, and a link to the section Capacity. Amber at the warning level, red at the refusal
+  level, each with its icon and its words (never colour alone).
+- It is not the administrator's own banner (`/api/v1/system/banner`), which nobody has to write, and not a message to every user: a user
+  meets the refusal's own sentence when an upload is refused.
+- Read every 30 s while the screen is seen (R-UI-213), from `GET /api/v1/settings/storage`; a failed read keeps what is shown.
 
 ## What this does not cover
 

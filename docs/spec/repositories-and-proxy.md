@@ -4890,10 +4890,15 @@ never bounded by them.
   Raising `maxBytes`, or content deleted below it, lets the next pass continue with the pending names; the bound is cleared when a
   pass ends `complete` or `partial` (Q-REPO-159). Client requests to the
   repository are unaffected: they fetch and store as in mode `pullThrough`.
-- **Quotas and capacity** ([storage.md](storage.md) R-STOR-029, P1). When quotas are built, a repository quota
-  (`storage.quota`) bounds a mirror like `maxBytes` (the lower one wins; the bound is `quota`), and the pass adds no artifact
-  while the system's used capacity is at or above `warnPercent` (the bound is `capacity`), so that a mirror never pushes the
-  installation to the limit at which client uploads are refused. Until then `maxBytes` is the mirror's only bound (H-506).
+- **Quotas and capacity** ([storage.md](storage.md) R-STOR-029, built with W68-B of #68). Before each artifact, after
+  `maxBytes`, the pass asks the storage bounds in the same statement as an upload's admission: the project's storage quota (a remote
+  repository takes no quota of its own, Q-STOR-575; the bound is `quota`) and the installation's capacity guard at its warning level
+  (the bound is `capacity`), so that a mirror never pushes the installation to the level at which client uploads are refused. A pass
+  ends `bound_reached` with the bound that held first, `mirror.bound_reached` carries it with the bytes held and the bound's bytes (the
+  project's for `quota`, the installation's for `capacity`), and a later pass ends at once while it holds
+  ([bounds.go](../../internal/mirror/bounds.go), `backgroundBounds` of [wire_quota.go](../../internal/app/wire_quota.go)). A mirror of an
+  upstream that is not well known without `maxBytes` is still saved with the warning `mirror_unbounded`; the capacity guard bounds it
+  once a capacity is stated (H-506).
 - **Spool.** Background fills spool like every fill (R-STOR-004). A refused spool admission is a wait of the item, not a
   failure: the pass retries it after 5 s.
 
@@ -11593,13 +11598,14 @@ before each artifact (Q-REPO-159), but the artifacts in flight are not counted u
 can pass it, each up to `limits.maxArtifactBytes`; an artifact without an announced size is counted only after it is stored. Live
 since R-REPO-052 is built. What makes it real: a bound set close to the store's capacity with large artifacts.
 
-### H-506 · Until quotas are built, only maxBytes bounds a mirror of an upstream that is not well known
+### H-506 · Without a stated capacity, only maxBytes and the project's quota bound a mirror of an upstream that is not well known
 
-Component: R-REPO-052 and [storage.md](storage.md) R-STOR-029 (P1). Subject: the installation's object store. A holder of
+Component: R-REPO-052 and [storage.md](storage.md) R-STOR-029. Subject: the installation's object store. A holder of
 `repositories:write-config` can mirror an upstream other than the format's well-known one without include patterns and without
-`maxBytes`; the warning `mirror_unbounded` is the only stop, and the system capacity guard that would stop the pass at `warnPercent`
-exists only with R-STOR-029. Live for the configuration and, since R-REPO-053 is built (phase 6b), for the passes.
-What makes it real: a large private or proxying upstream mirrored without a bound, filling the store until client publishes fail.
+`maxBytes`; the warning `mirror_unbounded` is a warning only. Since W68-B the pass stops at its project's storage quota and at the capacity
+guard's warning level, so an installation whose connections state a capacity keeps the room for client uploads. Live where no connection
+states `capacity` and the mirror's project has no quota. What makes it real: a large private or proxying upstream mirrored without a bound in
+such an installation, filling the store until client publishes fail at the store itself (R-STOR-036).
 
 ### H-507 · A hostile upstream can make a mirror send as many requests as its feed lists names
 

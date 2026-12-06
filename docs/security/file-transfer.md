@@ -261,7 +261,8 @@ is reached, so the bodies in flight at that moment overshoot it; the staged byte
 finalize commits them; and a remote's cache fills are never refused (the owner's choice, storage.md Q-STOR-575), so a client who may read
 through a project's remote can grow the project above its quota by asking for many distinct upstream packages. What makes it real: a
 service account with `deploy` on a repository without a quota whose token leaks; set a quota on the repositories that CI writes to and on
-their projects. The installation-wide bound of a stated capacity is not built (W68-B).
+their projects. Where the connections state a capacity, the capacity guard refuses every client upload and every new cache fill from its
+refusal level (storage.md R-STOR-029), which bounds the installation, not one caller.
 
 ### H-209 · A holder of `deploy` without `read` learns whether a file exists
 

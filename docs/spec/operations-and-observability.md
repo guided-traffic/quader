@@ -1,8 +1,7 @@
 # Operations and observability
 
 Status: built, except R-OPS-022 (metadata reindex: the endpoint of [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-016
-rebuilds only a job-built index; npm's and NuGet's rebuild, `mode` and the dry run are not built), the member `quota` of R-OPS-023,
-R-OPS-026 (lock diagnostics), R-OPS-027 (support bundle), R-OPS-029 to R-OPS-032 (configuration as code), R-OPS-033 (outgoing mail),
+rebuilds only a job-built index; npm's and NuGet's rebuild, `mode` and the dry run are not built), R-OPS-026 (lock diagnostics), R-OPS-027 (support bundle), R-OPS-029 to R-OPS-032 (configuration as code), R-OPS-033 (outgoing mail),
 R-OPS-034 (the table of content types; the headers of a raw download are built), R-OPS-035 to R-OPS-044 (the event outbox and
 webhooks) and R-OPS-047 (installation-wide cache flush), all P1. Of the maintenance tasks of R-OPS-019,
 `webhook-retention` and `support-bundle-expiry` are not built.
@@ -1578,6 +1577,7 @@ HTTP duration histograms use the buckets 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.
 | `quader_repository_files`, `quader_repository_bytes` | gauge | `repo`, `format`, `class` | From the storage summary |
 | `quader_repositories` | gauge | `format`, `class` | Number of repositories |
 | `quader_storage_summary_age_seconds` | gauge | — | Age of the cached storage summary |
+| `quader_storage_quota_used_ratio` | gauge | — | The live blobs' plain bytes over the smallest `capacity` a connection without `drain` states, from PostgreSQL on every replica with the main pool against its own configuration; no series without a stated capacity ([storage.md](storage.md) R-STOR-029). The warning and the refusal level are percent of it |
 | `quader_storage_blobs_damaged_total` | counter | `status` (`missing`, `corrupt`) | Damaged blobs detected by the scrub or by download verification ([storage.md](storage.md) R-STOR-013, R-STOR-027) |
 | `quader_storage_blobs_damaged` | gauge | `status` (`missing`, `corrupt`) | Current number of damaged blobs, from the latest storage summary (R-OPS-023, [storage.md](storage.md) R-STOR-028); same value on every replica |
 | `quader_gc_runs_total` | counter | `outcome` | Garbage-collection runs of the tasks `gc` and `gc-full` ([storage.md](storage.md) R-STOR-025) |
@@ -2626,6 +2626,10 @@ asynchronous. "Hook" marks events that webhooks may select (R-OPS-037).
 | `storage.quota.changed` | T | — | A project's storage quota was set, changed or removed by an instance administrator ([storage.md](storage.md) R-STOR-029); a repository's quota is a member of its document and changes with `repository.updated` | `project`, `before`, `after` (bytes, `null` for none) |
 | `storage.quota.reached` | T | — | The task `quota-watch` found a repository or a project at or above its storage quota, once per transition (R-STOR-029); actor `system:worker`, outcome `warning` | `scope`, `quota`, `limitBytes`, `usedBytes` |
 | `storage.quota.cleared` | T | — | The task found the scope below its quota again, once per transition (R-STOR-029); actor `system:worker` | `scope`, `quota`, `limitBytes`, `usedBytes` |
+| `storage.capacity.changed` | T | — | An administrator changed the capacity guard's levels (`PUT /api/v1/settings/storage`, [storage.md](storage.md) R-STOR-029); only when a level changed | `warnPercent`, `limitPercent` (each `from`, `to`) |
+| `storage.capacity.warning` | T | — | The task `quota-watch` found the stored bytes at or above the guard's warning level, coming from below or from the refusal level, once per transition (R-STOR-029); actor `system:worker`, outcome `warning` | `capacityBytes`, `usedBytes`, `levelBytes`, `warnPercent`, `limitPercent` |
+| `storage.capacity.limit_reached` | T | — | The task found them at or above the refusal level, once per transition; uploads and new cache fills are refused (R-STOR-029); outcome `warning` | `capacityBytes`, `usedBytes`, `levelBytes`, `warnPercent`, `limitPercent` |
+| `storage.capacity.cleared` | T | — | The task found them below the warning level again, or no capacity stated any more, once per transition (R-STOR-029) | `capacityBytes`, `usedBytes`, `warnPercent`, `limitPercent` |
 | `limits.mode.changed` | T | — | The mode switched between `audit` and `enforce` (R-LIM-026) | `before`, `after` |
 | `limits.settings.changed` | T | — | The block time changed (R-LIM-025) | `before`, `after` |
 | `limits.block.started` | A | — | A budget key was blocked after too many refused requests (R-LIM-025) | `subject`, `place`, `until`, `refused`, `limit` |
@@ -3126,7 +3130,7 @@ shared key is offered again on the next scheduler tick, so it is postponed, neve
 | `mirror-dispatch` | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-053: starts the passes of the remote repositories in mode `mirror` that are due; queue `maintenance` (Q-ARCH-321), exclusive | `* * * * *` (repositories-and-proxy.md) |
 | `remote-downloads-dispatch` | [remote-curation.md](remote-curation.md) R-CUR-011: lets the running rows whose job ended wait again, starts the waiting rows of a remote repository's download queue whose next attempt came, goes one step on with every bulk that expands, ends the bulks whose rows all ended, removes finished rows after their retention and sets the gauge `quader_remote_downloads` | `* * * * *` (remote-curation.md) |
 | `remote-examination-cleanup` | [remote-curation.md](remote-curation.md) R-CUR-016: removes what was fetched for examination and not delivered after the repository's `remote.delivery.examinedRetentionDays`, drops the examination rows of versions the rules deliver now, and removes the request entries without an asker after `proxy.delivery.request_retention` (R-CUR-015); mutating | `0 4 * * *` (remote-curation.md) |
-| `quota-watch` | [storage.md](storage.md) R-STOR-029: reads every repository and project with a storage quota and its gross size, and records each transition to and from the quota once (`storage.quota.reached`, `storage.quota.cleared`, decided by the row of `storage_limit_state` it inserts or deletes); queue `maintenance`, exclusive, mutating | `* * * * *` (storage.md) |
+| `quota-watch` | [storage.md](storage.md) R-STOR-029: reads every repository and project with a storage quota and its gross size, and records each transition to and from the quota once (`storage.quota.reached`, `storage.quota.cleared`, decided by the row of `storage_limit_state` it inserts or deletes); and the capacity guard's state, each transition once (`storage.capacity.warning`, `storage.capacity.limit_reached`, `storage.capacity.cleared`, decided by the swap of the `system_state` key `storage_capacity_state`, Q-STOR-604), with a log line; queue `maintenance`, exclusive, mutating | `* * * * *` (storage.md) |
 | `cleanup-dispatch` | [storage.md](storage.md) R-STOR-040: fails the cleanup runs whose worker was lost, queues a run of every enabled cleanup rule whose time came and an execution of every rule with marks whose time came, starts the runs that wait for one of `cleanup.max_concurrent_runs` slots, removes the runs and their items after `cleanup.history_retention` and `cleanup.item_detail_retention`, and sets the gauge `quader_cleanup_versions_marked`; queue `maintenance`, exclusive, mutating | `* * * * *` (storage.md) |
 | `remote-cache-cleanup` | [storage.md](storage.md) R-STOR-045: removes the cached files of a remote repository unused for its `remote.cache.unusedRetentionHours` (none while it is 0, the default); the setting belongs to [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-046; queue `maintenance`, exclusive | `0 3 * * *` (storage.md) |
 | `token-cleanup`, `session-cleanup` | [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-043 (R-AUTH-023; R-AUTH-010, R-AUTH-034) | `40 3 * * *` and `*/10 * * * *` (identity-and-authentication.md) |
@@ -3420,7 +3424,8 @@ Priority: **P1** · Covers: API-031, API-032, STOR-039
 *Built* with package F of the several connections ([storage.md](storage.md) R-STOR-028): the task and kind `storage-summary` (queue
 `maintenance`, exclusive, not mutating, so that it also runs in read-only maintenance mode; [wire_storage_summary.go](../../internal/app/wire_storage_summary.go)),
 the table `storage_summary` of migration 00109 (export class transient), the read path and the gauges of
-[internal/blob/summary](../../internal/blob/summary/). The member `quota` is not built ([storage.md](storage.md) Q-STOR-370).
+[internal/blob/summary](../../internal/blob/summary/). The member `quota` is built with the capacity guard: read with the snapshot from the
+levels in force and the answering replica's stated capacity ([storage.md](storage.md) R-STOR-029, Q-STOR-370).
 
 The `storage-summary` task computes aggregates from PostgreSQL and stores the result. Readers
 always get the cached result, never a live computation. This requirement owns the task, its
@@ -3438,7 +3443,7 @@ R-API-020: one path per function).
   content referenced only from the trash can and content awaiting collection. The bucket's billed
   usage still differs: it also holds objects of rows in state `deleting`, orphans, and versions
   kept by bucket versioning. S3-compatible stores report no capacity, so `quota` shows only the
-  capacity an administrator configured (R-STOR-029), never a measured one.
+  capacity the connections state (R-STOR-029), never a measured one.
 
 ```sql
 CREATE TABLE storage_summary (
@@ -3464,7 +3469,7 @@ CREATE TABLE storage_summary (
   "trash": { "items": 3210, "bytes": 9123012345 },
   "pendingCollection": { "blobs": 812, "bytes": 1029381233 },
   "damaged": { "missing": 0, "corrupt": 0 },
-  "quota": { "enabled": true, "capacityBytes": 5497558138880, "usedRatio": 0.3444, "warnPercent": 80, "limitPercent": 95 },
+  "quota": { "capacityBytes": 5497558138880, "usedRatio": 0.3444, "warnPercent": 80, "limitPercent": 95 },
   "repositories": [
     { "project": "web", "key": "npm-local", "class": "local", "format": "npm", "files": 52011, "folders": 8812, "bytes": 81233920123, "packages": 812, "versions": 9120, "shareOfLogicalBytes": 0.0197 }
   ]
@@ -3473,7 +3478,7 @@ CREATE TABLE storage_summary (
 
 *(example values)* `computedAt` and `durationMs` are this requirement's envelope. Every other
 member is defined in R-STOR-028: `deduplicationRatio` is `blobs.bytes / logical.bytes`,
-`quota.usedRatio` is `blobs.bytes / capacityBytes` (`null` without a configured capacity), and
+`quota.usedRatio` is `blobs.bytes / capacityBytes` (`null` without a stated capacity), and
 `shareOfLogicalBytes` is a repository's share of `logical.bytes` as a ratio from 0 to 1. The
 `damaged` counts also feed the gauge `quader_storage_blobs_damaged{status}` (R-OPS-008).
 

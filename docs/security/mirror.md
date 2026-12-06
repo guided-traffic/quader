@@ -85,7 +85,7 @@ The gaps of the mirror mode that the spec records:
 
 - [H-503](../spec/repositories-and-proxy.md#h-503--a-mirror-stores-a-malicious-version-before-anyone-asked-for-it): a mirror stores a malicious version before anyone asked for it.
 - [H-505](../spec/repositories-and-proxy.md#h-505--the-byte-bound-of-a-mirror-can-be-passed-by-the-artifacts-in-flight): the byte bound of a mirror can be passed by the artifacts in flight.
-- [H-506](../spec/repositories-and-proxy.md#h-506--until-quotas-are-built-only-maxbytes-bounds-a-mirror-of-an-upstream-that-is-not-well-known): until quotas are built, only `maxBytes` bounds a mirror of an upstream that is not well known.
+- [H-506](../spec/repositories-and-proxy.md#h-506--without-a-stated-capacity-only-maxbytes-and-the-projects-quota-bound-a-mirror-of-an-upstream-that-is-not-well-known): without a stated capacity, only `maxBytes` and the project's quota bound a mirror of an upstream that is not well known.
 - [H-507](../spec/repositories-and-proxy.md#h-507--a-hostile-upstream-can-make-a-mirror-send-as-many-requests-as-its-feed-lists-names): a hostile upstream can make a mirror send as many requests as its feed lists names.
 - [H-504](../spec/repositories-and-proxy.md#h-504--npms-replication-host-is-contacted-although-it-is-not-an-extrahosts-entry): npm's replication host is contacted although it is not an `extraHosts` entry.
 
