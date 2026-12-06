@@ -138,7 +138,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 403 Forbidden
 
 <details>
-<summary>29 codes</summary>
+<summary>32 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -147,6 +147,9 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `ci_token_restricted` | **CI token restricted.** A CI token cannot create or rotate tokens. |
 | `csrf_failed` | **CSRF check failed.** A cookie-authenticated request that changes state needs the X-CSRF-Token header of the session and a same-origin Origin or Sec-Fetch-Site. |
 | `deb_members_unreadable` | **Debian members unreadable.** The index of a virtual Debian repository is one for every caller, so reading it needs read without package restriction on every member. |
+| `delegate_action_not_held` | **Action not held.** A manager of a project's policy grants and takes away only the actions it holds in that policy itself, never manage: only the project's Owners name managers. |
+| `delegate_own_entry` | **Own entry.** A manager of a project's policy does not add, change or remove the entry of itself or of a group it is a member of: a manager never changes its own rights. |
+| `delegate_policy_fixed` | **Fixed for a manager.** A manager of a project's policy changes who is in it and nothing else: its name, description and repositories are changed by the project's Owners. |
 | `derivation_exceeds_parent` | **Derivation exceeds the presenting token.** A token created with a token must not outlive or outrank it. |
 | `endpoint_read_only` | **Endpoint is read-only.** This endpoint serves content under exposure rules and takes no writes; deploy through the default endpoint. |
 | `forbidden` | **Forbidden.** The credential is valid but the operation is not permitted. |

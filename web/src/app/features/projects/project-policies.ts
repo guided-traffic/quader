@@ -11,13 +11,16 @@ import { ProjectNeeds, createState } from './project-access';
 /**
  * The permission policies of a project (R-UI-041, R-AUTHZ-026): the policies that carry the project's
  * key, with the editor of the permissions area opened in the project's context. Creating one needs
- * `policies:write` or the role Owner in the project.
+ * `policies:write` or the role Owner in the project. A delegated manager (R-AUTHZ-025) is listed the policies it manages.
  */
 @Component({
   selector: 'quader-project-policies',
   imports: [RouterLink, DataTable, ProjectNeeds, RowDescription],
   template: `
-    <quader-project-needs id="needs-project-policies" [state]="state()" capability="policies:write" />
+    <!-- A delegated manager changes the entries of its policies: "read only" would be wrong for it (R-AUTHZ-025). -->
+    @if (!delegate()) {
+      <quader-project-needs id="needs-project-policies" [state]="state()" capability="policies:write" />
+    }
 
     <quader-data-table
       [caption]="caption"
@@ -46,6 +49,9 @@ import { ProjectNeeds, createState } from './project-access';
             @if (p.inert) {
               <span class="badge warn"><span class="material-icons" aria-hidden="true">warning</span><ng-container i18n="@@project-policies.inert">Grants nothing</ng-container></span>
             }
+            @if (delegate()) {
+              <div class="managed" i18n="@@project-policies.you-manage">You manage the entries</div>
+            }
           </th>
           <td><quader-row-description [text]="p.description" [of]="p.name" /></td>
           <td>{{ principalSummary(p) }}</td>
@@ -55,6 +61,12 @@ import { ProjectNeeds, createState } from './project-access';
     </quader-data-table>
   `,
   styleUrl: '../../shared/access/access.scss',
+  styles: `
+    .managed {
+      font-weight: 400;
+      color: var(--quader-text-muted);
+    }
+  `,
 })
 export class ProjectPolicies {
   readonly project = input.required<string>();
@@ -65,6 +77,14 @@ export class ProjectPolicies {
   protected readonly list = new PagedResource<PermissionPolicy>();
   /** Whether the caller may create a policy here; the page's header offers it (Q-UI-307). */
   readonly state = computed(() => createState(this.session, this.project(), 'policies:write'));
+  /**
+   * The caller reads the list as a delegated manager (R-AUTHZ-025): no full writer or reader, and the API answers it the policies it
+   * manages, each of which says so under its name.
+   */
+  protected readonly delegate = computed(
+    () =>
+      !this.session.has('policies:read') && !this.session.isOwnerOf(this.project()) && this.session.managesPolicy(this.project()),
+  );
   protected readonly principalSummary = principalSummary;
   protected readonly actionSummary = actionSummary;
   protected readonly caption = $localize`:@@project-policies.caption:Permission policies of the project`;

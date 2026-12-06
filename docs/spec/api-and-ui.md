@@ -36991,7 +36991,9 @@ The catalogue had a delegated manager "see only the entries the API lets them ch
 | (c) Every entry, without reasons | Disabled boxes | Simple | A box that is greyed out without a word, which R-UI-270 rules out |
 
 Applied: [policy-editor.ts](../../web/src/app/features/permissions/policy-editor.ts) and its template (`delegate`, `actionReason`,
-`removeReason`, `entryPresets`, `entryExclude`), [project-policies.ts](../../web/src/app/features/projects/project-policies.ts),
+`removeReason`, `entryPresets`, `entryExclude`; a read-only description shows whole in a field of three lines), the label of every
+unavailable check box in the disabled colour ([_catalog-screens.scss](../../web/src/styles/_catalog-screens.scss): a faded unticked
+box alone was hard to tell from its neighbours), [project-policies.ts](../../web/src/app/features/projects/project-policies.ts),
 `projectEntries` of [navigation.ts](../../web/src/app/core/navigation.ts), `managesPolicy` of
 [session-store.ts](../../web/src/app/core/session-store.ts); the renders `policy-delegate-list`, `policy-delegate` and `policy-manager`.
 

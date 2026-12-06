@@ -610,6 +610,50 @@ func (q *Queries) AuthzDeclaredBindings(ctx context.Context) ([]AuthzDeclaredBin
 	return items, nil
 }
 
+const authzDelegatedPolicies = `-- name: AuthzDelegatedPolicies :many
+SELECT DISTINCT pr.key AS project_key, p.name
+  FROM authz_project_policy_entry e
+  JOIN authz_policy p ON p.id = e.policy_id
+  JOIN project pr ON pr.id = e.project_id
+ WHERE e.principal_id = ANY($1::text[]::uuid[])
+   AND 'manage' = ANY(e.actions)
+   AND ($2::text = '' OR pr.key = $2::text)
+ ORDER BY pr.key, p.name
+`
+
+type AuthzDelegatedPoliciesParams struct {
+	Principals []string
+	Project    string
+}
+
+type AuthzDelegatedPoliciesRow struct {
+	ProjectKey string
+	Name       string
+}
+
+// The project policies whose entries give one of the principals manage: the policies a caller with that principal
+// set manages as a delegated manager (R-AUTHZ-025). An empty project lists those of every project. The name is the
+// stored one, "<project>/<name>".
+func (q *Queries) AuthzDelegatedPolicies(ctx context.Context, arg AuthzDelegatedPoliciesParams) ([]AuthzDelegatedPoliciesRow, error) {
+	rows, err := q.db.Query(ctx, authzDelegatedPolicies, arg.Principals, arg.Project)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AuthzDelegatedPoliciesRow{}
+	for rows.Next() {
+		var i AuthzDelegatedPoliciesRow
+		if err := rows.Scan(&i.ProjectKey, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const authzDeleteAPIBinding = `-- name: AuthzDeleteAPIBinding :execrows
 DELETE FROM authz_role_binding
  WHERE role = $1::text AND principal_id = $2::text::uuid AND source = 'api'

@@ -96,4 +96,9 @@ describe('action help (R-AUTHZ-006)', () => {
     expect(help).toContain('cache');
     expect(help).toContain('repositories:write-config');
   });
+
+  it("R-AUTHZ-025 manage in a project's policy also manages who is in the policy", () => {
+    expect(actionHelp('manage', true)).toContain('manage who is in this policy');
+    expect(actionHelp('manage')).not.toContain('who is in this policy');
+  });
 });

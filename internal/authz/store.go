@@ -208,6 +208,15 @@ func (s *Service) Update(ctx context.Context, actor Subject, name string, expect
 		if !sameProject(current.Project, in.Project) {
 			return problemError([]ProblemField{field("/project", "immutable", "The project of a policy is fixed when it is created.")})
 		}
+		// A delegated manager's write is judged on the state under the lock (R-AUTHZ-025): whether it still manages the
+		// policy, that it changes the entries only, and below the difference of the entries.
+		var rule *delegateRule
+		var had map[string]stored
+		if o.delegate {
+			if rule, had, err = delegateWrite(ctx, qs, actor, current, &in); err != nil {
+				return err
+			}
+		}
 		var problems []ProblemField
 		if rp, problems, err = s.resolve(ctx, in, append(opts, s.inTx(qs))...); err != nil {
 			return err
@@ -219,6 +228,11 @@ func (s *Service) Update(ctx context.Context, actor Subject, name string, expect
 		}
 		if len(problems) > 0 {
 			return problemError(problems)
+		}
+		if rule != nil {
+			if err := rule.checkEntries(had, rp.entries); err != nil {
+				return err
+			}
 		}
 		before, err := s.snapshotState(ctx, qs, current)
 		if err != nil {
@@ -257,7 +271,11 @@ func (s *Service) Update(ctx context.Context, actor Subject, name string, expect
 			return err
 		}
 		afterEpoch(tx, &epoch, func(ctx context.Context, tx meta.Tx, epoch int64) error {
-			return s.o.Recorder.RecordTx(ctx, tx, policyEvent(EventPolicyUpdated, actor, out, before, stateOf(rp), epoch, true))
+			ev := policyEvent(EventPolicyUpdated, actor, out, before, stateOf(rp), epoch, true)
+			if o.delegate {
+				ev = delegatedEvent(ev)
+			}
+			return s.o.Recorder.RecordTx(ctx, tx, ev)
 		})
 		return nil
 	})

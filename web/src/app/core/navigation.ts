@@ -286,7 +286,8 @@ export function projectEntries(key: string, session: SessionStore): readonly Nav
   const builtIn = isUpstreamProject(key);
   const access: NavItem[] = [
     ...(plain ? [] : [{ route: at('members'), icon: 'group', label: $localize`:@@nav.project.members:Members` }]),
-    ...(manages('policies:read')
+    // A delegated manager of one of the project's policies reaches the policies it manages (R-AUTHZ-025).
+    ...(manages('policies:read') || session.managesPolicy(key)
       ? [{ route: at('policies'), icon: 'policy', label: $localize`:@@nav.permissions:Permission policies` }]
       : []),
     ...(manages('identities:read')

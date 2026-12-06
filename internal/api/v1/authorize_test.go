@@ -35,6 +35,16 @@ func TestR_API_008_ParseRequirementForms(t *testing.T) {
 			map[string]any{"action": "delete", "repository": "path.repoKey", "project": "path.projectKey", "package": "path.name", "path": "query.path"},
 			Requirement{Action: authz.Delete, Repository: "path.repoKey", Project: "path.projectKey", Package: "path.name", Path: "query.path"},
 		},
+		{
+			"R-AUTHZ-025 a manager of the policy the path names",
+			map[string]any{"permission": "policies:write", "project": "path.projectKey", "projectRole": "owner", "delegatedManager": "path.name"},
+			Requirement{Permission: "policies:write", Project: "path.projectKey", ProjectRole: "owner", DelegatedManager: "path.name"},
+		},
+		{
+			"R-AUTHZ-025 a manager of any policy of the project",
+			map[string]any{"permission": "policies:read", "project": "path.projectKey", "projectRole": "owner", "delegatedManager": "any"},
+			Requirement{Permission: "policies:read", Project: "path.projectKey", ProjectRole: "owner", DelegatedManager: "any"},
+		},
 	}
 	for _, tc := range good {
 		t.Run("R-API-008 accepts "+tc.name, func(t *testing.T) {
@@ -61,6 +71,9 @@ func TestR_API_008_ParseRequirementForms(t *testing.T) {
 		{"a source of an unknown origin", map[string]any{"action": "deploy", "repository": "body.repository"}},
 		{"an unknown member", map[string]any{"action": "deploy", "repository": "query.repository", "version": "query.v"}},
 		{"an action with a permission", map[string]any{"action": "deploy", "repository": "query.repository", "permission": "settings:read"}},
+		{"a manager of a reader's project", map[string]any{"permission": "policies:read", "project": "path.projectKey", "projectRole": "reader", "delegatedManager": "any"}},
+		{"a manager without a project", map[string]any{"permission": "policies:read", "projectRole": "owner", "delegatedManager": "any"}},
+		{"a manager named by no value expression", map[string]any{"permission": "policies:read", "project": "path.projectKey", "projectRole": "owner", "delegatedManager": "team-web"}},
 	}
 	for _, tc := range bad {
 		t.Run("R-API-008 refuses "+tc.name, func(t *testing.T) {

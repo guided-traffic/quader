@@ -108,6 +108,19 @@ export class SessionStore {
     return this.has('policies:write') || this.isOwnerOf(project);
   }
 
+  /**
+   * Whether the caller manages the policy `name` of `project` as a delegated manager (`authz/me` `delegatedPolicies`, R-AUTHZ-025):
+   * an entry of its user or of one of its groups lists `manage`. Without `name`: any policy of the project. A full writer
+   * (`canWritePolicies`) is never a delegate; the screens ask that first.
+   */
+  managesPolicy(project: string | null | undefined, name?: string): boolean {
+    if (!project) return false;
+    return (this._me()?.delegatedPolicies ?? []).some((p) => p.project === project && (name === undefined || p.name === name));
+  }
+
+  /** The principals the caller acts as (`authz/me` `principals`): its user and its groups, as references. */
+  readonly principals = computed<readonly string[]>(() => this._me()?.principals ?? []);
+
   /** The same for the repositories of `project`: `repositories:write-config`, or the Owner role. */
   canWriteRepositories(project: string | null | undefined): boolean {
     return this.has('repositories:write-config') || this.isOwnerOf(project);

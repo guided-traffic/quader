@@ -576,6 +576,18 @@ const CodeRepositoryNotDistributed = "repository_not_distributed"
 
 // <<< M13 bastion
 //
+// Delegated policy management (R-AUTHZ-025): the refusals of a manager of a project's policy.
+const (
+	// CodeDelegatePolicyFixed: a delegated manager's write of a project policy changes more than its entries (403).
+	CodeDelegatePolicyFixed = "delegate_policy_fixed"
+	// CodeDelegateOwnEntry: a delegated manager's write adds, changes or removes the entry of a principal of its own principal
+	// set, its user or one of its groups (403).
+	CodeDelegateOwnEntry = "delegate_own_entry"
+	// CodeDelegateActionNotHeld: a delegated manager's write grants or takes away an action it does not hold in the policy, or
+	// manage (403).
+	CodeDelegateActionNotHeld = "delegate_action_not_held"
+)
+
 // >>> M1 repository
 // Repository model (R-REPO-001 to R-REPO-013, R-ARCH-005). invalid_pattern,
 // reserved_name and out_of_range are registered by the authz and api areas; the
@@ -1187,6 +1199,10 @@ var registry = []CodeInfo{
 	{CodeBastionNotAllowed, Invalid, "Bastion not allowed", "The Bastion named in the repository's member bastions does not allow the repository's project; an administrator allows the project for that Bastion first (R-BAS-134)."},
 	{CodeRepositoryNotDistributed, Conflict, "Repository not distributed", "The Bastion named for the client setup does not distribute the repository, so it would refuse every read of it; the project's Owner chooses the Bastion in the repository's settings first (R-BAS-007, R-BAS-134)."},
 	// <<< M13 bastion
+	//
+	{CodeDelegatePolicyFixed, Forbidden, "Fixed for a manager", "A manager of a project's policy changes who is in it and nothing else: its name, description and repositories are changed by the project's Owners."},
+	{CodeDelegateOwnEntry, Forbidden, "Own entry", "A manager of a project's policy does not add, change or remove the entry of itself or of a group it is a member of: a manager never changes its own rights."},
+	{CodeDelegateActionNotHeld, Forbidden, "Action not held", "A manager of a project's policy grants and takes away only the actions it holds in that policy itself, never manage: only the project's Owners name managers."},
 	//
 	// >>> M1 repository
 	{CodeRepositoryDisabled, NotFound, "Repository disabled", "The repository is disabled and takes no part in resolution, download or deploy; the management API still works."},

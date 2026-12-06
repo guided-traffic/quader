@@ -46,6 +46,7 @@ import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
 import { ValueText, ValueTextView, valueText } from '../../shared/value-list';
 import { Help } from '../../shared/ui/help';
+import { Unavailable } from '../../shared/ui/unavailable';
 
 /** Debounce of the live validation (R-UI-027). */
 export const PREVIEW_DEBOUNCE_MS = 500;
@@ -75,6 +76,7 @@ export const PREVIEW_DEBOUNCE_MS = 500;
     SelectField,
     StickyWhenFits,
     TextField,
+    Unavailable,
     ValueTextView,
   ],
   templateUrl: './policy-editor.html',
@@ -132,8 +134,34 @@ export class PolicyEditor {
     () => this.loaded()?.policy.project ?? (this.isNew() ? (this.project() ?? null) : null),
   );
   protected readonly canWrite = computed(() => this.session.canWritePolicies(this.policyProject()));
+  /**
+   * The caller manages this project policy's entries as a delegated manager (R-AUTHZ-025): it is no full writer, and an entry of its
+   * user or of one of its groups lists `manage`. It changes who is in the policy, nothing else of it.
+   */
+  protected readonly delegate = computed(
+    () => !this.isNew() && !this.canWrite() && this.session.managesPolicy(this.policyProject(), this.name()),
+  );
+  /** Whether the entries can be changed at all: a full writer, or a delegated manager within its rule. */
+  protected readonly canEditEntries = computed(() => this.canWrite() || this.delegate());
   protected readonly canValidate = computed(
-    () => this.session.has('policies:read') || this.session.isOwnerOf(this.policyProject()),
+    () => this.session.has('policies:read') || this.session.isOwnerOf(this.policyProject()) || this.delegate(),
+  );
+  /** The stored entries by principal: what a delegate's change is measured against, as the server measures it. */
+  private readonly storedEntries = computed(
+    () => new Map((this.loaded()?.policy.entries ?? []).map((e) => [e.principal, e.actions] as const)),
+  );
+  /** The actions the caller's own entries (its user and its groups) hold in the stored policy. */
+  private readonly held = computed(() => {
+    const own = new Set(this.session.principals());
+    const out = new Set<string>();
+    for (const [principal, actions] of this.storedEntries()) if (own.has(principal)) actions.forEach((a) => out.add(a));
+    return out;
+  });
+  /** The presets a delegate may apply: those it holds every action of, never one with manage. */
+  protected readonly entryPresets = computed(() =>
+    this.delegate()
+      ? this.presetNames.filter((p) => (PRESETS[p] ?? []).every((a) => a !== 'manage' && this.held().has(a)))
+      : this.presetNames,
   );
   /** Why a project policy is read-only: the missing capability or Owner role (R-UI-041). */
   protected readonly projectState = computed(() => {
@@ -313,6 +341,11 @@ export class PolicyEditor {
     return this.entries().map((e) => e.principal);
   }
 
+  /** What the principal field does not offer: the principals the policy names already, and a delegate's own user and groups. */
+  protected entryExclude(): readonly string[] {
+    return this.delegate() ? [...this.entryPrincipals(), ...this.session.principals()] : this.entryPrincipals();
+  }
+
   private setForm(f: PolicyForm): void {
     this.policyName.set(f.name);
     this.description.set(f.description);
@@ -329,11 +362,51 @@ export class PolicyEditor {
 
   // Entries.
 
+  /** An entry of the caller's own principal set, which a delegate never changes. */
+  protected ownEntry(e: EntryRow): boolean {
+    return this.delegate() && this.session.principals().includes(e.principal);
+  }
+
+  /** A delegate keeps the principal of a stored entry: changing it removes one entry and adds another. */
+  protected principalLocked(e: EntryRow): boolean {
+    return !this.canEditEntries() || (this.delegate() && this.storedEntries().has(e.principal));
+  }
+
+  /** Why a delegate cannot change the action of the entry; '' where it can, or where nobody here may (no box to explain). */
+  protected actionReason(e: EntryRow, action: string): string {
+    if (!this.delegate()) return '';
+    if (this.ownEntry(e)) return this.ownEntryReason;
+    if (action === 'manage') return this.manageReason;
+    if (!this.held().has(action)) {
+      return $localize`:@@policy.delegate.not-held:You do not hold ${action}:action: in this policy, so you cannot grant it or take it away.`;
+    }
+    return '';
+  }
+
+  /** Why a delegate cannot remove the entry: its own, or one whose stored actions it may not take away. */
+  protected removeReason(e: EntryRow): string {
+    if (!this.delegate()) return '';
+    if (this.ownEntry(e)) return this.ownEntryReason;
+    const stored = this.storedEntries().get(e.principal) ?? [];
+    if (stored.includes('manage')) return this.manageReason;
+    const missing = stored.filter((a) => !this.held().has(a));
+    if (missing.length > 0) {
+      const actions = missing.join(', ');
+      return $localize`:@@policy.delegate.remove-not-held:This entry holds ${actions}:actions:, which you do not hold in this policy, so you cannot remove it.`;
+    }
+    return '';
+  }
+
+  protected readonly ownEntryReason = $localize`:@@policy.delegate.own:Your own entry: a manager does not change its own rights.`;
+  protected readonly manageReason = $localize`:@@policy.delegate.manage:Only the project's Owners give and take manage.`;
+
   protected addEntry(): void {
     this.entries.update((list) => [...list, newRow()]);
   }
 
   protected removeEntry(id: number): void {
+    const row = this.entries().find((e) => e.id === id);
+    if (row && this.removeReason(row) !== '') return;
     this.entries.update((list) => list.filter((e) => e.id !== id));
   }
 
@@ -342,6 +415,8 @@ export class PolicyEditor {
   }
 
   protected toggleAction(id: number, action: string, on: boolean): void {
+    const row = this.entries().find((e) => e.id === id);
+    if (row && this.actionReason(row, action) !== '') return;
     this.entries.update((list) =>
       list.map((e) => {
         if (e.id !== id) return e;
@@ -363,7 +438,7 @@ export class PolicyEditor {
 
   protected applyPreset(id: number, preset: string): void {
     const actions = PRESETS[preset];
-    if (!actions) return;
+    if (!actions || !this.entryPresets().includes(preset)) return;
     this.entries.update((list) => list.map((e) => (e.id === id ? { ...e, actions } : e)));
   }
 

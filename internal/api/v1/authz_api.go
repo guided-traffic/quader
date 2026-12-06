@@ -372,7 +372,17 @@ func (s *Server) ValidatePermissionPolicy(w http.ResponseWriter, r *http.Request
 	if err == nil {
 		err = DecodeJSON(w, r, &in, s.bodyLimit())
 	}
+	var opts []authz.WriteOption
+	delegate := false
 	if err == nil {
+		// A delegated manager validates its draft of a policy it manages (R-AUTHZ-025), asked before the capability so
+		// that its drafts leave no refusal in the audit trail.
+		in, delegate, err = s.delegateDraft(r.Context(), svc, in)
+	}
+	switch {
+	case err == nil && delegate:
+		opts = append(opts, authz.AsDelegate(*in.Project))
+	case err == nil:
 		err = s.mayValidate(r, in.Project)
 	}
 	var rep authz.Report
@@ -380,7 +390,7 @@ func (s *Server) ValidatePermissionPolicy(w http.ResponseWriter, r *http.Request
 		if in.Project != nil { // a policy of a project names it in the body; the store knows the stored name
 			in = storedPolicy(in, *in.Project)
 		}
-		rep, err = svc.Validate(r.Context(), in.PolicyInput)
+		rep, err = svc.Validate(r.Context(), in.PolicyInput, opts...)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -418,6 +428,29 @@ func (s *Server) mayValidate(r *http.Request, projectKey *string) error {
 		}
 	}
 	return s.hideProject(r, *projectKey, refusal)
+}
+
+// delegateDraft tells whether validate-policy is asked by a delegated manager of the named policy of the body's
+// project (R-AUTHZ-025): a caller without policies:read and without the role Owner of the project whose principal set
+// holds manage in the policy. Its draft gets the stored description, resource type and resources, as its write would
+// keep them, so what it learns is what it reads of the policy anyway. Every other caller is decided by mayValidate.
+func (s *Server) delegateDraft(ctx context.Context, svc *authz.Service, in authz.Policy) (authz.Policy, bool, error) {
+	if svc == nil || in.Project == nil || in.Name == "" {
+		return in, false, nil
+	}
+	if delegate, err := s.policyDelegate(ctx, *in.Project, capPoliciesRead); err != nil || !delegate {
+		return in, false, err
+	}
+	ok, err := svc.Manages(ctx, SubjectFrom(ctx), *in.Project, in.Name)
+	if err != nil || !ok {
+		return in, false, err
+	}
+	cur, err := svc.Get(ctx, storedPolicyName(*in.Project, in.Name))
+	if err != nil {
+		return in, false, err
+	}
+	in.Description, in.ResourceType, in.Resources = cur.Description, cur.ResourceType, cur.Resources
+	return in, true, nil
 }
 
 func nonNil(s []string) []string {
@@ -552,8 +585,11 @@ type authzMe struct {
 	// Memberships are the projects the caller is a member of through this credential, with the role in
 	// force (Q-AUTHZ-207); [] for a caller that is a member of none.
 	Memberships []authz.Membership `json:"projects"`
-	Scope       *scopeSummary      `json:"scope"`
-	Epoch       int64              `json:"epoch"`
+	// DelegatedPolicies are the project policies the caller manages as a delegated manager (R-AUTHZ-025): an entry of
+	// its user or of one of its groups lists manage; [] for none, and for a credential that cannot manage one.
+	DelegatedPolicies []authz.PolicyRef `json:"delegatedPolicies"`
+	Scope             *scopeSummary     `json:"scope"`
+	Epoch             int64             `json:"epoch"`
 }
 
 // GetAuthzMe implements GET /api/v1/authz/me (R-AUTHZ-022).
@@ -574,6 +610,13 @@ func (s *Server) GetAuthzMe(w http.ResponseWriter, r *http.Request) {
 	out := authzMe{Roles: []string{}, Capabilities: []string{}, Principals: nonNil(me.Principals), Internal: me.Internal, Memberships: me.Memberships, Epoch: me.Epoch}
 	if out.Memberships == nil {
 		out.Memberships = []authz.Membership{}
+	}
+	out.DelegatedPolicies = []authz.PolicyRef{}
+	if svc := s.o.Authz.Policies; svc != nil && !sub.Anonymous {
+		if out.DelegatedPolicies, err = svc.DelegatedPolicies(r.Context(), sub, ""); err != nil {
+			httpserver.Problem(w, r, err)
+			return
+		}
 	}
 	for _, role := range me.Roles {
 		out.Roles = append(out.Roles, string(role))

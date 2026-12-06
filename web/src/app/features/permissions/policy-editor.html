@@ -10,7 +10,14 @@
     <ng-container i18n="@@policy.project">Project policy of</ng-container>&ngsp;
     <span translate="no">{{ key }}</span>
   </p>
-  <quader-project-needs [state]="projectState()" capability="policies:write" />
+  @if (delegate()) {
+    <p class="subject" role="note">
+      <span class="material-icons" aria-hidden="true">manage_accounts</span>
+      <ng-container i18n="@@policy.delegate.note">You manage who is in this policy. Its repositories and description are changed by the project's Owners.</ng-container>
+    </p>
+  } @else {
+    <quader-project-needs [state]="projectState()" capability="policies:write" />
+  }
 } @else {
   @if (isNew() || loaded()) {
     <p class="subject" role="note">
@@ -54,8 +61,10 @@
             [hint]="nameHint()"
           />
         }
+        <!-- Read-only (a reader, a delegated manager) the whole description shows: a field of one line cut a long one. -->
         <quader-text-field
-          width="name"
+          [width]="canWrite() ? 'name' : 'full'"
+          [type]="canWrite() ? 'text' : 'textarea'"
           i18n-label="@@policy.description"
           label="Description"
           name="description"
@@ -76,7 +85,7 @@
         <dl class="help">
           @for (a of actions; track a) {
             <dt translate="no">{{ a }}</dt>
-            <dd>{{ actionHelp(a) }}</dd>
+            <dd>{{ actionHelp(a, !!policyProject()) }}</dd>
           }
         </dl>
 
@@ -92,10 +101,10 @@
               [name]="'principal-' + i"
               [kinds]="principalKinds"
               [project]="policyProject()"
-              [exclude]="entryPrincipals()"
+              [exclude]="entryExclude()"
               [value]="e.principal ? [e.principal] : []"
               (valueChange)="setPrincipal(e.id, $event[0] ?? '')"
-              [readonly]="!canWrite()"
+              [readonly]="principalLocked(e)"
               [error]="problems('/entries/' + i)[0] ?? null"
               i18n-hint="@@policy.entry-principal-hint"
               hint="A user, a group or a service account: type its name."
@@ -104,22 +113,23 @@
               @for (a of actions; track a) {
                 <quader-checkbox
                   [checked]="e.actions.includes(a)"
-                  [disabled]="!canWrite()"
+                  [disabled]="!canEditEntries()"
+                  [unavailable]="actionReason(e, a)"
                   (checkedChange)="toggleAction(e.id, a, $event)"
                   ><span translate="no">{{ a }}</span></quader-checkbox
                 >
               }
             </div>
-            @if (canWrite()) {
+            @if (canEditEntries()) {
               <div class="entry-tools">
                 <div role="group" [attr.aria-label]="presetGroupLabel">
-                  @for (p of presetNames; track p) {
+                  @for (p of ownEntry(e) ? [] : entryPresets(); track p) {
                     <button class="btn btn-tertiary" type="button" [title]="presetTitle(p)" (click)="applyPreset(e.id, p)">
                       <span class="visually-hidden">{{ presetGroupLabel }} </span><span translate="no">{{ p }}</span>
                     </button>
                   }
                 </div>
-                <button class="btn btn-tertiary" type="button" (click)="removeEntry(e.id)">
+                <button class="btn btn-tertiary" type="button" [quaderUnavailable]="removeReason(e)" (click)="removeEntry(e.id)">
                   <ng-container i18n="@@policy.remove-entry">Remove entry</ng-container>
                   <span class="visually-hidden"> {{ i + 1 }}</span>
                 </button>
@@ -127,8 +137,8 @@
             }
           </fieldset>
         }
-        @if (canWrite()) {
-          <button class="btn btn-default" type="button" (click)="addEntry()" i18n="@@policy.add-entry">Add principal</button>
+        @if (canEditEntries()) {
+          <button class="btn btn-default add-entry" type="button" (click)="addEntry()" i18n="@@policy.add-entry">Add principal</button>
         }
       </quader-disclosure>
       </div>
@@ -328,7 +338,7 @@
     </aside>
 
     <div class="save-bar">
-      @if (canWrite()) {
+      @if (canEditEntries()) {
         <button class="btn btn-confirm" type="submit" [disabled]="busy() || (!isNew() && !dirty())" [quaderBusy]="busy()">
           @if (isNew()) {
             <ng-container i18n="@@policy.create">Create policy</ng-container>

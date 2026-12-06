@@ -12,8 +12,14 @@ export const PRESETS: Readonly<Record<string, readonly string[]>> = {
   full: ['read', 'annotate', 'deploy', 'overwrite', 'delete', 'manage'],
 };
 
-/** One-line explanation of each action (R-UI-027). */
-export function actionHelp(action: string): string {
+/**
+ * One-line explanation of each action (R-UI-027). In a project's policy `manage` also makes its holder a manager of the policy's
+ * entries (R-AUTHZ-025), which the Owner reads where it names one.
+ */
+export function actionHelp(action: string, projectPolicy = false): string {
+  if (action === 'manage' && projectPolicy) {
+    return $localize`:@@policy.action.manage-project:Administer content: package owners, the shadowing override, namespace claims and cache operations. Also manage who is in this policy: add and remove people with the actions held here, never manage. Repository settings need repositories:write-config.`;
+  }
   switch (action) {
     case 'read':
       return $localize`:@@policy.action.read:Download and list.`;

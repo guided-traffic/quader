@@ -1,12 +1,17 @@
 import { PolicyApi } from '../../api/authz-api';
-import { FakePolicyApi, problem } from '../../api/testing/access-fakes';
+import { FakePolicyApi, problem, samplePolicy } from '../../api/testing/access-fakes';
+import { SessionApi } from '../../api/session-api';
+import { FakeSessionApi } from '../../api/testing/fakes';
 import { Notifier } from '../../core/notifier';
 import { SearchApi } from '../../api/search-api';
 import { FakeSearchApi } from '../../api/testing/fakes-search';
-import { buttonByText, chipTexts, choosePrincipal, renderScreen, settle, text, type, typeAndLeave, typeInto, sleep } from '../../testing/screen';
+import { buttonByText, chipTexts, choosePrincipal, renderScreen, settle, text, type, typeAndLeave, typeInto, sleep, unavailableReason } from '../../testing/screen';
 import { seriousViolations } from '../../testing/axe';
 import { PREVIEW_DEBOUNCE_MS, PolicyEditor } from './policy-editor';
 import { PolicyList } from './policy-list';
+import { ProjectPolicies } from '../projects/project-policies';
+import { projectEntries } from '../../core/navigation';
+import { SessionStore } from '../../core/session-store';
 
 const overlay = (): HTMLElement => document.querySelector('.cdk-overlay-container') as HTMLElement;
 const afterDebounce = (): Promise<void> => new Promise((r) => setTimeout(r, PREVIEW_DEBOUNCE_MS + 80));
@@ -315,7 +320,112 @@ describe('Policy editor (R-UI-027)', () => {
     });
     expect(root.textContent).not.toContain('Review and save');
     expect(root.textContent).not.toContain('Add principal');
-    expect(root.querySelector<HTMLInputElement>('input[name="description"]')!.readOnly).toBe(true);
+    expect(root.querySelector<HTMLTextAreaElement>('textarea[name="description"]')!.readOnly).toBe(true);
+  });
+
+  describe('a delegated manager (R-AUTHZ-025)', () => {
+    /** lead-web, member of team-web, holds deploy, manage and read in web's team-web-publish; erin holds read, frank read and delete. */
+    const asDelegate = () =>
+      renderScreen(PolicyEditor, {
+        inputs: { name: 'team-web-publish', project: 'web' },
+        setup: (get) => {
+          (get(SessionApi) as FakeSessionApi).meResult = {
+            roles: [],
+            capabilities: [],
+            principals: ['user:lead-web', 'group:team-web'],
+            projects: [{ key: 'web', role: 'developer' }],
+            delegatedPolicies: [{ project: 'web', name: 'team-web-publish' }],
+          };
+          (get(PolicyApi) as FakePolicyApi).policies = [
+            samplePolicy({
+              project: 'web',
+              entries: [
+                { principal: 'group:team-web', actions: ['annotate', 'deploy', 'read'] },
+                { principal: 'user:lead-web', actions: ['deploy', 'manage', 'read'] },
+                { principal: 'user:erin', actions: ['read'] },
+                { principal: 'user:frank', actions: ['delete', 'read'] },
+              ],
+            }),
+          ];
+        },
+      });
+    const entryOf = (root: HTMLElement, principal: string) =>
+      [...root.querySelectorAll<HTMLElement>('fieldset.entry')].find((f) => text(f).includes(principal))!;
+    const box = (entry: HTMLElement, action: string) =>
+      [...entry.querySelectorAll('quader-checkbox')].find((c) => text(c) === action)!.querySelector('input')!;
+
+    it('R-AUTHZ-025 changes the entries only: the description is read-only, Delete is gone, Review and save stays', async () => {
+      const { root } = await asDelegate();
+      expect(text(root)).toContain('You manage who is in this policy.');
+      expect(root.querySelector<HTMLTextAreaElement>('textarea[name="description"]')!.readOnly).toBe(true);
+      expect(root.textContent).not.toContain('Delete policy');
+      expect(root.textContent).toContain('Add principal');
+      expect(root.textContent).toContain('Review and save');
+      expect(await seriousViolations(root)).toEqual([]);
+    });
+
+    it('R-AUTHZ-025 its own entries, manage and the actions it does not hold cannot change, each with its reason', async () => {
+      const { root } = await asDelegate();
+      expect(unavailableReason(box(entryOf(root, 'team-web'), 'read'))).toContain('Your own entry');
+      expect(unavailableReason(box(entryOf(root, 'erin'), 'manage'))).toContain("Only the project's Owners");
+      expect(unavailableReason(box(entryOf(root, 'erin'), 'delete'))).toContain('You do not hold delete');
+      expect(unavailableReason(box(entryOf(root, 'erin'), 'deploy'))).toBeNull();
+      const remove = (who: string) => buttonByText(entryOf(root, who), 'Remove entry');
+      expect(unavailableReason(remove('erin'))).toBeNull();
+      expect(unavailableReason(remove('frank'))).toContain('delete');
+      expect(unavailableReason(remove('lead-web'))).toContain('Your own entry');
+    });
+
+    it("R-AUTHZ-025 the project's side bar offers its policies, and the list says which entries it manages", async () => {
+      const { get } = await asDelegate();
+      const routes = projectEntries('web', get(SessionStore)).flatMap((e) => (e.kind === 'group' ? e.items : [e])).map((i) => i.route);
+      expect(routes).toContain('/projects/web/policies');
+      expect(projectEntries('mobile', get(SessionStore)).flatMap((e) => (e.kind === 'group' ? e.items : [e])).map((i) => i.route)).not.toContain(
+        '/projects/mobile/policies',
+      );
+      const list = await renderScreen(ProjectPolicies, {
+        inputs: { project: 'web' },
+        setup: (get) => {
+          (get(SessionApi) as FakeSessionApi).meResult = {
+            capabilities: [],
+            principals: ['user:lead-web'],
+            projects: [{ key: 'web', role: 'developer' }],
+            delegatedPolicies: [{ project: 'web', name: 'team-web-publish' }],
+          };
+          (get(PolicyApi) as FakePolicyApi).policies = [samplePolicy({ project: 'web' })];
+        },
+      });
+      expect(text(list.root.querySelector('tbody th')!)).toContain('You manage the entries');
+    });
+
+    it('R-AUTHZ-025 adds a person with read and deploy and saves with the loaded ETag', async () => {
+      const { fixture, root, get } = await asDelegate();
+      buttonByText(root, 'Add principal').click();
+      await settle(fixture);
+      const rows = root.querySelectorAll('fieldset.entry');
+      await choosePrincipal(fixture, rows[rows.length - 1]!, 'Principal', 'bob', '@bob');
+      const added = root.querySelectorAll<HTMLElement>('fieldset.entry')[rows.length - 1]!;
+      // Only the presets within what it holds through its user and its group (annotate, deploy, read): never maintain or full.
+      expect([...added.querySelectorAll('.entry-tools [role="group"] button')].map((b) => text(b).replace('Preset ', ''))).toEqual(['read', 'write']);
+      box(added, 'read').click();
+      box(added, 'deploy').click();
+      await settle(fixture);
+      buttonByText(root, 'Review and save').click();
+      await settle(fixture);
+      buttonByText(overlay().querySelector('quader-policy-diff-dialog') as HTMLElement, 'Save policy').click();
+      await sleep(fixture, 300);
+      expect((get(PolicyApi) as FakePolicyApi).calls).toEqual(['replace team-web-publish "3"']);
+    });
+  });
+
+  it('R-AUTHZ-025 the help of manage in a project policy says it manages who is in the policy', async () => {
+    const { root } = await renderScreen(PolicyEditor, {
+      inputs: { name: 'team-web-publish', project: 'web' },
+      setup: (get) => {
+        (get(PolicyApi) as FakePolicyApi).policies = [samplePolicy({ project: 'web' })];
+      },
+    });
+    expect(text(root.querySelector('dl.help')!)).toContain('manage who is in this policy');
   });
 
   it('R-UI-005 an unknown policy is an error notice and the page still passes axe', async () => {

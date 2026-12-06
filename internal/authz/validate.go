@@ -92,6 +92,17 @@ type writeOpts struct {
 	expectSet     bool
 	// showsCI: the caller may read the system tier's CI mappings ([ShowsCIMappings]).
 	showsCI bool
+	// delegate: the write is a delegated manager's ([AsDelegate], R-AUTHZ-025).
+	delegate bool
+}
+
+// AsDelegate marks the write as that of a delegated manager of a project's policy who is neither a holder of
+// policies:write nor an Owner of the project (R-AUTHZ-025): under the policy lock the actor's principal set must hold
+// manage in the policy's entries, the write may change the entries only, and every entry it adds, changes or removes
+// names no principal of the actor's set and grants or takes away only actions the set holds there, never manage. The
+// answers of the validation tell no more than an Owner's ([AsProjectOwner]).
+func AsDelegate(project string) WriteOption {
+	return func(o *writeOpts) { o.owner, o.delegate = project, true }
 }
 
 // ShowsCIMappings marks the write as that of a caller who may read the CI mappings of the system tier (ci:read):

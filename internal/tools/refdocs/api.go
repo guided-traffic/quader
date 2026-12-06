@@ -164,6 +164,16 @@ func permissionText(p map[string]any) (string, error) {
 			where = "a project"
 		}
 		return "`" + s("permission") + "`, or " + role + " of " + where, nil
+	case "delegatedManager,permission,project,projectRole":
+		role, err := projectRole(s("projectRole"))
+		if err != nil {
+			return "", err
+		}
+		managed := "a manager of the policy"
+		if s("delegatedManager") == "any" {
+			managed = "a manager of one of its policies"
+		}
+		return "`" + s("permission") + "`, or " + role + " of the project, or " + managed, nil
 	case "action,project,repository", "action,path,project,repository", "action,package,project,repository":
 		return "`" + s("action") + "` on the repository", nil
 	case "bastion":

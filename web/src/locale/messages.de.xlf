@@ -3106,7 +3106,7 @@
     <unit id="nav.repositories">
       <notes>
         <note category="location">src/app/core/navigation.ts:100</note>
-        <note category="location">src/app/core/navigation.ts:304</note>
+        <note category="location">src/app/core/navigation.ts:305</note>
         <note category="location">src/app/features/search/search-model.ts:115</note>
       </notes>
       <segment>
@@ -3271,7 +3271,7 @@
     <unit id="nav.service-accounts">
       <notes>
         <note category="location">src/app/core/navigation.ts:186</note>
-        <note category="location">src/app/core/navigation.ts:293</note>
+        <note category="location">src/app/core/navigation.ts:294</note>
       </notes>
       <segment>
         <source>Service accounts</source>
@@ -3290,7 +3290,7 @@
     <unit id="nav.usage">
       <notes>
         <note category="location">src/app/core/navigation.ts:190</note>
-        <note category="location">src/app/core/navigation.ts:297</note>
+        <note category="location">src/app/core/navigation.ts:298</note>
       </notes>
       <segment>
         <source>Usage</source>
@@ -3309,7 +3309,7 @@
     <unit id="nav.ci">
       <notes>
         <note category="location">src/app/core/navigation.ts:194</note>
-        <note category="location">src/app/core/navigation.ts:300</note>
+        <note category="location">src/app/core/navigation.ts:301</note>
       </notes>
       <segment>
         <source>CI identity</source>
@@ -3328,7 +3328,7 @@
     <unit id="nav.permissions">
       <notes>
         <note category="location">src/app/core/navigation.ts:204</note>
-        <note category="location">src/app/core/navigation.ts:290</note>
+        <note category="location">src/app/core/navigation.ts:291</note>
       </notes>
       <segment>
         <source>Permission policies</source>
@@ -3463,7 +3463,7 @@
     </unit>
     <unit id="nav.packages">
       <notes>
-        <note category="location">src/app/core/navigation.ts:306</note>
+        <note category="location">src/app/core/navigation.ts:307</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:30</note>
       </notes>
       <segment>
@@ -3473,7 +3473,7 @@
     </unit>
     <unit id="nav.vulnerabilities">
       <notes>
-        <note category="location">src/app/core/navigation.ts:312</note>
+        <note category="location">src/app/core/navigation.ts:313</note>
       </notes>
       <segment>
         <source>Vulnerabilities</source>
@@ -3482,7 +3482,7 @@
     </unit>
     <unit id="nav.section.project-access">
       <notes>
-        <note category="location">src/app/core/navigation.ts:321</note>
+        <note category="location">src/app/core/navigation.ts:322</note>
       </notes>
       <segment>
         <source>Access</source>
@@ -3491,7 +3491,7 @@
     </unit>
     <unit id="nav.project.settings">
       <notes>
-        <note category="location">src/app/core/navigation.ts:327</note>
+        <note category="location">src/app/core/navigation.ts:328</note>
       </notes>
       <segment>
         <source>Settings</source>
@@ -28700,9 +28700,18 @@
         <target>Projekt-Richtlinie von</target>
       </segment>
     </unit>
+    <unit id="policy.delegate.note">
+      <notes>
+        <note category="location">src/app/features/permissions/policy-editor.html:16,18</note>
+      </notes>
+      <segment>
+        <source>You manage who is in this policy. Its repositories and description are changed by the project&apos;s Owners.</source>
+        <target>Sie verwalten, wer in dieser Richtlinie steht. Ihre Repositorys und ihre Beschreibung ändern die Owner des Projekts.</target>
+      </segment>
+    </unit>
     <unit id="policy.global">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:18,20</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:25,27</note>
       </notes>
       <segment>
         <source>Global policy — applies to every repository</source>
@@ -28711,7 +28720,7 @@
     </unit>
     <unit id="policy.toc">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:33,35</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:40,42</note>
       </notes>
       <segment>
         <source>Sections of this policy</source>
@@ -28720,7 +28729,7 @@
     </unit>
     <unit id="policy.toc.general">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:35,36</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:42,43</note>
       </notes>
       <segment>
         <source>General</source>
@@ -28729,7 +28738,7 @@
     </unit>
     <unit id="policy.toc.principals">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:36,37</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:43,44</note>
       </notes>
       <segment>
         <source>Principals and actions</source>
@@ -28738,7 +28747,7 @@
     </unit>
     <unit id="policy.toc.resources">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:37,38</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:44,45</note>
       </notes>
       <segment>
         <source>Repositories and patterns</source>
@@ -28747,7 +28756,7 @@
     </unit>
     <unit id="policy.toc.preview">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:38,40</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:45,47</note>
       </notes>
       <segment>
         <source>Preview</source>
@@ -28756,8 +28765,8 @@
     </unit>
     <unit id="policy.general">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:44,45</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:429</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:51,52</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:504</note>
       </notes>
       <segment>
         <source>General</source>
@@ -28766,8 +28775,8 @@
     </unit>
     <unit id="policy.name">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:50,51</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:423</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:57,58</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:498</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -28776,9 +28785,9 @@
     </unit>
     <unit id="policy.description">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:60,62</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:424</note>
-        <note category="location">src/app/features/permissions/policy-model.ts:117</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:69,71</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:499</note>
+        <note category="location">src/app/features/permissions/policy-model.ts:123</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -28787,8 +28796,8 @@
     </unit>
     <unit id="policy.principals">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:71,72</note>
-        <note category="location">src/app/features/permissions/policy-model.ts:124</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:80,81</note>
+        <note category="location">src/app/features/permissions/policy-model.ts:130</note>
       </notes>
       <segment>
         <source>Principals and actions</source>
@@ -28797,7 +28806,7 @@
     </unit>
     <unit id="policy.principals-help">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:73,74</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:82,83</note>
       </notes>
       <segment>
         <source>Each entry gives one principal a set of actions. Actions are independent: holding one never implies another.</source>
@@ -28806,7 +28815,7 @@
     </unit>
     <unit id="policy.no-entries">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:84,86</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:93,95</note>
       </notes>
       <segment>
         <source>No principal yet. Add one to grant something.</source>
@@ -28815,7 +28824,7 @@
     </unit>
     <unit id="policy.entry">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:88,89</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:97,98</note>
       </notes>
       <segment>
         <source>Entry <ph id="0" equiv="INTERPOLATION" disp="{{ i + 1 }}"/></source>
@@ -28824,7 +28833,7 @@
     </unit>
     <unit id="policy.entry-principal">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:91,92</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:100,101</note>
       </notes>
       <segment>
         <source>Principal</source>
@@ -28833,7 +28842,7 @@
     </unit>
     <unit id="policy.entry-principal-hint">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:101,103</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:110,112</note>
       </notes>
       <segment>
         <source>A user, a group or a service account: type its name.</source>
@@ -28842,7 +28851,7 @@
     </unit>
     <unit id="policy.remove-entry">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:123,124</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:133,134</note>
       </notes>
       <segment>
         <source>Remove entry</source>
@@ -28851,7 +28860,7 @@
     </unit>
     <unit id="policy.add-entry">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:131,133</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:141,143</note>
       </notes>
       <segment>
         <source>Add principal</source>
@@ -28860,8 +28869,8 @@
     </unit>
     <unit id="policy.resources">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:139,140</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:428</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:149,150</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:503</note>
       </notes>
       <segment>
         <source>Repositories and patterns</source>
@@ -28870,7 +28879,7 @@
     </unit>
     <unit id="policy.resources-help">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:141,142</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:151,152</note>
       </notes>
       <segment>
         <source>Which repositories, package names and paths the entries apply to.</source>
@@ -28879,9 +28888,9 @@
     </unit>
     <unit id="policy.repositories">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:147,149</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:425</note>
-        <note category="location">src/app/features/permissions/policy-model.ts:118</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:157,159</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:500</note>
+        <note category="location">src/app/features/permissions/policy-model.ts:124</note>
       </notes>
       <segment>
         <source>Repository selectors</source>
@@ -28890,7 +28899,7 @@
     </unit>
     <unit id="policy.covers-checking">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:157,158</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:167,168</note>
       </notes>
       <segment>
         <source>Checking which repositories are covered.</source>
@@ -28899,7 +28908,7 @@
     </unit>
     <unit id="policy.covers">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:160,161</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:170,171</note>
       </notes>
       <segment>
         <source>Repositories covered now: <ph id="0" equiv="INTERPOLATION" disp="{{ covers().length }}"/></source>
@@ -28908,7 +28917,7 @@
     </unit>
     <unit id="policy.project-repos">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:166,167</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:176,177</note>
       </notes>
       <segment>
         <source>Repositories of the project:</source>
@@ -28917,7 +28926,7 @@
     </unit>
     <unit id="policy.add-selector">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:169</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:179</note>
       </notes>
       <segment>
         <source>Add selector</source>
@@ -28926,7 +28935,7 @@
     </unit>
     <unit id="policy.project-selectors">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:176,180</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:186,190</note>
       </notes>
       <segment>
         <source> A project policy covers the repositories of its project only; its selectors are bare keys, never project/key. </source>
@@ -28935,7 +28944,7 @@
     </unit>
     <unit id="policy.limits">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:185,186</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:195,196</note>
       </notes>
       <segment>
         <source>Limit to package names or paths</source>
@@ -28944,7 +28953,7 @@
     </unit>
     <unit id="policy.limits-hint">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:187,188</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:197,198</note>
       </notes>
       <segment>
         <source>Patterns that narrow the entries to some package names or paths, and a tester for them.</source>
@@ -28953,9 +28962,9 @@
     </unit>
     <unit id="policy.packages">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:190,191</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:426</note>
-        <note category="location">src/app/features/permissions/policy-model.ts:114</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:200,201</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:501</note>
+        <note category="location">src/app/features/permissions/policy-model.ts:120</note>
       </notes>
       <segment>
         <source>Package names</source>
@@ -28964,7 +28973,7 @@
     </unit>
     <unit id="policy.patterns-help">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:192,194</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:202,204</note>
       </notes>
       <segment>
         <source> One pattern per line. * is any run of characters except /, ** includes /, ? is one character, \ makes the next character literal. An empty include list is unrestricted; exclude always wins within this policy. </source>
@@ -28973,8 +28982,8 @@
     </unit>
     <unit id="policy.packages-include">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:195</note>
-        <note category="location">src/app/features/permissions/policy-model.ts:112</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:205</note>
+        <note category="location">src/app/features/permissions/policy-model.ts:118</note>
       </notes>
       <segment>
         <source>Include</source>
@@ -28983,8 +28992,8 @@
     </unit>
     <unit id="policy.packages-exclude">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:196</note>
-        <note category="location">src/app/features/permissions/policy-model.ts:113</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:206</note>
+        <note category="location">src/app/features/permissions/policy-model.ts:119</note>
       </notes>
       <segment>
         <source>Exclude</source>
@@ -28993,10 +29002,10 @@
     </unit>
     <unit id="policy.paths">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:198</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:108</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:427</note>
-        <note category="location">src/app/features/permissions/policy-model.ts:115</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:208</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:110</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:502</note>
+        <note category="location">src/app/features/permissions/policy-model.ts:121</note>
       </notes>
       <segment>
         <source>Paths</source>
@@ -29005,7 +29014,7 @@
     </unit>
     <unit id="policy.paths-include">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:200</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:210</note>
       </notes>
       <segment>
         <source>Include</source>
@@ -29014,7 +29023,7 @@
     </unit>
     <unit id="policy.paths-exclude">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:201</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:211</note>
       </notes>
       <segment>
         <source>Exclude</source>
@@ -29023,7 +29032,7 @@
     </unit>
     <unit id="policy.tester">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:204,205</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:214,215</note>
       </notes>
       <segment>
         <source>Pattern tester</source>
@@ -29032,7 +29041,7 @@
     </unit>
     <unit id="policy.tester-kind">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:206</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:216</note>
       </notes>
       <segment>
         <source>Test against</source>
@@ -29041,7 +29050,7 @@
     </unit>
     <unit id="policy.tester-value">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:207</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:217</note>
       </notes>
       <segment>
         <source>Does this match?</source>
@@ -29050,7 +29059,7 @@
     </unit>
     <unit id="policy.advanced">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:221,222</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:231,232</note>
       </notes>
       <segment>
         <source>Advanced</source>
@@ -29059,7 +29068,7 @@
     </unit>
     <unit id="policy.advanced-hint">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:223,225</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:233,235</note>
       </notes>
       <segment>
         <source>Delete this policy.</source>
@@ -29068,7 +29077,7 @@
     </unit>
     <unit id="policy.delete-note">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:225,226</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:235,236</note>
       </notes>
       <segment>
         <source>Deleting the policy removes every grant it gives, at once on every replica.</source>
@@ -29077,7 +29086,7 @@
     </unit>
     <unit id="policy.delete">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:226,227</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:236,237</note>
       </notes>
       <segment>
         <source>Delete policy</source>
@@ -29086,7 +29095,7 @@
     </unit>
     <unit id="policy.preview">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:232,233</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:242,243</note>
       </notes>
       <segment>
         <source>Preview</source>
@@ -29095,7 +29104,7 @@
     </unit>
     <unit id="policy.preview-hide">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:235,237</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:245,247</note>
       </notes>
       <segment>
         <source>Hide preview</source>
@@ -29104,7 +29113,7 @@
     </unit>
     <unit id="policy.preview-show">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:237,239</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:247,249</note>
       </notes>
       <segment>
         <source>Show preview</source>
@@ -29113,7 +29122,7 @@
     </unit>
     <unit id="policy.preview-denied">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:242,243</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:252,253</note>
       </notes>
       <segment>
         <source>The preview needs the permission to read policies.</source>
@@ -29122,7 +29131,7 @@
     </unit>
     <unit id="policy.valid">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:246,247</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:256,257</note>
       </notes>
       <segment>
         <source>No problems found.</source>
@@ -29131,7 +29140,7 @@
     </unit>
     <unit id="policy.invalid">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:248,249</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:258,259</note>
       </notes>
       <segment>
         <source>The policy has problems:</source>
@@ -29140,7 +29149,7 @@
     </unit>
     <unit id="policy.warnings">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:256,257</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:266,267</note>
       </notes>
       <segment>
         <source>Warnings</source>
@@ -29149,7 +29158,7 @@
     </unit>
     <unit id="policy.covered">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:263,264</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:273,274</note>
       </notes>
       <segment>
         <source>Covered repositories</source>
@@ -29158,7 +29167,7 @@
     </unit>
     <unit id="policy.covers-none">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:265,267</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:275,277</note>
       </notes>
       <segment>
         <source>No repository is covered.</source>
@@ -29167,7 +29176,7 @@
     </unit>
     <unit id="policy.preview-loading">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:274,277</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:284,287</note>
       </notes>
       <segment>
         <source>Checking the policy.</source>
@@ -29176,7 +29185,7 @@
     </unit>
     <unit id="policy.try">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:277,278</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:287,288</note>
       </notes>
       <segment>
         <source>Try it</source>
@@ -29185,7 +29194,7 @@
     </unit>
     <unit id="policy.try-help">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:278,279</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:288,289</note>
       </notes>
       <segment>
         <source>Ask why a principal can or cannot do something. Only this draft is evaluated.</source>
@@ -29194,7 +29203,7 @@
     </unit>
     <unit id="policy.try-principal">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:282,284</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:292,294</note>
       </notes>
       <segment>
         <source>Principal</source>
@@ -29203,7 +29212,7 @@
     </unit>
     <unit id="policy.try-repository">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:288</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:298</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -29212,7 +29221,7 @@
     </unit>
     <unit id="policy.try-action">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:289</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:299</note>
       </notes>
       <segment>
         <source>Action</source>
@@ -29221,7 +29230,7 @@
     </unit>
     <unit id="policy.try-ask">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:290,292</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:300,302</note>
       </notes>
       <segment>
         <source>Explain</source>
@@ -29230,7 +29239,7 @@
     </unit>
     <unit id="policy.try-missing">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:293,295</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:303,305</note>
       </notes>
       <segment>
         <source>Name a principal and a repository first.</source>
@@ -29239,7 +29248,7 @@
     </unit>
     <unit id="policy.allowed">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:303,304</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:313,314</note>
       </notes>
       <segment>
         <source>Allowed by this draft</source>
@@ -29248,7 +29257,7 @@
     </unit>
     <unit id="policy.denied">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:305,307</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:315,317</note>
       </notes>
       <segment>
         <source>Not granted by this draft</source>
@@ -29257,7 +29266,7 @@
     </unit>
     <unit id="policy.mine-yes">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:319,320</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:329,330</note>
       </notes>
       <segment>
         <source>For comparison, you yourself may do this under the stored policies.</source>
@@ -29266,7 +29275,7 @@
     </unit>
     <unit id="policy.mine-no">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:321,322</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:331,332</note>
       </notes>
       <segment>
         <source>For comparison, you yourself may not do this under the stored policies.</source>
@@ -29275,7 +29284,7 @@
     </unit>
     <unit id="policy.create">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:334,335</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:344,345</note>
       </notes>
       <segment>
         <source>Create policy</source>
@@ -29284,7 +29293,7 @@
     </unit>
     <unit id="policy.review">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:336,338</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:346,348</note>
       </notes>
       <segment>
         <source>Review and save</source>
@@ -29293,7 +29302,7 @@
     </unit>
     <unit id="policy.test">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:342,344</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:352,354</note>
       </notes>
       <segment>
         <source>Test this policy</source>
@@ -29302,7 +29311,7 @@
     </unit>
     <unit id="policy.fix-first">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:345,347</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:355,357</note>
       </notes>
       <segment>
         <source>Fix the problems in the preview first.</source>
@@ -29311,7 +29320,7 @@
     </unit>
     <unit id="policy.loading">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:350,352</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:360,362</note>
       </notes>
       <segment>
         <source>Loading the policy.</source>
@@ -29320,7 +29329,7 @@
     </unit>
     <unit id="policy.paths-help">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:107</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:109</note>
       </notes>
       <segment>
         <source>A path pattern names a package or a folder, never a version or a file of one. A pattern the format places inside a package is refused, and so is a pattern that narrows a repository whose packages have no path of their own, such as a Debian one.</source>
@@ -29329,7 +29338,7 @@
     </unit>
     <unit id="policy.test.packages">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:202</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:230</note>
       </notes>
       <segment>
         <source>Package name</source>
@@ -29338,7 +29347,7 @@
     </unit>
     <unit id="policy.test.paths">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:203</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:231</note>
       </notes>
       <segment>
         <source>Path</source>
@@ -29347,7 +29356,7 @@
     </unit>
     <unit id="policy.preset">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:226</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:254</note>
       </notes>
       <segment>
         <source>Preset</source>
@@ -29356,7 +29365,7 @@
     </unit>
     <unit id="policy.draft-restored">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:270</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:298</note>
       </notes>
       <segment>
         <source>Your entries were restored. Save the policy again.</source>
@@ -29365,7 +29374,7 @@
     </unit>
     <unit id="policy.name-hint-project">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:295</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:323</note>
       </notes>
       <segment>
         <source>Unique within the project <ph id="0" equiv="project" disp="key"/> and cannot be changed later.</source>
@@ -29374,7 +29383,7 @@
     </unit>
     <unit id="policy.name-hint">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:296</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:324</note>
       </notes>
       <segment>
         <source>Cannot be changed later.</source>
@@ -29383,7 +29392,7 @@
     </unit>
     <unit id="policy.repositories-hint-project">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:301</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:329</note>
       </notes>
       <segment>
         <source>One per line: a key (npm-internal), a pattern (npm-team-*) or a class (@any-local, @any-remote, @any-virtual, @any), optionally with a format (@any-local:npm).</source>
@@ -29392,7 +29401,7 @@
     </unit>
     <unit id="policy.repositories-hint">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:302</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:330</note>
       </notes>
       <segment>
         <source>One per line: project/key (web/npm-internal), a pattern (web/npm-team-*, */npm-remote) or a class of every project (@any-local, @any), optionally with a format (@any-local:npm, */*:npm).</source>
@@ -29401,16 +29410,52 @@
     </unit>
     <unit id="policy.project-repos-label">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:304</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:332</note>
       </notes>
       <segment>
         <source>Repositories of the project</source>
         <target>Repositories des Projekts</target>
       </segment>
     </unit>
+    <unit id="policy.delegate.not-held">
+      <notes>
+        <note category="location">src/app/features/permissions/policy-editor.ts:381</note>
+      </notes>
+      <segment>
+        <source>You do not hold <ph id="0" equiv="action" disp="action"/> in this policy, so you cannot grant it or take it away.</source>
+        <target>Sie haben <ph id="0" equiv="action" disp="action"/> in dieser Richtlinie nicht, also können Sie es weder vergeben noch entziehen.</target>
+      </segment>
+    </unit>
+    <unit id="policy.delegate.remove-not-held">
+      <notes>
+        <note category="location">src/app/features/permissions/policy-editor.ts:395</note>
+      </notes>
+      <segment>
+        <source>This entry holds <ph id="0" equiv="actions" disp="actions"/>, which you do not hold in this policy, so you cannot remove it.</source>
+        <target>Dieser Eintrag hat <ph id="0" equiv="actions" disp="actions"/>, was Sie in dieser Richtlinie nicht haben, also können Sie ihn nicht entfernen.</target>
+      </segment>
+    </unit>
+    <unit id="policy.delegate.own">
+      <notes>
+        <note category="location">src/app/features/permissions/policy-editor.ts:400</note>
+      </notes>
+      <segment>
+        <source>Your own entry: a manager does not change its own rights.</source>
+        <target>Ihr eigener Eintrag: Wer eine Richtlinie verwaltet, ändert nie die eigenen Rechte.</target>
+      </segment>
+    </unit>
+    <unit id="policy.delegate.manage">
+      <notes>
+        <note category="location">src/app/features/permissions/policy-editor.ts:401</note>
+      </notes>
+      <segment>
+        <source>Only the project&apos;s Owners give and take manage.</source>
+        <target>Nur die Owner des Projekts vergeben und entziehen manage.</target>
+      </segment>
+    </unit>
     <unit id="policy.pointer-entry">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:421</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:496</note>
       </notes>
       <segment>
         <source>Entry <ph id="0" equiv="n" disp="n"/></source>
@@ -29419,7 +29464,7 @@
     </unit>
     <unit id="policy.name-invalid">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:434</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:509</note>
       </notes>
       <segment>
         <source>Use lower-case letters, digits, dots, hyphens and underscores, starting with a letter or digit, at most 128 characters.</source>
@@ -29428,7 +29473,7 @@
     </unit>
     <unit id="policy.test.unrestricted">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:463</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:538</note>
       </notes>
       <segment>
         <source>Matches: this list has no include pattern, so it is not restricted.</source>
@@ -29437,7 +29482,7 @@
     </unit>
     <unit id="policy.test.included">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:465</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:540</note>
       </notes>
       <segment>
         <source>Matches: included by <ph id="0" equiv="pattern" disp="v.pattern"/>.</source>
@@ -29446,7 +29491,7 @@
     </unit>
     <unit id="policy.test.excluded">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:467</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:542</note>
       </notes>
       <segment>
         <source>Does not match: excluded by <ph id="0" equiv="pattern" disp="v.pattern"/>.</source>
@@ -29455,7 +29500,7 @@
     </unit>
     <unit id="policy.test.not-included">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:469</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:544</note>
       </notes>
       <segment>
         <source>Does not match: no include pattern matches.</source>
@@ -29464,7 +29509,7 @@
     </unit>
     <unit id="policy.test.invalid">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:471</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:546</note>
       </notes>
       <segment>
         <source>The pattern <ph id="0" equiv="pattern" disp="v.pattern"/> is not valid.</source>
@@ -29473,7 +29518,7 @@
     </unit>
     <unit id="policy.created">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:549</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:624</note>
       </notes>
       <segment>
         <source>Policy created.</source>
@@ -29482,9 +29527,9 @@
     </unit>
     <unit id="policy.saved">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:555</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:613</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:618</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:630</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:688</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:693</note>
       </notes>
       <segment>
         <source>Policy saved.</source>
@@ -29493,7 +29538,7 @@
     </unit>
     <unit id="policy.epoch-stored">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:592</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:667</note>
       </notes>
       <segment>
         <source>The change is stored.</source>
@@ -29502,7 +29547,7 @@
     </unit>
     <unit id="policy.epoch-maybe">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:596</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:671</note>
       </notes>
       <segment>
         <source>Your change may not have been saved. The policy is shown as it is stored now.</source>
@@ -29511,7 +29556,7 @@
     </unit>
     <unit id="policy.delete-title">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:629</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:704</note>
       </notes>
       <segment>
         <source>Delete this policy?</source>
@@ -29520,7 +29565,7 @@
     </unit>
     <unit id="policy.delete-text">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:630</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:705</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="policy" disp="l.policy.name"/> stops granting access at once on every replica.</source>
@@ -29529,7 +29574,7 @@
     </unit>
     <unit id="policy.delete-confirm">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:631</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:706</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -29538,7 +29583,7 @@
     </unit>
     <unit id="policy.deleted">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:636</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:711</note>
       </notes>
       <segment>
         <source>Policy deleted.</source>
@@ -29614,7 +29659,7 @@
     <unit id="policies.list.loading">
       <notes>
         <note category="location">src/app/features/permissions/policy-list.html:37,38</note>
-        <note category="location">src/app/features/projects/project-policies.ts:27,28</note>
+        <note category="location">src/app/features/projects/project-policies.ts:30,31</note>
       </notes>
       <segment>
         <source>Loading the policies.</source>
@@ -29774,9 +29819,18 @@
         <target><ph id="0" equiv="list" disp="shown"/> und <ph id="1" equiv="count" disp="repos.length - 3"/> weitere</target>
       </segment>
     </unit>
+    <unit id="policy.action.manage-project">
+      <notes>
+        <note category="location">src/app/features/permissions/policy-model.ts:21</note>
+      </notes>
+      <segment>
+        <source>Administer content: package owners, the shadowing override, namespace claims and cache operations. Also manage who is in this policy: add and remove people with the actions held here, never manage. Repository settings need repositories:write-config.</source>
+        <target>Inhalte verwalten: Paketeigentümer, die Übersteuerung der Shadowing-Prüfung, Namensraum-Claims und Cache-Operationen. Außerdem verwalten, wer in dieser Richtlinie steht: Personen mit den hier gehaltenen Aktionen hinzufügen und entfernen, nie manage. Die Einstellungen eines Repositorys erfordern die Berechtigung repositories:write-config.</target>
+      </segment>
+    </unit>
     <unit id="policy.action.read">
       <notes>
-        <note category="location">src/app/features/permissions/policy-model.ts:19</note>
+        <note category="location">src/app/features/permissions/policy-model.ts:25</note>
       </notes>
       <segment>
         <source>Download and list.</source>
@@ -29785,7 +29839,7 @@
     </unit>
     <unit id="policy.action.annotate">
       <notes>
-        <note category="location">src/app/features/permissions/policy-model.ts:21</note>
+        <note category="location">src/app/features/permissions/policy-model.ts:27</note>
       </notes>
       <segment>
         <source>Reserved for file properties; has no effect yet.</source>
@@ -29794,7 +29848,7 @@
     </unit>
     <unit id="policy.action.deploy">
       <notes>
-        <note category="location">src/app/features/permissions/policy-model.ts:23</note>
+        <note category="location">src/app/features/permissions/policy-model.ts:29</note>
       </notes>
       <segment>
         <source>Publish new files and versions.</source>
@@ -29803,7 +29857,7 @@
     </unit>
     <unit id="policy.action.overwrite">
       <notes>
-        <note category="location">src/app/features/permissions/policy-model.ts:25</note>
+        <note category="location">src/app/features/permissions/policy-model.ts:31</note>
       </notes>
       <segment>
         <source>Replace what is already published.</source>
@@ -29812,7 +29866,7 @@
     </unit>
     <unit id="policy.action.delete">
       <notes>
-        <note category="location">src/app/features/permissions/policy-model.ts:27</note>
+        <note category="location">src/app/features/permissions/policy-model.ts:33</note>
       </notes>
       <segment>
         <source>Delete files and versions.</source>
@@ -29821,7 +29875,7 @@
     </unit>
     <unit id="policy.action.manage">
       <notes>
-        <note category="location">src/app/features/permissions/policy-model.ts:29</note>
+        <note category="location">src/app/features/permissions/policy-model.ts:35</note>
       </notes>
       <segment>
         <source>Administer content: package owners, the shadowing override, namespace claims and cache operations. Repository settings need repositories:write-config.</source>
@@ -29830,7 +29884,7 @@
     </unit>
     <unit id="policy.diff.description">
       <notes>
-        <note category="location">src/app/features/permissions/policy-model.ts:172</note>
+        <note category="location">src/app/features/permissions/policy-model.ts:178</note>
       </notes>
       <segment>
         <source>Description changed.</source>
@@ -29839,7 +29893,7 @@
     </unit>
     <unit id="policy.diff.principal-added">
       <notes>
-        <note category="location">src/app/features/permissions/policy-model.ts:182</note>
+        <note category="location">src/app/features/permissions/policy-model.ts:188</note>
       </notes>
       <segment>
         <source>Principal added: <ph id="0" equiv="principal" disp="p"/></source>
@@ -29848,7 +29902,7 @@
     </unit>
     <unit id="policy.diff.principal-removed">
       <notes>
-        <note category="location">src/app/features/permissions/policy-model.ts:183</note>
+        <note category="location">src/app/features/permissions/policy-model.ts:189</note>
       </notes>
       <segment>
         <source>Principal removed: <ph id="0" equiv="principal" disp="p"/></source>
@@ -29857,7 +29911,7 @@
     </unit>
     <unit id="policy.diff.action-added">
       <notes>
-        <note category="location">src/app/features/permissions/policy-model.ts:191</note>
+        <note category="location">src/app/features/permissions/policy-model.ts:197</note>
       </notes>
       <segment>
         <source>Action <ph id="0" equiv="action" disp="a"/> added for <ph id="1" equiv="principal" disp="principal"/></source>
@@ -29866,7 +29920,7 @@
     </unit>
     <unit id="policy.diff.action-removed">
       <notes>
-        <note category="location">src/app/features/permissions/policy-model.ts:192</note>
+        <note category="location">src/app/features/permissions/policy-model.ts:198</note>
       </notes>
       <segment>
         <source>Action <ph id="0" equiv="action" disp="a"/> removed for <ph id="1" equiv="principal" disp="principal"/></source>
@@ -29875,7 +29929,7 @@
     </unit>
     <unit id="policy.diff.repo-added">
       <notes>
-        <note category="location">src/app/features/permissions/policy-model.ts:199</note>
+        <note category="location">src/app/features/permissions/policy-model.ts:205</note>
       </notes>
       <segment>
         <source>Repository selector added: <ph id="0" equiv="selector" disp="r"/></source>
@@ -29884,7 +29938,7 @@
     </unit>
     <unit id="policy.diff.repo-removed">
       <notes>
-        <note category="location">src/app/features/permissions/policy-model.ts:200</note>
+        <note category="location">src/app/features/permissions/policy-model.ts:206</note>
       </notes>
       <segment>
         <source>Repository selector removed: <ph id="0" equiv="selector" disp="r"/></source>
@@ -29893,7 +29947,7 @@
     </unit>
     <unit id="policy.dim.packages">
       <notes>
-        <note category="location">src/app/features/permissions/policy-model.ts:209</note>
+        <note category="location">src/app/features/permissions/policy-model.ts:215</note>
       </notes>
       <segment>
         <source>package names</source>
@@ -29902,7 +29956,7 @@
     </unit>
     <unit id="policy.dim.paths">
       <notes>
-        <note category="location">src/app/features/permissions/policy-model.ts:210</note>
+        <note category="location">src/app/features/permissions/policy-model.ts:216</note>
       </notes>
       <segment>
         <source>paths</source>
@@ -29911,7 +29965,7 @@
     </unit>
     <unit id="policy.list.include">
       <notes>
-        <note category="location">src/app/features/permissions/policy-model.ts:213</note>
+        <note category="location">src/app/features/permissions/policy-model.ts:219</note>
       </notes>
       <segment>
         <source>include list</source>
@@ -29920,7 +29974,7 @@
     </unit>
     <unit id="policy.list.exclude">
       <notes>
-        <note category="location">src/app/features/permissions/policy-model.ts:214</note>
+        <note category="location">src/app/features/permissions/policy-model.ts:220</note>
       </notes>
       <segment>
         <source>exclude list</source>
@@ -29929,7 +29983,7 @@
     </unit>
     <unit id="policy.diff.pattern-added">
       <notes>
-        <note category="location">src/app/features/permissions/policy-model.ts:219</note>
+        <note category="location">src/app/features/permissions/policy-model.ts:225</note>
       </notes>
       <segment>
         <source>Pattern <ph id="0" equiv="pattern" disp="p"/> added to the <ph id="1" equiv="list" disp="kind"/> of the <ph id="2" equiv="dimension" disp="dim"/></source>
@@ -29938,7 +29992,7 @@
     </unit>
     <unit id="policy.diff.pattern-removed">
       <notes>
-        <note category="location">src/app/features/permissions/policy-model.ts:220</note>
+        <note category="location">src/app/features/permissions/policy-model.ts:226</note>
       </notes>
       <segment>
         <source>Pattern <ph id="0" equiv="pattern" disp="p"/> removed from the <ph id="1" equiv="list" disp="kind"/> of the <ph id="2" equiv="dimension" disp="dim"/></source>
@@ -29947,7 +30001,7 @@
     </unit>
     <unit id="policy.warning.path-patterns">
       <notes>
-        <note category="location">src/app/features/permissions/policy-model.ts:237</note>
+        <note category="location">src/app/features/permissions/policy-model.ts:243</note>
       </notes>
       <segment>
         <source>Path patterns on a package format: a path pattern can admit a file but not its package metadata. Prefer package-name patterns.</source>
@@ -29956,7 +30010,7 @@
     </unit>
     <unit id="policy.warning.matches-nothing">
       <notes>
-        <note category="location">src/app/features/permissions/policy-model.ts:239</note>
+        <note category="location">src/app/features/permissions/policy-model.ts:245</note>
       </notes>
       <segment>
         <source>A repository selector matches no repository yet.</source>
@@ -31219,7 +31273,7 @@
     <unit id="project-policies.create">
       <notes>
         <note category="location">src/app/features/projects/project-list-pages.ts:17,20</note>
-        <note category="location">src/app/features/projects/project-policies.ts:39,42</note>
+        <note category="location">src/app/features/projects/project-policies.ts:42,45</note>
       </notes>
       <segment>
         <source>Create policy</source>
@@ -31481,7 +31535,7 @@
     </unit>
     <unit id="project-policies.empty">
       <notes>
-        <note category="location">src/app/features/projects/project-policies.ts:32,34</note>
+        <note category="location">src/app/features/projects/project-policies.ts:35,37</note>
       </notes>
       <segment>
         <source>The project has no permission policy yet.</source>
@@ -31490,16 +31544,25 @@
     </unit>
     <unit id="project-policies.inert">
       <notes>
-        <note category="location">src/app/features/projects/project-policies.ts:47,49</note>
+        <note category="location">src/app/features/projects/project-policies.ts:50,52</note>
       </notes>
       <segment>
         <source>Grants nothing</source>
         <target>Erteilt nichts</target>
       </segment>
     </unit>
+    <unit id="project-policies.you-manage">
+      <notes>
+        <note category="location">src/app/features/projects/project-policies.ts:53,56</note>
+      </notes>
+      <segment>
+        <source>You manage the entries</source>
+        <target>Sie verwalten die Einträge</target>
+      </segment>
+    </unit>
     <unit id="project-policies.caption">
       <notes>
-        <note category="location">src/app/features/projects/project-policies.ts:70</note>
+        <note category="location">src/app/features/projects/project-policies.ts:90</note>
       </notes>
       <segment>
         <source>Permission policies of the project</source>
@@ -31508,7 +31571,7 @@
     </unit>
     <unit id="project-policies.col.name">
       <notes>
-        <note category="location">src/app/features/projects/project-policies.ts:72</note>
+        <note category="location">src/app/features/projects/project-policies.ts:92</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -31517,7 +31580,7 @@
     </unit>
     <unit id="project-policies.col.description">
       <notes>
-        <note category="location">src/app/features/projects/project-policies.ts:73</note>
+        <note category="location">src/app/features/projects/project-policies.ts:93</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -31526,7 +31589,7 @@
     </unit>
     <unit id="project-policies.col.principals">
       <notes>
-        <note category="location">src/app/features/projects/project-policies.ts:74</note>
+        <note category="location">src/app/features/projects/project-policies.ts:94</note>
       </notes>
       <segment>
         <source>Principals</source>
@@ -31535,7 +31598,7 @@
     </unit>
     <unit id="project-policies.col.actions">
       <notes>
-        <note category="location">src/app/features/projects/project-policies.ts:75</note>
+        <note category="location">src/app/features/projects/project-policies.ts:95</note>
       </notes>
       <segment>
         <source>Actions</source>

@@ -46,6 +46,11 @@ type Requirement struct {
 	ProjectRole string
 	// Project is the value expression of the project ProjectRole is about.
 	Project string
+	// DelegatedManager widens a projectRole: owner declaration with a project to the delegated managers of the
+	// project's policies (R-AUTHZ-025): {..., delegatedManager: path.name} admits a manager of the project's policy the
+	// value expression names, {..., delegatedManager: any} a manager of any policy of the project. The handler tells
+	// a delegate from a full writer and narrows what it may do.
+	DelegatedManager string
 	// Role is the system role the caller must hold: {role: admin}.
 	Role string
 	// Action is a repository action on the coordinate the request names:
@@ -70,6 +75,8 @@ func (q Requirement) String() string {
 		return "authenticated, or public with " + q.PublicSwitch
 	case q.Authenticated:
 		return "authenticated"
+	case q.Permission != "" && q.DelegatedManager != "":
+		return "permission " + q.Permission + ", or " + q.ProjectRole + " of a project, or a manager of its policy"
 	case q.Permission != "" && q.ProjectRole != "":
 		return "permission " + q.Permission + ", or " + q.ProjectRole + " of a project"
 	case q.Permission != "":
@@ -126,7 +133,7 @@ func parseRequirement(raw map[string]any) (Requirement, error) {
 			q.PublicSwitch = name
 		}
 		return q, nil
-	case "permission", "permission,projectRole", "permission,project,projectRole":
+	case "permission", "permission,projectRole", "permission,project,projectRole", "delegatedManager,permission,project,projectRole":
 		name, ok := raw["permission"].(string)
 		if !ok || name == "" {
 			return Requirement{}, fmt.Errorf("permission must name a permission")
@@ -152,6 +159,16 @@ func parseRequirement(raw map[string]any) (Requirement, error) {
 			}
 			q.Project = src
 		}
+		if v, has := raw["delegatedManager"]; has {
+			src, _ := v.(string)
+			if src != "any" && !sourceRE.MatchString(src) {
+				return Requirement{}, fmt.Errorf("delegatedManager %v is neither any nor a value expression (query.<name> or path.<name>)", v)
+			}
+			if q.ProjectRole != "owner" {
+				return Requirement{}, fmt.Errorf("delegatedManager needs projectRole: owner")
+			}
+			q.DelegatedManager = src
+		}
 		return q, nil
 	case "role":
 		name, ok := raw["role"].(string)
@@ -160,7 +177,7 @@ func parseRequirement(raw map[string]any) (Requirement, error) {
 		}
 		return Requirement{Role: name}, nil
 	}
-	return Requirement{}, fmt.Errorf("the declaration %v has a form this build does not enforce (public, authenticated[+publicSwitch], permission[+project][+projectRole], role, action+project+repository[+package][+path])", raw)
+	return Requirement{}, fmt.Errorf("the declaration %v has a form this build does not enforce (public, authenticated[+publicSwitch], permission[+project][+projectRole][+delegatedManager], role, action+project+repository[+package][+path])", raw)
 }
 
 // parseActionForm decodes {action, repository[, project][, package][, path]}.
@@ -389,6 +406,9 @@ func (s *Server) decide(r *http.Request, q Requirement) error {
 		if q.ProjectRole != "" && s.projectRoleAdmits(r, q) {
 			return nil
 		}
+		if q.DelegatedManager != "" && s.delegateAdmits(r, q) {
+			return nil
+		}
 		// The project the operation names goes into the event of a refusal (R-AUTHZ-029).
 		err := s.o.Access.Require(authz.WithRequestProject(ctx, valueOf(r, q.Project)), q.Permission)
 		if err != nil && q.ProjectRole != "" && q.Project != "" && errs.KindOf(err) == errs.Forbidden {
@@ -548,4 +568,29 @@ func (s *Server) projectRoleAdmits(r *http.Request, q Requirement) bool {
 		}
 	}
 	return false
+}
+
+// delegateAdmits is the extra way in of a declaration that names delegatedManager (R-AUTHZ-025): the caller holds
+// neither the capability nor the role Owner of the addressed project (projectRoleAdmits asked both), and its
+// principal set holds manage in an entry of the project's policy the declaration names, or of any policy of the
+// project. It is a question without an audit event; a caller it does not admit is left to Access.Require, so the
+// refusal is the one of the capability. A store that cannot answer admits nobody.
+func (s *Server) delegateAdmits(r *http.Request, q Requirement) bool {
+	ctx := r.Context()
+	if held, err := s.holds(ctx, q.Permission); err != nil || held {
+		return false
+	}
+	project := valueOf(r, q.Project)
+	name := ""
+	if q.DelegatedManager != "any" {
+		if name = valueOf(r, q.DelegatedManager); name == "" {
+			return false
+		}
+	}
+	svc, err := s.policies()
+	if project == "" || err != nil {
+		return false
+	}
+	ok, err := svc.Manages(ctx, caller(r), project, name)
+	return err == nil && ok
 }

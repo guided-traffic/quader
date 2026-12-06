@@ -2062,6 +2062,12 @@ export const bitbucketMapping = 'portal-cli-main-branch-publishes';
  */
 export const projectPolicy = 'release-pipeline-readers-of-the-customer-portal';
 export const instancePolicy = 'read-everything-for-the-yearly-audit';
+/**
+ * A policy of the other project whose entries make the power user, a Developer there, its manager (R-AUTHZ-025): the delegate's view of
+ * the list and the editor. Its entries name the power user's group, the plain user and the external user, so that the delegate's own
+ * entry, an entry it may change and one holding an action it does not hold stand side by side; no other kind of user gains a right.
+ */
+export const delegatedPolicy = 'release-downloads-publishers';
 export const systemMapping = 'protected-release-branches-of-every-project';
 export const projectMapping = 'web-frontend-release-tags';
 /** The anonymous callers of the renders: an IPv6 prefix with a rule of its own, a blocked address, a small one (R-LIM-002). */
@@ -2378,6 +2384,21 @@ export async function seedPoliciesAndMappings(admin: Api): Promise<void> {
     }),
     [201, 409],
     `policy ${instancePolicy}`,
+  );
+  await expectStatus(
+    await admin.post(`/api/v1/projects/${otherProject}/policies`, {
+      name: delegatedPolicy,
+      description: 'Lets the platform team publish the release downloads; its lead adds and removes people.',
+      resources: { repositories: ['downloads'] },
+      entries: [
+        { principal: `group:${group}`, actions: ['read'] },
+        { principal: `user:${kinds.power}`, actions: ['deploy', 'manage', 'read'] },
+        { principal: `user:${kinds.plain}`, actions: ['read'] },
+        { principal: `user:${externalUser}`, actions: ['delete', 'read'] },
+      ],
+    }),
+    [201, 409],
+    `policy ${delegatedPolicy}`,
   );
   // The issuer is public: a condition pins one of its project IDs at the top of its `all` (R-CI-010).
   const match = {

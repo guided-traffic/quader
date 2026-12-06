@@ -181,6 +181,8 @@ import {
   openedAndSections,
   ownerMenus,
   policyStates,
+  delegateStates,
+  managerNamed,
   ruleRefused,
   securityFinding,
   shellMenus,
@@ -5245,6 +5247,12 @@ export const screens: readonly Screen[] = [
   { id: 'explain', path: '/ui/admin/permissions/explain', kinds: ['admin'], walk: explainAnswers, de: true },
   { id: 'admin-user-explain', path: '/ui/admin/users/sam', kinds: ['admin'], walk: userExplainAccess, de: true },
   { id: 'policy-test', path: editorPaths.policy, kinds: ['admin'], de: true },
+  // Delegated policy management (R-AUTHZ-025): the power user, a Developer of the other project, manages the entries of one of its
+  // policies (the list answers it that one, the editor lets it change who is in it within its rule), and as the main project's Owner it
+  // names a manager by ticking manage.
+  { id: 'policy-delegate-list', path: `/ui/projects/${otherProject}/policies`, kinds: ['power'], de: true },
+  { id: 'policy-delegate', path: editorPaths.delegatedPolicy, kinds: ['power'], walk: delegateStates, de: true },
+  { id: 'policy-manager', path: editorPaths.policy, kinds: ['power'], walk: managerNamed, de: true },
   // The Bastion's web interface (R-UI-230), against the profile's Bastion.
   ...bastionScreens,
 ];

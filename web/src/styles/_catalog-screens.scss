@@ -73,6 +73,12 @@
   > input {
     flex: none;
   }
+
+  // The label of an unavailable box (quaderUnavailable, R-UI-270) is in the disabled colour too: a faded unticked box alone was hard to
+  // tell from one that can change among its neighbours (a delegated manager's actions, R-AUTHZ-025).
+  > input[aria-disabled='true'] + span {
+    color: var(--quader-control-disabled-fg);
+  }
 }
 
 .card {

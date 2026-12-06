@@ -179,6 +179,19 @@ SELECT e.principal_id::text, p.kind, p.name, e.actions
  WHERE e.policy_id = sqlc.arg(policy_id)::text::uuid
  ORDER BY 2, 3;
 
+-- name: AuthzDelegatedPolicies :many
+-- The project policies whose entries give one of the principals manage: the policies a caller with that principal
+-- set manages as a delegated manager (R-AUTHZ-025). An empty project lists those of every project. The name is the
+-- stored one, "<project>/<name>".
+SELECT DISTINCT pr.key AS project_key, p.name
+  FROM authz_project_policy_entry e
+  JOIN authz_policy p ON p.id = e.policy_id
+  JOIN project pr ON pr.id = e.project_id
+ WHERE e.principal_id = ANY(sqlc.arg(principals)::text[]::uuid[])
+   AND 'manage' = ANY(e.actions)
+   AND (sqlc.arg(project)::text = '' OR pr.key = sqlc.arg(project)::text)
+ ORDER BY pr.key, p.name;
+
 -- name: AuthzInsertPolicy :many
 -- No row back means the name exists (409). project_id is empty for a global policy;
 -- it is never changed afterwards.

@@ -1,5 +1,5 @@
 import { Locator, Page, Route, expect } from '@playwright/test';
-import { bitbucketIssuer, bitbucketMapping, cachedSources, ciIssuer, exposureRule, instancePolicy, mainProject, projectMapping, projectPolicy, systemMapping } from './seed';
+import { bitbucketIssuer, bitbucketMapping, cachedSources, ciIssuer, delegatedPolicy, exposureRule, instancePolicy, kinds, mainProject, otherProject, projectMapping, projectPolicy, systemMapping } from './seed';
 
 /**
  * The states of the pages and the shell that need the real page behind them (WP3 of the render guard's plan, R-UI-173, R-UI-175):
@@ -683,6 +683,7 @@ export async function* issuerSystems(page: Page): AsyncGenerator<string> {
 /** The addresses of the seed's editors that have a page of their own (seed.ts, `seedPoliciesAndMappings`). */
 export const editorPaths = {
   policy: `${P}/policies/${projectPolicy}`,
+  delegatedPolicy: `/ui/projects/${otherProject}/policies/${delegatedPolicy}`,
   instancePolicy: `/ui/admin/permissions/${instancePolicy}`,
   systemMapping: `/ui/admin/ci/${ciIssuer}/mappings/${systemMapping}`,
   bitbucketMapping: `/ui/admin/ci/${bitbucketIssuer}/mappings/${bitbucketMapping}`,
@@ -718,6 +719,46 @@ export async function* policyStates(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main quader-error-notice')).toBeVisible();
   yield 'refused';
   await page.unrouteAll({ behavior: 'ignoreErrors' });
+}
+
+/** The check box of `action` in an entry of the policy editor. */
+function actionBox(entry: Locator, action: string): Locator {
+  return entry.locator('quader-checkbox').filter({ hasText: new RegExp(`^\\s*${action}\\s*$`) }).locator('input');
+}
+
+/**
+ * The delegate's view of a policy (R-AUTHZ-025): as it opens, its own entries and the actions it does not hold read-only; then a person
+ * added with read, fewer actions than it holds; then the manage box of that entry focused, which says why it cannot change; then the
+ * search of another new entry for the delegate's own name, which offers neither it nor its group. Nothing is saved.
+ */
+export async function* delegateStates(page: Page): AsyncGenerator<string> {
+  yield '';
+  const main = page.locator('main');
+  await main.locator('button.add-entry').click();
+  const added = main.locator('fieldset.entry').last();
+  await added.locator('[role="combobox"]').fill('ad');
+  await page.locator('quader-principal-field [role="option"]').first().click();
+  await actionBox(added, 'read').check();
+  yield 'adding';
+  await actionBox(added, 'manage').click({ force: true });
+  await expect(page.locator('.cdk-overlay-container quader-tooltip')).toBeVisible();
+  yield 'manage-refused';
+  await page.keyboard.press('Escape');
+  await main.locator('button.add-entry').click();
+  await main.locator('fieldset.entry').last().locator('[role="combobox"]').fill(kinds.power.slice(0, 3));
+  await page.waitForTimeout(600);
+  yield 'own-not-offered';
+}
+
+/**
+ * The Owner names a manager (R-AUTHZ-025): manage ticked in the entry of the plain user, with the help of the actions above the entries
+ * that says manage in a project's policy also manages who is in it. Nothing is saved.
+ */
+export async function* managerNamed(page: Page): AsyncGenerator<string> {
+  const entry = page.locator('main fieldset.entry').filter({ hasText: kinds.plain }).first();
+  await actionBox(entry, 'manage').check();
+  await entry.scrollIntoViewIfNeeded();
+  yield 'manager-named';
 }
 
 /** The refusal of a path pattern over the main project's Debian repository, whose packages have no path (Q-AUTHZ-343). */
