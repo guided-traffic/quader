@@ -157,12 +157,11 @@ export class PolicyEditor {
     for (const [principal, actions] of this.storedEntries()) if (own.has(principal)) actions.forEach((a) => out.add(a));
     return out;
   });
-  /** The presets a delegate may apply: those it holds every action of, never one with manage. */
-  protected readonly entryPresets = computed(() =>
-    this.delegate()
-      ? this.presetNames.filter((p) => (PRESETS[p] ?? []).every((a) => a !== 'manage' && this.held().has(a)))
-      : this.presetNames,
-  );
+  /**
+   * The presets an entry offers: none to a delegate, which ticks the actions it holds (a preset of one or two of its actions stood as a
+   * bare word beside Remove entry, which read as no control at all).
+   */
+  protected readonly entryPresets = computed(() => (this.delegate() ? [] : this.presetNames));
   /** Why a project policy is read-only: the missing capability or Owner role (R-UI-041). */
   protected readonly projectState = computed(() => {
     const key = this.policyProject();

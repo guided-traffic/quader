@@ -29,7 +29,7 @@
 - term: delete
 - definition: Delete files and versions.
 - term: manage
-- definition: "Administer content: package owners, the shadowing override, namespace claims and cache operations. Repository settings need repositories:write-config."
+- definition: "Administer content: package owners, the shadowing override, namespace claims and cache operations. Also manage who is in this policy: add and remove people with the actions held here, never manage. Repository settings need repositories:write-config."
 - group "Entry 1":
   - text: Entry 1 Principal
   - list "Chosen for Principal":

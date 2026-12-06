@@ -5837,7 +5837,7 @@ Priority: **MVP** · Covers: UI-039, UI-040
   **Review and save** are. Every entry stays visible: an entry of its own user or group, the box of `manage`, and the box of an
   action it does not hold in the policy cannot change, each with its reason as the control's tooltip (R-UI-270), and so does
   **Remove entry** of an entry that holds such an action; a stored entry keeps its principal; the person field offers neither the
-  manager nor its groups, and the presets are those whose actions it holds
+  manager nor its groups, and no preset is offered: the manager ticks the actions it holds
   ([Q-UI-1820](#q-ui-1820--a-delegated-manager-sees-every-entry-and-changes-those-within-its-rule)).
 - In a project's policy the help of `manage` adds that it also manages who is in the policy: whom an Owner gives `manage` there adds
   and removes people with the actions it holds, never `manage`.
@@ -13183,7 +13183,8 @@ zurückgeholt, ausgegraut und mit diesem Tooltip versehen. Ich weiß nicht wie d
   replaced by words, never explained by a paragraph beside it.
 - **Unavailable** (`[quaderUnavailable]="reason"` of [unavailable.ts](../../web/src/app/shared/ui/unavailable.ts)): `aria-disabled="true"`,
   never the `disabled` attribute, which takes the control out of hover, focus and touch; the disabled look of its kind (a button, a text
-  field); a click, a tap, Enter and Space act on nothing; a field is read-only. The reason is its tooltip and its accessible description:
+  field; a check box drawn as a filled grey square, ticked with a white tick on grey, its label grey, so that it never looks like a live box
+  beside it, [Q-UI-1820](#q-ui-1820--a-delegated-manager-sees-every-entry-and-changes-those-within-its-rule)); a click, a tap, Enter and Space act on nothing; a field is read-only. The reason is its tooltip and its accessible description:
   shown on hover and on focus, and a tap pins it until the next tap, a press outside or Escape, as the help sign's (R-UI-267). An empty
   reason leaves the control as it is.
 - **The reason** is one sentence of R-UI-268's words: where the value is set, the key as its path in the chart's values, and what to do
@@ -36991,9 +36992,10 @@ The catalogue had a delegated manager "see only the entries the API lets them ch
 | (c) Every entry, without reasons | Disabled boxes | Simple | A box that is greyed out without a word, which R-UI-270 rules out |
 
 Applied: [policy-editor.ts](../../web/src/app/features/permissions/policy-editor.ts) and its template (`delegate`, `actionReason`,
-`removeReason`, `entryPresets`, `entryExclude`; a read-only description shows whole in a field of three lines), the label of every
-unavailable check box in the disabled colour ([_catalog-screens.scss](../../web/src/styles/_catalog-screens.scss): a faded unticked
-box alone was hard to tell from its neighbours), [project-policies.ts](../../web/src/app/features/projects/project-policies.ts),
+`removeReason`, `entryPresets`, `entryExclude`; a read-only description shows whole in a field of three lines), every
+unavailable check box drawn by Quader as a filled grey square, ticked with a white tick on grey
+([_controls.scss](../../web/src/styles/_controls.scss)), and its label in the disabled colour
+([_catalog-screens.scss](../../web/src/styles/_catalog-screens.scss)): a faded native box was hard to tell from a live one beside it, [project-policies.ts](../../web/src/app/features/projects/project-policies.ts),
 `projectEntries` of [navigation.ts](../../web/src/app/core/navigation.ts), `managesPolicy` of
 [session-store.ts](../../web/src/app/core/session-store.ts); the renders `policy-delegate-list`, `policy-delegate` and `policy-manager`.
 

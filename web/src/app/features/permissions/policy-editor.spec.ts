@@ -405,8 +405,8 @@ describe('Policy editor (R-UI-027)', () => {
       const rows = root.querySelectorAll('fieldset.entry');
       await choosePrincipal(fixture, rows[rows.length - 1]!, 'Principal', 'bob', '@bob');
       const added = root.querySelectorAll<HTMLElement>('fieldset.entry')[rows.length - 1]!;
-      // Only the presets within what it holds through its user and its group (annotate, deploy, read): never maintain or full.
-      expect([...added.querySelectorAll('.entry-tools [role="group"] button')].map((b) => text(b).replace('Preset ', ''))).toEqual(['read', 'write']);
+      // A delegate ticks the actions it holds: no preset is offered to it.
+      expect(added.querySelectorAll('.entry-tools [role="group"] button')).toHaveLength(0);
       box(added, 'read').click();
       box(added, 'deploy').click();
       await settle(fixture);

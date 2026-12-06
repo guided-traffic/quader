@@ -123,7 +123,7 @@
             @if (canEditEntries()) {
               <div class="entry-tools">
                 <div role="group" [attr.aria-label]="presetGroupLabel">
-                  @for (p of ownEntry(e) ? [] : entryPresets(); track p) {
+                  @for (p of entryPresets(); track p) {
                     <button class="btn btn-tertiary" type="button" [title]="presetTitle(p)" (click)="applyPreset(e.id, p)">
                       <span class="visually-hidden">{{ presetGroupLabel }} </span><span translate="no">{{ p }}</span>
                     </button>
