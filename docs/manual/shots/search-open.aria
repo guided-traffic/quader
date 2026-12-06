@@ -73,7 +73,7 @@
         - cell "Visibility Each registry has its own visibility."
         - cell "Repositories 5"
         - cell "Size 0 B"
-      - row "Platform engineering platform Base images, Debian packages, NuGet libraries and automation for every team. Visibility Public Public Your role Developer Repositories 20 Members 2 Size 5.5 TiB":
+      - row "Platform engineering platform Base images, Debian packages, NuGet libraries and automation for every team. Visibility Public Public Your role Developer Repositories 20 Members 2 Size 27 5.5 TiB":
         - rowheader "Platform engineering platform":
           - link "Platform engineering":
             - /url: /ui/projects/platform
@@ -86,8 +86,11 @@
         - cell "Your role Developer"
         - cell "Repositories 20"
         - cell "Members 2"
-        - cell "Size 5.5 TiB"
-      - row "Web frontend web-frontend The customer portal's packages, container images and static assets. Visibility Internal Internal Your role Owner Repositories 10 Members 2 Size 1.9 TiB":
+        - cell "Size 27 5.5 TiB":
+          - text: Size
+          - meter "5.5 TiB of 20.0 TiB, 27 %"
+          - text: 5.5 TiB
+      - row "Web frontend web-frontend The customer portal's packages, container images and static assets. Visibility Internal Internal Your role Owner Repositories 10 Members 2 Size 85 1.9 TiB":
         - rowheader "Web frontend web-frontend":
           - link "Web frontend":
             - /url: /ui/projects/web-frontend
@@ -100,8 +103,11 @@
         - cell "Your role Owner"
         - cell "Repositories 10"
         - cell "Members 2"
-        - cell "Size 1.9 TiB"
-      - row "Customer portal release engineering and delivery customer-portal-release-delivery Release pipelines, signing keys and the delivery automation of the customer portal. Visibility Internal Internal Repositories 0 Size 0 B":
+        - cell "Size 85 1.9 TiB":
+          - text: Size
+          - meter "1.9 TiB of 2.2 TiB, 85 %"
+          - text: 1.9 TiB
+      - row "Customer portal release engineering and delivery customer-portal-release-delivery Release pipelines, signing keys and the delivery automation of the customer portal. Visibility Internal Internal Repositories 0 Size 0 0 B":
         - rowheader "Customer portal release engineering and delivery customer-portal-release-delivery":
           - link "Customer portal release engineering and delivery":
             - /url: /ui/projects/customer-portal-release-delivery
@@ -112,7 +118,10 @@
           - img "Internal": shield
           - text: Internal
         - cell "Repositories 0"
-        - cell "Size 0 B"
+        - cell "Size 0 0 B":
+          - text: Size
+          - meter "0 B of 50.0 GiB, 0 %"
+          - text: 0 B
   - 'link "Professional support for Quader: guided-traffic.com (opens in a new tab)"':
     - /url: https://guided-traffic.com
   - navigation "Legal information":

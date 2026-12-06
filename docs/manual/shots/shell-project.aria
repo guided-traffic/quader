@@ -52,6 +52,7 @@
   - link "Set up client":
     - /url: /ui/projects/web-frontend/repositories/npm-internal/setup
   - button "More actions"
+  - status: "This repository is near its storage quota: it holds 12.4 GiB of 14.0 GiB (88 %). Its cleanup rules' scheduled deletions would free 4.0 KiB."
   - navigation "Views of the repository":
     - link "Packages":
       - /url: /ui/projects/web-frontend/repositories/npm-internal
@@ -114,6 +115,26 @@
           - 'button "2.3.0: Install"'
       - row:
         - cell
+      - 'row "Show the versions of @acme/edge-widget @acme/edge-widget @acme/edge-widget, published by the seed of the renders Show more of the description of @acme/edge-widget 0.2.0 <time> 1 Grade N/A · Vulnerabilities not matched An internal name: public advisories do not apply. Malware scan: Malware unchecked. Details 0 0.2.0: Install"':
+        - rowheader "Show the versions of @acme/edge-widget @acme/edge-widget @acme/edge-widget, published by the seed of the renders Show more of the description of @acme/edge-widget":
+          - button "Show the versions of @acme/edge-widget"
+          - link "@acme/edge-widget":
+            - /url: /ui/projects/web-frontend/packages/npm/@acme/edge-widget
+          - text: "@acme/edge-widget, published by the seed of the renders"
+          - button "Show more of the description of @acme/edge-widget": Show more
+        - cell "0.2.0 <time>":
+          - text: 0.2.0
+          - time: <time>
+        - cell "1"
+        - 'cell "Grade N/A · Vulnerabilities not matched An internal name: public advisories do not apply. Malware scan: Malware unchecked. Details"':
+          - button "Grade N/A · Vulnerabilities not matched"
+          - text: "An internal name: public advisories do not apply."
+          - 'button "Malware scan: Malware unchecked. Details"': Malware unchecked
+        - cell "0"
+        - 'cell "0.2.0: Install"':
+          - 'button "0.2.0: Install"'
+      - row:
+        - cell
       - 'row "Show the versions of @acme/eslint-config @acme/eslint-config Deprecated @acme/eslint-config, published by the seed of the renders Show more of the description of @acme/eslint-config 3.2.1 <time> 1 Grade N/A · Vulnerabilities not matched An internal name: public advisories do not apply. Malware scan: Malware unchecked. Details 0 3.2.1: Install"':
         - rowheader "Show the versions of @acme/eslint-config @acme/eslint-config Deprecated @acme/eslint-config, published by the seed of the renders Show more of the description of @acme/eslint-config":
           - button "Show the versions of @acme/eslint-config"
@@ -152,6 +173,26 @@
         - cell "0"
         - 'cell "2.0.0: Install"':
           - 'button "2.0.0: Install"'
+      - row:
+        - cell
+      - 'row "Show the versions of @acme/legacy-portal @acme/legacy-portal @acme/legacy-portal, published by the seed of the renders Show more of the description of @acme/legacy-portal 3.0.0 <time> 1 Grade N/A · Vulnerabilities not matched An internal name: public advisories do not apply. Malware scan: Malware unchecked. Details 0 3.0.0: Install"':
+        - rowheader "Show the versions of @acme/legacy-portal @acme/legacy-portal @acme/legacy-portal, published by the seed of the renders Show more of the description of @acme/legacy-portal":
+          - button "Show the versions of @acme/legacy-portal"
+          - link "@acme/legacy-portal":
+            - /url: /ui/projects/web-frontend/packages/npm/@acme/legacy-portal
+          - text: "@acme/legacy-portal, published by the seed of the renders"
+          - button "Show more of the description of @acme/legacy-portal": Show more
+        - cell "3.0.0 <time>":
+          - text: 3.0.0
+          - time: <time>
+        - cell "1"
+        - 'cell "Grade N/A · Vulnerabilities not matched An internal name: public advisories do not apply. Malware scan: Malware unchecked. Details"':
+          - button "Grade N/A · Vulnerabilities not matched"
+          - text: "An internal name: public advisories do not apply."
+          - 'button "Malware scan: Malware unchecked. Details"': Malware unchecked
+        - cell "0"
+        - 'cell "3.0.0: Install"':
+          - 'button "3.0.0: Install"'
       - row:
         - cell
       - 'row "Show the versions of @acme/portal-shell @acme/portal-shell The shell of the customer portal: the top bar, the navigation, the theme and the routes every page of the portal sits in. Show more of the description of @acme/portal-shell 2.3.0 <time> 1 Grade N/A · Vulnerabilities not matched An internal name: public advisories do not apply. Malware scan: Malware unchecked. Details 0 2.3.0: Install"':
@@ -1032,46 +1073,6 @@
         - cell "0"
         - 'cell "1.1.0: Install"':
           - 'button "1.1.0: Install"'
-      - row:
-        - cell
-      - 'row "Show the versions of @acme/widget-43 @acme/widget-43 @acme/widget-43, published by the seed of the renders Show more of the description of @acme/widget-43 1.2.0 <time> 1 Grade N/A · Vulnerabilities not matched An internal name: public advisories do not apply. Malware scan: Malware unchecked. Details 0 1.2.0: Install"':
-        - rowheader "Show the versions of @acme/widget-43 @acme/widget-43 @acme/widget-43, published by the seed of the renders Show more of the description of @acme/widget-43":
-          - button "Show the versions of @acme/widget-43"
-          - link "@acme/widget-43":
-            - /url: /ui/projects/web-frontend/packages/npm/@acme/widget-43
-          - text: "@acme/widget-43, published by the seed of the renders"
-          - button "Show more of the description of @acme/widget-43": Show more
-        - cell "1.2.0 <time>":
-          - text: 1.2.0
-          - time: <time>
-        - cell "1"
-        - 'cell "Grade N/A · Vulnerabilities not matched An internal name: public advisories do not apply. Malware scan: Malware unchecked. Details"':
-          - button "Grade N/A · Vulnerabilities not matched"
-          - text: "An internal name: public advisories do not apply."
-          - 'button "Malware scan: Malware unchecked. Details"': Malware unchecked
-        - cell "0"
-        - 'cell "1.2.0: Install"':
-          - 'button "1.2.0: Install"'
-      - row:
-        - cell
-      - 'row "Show the versions of @acme/widget-44 @acme/widget-44 @acme/widget-44, published by the seed of the renders Show more of the description of @acme/widget-44 1.3.0 <time> 1 Grade N/A · Vulnerabilities not matched An internal name: public advisories do not apply. Malware scan: Malware unchecked. Details 0 1.3.0: Install"':
-        - rowheader "Show the versions of @acme/widget-44 @acme/widget-44 @acme/widget-44, published by the seed of the renders Show more of the description of @acme/widget-44":
-          - button "Show the versions of @acme/widget-44"
-          - link "@acme/widget-44":
-            - /url: /ui/projects/web-frontend/packages/npm/@acme/widget-44
-          - text: "@acme/widget-44, published by the seed of the renders"
-          - button "Show more of the description of @acme/widget-44": Show more
-        - cell "1.3.0 <time>":
-          - text: 1.3.0
-          - time: <time>
-        - cell "1"
-        - 'cell "Grade N/A · Vulnerabilities not matched An internal name: public advisories do not apply. Malware scan: Malware unchecked. Details"':
-          - button "Grade N/A · Vulnerabilities not matched"
-          - text: "An internal name: public advisories do not apply."
-          - 'button "Malware scan: Malware unchecked. Details"': Malware unchecked
-        - cell "0"
-        - 'cell "1.3.0: Install"':
-          - 'button "1.3.0: Install"'
       - row:
         - cell
   - paragraph:

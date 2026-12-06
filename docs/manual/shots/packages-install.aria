@@ -103,6 +103,24 @@
           - 'button "Malware scan: Malware found. Details"': Malware found
         - 'cell "2.3.0: Install"':
           - 'button "2.3.0: Install"'
+      - 'row "The packages of the scope @acme @acme/edge-widget npm @acme/edge-widget, published by the seed of the renders 0.2.0 <time> Grade N/A · Vulnerabilities not matched An internal name: public advisories do not apply. Malware scan: Malware unchecked. Details 0.2.0: Install"':
+        - rowheader "The packages of the scope @acme @acme/edge-widget npm @acme/edge-widget, published by the seed of the renders":
+          - link "The packages of the scope @acme":
+            - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
+            - text: "@acme"
+          - link "@acme/edge-widget":
+            - /url: /ui/projects/web-frontend/packages/npm/@acme/edge-widget
+            - text: edge-widget
+          - text: npm @acme/edge-widget, published by the seed of the renders
+        - cell "0.2.0 <time>":
+          - text: 0.2.0
+          - time: <time>
+        - 'cell "Grade N/A · Vulnerabilities not matched An internal name: public advisories do not apply. Malware scan: Malware unchecked. Details"':
+          - button "Grade N/A · Vulnerabilities not matched"
+          - text: "An internal name: public advisories do not apply."
+          - 'button "Malware scan: Malware unchecked. Details"': Malware unchecked
+        - 'cell "0.2.0: Install"':
+          - 'button "0.2.0: Install"'
       - 'row "The packages of the scope @acme @acme/eslint-config Deprecated npm @acme/eslint-config, published by the seed of the renders 3.2.1 <time> Grade N/A · Vulnerabilities not matched An internal name: public advisories do not apply. Malware scan: Malware unchecked. Details 3.2.1: Install"':
         - rowheader "The packages of the scope @acme @acme/eslint-config Deprecated npm @acme/eslint-config, published by the seed of the renders":
           - link "The packages of the scope @acme":
@@ -139,6 +157,24 @@
           - 'button "Malware scan: Malware unchecked. Details"': Malware unchecked
         - 'cell "2.0.0: Install"':
           - 'button "2.0.0: Install"'
+      - 'row "The packages of the scope @acme @acme/legacy-portal npm @acme/legacy-portal, published by the seed of the renders 3.0.0 <time> Grade N/A · Vulnerabilities not matched An internal name: public advisories do not apply. Malware scan: Malware unchecked. Details 3.0.0: Install"':
+        - rowheader "The packages of the scope @acme @acme/legacy-portal npm @acme/legacy-portal, published by the seed of the renders":
+          - link "The packages of the scope @acme":
+            - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
+            - text: "@acme"
+          - link "@acme/legacy-portal":
+            - /url: /ui/projects/web-frontend/packages/npm/@acme/legacy-portal
+            - text: legacy-portal
+          - text: npm @acme/legacy-portal, published by the seed of the renders
+        - cell "3.0.0 <time>":
+          - text: 3.0.0
+          - time: <time>
+        - 'cell "Grade N/A · Vulnerabilities not matched An internal name: public advisories do not apply. Malware scan: Malware unchecked. Details"':
+          - button "Grade N/A · Vulnerabilities not matched"
+          - text: "An internal name: public advisories do not apply."
+          - 'button "Malware scan: Malware unchecked. Details"': Malware unchecked
+        - 'cell "3.0.0: Install"':
+          - 'button "3.0.0: Install"'
       - 'row "The packages of the scope @acme @acme/portal npm @acme/portal, published by the seed of the renders 5.0.0-rc.3 <time> Grade N/A · Vulnerabilities not matched An internal name: public advisories do not apply. Malware scan: Malware unchecked. Details 5.0.0-rc.3: Install"':
         - rowheader "The packages of the scope @acme @acme/portal npm @acme/portal, published by the seed of the renders":
           - link "The packages of the scope @acme":
@@ -944,42 +980,6 @@
           - 'button "Malware scan: Malware unchecked. Details"': Malware unchecked
         - 'cell "1.0.0: Install"':
           - 'button "1.0.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-42 npm @acme/widget-42, published by the seed of the renders 1.1.0 <time> Grade N/A · Vulnerabilities not matched An internal name: public advisories do not apply. Malware scan: Malware unchecked. Details 1.1.0: Install"':
-        - rowheader "The packages of the scope @acme @acme/widget-42 npm @acme/widget-42, published by the seed of the renders":
-          - link "The packages of the scope @acme":
-            - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
-            - text: "@acme"
-          - link "@acme/widget-42":
-            - /url: /ui/projects/web-frontend/packages/npm/@acme/widget-42
-            - text: widget-42
-          - text: npm @acme/widget-42, published by the seed of the renders
-        - cell "1.1.0 <time>":
-          - text: 1.1.0
-          - time: <time>
-        - 'cell "Grade N/A · Vulnerabilities not matched An internal name: public advisories do not apply. Malware scan: Malware unchecked. Details"':
-          - button "Grade N/A · Vulnerabilities not matched"
-          - text: "An internal name: public advisories do not apply."
-          - 'button "Malware scan: Malware unchecked. Details"': Malware unchecked
-        - 'cell "1.1.0: Install"':
-          - 'button "1.1.0: Install"'
-      - 'row "The packages of the scope @acme @acme/widget-43 npm @acme/widget-43, published by the seed of the renders 1.2.0 <time> Grade N/A · Vulnerabilities not matched An internal name: public advisories do not apply. Malware scan: Malware unchecked. Details 1.2.0: Install"':
-        - rowheader "The packages of the scope @acme @acme/widget-43 npm @acme/widget-43, published by the seed of the renders":
-          - link "The packages of the scope @acme":
-            - /url: /ui/projects/web-frontend/packages/-/namespaces/npm/@acme
-            - text: "@acme"
-          - link "@acme/widget-43":
-            - /url: /ui/projects/web-frontend/packages/npm/@acme/widget-43
-            - text: widget-43
-          - text: npm @acme/widget-43, published by the seed of the renders
-        - cell "1.2.0 <time>":
-          - text: 1.2.0
-          - time: <time>
-        - 'cell "Grade N/A · Vulnerabilities not matched An internal name: public advisories do not apply. Malware scan: Malware unchecked. Details"':
-          - button "Grade N/A · Vulnerabilities not matched"
-          - text: "An internal name: public advisories do not apply."
-          - 'button "Malware scan: Malware unchecked. Details"': Malware unchecked
-        - 'cell "1.2.0: Install"':
-          - 'button "1.2.0: Install"'
   - paragraph:
     - button "Load more"
   - 'link "Professional support for Quader: guided-traffic.com (opens in a new tab)"':

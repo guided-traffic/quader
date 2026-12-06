@@ -7,6 +7,7 @@
   - link "Set up client":
     - /url: /ui/projects/web-frontend/repositories/images/setup
   - button "More actions"
+  - status: "The project web-frontend is near its storage quota: it holds 1.9 TiB of 2.2 TiB (85 %). Its cleanup rules' scheduled deletions would free 11.2 KiB."
   - navigation "Views of the repository":
     - link "Images":
       - /url: /ui/projects/web-frontend/repositories/images
