@@ -204,7 +204,8 @@ function docLinkedPackage(): Buffer {
 }
 
 /**
- * The package of "Used by": it depends on the agent and on a name the agent provides, and suggests a name the agent provides. Its
+ * The package of "Used by": it depends on the agent and on a name the agent provides, and suggests a name the agent provides at 4.2.0,
+ * asking for 5.0 or later, which "Used by" marks "other version" (Q-UI-1708). Its
  * relations are mixed (R-UI-221): the agent and acme-agent lie in its repository and link, log-shipper is only provided and
  * acme-log-shipper lies in another project's remote, so both stay text; one group has one alternative of each.
  */
@@ -212,7 +213,7 @@ function forwarderPackage(): Buffer {
   const { name, version } = forwarderDeb;
   const fields =
     `Package: ${name}\nVersion: ${version}\nArchitecture: all\nMaintainer: Platform engineering <platform@example.invalid>\n` +
-    'Depends: acme-observability-agent (>= 4.2.0), log-shipper | acme-agent (>= 1.3.0-1)\nSuggests: acme-telemetry-agent\n' +
+    'Depends: acme-observability-agent (>= 4.2.0), log-shipper | acme-agent (>= 1.3.0-1)\nSuggests: acme-telemetry-agent (>= 5.0)\n' +
     'Breaks: acme-log-shipper (<< 3.0~)\n' +
     'Section: admin\nPriority: optional\nDescription: forwards the agent\'s logs to a second store\n';
   return ar([

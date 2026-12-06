@@ -1502,8 +1502,18 @@ function notesCollection(namespace: string, name: string, version: string): Buff
   return archive(namespace, name, version, files, ['meta']);
 }
 
-/** The tar.gz of a collection: its files and directories, with the FILES.json and MANIFEST.json ansible-galaxy writes. */
-function archive(namespace: string, name: string, version: string, files: [string, Buffer][], dirs: string[]): Buffer {
+/**
+ * The tar.gz of a collection: its files and directories, with the FILES.json and MANIFEST.json ansible-galaxy writes, and the collections
+ * it depends on (none unless given).
+ */
+export function archive(
+  namespace: string,
+  name: string,
+  version: string,
+  files: [string, Buffer][],
+  dirs: string[],
+  dependencies: Readonly<Record<string, string>> = {},
+): Buffer {
   const sha = (b: Buffer): string => createHash('sha256').update(b).digest('hex');
   const list = [
     { name: '.', ftype: 'dir', chksum_type: null, chksum_sha256: null, format: 1 },
@@ -1529,7 +1539,7 @@ function archive(namespace: string, name: string, version: string, files: [strin
           description: 'Roles and modules of the platform team',
           license: ['MIT'],
           license_file: null,
-          dependencies: {},
+          dependencies,
           repository: `https://git.example.invalid/${namespace}/${name}`,
           documentation: `https://git.example.invalid/${namespace}/${name}/docs`,
           homepage: `https://git.example.invalid/${namespace}/${name}`,

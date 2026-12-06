@@ -9,6 +9,7 @@ import { Loading } from '../../shared/ui/loading';
 import { versionCommands } from '../../features/packages/package-links';
 import { MalwareMark } from '../../shared/malware/malware-mark';
 import { MalwareSignaturesStore } from '../../core/malware-signatures';
+import { Tooltip } from '../../shared/ui/tooltip';
 
 /** A part of a relation as the section writes it: the kind in the format's word, the name asked for where it is another, the range. */
 export interface RelationPart {
@@ -17,30 +18,67 @@ export interface RelationPart {
 }
 
 /**
- * The relations of a dependent as the section writes them, each its non-empty parts: the kind (NuGet and Ansible Galaxy have one list
- * and none), the name it asks for only where the package provides it (Debian), the range muted.
+ * A relation as the section writes it: its non-empty parts, and the mark where its range does not hold the version on the page or cannot
+ * be read (Q-UI-1708): nothing where it holds, "other version" where it does not, "range not read" where the format's grammar does not
+ * read it; the sentence of the mark, with both values, is its tooltip.
  */
-export function relationsOf(p: PackageDependent, name: string): RelationPart[][] {
-  return p.relations.map((r) =>
-    [
+export interface RelationLine {
+  readonly parts: RelationPart[];
+  readonly mark: 'other' | 'unread' | null;
+  readonly tip: string;
+}
+
+/** The client whose reading of a range decides (Q-API-490), as the sentence of an unread range names it. */
+const CLIENTS: Readonly<Record<string, string>> = { npm: 'npm', nuget: 'NuGet', deb: 'APT', ansible: 'ansible-galaxy' };
+
+/**
+ * The relations of a dependent as the section writes them, each its non-empty parts: the kind (NuGet and Ansible Galaxy have one list
+ * and none), the name it asks for only where the package provides it (Debian), the range muted; then its mark against `version`, the
+ * version on the page.
+ */
+export function relationsOf(p: PackageDependent, name: string, version: string): RelationLine[] {
+  return p.relations.map((r) => {
+    const parts = [
       { text: r.kind, cls: 'kind' as const },
       { text: r.via === name ? '' : r.via, cls: 'via' as const },
       { text: r.range, cls: 'secondary-inline' as const },
-    ].filter((x) => x.text !== ''),
-  );
+    ].filter((x) => x.text !== '');
+    const range = r.range === '' ? '“”' : r.range;
+    const via = r.via;
+    if (r.holds === 'no') {
+      let tip = $localize`:@@pkg.used-by.other-tip:${range}:range: does not include ${version}:version:.`;
+      if (r.via !== name) {
+        tip =
+          r.range === ''
+            ? $localize`:@@pkg.used-by.other-provided-any-tip:This version does not provide ${via}:via:.`
+            : $localize`:@@pkg.used-by.other-provided-tip:This version does not provide ${via}:via: at a version that meets ${range}:range:.`;
+      }
+      return { parts, mark: 'other' as const, tip };
+    }
+    if (r.holds === 'unknown') {
+      const client = CLIENTS[p.format] ?? p.format;
+      return {
+        parts,
+        mark: 'unread' as const,
+        tip: $localize`:@@pkg.used-by.unread-tip:${range}:range: is no version range ${client}:client: reads: whether it takes ${version}:version: is not known.`,
+      };
+    }
+    return { parts, mark: null, tip: '' };
+  });
 }
 
 /**
  * The section **Used by** of a version's page (R-API-086, Q-UI-1350): the packages of the repositories the reader may read that depend on
- * the package, in the block and the words of its dependencies (R-UI-221): one line each, the package a link to its version that depends,
- * the kind as the format names it (a development dependency says so), the name it asks for where the package provides it (Debian), the
- * range muted. At most 50, then how many more, and the package list of the project filtered by the dependency. What it says when there
- * is none claims no more than the reader may know. Every text of a dependent is a publisher's, shown as text. It reads again while it is
- * seen (R-UI-213).
+ * the package, in the block and the words of its dependencies (R-UI-221): one line each, the package a link to its version that uses the
+ * version on the page (else its newest that depends, Q-API-490), the kind as the format names it (a development dependency says so), the
+ * name it asks for where the package provides it (Debian), the range muted, and a mark only where the range does not hold the version or
+ * cannot be read (Q-UI-1708). At most 50, then how many more, and the package list of the project filtered by the dependency. What it
+ * says when there is none claims no more than the reader may know. Every text of a dependent is a publisher's, shown as text. It reads
+ * again while it is seen (R-UI-213) and when the version switch in the head opens another version.
  */
 @Component({
   selector: 'quader-used-by',
-  imports: [ErrorNotice, Loading, MalwareMark, RouterLink],
+  imports: [ErrorNotice, Loading, MalwareMark, RouterLink, Tooltip],
   template: `
     @if (failure(); as f) {
       <quader-error-notice [error]="f" (retry)="failure.retry()" />
@@ -62,11 +100,23 @@ export function relationsOf(p: PackageDependent, name: string): RelationPart[][]
                     &ngsp;
                   }
                   <span class="relation">
-                    @for (x of r; track $index; let first = $first) {
-                      @if (!first) {
-                        &ngsp;
+                    <span class="relation-text">
+                      @for (x of r.parts; track $index; let first = $first) {
+                        @if (!first) {
+                          &ngsp;
+                        }
+                        <span [class]="x.cls">{{ x.text }}</span>
                       }
-                      <span [class]="x.cls">{{ x.text }}</span>
+                    </span>
+                    <!-- Only the exceptions carry a word, its sentence on hover and focus (Q-UI-1708). -->
+                    @if (r.mark === 'other') {
+                      &ngsp;<span class="badge" tabindex="0" data-testid="used-by-other" [quaderTooltip]="r.tip"
+                        ><ng-container i18n="@@pkg.used-by.other">other version</ng-container></span
+                      >
+                    } @else if (r.mark === 'unread') {
+                      &ngsp;<span class="secondary-inline unread" tabindex="0" data-testid="used-by-unread" [quaderTooltip]="r.tip"
+                        ><ng-container i18n="@@pkg.used-by.unread">range not read</ng-container></span
+                      >
                     }
                   </span>
                 }
@@ -120,8 +170,19 @@ export function relationsOf(p: PackageDependent, name: string): RelationPart[][]
       margin-inline-start: calc(var(--quader-space-3) - var(--quader-dot));
       vertical-align: baseline;
     }
-    .relation {
+    /* A relation's words stay on one line; its mark may go to the next one where the line is narrow (390 px), never past the edge. */
+    .relation-text,
+    .relation .badge,
+    .relation .unread {
       white-space: nowrap;
+    }
+    /* The mark of a range that does not hold the version or cannot be read, a little apart from the range it judges. */
+    .relation .badge,
+    .relation .unread {
+      margin-inline-start: var(--quader-space-1);
+    }
+    .relation .unread {
+      font-style: italic;
     }
     .dependent-malware {
       margin-inline-start: var(--quader-space-2);
@@ -146,6 +207,8 @@ export class UsedBy {
   protected readonly marks = inject(MalwareSignaturesStore).available;
 
   readonly packageId = input.required<string>();
+  /** The version on the page: the marks say whether each range holds it, and the section reads again when the head switches it. */
+  readonly version = input.required<string>();
   /** The package's normalized name: the filter of the package list, and the name a relation that asks for it needs not repeat. */
   readonly name = input.required<string>();
   readonly format = input.required<string>();
@@ -153,8 +216,8 @@ export class UsedBy {
   readonly project = input.required<string>();
 
   protected readonly dependents = resource({
-    params: () => this.packageId(),
-    loader: ({ params }) => this.api.dependents(params),
+    params: () => ({ id: this.packageId(), version: this.version() }),
+    loader: ({ params }) => this.api.dependents(params.id, params.version),
   });
   protected readonly answer = computed(() => valueOf(this.dependents));
   protected readonly failure = failureOf(this.dependents);
@@ -171,15 +234,16 @@ export class UsedBy {
     live({
       reload: async () => {
         const id = this.packageId();
+        const version = this.version();
         if (this.dependents.hasValue())
-          await refreshResource(this.dependents, () => this.api.dependents(id));
+          await refreshResource(this.dependents, () => this.api.dependents(id, version));
       },
       every: () => LIVE_IDLE_MS,
     });
   }
 
-  protected relations(p: PackageDependent): RelationPart[][] {
-    return relationsOf(p, this.name());
+  protected relations(p: PackageDependent): RelationLine[] {
+    return relationsOf(p, this.name(), this.version());
   }
 
   protected link(p: PackageDependent): string[] {

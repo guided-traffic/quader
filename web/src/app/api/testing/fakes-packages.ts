@@ -905,13 +905,13 @@ export class FakePackagesApi extends PackagesApi {
 
   /** The packages that depend on a package, by its id (R-API-086); a package without an entry has none, for a reader of everything. */
   dependentsFixtures = new Map<string, PackageDependents>();
-  /** Each call of `dependents`: `<packageId>@<project>`. */
+  /** Each call of `dependents`: `<packageId>@<version>@<project>`. */
   dependentsCalls: string[] = [];
   /** The refusal the next call of `dependents` throws once. */
   dependentsFailure: ApiError | null = null;
 
-  override async dependents(packageId: string, project?: string): Promise<PackageDependents> {
-    this.dependentsCalls.push(`${packageId}@${project ?? ''}`);
+  override async dependents(packageId: string, version: string, project?: string): Promise<PackageDependents> {
+    this.dependentsCalls.push(`${packageId}@${version}@${project ?? ''}`);
     if (this.dependentsFailure) {
       const e = this.dependentsFailure;
       this.dependentsFailure = null;

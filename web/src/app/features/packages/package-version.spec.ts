@@ -14,6 +14,7 @@ import { spokenText } from '../../testing/axe';
 import { expectAccessible, inProject, renderScreen, settle, text } from '../../testing/screen';
 import { PackageMemory } from './package-memory';
 import { PackageVersionPage } from './package-version';
+import { relationsOf } from '../../views/packages/used-by';
 import { RepositoriesApi } from '../../api/repositories-api';
 import { SessionApi } from '../../api/session-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
@@ -240,7 +241,7 @@ describe('The page of a version (R-UI-111)', () => {
     await expectAccessible(r.root);
   });
 
-  it('R-API-086 Used by lists the dependents beside the dependencies, each with its kind and range, and says how many more there are', async () => {
+  it('R-API-086 Used by lists the dependents beside the dependencies, each with its kind, its range and a mark only where it does not hold the version, and says how many more there are', async () => {
     const r = await open({ tab: 'details' }, (fake) => {
       fake.dependentsFixtures.set('pkg_01JBQ6V7S3K9', {
         items: [
@@ -251,26 +252,67 @@ describe('The page of a version (R-UI-111)', () => {
             key: '@team-a/app',
             version: '2.1.0',
             relations: [
-              { kind: 'dependencies', range: '^1.4.0', via: '@team-a/ui' },
-              { kind: 'peerDependencies', range: '>=1', via: '@team-a/ui' },
+              { kind: 'dependencies', range: '^1.4.0', via: '@team-a/ui', holds: 'yes' },
+              { kind: 'peerDependencies', range: '>=1', via: '@team-a/ui', holds: 'yes' },
             ],
           },
-          { packageId: 'pkg_kit', format: 'npm', name: 'kit', key: 'kit', version: '0.3.0', relations: [{ kind: 'devDependencies', range: '*', via: '@team-a/ui' }] },
+          {
+            packageId: 'pkg_kit',
+            format: 'npm',
+            name: 'kit',
+            key: 'kit',
+            version: '0.3.0',
+            relations: [{ kind: 'devDependencies', range: '*', via: '@team-a/ui', holds: 'yes' }],
+          },
+          { packageId: 'pkg_old', format: 'npm', name: 'old-app', key: 'old-app', version: '4.0.0', relations: [{ kind: 'dependencies', range: '^2.0.0', via: '@team-a/ui', holds: 'no' }] },
+          { packageId: 'pkg_tag', format: 'npm', name: 'tagged', key: 'tagged', version: '1.0.0', relations: [{ kind: 'dependencies', range: 'latest', via: '@team-a/ui', holds: 'unknown' }] },
         ],
-        total: 52,
+        total: 54,
         whole: false,
       });
     });
-    const headings = [...r.root.querySelectorAll('.version-tabs h2')].map((h) => text(h));
+    // A heading with a help sign is read by its words, the sign's icon apart (Q-UI-1708).
+    const headings = [...r.root.querySelectorAll('.version-tabs h2')].map((h) => text(h.querySelector('.help-anchor') ?? h));
+    expect(r.root.querySelector('quader-used-by')?.previousElementSibling?.querySelector('quader-help button')?.getAttribute('aria-label')).toBe('About Used by');
     expect(headings.indexOf('Used by')).toBe(headings.indexOf('Dependencies') + 1);
     const rows = [...r.root.querySelectorAll('quader-used-by li')];
-    expect(rows.map((li) => text(li))).toEqual(['@team-a/app 2.1.0 dependencies ^1.4.0 peerDependencies >=1', 'kit 0.3.0 devDependencies *']);
+    expect(rows.map((li) => text(li))).toEqual([
+      '@team-a/app 2.1.0 dependencies ^1.4.0 peerDependencies >=1',
+      'kit 0.3.0 devDependencies *',
+      'old-app 4.0.0 dependencies ^2.0.0 other version',
+      'tagged 1.0.0 dependencies latest range not read',
+    ]);
+    // Only the exceptions carry a mark (Q-UI-1708), each its sentence with both values on hover and focus.
+    expect(r.root.querySelectorAll('[data-testid="used-by-other"]').length).toBe(1);
+    expect(r.root.querySelectorAll('[data-testid="used-by-unread"]').length).toBe(1);
+    expect(rows[2]?.querySelector('[data-testid="used-by-other"]')?.getAttribute('tabindex')).toBe('0');
     expect(rows[0]?.querySelector('a')?.getAttribute('href')).toBe('/projects/web/packages/npm/@team-a/app@2.1.0');
     const more = r.root.querySelector('[data-testid="used-by-more"]')!;
     expect(text(more)).toBe('and 50 more. Packages of this project that use it');
     expect(more.querySelector('a')?.getAttribute('href')).toBe('/projects/web/packages?format=npm&dependsOn=@team-a%2Fui');
-    expect(r.fake.dependentsCalls).toEqual(['pkg_01JBQ6V7S3K9@']);
+    expect(r.fake.dependentsCalls).toEqual(['pkg_01JBQ6V7S3K9@1.4.0@']);
     await expectAccessible(r.root);
+  });
+
+  it('R-API-086 Used by reads again for the version the head switches to, whose marks are its own', async () => {
+    const r = await open({ tab: 'details' });
+    await set(r, { version: '1.3.0' });
+    expect(r.fake.dependentsCalls).toEqual(['pkg_01JBQ6V7S3K9@1.4.0@', 'pkg_01JBQ6V7S3K9@1.3.0@']);
+  });
+
+  it('R-API-086 the mark of a range says both values, and names the client of a range it cannot read', async () => {
+
+    const dependent = (format: string, via: string, range: string, holds: 'yes' | 'no' | 'unknown') => ({
+      packageId: 'pkg_x', format, name: 'x', key: 'x', version: '1.0.0', relations: [{ kind: '', range, via, holds }],
+    });
+    const line = (format: string, via: string, range: string, holds: 'yes' | 'no' | 'unknown') =>
+      relationsOf(dependent(format, via, range, holds), 'lib', '1.4.0')[0]!;
+    expect(line('npm', 'lib', '^1.0.0', 'yes')).toEqual({ parts: [{ text: '^1.0.0', cls: 'secondary-inline' }], mark: null, tip: '' });
+    expect(line('npm', 'lib', '^2.0.0', 'no').tip).toBe('^2.0.0 does not include 1.4.0.');
+    expect(line('deb', 'mail-transport-agent', '>= 3', 'no').tip).toBe('This version does not provide mail-transport-agent at a version that meets >= 3.');
+    expect(line('deb', 'smtp-server', '', 'no').tip).toBe('This version does not provide smtp-server.');
+    const unread = line('ansible', 'lib', '>= 1.0', 'unknown');
+    expect([unread.mark, unread.tip]).toEqual(['unread', '>= 1.0 is no version range ansible-galaxy reads: whether it takes 1.4.0 is not known.']);
   });
 
   it('R-API-086 Used by claims no more than the reader may know when nothing depends on the package', async () => {

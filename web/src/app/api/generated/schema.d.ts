@@ -4735,30 +4735,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/packages/{packageId}/dependents": {
+    "/api/v1/packages/{packageId}/versions/{version}/dependents": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description The server-generated package identifier (R-API-029). */
                 packageId: components["parameters"]["PackageId"];
+                /** @description The version string, percent-encoded. */
+                version: components["parameters"]["PackageVersionPath"];
             };
             cookie?: never;
         };
         /**
-         * List the packages that depend on a package
-         * @description Who uses a package (R-API-086): the packages of the format whose versions depend on its name, or on a name its visible versions
-         *     provide (Debian's `Provides`), in the repositories the caller may read, each once, by its newest visible version that does
-         *     (a release before a pre-release), with that version's relations: the kind as the format names it (npm's manifest field,
-         *     Debian's relation field; `""` for NuGet and Ansible Galaxy, whose dependencies are one list), the range as written, and the name
-         *     it asks for (`via`). At most 50, by name; `total` counts them all, and the list `GET /api/v1/packages?format=&dependsOn=` shows
-         *     the rest. A dependent in a repository the caller may not read is neither listed nor counted, and is not read (Q-API-458). The
-         *     answer depends on nothing the caller may not read: a name no visible repository holds has its dependents answered all the same,
-         *     and a format whose versions name no dependencies (OCI, generic files) answers none. `whole` is true when the caller reads every
-         *     repository of the format (of `project`, when it is given) whole, which says nothing of the package. A remote repository's
-         *     upstream is not asked: what depends on a package there is the upstream's to know.
+         * List the packages that depend on a package, marked for one of its versions
+         * @description Who uses a version of a package (R-API-086): the packages of the format whose versions depend on its name, or on a name its visible
+         *     versions provide (Debian's `Provides`), in the repositories the caller may read, each once, by its newest visible version whose
+         *     range holds `version`, and where none does by its newest visible version that depends (a release before a pre-release), with
+         *     that version's relations: the kind as the format names it (npm's manifest field, Debian's relation field; `""` for NuGet and
+         *     Ansible Galaxy, whose dependencies are one list), the range as written, the name it asks for (`via`), and `holds`, whether the
+         *     range holds `version` the way the format's client reads it when it resolves (Q-API-490): `yes`, `no`, or `unknown` for a text the
+         *     format's grammar does not read (an npm dist-tag such as `latest`, a git address, a malformed requirement). A relation on a name
+         *     the version provides is held against the version its `Provides` names; a name only another version provides holds none. At most
+         *     50, by name; `total` counts them all, and the list `GET /api/v1/packages?format=&dependsOn=` shows the rest. A dependent in a
+         *     repository the caller may not read is neither listed nor counted, and is not read (Q-API-458). `404` when the caller may read no
+         *     such version, as every other read of a version. A format whose versions name no dependencies (OCI, generic files, ClamAV
+         *     definitions) answers none. `whole` is true when the caller reads every repository of the format (of `project`, when it is
+         *     given) whole, which says nothing of the package. A remote repository's upstream is not asked: what depends on a package there is
+         *     the upstream's to know.
          */
-        get: operations["listPackageDependents"];
+        get: operations["listPackageVersionDependents"];
         put?: never;
         post?: never;
         delete?: never;
@@ -15872,7 +15878,10 @@ export interface components {
             /** @description The caller reads every repository of the format (of the project asked) whole. */
             whole: boolean;
         };
-        /** @description A package that depends on another (R-API-086), by its newest visible version that does. Its texts are a publisher's. */
+        /**
+         * @description A package that depends on another (R-API-086), by its newest visible version whose range holds the version asked about, else by
+         *     its newest visible version that depends. Its texts are a publisher's.
+         */
         PackageDependent: {
             packageId: string;
             format: string;
@@ -15892,6 +15901,12 @@ export interface components {
             range: string;
             /** @description The name the version asks for, the package's own or a name the package provides. */
             via: string;
+            /**
+             * @description Whether `range` holds the version asked about as the format's client reads it when it resolves (Q-API-490): `unknown` for a
+             *     text the format's grammar does not read. On a provided name, the version the asked version's `Provides` names.
+             * @enum {string}
+             */
+            holds: "yes" | "no" | "unknown";
         };
         /**
          * @description A package as the caller sees it (R-API-029): every member is computed from the versions the
@@ -34075,7 +34090,7 @@ export interface operations {
                  * @description A package name of the one `format` asked (R-API-086): only the packages with a visible version that depends on it, or on a
                  *     name it provides (Debian's `Provides`), in any kind (a development dependency too). The name is read by the format's name
                  *     rule (NuGet's ID without case). It needs exactly one `format` whose versions name dependencies (`npm`, `nuget`, `deb`,
-                 *     `ansible`); otherwise `400 malformed_request`. What `GET /api/v1/packages/{packageId}/dependents` lists past its bound.
+                 *     `ansible`); otherwise `400 malformed_request`. What `GET /api/v1/packages/{packageId}/versions/{version}/dependents` lists past its bound.
                  */
                 dependsOn?: string;
                 /**
@@ -34275,7 +34290,7 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
-    listPackageDependents: {
+    listPackageVersionDependents: {
         parameters: {
             query?: {
                 /** @description A project key; only the packages of the physical repositories of that project count, as in the package list. */
@@ -34285,6 +34300,8 @@ export interface operations {
             path: {
                 /** @description The server-generated package identifier (R-API-029). */
                 packageId: components["parameters"]["PackageId"];
+                /** @description The version string, percent-encoded. */
+                version: components["parameters"]["PackageVersionPath"];
             };
             cookie?: never;
         };
@@ -34309,12 +34326,28 @@ export interface operations {
                      *             {
                      *               "kind": "dependencies",
                      *               "range": "^1.4.0",
-                     *               "via": "@team-a/ui"
+                     *               "via": "@team-a/ui",
+                     *               "holds": "yes"
+                     *             }
+                     *           ]
+                     *         },
+                     *         {
+                     *           "packageId": "pkg_mfrgg3dpnzxgk4tfnvxw24r",
+                     *           "format": "npm",
+                     *           "name": "@team-a/portal",
+                     *           "key": "@team-a/portal",
+                     *           "version": "4.0.0",
+                     *           "relations": [
+                     *             {
+                     *               "kind": "dependencies",
+                     *               "range": "^2.0.0",
+                     *               "via": "@team-a/ui",
+                     *               "holds": "no"
                      *             }
                      *           ]
                      *         }
                      *       ],
-                     *       "total": 1,
+                     *       "total": 2,
                      *       "whole": false
                      *     }
                      */

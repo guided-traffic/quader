@@ -240,8 +240,12 @@ export class HttpPackagesApi extends PackagesApi {
     await this.client.delete(deprecationUrl(repository, name), { params: cleanQuery({ version }) });
   }
 
-  override async dependents(packageId: string, project?: string): Promise<PackageDependents> {
-    return (await this.client.getJson<PackageDependents>(`${packageUrl(packageId)}/dependents`, { params: cleanQuery({ project }) })).body;
+  override async dependents(packageId: string, version: string, project?: string): Promise<PackageDependents> {
+    return (
+      await this.client.getJson<PackageDependents>(`${packageUrl(packageId)}/versions/${seg(version)}/dependents`, {
+        params: cleanQuery({ project }),
+      })
+    ).body;
   }
 
   override async docEntry(

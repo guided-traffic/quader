@@ -59,10 +59,11 @@ export abstract class PackageReads {
    */
   abstract contents(packageId: string, version: string, query?: ContentsQuery): Promise<PackageVersionContents>;
   /**
-   * The packages that depend on a package, in the repositories the caller may read (R-API-086): at most 50, with how many there are; in
-   * `project` only that project's, as its package list.
+   * The packages that depend on a package, in the repositories the caller may read (R-API-086), each by its newest version whose range
+   * holds `version`, every relation marked whether it does (Q-API-490): at most 50, with how many there are; in `project` only that
+   * project's, as its package list.
    */
-  abstract dependents(packageId: string, project?: string): Promise<PackageDependents>;
+  abstract dependents(packageId: string, version: string, project?: string): Promise<PackageDependents>;
   /**
    * The address of the picture a version's package embeds (formats/nuget.md R-NUGET-038), which the reader's browser loads: an address of
    * the application that serves the version, never one the package names.
