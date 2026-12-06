@@ -39,9 +39,10 @@ it. A package client hides it: give the time, the address, the command and your 
 | `409` | A conflict: a version that exists or was deleted, a stale revision, a path that is a folder | Publish a new version, or retry |
 | `412` | The resource changed since you loaded it | Read again and decide |
 | `421` | The host is not one the endpoint answers for | Use the address of **Set up client** |
-| `429` | Too many requests, or too many rejected credentials from your address | Wait `Retry-After`; fix a wrong token first |
+| `429` | Too many requests, too many rejected credentials from your address, or your unfinished uploads hold too many bytes (`upload_staging_limit`) | Wait `Retry-After`; fix a wrong token first; finish or cancel uploads |
 | `502`, `504` | A remote repository's upstream failed for content that is not cached | Retry later; tell an administrator if it stays |
 | `503` | Temporarily unavailable, always with `Retry-After` | Retry; [below](#requests-answered-503) by code |
+| `507` | Storage is full: a quota, or the object store itself (`quota_exceeded`; `scope` says which, `connection` and `storeCode` name a full store). Nothing was stored | An administrator frees space or raises the limit; retrying does not help before |
 
 ## Requests answered 503
 
@@ -51,7 +52,7 @@ it. A package client hides it: give the time, the address, the command and your 
 | `object_store_unavailable` | The object store cannot be reached | [Runbook](runbook.md#object-store-and-storage) |
 | `content_unavailable` | The file's stored object is missing; a remote fetches it again and answers this only while it cannot | [Lost objects](maintenance.md#when-a-dependency-is-unavailable) |
 | `server_busy`, `shutting_down` | The replica is at its limit, or draining | Retry; [scale](maintenance.md#scale-the-roles) if it stays |
-| `unavailable` | Read-only maintenance mode (the sentence is its message), a full spool, a write colliding with another, or the wrong role for the path | Wait for the maintenance to end, or retry |
+| `unavailable` | Read-only maintenance mode (the sentence is its message), a full spool or your share of it in use by your other uploads, a write colliding with another, or the wrong role for the path | Wait for the maintenance to end, or retry |
 | `upstream_assumed_offline`, `upstream_rate_limited`, `fetch_queue_timeout` | The upstream is down, limits Quader, or every fetch slot stayed busy | Wait `Retry-After`; raise the remote's `limits.maxConcurrentFetches` if the upstream allows (a replica gives one remote at most a quarter of `proxy.max_concurrent_fetches`) |
 | `shadow_check_unavailable` | Whether a remote serves the name could not be learned; nothing was stored | Retry later |
 | `vulnerability_data_unavailable` | The advisory data of the ecosystem is not imported yet | Wait for the first import |

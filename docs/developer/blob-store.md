@@ -70,6 +70,11 @@ Store.Ingest(body, IngestOptions) ─▶ *Spooled ─▶ Store.Commit(spooled, l
   storage.upload.max_size)` is `413` (`ErrTooLarge`), no budget or too little free space on the spool volume is `503`
   with `Retry-After` (`ErrSpoolFull`). A body of unknown length reserves budget in 4 MiB steps (just what it needs when
   a step does not fit) and fails `413` past the maximum or `503` when the next step cannot be reserved.
+- A body of a caller (`IngestOptions.Uploader`, set by the format host, `/files/` and the session service from
+  `authz.Subject.UploaderKey` through `blob.UploaderOf`; all anonymous callers are `anonymous`) also holds at most the caller's
+  share of the budget, `Spool.Share`: `storage.spool.max_principal_percent` of `max_bytes`, raised to `storage.upload.max_size` by
+  `WithUploadFloor` (H-14, Q-STOR-560). Above it the reservation is the same `503` (`ErrSpoolFull`, metric reason `principal_share`).
+  An empty `Uploader` (a remote fill, a report, a `Hold`) is bounded by the budget alone. `IngestSegment` takes the uploader too.
 - Bodies of known length up to `storage.spool.memory_threshold` stay in memory and use no budget; every other body goes
   to a new file, mode `0600`, named by a random UUID, in `storage.spool.dir`.
 - After the body: byte count against `Content-Length` (`400`, `ErrLengthMismatch`), declared digests (`409`,
@@ -159,7 +164,11 @@ standard retryer (`retry.max_attempts`, `retry.max_backoff`). A transfer in whic
 
 `role_arn` with `default` or `static` assumes the role on top; that path is not tested. Errors are classified in
 `s3/errors.go`: a missing key is `ErrNotFound`; `AccessDenied`, `NoSuchBucket`, bad credentials are `KindConfig`;
-5xx, throttling, no answer and credential retrieval failures are `KindTransient`; other 4xx are `KindOther`.
+5xx, throttling, no answer and credential retrieval failures are `KindTransient`; other 4xx are `KindOther`. A store that refuses a
+write because it is full (`XMinioStorageFull`, `XMinioAdminBucketQuotaExceeded`, `QuotaExceeded`, any 507; `fullCode`) is `KindFull`,
+classified before the 403 and 5xx rules: the guard does not count it, names its connection in `StoreError.Connection`, counts
+`quader_storage_upload_rejections_total{reason="store_full"}` and logs one `WARN` per minute; `fallsOver` does not move the write, and
+`mapStoreErr` answers it with `storeFull`, `507 quota_exceeded` with `scope`, `connection` and `storeCode` (R-STOR-036, Q-STOR-562).
 
 `blob.NewGuard(store, cfg.ObjectStore.CircuitBreaker, blob.WithGuardConnection(id), …)` wraps any `ObjectStore`, one per connection:
 `failure_threshold` consecutive transient failures open the circuit for `open_duration`, then one probe request goes through. Config

@@ -35,6 +35,7 @@ The technical tokens on three levels, which decision 12 asks for, are identity: 
 | The endpoint's own rate-limit class, which stays | [endpoints.md](endpoints.md) R-EP-015 |
 | Login and token-validation throttles, which stay | [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-038 |
 | The CI exchange's own limiters, which stay | [ci-federation.md](ci-federation.md) R-CI-021 |
+| A caller's share of a replica's spool and the bytes its upload sessions stage: protective settings of the configuration, no figures of a profile (the upload figures stay Later, Q-LIM-27) | [storage.md](storage.md) R-STOR-004, R-STOR-011 |
 | The remote request path, the collapsing protocol, stale serving | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-025, R-REPO-026, R-REPO-029 |
 | The mirror's own bounds and its throttling of the upstream | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-052 to R-REPO-055 |
 | Download statistics per item (not per caller) | [storage.md](storage.md) R-STOR-015 |
@@ -2812,6 +2813,11 @@ to `enforce` by the owner's Q-LIM-4 (2026-11-19): in `audit` nothing on a protoc
 | (b) Writes under the request figures only | — | One system | A publish loop gets 200 per second under Standard |
 
 **Choice:** (a). **Applied in the spec:** R-LIM-005; [api-and-ui.md](api-and-ui.md) R-API-016.
+
+What bounds the bodies of uploads themselves since 2026-12-06 is not this page's: a caller's bodies in flight hold at most its share of a
+replica's spool (`storage.spool.max_principal_percent`, [storage.md](storage.md) R-STOR-004) and its upload sessions stage at most
+`storage.uploads.max_staged_bytes` ([storage.md](storage.md) R-STOR-011). They are protective settings of the configuration with
+generous defaults, the same for every caller, and no figures of a limit profile; the upload figures stay Later.
 
 ### Q-LIM-40 · The counting writer sits at stage 7; the dispatcher, the raw-file handler and the registry mark only refusals and the serving repository
 

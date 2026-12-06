@@ -2166,6 +2166,23 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   fixture layout checks (`make ui-layout-test`), which render no screen and take no docs shot. Gates run: `make cyclo`,
   `make build`, `make lint`, `make test`, `make web-test`, the integration area `ocilocal` (204 s), the renders
   `cleanup-tab-npm as power` and `admin-settings-storage-links as admin`, `make docs-shots GREP=cleanup-tab`.
+- **#68, package W68-C (2026-12-06): uploads in flight and a full store.** Built on the plan of W-68 (§ 2.4, § 2.5, P14, P15).
+  (1) **A caller's share of the spool** (H-14 narrowed): the bodies of one caller (principal, CI token, all anonymous callers together;
+  `authz.Subject.UploaderKey`) hold at most `storage.spool.max_principal_percent` (50) of a replica's budget, never less than one upload
+  of `storage.upload.max_size` (Q-STOR-560: half the chart's 18 GiB spool is below the 10 GiB upload), else `503` with `Retry-After`;
+  fills and the product's writes are no caller's. (2) **Staged bytes per principal** (H-590 narrowed): the live sessions of a principal
+  are summed across repositories and replicas before a start and each `PATCH`; at `storage.uploads.max_staged_bytes` (256 GiB, at least
+  `upload.max_size`) `429 upload_staging_limit`, a finalize never (Q-STOR-561); migration `00207_upload_sessions_staged_per_principal`
+  (an index, concurrently). (3) **A full store** (R-STOR-036): MinIO's `507 XMinioStorageFull` and bucket quota, Ceph's `403
+  QuotaExceeded` and any `507` are `KindFull`, not counted by the breaker, no fall-over, answered `507 quota_exceeded` with `scope`,
+  `connection`, `storeCode` (Q-STOR-562); the unused code `insufficient_storage` is now `quota_exceeded`. Declared values only: no screen,
+  no administrator setting. Tests: `TestR_STOR_004_TheBodiesOfOneUploaderHoldAtMostItsShareOfTheSpool` (unit, 0.01 s, 2 KiB bodies),
+  `TestR_STOR_011_TheBytesAPrincipalStagesAreBoundedAcrossRepositories` (unit, 0.01 s, 40 bytes), `TestR_STOR_036_AFullStoreAnswers507AndKeepsItsCircuitClosed`
+  (unit, 0.01 s, 2 KiB), the subtest R-STOR-036 of `TestErrorMapping` (unit against a fake S3, 0.03 s, 1 byte), five rows of
+  `TestOCIRanges` (unit, ms), `TestR_STOR_011_TheStagedBytesOfAPrincipalAreBoundedAcrossRepositoriesAndReplicas` (integration `uploads`,
+  0.5 s, 2 KiB) and the index in `TestR_STOR_011_TheCapCountAndTheCleaningListingUseTheirIndexes` (integration, inside the
+  existing EXPLAIN, < 0.1 s). Every leg: the unit job about 0.1 s, the shard that runs `uploads` about 0.6 s; no format adds anything.
+  Not verified: MinIO's and Ceph's codes against the products themselves (from their documentation, tested against a fake store).
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
   `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,

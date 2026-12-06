@@ -499,7 +499,9 @@ request ─▶ authorize (deploy, overwrite) ─▶ admission ─▶ spool + has
      `config.storage.maxUploadSize`;
    - an upload that would exceed a quota with `507` (R-STOR-029);
    - an upload for which the spool budget cannot be reserved, or whose spool volume has less than
-     `storage.spool.min_free_bytes` free, with `503` and `Retry-After`.
+     `storage.spool.min_free_bytes` free, with `503` and `Retry-After`;
+   - an upload whose caller's bodies in flight on this replica would hold more than its share of the budget, with `503` and
+     `Retry-After` (below, "The share of one caller").
 
    Rejecting before reading means no `100 Continue` is sent to clients that use
    `Expect: 100-continue`. Bodies without a declared length (chunked) reserve spool budget in
@@ -572,12 +574,27 @@ storage:
     min_free_bytes: 2GiB      # default (proposed)
     memory_threshold: 1MiB    # default (proposed)
     warn_percent: 80          # default (proposed); metric and log warning above this budget use
+    max_principal_percent: 50 # default; the share of max_bytes the bodies of one caller hold at once, never less than one upload of upload.max_size
 ```
+
+**The share of one caller.** The bodies one caller sends at once hold at most `storage.spool.max_principal_percent` of the replica's
+spool budget, and never less than one upload of `storage.upload.max_size`, so that the largest permitted upload always fits when the
+caller has nothing else in flight ([Q-STOR-560](#q-stor-560--a-callers-share-of-the-spool-is-per-replica-and-never-below-one-upload-of-the-largest-size)).
+A reservation above the share answers `503` with `Retry-After`, as a full spool does; the detail names both figures. The caller is its
+principal, a CI job's token (each exchange issues one), and all anonymous callers together; what is counted are the uploads of the
+protocols and of `/files/` and the chunks of an upload session. A remote-cache fill, a report and every other write of the product
+itself is no caller's and only the budget bounds it. The share is held per replica, in memory: the harm of
+[H-14](#h-14--one-principal-holds-its-share-of-every-replicas-spool-and-many-principals-together-the-whole) is one replica's budget,
+which the Service's spread repeats on every replica, and a share per replica bounds each without a count across replicas to clean up
+after a crash. With the chart's default spool (20 GiB less 2 GiB of headroom) and `upload.max_size` 10 GiB the share is the 10 GiB of
+one upload, so a caller holds one large upload or many small ones and leaves 8 GiB to the others. Built 2026-12-06 (W68-C,
+[spool.go](../../internal/blob/spool.go) `reserve`).
 
 Metrics (names per [operations-and-observability.md](operations-and-observability.md)
 conventions): `quader_spool_used_bytes` (the budget that running uploads hold), `quader_spool_free_bytes` (free space of the spool volume,
 read at the start too; the image scanner's spool exports both, [operations-and-observability.md](operations-and-observability.md) Q-OPS-237),
-`quader_storage_upload_rejections_total{reason}`.
+`quader_storage_upload_rejections_total{reason}` with the reasons `too_large`, `spool_budget`, `spool_volume`, `principal_share`,
+`digest_mismatch`, and from the session service and the object store `staged_bytes` (R-STOR-011) and `store_full` (R-STOR-036).
 
 Acceptance criteria:
 
@@ -1122,10 +1139,28 @@ storage:
     session_ttl: 4h         # default (proposed); idle time after which a session is aborted
     session_max_age: 20h    # default (proposed); must be < storage.orphans.multipart_max_age and the lifecycle rule
     max_open_sessions: 100  # default (proposed); open sessions one principal holds on one repository; a start above it answers 429 (Q-STOR-176)
+    max_staged_bytes: 256GiB  # default; the bytes the open sessions of one principal stage across every repository; at least storage.upload.max_size
 ```
+
+**Staged bytes per principal.** The bytes a principal's live sessions (`open`, `completing`, `assembled`) have received are summed
+across every repository and replica in PostgreSQL, before a start and before every request that carries bytes. At or above
+`storage.uploads.max_staged_bytes` the start or the request answers `429` with `Retry-After` (30 s) and the problem code
+`upload_staging_limit`, whose members `stagedBytes` and `limitBytes` give both figures; OCI renders it as `TOOMANYREQUESTS`. A finalize
+is never refused here, since it is what frees the bytes. The key is the principal of the session: a CI job's token, and all anonymous
+callers together, as for the cap on open sessions (Q-STOR-176). The default is 25 times the default `storage.upload.max_size`, room for
+25 parallel pushes of the largest blob by one caller ([usage-and-limits.md](usage-and-limits.md) does not count these: they protect the
+installation, they are no figure of a limit profile). Startup refuses a value below `storage.upload.max_size`, at which a session of the
+largest blob would refuse its own last chunk. The sum is read before the body, so what one principal stages beyond the bound is the
+bodies it has in flight at that moment
+([Q-STOR-561](#q-stor-561--the-staged-bytes-of-a-principal-are-read-before-each-body-not-held-under-a-lock)). Built 2026-12-06 (W68-C,
+`admitStaged` of [service.go](../../internal/uploads/service.go), the query `UploadStagedBytes`, the index
+`upload_sessions_staged_per_principal`).
 
 Acceptance criteria:
 
+- With `max_staged_bytes` set to 2 KiB, one principal's two sessions on two repositories through two replicas that hold 1 KiB each: a
+  third start and a further chunk of either session answer `429 upload_staging_limit`, a start of another principal succeeds, and once
+  one session is aborted the other takes its chunk.
 - A chunked upload whose three chunks are sent through three different replicas (the test pins
   each request to one pod) yields a blob whose SHA-256 equals the file's.
 - A 2 GiB blob sent as one streamed `PATCH` while the receiving `web` pod is drained: the `PATCH`
@@ -3451,7 +3486,8 @@ Priority: **MVP** · Covers: STOR-024, STOR-017
   request closes it again. A credential error is a failure to obtain a credential, or an answer that names the credential as
   the cause: `InvalidAccessKeyId`, `SignatureDoesNotMatch`, `ExpiredToken`, `InvalidToken`, `AuthorizationHeaderMalformed`.
   A plain `AccessDenied`, a missing bucket and the other `4xx` answers are answers about the request and do not count
-  ([ha-and-helm.md](ha-and-helm.md) Q-HA-254). When the circuit opens on such an answer, the replica logs one `WARN` line with
+  ([ha-and-helm.md](ha-and-helm.md) Q-HA-254). Neither does a store that refuses a write because it is full or over its quota, `507`
+  among them (R-STOR-036): an answer, which closes an open circuit as any answer does. When the circuit opens on such an answer, the replica logs one `WARN` line with
   `connection` and `credential_source` (the connection's `credentials_source`) and the store's code, never a key or a secret (R-HA-007).
 - Metrics: `quader_storage_s3_requests_total{connection,operation,outcome}`,
   `quader_storage_s3_request_duration_seconds{connection,operation}`, `quader_storage_s3_bytes_total{connection,direction}`,
@@ -3621,6 +3657,20 @@ With several connections the table holds when **every** connection is unreachabl
 | Revocation journal | Shipped to the reachable connections; the outbox keeps the entry for the unreachable one (R-STOR-059) |
 | Readiness | Running replicas stay ready with `objectStore` degraded; a replica that starts becomes ready when one connection that is not draining passed its start check (R-STOR-060) |
 
+**A full store is not an outage.** A connection whose store refuses a write because it is full or over a quota answers, it is not
+unreachable. Known answers: MinIO's `507 XMinioStorageFull` (a full disk) and `XMinioAdminBucketQuotaExceeded` (its bucket quota), Ceph
+RGW's `403 QuotaExceeded` (a bucket or user quota), and any other `507`; AWS S3 has none. Such an answer is not counted by the circuit
+breaker (R-STOR-033), so reads, deletes and the other connections' writes go on; the SDK does not retry it; the write does not fall
+over to the next connection ([Q-STOR-562](#q-stor-562--a-full-store-answers-507-and-the-write-does-not-fall-over)). The upload
+answers `507` with the problem code `quota_exceeded`, no `Retry-After`, and the members `scope: "object-store"`, `connection` (the
+connection's id) and `storeCode` (the store's code, `HTTP 507` when it sent none); the detail says that an administrator has to free
+space or raise the store's quota. OCI answers it as every quota refusal, `413 SIZE_INVALID` with that detail as its message
+([formats/oci.md](formats/oci.md) R-OCI-008). Each refusal counts `quader_storage_upload_rejections_total{reason="store_full"}`, and
+the replica logs one `WARN` line per minute and connection with the store's code and status. Built 2026-12-06 (W68-C:
+[errors.go](../../internal/blob/s3/errors.go) `fullCode`, the Guard's `full`, `storeFull` of
+[errors.go](../../internal/blob/errors.go)); the codes come from MinIO's and Ceph's documentation and are tested against a fake store,
+not against either product.
+
 There is no storage-specific readiness configuration: the opt-in uses the thresholds of R-OPS-001,
 so one hysteresis mechanism exists. The longest outage of an object store known to this specification is about 17.5 hours, of the
 owner's provider in July 2026 (a research of 2026-11-22 from its status page; earlier ones there lasted up to about 10 hours): with one
@@ -3638,6 +3688,9 @@ Acceptance criteria:
   replica. A replica started during the outage stays not ready. With
   `health.require_object_store: true`, every replica's `/readyz` answers `503` after R-OPS-001's
   failure threshold.
+- With two connections, a breaker threshold of one failure, and the first store answering every `PutObject` with `507
+  XMinioStorageFull`: an upload answers `507 quota_exceeded` naming the first connection and the code, the second store receives no
+  write, the first connection's circuit stays closed and a blob stored on it before is still read from it.
 
 ## Several object-store connections
 
@@ -6988,6 +7041,7 @@ storage:
     min_free_bytes: 2GiB                 # default (proposed)
     memory_threshold: 1MiB               # default (proposed)
     warn_percent: 80                     # default (proposed)
+    max_principal_percent: 50            # default; R-STOR-004, H-14
   upload:
     max_size: 10GiB                      # default (proposed)
     commit_attempts: 5                   # default (proposed)
@@ -6998,6 +7052,8 @@ storage:
     writer_lease: 60s                    # default (proposed)
     session_ttl: 4h                      # default (proposed)
     session_max_age: 20h                 # default (proposed); < storage.orphans.multipart_max_age
+    max_open_sessions: 100               # default
+    max_staged_bytes: 256GiB             # default; R-STOR-011, H-590; at least storage.upload.max_size
   deploy_by_checksum:
     enabled: true                        # default (proposed)
     max_candidates: 100                  # default (proposed)
@@ -7064,7 +7120,8 @@ keep their own interval keys. There is no storage key for Valkey: storage uses i
 `storage.gc.handover_delay` not above `jobs.lease_duration` plus twice `storage.gc.delete_settle`,
 `storage.uploads.session_max_age` not below `storage.orphans.multipart_max_age`,
 `storage.upload.blob_wait_timeout` not above twice `storage.gc.delete_settle`, a
-`storage.upload.max_size` above 10,000 × `storage.uploads.part_size`, and the rules of R-STOR-050 and R-STOR-051 for the
+`storage.upload.max_size` above 10,000 × `storage.uploads.part_size`, a `storage.uploads.max_staged_bytes` below
+`storage.upload.max_size`, and the rules of R-STOR-050 and R-STOR-051 for the
 connections; each message names the keys.
 
 </details>
@@ -12178,6 +12235,53 @@ exceptions. **No audit event:** a preview reads what the repository's lists alre
 `audit.read` is about reads of the audit trail, not of content; the rule and the run a person then creates or starts are audited as
 before. The key `preview` is reserved in both scopes (`422 reserved_name`), since the operation sits where a rule of that key would.
 
+### Q-STOR-560 · A caller's share of the spool is per replica and never below one upload of the largest size
+
+Status: **Decided by the development agent** under the planner's decision P14 of W-68 (a share of each replica's spool, 50 %, as
+configuration with a generous default; the owner's "Dann bitte #68", 2026-12-06); it stands until the owner objects. Built:
+[R-STOR-004](#r-stor-004--upload-pipeline-admission-spool-and-single-pass-hashing) "The share of one caller".
+
+The chart's default spool budget is 18 GiB (20 GiB less 2 GiB of headroom) and the default `storage.upload.max_size` 10 GiB: half the
+budget, 9 GiB, is less than one permitted upload, so a share of exactly 50 % would refuse every upload above 9 GiB on a default
+installation with `503` for good.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The share is `max_principal_percent` of the budget, never less than `storage.upload.max_size` (chosen) | The share bounds how many bodies a caller holds at once, never whether one permitted upload fits; nothing to change in the chart's defaults | On a small spool the share is more than the percentage says (10 of 18 GiB by default) |
+| (b) Startup refuses a share below `upload.max_size` | The percentage means what it says | The chart's defaults fail to start; an operator has to raise the spool or the percentage for a rule that protects nothing more |
+| (c) Exactly the percentage | Simplest | The largest upload the installation permits answers `503` forever on a default installation |
+
+**Choice:** (a).
+
+### Q-STOR-561 · The staged bytes of a principal are read before each body, not held under a lock
+
+Status: **Decided by the development agent** under the planner's decision P14 of W-68 (staged bytes across the cluster, 256 GiB, in
+PostgreSQL); it stands until the owner objects. Built: [R-STOR-011](#r-stor-011--multi-request-upload-sessions) "Staged bytes per
+principal".
+
+| Option | For | Against |
+|---|---|---|
+| (a) One statement sums the principal's live sessions before a start and before each request with bytes; a finalize is never refused (chosen) | One index read per request, no lock across repositories; the cap on open sessions keeps its lock on one repository | What a principal stages beyond the bound is the bodies it has in flight at once, each at most `storage.upload.max_size` |
+| (b) A counter per principal, updated with every recorded part and held under its row lock | Exact | A row every chunk of every session of a principal writes to, across replicas: the chunks of parallel pushes wait on each other |
+| (c) The sum inside the claim of a request | One statement fewer | The claim refuses for several reasons already and would have to tell this one apart by reading the rows again |
+
+**Choice:** (a). A finalize is exempt because it is what frees the staged bytes: refusing it at the bound would keep a principal at the
+bound until its sessions expire.
+
+### Q-STOR-562 · A full store answers 507, and the write does not fall over
+
+Status: **Decided by the development agent** under the planner's decisions P15 of W-68 ("a full store is an answer, not an outage") and
+§ 2.5 ("no fall-over"); it stands until the owner objects. Built: [R-STOR-036](#r-stor-036--behavior-during-an-object-store-outage)
+"A full store is not an outage".
+
+| Option | For | Against |
+|---|---|---|
+| (a) `507 quota_exceeded` with the connection and the store's code; not counted by the breaker; no fall-over (chosen) | The client and the administrator learn that the store is full, at once and by name; reads stay open; nothing writes around the order of the connections | With two connections and `min_copies` 1, an upload is refused although the second store has room |
+| (b) Fall over to the next writable connection, `507` only when none takes the write | Uploads go on while one store is full | The first connection, the one the order of R-STOR-053 names first, fills its gap only through the reconciliation, which meets the full store again; the fullness shows only in the log |
+| (c) As today: a transient failure that opens the circuit (MinIO) or a configuration error (Ceph) | No change | A full store darkens the reads of its connection and is answered as an outage with a retry hint, into which the clients retry |
+
+**Choice:** (a).
+
 ## What this does not cover
 
 ### H-11 · Object-store principals bypass Quader's authorization and integrity checks
@@ -12216,21 +12320,21 @@ read. The attacker learns only that content it already possesses exists in the i
 relevant where repositories separate tenants. Live today for every upload path. Deploy by
 checksum does not leak this (unreadable content answers `404`).
 
-### H-14 · No per-principal limit on concurrent uploads or spool use
+### H-14 · One principal holds its share of every replica's spool, and many principals together the whole
 
-Component: the spool admission of R-STOR-004 on every replica that takes uploads (`packages`, and the development roles `web` and `all`). Subject: every principal that
-uploads. The spool budget is per replica and shared by all principals. A single token with
-`deploy` can hold many slow concurrent uploads and exhaust the budget, making every other upload
-on that replica fail with `503` until the requests end or are cut. The Service spreads the
-attacker's connections over all `web` replicas (INV-12), so the same token can exhaust every
-replica's budget; adding replicas raises the number of connections needed, not the protection.
-The cluster-scope limiter of [architecture.md](architecture.md) R-ARCH-034 counts requests per
-second, not bodies in flight, so it does not bound this. Live in the MVP for every principal with
-`deploy` on any repository; it becomes real where upload clients are not all trusted. Mitigation
-outside Quader: per-client connection limits and request-body timeouts at the edge proxy
-([ha-and-helm.md](ha-and-helm.md) R-HA-039). A per-principal limit on bodies in flight would have
-to count across replicas and release the slots of a crashed replica; it is not specified on this
-page.
+Component: the spool admission of R-STOR-004 on every replica that takes uploads (`packages`, and the development roles `web` and
+`all`). Subject: every principal that uploads. Narrowed 2026-12-06 (W68-C): the bodies of one caller hold at most
+`storage.spool.max_principal_percent` (50 %) of a replica's budget, never less than one upload of `storage.upload.max_size`, so one
+token with `deploy` that holds many slow uploads no longer exhausts a replica's spool; other callers keep the rest. What stays: the
+share is per replica, and the Service spreads a caller's connections over every replica (INV-12), so one caller holds its share on each
+of them at once; with the chart's default spool the share is one upload of 10 GiB out of 18 GiB, so two callers that each hold slow
+uploads fill a replica's budget, and a caller with several principals or several CI tokens (each exchange issues one) has a share per
+key. All anonymous callers share one key, so one anonymous client that holds its share blocks every other anonymous upload on that
+replica. The cluster-scope limiter of [architecture.md](architecture.md) R-ARCH-034 counts requests per second, not bodies in flight.
+Live for every principal with `deploy` on any repository; real where upload clients are not all trusted. Mitigation outside Quader:
+per-client connection limits and request-body timeouts at the edge proxy ([ha-and-helm.md](ha-and-helm.md) R-HA-039). Closing it
+completely would need a count across replicas that releases the slots of a crashed replica, and a bound on the number of keys a
+person can bring.
 
 ### H-552 · A deduplication hit across projects can be told apart by its timing
 

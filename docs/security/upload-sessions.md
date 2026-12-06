@@ -136,10 +136,10 @@ continued costs a row and no object.
 
 - [H-11](../spec/storage.md#h-11--object-store-principals-bypass-quaders-authorization-and-integrity-checks): principals of the object store bypass Quader's checks; the staging area is part of what they can read and replace.
 - [H-13](../spec/storage.md#h-13--deduplication-reveals-the-existence-of-known-content-through-upload-timing): a finalize whose blob is stored already copies nothing and answers sooner.
-- [H-14](../spec/storage.md#h-14--no-per-principal-limit-on-concurrent-uploads-or-spool-use): no per-principal limit on bodies in flight or the spool they use; the requests of a session are bodies like any other, and a client that holds many slow bodies (a second byte trickled under the stall timeout) holds the spool of each; the bound of H-14 and not the session design is what limits that.
+- [H-14](../spec/storage.md#h-14--one-principal-holds-its-share-of-every-replicas-spool-and-many-principals-together-the-whole): the requests of a session are bodies like any other and count against the caller's share of the replica's spool (50 %, at least one upload of `storage.upload.max_size`, keyed as the session is: principal, CI token, or all anonymous callers together); a caller holds that share on every replica at once, and several callers together the whole.
 - [H-552](../spec/storage.md#h-552--a-deduplication-hit-across-projects-can-be-told-apart-by-its-timing): the same timing across projects.
 
-### H-590 · The bytes that open sessions stage are not limited, and the cap on their number is per principal and repository
+### H-590 · The cap on the number of open sessions is per principal and repository, and the bytes they stage are bounded per key, not per person
 
 Component: the session service, the table `upload_sessions` and the staging area of the bucket. Subject: every principal that holds `deploy`
 on a repository whose format calls the host's upload port. A `Start` costs a row and nothing in the bucket, and one principal may hold
@@ -147,15 +147,22 @@ on a repository whose format calls the host's upload port. A `Start` costs a row
 ([Q-STOR-176](../spec/storage.md#q-stor-176--the-open-sessions-of-a-principal-on-a-repository-are-capped-an-ended-session-leaves-no-row-and-the-session-step-has-a-time-budget)).
 The starts of a repository are serialized by the lock of its row, so the cap holds exactly. A session that ends (`DELETE`, a failure, a
 finalize) leaves no row once its request removed its objects, so a caller that starts and cancels in a loop does not grow the table; a
-finished session stays for 15 minutes. What the cap does not bound: the sessions a caller starts and leaves open, each of which holds a
-place for `session_ttl` (4 h) and, once continued, its staged bytes for up to `session_max_age`; the number of principals, tokens and
-repositories, each with a cap of its own (so principals times repositories times 100 sessions can be open, and a CI identity gets a new principal per token, several per job); and the bytes, which only
-the size limits bound, since a repository has no quota
+finished session stays for 15 minutes. Narrowed 2026-12-06 (W68-C): the bytes the live sessions of one principal stage are summed across
+every repository and replica before each start and each request with bytes, and at `storage.uploads.max_staged_bytes` (256 GiB by
+default) both answer 429 `upload_staging_limit`
+([R-STOR-011](../spec/storage.md#r-stor-011--multi-request-upload-sessions),
+[Q-STOR-561](../spec/storage.md#q-stor-561--the-staged-bytes-of-a-principal-are-read-before-each-body-not-held-under-a-lock)). What
+stays: the sum is read before the body, so a principal stages beyond the bound what it has in flight at that moment, each body at most
+`storage.upload.max_size`; the bound is per key, and a CI identity gets a new key per token (several per job), so a person with several
+principals or tokens has a bound per key; the number of sessions is bounded per principal and repository, so principals times
+repositories times 100 sessions can be open, each holding a place for `session_ttl` (4 h) and, once continued, its staged bytes for up to
+`session_max_age`; and what is stored is bounded by the quota of R-STOR-029, not by this bound
 ([H-156](file-transfer.md#h-156--a-repository-has-no-quota-so-a-holder-of-deploy-is-bounded-only-by-the-size-limits)). The collection run
 removes expired sessions for a time budget of two minutes per step and run, 200 rows at a time; where the sessions that expire exceed what
-the runs remove between them, the table and the bucket grow until the rate falls. Dormant until a format's handlers call the port (the OCI
-handlers land with T-16 work package 5); live from then on for every installation with an OCI repository, and real where the holders of
-`deploy` are not all trusted. Mitigation outside Quader: a bucket quota, a short `session_ttl`, and the rate limit of the endpoint.
+the runs remove between them, the table and the bucket grow until the rate falls. Live for every installation with an OCI repository, and
+real where the holders of `deploy` are not all trusted. Mitigation outside Quader: a bucket quota (a full store answers 507 and does not
+darken reads, [R-STOR-036](../spec/storage.md#r-stor-036--behavior-during-an-object-store-outage)), a short `session_ttl`, and the rate
+limit of the endpoint.
 
 ### H-591 · The staging object is copied without being read back
 
@@ -198,6 +205,6 @@ Component: the request that completes a part, and the request that would add the
 bytes paid for; the second reads the whole tail (up to one part, 16 MiB by default) for the bytes of one request, once per 33 requests of a
 client that sends very small chunks, and holds it in the spool while it merges. A holder of `deploy` can therefore make a replica read and
 write a part per 33 of its tiny requests, not per request; a spool budget that is small against the part size is used up by a few such
-merges at once ([H-14](../spec/storage.md#h-14--no-per-principal-limit-on-concurrent-uploads-or-spool-use)). Live today for every session.
+merges at once, within the share of each caller ([H-14](../spec/storage.md#h-14--one-principal-holds-its-share-of-every-replicas-spool-and-many-principals-together-the-whole)). Live today for every session.
 `writer_lease` also has to exceed the time one part takes to send, or a part never completes (the upload is cut at three quarters of the
 lease): with parts of 16 MiB the default of 60 s needs 0.4 MB/s, a part of 5 GiB needs about 119 MB/s; startup refuses a configuration whose part cannot be sent at 32 MiB/s within three quarters of the lease, and nothing checks the real bandwidth.

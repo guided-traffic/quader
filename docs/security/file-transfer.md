@@ -103,7 +103,8 @@ the package ownership of R-AUTHZ-018 is asked for each package under its row loc
 A `PUT` is checked in this order, and each step refuses before the next one costs anything:
 
 1. the path (400), then `deploy` on it, before the body is read: a refused request sends no `100 Continue` and reads nothing;
-2. class and patterns; the declared length and `storage.upload.max_size` (413) before the spool takes a byte;
+2. class and patterns; the declared length and `storage.upload.max_size` (413) before the spool takes a byte; the replica's spool
+   budget and the caller's share of it (503 with `Retry-After`, R-STOR-004), at the declared length and again as a chunked body grows;
 3. after the body: length (400) and the digests the client announced (409; nothing is stored);
 4. the credential authenticated again and the write decided again on the index the replica holds now, after the body and before
    anything is stored (R-AUTHZ-015's commit-time re-check, Q-AUTH-612): `deploy` with `overwrite` when an existing item has other
@@ -218,7 +219,7 @@ The gaps of the spec pages whose mechanism this page describes:
 - [H-11](../spec/storage.md#h-11--object-store-principals-bypass-quaders-authorization-and-integrity-checks): object-store principals bypass Quader's authorization and integrity checks.
 - [H-13](../spec/storage.md#h-13--deduplication-reveals-the-existence-of-known-content-through-upload-timing): deduplication reveals the existence of known content through upload timing; the same signal across projects is H-552.
 - [H-552](../spec/storage.md#h-552--a-deduplication-hit-across-projects-can-be-told-apart-by-its-timing): a deduplication hit across projects can be told apart by its timing; it is H-13's signal, accepted by the owner for the cross-project case.
-- [H-14](../spec/storage.md#h-14--no-per-principal-limit-on-concurrent-uploads-or-spool-use): no per-principal limit on concurrent uploads or spool use.
+- [H-14](../spec/storage.md#h-14--one-principal-holds-its-share-of-every-replicas-spool-and-many-principals-together-the-whole): one caller's bodies in flight hold at most its share of a replica's spool (50 %, at least one upload of `storage.upload.max_size`), but that share on every replica at once, and several callers together the whole.
 - [H-131](../spec/formats/generic.md#h-131--generic-content-is-served-as-stored-to-whoever-can-read-it): generic content is served as stored, to whoever can read it.
 
 ### H-659 · A delete job outlives the expiry of the credential that queued it

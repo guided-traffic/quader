@@ -13917,10 +13917,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-266 questions on [spec/storage.md](spec/storage.md).
+269 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 266 questions</summary>
+<summary>Q-STOR: 269 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14190,6 +14190,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-552](spec/storage.md#q-stor-552--the-bounds-are-keys-of-cleanup-and-a-runs-duration-is-one-key-not-a-field-of-each-rule) | The bounds are keys of cleanup, and a run's duration is one key, not a field of each rule | Decided by the development agent under the owner's rules "simple by default" and "no invented options" | (a) `cleanup.*` keys of the configuration, `cleanup.max_run_duration` (2h) among them; no `maxRunDurationMinutes` per rule | [ADR-332](#adr-332--cleanup-rules-one-engine-over-every-formats-versions) |
 | [Q-STOR-553](spec/storage.md#q-stor-553--the-purge-of-a-retired-repository-keeps-its-cleanup-rules-and-their-marks-and-exceptions-go-with-the-content) | The purge of a retired repository keeps its cleanup rules, and their marks and exceptions go with the content | Decided by the development agent after run 47536082195 (2026-12-05) found the three tables of 00204 outside the purge's lists ([R-REPO-067](spec/repositories-and-proxy.md#r-repo-067--the-reconcile-with-the-catalog), [Q-REPO-376](spec/repositories-and-proxy.md#q-repo-376--a-preset-the-product-no-longer-offers-leaves-a-tombstone-without-content)) | (a) `cleanup_rules` kept as configuration; `cleanup_marks` and `cleanup_exceptions` go with the versions and files they name, through their cascading keys to `package_versions` and `items`, whose rows the purge deletes | — |
 | [Q-STOR-554](spec/storage.md#q-stor-554--a-rule-that-is-not-stored-is-previewed-in-its-request-and-the-preview-writes-nothing) | A rule that is not stored is previewed in its request, and the preview writes nothing | Decided by the development agent at the coordinator's review of 2026-12-05 (the editor's first preview stored a disabled rule, api-and-ui.md Q-UI-1703) | (a) `POST …/cleanup-rules/preview` and `POST /api/v1/cleanup-rules/preview` take the body of a create and answer, within the request, what a stored rule's preview would hold: its counters, its first 20 items in the order a run records them, `more`, its warnings; no rule, run, item row or audit event is written | — |
+| [Q-STOR-560](spec/storage.md#q-stor-560--a-callers-share-of-the-spool-is-per-replica-and-never-below-one-upload-of-the-largest-size) | A caller's share of the spool is per replica and never below one upload of the largest size | Decided by the development agent under the planner's decision P14 of W-68 (a share of each replica's spool, 50 %, as configuration with a generous default; the owner's "Dann bitte #68", 2026-12-06) | (a) The share is `max_principal_percent` of the budget, never less than `storage.upload.max_size` | — |
+| [Q-STOR-561](spec/storage.md#q-stor-561--the-staged-bytes-of-a-principal-are-read-before-each-body-not-held-under-a-lock) | The staged bytes of a principal are read before each body, not held under a lock | Decided by the development agent under the planner's decision P14 of W-68 (staged bytes across the cluster, 256 GiB, in PostgreSQL) | (a) One statement sums the principal's live sessions before a start and before each request with bytes; a finalize is never refused | — |
+| [Q-STOR-562](spec/storage.md#q-stor-562--a-full-store-answers-507-and-the-write-does-not-fall-over) | A full store answers 507, and the write does not fall over | Decided by the development agent under the planner's decisions P15 of W-68 ("a full store is an answer, not an outage") and § 2.5 ("no fall-over") | (a) `507 quota_exceeded` with the connection and the store's code; not counted by the breaker; no fall-over | — |
 
 </details>
 
