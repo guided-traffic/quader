@@ -313,6 +313,7 @@ operation in this one table.
 | `DELETE /api/v1/role-bindings/{role}/{principalRef}` | `unbindRole` | `roles:write` · recent sign-in |
 | `GET /api/v1/authz/me` | `getAuthzMe` | authenticated |
 | `POST /api/v1/authz/check` | `checkPermissions` | authenticated |
+| `GET /api/v1/authz/effective` | `getAuthzEffective` | authenticated; `policies:read`, or `manage` on the coordinate, decided in the handler |
 
 **projects**
 

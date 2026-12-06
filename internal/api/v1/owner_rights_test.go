@@ -121,6 +121,8 @@ var ownerRightsReads = map[string]string{
 	"getWhoami":       "the principal and the presenting credential itself (R-AUTH-028)",
 	"getAuthzMe":      "the capabilities and memberships the decision point computes for the presenting credential, its scope included (R-AUTHZ-022)",
 	"getCurrentToken": "the presenting token itself (R-AUTH-028)",
+	"getAuthzEffective": "policies:read or manage on the coordinate through the decision point, the token's scope included; it names who " +
+		"holds actions on a coordinate and holds nothing of the owner's account (R-AUTHZ-024)",
 	"getSystemMaintenance": "the installation's maintenance mode, which holds nothing of the owner's account; every client that is refused a " +
 		"write reads it to learn why (R-OPS-024)",
 	"listTokens": "a narrowed token lists only its line, itself and the tokens derived from it or from its rotation predecessors; " +

@@ -8059,6 +8059,128 @@ paths:
           $ref: "#/components/responses/Internal"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /api/v1/authz/effective:
+    get:
+      operationId: getAuthzEffective
+      tags: [permissions]
+      summary: Who holds actions on a coordinate, and who may publish there
+      description: |
+        The effective read of R-AUTHZ-024: every principal that holds actions on a coordinate of a repository (a package, a path, the
+        repository itself) or on the names of a namespace of it (`namespace`, as the page of a name names it, R-UI-220), with the
+        actions and their sources: a permission policy, a role in the repository's project (R-AUTHZ-026), the repository's own
+        service account (R-AUTHZ-039), a system role with `content:bypass`, an inline grant of a CI mapping (`conditional` with its
+        template where it renders from a job's claims). For a local repository each principal has its `publish` verdict, which
+        applies package ownership and the name's reservation (R-AUTHZ-018); `ownership` names the owners and the reservation that
+        decide. Read from the replica's index (`epoch`); a token's scope can narrow its holder further, and the repository's
+        `visibility` reads for more than the listed principals. Disabled principals are left out. Required: `policies:read`, or
+        `manage` on the coordinate (a namespace: on the repository); a caller who may not read the coordinate gets the answer of a
+        missing one (R-AUTHZ-016). At most one of `package`, `path` and `namespace`. An answer is not audited.
+      x-quader-permission:
+        authenticated: true
+      parameters:
+        - name: repository
+          in: query
+          required: true
+          description: The repository, `<projectKey>/<repoKey>`.
+          schema:
+            type: string
+            maxLength: 97
+        - name: package
+          in: query
+          description: A package name, as the format spells it; the answer names it normalized.
+          schema:
+            type: string
+            maxLength: 1024
+        - name: path
+          in: query
+          description: A canonical path in the repository; it is decided on the package the format gives it.
+          schema:
+            type: string
+            maxLength: 4096
+        - name: namespace
+          in: query
+          description: A namespace of the repository's format (`acme`, `@acme`, `team/app`); a new name of it is what `publish` answers.
+          schema:
+            type: string
+            maxLength: 256
+      responses:
+        "200":
+          description: The holders of the coordinate.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EffectivePermissions"
+              example:
+                repository: web/npm-internal
+                format: npm
+                class: local
+                package: "@acme/ui"
+                path: null
+                namespace: null
+                visibility: private
+                epoch: 1842
+                ownership:
+                  checked: true
+                  state: unclaimed
+                  versions: false
+                  owners: []
+                  reservation:
+                    pattern: "@acme/*"
+                    owners:
+                      - {owner: "group:team-web", display: team-web, reason: reserved, addedAt: "2026-12-06T09:00:00Z", addedBy: "user:lead"}
+                principals:
+                  - principal: "user:lead"
+                    kind: user
+                    name: lead
+                    id: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10"
+                    displayName: Lea Lead
+                    avatarUrl: null
+                    project: null
+                    actions: [annotate, delete, deploy, manage, overwrite, read]
+                    sources: [{kind: role, project: web, role: maintainer}]
+                    publish: manage
+                    covers: null
+                    conditional: false
+                  - principal: "group:team-web"
+                    kind: group
+                    name: team-web
+                    id: null
+                    displayName: null
+                    avatarUrl: null
+                    project: null
+                    actions: [annotate, deploy, read]
+                    sources: [{kind: policy, name: team-web-publish, project: web}, {kind: role, project: web, role: developer}]
+                    publish: owner
+                    covers: null
+                    conditional: false
+                  - principal: "group:team-mobile"
+                    kind: group
+                    name: team-mobile
+                    id: null
+                    displayName: null
+                    avatarUrl: null
+                    project: null
+                    actions: [deploy, read]
+                    sources: [{kind: policy, name: team-mobile-publish}]
+                    publish: not-owner
+                    covers: null
+                    conditional: false
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   # <<< M1 authz
   #
   # >>> M1 repository
@@ -33076,6 +33198,173 @@ components:
           type: integer
           format: int64
           description: The epoch of the index that decided every check.
+    EffectivePermissions:
+      type: object
+      description: The holders of a coordinate or of the names of a namespace (R-AUTHZ-024).
+      additionalProperties: false
+      required: [repository, format, class, package, path, namespace, visibility, epoch, ownership, principals]
+      properties:
+        repository:
+          type: string
+          description: The repository, `<projectKey>/<repoKey>`.
+        format:
+          type: string
+        class:
+          type: string
+          enum: [local, remote, virtual]
+        package:
+          type: [string, "null"]
+          description: The package name, normalized with the format's name rule; `null` when none was asked.
+        path:
+          type: [string, "null"]
+        namespace:
+          type: [string, "null"]
+          description: The namespace as asked; `null` for a coordinate.
+        visibility:
+          $ref: "#/components/schemas/VisibilityLevel"
+        epoch:
+          type: integer
+          format: int64
+          description: The epoch of the index the holders were read from.
+        ownership:
+          $ref: "#/components/schemas/EffectiveOwnership"
+        principals:
+          type: array
+          description: Users, then groups, service accounts and CI mappings, each by name.
+          items:
+            $ref: "#/components/schemas/EffectivePrincipal"
+    EffectiveOwnership:
+      type: object
+      description: >-
+        What package ownership makes of the coordinate (R-AUTHZ-018). `checked` is true for a local repository of a format with package
+        names whose `packageOwnership` is `enforce`, asked for a name or a namespace; otherwise a holder of `deploy` publishes freely.
+      additionalProperties: false
+      required: [checked, state, versions, owners, reservation]
+      properties:
+        checked:
+          type: boolean
+        state:
+          description: The name's state; `null` for a namespace and where ownership is not checked.
+          oneOf:
+            - type: string
+              enum: [claimed, released, unclaimed]
+            - type: "null"
+        versions:
+          type: boolean
+          description: The name holds a live version, so a name without owners needs `manage` (rule 3).
+        owners:
+          type: array
+          description: The name's owners; they decide its next version.
+          maxItems: 1000
+          items:
+            $ref: "#/components/schemas/PackageOwner"
+        reservation:
+          description: >-
+            The reservation that decides a name without owners or versions (R-AUTHZ-018 rule 1), for a namespace the most specific one
+            that covers every name of it; `null` for none.
+          oneOf:
+            - $ref: "#/components/schemas/EffectiveReservation"
+            - type: "null"
+    EffectiveReservation:
+      type: object
+      additionalProperties: false
+      required: [pattern, owners]
+      properties:
+        pattern:
+          type: string
+          description: The pattern of the reserved claim.
+        owners:
+          type: array
+          description: Its owners; none when its last owner was deleted, which keeps it closed to all but `manage` and `content:bypass`.
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/PackageOwner"
+    EffectivePrincipal:
+      type: object
+      description: One principal that holds actions on the coordinate.
+      additionalProperties: false
+      required: [principal, kind, name, id, displayName, avatarUrl, project, actions, sources, publish, covers, conditional]
+      properties:
+        principal:
+          type: string
+          description: The principal reference (R-AUTHZ-002).
+        kind:
+          type: string
+          enum: [user, group, service_account, ci_mapping]
+        name:
+          type: string
+          description: The stored name; a project's service account carries its project (`web/deployer`).
+        id:
+          type: [string, "null"]
+          format: uuid
+          description: A user's ID, the seed of its generated avatar (R-API-077); `null` for another kind.
+        displayName:
+          type: [string, "null"]
+          description: A user's display name; `null` for another kind or a user without one.
+        avatarUrl:
+          type: [string, "null"]
+          description: The address of a user's uploaded avatar; `null` without one.
+        project:
+          type: [string, "null"]
+          description: The project of a project's service account.
+        actions:
+          type: array
+          description: The actions the sources give together.
+          items:
+            type: string
+            enum: [annotate, delete, deploy, manage, overwrite, read]
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/EffectiveSource"
+        publish:
+          description: >-
+            For a local repository, what a publish of the next version of the name (for a namespace: of a new name of it) meets:
+            `bypass` (a system role with `content:bypass`), `manage` (`deploy` and `manage`), `owner` (`deploy`, and an owner of the
+            name or of the reservation that decides it, directly or through an owning group), `free` (`deploy` on a name nobody owns or
+            reserves, or where ownership is not checked), `not-owner` (`deploy`, but the name has other owners, lies under another's
+            reservation, or needs `manage`), `none` (no `deploy`). `null` for a remote or a virtual repository.
+          oneOf:
+            - type: string
+              enum: [bypass, manage, owner, free, not-owner, none]
+            - type: "null"
+        covers:
+          description: >-
+            For a namespace: `all` when every action reaches every name of it, `some` when some reach only some names (a pattern that
+            narrows inside it, or one Quader cannot prove to cover it); `null` for a coordinate.
+          oneOf:
+            - type: string
+              enum: [all, some]
+            - type: "null"
+        conditional:
+          type: boolean
+          description: Some actions come from a CI inline grant that renders from a job's claims; only the jobs whose claims render to the coordinate hold them.
+    EffectiveSource:
+      type: object
+      description: >-
+        One way a principal holds actions (R-AUTHZ-024): `policy` (its `name` within its `project`, no `project` for a global policy),
+        `role` (`project` and `role`, R-AUTHZ-026), `account` (the repository's own service account `name`, R-AUTHZ-039),
+        `system-role` (`role`, a system role with `content:bypass`), `ci-inline` (the `ordinal` of a CI mapping's inline grant, with its
+        `template` where it renders from a job's claims).
+      additionalProperties: false
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [policy, role, account, system-role, ci-inline]
+        name:
+          type: string
+        project:
+          type: string
+        role:
+          type: string
+        ordinal:
+          type: integer
+        template:
+          type: array
+          description: The grant's repository selectors and package or path patterns as the mapping writes them.
+          items:
+            type: string
     # <<< M1 authz
     #
     # >>> M1 repository

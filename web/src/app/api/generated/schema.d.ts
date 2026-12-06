@@ -2959,6 +2959,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/authz/effective": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who holds actions on a coordinate, and who may publish there
+         * @description The effective read of R-AUTHZ-024: every principal that holds actions on a coordinate of a repository (a package, a path, the
+         *     repository itself) or on the names of a namespace of it (`namespace`, as the page of a name names it, R-UI-220), with the
+         *     actions and their sources: a permission policy, a role in the repository's project (R-AUTHZ-026), the repository's own
+         *     service account (R-AUTHZ-039), a system role with `content:bypass`, an inline grant of a CI mapping (`conditional` with its
+         *     template where it renders from a job's claims). For a local repository each principal has its `publish` verdict, which
+         *     applies package ownership and the name's reservation (R-AUTHZ-018); `ownership` names the owners and the reservation that
+         *     decide. Read from the replica's index (`epoch`); a token's scope can narrow its holder further, and the repository's
+         *     `visibility` reads for more than the listed principals. Disabled principals are left out. Required: `policies:read`, or
+         *     `manage` on the coordinate (a namespace: on the repository); a caller who may not read the coordinate gets the answer of a
+         *     missing one (R-AUTHZ-016). At most one of `package`, `path` and `namespace`. An answer is not audited.
+         */
+        get: operations["getAuthzEffective"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/formats": {
         parameters: {
             query?: never;
@@ -14950,6 +14979,86 @@ export interface components {
              * @description The epoch of the index that decided every check.
              */
             epoch: number;
+        };
+        /** @description The holders of a coordinate or of the names of a namespace (R-AUTHZ-024). */
+        EffectivePermissions: {
+            /** @description The repository, `<projectKey>/<repoKey>`. */
+            repository: string;
+            format: string;
+            /** @enum {string} */
+            class: "local" | "remote" | "virtual";
+            /** @description The package name, normalized with the format's name rule; `null` when none was asked. */
+            package: string | null;
+            path: string | null;
+            /** @description The namespace as asked; `null` for a coordinate. */
+            namespace: string | null;
+            visibility: components["schemas"]["VisibilityLevel"];
+            /**
+             * Format: int64
+             * @description The epoch of the index the holders were read from.
+             */
+            epoch: number;
+            ownership: components["schemas"]["EffectiveOwnership"];
+            /** @description Users, then groups, service accounts and CI mappings, each by name. */
+            principals: components["schemas"]["EffectivePrincipal"][];
+        };
+        /** @description What package ownership makes of the coordinate (R-AUTHZ-018). `checked` is true for a local repository of a format with package names whose `packageOwnership` is `enforce`, asked for a name or a namespace; otherwise a holder of `deploy` publishes freely. */
+        EffectiveOwnership: {
+            checked: boolean;
+            /** @description The name's state; `null` for a namespace and where ownership is not checked. */
+            state: ("claimed" | "released" | "unclaimed") | null;
+            /** @description The name holds a live version, so a name without owners needs `manage` (rule 3). */
+            versions: boolean;
+            /** @description The name's owners; they decide its next version. */
+            owners: components["schemas"]["PackageOwner"][];
+            /** @description The reservation that decides a name without owners or versions (R-AUTHZ-018 rule 1), for a namespace the most specific one that covers every name of it; `null` for none. */
+            reservation: components["schemas"]["EffectiveReservation"] | null;
+        };
+        EffectiveReservation: {
+            /** @description The pattern of the reserved claim. */
+            pattern: string;
+            /** @description Its owners; none when its last owner was deleted, which keeps it closed to all but `manage` and `content:bypass`. */
+            owners: components["schemas"]["PackageOwner"][];
+        };
+        /** @description One principal that holds actions on the coordinate. */
+        EffectivePrincipal: {
+            /** @description The principal reference (R-AUTHZ-002). */
+            principal: string;
+            /** @enum {string} */
+            kind: "user" | "group" | "service_account" | "ci_mapping";
+            /** @description The stored name; a project's service account carries its project (`web/deployer`). */
+            name: string;
+            /**
+             * Format: uuid
+             * @description A user's ID, the seed of its generated avatar (R-API-077); `null` for another kind.
+             */
+            id: string | null;
+            /** @description A user's display name; `null` for another kind or a user without one. */
+            displayName: string | null;
+            /** @description The address of a user's uploaded avatar; `null` without one. */
+            avatarUrl: string | null;
+            /** @description The project of a project's service account. */
+            project: string | null;
+            /** @description The actions the sources give together. */
+            actions: ("annotate" | "delete" | "deploy" | "manage" | "overwrite" | "read")[];
+            sources: components["schemas"]["EffectiveSource"][];
+            /** @description For a local repository, what a publish of the next version of the name (for a namespace: of a new name of it) meets: `bypass` (a system role with `content:bypass`), `manage` (`deploy` and `manage`), `owner` (`deploy`, and an owner of the name or of the reservation that decides it, directly or through an owning group), `free` (`deploy` on a name nobody owns or reserves, or where ownership is not checked), `not-owner` (`deploy`, but the name has other owners, lies under another's reservation, or needs `manage`), `none` (no `deploy`). `null` for a remote or a virtual repository. */
+            publish: ("bypass" | "manage" | "owner" | "free" | "not-owner" | "none") | null;
+            /** @description For a namespace: `all` when every action reaches every name of it, `some` when some reach only some names (a pattern that narrows inside it, or one Quader cannot prove to cover it); `null` for a coordinate. */
+            covers: ("all" | "some") | null;
+            /** @description Some actions come from a CI inline grant that renders from a job's claims; only the jobs whose claims render to the coordinate hold them. */
+            conditional: boolean;
+        };
+        /** @description One way a principal holds actions (R-AUTHZ-024): `policy` (its `name` within its `project`, no `project` for a global policy), `role` (`project` and `role`, R-AUTHZ-026), `account` (the repository's own service account `name`, R-AUTHZ-039), `system-role` (`role`, a system role with `content:bypass`), `ci-inline` (the `ordinal` of a CI mapping's inline grant, with its `template` where it renders from a job's claims). */
+        EffectiveSource: {
+            /** @enum {string} */
+            kind: "policy" | "role" | "account" | "system-role" | "ci-inline";
+            name?: string;
+            project?: string;
+            role?: string;
+            ordinal?: number;
+            /** @description The grant's repository selectors and package or path patterns as the mapping writes them. */
+            template?: string[];
         };
         FormatDescriptor: {
             name: string;
@@ -30622,6 +30731,153 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getAuthzEffective: {
+        parameters: {
+            query: {
+                /** @description The repository, `<projectKey>/<repoKey>`. */
+                repository: string;
+                /** @description A package name, as the format spells it; the answer names it normalized. */
+                package?: string;
+                /** @description A canonical path in the repository; it is decided on the package the format gives it. */
+                path?: string;
+                /** @description A namespace of the repository's format (`acme`, `@acme`, `team/app`); a new name of it is what `publish` answers. */
+                namespace?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The holders of the coordinate. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "repository": "web/npm-internal",
+                     *       "format": "npm",
+                     *       "class": "local",
+                     *       "package": "@acme/ui",
+                     *       "path": null,
+                     *       "namespace": null,
+                     *       "visibility": "private",
+                     *       "epoch": 1842,
+                     *       "ownership": {
+                     *         "checked": true,
+                     *         "state": "unclaimed",
+                     *         "versions": false,
+                     *         "owners": [],
+                     *         "reservation": {
+                     *           "pattern": "@acme/*",
+                     *           "owners": [
+                     *             {
+                     *               "owner": "group:team-web",
+                     *               "display": "team-web",
+                     *               "reason": "reserved",
+                     *               "addedAt": "2026-12-06T09:00:00Z",
+                     *               "addedBy": "user:lead"
+                     *             }
+                     *           ]
+                     *         }
+                     *       },
+                     *       "principals": [
+                     *         {
+                     *           "principal": "user:lead",
+                     *           "kind": "user",
+                     *           "name": "lead",
+                     *           "id": "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10",
+                     *           "displayName": "Lea Lead",
+                     *           "avatarUrl": null,
+                     *           "project": null,
+                     *           "actions": [
+                     *             "annotate",
+                     *             "delete",
+                     *             "deploy",
+                     *             "manage",
+                     *             "overwrite",
+                     *             "read"
+                     *           ],
+                     *           "sources": [
+                     *             {
+                     *               "kind": "role",
+                     *               "project": "web",
+                     *               "role": "maintainer"
+                     *             }
+                     *           ],
+                     *           "publish": "manage",
+                     *           "covers": null,
+                     *           "conditional": false
+                     *         },
+                     *         {
+                     *           "principal": "group:team-web",
+                     *           "kind": "group",
+                     *           "name": "team-web",
+                     *           "id": null,
+                     *           "displayName": null,
+                     *           "avatarUrl": null,
+                     *           "project": null,
+                     *           "actions": [
+                     *             "annotate",
+                     *             "deploy",
+                     *             "read"
+                     *           ],
+                     *           "sources": [
+                     *             {
+                     *               "kind": "policy",
+                     *               "name": "team-web-publish",
+                     *               "project": "web"
+                     *             },
+                     *             {
+                     *               "kind": "role",
+                     *               "project": "web",
+                     *               "role": "developer"
+                     *             }
+                     *           ],
+                     *           "publish": "owner",
+                     *           "covers": null,
+                     *           "conditional": false
+                     *         },
+                     *         {
+                     *           "principal": "group:team-mobile",
+                     *           "kind": "group",
+                     *           "name": "team-mobile",
+                     *           "id": null,
+                     *           "displayName": null,
+                     *           "avatarUrl": null,
+                     *           "project": null,
+                     *           "actions": [
+                     *             "deploy",
+                     *             "read"
+                     *           ],
+                     *           "sources": [
+                     *             {
+                     *               "kind": "policy",
+                     *               "name": "team-mobile-publish"
+                     *             }
+                     *           ],
+                     *           "publish": "not-owner",
+                     *           "covers": null,
+                     *           "conditional": false
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["EffectivePermissions"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];

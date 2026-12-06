@@ -2467,6 +2467,177 @@ func (e DownloadLinkReasonCode) Valid() bool {
 	}
 }
 
+// Defines values for EffectiveOwnershipState.
+const (
+	EffectiveOwnershipStateClaimed   EffectiveOwnershipState = "claimed"
+	EffectiveOwnershipStateReleased  EffectiveOwnershipState = "released"
+	EffectiveOwnershipStateUnclaimed EffectiveOwnershipState = "unclaimed"
+)
+
+// Valid indicates whether the value is a known member of the EffectiveOwnershipState enum.
+func (e EffectiveOwnershipState) Valid() bool {
+	switch e {
+	case EffectiveOwnershipStateClaimed:
+		return true
+	case EffectiveOwnershipStateReleased:
+		return true
+	case EffectiveOwnershipStateUnclaimed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EffectivePermissionsClass.
+const (
+	EffectivePermissionsClassLocal   EffectivePermissionsClass = "local"
+	EffectivePermissionsClassRemote  EffectivePermissionsClass = "remote"
+	EffectivePermissionsClassVirtual EffectivePermissionsClass = "virtual"
+)
+
+// Valid indicates whether the value is a known member of the EffectivePermissionsClass enum.
+func (e EffectivePermissionsClass) Valid() bool {
+	switch e {
+	case EffectivePermissionsClassLocal:
+		return true
+	case EffectivePermissionsClassRemote:
+		return true
+	case EffectivePermissionsClassVirtual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EffectivePrincipalActions.
+const (
+	EffectivePrincipalActionsAnnotate  EffectivePrincipalActions = "annotate"
+	EffectivePrincipalActionsDelete    EffectivePrincipalActions = "delete"
+	EffectivePrincipalActionsDeploy    EffectivePrincipalActions = "deploy"
+	EffectivePrincipalActionsManage    EffectivePrincipalActions = "manage"
+	EffectivePrincipalActionsOverwrite EffectivePrincipalActions = "overwrite"
+	EffectivePrincipalActionsRead      EffectivePrincipalActions = "read"
+)
+
+// Valid indicates whether the value is a known member of the EffectivePrincipalActions enum.
+func (e EffectivePrincipalActions) Valid() bool {
+	switch e {
+	case EffectivePrincipalActionsAnnotate:
+		return true
+	case EffectivePrincipalActionsDelete:
+		return true
+	case EffectivePrincipalActionsDeploy:
+		return true
+	case EffectivePrincipalActionsManage:
+		return true
+	case EffectivePrincipalActionsOverwrite:
+		return true
+	case EffectivePrincipalActionsRead:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EffectivePrincipalCovers.
+const (
+	EffectivePrincipalCoversAll  EffectivePrincipalCovers = "all"
+	EffectivePrincipalCoversSome EffectivePrincipalCovers = "some"
+)
+
+// Valid indicates whether the value is a known member of the EffectivePrincipalCovers enum.
+func (e EffectivePrincipalCovers) Valid() bool {
+	switch e {
+	case EffectivePrincipalCoversAll:
+		return true
+	case EffectivePrincipalCoversSome:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EffectivePrincipalKind.
+const (
+	EffectivePrincipalKindCiMapping      EffectivePrincipalKind = "ci_mapping"
+	EffectivePrincipalKindGroup          EffectivePrincipalKind = "group"
+	EffectivePrincipalKindServiceAccount EffectivePrincipalKind = "service_account"
+	EffectivePrincipalKindUser           EffectivePrincipalKind = "user"
+)
+
+// Valid indicates whether the value is a known member of the EffectivePrincipalKind enum.
+func (e EffectivePrincipalKind) Valid() bool {
+	switch e {
+	case EffectivePrincipalKindCiMapping:
+		return true
+	case EffectivePrincipalKindGroup:
+		return true
+	case EffectivePrincipalKindServiceAccount:
+		return true
+	case EffectivePrincipalKindUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EffectivePrincipalPublish.
+const (
+	EffectivePrincipalPublishBypass   EffectivePrincipalPublish = "bypass"
+	EffectivePrincipalPublishFree     EffectivePrincipalPublish = "free"
+	EffectivePrincipalPublishManage   EffectivePrincipalPublish = "manage"
+	EffectivePrincipalPublishNone     EffectivePrincipalPublish = "none"
+	EffectivePrincipalPublishNotOwner EffectivePrincipalPublish = "not-owner"
+	EffectivePrincipalPublishOwner    EffectivePrincipalPublish = "owner"
+)
+
+// Valid indicates whether the value is a known member of the EffectivePrincipalPublish enum.
+func (e EffectivePrincipalPublish) Valid() bool {
+	switch e {
+	case EffectivePrincipalPublishBypass:
+		return true
+	case EffectivePrincipalPublishFree:
+		return true
+	case EffectivePrincipalPublishManage:
+		return true
+	case EffectivePrincipalPublishNone:
+		return true
+	case EffectivePrincipalPublishNotOwner:
+		return true
+	case EffectivePrincipalPublishOwner:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EffectiveSourceKind.
+const (
+	EffectiveSourceKindAccount    EffectiveSourceKind = "account"
+	EffectiveSourceKindCiInline   EffectiveSourceKind = "ci-inline"
+	EffectiveSourceKindPolicy     EffectiveSourceKind = "policy"
+	EffectiveSourceKindRole       EffectiveSourceKind = "role"
+	EffectiveSourceKindSystemRole EffectiveSourceKind = "system-role"
+)
+
+// Valid indicates whether the value is a known member of the EffectiveSourceKind enum.
+func (e EffectiveSourceKind) Valid() bool {
+	switch e {
+	case EffectiveSourceKindAccount:
+		return true
+	case EffectiveSourceKindCiInline:
+		return true
+	case EffectiveSourceKindPolicy:
+		return true
+	case EffectiveSourceKindRole:
+		return true
+	case EffectiveSourceKindSystemRole:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EncryptionKeyCanary.
 const (
 	EncryptionKeyCanaryAbsent EncryptionKeyCanary = "absent"
@@ -4734,22 +4905,22 @@ func (e ProjectPrincipalKind) Valid() bool {
 
 // Defines values for ProjectRole.
 const (
-	Developer  ProjectRole = "developer"
-	Maintainer ProjectRole = "maintainer"
-	Owner      ProjectRole = "owner"
-	Reader     ProjectRole = "reader"
+	ProjectRoleDeveloper  ProjectRole = "developer"
+	ProjectRoleMaintainer ProjectRole = "maintainer"
+	ProjectRoleOwner      ProjectRole = "owner"
+	ProjectRoleReader     ProjectRole = "reader"
 )
 
 // Valid indicates whether the value is a known member of the ProjectRole enum.
 func (e ProjectRole) Valid() bool {
 	switch e {
-	case Developer:
+	case ProjectRoleDeveloper:
 		return true
-	case Maintainer:
+	case ProjectRoleMaintainer:
 		return true
-	case Owner:
+	case ProjectRoleOwner:
 		return true
-	case Reader:
+	case ProjectRoleReader:
 		return true
 	default:
 		return false
@@ -15415,6 +15586,130 @@ type DownloadLinkTestRequest struct {
 	// PublicAddress The address as typed, saved or not; an https origin.
 	PublicAddress string `json:"publicAddress"`
 }
+
+// EffectiveOwnership What package ownership makes of the coordinate (R-AUTHZ-018). `checked` is true for a local repository of a format with package names whose `packageOwnership` is `enforce`, asked for a name or a namespace; otherwise a holder of `deploy` publishes freely.
+type EffectiveOwnership struct {
+	Checked bool `json:"checked"`
+
+	// Owners The name's owners; they decide its next version.
+	Owners []PackageOwner `json:"owners"`
+
+	// Reservation The reservation that decides a name without owners or versions (R-AUTHZ-018 rule 1), for a namespace the most specific one that covers every name of it; `null` for none.
+	Reservation *EffectiveReservation `json:"reservation"`
+
+	// State The name's state; `null` for a namespace and where ownership is not checked.
+	State *EffectiveOwnershipState `json:"state"`
+
+	// Versions The name holds a live version, so a name without owners needs `manage` (rule 3).
+	Versions bool `json:"versions"`
+}
+
+// EffectiveOwnershipState defines model for EffectiveOwnership.State.
+type EffectiveOwnershipState string
+
+// EffectivePermissions The holders of a coordinate or of the names of a namespace (R-AUTHZ-024).
+type EffectivePermissions struct {
+	Class EffectivePermissionsClass `json:"class"`
+
+	// Epoch The epoch of the index the holders were read from.
+	Epoch  int64  `json:"epoch"`
+	Format string `json:"format"`
+
+	// Namespace The namespace as asked; `null` for a coordinate.
+	Namespace *string `json:"namespace"`
+
+	// Ownership What package ownership makes of the coordinate (R-AUTHZ-018). `checked` is true for a local repository of a format with package names whose `packageOwnership` is `enforce`, asked for a name or a namespace; otherwise a holder of `deploy` publishes freely.
+	Ownership EffectiveOwnership `json:"ownership"`
+
+	// Package The package name, normalized with the format's name rule; `null` when none was asked.
+	Package *string `json:"package"`
+	Path    *string `json:"path"`
+
+	// Principals Users, then groups, service accounts and CI mappings, each by name.
+	Principals []EffectivePrincipal `json:"principals"`
+
+	// Repository The repository, `<projectKey>/<repoKey>`.
+	Repository string `json:"repository"`
+
+	// Visibility A visibility level (R-AUTHZ-033), from the most restrictive: `private` reads for the members of the project and the
+	// principals a grant names; `internal` besides for every internal subject (R-AUTHZ-030); `public` besides for every
+	// request, also one without a credential.
+	Visibility VisibilityLevel `json:"visibility"`
+}
+
+// EffectivePermissionsClass defines model for EffectivePermissions.Class.
+type EffectivePermissionsClass string
+
+// EffectivePrincipal One principal that holds actions on the coordinate.
+type EffectivePrincipal struct {
+	// Actions The actions the sources give together.
+	Actions []EffectivePrincipalActions `json:"actions"`
+
+	// AvatarUrl The address of a user's uploaded avatar; `null` without one.
+	AvatarUrl *string `json:"avatarUrl"`
+
+	// Conditional Some actions come from a CI inline grant that renders from a job's claims; only the jobs whose claims render to the coordinate hold them.
+	Conditional bool `json:"conditional"`
+
+	// Covers For a namespace: `all` when every action reaches every name of it, `some` when some reach only some names (a pattern that narrows inside it, or one Quader cannot prove to cover it); `null` for a coordinate.
+	Covers *EffectivePrincipalCovers `json:"covers"`
+
+	// DisplayName A user's display name; `null` for another kind or a user without one.
+	DisplayName *string `json:"displayName"`
+
+	// Id A user's ID, the seed of its generated avatar (R-API-077); `null` for another kind.
+	Id   *openapi_types.UUID    `json:"id"`
+	Kind EffectivePrincipalKind `json:"kind"`
+
+	// Name The stored name; a project's service account carries its project (`web/deployer`).
+	Name string `json:"name"`
+
+	// Principal The principal reference (R-AUTHZ-002).
+	Principal string `json:"principal"`
+
+	// Project The project of a project's service account.
+	Project *string `json:"project"`
+
+	// Publish For a local repository, what a publish of the next version of the name (for a namespace: of a new name of it) meets: `bypass` (a system role with `content:bypass`), `manage` (`deploy` and `manage`), `owner` (`deploy`, and an owner of the name or of the reservation that decides it, directly or through an owning group), `free` (`deploy` on a name nobody owns or reserves, or where ownership is not checked), `not-owner` (`deploy`, but the name has other owners, lies under another's reservation, or needs `manage`), `none` (no `deploy`). `null` for a remote or a virtual repository.
+	Publish *EffectivePrincipalPublish `json:"publish"`
+	Sources []EffectiveSource          `json:"sources"`
+}
+
+// EffectivePrincipalActions defines model for EffectivePrincipal.Actions.
+type EffectivePrincipalActions string
+
+// EffectivePrincipalCovers defines model for EffectivePrincipal.Covers.
+type EffectivePrincipalCovers string
+
+// EffectivePrincipalKind defines model for EffectivePrincipal.Kind.
+type EffectivePrincipalKind string
+
+// EffectivePrincipalPublish defines model for EffectivePrincipal.Publish.
+type EffectivePrincipalPublish string
+
+// EffectiveReservation defines model for EffectiveReservation.
+type EffectiveReservation struct {
+	// Owners Its owners; none when its last owner was deleted, which keeps it closed to all but `manage` and `content:bypass`.
+	Owners []PackageOwner `json:"owners"`
+
+	// Pattern The pattern of the reserved claim.
+	Pattern string `json:"pattern"`
+}
+
+// EffectiveSource One way a principal holds actions (R-AUTHZ-024): `policy` (its `name` within its `project`, no `project` for a global policy), `role` (`project` and `role`, R-AUTHZ-026), `account` (the repository's own service account `name`, R-AUTHZ-039), `system-role` (`role`, a system role with `content:bypass`), `ci-inline` (the `ordinal` of a CI mapping's inline grant, with its `template` where it renders from a job's claims).
+type EffectiveSource struct {
+	Kind    EffectiveSourceKind `json:"kind"`
+	Name    *string             `json:"name,omitempty"`
+	Ordinal *int                `json:"ordinal,omitempty"`
+	Project *string             `json:"project,omitempty"`
+	Role    *string             `json:"role,omitempty"`
+
+	// Template The grant's repository selectors and package or path patterns as the mapping writes them.
+	Template *[]string `json:"template,omitempty"`
+}
+
+// EffectiveSourceKind defines model for EffectiveSource.Kind.
+type EffectiveSourceKind string
 
 // EncryptionKey defines model for EncryptionKey.
 type EncryptionKey struct {
@@ -26129,6 +26424,21 @@ type GetAuditTimelineParams struct {
 	TraceId *string `form:"traceId,omitempty" json:"traceId,omitempty"`
 }
 
+// GetAuthzEffectiveParams defines parameters for GetAuthzEffective.
+type GetAuthzEffectiveParams struct {
+	// Repository The repository, `<projectKey>/<repoKey>`.
+	Repository string `form:"repository" json:"repository"`
+
+	// Package A package name, as the format spells it; the answer names it normalized.
+	Package *string `form:"package,omitempty" json:"package,omitempty"`
+
+	// Path A canonical path in the repository; it is decided on the package the format gives it.
+	Path *string `form:"path,omitempty" json:"path,omitempty"`
+
+	// Namespace A namespace of the repository's format (`acme`, `@acme`, `team/app`); a new name of it is what `publish` answers.
+	Namespace *string `form:"namespace,omitempty" json:"namespace,omitempty"`
+}
+
 // GetAvatarParams defines parameters for GetAvatar.
 type GetAvatarParams struct {
 	// IfNoneMatch An ETag the client holds; a match answers `304` (R-API-012).
@@ -30467,6 +30777,9 @@ type ServerInterface interface {
 	// CheckPermissions Check repository actions for the caller
 	// (POST /api/v1/authz/check)
 	CheckPermissions(w http.ResponseWriter, r *http.Request)
+	// GetAuthzEffective Who holds actions on a coordinate, and who may publish there
+	// (GET /api/v1/authz/effective)
+	GetAuthzEffective(w http.ResponseWriter, r *http.Request, params GetAuthzEffectiveParams)
 	// GetAuthzMe What the caller may do
 	// (GET /api/v1/authz/me)
 	GetAuthzMe(w http.ResponseWriter, r *http.Request)
@@ -32867,6 +33180,78 @@ func (siw *ServerInterfaceWrapper) CheckPermissions(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CheckPermissions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAuthzEffective operation middleware
+func (siw *ServerInterfaceWrapper) GetAuthzEffective(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAuthzEffectiveParams
+
+	// ------------- Required query parameter "repository" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "repository", r.URL.Query(), &params.Repository, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "repository"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repository", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "package" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "package", r.URL.Query(), &params.Package, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "package"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "package", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "namespace" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "namespace", r.URL.Query(), &params.Namespace, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "namespace"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "namespace", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAuthzEffective(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -57146,6 +57531,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/role-bindings/{role}/{principalRef}", wrapper.BindRole)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/authz/me", wrapper.GetAuthzMe)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/authz/check", wrapper.CheckPermissions)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/authz/effective", wrapper.GetAuthzEffective)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/formats", wrapper.ListFormats)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects", wrapper.ListProjects)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects", wrapper.CreateProject)
