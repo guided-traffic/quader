@@ -2150,6 +2150,22 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
 - **The owner on #68-O1 (a remote's cache fill against a quota), 2026-12-06: "#68-O1: Wie du empfohlen hast"** — option (a): a fill
   is never refused by a quota but counts; uploads, publishes, pushes, imports, mirror passes, syncs and bulk downloads stop at it;
   repository quotas exist on local repositories only; a project may go over its quota through its own remotes, and the screen says so.
+- **Finding, run 47634973702 (2026-12-06, head 2f2bf9f7c, the cleanup landing): `Cyclomatic Complexity` (gating, the release held
+  back), `UI layout checks (screens, part 4 of 5)` and `(part 5 of 5)` red.** (1) `oci (*Store).ExaminationLeftovers` of W82-D
+  reached 34 against `CYCLO_THRESHOLD` 33. (2) The render `cleanup-tab-npm as power` found the docs shot `cleanup-tab` stale: "1
+  version selected · 259 B" committed, 262 B on the runner. The seed's npm tarballs are gzipped by the Node.js that runs the seed, and
+  Node 26.13.0's zlib compresses the same bytes of `@acme/build-helpers@2.4.0-rc.1` to 259 bytes on Apple silicon and to 262 on
+  x86-64 Linux (reproduced in `node:26.13.0-slim` for `linux/amd64`); the shot was taken on the first, checked on the second. (3) The
+  walk of `admin-settings-storage-links as admin` clicked `getByRole('button', { name: /^Save changes/ })`, which since W82-C's section
+  Untagged images matches "Save changes (download links)" and "Save changes (untagged images)". **Fixed in the commit above this
+  entry's:** the function split into `leftoverCandidates`, `remainingTagGraph`, `downloadedPaths`, `goingManifests`, `keepListed`
+  and `heldBlobs`, the behaviour unchanged; the seed's npm tarballs are gzip with stored blocks (`level: 0`), 2,071 bytes on every
+  machine (the gzip header's OS byte still differs, so digests do, which the snapshots mask), and the shot taken again (2.0 KiB);
+  the walk clicks "Save changes (download links)" exactly (the page's other walks name no ambiguous button). **The lesson for the
+  lander's gate:** it ran neither `make cyclo` nor the screen renders (`make ui-renders` with the changed screens), only the
+  fixture layout checks (`make ui-layout-test`), which render no screen and take no docs shot. Gates run: `make cyclo`,
+  `make build`, `make lint`, `make test`, `make web-test`, the integration area `ocilocal` (204 s), the renders
+  `cleanup-tab-npm as power` and `admin-settings-storage-links as admin`, `make docs-shots GREP=cleanup-tab`.
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
   `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,
