@@ -2887,6 +2887,15 @@ Acceptance criteria:
 - End-to-end (the leg `npm`, about 10 s): with `version left-pad@1.1.3 allow` in mode `onlyAllowed`, `npm install left-pad@^1` installs
   1.1.3 from the stub's three versions, and `npm install left-pad@1.3.0` prints the refusal's text.
 
+## Used by
+
+"Used by" of a version's page ([api-and-ui.md](../api-and-ui.md) R-API-086, Q-API-490, [ADR-333](../../decisions.md#adr-333--the-format-contract-gains-how-a-formats-client-reads-a-dependencys-range)) holds each dependent's range against the version as npm does when it installs
+(`RangeHolds` of [dependencies.go](../../../internal/formats/npm/dependencies.go)): npm-package-arg reads a spec node-semver's
+`validRange` reads in loose mode as a range, and npm-pick-manifest picks with `satisfies` in loose mode without `includePrerelease`, so a
+pre-release holds only beside a comparator of its own release that names one (`^2.1.0-beta.0` holds `2.1.0-beta.1`, `^2.0.0` does not).
+An empty range is `*`. A spec that is no range, a dist-tag (`latest`, `next`), a git, file or URL address, is **range not read**: which
+version the tag names is the registry's at the time of the install. Verified against npm 11.20.
+
 ## Cleanup rules
 
 A cleanup rule ([storage.md](../storage.md) R-STOR-038, [ADR-331](../../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules)) reads an npm version's line as SemVer: major, minor and patch, one line, a pre-release in its release's

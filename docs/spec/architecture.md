@@ -2059,6 +2059,7 @@ type Capabilities struct {
 	Deprecator    Deprecator           // nil for a format whose protocol carries no deprecation Quader sets (R-API-085, ADR-286)
 	VersionLine   VersionLiner         // nil for a format without a reliable major and minor order (storage.md R-STOR-038, ADR-331)
 	CleanupProtector CleanupProtector  // nil for a format that protects no version from cleanup beyond the core (ADR-331)
+	DependencyRanges DependencyRanges  // nil for a format whose versions name no dependencies on its own packages (api-and-ui.md R-API-086, Q-API-490, ADR-333)
 }
 
 // SourceSpeller is the optional interface of a Format whose items have more than one canonical spelling in a repository (OCI on a Docker Hub
@@ -2212,6 +2213,23 @@ type Protection struct {
 	Kind   string // ProtectedDistTag or ProtectedSuiteNewest
 	Detail string
 }
+
+// DependencyRanges is the optional interface of a Format whose versions name dependencies on packages of the same format (api-and-ui.md
+// R-API-086, Q-API-490, ADR-333): declaring it declares that they do. RangeHolds reads a range as a dependency writes it ("" for none) the
+// way the format's client reads it when it resolves, its pre-release rule included, and answers RangeHolds, RangeOutside, or RangeUnknown
+// for a text the grammar does not read (an npm dist-tag, a malformed requirement); v "" is a name a version provides without a version
+// (Debian's Provides). "Used by" of a version's page marks each dependent's relations with it; the API answers a format without it no
+// dependents and the filter dependsOn refuses it. Validate refuses it on a format without a view; kit check 11 holds it to its fixture's
+// Ranges (one case of each verdict and one of the range ""), or a format without it to NoDependencies.
+type DependencyRanges interface {
+	RangeHolds(rng, v string) RangeVerdict
+}
+
+// RangeVerdict is the answer of DependencyRanges.RangeHolds: RangeUnknown (the zero value), RangeHolds or RangeOutside; String is the
+// word of the API's `holds` (unknown, yes, no).
+type RangeVerdict uint8
+
+func (v RangeVerdict) String() string
 
 // ServeFactsKeyer names, for a path of a repository, the rows the format's ServeCheck decides on, or the zero key when it
 // wants none (Q-ARCH-291). The item lookup of a download reads them in its own statement and returns them with the item as
@@ -2790,9 +2808,9 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`); the core never asks the format value (the architecture test allows
-that assertion in `CapabilitiesOf` alone). Today there are twenty: `ItemsRestorer`, `RemovalLocker`, `ServeFactsKeyer` (`Capabilities.ServeFacts`, Q-ARCH-291), `ViewSizer` (`Capabilities.ViewSizer`, [ADR-177](../decisions.md#adr-177--the-format-contract-gains-the-optional-viewsizer-for-the-size-of-a-version-that-is-not-the-sum-of-its-files)), `ViewEmbedder` (`Capabilities.ViewEmbedder` with the names `EmbeddedIcon` and `EmbeddedLicense`, [ADR-293](../decisions.md#adr-293--the-format-contract-gains-the-kind-of-an-install-template-and-the-reader-of-the-files-a-package-embeds-for-the-screens)), `ScreenPublisher` (`Capabilities.ScreenPublisher`, the same ADR), `VersionLiner` (`Capabilities.VersionLine`, with the problem text
+that assertion in `CapabilitiesOf` alone). Today there are twenty-one: `ItemsRestorer`, `RemovalLocker`, `ServeFactsKeyer` (`Capabilities.ServeFacts`, Q-ARCH-291), `ViewSizer` (`Capabilities.ViewSizer`, [ADR-177](../decisions.md#adr-177--the-format-contract-gains-the-optional-viewsizer-for-the-size-of-a-version-that-is-not-the-sum-of-its-files)), `ViewEmbedder` (`Capabilities.ViewEmbedder` with the names `EmbeddedIcon` and `EmbeddedLicense`, [ADR-293](../decisions.md#adr-293--the-format-contract-gains-the-kind-of-an-install-template-and-the-reader-of-the-files-a-package-embeds-for-the-screens)), `ScreenPublisher` (`Capabilities.ScreenPublisher`, the same ADR), `VersionLiner` (`Capabilities.VersionLine`, with the problem text
 `NoVersionLine`) and `CleanupProtector` (`Capabilities.CleanupProtector`, with `Protection` and its kinds `ProtectedDistTag` and
-`ProtectedSuiteNewest`; both [ADR-331](../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules)) and `ViewRanker` (`Capabilities.ViewRanker`, [ADR-287](../decisions.md#adr-287--the-format-contract-gains-the-ranked-package-search-the-namespaces-of-a-formats-names-and-what-an-upstream-tells-beside-a-package)) on the format, `Discoverer`,
+`ProtectedSuiteNewest`; both [ADR-331](../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules)), `DependencyRanges` (`Capabilities.DependencyRanges`, with `RangeVerdict` and its values `RangeHolds`, `RangeOutside` and `RangeUnknown`, [ADR-333](../decisions.md#adr-333--the-format-contract-gains-how-a-formats-client-reads-a-dependencys-range)) and `ViewRanker` (`Capabilities.ViewRanker`, [ADR-287](../decisions.md#adr-287--the-format-contract-gains-the-ranked-package-search-the-namespaces-of-a-formats-names-and-what-an-upstream-tells-beside-a-package)) on the format, `Discoverer`,
 `FillInspector` with `FillStreamer` (`RemoteCaps.FillStreams`, Q-ARCH-267), `MirrorLister`, `Authenticator`, `Revalidator`, `FactsGate`, `DigestAddressed` (`RemoteCaps.Digests`,
 [ADR-319](../decisions.md#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream)), `SharedContent` (`RemoteCaps.Shared`, [Q-OCI-280](formats/oci.md#q-oci-280--a-remote-links-a-blob-another-image-name-holds-instead-of-fetching-it-again)) and `NameServer` (`RemoteCaps.Names`, [ADR-172](../decisions.md#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote)) on its remote adapter (`Capabilities.Remote`, Q-ARCH-267, Q-ARCH-268, Q-ARCH-284,
 [ADR-161](../decisions.md#adr-161--the-format-contract-gains-the-registry-root-the-upstream-handshake-head-revalidation-and-upload-sessions)), and

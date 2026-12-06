@@ -2113,6 +2113,14 @@ Acceptance criteria:
 - End-to-end (the leg `deb`, about 10 s): `apt-get install` through the virtual repository of a refused package answers apt's "Unable to
   locate package", an allowed one installs.
 
+## Used by
+
+"Used by" of a version's page ([api-and-ui.md](../api-and-ui.md) R-API-086, Q-API-490, [ADR-333](../../decisions.md#adr-333--the-format-contract-gains-how-a-formats-client-reads-a-dependencys-range)) holds each relation's constraint against the version by dpkg's order
+(`RangeHolds` of [dependencies.go](../../../internal/formats/deb/dependencies.go)): `<<`, `<=`, `=`, `>=`, `>>` (the obsolete `<` and
+`>` as `<=` and `>=`), a relation without a constraint every version. A relation on a name the version provides is held against the
+version its `Provides` names for it, which the table keeps alone (`mail-transport-agent (= 2.1)` is kept as `2.1`); a name provided without
+a version holds only a relation without a constraint, and a name only another version provides holds nothing (Debian Policy 7.5).
+
 ## Cleanup rules
 
 A cleanup rule ([storage.md](../storage.md) R-STOR-038, [ADR-331](../../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules)) offers no condition over a Debian version's major and minor: the upstream part is free text (`2024a`, a date

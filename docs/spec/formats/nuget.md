@@ -2940,6 +2940,15 @@ Acceptance criteria:
   left (`TestR_NUGET_039_AVersionStoredBeforeTheReaderIsReadByItsJob`); the members on a replica of the role `api` (R-NUGET-038's case).
 - Web unit (`package-version.spec.ts`): the three notes with their files, none for a package that runs nothing.
 
+## Used by
+
+"Used by" of a version's page ([api-and-ui.md](../api-and-ui.md) R-API-086, Q-API-490, [ADR-333](../../decisions.md#adr-333--the-format-contract-gains-how-a-formats-client-reads-a-dependencys-range)) holds each dependent's range against the version as NuGet's restore does
+(`RangeHolds` of [dependencies.go](../../../internal/formats/nuget/dependencies.go), `Range.Resolves`): the interval notation, a bare
+version an inclusive minimum, a dependency without a range any version, and a pre-release only for a range one of whose bounds is a
+pre-release. Verified with the .NET SDK 10.0.403: against a feed that held only 1.5.0-beta, `[1.0,2.0)`, `1.0` and a dependency without a
+range failed with NU1103 ("Unable to find a stable package"), `[1.0,2.0-0)` and `[1.0-0,2.0)` restored it. A push refuses a range NuGet
+does not read (R-NUGET-004), so a stored dependency is read; a floating range is **range not read**.
+
 ## Cleanup rules
 
 A cleanup rule ([storage.md](../storage.md) R-STOR-038, [ADR-331](../../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules)) reads a NuGet version's line as its first three numbers (a missing one `0`), one line; a fourth number sorts

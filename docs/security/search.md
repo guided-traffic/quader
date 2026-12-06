@@ -62,7 +62,7 @@ what the browser keeps.
 
 ## Who depends on a package
 
-"Used by" of a version's page (`GET /api/v1/packages/{packageId}/dependents`) and the package list's filter `dependsOn` read across
+"Used by" of a version's page (`GET /api/v1/packages/{packageId}/versions/{version}/dependents`) and the package list's filter `dependsOn` read across
 every project too ([api-and-ui.md](../spec/api-and-ui.md) R-API-086, Q-API-458). Subject: which packages depend on a name, with the range
 and the kind each asks for, all of it a publisher's text in a version the caller may read.
 
@@ -71,8 +71,13 @@ and the kind each asks for, all of it a publisher's text in a version the caller
   (repo_id, name)` for those alone. A dependent in a repository the caller may not read is not listed, not counted (`total`) and not
   read, so it adds nothing to the time either (measured: 5,000 hidden dependents beside 5,000 readable ones, 23 ms against 31 ms for a
   reader of both).
-- The answer depends on nothing the caller may not read: the package's own versions are not asked, so a name no visible repository holds
-  is answered as one that is held. The names a Debian package provides are read from its visible versions only.
+- The version on the page is read as every read of a version: one the caller may not read answers `404`, the same answer as a version
+  that does not exist, so the read tells no more than the version's own page. The marks (Q-API-490) hold each dependent's ranges against
+  that version and against the names its visible rows provide, and choose among the dependent's versions in the repositories the caller
+  reads, by the same visibility as the list: neither the version shown nor a mark depends on a version the caller may not read. The
+  planner may find the ≤ 50 shown dependents by the index on the name alone and test the repository on the package row (measured with
+  50,000 packages): a package of the same name in a repository the caller may not read is then probed, one row per name and repository,
+  never its versions or relations. The names a Debian package provides are read from its visible versions only.
 - `whole` says whether the caller reads every repository of the format whole. It is the same for every package and says nothing of a
   dependent; what it tells is that a repository of the format exists that the caller reads only in part or not at all.
 - The texts (names, ranges, kinds) are shown as text, never as markup; a name is a link only to the dependent's page in Quader.

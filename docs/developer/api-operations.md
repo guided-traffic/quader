@@ -566,7 +566,7 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `GET /api/v1/packages/namespace` | `getPackageNamespace` | public; who may publish into a namespace |
 | `GET /api/v1/packages/lookup` | `lookupPackage` | public; as above |
 | `GET /api/v1/packages/{packageId}` | `getPackage` | public; as above |
-| `GET /api/v1/packages/{packageId}/dependents` | `listPackageDependents` | public; list the packages that depend on a package |
+| `GET /api/v1/packages/{packageId}/versions/{version}/dependents` | `listPackageVersionDependents` | public; list the packages that depend on a package, each marked whether its range holds the version |
 | `GET /api/v1/packages/{packageId}/versions` | `listPackageVersions` | public; as above |
 | `GET /api/v1/packages/{packageId}/versions/{version}` | `getPackageVersion` | public; as above |
 | `GET /api/v1/packages/{packageId}/versions/{version}/readme` | `getPackageVersionReadme` | public; as above |

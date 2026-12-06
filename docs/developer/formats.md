@@ -103,7 +103,9 @@ names no versions (R-EP-016, Q-EP-61); the bridge is `formathost.ViewAdapters.St
 virtual repository nor a format without an adapter. Kit check 11 holds the adapter (`Compare` a total order over the fixture's sample versions, `SortKey` ordering them and a string that is no version as `Compare` does with one key per string, `Prerelease` answering exactly the
 fixture's `Prereleases` over the sample, each a version the format ranks, and false for a string that is no version, or the fixture's
 `NoPrereleases` saying why the format has none, the fixture's `Lines` read exactly by the format's `formats.VersionLiner` or the
-fixture's `NoVersionLine` saying why it has none, `Withheld` and `Stored` over an empty repository and over a seeded package).
+fixture's `NoVersionLine` saying why it has none, the fixture's `Ranges` answered exactly by the format's `formats.DependencyRanges`, with
+at least one case of each verdict and one of the range `""`, or the fixture's `NoDependencies` saying why its versions name none,
+`Withheld` and `Stored` over an empty repository and over a seeded package).
 
 **Cleanup rules: version line and protections** ([storage.md](../spec/storage.md) R-STOR-038, ADR-331). Two optional interfaces in
 [cleanup.go](../../internal/formats/cleanup.go) give the cleanup rules what only a format knows. `VersionLiner.VersionLine(version)` reads a
@@ -754,6 +756,15 @@ the item store, [oci.md](oci.md#upload-sessions-r-stor-011); the in-memory host 
    fails otherwise). Where some of its versions must outlive every cleanup rule (a tag clients resolve, the newest an index lists), it
    implements `formats.CleanupProtector` with a unit test, and adds its row to the table of [The package view](#the-package-view) and to
    the format's spec page ([storage.md](../spec/storage.md) R-STOR-038, ADR-331).
+   A format with a package view says whether its versions name dependencies on its own packages: it implements
+   `formats.DependencyRanges` in its `dependencies.go` with a table test (`RangeHolds` as its client reads a range when it resolves,
+   checked against that client, and `RangeUnknown` for what its grammar does not read) and names four to eight `Ranges` of its kit
+   sample, or names `NoDependencies` in its View fixture (kit check 11 fails otherwise). With dependencies it also adds its extractor and
+   `DependencySource` in `internal/formatdata/<id>`, the `Source` in `dependencySources` of
+   [wire_remote_describe.go](../../internal/app/wire_remote_describe.go) (`TestR_API_086_EveryFormatWithDependenciesHasItsRangeAndItsSource`
+   fails otherwise), and its ID to `LINKED_DEPENDENCIES` of
+   [package-version-view.ts](../../web/src/app/views/packages/package-version-view.ts), the formats whose Dependencies block links and
+   whose version page shows **Used by** ([packages.md](packages.md#who-depends-on-a-package), api-and-ui.md R-API-086, ADR-333).
 3. If it has side tables: add the migration ([database.md](database.md)), the port interface in the format package, the implementation in
    `internal/formatdata/<id>` (domain layer, sqlc statements in `queries/`), and its constructor in `formatPorts` in
    [wire_formats.go](../../internal/app/wire_formats.go).

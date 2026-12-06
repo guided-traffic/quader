@@ -2336,6 +2336,52 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   and a third login for the database administrator, and against H-555 it buys nothing more than (a); (c) the worker replicas verify
   as a task: no second CronJob, but the internet-facing replicas would need read access to every backup, which R-BAK-015's split
   forbids. W79-C (web) builds on W79-A's OpenAPI shapes.
+- **W111-A built (#111, H-2223: Used-by marks whose range holds the version on the page), in a builder's worktree, landing pending.**
+  Two decisions the owner left to the development agent, **decided by the development agent**:
+  - D1, which version of a dependent stands on version V's page (rule: a version's page is where that version is judged; "simple by
+    default"). Options: (a) the newest that depends, as before, with its mark; **(b) the newest whose range holds V, where none does the
+    newest that depends, marked (chosen)**; (c) both on one line. Q-API-456 (the development agent's own choice of 2026-11-26) is revised.
+  - D2, how the three answers show on a line (rule: "simple by default, details on demand", green only for a positive status). Options:
+    **(a) a mark only for the exceptions, "other version" a neutral badge, "range not read" muted, the sentence with both values on hover
+    and focus, nothing where it holds (chosen)**; (b) a word on every line; (c) two groups. Q-UI-1708.
+  Built: `formats.DependencyRanges` (`RangeHolds(rng, v) RangeVerdict`), an optional interface of the contract, ContractVersion 20 kept
+  (ADR-333); declaring it declares that a format's versions name dependencies, so `dependents.Has`/`Formats` are gone and the API and the
+  filter `dependsOn` ask the capability; a test of `internal/app` ties it to the task `describe`'s readers (`dependencySources`).
+  Implementations: npm (node-semver loose without `includePrerelease`), NuGet (the interval, a pre-release only for a range with a
+  pre-release bound: `Range.AdmitsPrerelease`/`Resolves`), Debian (dpkg's order; a name provided without a version holds only a relation
+  without a constraint), Ansible Galaxy (`version.RequirementHolds`: `meets_requirements` with `LooseVersion` and the resolver's pinned
+  pre-release); a text the grammar does not read is `unknown`, never `no` (Q-API-490). Kit check 11: `Ranges` (one case of each verdict
+  and one of `""`) or `NoDependencies`, so a new format's cost is a method of a few lines plus four to eight fixture lines; the fixtures
+  of npm, NuGet, Debian, Ansible (ranges), OCI and ClamAV (`NoDependencies`). The read moved to
+  `GET /api/v1/packages/{packageId}/versions/{version}/dependents` (no alias; `404` for a version the caller may not read), each relation
+  with a required `holds` (`yes`, `no`, `unknown`); the page of 50 and `total` stay by name (`PackageViewDependents`), the marks read
+  `PackageViewDependentRanges` (each distinct relation's newest visible carrier among the ≤ 50 dependents shown, found by their key
+  `(repo_id, name)`) and `PackageViewProvidedBy` (the page version's own `Provides`, by the primary key); a versioned Debian `Provides`
+  is stored as its version alone, `dependents.Reader` 2, so the task re-reads every version of the four formats once. **No migration.**
+  The screen: `quader-used-by` takes the page's version (the section reads again when the head switches it), the marks after the range
+  they judge with a tooltip, the heading **Used by** with a help sign; the mark may wrap below its relation at 390 px. Docs: R-API-086,
+  Q-API-456 revised, Q-API-457 note, Q-API-490, Q-UI-1708, ADR-333, R-ARCH-008's contract block, H-2223 closed (taken out of the gaps),
+  the format pages (npm, NuGet, Debian, Ansible: "Used by"), packages.md, formats.md (check 11 and checklist step 2 with
+  `LINKED_DEPENDENCIES`), api-operations.md, security/search.md, the manual (Find packages › Details).
+  **NuGet's pre-release rule, checked against its client** (the planner's open point): the repo's `Satisfies` takes a pre-release like any
+  version; the .NET SDK 10.0.403 in the image `quader-e2e-nugetclients` does not. A local feed holding only Acme.Lib 1.5.0-beta: a
+  restore of `[1.0,2.0)`, `1.0`, `(,2.0)` and of a dependency without a range failed with NU1103 "Unable to find a stable package"
+  (also through a transitive `.nuspec` dependency), `[1.0,2.0-0)`, `[1.0-0,2.0)` and `[1.5.0-alpha,2.0)` restored 1.5.0-beta. The NuGet
+  implementation follows the client and its table test says so. Ansible's table (34 cases) was answered by ansible-core 2.21.6 itself.
+  Tests (tier, time, data): unit `TestR_API_086_NpmRangeHoldsAsNpmInstalls` (24 cases), `…_NuGetRangeHoldsAsRestoreResolves` (21),
+  `…_DebRangeHoldsAsDpkgCompares` (18), `…_AnsibleRequirementHoldsAsGalaxyResolves` (34), `…_Check11DependencyRanges` (the check's
+  defects), `…_UsedByShowsTheNewestVersionWhoseRangeHoldsThePagesVersion` (view, structs), `…_EveryFormatWithDependenciesHasItsRangeAndItsSource`
+  (app, registry): microseconds to milliseconds each, strings; kit check 11 adds microseconds per format; integration `packages`
+  (`TestR_API_086_UsedBy…` grew by three npm publishes of a few hundred bytes and five reads, about +0.5 s), `search` (two more plan
+  assertions on the rows already seeded, about +0.2 s), `deblocal` (`TestR_API_086_AProvidedNameHoldsTheVersionItsProvidesNames`, two
+  generated packages of a few hundred bytes, about 1 s); web unit `package-version.spec.ts` (+2 tests and the marks in one, milliseconds);
+  render seed `used-by.ts` +2 npm packages, 1 NuGet package and 2 collections (bytes). The CI legs gain about 2 s in all; with 25 formats
+  each new one adds its fixture lines, nothing to another leg. Three integration assertions that read the old path moved to the filter
+  `dependsOn` (`ansiblelocal`, `debremote`, one of `deblocal`: the packages they asked about hold no version, so no page).
+  Measured once (a measurement, not a test; `TestMeasureUsedBy`, 50,000 npm packages, 5,000 + 5,000 dependents, one with 300
+  versions in three ranges, the host at a load of 43 to 45 beside other builders): the marks' statement `PackageViewDependentRanges`
+  2.3 to 4.9 ms (350 rows), the page's statement 54 to 56 ms under that load, the read end to end 132 to 171 ms median (281 ms
+  slowest); the quiet figures of 2026-11-26 (31 ms) are not comparable, a quiet re-run is left (packages.md).
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
   `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,

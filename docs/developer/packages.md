@@ -150,22 +150,32 @@ repositories that hold it plus the virtual repositories that contain one of them
 
 ## Who depends on a package
 
-R-API-086, Q-API-455 to Q-API-459. The rows are kept in `package_dependencies` (migration 00139, [database.md](database.md#who-depends-on-what-00139));
-the read and the filter are the view's.
+R-API-086, Q-API-455 to Q-API-459, Q-API-490, Q-UI-1708, ADR-333. The rows are kept in `package_dependencies` (migration 00139,
+[database.md](database.md#who-depends-on-what-00139)); the read and the filter are the view's, the reading of a range is the format's.
 
 | Path | Responsibility |
 |---|---|
-| [internal/packages/dependents/](../../internal/packages/dependents) | `Dependency`, `Put` (replaces a version's rows and marks it read by the extractor's version `Reader`), `VersionOfItem`, `Has` and `Formats` (the formats whose versions name dependencies), and `Fill`, the entry of the task `describe` over each format's `Source` |
+| [internal/formats/dependencies.go](../../internal/formats/dependencies.go) | `DependencyRanges`, the optional interface by which a format declares that its versions name dependencies and reads a range as its client does (`RangeHolds`: `RangeHolds`, `RangeOutside`, `RangeUnknown`); the implementations are `dependencies.go` of [npm](../../internal/formats/npm/dependencies.go), [nuget](../../internal/formats/nuget/dependencies.go), [deb](../../internal/formats/deb/dependencies.go) and [ansible](../../internal/formats/ansible/dependencies.go) (over `version.RequirementHolds`) |
+| [internal/packages/dependents/](../../internal/packages/dependents) | `Dependency`, `Put` (replaces a version's rows and marks it read by the extractor's version `Reader`, 2 since a Debian `Provides` keeps its version alone), `VersionOfItem`, and `Fill`, the entry of the task `describe` over each format's `Source` |
 | `Dependencies` and `DependencySource` of [npm](../../internal/formatdata/npm/dependencies.go), [nuget](../../internal/formatdata/nuget/dependencies.go), [deb](../../internal/formatdata/deb/dependencies.go), [ansible](../../internal/formatdata/ansible/dependencies.go) | Each format's extractor over its own stored row, with the format's name rule, and the read of its rows for the task |
-| [internal/packages/view/dependents.go](../../internal/packages/view/dependents.go) | `Service.Dependents` (the repositories of the format the scope reads, the names the package provides, `PackageViewDependents`) and the filter `dependsOn` of `List` (`PackageViewDependentVersions`) |
-| [internal/api/v1/dependents_api.go](../../internal/api/v1/dependents_api.go) | `GET /api/v1/packages/{packageId}/dependents`, and the reading of `dependsOn` for the list |
+| [internal/packages/view/dependents.go](../../internal/packages/view/dependents.go) | `Service.Dependents` (the version on the page by `oneVersionHeld`, the repositories of the format the scope reads, the names the package provides, `PackageViewDependents` for the page of 50 and `total`, `PackageViewProvidedBy` and `PackageViewDependentRanges` for the marks; `marker.pick` chooses the newest version one of whose relations holds the version, each distinct relation read once through the adapter's `RangeReader`) and the filter `dependsOn` of `List` (`PackageViewDependentVersions`) |
+| [internal/api/v1/dependents_api.go](../../internal/api/v1/dependents_api.go) | `GET /api/v1/packages/{packageId}/versions/{version}/dependents`, and the reading of `dependsOn` for the list; both ask `formats.CapabilitiesFor(id).DependencyRanges` |
 | [web/src/app/views/packages/used-by.ts](../../web/src/app/views/packages/used-by.ts) | The section **Used by** of a version's page |
 
 **Where the rows are written.** In the transaction that writes the format's own row: npm's `Store.Publish` and `DescribeCached`, NuGet's
 `Store.InsertVersion` (a push and a fill), Debian's `RecordUpload` and `DescribeCached` (from the control paragraphs of every file of the
 version, by the item's version), Ansible Galaxy's `PutVersion`, `PutCachedVersion` and the reindex's `rebuildOne`. A new writer of one of
-those rows calls the format's `Dependencies` and `dependents.Put` beside it; a format that gains dependencies adds an extractor, a
-`Source`, its name to `dependents.formats`, a line in `startRemoteDescribe` and a unit case.
+those rows calls the format's `Dependencies` and `dependents.Put` beside it; a format that gains dependencies implements
+`formats.DependencyRanges` with its kit cases and adds an extractor, a `Source` in `dependencySources` and a unit case (the checklist of
+[formats.md](formats.md#how-to-add-a-format)).
+
+**The marks** (Q-API-456 as revised, Q-API-490). The first statement chooses the page of at most 50 dependents by name and counts them,
+as before. The second reads, for those dependents alone, each distinct relation `(kind, via, range)` with the newest visible version that
+carries it, and every relation of those versions: the newest version whose range holds the version on the page is among them, because a
+newer one with the same relation would hold it as well. Go reads each distinct range once and takes, per dependent, the newest such version
+one of whose relations holds, else the newest that depends. A relation on a name the version provides is held against the version that
+the page version's own `Provides` names (`PackageViewProvidedBy`, by the primary key); "" stands for a name provided without one, and
+the format decides what that holds.
 
 **Privacy and time.** The read takes the repositories of the format the scope reads, whole or row by row, and walks
 `package_dependencies_by_name (repo_id, name)` for those alone; the list's visibility (`whole`, `rows`, `withheld`) applies to each row
@@ -184,6 +194,20 @@ The statements alone (`EXPLAIN ANALYZE`, the reader): `PackageViewDependents` 25
 `PackageViewList` with the 5,000 ids 114 ms. Before the list was planned for its values when it carries ids (Q-API-459), the same list took
 1.5 s from the sixth request on (the cached generic plan compared every row with every id), and a hashed join tried in its place ran into
 the statement timeout under the generic plan.
+
+**Measured again with the marks** (2026-12-06, the same test and data, plus the package `lib` at 1.0.0 whose page is read and one
+dependent with 300 versions in three ranges, `^0.9.0`, `^1.0.0`, `^2.0.0`, the newest outside; `GET …/versions/1.0.0/dependents`).
+The host ran at a load of 43 to 45 on 20 cores beside other builders, so the end-to-end figures are not comparable with the quiet ones
+above; the statements' own times are the marks' share:
+
+| Caller | Used by (median, slowest of 12) | `PackageViewDependents` alone | `PackageViewDependentRanges` alone |
+|---|---|---|---|
+| reads both repositories | 171.2 ms, 281.2 ms | 56.2 ms | 4.9 ms (350 rows) |
+| reads the first only | 132.4 ms, 281.4 ms | 53.8 ms | 2.3 ms |
+
+The marks' statement reads the versions of the 50 shown dependents (350 rows, the one with 300 versions among them) and parses each
+distinct range once; it adds 2 to 5 ms beside the page's statement. Not measured on a quiet host: the end-to-end time of the read of a
+version (it adds the version's own lookup, `oneVersionHeld`).
 
 ## The list by content (Q-API-432)
 

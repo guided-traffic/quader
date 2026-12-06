@@ -62,7 +62,12 @@ file, each with its reason.
 | **Vulnerabilities** | Per repository, the grade card and the open findings, worst first ([Vulnerabilities](../security/vulnerabilities.md)) |
 | **Files** | Each file with its size, SHA-256 (**Copy SHA-256**), malware scan state and **Download** |
 | **Signatures** | The version's signatures and whether they verify ([Signatures](../security/signatures.md)) |
-| **Details** | Description, keywords, dependencies, an image's platforms, the format's own facts, authors, and the repositories that hold it |
+| **Details** | Description, keywords, dependencies, **Used by**, an image's platforms, the format's own facts, authors, and the repositories that hold it |
+
+**Used by** (npm, NuGet, APT, Ansible collections) lists the packages you may read that depend on the package, each by its newest version
+whose range includes the version on the page. A line is marked only where that is not so: **other version** where its range asks for
+another version (no version of it uses this one), **range not read** where the range is no version range the client reads, such as npm's
+`latest`. Point at the mark for the range and the version it was held against.
 
 ## The command of a version
 

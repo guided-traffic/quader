@@ -3851,6 +3851,40 @@ version strings by the engine: every format's grammar in one place.
 
 **Spec:** [storage.md](spec/storage.md) R-STOR-037 to R-STOR-042; [operations-and-observability.md](spec/operations-and-observability.md) R-OPS-019 (`cleanup-dispatch`).
 
+### ADR-333 · The format contract gains how a format's client reads a dependency's range
+
+**Status:** Decided by the development agent on 2026-12-06 under the owner's task #111 ("Used-by marks whose range holds the version", one
+of the eight global features of 2026-12-06 that come before the new formats of 2026-12-10). It adds to the frozen format contract and keeps
+`ContractVersion` 20.
+
+**Context.** "Used by" of a version's page ([api-and-ui.md](spec/api-and-ui.md) R-API-086) listed each dependent with the range it asks
+for and left the reader to judge whether that range holds the version on the page (H-2223). Each format writes ranges in its own grammar
+(node-semver, NuGet's intervals, Debian's constraints, ansible-galaxy's requirements) and resolves pre-releases by its own rule, and which
+formats name dependencies at all was a hard-coded list in `internal/packages/dependents`, outside the contract.
+
+**Decision.**
+- `formats.DependencyRanges` (`RangeHolds(rng, v string) RangeVerdict`) is an optional interface of a `Format`, found by `CapabilitiesOf`
+  (`Capabilities.DependencyRanges`); `RangeVerdict` is `RangeUnknown` (zero), `RangeHolds` or `RangeOutside`. Declaring it declares that the
+  format's versions name dependencies: the API's "Used by" and the filter `dependsOn` ask the capability, and a unit test of `internal/app`
+  holds it to the task `describe`'s readers. `Validate` refuses it on a format without a view.
+- Each implementation reads a range as its client does when it resolves: npm node-semver in loose mode without `includePrerelease`
+  (npm-package-arg and npm-pick-manifest of npm 11.20); NuGet the interval with a pre-release only for a range with a pre-release bound
+  (the .NET SDK 10.0.403 answered NU1103 otherwise); Debian dpkg's order, a name provided without a version holding only a relation without
+  a constraint (Debian Policy 7.5); Ansible Galaxy `meets_requirements` with `LooseVersion` and the resolver's pinned pre-release (ansible-core
+  2.21.6, every case of the table test compared with it). A text the grammar does not read is `RangeUnknown`, never outside.
+- Kit check 11 holds a format with a view to `Ranges` (at least one case of each verdict and one of the range `""`) or to `NoDependencies`
+  saying why its versions name none.
+
+**Consequences.** An addition: no format changes code to keep building. A new format's cost is a method of a few lines over its range
+parser and four to eight fixture lines; one without dependencies writes one sentence. The derived table keeps a versioned Debian `Provides`
+as its bare version (`dependents.Reader` 2), so the task `describe` reads every version of the four formats once.
+
+**Alternatives considered.** W-28's version range of the remote curation (`From`/`To` without a syntax): it reads none of the four
+grammars. Ranges parsed in the core per format name: every format's grammar in one place, against the contract's rule that behaviour of
+a format is the format's. A mark computed at the write and stored: the version on the page is not known at the write.
+
+**Spec:** [api-and-ui.md](spec/api-and-ui.md) R-API-086, Q-API-490; [architecture.md](spec/architecture.md) R-ARCH-008.
+
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
 **Status:** Decided by the owner's words of 2026-11-26 ("Wir brauchen eine Art Scan-Controller, der die Reihenfolge und Abfolge der
@@ -10469,10 +10503,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-190 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+191 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 190 questions</summary>
+<summary>Q-API: 191 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -10643,7 +10677,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-443](spec/api-and-ui.md#q-api-443--a-suggestion-is-marked-for-a-repository-the-caller-reads-whole) | A suggestion is marked for a repository the caller reads whole | Decided by the development agent on 2026-11-26 | (a) For the suggestions placed in a repository the caller reads whole, the latest version's candidates (`PackageViewLatest`) and the formats' summaries, one statement and one read per format | — |
 | [Q-API-444](spec/api-and-ui.md#q-api-444--a-helm-charts-deprecation-is-one-bit-of-its-configuration-every-reader-of-the-version-sees) | A Helm chart's deprecation is one bit of its configuration every reader of the version sees | Decided by the development agent on 2026-11-26 | (a) The flag is read with every summary, as a column of the statement `OCITagFacts` outside the gated configuration, and the filter reads it with `OCIViewDeprecated` | — |
 | [Q-API-455](spec/api-and-ui.md#q-api-455--who-depends-on-what-is-one-side-table-written-where-a-versions-facts-are-written) | Who depends on what is one side table, written where a version's facts are written | Decided by the development agent on 2026-11-26 | (a) One table `package_dependencies (version_id, repo_id, name, kind, range, provides)`, written by a Go extractor per format in the transaction that writes the format's row, and by an entry of the task `describe` for what was stored before | — |
-| [Q-API-456](spec/api-and-ui.md#q-api-456--used-by-lists-each-dependent-once-by-its-newest-version-that-depends-across-the-projects-the-reader-may-read) | Used by lists each dependent once, by its newest version that depends, across the projects the reader may read | Decided by the development agent on 2026-11-26 | (a), and a dependent's newest visible version is a release before a pre-release, the highest key first. | — |
+| [Q-API-456](spec/api-and-ui.md#q-api-456--used-by-lists-each-dependent-once-by-its-newest-version-that-uses-the-version-on-the-page-across-the-projects-the-reader-may-read) | Used by lists each dependent once, by its newest version that uses the version on the page, across the projects the reader may read | Decided by the development agent on 2026-11-26 | (b), and a dependent's newest visible version is a release before a pre-release, the highest key first. | — |
 | [Q-API-457](spec/api-and-ui.md#q-api-457--a-debian-package-is-used-under-the-names-it-provides-and-every-alternative-counts) | A Debian package is used under the names it provides, and every alternative counts | Decided by the development agent on 2026-11-26 | (a) Every alternative is a row; the architecture qualifier is dropped; a package is used under its own name and under the names its visible versions provide, one step | — |
 | [Q-API-458](spec/api-and-ui.md#q-api-458--a-dependent-the-reader-may-not-read-is-not-read) | A dependent the reader may not read is not read | Decided by the development agent on 2026-11-26 | (a) The repositories the reader may read are decided first (the package list's scope); the statement walks the index `(repo_id, name)` for those alone and then applies the list's row visibility | — |
 | [Q-API-459](spec/api-and-ui.md#q-api-459--the-list-filters-by-dependson-as-by-keyword-planned-for-its-values) | The list filters by dependsOn as by keyword, planned for its values | Decided by the development agent on 2026-11-26 | (a): `packages()` sets `plan_cache_mode = force_custom_plan` for the transaction of the list statement when the request carries a search's, a keyword's, the deprecated filter's or dependsOn's ids, as the suggestions do (R-API-064). | — |
@@ -10666,6 +10700,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-487](spec/api-and-ui.md#q-api-487--a-stale-bastion-withholds-the-green-it-cannot-vouch-for) | A stale Bastion withholds the green it cannot vouch for | Decided by the development agent on 2026-12-01 (the status badges' package 2) | (a) While the replica's state is stale (R-BAS-111) a clean check of a green class reads **Checked** with the plain shield and a grade S, A or B **N/A · Not checked**; a grade C to E, an overdue check, malware and a verified signature stay | — |
 | [Q-API-488](spec/api-and-ui.md#q-api-488--a-snippet-names-the-distributing-bastions-host-else-this-installations) | A snippet names the distributing Bastion's host, else this installation's | Decided by the development agent on 2026-12-01 (the status badges' package 2) | (a) The host of a Bastion that distributes the repository, the first chosen with a select **Host** where several do; else this installation's base URL; a Bastion's pages name the Bastion | — |
 | [Q-API-489](spec/api-and-ui.md#q-api-489--a-narrowed-read-is-compiled-into-the-statement-patterns-as-regular-expressions-the-formats-names-as-rewrite-rules) | A narrowed read is compiled into the statement: patterns as regular expressions, the formats' names as rewrite rules | Decided by the development agent on 2026-12-03 (decision #15 of the open-decisions plan, under the owner's rule "enterprise defaults, generous") | (a) Compile the decision into data the statement applies | [ADR-328](#adr-328--a-format-states-its-documents-paths-and-its-names-other-spellings-as-rewrite-rules-and-a-read-scope-compiles-its-rows) |
+| [Q-API-490](spec/api-and-ui.md#q-api-490--a-dependencys-range-is-read-as-the-formats-client-reads-it-and-what-it-cannot-read-is-unknown) | A dependency's range is read as the format's client reads it, and what it cannot read is unknown | Decided by the development agent on 2026-12-06 (#111, the planner's choices of W111) | (a) Each format reads its ranges as its client does when it resolves, through an optional interface of the format contract (`formats.DependencyRanges`, ADR-333), and answers `unknown` for a text its grammar does not read | [ADR-333](#adr-333--the-format-contract-gains-how-a-formats-client-reads-a-dependencys-range) |
 
 </details>
 
@@ -15119,6 +15154,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1705](spec/api-and-ui.md#q-ui-1705--a-setting-that-follows-the-installation-is-a-choice-that-names-the-installations-figure) | A setting that follows the installation is a choice that names the installation's figure | Decided by the development agent under the owner's rule "a default is a value in the field" (2026-11-12) | (a): [inherited-setting.ts](../web/src/app/features/repositories/inherited-setting.ts), named by the setting's pointer in `InstallationValues`. | — |
 | [Q-UI-1706](spec/api-and-ui.md#q-ui-1706--a-remotes-cache-expiry-is-a-choice-whose-default-keeps-every-file) | A remote's cache expiry is a choice whose default keeps every file | Decided by the development agent under the same rule | — | — |
 | [Q-UI-1707](spec/api-and-ui.md#q-ui-1707--a-packages-versions-are-read-again-for-the-marks-of-a-cleanup-run) | A package's versions are read again for the marks of a cleanup run | Decided by the development agent under the owner's rule "no view needs a reload" (2026-11-24) | — | — |
+| [Q-UI-1708](spec/api-and-ui.md#q-ui-1708--a-list-shows-vulnerabilities-and-malware-scan-apart-where-it-has-the-room-and-joined-where-it-has-not-each-line-naming-its-subject) | A list shows Vulnerabilities and Malware scan apart where it has the room and joined where it has not, each line naming its subject | Decided by the owner on 2026-12-06 | — | — |
+| [Q-UI-1708](spec/api-and-ui.md#q-ui-1708--used-by-marks-only-a-range-that-does-not-hold-the-version-or-cannot-be-read) | Used by marks only a range that does not hold the version or cannot be read | Decided by the development agent on 2026-12-06 | (a) A mark only for the exceptions: **other version**, a neutral badge, where the range does not hold; **range not read**, muted, where it cannot be told; nothing where it holds; the sentence with both values on hover and focus | — |
 
 </details>
 

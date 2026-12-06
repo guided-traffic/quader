@@ -2788,19 +2788,26 @@ are read by an entry of the task `describe` from the same stored rows, without r
 while a version is left, a batch of 100 versions per transaction, the cursor saved after each. Until it has run, a version stored before
 has no dependents and is in no list filtered by `dependsOn`; its own Dependencies block is unchanged (it reads the version's metadata).
 
-**The read** ([Q-API-456](#q-api-456--used-by-lists-each-dependent-once-by-its-newest-version-that-depends-across-the-projects-the-reader-may-read),
-[Q-API-458](#q-api-458--a-dependent-the-reader-may-not-read-is-not-read)):
-- `GET /api/v1/packages/{packageId}/dependents` answers the packages of the format that depend on the package's name, or on a name its
-  visible versions provide (Debian, [Q-API-457](#q-api-457--a-debian-package-is-used-under-the-names-it-provides-and-every-alternative-counts)),
-  in the repositories the caller may read: each once, by its newest visible version that depends (a release before a pre-release), with
-  that version's relations (`kind`, `range`, `via`: the name asked for), at most 50 by name, and `total`, the count of them all. The scope
-  is the package list's (the endpoint's exposure included); `project` narrows it to a project's repositories as the list does.
+**The read** ([Q-API-456](#q-api-456--used-by-lists-each-dependent-once-by-its-newest-version-that-uses-the-version-on-the-page-across-the-projects-the-reader-may-read),
+[Q-API-458](#q-api-458--a-dependent-the-reader-may-not-read-is-not-read), [Q-API-490](#q-api-490--a-dependencys-range-is-read-as-the-formats-client-reads-it-and-what-it-cannot-read-is-unknown)):
+- `GET /api/v1/packages/{packageId}/versions/{version}/dependents` answers the packages of the format that depend on the package's name,
+  or on a name its visible versions provide (Debian, [Q-API-457](#q-api-457--a-debian-package-is-used-under-the-names-it-provides-and-every-alternative-counts)),
+  in the repositories the caller may read: each once, by its newest visible version whose range holds `version`, and where none does by
+  its newest visible version that depends (a release before a pre-release), with that version's relations (`kind`, `range`, `via`: the
+  name asked for, `holds`), at most 50 by name, and `total`, the count of them all. The scope is the package list's (the endpoint's
+  exposure included); `project` narrows it to a project's repositories as the list does. A version the caller may not read answers `404`,
+  as every read of a version.
+- `holds` is `yes`, `no` or `unknown`: whether the range holds `version` the way the format's client reads it when it resolves, its rule
+  for a pre-release included (Q-API-490), from the format's `formats.DependencyRanges`; `unknown` for a text the format's grammar does not
+  read (an npm dist-tag such as `latest`, a git address, a requirement ansible-galaxy fails on), never `no`. A relation on a name the
+  version provides is held against the version its `Provides` names for that name (a name provided without a version holds only a
+  relation without a constraint, Debian Policy 7.5); a name only another version of the package provides holds nothing.
 - A dependent in a repository the caller may not read is neither listed nor counted, and is not read: the repositories are decided first,
-  and the statement walks the index `package_dependencies_by_name (repo_id, name)` for those alone. The answer depends on nothing the
-  caller may not read: a name no visible repository holds has its dependents answered all the same. `whole` says whether the caller reads
-  every repository of the format whole, the same for every package of the format.
-- "Used by" lists the packages that depend on the package, with the range each asks for; whether that range holds the version on the
-  page is not decided ([H-2223](#h-2223--used-by-does-not-say-whether-a-dependents-range-holds-the-version-on-the-page)).
+  and the statement walks the index `package_dependencies_by_name (repo_id, name)` for those alone; the versions the marks choose from
+  are read for the dependents of the page alone, by their key in those repositories, with the same visibility. `whole` says whether the
+  caller reads every repository of the format whole, the same for every package of the format.
+- Which formats name dependencies is the format's declaration (`formats.DependencyRanges`, ADR-333): a format without it answers no
+  dependents, and the filter `dependsOn` refuses it.
 - `GET /api/v1/packages?format=<one format with dependencies>&dependsOn=<name>` keeps the packages with a visible version that depends on
   it, the same packages; a format without dependencies, or none or several, answers `400`
   ([Q-API-459](#q-api-459--the-list-filters-by-dependson-as-by-keyword-planned-for-its-values)).
@@ -2809,32 +2816,50 @@ has no dependents and is in no list filtered by `dependsOn`; its own Dependencie
 **The screen** ([Q-UI-1350](#q-ui-1350--used-by-stands-under-the-dependencies-in-their-block),
 [Q-UI-1351](#q-ui-1351--past-50-the-section-says-how-many-more-and-leads-to-the-projects-package-list)): the tab **Details** of a version's
 page shows **Used by** right after **Dependencies**, in npm, NuGet, Debian and Ansible Galaxy (an Ansible role has none): one line per
-dependent, its name a link to its version that depends, the version, then each relation as the format names it (the kind, the name it
-asks for where it is a name the package provides, the range muted). Past 50: "and N more." and **Packages of this project that use it**,
+dependent, its name a link to its version that uses the version on the page (else its newest that depends), the version, then each
+relation as the format names it (the kind, the name it asks for where it is a name the package provides, the range muted), and a mark only
+where the range does not hold the version: **other version**, a neutral badge, or **range not read**, muted, each with its sentence on
+hover and focus ("^2.0.0 does not include 1.4.0."; "latest is no version range npm reads: whether it takes 1.4.0 is not known.";
+[Q-UI-1708](#q-ui-1708--used-by-marks-only-a-range-that-does-not-hold-the-version-or-cannot-be-read)). The heading's help sign says that a line names the newest version that uses this one and that a mark
+stands only where a range asks for another version or cannot be read. Past 50: "and N more." and **Packages of this project that use it**,
 the project's package list filtered by `dependsOn`, where the filter is a chip **Depends on**. None: "No package the installation holds
 depends on it." for a caller who reads every repository of the format whole, else "No package you may read depends on it." It reads again
-while it is seen (R-UI-213).
+while it is seen (R-UI-213) and when the head switches the version.
 
 Measured (2026-11-26, `TestMeasureUsedBy`, [packages.md](../developer/packages.md#who-depends-on-a-package)): with 50,000 npm packages of which
 5,000 depend on one name, the read answers in 31 ms for a caller who reads 10,000 dependents and in 23 ms for a reader of the repository
 of 5,000 beside a second one she may not read with 5,000 more; the list filtered by `dependsOn` in 150 to 160 ms, the list without the
-filter in 270 to 290 ms on the same data.
+filter in 270 to 290 ms on the same data. With the marks (2026-12-06, a dependent of 300 versions in three ranges among them, on a host
+under a load of 43 to 45 on 20 cores): the marks' statement takes 2 to 5 ms for the 50 dependents shown, beside 54 to 56 ms of the
+page's statement under that load ([packages.md](../developer/packages.md#who-depends-on-a-package)).
 
 Acceptance criteria:
 
 - Unit (`internal/formatdata/npm`, `nuget`, `deb`, `ansible`: `TestR_API_086_…`, microseconds each): what each format's extractor reads of
-  its stored row; `internal/packages/dependents`: a row is kept once within the bounds of the table.
+  its stored row (a versioned Debian `Provides` as its version alone); `internal/packages/dependents`: a row is kept once within the bounds
+  of the table.
+- Unit, the reading of a range (`TestR_API_086_NpmRangeHoldsAsNpmInstalls`, `…_NuGetRangeHoldsAsRestoreResolves`,
+  `…_DebRangeHoldsAsDpkgCompares`, `…_AnsibleRequirementHoldsAsGalaxyResolves`, microseconds each; the Ansible table compared case by
+  case with ansible-core 2.21.6, NuGet's pre-release rule with the .NET SDK 10.0.403); kit check 11 runs each format's `Ranges` or holds
+  its `NoDependencies` (`TestR_API_086_Check11DependencyRanges` for the check itself); `internal/packages/view`
+  (`TestR_API_086_UsedByShowsTheNewestVersionWhoseRangeHoldsThePagesVersion`): the pick and the provided names;
+  `internal/app` (`TestR_API_086_EveryFormatWithDependenciesHasItsRangeAndItsSource`): the declaration and the task's readers are one list.
 - Integration (`packages`, `TestR_API_086_UsedByListsThePackagesTheCallerMayReadThatDependOnAPackage`, about 9 s with a replica of the role
-  api and one of the role worker): the npm commit writes the rows; the read on the role api, each dependent once by its newest version with
-  its kinds; a dependent the caller may not read neither listed nor counted; the project; the filter `dependsOn` and its refusals; the task
-  writes the rows of versions stored without them.
+  api and one of the role worker): the npm commit writes the rows; the read of a version on the role api, each dependent once by its
+  newest version that holds it, else its newest, every relation marked (a range that holds, one that does not, a dist-tag, a pre-release);
+  a dependent the caller may not read neither listed nor counted, a version she may not read `404`; the project; the filter `dependsOn`
+  and its refusals; the task writes the rows of versions stored without them.
 - Integration, one assertion in the area of each writer: `deblocal` (`TestR_DEB_038_039_…`: a name a package provides, a qualifier dropped,
   the filter; `TestR_API_086_AnArchitecturesFileThatGoesTakesItsRelationsAlong`: one architecture's file deleted, the other's relations
-  left; the same name in `internal/formats/deb`, unit: the trash and the restore), `debremote` (`TestR_DEB_037_…`: the describe job), `ansiblelocal` (`TestR_ANS_060_…`), `nuget` (the push of `semver2Push`),
+  left; `TestR_API_086_AProvidedNameHoldsTheVersionItsProvidesNames`: a versioned and an unversioned `Provides` held against a
+  constraint, and the `404` of a version not held; the same name in `internal/formats/deb`, unit: the trash and the restore),
+  `debremote` (`TestR_DEB_037_…`: the describe job), `ansiblelocal` (`TestR_ANS_060_…`), `nuget` (the push of `semver2Push`),
   `npm` (`TestR_NPM_050_…`: the describe job), each read on the role api where the area reads.
 - Integration (`search`, `TestR_API_086_TheReadOfDependentsWalksTheIndexOfTheRepositoriesTheCallerMayRead`, about a second): both
-  statements walk `package_dependencies_by_name` by the repositories they are given.
-- Web unit (`package-version.spec.ts`, `package-list.spec.ts`): the section, its links and its sentences; the chip and the filter.
+  statements walk `package_dependencies_by_name` by the repositories they are given; the marks' statement finds the dependents of the page
+  by their key in those repositories, and both it and the provided names read relations by the primary key.
+- Web unit (`package-version.spec.ts`, `package-list.spec.ts`): the section, its links, its marks and their sentences, the read again for
+  a switched version; the chip and the filter.
 
 ### R-API-087 · A public package's status badge, for another site's page
 Priority: **P1** · Covers: quader-only
@@ -31658,21 +31683,25 @@ address is this installation's ([H-2221](#h-2221--a-helm-charts-dependencies-are
 format is added whose dependencies name packages of another format. **Applied in the spec:** R-API-086. Code:
 `internal/packages/dependents`, `Dependencies` of `internal/formatdata/{npm,nuget,deb,ansible}`.
 
-### Q-API-456 · Used by lists each dependent once, by its newest version that depends, across the projects the reader may read
+### Q-API-456 · Used by lists each dependent once, by its newest version that uses the version on the page, across the projects the reader may read
 
 Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
+**Revised on 2026-12-06 (#111, H-2223):** the version that stands is decision D1 of #111, which the owner left to the development agent;
+decided by the development agent under the owner's rule "simple by default, details on demand" and the purpose of a version's page
+(its vulnerabilities, its malware scan, its removal are judged there).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The packages that depend on the package's name, each by its newest visible version that does, with that version's kinds and ranges (chosen) | Galaxy's, nuget.org's and npmjs.com's list | One read for every version of the page; the range is shown, so the reader judges it | A dependent whose range excludes the version on the page is listed |
-| (b) Only those whose range holds the version on the page | "Who would install this version" | Exact for npm and NuGet | Each format's range grammar at the read (npm's, NuGet's intervals, Debian's constraints, Ansible's), per row; a different answer per version of one package |
-| (c) Every version of every dependent | Complete | — | A package with 300 versions fills the list |
+| (a) The packages that depend on the package's name, each by its newest visible version that does, with that version's kinds and ranges (the first choice) | Galaxy's, nuget.org's and npmjs.com's list | One read for every version of the page | `app` 4.0 asks `^2.0.0`, `app` 3.2 asks `^1.4.0`: the page of 1.4.0 shows 4.0 marked "other version", although 3.2, still stored and perhaps deployed, uses it |
+| (b) Each by its newest visible version whose range holds the version on the page; where none does, by its newest that depends, marked (chosen since 2026-12-06) | "Who uses this version", answered on every version's page | No false "no" on the page where a version is judged; the 50 and `total` stay by name | One more statement over the ≤ 50 dependents of the page (each distinct relation's newest carrier), a few ms; a different line per version of one package |
+| (c) Both: the newest, and under it the newest that uses the version | Exact | — | Two versions per line on every page, more text than either |
+| (d) Every version of every dependent | Complete | — | A package with 300 versions fills the list |
 
-**Choice:** (a), and a dependent's newest visible version is a release before a pre-release, the highest key first. The read runs across
+**Choice:** (b), and a dependent's newest visible version is a release before a pre-release, the highest key first. Whether a range holds
+the version is the format's client's reading ([Q-API-490](#q-api-490--a-dependencys-range-is-read-as-the-formats-client-reads-it-and-what-it-cannot-read-is-unknown)). The read runs across
 every project the reader may read, as the public registries' lists and as the rest of a version's page (its repositories are read across
 projects); the operation takes `project` for a caller that wants one project's, as the package list does. A package does not use itself.
-Revisit if the owner wants (b) for a format ([H-2223](#h-2223--used-by-does-not-say-whether-a-dependents-range-holds-the-version-on-the-page)).
-**Applied in the spec:** R-API-086.
+**Applied in the spec:** R-API-086. Code: `view.Service.Dependents`, `PackageViewDependentRanges`.
 
 ### Q-API-457 · A Debian package is used under the names it provides, and every alternative counts
 
@@ -31687,7 +31716,9 @@ Context: a Debian package depends on a virtual name (`mail-transport-agent`) tha
 | (c) (a) and the version of a versioned Provides held against the constraint | Exact | — | dpkg's version comparison per row at the read |
 
 **Choice:** (a). Pre-Depends, Depends, Recommends, Suggests and Enhances are uses, each its own kind; Breaks, Conflicts and Replaces are not.
-A version's rows are those of every file of it, each architecture's. **Applied in the spec:** R-API-086.
+A version's rows are those of every file of it, each architecture's. **Applied in the spec:** R-API-086. *Since 2026-12-06* (#111) the
+marks of "Used by" hold the version of a versioned `Provides` against the constraint, the part of (c) that answers a mark: the table keeps
+the provided version alone and dpkg's comparison runs once per distinct relation of the ≤ 50 dependents shown ([Q-API-490](#q-api-490--a-dependencys-range-is-read-as-the-formats-client-reads-it-and-what-it-cannot-read-is-unknown)).
 
 ### Q-API-458 · A dependent the reader may not read is not read
 
@@ -31722,6 +31753,29 @@ row while it is not asked.
 carries a search's, a keyword's, the deprecated filter's or dependsOn's ids, as the suggestions do (R-API-064). Measured with 50,000
 packages and 5,000 dependents: 150 to 160 ms, the slowest of twelve 172 ms. **Applied in the spec:** R-API-086. Code:
 `internal/packages/view/service.go`.
+
+### Q-API-490 · A dependency's range is read as the format's client reads it, and what it cannot read is unknown
+
+Status: **Decided by the development agent** on 2026-12-06 (#111, the planner's choices of W111) — selected from the options below; it
+stands until the owner objects.
+
+Context: "Used by" of a version marks whether each dependent's range holds that version (H-2223, now closed). The four formats write
+ranges in four grammars and treat pre-releases each its own way; a text that is no range (npm's `latest`) also occurs.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Each format reads its ranges as its client does when it resolves, through an optional interface of the format contract (`formats.DependencyRanges`, ADR-333), and answers `unknown` for a text its grammar does not read (chosen) | npm: node-semver loose, no `includePrerelease`; NuGet: the interval, a pre-release only for a range with a pre-release bound; Debian: dpkg's order; Ansible Galaxy: `meets_requirements` and the pinned pre-release | Exact as far as the range tells; a new format adds a method over its parser and its kit cases | Four readers; what the range alone does not tell (npm's dist-tags, Galaxy's `--pre`) stays `unknown` or follows the client's default |
+| (b) W-28's version range of the remote curation | One reader | — | It has no syntax (`From`/`To`): none of the four grammars, no `\|\|`, no `!=`, no pre-release rule |
+| (c) The interval alone, a pre-release like any version | Simpler | — | A page of `2.0.0-rc.1` would say an application asking `^1.0.0 \|\| >=2` uses it; npm and NuGet would not install it |
+
+**Choice:** (a). Verified against the clients: npm 11.20 (npm-package-arg reads a registry spec with `validRange(spec, true)`,
+npm-pick-manifest picks with `satisfies(ver, range, {loose: true})`); the .NET SDK 10.0.403 (a restore of `[1.0,2.0)`, `1.0` and a
+dependency without a range against a feed holding only 1.5.0-beta failed with NU1103 "Unable to find a stable package"; `[1.0,2.0-0)` and
+`[1.0-0,2.0)` took it); ansible-core 2.21.6 (every case of the table test answered by `meets_requirements` and the resolver's rule itself).
+`unknown` is never `no`: a mark says only what the range tells. A name a Debian version provides without a version holds only a relation
+without a constraint (Debian Policy 7.5). The derived table keeps a versioned `Provides` as its version alone (`dependents.Reader` 2).
+**Applied in the spec:** R-API-086. Code: `internal/formats/dependencies.go`, the `RangeHolds` of npm, NuGet, Debian and Ansible Galaxy,
+`version.RequirementHolds` of `internal/formats/ansible/version`.
 
 ### Q-API-465 · A unit's malware state is its deciding part's member, with three members of the unit
 
@@ -32021,6 +32075,21 @@ the section reads every project the reader may read (Q-API-456).
 | (c) The section narrowed to the project | Counts and list agree | — | A library's page in its own project would show none of the applications of other projects that use it |
 
 **Choice:** (a). The list shows the filter as the chip **Depends on**, which goes with the package type. **Applied in the spec:** R-API-086.
+
+### Q-UI-1708 · Used by marks only a range that does not hold the version or cannot be read
+
+Status: **Decided by the development agent** on 2026-12-06 — decision D2 of #111, which the owner left to the development agent; decided
+under his rule "simple by default, details on demand" (2026-11-12) and "green only for a positive status" (2026-11-02).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A mark only for the exceptions: **other version**, a neutral badge, where the range does not hold; **range not read**, muted, where it cannot be told; nothing where it holds; the sentence with both values on hover and focus (chosen) | The common line stays as it was | The few lines that need attention stand out; details on demand | A reader has to know that no mark means "holds": the heading's help sign says it once |
+| (b) A word on every line: "this version", "other version", "range not read" | Explicit | Nothing to know beforehand | Fifty identical badges on the common page; the exceptions disappear among them |
+| (c) Two groups, "Uses this version" and "Uses another version" | A split list | Clear grouping | The bound of 50 by name and "and N more" no longer fit two lists, and a third group for "cannot tell" |
+
+**Choice:** (a). With Q-API-456 (b) almost every dependent on a page holds its version, so a mark on every line would say nothing. The
+mark stands after the range it judges, per relation (NuGet's two framework ranges, npm's two fields each their own); the badge is the
+dependency block's neutral one (R-UI-221), never green. **Applied in the spec:** R-API-086. Code: `web/src/app/views/packages/used-by.ts`.
 
 ### Q-UI-1370 · A link to a screen whose script is gone loads its address from the server, and a failed navigation is said
 
@@ -36066,12 +36135,6 @@ Stage: R-API-086, Q-API-455, OCI. A chart's `Chart.yaml` names each dependency b
 `https://…`); the chart a dependency means is the chart at that address. Only an address of this installation names a package Quader
 holds, and resolving it needs the installation's base URLs at the write. Until it is built, a chart's page has no "Used by", and its
 Dependencies block lists its dependencies as text. Dormant: no chart repository format exists, charts are OCI artifacts.
-
-### H-2223 · Used by does not say whether a dependent's range holds the version on the page
-
-Stage: R-API-086, Q-API-456. Each dependent shows the range it asks for; a reader of version 1.x of a library sees an application that asks
-for `^2.0.0` beside one that asks for `^1.4.0`. Deciding it needs each format's range grammar at the read. Live on every page of a package
-with several majors.
 
 ### H-2224 · The worker's start asks every version of the formats whether it was read
 

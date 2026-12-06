@@ -2517,6 +2517,15 @@ Acceptance criteria:
 - `ansiblelocal` (integration): the task the screens' publish answers carries `No changelog found` for an archive without a changelog
   (in `TestR_ANS_061_…`).
 
+## Used by
+
+"Used by" of a version's page ([api-and-ui.md](../api-and-ui.md) R-API-086, Q-API-490, [ADR-333](../../decisions.md#adr-333--the-format-contract-gains-how-a-formats-client-reads-a-dependencys-range)) holds each dependent's requirement against the version as ansible-galaxy does when it resolves
+(`version.RequirementHolds` of [requirement.go](../../../internal/formats/ansible/version/requirement.go)): `meets_requirements`, the
+requirements joined by `,` and read in order, each an operator (`==`, `=`, `!=`, `>=`, `>`, `<=`, `<`) or none (`==`) and a version read
+loosely (`1.0` is 1.0.0, a fourth number dropped), `*` every version; and the resolver's rule that a pre-release holds only a requirement
+pinning exactly it. Nothing is trimmed: `>= 1.0` and an empty requirement, which ansible-galaxy fails on, are **range not read**. Every
+case of the table test was answered by ansible-core 2.21.6 itself.
+
 ## Cleanup rules
 
 A cleanup rule ([storage.md](../storage.md) R-STOR-038, [ADR-331](../../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules)) reads a collection's version line as SemVer: major, minor and patch, one line, a pre-release in its
