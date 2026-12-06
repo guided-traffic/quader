@@ -2075,6 +2075,16 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   before; S3 reports no free space); (b) #79 a scheduled `backup verify --latest` (H-555); (c) Galaxy's rest, #118 and #125; (d) none.
   **The owner's answer: "Dann bitte #68".** Next: a planner works #68 out against main; every choice it finds that his rules do not
   answer is presented to him one at a time before the build.
+- **The owner, 2026-12-06: "Bitte wird brauchen neue Aufgaben die du erledigen kannst um das Projekt weiter zu bringen. Wir wollen am
+  Donnerstag anfangen die fehlenden Registries zu implementieren und dazu wollen wir jetzt alle globalen Features fertig stellen. Bitte
+  gebinne mit der Vorlage von Entscheidungen damit du deine Arbeit fortsetzen kann."** — new formats start on Thursday 2026-12-10; until
+  then the global (format-independent) features are finished. The scope presented: 17 parked global positions, every gap re-checked
+  open on main; (a) build eight that a team or an operator meets — #68 storage quotas, #79 a scheduled `backup verify`, #32 a reserved
+  name prefix, #113 who may publish under a name (R-AUTHZ-024), #25 a second factor for the break-glass account, #43 runtimes' end of
+  life in the grade, #111 Used-by marks whose range holds the version, #99 a Bastion binary without the main installation's code — and
+  keep nine hardenings parked with a docs line (#29, #31, #33, #34, #47, #48, #49, #50, #101), recommended; (b) all 17; (c) #68, #79,
+  #32, #25 only. **The owner's answer: "Ja bitte plane jetzt die umsetzung der 8 Punkte".** Planners work each out against main; the
+  choices his rules do not answer are presented one at a time.
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
   `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,
