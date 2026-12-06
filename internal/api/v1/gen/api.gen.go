@@ -11559,7 +11559,7 @@ type BackupActiveRun struct {
 	Id           openapi_types.UUID `json:"id"`
 	LeaseExpired bool               `json:"leaseExpired"`
 
-	// Operation `create`, `delete` or `verify`.
+	// Operation `create` or `delete`.
 	Operation string    `json:"operation"`
 	StartedAt time.Time `json:"startedAt"`
 
@@ -11633,7 +11633,7 @@ type BackupRun struct {
 	// LeaseExpired True for a run in an active state whose lease has passed (R-BAK-010).
 	LeaseExpired bool `json:"leaseExpired"`
 
-	// Operation `create`, `delete` or `verify`.
+	// Operation `create` or `delete`.
 	Operation string `json:"operation"`
 
 	// Pod The pod of the run; a Job created by hand carries the name its creator chose.
@@ -11689,6 +11689,110 @@ type BackupSummary struct {
 
 	// Target The target of the newest run, as recorded; `null` before any run.
 	Target *string `json:"target"`
+
+	// Verification The scheduled verification of the target (R-BAK-019, Q-BAK-88). `overdue` is true when the newest verification is older
+	// than 1.5 times `expectedIntervalSeconds` (`backup.verify_expected_interval`), the condition of `QuaderBackupVerifyStale`;
+	// `null` before the first. `targetBehind` is true when the newest backup that verification found in the target was older,
+	// at the verification's end, than 1.5 times the backup's `expectedIntervalSeconds`, the condition of
+	// `QuaderBackupTargetBehind`: the run table may record a success the target does not hold; `null` while the newest
+	// verification found no backup. `backupLoginSeparate` is true when `database.backup_role` is set: only then can the backup
+	// not write this record (H-555).
+	Verification BackupVerificationStatus `json:"verification"`
+}
+
+// BackupVerification One row of `backup_verification` in the names of R-API-003 (R-BAK-019, Q-BAK-88).
+type BackupVerification struct {
+	// CompleteBackups The complete backups the target's listing held.
+	CompleteBackups int `json:"completeBackups"`
+
+	// Deep True for `--deep`, which downloads every pool object and recomputes its SHA-256.
+	Deep bool `json:"deep"`
+
+	// Error The stored problem object of a failed or interrupted verification; its `code` is stable (R-UI-042).
+	Error *map[string]interface{} `json:"error"`
+
+	// FindingsCount Every finding, also those beyond the first 1,000 that `result` stores. An empty target is one finding (`missing`).
+	FindingsCount int64              `json:"findingsCount"`
+	FinishedAt    time.Time          `json:"finishedAt"`
+	Id            openapi_types.UUID `json:"id"`
+
+	// JobName The Kubernetes Job of the pod; `null` outside a Job.
+	JobName *string `json:"jobName"`
+
+	// NewestBackup The newest complete backup in the target's listing; `null` when the target held none or the verification did not get as far as the listing.
+	NewestBackup  *BackupVerifiedBackup `json:"newestBackup"`
+	Pod           string                `json:"pod"`
+	QuaderVersion string                `json:"quaderVersion"`
+
+	// Result `verified` (the backup IDs), `findings` (the first 1,000: `kind`, `backupId`, `object`, `detail`), `findingsTruncated`, `notAuthenticated` and `superseded` (the backups retention deleted while they were being verified).
+	Result *map[string]interface{} `json:"result"`
+
+	// Scope `latest` (`--latest`), `all` (`--all`) or `backup` (one backup by its ID).
+	Scope     string    `json:"scope"`
+	StartedAt time.Time `json:"startedAt"`
+
+	// State `completed` (the verification ran to its end, with or without findings), `failed` (it could not end: the target did not answer, an unknown format, a stall; `error` says which) or `interrupted` (a SIGTERM).
+	State string `json:"state"`
+
+	// Target `s3://<bucket>/<prefix>` as recorded; never a credential.
+	Target string `json:"target"`
+
+	// Trigger `schedule` (the CronJob, or a Job made from it) or `manual`.
+	Trigger string `json:"trigger"`
+}
+
+// BackupVerificationLast The newest verification that ended `completed` or `failed`, in short form.
+type BackupVerificationLast struct {
+	// Error The stored problem object of a failed verification; its `code` is stable (R-UI-042).
+	Error         *map[string]interface{} `json:"error"`
+	FindingsCount int64                   `json:"findingsCount"`
+	FinishedAt    time.Time               `json:"finishedAt"`
+	Id            openapi_types.UUID      `json:"id"`
+	NewestBackup  *BackupVerifiedBackup   `json:"newestBackup"`
+	Pod           string                  `json:"pod"`
+
+	// State `completed` or `failed`.
+	State string `json:"state"`
+
+	// Trigger `schedule` or `manual`.
+	Trigger string `json:"trigger"`
+}
+
+// BackupVerificationList defines model for BackupVerificationList.
+type BackupVerificationList struct {
+	Items []BackupVerification `json:"items"`
+
+	// NextCursor Opaque; `null` on the last page.
+	NextCursor *string `json:"nextCursor"`
+
+	// Total Present with `includeTotal=true`.
+	Total *int64 `json:"total,omitempty"`
+}
+
+// BackupVerificationStatus The scheduled verification of the target (R-BAK-019, Q-BAK-88). `overdue` is true when the newest verification is older
+// than 1.5 times `expectedIntervalSeconds` (`backup.verify_expected_interval`), the condition of `QuaderBackupVerifyStale`;
+// `null` before the first. `targetBehind` is true when the newest backup that verification found in the target was older,
+// at the verification's end, than 1.5 times the backup's `expectedIntervalSeconds`, the condition of
+// `QuaderBackupTargetBehind`: the run table may record a success the target does not hold; `null` while the newest
+// verification found no backup. `backupLoginSeparate` is true when `database.backup_role` is set: only then can the backup
+// not write this record (H-555).
+type BackupVerificationStatus struct {
+	BackupLoginSeparate bool `json:"backupLoginSeparate"`
+
+	// ExpectedIntervalSeconds `backup.verify_expected_interval`, the value behind `quader_backup_verify_expected_interval_seconds`.
+	ExpectedIntervalSeconds int64                   `json:"expectedIntervalSeconds"`
+	Last                    *BackupVerificationLast `json:"last"`
+	Overdue                 *bool                   `json:"overdue"`
+	TargetBehind            *bool                   `json:"targetBehind"`
+}
+
+// BackupVerifiedBackup The newest complete backup the target's listing held when the verification ran.
+type BackupVerifiedBackup struct {
+	// Id The backup ID of R-BAK-002.
+	Id string `json:"id"`
+
+	// SnapshotAt `snapshotAt` of that backup's manifest.
+	SnapshotAt time.Time `json:"snapshotAt"`
 }
 
 // Banner defines model for Banner.
@@ -27896,7 +28000,7 @@ type ListStorageProblemsParamsState string
 
 // ListBackupRunsParams defines parameters for ListBackupRuns.
 type ListBackupRunsParams struct {
-	// Operation `create`, `delete` or `verify`.
+	// Operation `create` or `delete`.
 	Operation *string `form:"operation,omitempty" json:"operation,omitempty"`
 
 	// State One of the states of R-BAK-009, for example `failed` or `completed_with_warnings`.
@@ -27911,6 +28015,22 @@ type ListBackupRunsParams struct {
 	// StartedTo Runs started before this time.
 	StartedTo    *time.Time `form:"startedTo,omitempty" json:"startedTo,omitempty"`
 	IncludeTotal *bool      `form:"includeTotal,omitempty" json:"includeTotal,omitempty"`
+
+	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListBackupVerificationsParams defines parameters for ListBackupVerifications.
+type ListBackupVerificationsParams struct {
+	// State `completed`, `failed` or `interrupted`.
+	State *string `form:"state,omitempty" json:"state,omitempty"`
+
+	// Trigger `schedule` or `manual`.
+	Trigger      *string `form:"trigger,omitempty" json:"trigger,omitempty"`
+	IncludeTotal *bool   `form:"includeTotal,omitempty" json:"includeTotal,omitempty"`
 
 	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -30964,6 +31084,9 @@ type ServerInterface interface {
 	// GetBackupSummary Status of the backup job
 	// (GET /api/v1/system/backups/summary)
 	GetBackupSummary(w http.ResponseWriter, r *http.Request)
+	// ListBackupVerifications List backup verifications
+	// (GET /api/v1/system/backups/verifications)
+	ListBackupVerifications(w http.ResponseWriter, r *http.Request, params ListBackupVerificationsParams)
 	// GetBackupRun Read a backup run
 	// (GET /api/v1/system/backups/{runId})
 	GetBackupRun(w http.ResponseWriter, r *http.Request, runId BackupRunId)
@@ -51886,6 +52009,91 @@ func (siw *ServerInterfaceWrapper) GetBackupSummary(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// ListBackupVerifications operation middleware
+func (siw *ServerInterfaceWrapper) ListBackupVerifications(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListBackupVerificationsParams
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "trigger" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "trigger", r.URL.Query(), &params.Trigger, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "trigger"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "trigger", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "includeTotal" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "includeTotal", r.URL.Query(), &params.IncludeTotal, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "includeTotal"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "includeTotal", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListBackupVerifications(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetBackupRun operation middleware
 func (siw *ServerInterfaceWrapper) GetBackupRun(w http.ResponseWriter, r *http.Request) {
 
@@ -56173,6 +56381,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/delivery-requests/{requestId}/withdraw", wrapper.WithdrawDeliveryRequest)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/examinations/discard", wrapper.DiscardExaminations)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/backups", wrapper.ListBackupRuns)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/backups/verifications", wrapper.ListBackupVerifications)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/backups/summary", wrapper.GetBackupSummary)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/backups/{runId}", wrapper.GetBackupRun)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys", wrapper.ListDebSigningKeys)

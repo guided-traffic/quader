@@ -309,6 +309,12 @@ func backupRunBody(run backup.Run, now time.Time) gen.BackupRun {
 	return out
 }
 
+// ListBackupVerifications implements GET /api/v1/system/backups/verifications (R-API-050, Q-BAK-88). Its reader lands with the
+// verification record; until then it answers 503.
+func (s *Server) ListBackupVerifications(w http.ResponseWriter, r *http.Request, _ gen.ListBackupVerificationsParams) {
+	httpserver.Problem(w, r, errs.E(errs.Unavailable, errs.CodeUnavailable, "The backup verifications are not available on this replica."))
+}
+
 func backupProgressBody(p backup.Progress) gen.BackupProgress {
 	out := gen.BackupProgress{SnapshotOpenSince: p.SnapshotOpenSince}
 	if p.Phase != "" {

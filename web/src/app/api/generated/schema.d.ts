@@ -8282,7 +8282,8 @@ export interface paths {
         };
         /**
          * List backup runs
-         * @description The runs of the backup job (R-API-050, R-BAK-014), newest first: creates, deletes and verifies, from `backup_run`.
+         * @description The runs of the backup job (R-API-050, R-BAK-014), newest first: creates and deletes, from `backup_run`. A verification
+         *     is no run: its record is `GET /api/v1/system/backups/verifications`.
          *     The answer shows what the runs recorded in PostgreSQL; the replicas hold no target credential and never read the
          *     target, so the live contents of the target are `quader backup list`. `leaseExpired` is true for a run in an active
          *     state whose lease has passed; the next run will mark it `abandoned`. Cursor pagination (R-API-010) over
@@ -8290,6 +8291,33 @@ export interface paths {
          *     (Q-API-10): a manual run is `kubectl create job --from=cronjob/<name>`.
          */
         get: operations["listBackupRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/backups/verifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List backup verifications
+         * @description The verifications of the backup target (R-BAK-019, R-API-050, Q-BAK-88), newest first, from `backup_verification`: what
+         *     `quader backup verify` found in the target, written at its end with the replicas' database login, which the backup's own
+         *     login (`database.backup_role`) may read but not write, so a backup cannot record that its target is fine (H-555). The
+         *     scheduled CronJob `<fullname>-backup-verify` verifies the newest complete backup without a key; a manual run records
+         *     `trigger: manual`. A verification killed before its end records nothing; `QuaderBackupVerifyStale` reports the gap.
+         *     `result` holds the verified backups, the first 1,000 findings, `findingsTruncated`, `notAuthenticated` and `superseded`;
+         *     `findingsCount` counts every finding. Cursor pagination (R-API-010) over `(finishedAt, id)`; `includeTotal=true` adds
+         *     `total`.
+         */
+        get: operations["listBackupVerifications"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8311,7 +8339,10 @@ export interface paths {
          *     produced them, the target, the restore origin and the manual-run command (R-API-050, R-BAK-014). `overdue` is true
          *     when the last success is older than 1.5 times `expectedIntervalSeconds`, the condition on which `QuaderBackupStale`
          *     fires, so API, UI and alert agree; `null` when no run has succeeded. `storedBackups` and `retention` come from the
-         *     newest create or delete run that listed the target (Q-API-11) and are `null` until such a run exists.
+         *     newest create or delete run that listed the target (Q-API-11) and are `null` until such a run exists. `verification`
+         *     is the state of the scheduled verification of the target (R-BAK-019, Q-BAK-88): the newest verification that ended
+         *     `completed` or `failed`, its overdue mark after 1.5 times `verification.expectedIntervalSeconds` (the condition of
+         *     `QuaderBackupVerifyStale`) and `targetBehind`, the condition of `QuaderBackupTargetBehind`.
          */
         get: operations["getBackupSummary"];
         put?: never;
@@ -21281,7 +21312,7 @@ export interface components {
         BackupRun: {
             /** Format: uuid */
             id: string;
-            /** @description `create`, `delete` or `verify`. */
+            /** @description `create` or `delete`. */
             operation: string;
             /** @description The backup ID of R-BAK-002; `null` for a delete run of several backups. */
             backupId: string | null;
@@ -21334,7 +21365,7 @@ export interface components {
         BackupActiveRun: {
             /** Format: uuid */
             id: string;
-            /** @description `create`, `delete` or `verify`. */
+            /** @description `create` or `delete`. */
             operation: string;
             /** @description `starting`, `snapshot`, `copying`, `finalizing`, `pruning`, `completed`, `completed_with_warnings`, `failed`, `interrupted` or `abandoned` (R-BAK-009). */
             state: string;
@@ -21414,6 +21445,106 @@ export interface components {
             storedBackups: components["schemas"]["StoredBackups"] | null;
             restoredFrom: components["schemas"]["BackupRestoredFrom"] | null;
             manualRun: components["schemas"]["BackupManualRun"];
+            verification: components["schemas"]["BackupVerificationStatus"];
+        };
+        /** @description The newest complete backup the target's listing held when the verification ran. */
+        BackupVerifiedBackup: {
+            /** @description The backup ID of R-BAK-002. */
+            id: string;
+            /**
+             * Format: date-time
+             * @description `snapshotAt` of that backup's manifest.
+             */
+            snapshotAt: string;
+        };
+        /** @description One row of `backup_verification` in the names of R-API-003 (R-BAK-019, Q-BAK-88). */
+        BackupVerification: {
+            /** Format: uuid */
+            id: string;
+            /** @description `schedule` (the CronJob, or a Job made from it) or `manual`. */
+            trigger: string;
+            /** @description `latest` (`--latest`), `all` (`--all`) or `backup` (one backup by its ID). */
+            scope: string;
+            /** @description True for `--deep`, which downloads every pool object and recomputes its SHA-256. */
+            deep: boolean;
+            /** @description `s3://<bucket>/<prefix>` as recorded; never a credential. */
+            target: string;
+            pod: string;
+            /** @description The Kubernetes Job of the pod; `null` outside a Job. */
+            jobName: string | null;
+            quaderVersion: string;
+            /** @description `completed` (the verification ran to its end, with or without findings), `failed` (it could not end: the target did not answer, an unknown format, a stall; `error` says which) or `interrupted` (a SIGTERM). */
+            state: string;
+            /** @description The newest complete backup in the target's listing; `null` when the target held none or the verification did not get as far as the listing. */
+            newestBackup: components["schemas"]["BackupVerifiedBackup"] | null;
+            /** @description The complete backups the target's listing held. */
+            completeBackups: number;
+            /**
+             * Format: int64
+             * @description Every finding, also those beyond the first 1,000 that `result` stores. An empty target is one finding (`missing`).
+             */
+            findingsCount: number;
+            /** @description `verified` (the backup IDs), `findings` (the first 1,000: `kind`, `backupId`, `object`, `detail`), `findingsTruncated`, `notAuthenticated` and `superseded` (the backups retention deleted while they were being verified). */
+            result: {
+                [key: string]: unknown;
+            } | null;
+            /** @description The stored problem object of a failed or interrupted verification; its `code` is stable (R-UI-042). */
+            error: {
+                [key: string]: unknown;
+            } | null;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            finishedAt: string;
+        };
+        BackupVerificationList: {
+            items: components["schemas"]["BackupVerification"][];
+            /** @description Opaque; `null` on the last page. */
+            nextCursor: string | null;
+            /**
+             * Format: int64
+             * @description Present with `includeTotal=true`.
+             */
+            total?: number;
+        };
+        /** @description The newest verification that ended `completed` or `failed`, in short form. */
+        BackupVerificationLast: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            finishedAt: string;
+            /** @description `completed` or `failed`. */
+            state: string;
+            /** @description `schedule` or `manual`. */
+            trigger: string;
+            pod: string;
+            /** Format: int64 */
+            findingsCount: number;
+            newestBackup: components["schemas"]["BackupVerifiedBackup"] | null;
+            /** @description The stored problem object of a failed verification; its `code` is stable (R-UI-042). */
+            error: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /**
+         * @description The scheduled verification of the target (R-BAK-019, Q-BAK-88). `overdue` is true when the newest verification is older
+         *     than 1.5 times `expectedIntervalSeconds` (`backup.verify_expected_interval`), the condition of `QuaderBackupVerifyStale`;
+         *     `null` before the first. `targetBehind` is true when the newest backup that verification found in the target was older,
+         *     at the verification's end, than 1.5 times the backup's `expectedIntervalSeconds`, the condition of
+         *     `QuaderBackupTargetBehind`: the run table may record a success the target does not hold; `null` while the newest
+         *     verification found no backup. `backupLoginSeparate` is true when `database.backup_role` is set: only then can the backup
+         *     not write this record (H-555).
+         */
+        BackupVerificationStatus: {
+            /**
+             * Format: int64
+             * @description `backup.verify_expected_interval`, the value behind `quader_backup_verify_expected_interval_seconds`.
+             */
+            expectedIntervalSeconds: number;
+            overdue: boolean | null;
+            targetBehind: boolean | null;
+            backupLoginSeparate: boolean;
+            last: components["schemas"]["BackupVerificationLast"] | null;
         };
         /**
          * @description The settings of the Ansible Galaxy format, the `ansible` member of a repository document (R-REPO-004, R-ANS-019). The document
@@ -40520,7 +40651,7 @@ export interface operations {
     listBackupRuns: {
         parameters: {
             query?: {
-                /** @description `create`, `delete` or `verify`. */
+                /** @description `create` or `delete`. */
                 operation?: string;
                 /** @description One of the states of R-BAK-009, for example `failed` or `completed_with_warnings`. */
                 state?: string;
@@ -40592,6 +40723,79 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
+    listBackupVerifications: {
+        parameters: {
+            query?: {
+                /** @description `completed`, `failed` or `interrupted`. */
+                state?: string;
+                /** @description `schedule` or `manual`. */
+                trigger?: string;
+                includeTotal?: boolean;
+                /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of verifications. */
+            200: {
+                headers: {
+                    Link: components["headers"]["Link"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "01933d61-0a2c-7f10-8e4b-3c5d6e7f8a90",
+                     *           "trigger": "schedule",
+                     *           "scope": "latest",
+                     *           "deep": false,
+                     *           "target": "s3://quader-backups/quader",
+                     *           "pod": "quader-backup-verify-29886180-k2m4p",
+                     *           "jobName": "quader-backup-verify-29886180",
+                     *           "quaderVersion": "0.4.0",
+                     *           "state": "completed",
+                     *           "newestBackup": {
+                     *             "id": "20261028T020000Z-7f3a",
+                     *             "snapshotAt": "2026-10-28T02:00:09.448Z"
+                     *           },
+                     *           "completeBackups": 7,
+                     *           "findingsCount": 0,
+                     *           "result": {
+                     *             "verified": [
+                     *               "20261028T020000Z-7f3a"
+                     *             ],
+                     *             "findings": [],
+                     *             "findingsTruncated": false,
+                     *             "notAuthenticated": 0,
+                     *             "superseded": []
+                     *           },
+                     *           "error": null,
+                     *           "startedAt": "2026-10-28T07:00:03.120Z",
+                     *           "finishedAt": "2026-10-28T07:03:12.554Z"
+                     *         }
+                     *       ],
+                     *       "nextCursor": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["BackupVerificationList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
     getBackupSummary: {
         parameters: {
             query?: never;
@@ -40645,6 +40849,25 @@ export interface operations {
                      *       "manualRun": {
                      *         "namespace": "quader",
                      *         "cronJob": "quader-backup"
+                     *       },
+                     *       "verification": {
+                     *         "expectedIntervalSeconds": 86400,
+                     *         "overdue": false,
+                     *         "targetBehind": false,
+                     *         "backupLoginSeparate": true,
+                     *         "last": {
+                     *           "id": "01933d61-0a2c-7f10-8e4b-3c5d6e7f8a90",
+                     *           "finishedAt": "2026-10-28T07:03:12.554Z",
+                     *           "state": "completed",
+                     *           "trigger": "schedule",
+                     *           "pod": "quader-backup-verify-29886180-k2m4p",
+                     *           "findingsCount": 0,
+                     *           "newestBackup": {
+                     *             "id": "20261028T020000Z-7f3a",
+                     *             "snapshotAt": "2026-10-28T02:00:09.448Z"
+                     *           },
+                     *           "error": null
+                     *         }
                      *       }
                      *     }
                      */

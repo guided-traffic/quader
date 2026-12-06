@@ -79,6 +79,22 @@ export function sampleSummary(over: Partial<BackupSummary> = {}): BackupSummary 
     },
     restoredFrom: null,
     manualRun: { namespace: 'quader', cronJob: 'quader-backup' },
+    verification: {
+      expectedIntervalSeconds: 86_400,
+      overdue: false,
+      targetBehind: false,
+      backupLoginSeparate: true,
+      last: {
+        id: '01933d61-0a2c-7f10-8e4b-3c5d6e7f8a90',
+        finishedAt: '2026-10-27T07:03:12.554Z',
+        state: 'completed',
+        trigger: 'schedule',
+        pod: 'quader-backup-verify-29884740-k2m4p',
+        findingsCount: 0,
+        newestBackup: { id: '20261027T020000Z-1c9e', snapshotAt: '2026-10-27T02:00:08.913Z' },
+        error: null,
+      },
+    },
     ...over,
   };
 }
