@@ -20,7 +20,40 @@ func (s *Store) ExaminationLeftovers(ctx context.Context, tx meta.Tx, repoID int
 	if err != nil {
 		return nil, err
 	}
-	manifests, blobs := map[[32]byte]string{}, map[[32]byte]string{}
+	manifests, blobs := leftoverCandidates(name, paths)
+	if len(manifests) == 0 && len(blobs) == 0 {
+		return nil, nil
+	}
+	g, err := remainingTagGraph(ctx, qs, repoID, name, tags)
+	if err != nil {
+		return nil, err
+	}
+	downloaded, err := downloadedPaths(ctx, qs, repoID, paths)
+	if err != nil {
+		return nil, err
+	}
+	going := goingManifests(g, manifests, downloaded)
+	held, err := heldBlobs(ctx, qs, repoID, name, going)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for d := range going {
+		out = append(out, manifests[d])
+	}
+	for d, p := range blobs {
+		if !held[d] && !downloaded[p] {
+			out = append(out, p)
+		}
+	}
+	slices.Sort(out)
+	return out, nil
+}
+
+// leftoverCandidates sorts the examination's recorded paths of the name into its manifests and its layers, each by digest; a path
+// of another name or without a well-formed SHA-256 is neither.
+func leftoverCandidates(name string, paths []string) (manifests, blobs map[[32]byte]string) {
+	manifests, blobs = map[[32]byte]string{}, map[[32]byte]string{}
 	for _, p := range paths {
 		switch {
 		case strings.HasPrefix(p, name+"/_manifests/sha256:"):
@@ -33,24 +66,31 @@ func (s *Store) ExaminationLeftovers(ctx context.Context, tx meta.Tx, repoID int
 			}
 		}
 	}
-	if len(manifests) == 0 && len(blobs) == 0 {
-		return nil, nil
-	}
+	return manifests, blobs
+}
+
+// remainingTagGraph reads the name's manifest graph with the remote's tag entries as its tags, the discarded ones left out: they
+// reach nothing any more.
+func remainingTagGraph(ctx context.Context, qs *q.Queries, repoID int64, name string, discarded []string) (nameGraph, error) {
 	g, err := readGraph(ctx, qs, repoID, name)
 	if err != nil {
-		return nil, err
+		return g, err
 	}
-	// A remote's tags are its tag entries; the discarded ones reach nothing any more.
 	g.Tags = map[string][32]byte{}
 	entries, err := qs.OCIRemoteTagEntries(ctx, q.OCIRemoteTagEntriesParams{RepoID: repoID, Name: name})
 	if err != nil {
-		return nil, err
+		return g, err
 	}
 	for _, e := range entries {
-		if d, ok := digestOf(e.Digest); ok && !slices.Contains(tags, e.Tag) {
+		if d, ok := digestOf(e.Digest); ok && !slices.Contains(discarded, e.Tag) {
 			g.Tags[e.Tag] = d
 		}
 	}
+	return g, nil
+}
+
+// downloadedPaths is the set of the paths a client downloaded.
+func downloadedPaths(ctx context.Context, qs *q.Queries, repoID int64, paths []string) (map[string]bool, error) {
 	used, err := qs.OCIItemsDownloaded(ctx, q.OCIItemsDownloadedParams{RepoID: repoID, Paths: paths})
 	if err != nil {
 		return nil, err
@@ -59,6 +99,12 @@ func (s *Store) ExaminationLeftovers(ctx context.Context, tx meta.Tx, repoID int
 	for _, p := range used {
 		downloaded[p] = true
 	}
+	return downloaded, nil
+}
+
+// goingManifests is the set of the examined manifests that are stored, reached by no remaining tag and downloaded by no client,
+// less those a manifest that stays lists.
+func goingManifests(g nameGraph, manifests map[[32]byte]string, downloaded map[string]bool) map[[32]byte]bool {
 	reach := g.reachable()
 	going := map[[32]byte]bool{}
 	for d, p := range manifests {
@@ -66,7 +112,13 @@ func (s *Store) ExaminationLeftovers(ctx context.Context, tx meta.Tx, repoID int
 			going[d] = true
 		}
 	}
-	// A manifest another manifest that stays lists, stays too; to a fixed point, as a kept index keeps its children.
+	keepListed(g, going)
+	return going
+}
+
+// keepListed removes from going every manifest another manifest that stays lists; to a fixed point, as a kept index keeps its
+// children.
+func keepListed(g nameGraph, going map[[32]byte]bool) {
 	for changed := true; changed; {
 		changed = false
 		for from, children := range g.Lists {
@@ -81,6 +133,10 @@ func (s *Store) ExaminationLeftovers(ctx context.Context, tx meta.Tx, repoID int
 			}
 		}
 	}
+}
+
+// heldBlobs is the set of the name's layers a manifest that stays references.
+func heldBlobs(ctx context.Context, qs *q.Queries, repoID int64, name string, going map[[32]byte]bool) (map[[32]byte]bool, error) {
 	refs, err := qs.OCIBlobReferences(ctx, q.OCIBlobReferencesParams{RepoID: repoID, Name: name})
 	if err != nil {
 		return nil, err
@@ -93,17 +149,7 @@ func (s *Store) ExaminationLeftovers(ctx context.Context, tx meta.Tx, repoID int
 			held[b] = true
 		}
 	}
-	var out []string
-	for d := range going {
-		out = append(out, manifests[d])
-	}
-	for d, p := range blobs {
-		if !held[d] && !downloaded[p] {
-			out = append(out, p)
-		}
-	}
-	slices.Sort(out)
-	return out, nil
+	return held, nil
 }
 
 // hexDigest reads 64 lower-case hexadecimal digits as the 32 bytes they name.

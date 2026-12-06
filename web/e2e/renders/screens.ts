@@ -1915,7 +1915,8 @@ async function* storageSettings(page: Page): AsyncGenerator<string> {
   await openHeaded(page, 'Details');
   await page.locator('main #links-life').fill('5');
   await page.locator('main input[id^="links-address-"]').first().fill('http://objects.example.com/blobs');
-  await page.getByRole('button', { name: /^Save changes/ }).click();
+  // By its whole name: the page's section Untagged images has a Save changes of its own.
+  await page.getByRole('button', { name: 'Save changes (download links)', exact: true }).click();
   await expect(page.getByText('Enter a number of seconds from 10 to 3,600.')).toBeVisible();
   yield 'invalid';
 }

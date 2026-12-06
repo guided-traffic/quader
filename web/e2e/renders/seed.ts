@@ -741,7 +741,9 @@ export function npmPublishBody(edge: string, project: string, p: NpmSeed): objec
   };
   const entries = [tarEntry('package/package.json', Buffer.from(JSON.stringify(manifest, null, 2)))];
   if (p.readme) entries.push(tarEntry('package/README.md', Buffer.from(p.readme)));
-  const tgz = gzipSync(Buffer.concat([...entries, Buffer.alloc(1024)]));
+  // Stored, not compressed: the zlib of the Node.js that runs the seed compresses the same bytes to another length on another
+  // machine (259 bytes on Apple silicon, 262 on the runners' x86-64 Linux), and a version's size stands in the docs shots.
+  const tgz = gzipSync(Buffer.concat([...entries, Buffer.alloc(1024)]), { level: 0 });
   const file = `${p.name.split('/').pop()}-${p.version}.tgz`;
   return {
     _id: p.name,
