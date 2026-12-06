@@ -1485,7 +1485,7 @@ The queries are in [project.sql](../../internal/meta/postgres/queries/project.sq
 | Table or column | Purpose | Notes | Class |
 |---|---|---|---|
 | `project` | A project: key (immutable, `AI003`), display name, description, `version` (ETag) | `version` moves with the PUT fields only (Q-AUTHZ-185) | data |
-| `project_member` | The members of a project: users and groups with the role `reader`, `developer`, `maintainer` or `owner` (Q-AUTHZ-207) | primary key `(project_id, principal_id)`; trigger `principal_kind_guard` (`AI001`) refuses other kinds; cascade on both sides; the partial index `project_member_owner` serves the last-Owner count | data |
+| `project_member` | The members of a project: users and groups with the role `reader`, `developer`, `maintainer` or `owner` (Q-AUTHZ-207) | primary key `(project_id, principal_id)`; trigger `principal_kind_guard` (`AI001`) refuses other kinds; cascade on both sides; the partial index `project_member_owner` served the last-Owner count, which is gone (Q-AUTHZ-360); no query reads it now | data |
 | `repositories.project_id` | The project of a repository; the key is unique within it (`repositories_project_key`) | `NOT NULL`; foreign key without cascade: the project cannot be deleted while a repository belongs to it; changed by a move only | (column) |
 | `service_account.project_id` | The project of a project service account | no cascade; trigger `AI003`: the stored name is `<key>/<name>`, an instance-wide one has no `/`, the project never changes | (column) |
 | `authz_policy.project_id` | The project of a project policy | `ON DELETE CASCADE`; trigger `AI003` on the stored name `<key>/<name>`; `UNIQUE (id, project_id)` lets the entry table name the project | (column) |

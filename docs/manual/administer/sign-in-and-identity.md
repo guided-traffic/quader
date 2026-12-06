@@ -91,7 +91,6 @@ For a public issuer Quader refuses to start with `jit` on and `login_requires_gr
 
 A user who has not signed in for `auth.users.dormancy_period` (90 days) is warned in the audit log (`user.dormancy_warning`), then
 disabled by the nightly task `user-dormancy`; its tokens answer `401 principal_disabled` until it signs in through the provider again.
-The last administrator is never disabled.
 
 ## Group synchronization
 
@@ -141,8 +140,7 @@ config:
 
 - A missing group is created empty; a missing user or service account fails the Job.
 - Declare a user after that person signed in; it keeps the name when the provider renames it (reason `declared`).
-- **System roles** shows these bindings as **Helm configuration**, without **Unbind**; a removed entry is unbound at the next upgrade,
-  never the last administrator while the local administrator is disabled.
+- **System roles** shows these bindings as **Helm configuration**, without **Unbind**; a removed entry is unbound at the next upgrade.
 - Whoever changes the group at the provider decides who administers Quader.
 
 ## Sessions
@@ -160,6 +158,9 @@ The local administrator (`admin` by default) signs in without OIDC, for setup an
    without it the account is disabled.
 2. Sign in at `https://quader.example.com/ui/login?auto_sign_in=false`.
 3. Remove the Secret once a provider administrator signs in.
+
+Quader may run with no administrator or project Owner. Sign in here to bind `admin` under **System roles** or the Owner under
+**Members**, then remove the Secret.
 
 - Five failed attempts in 15 minutes from any address lock it for 15 minutes; **Unlock** (user page) or
   `quader admin break-glass unlock` ends that.
@@ -211,7 +212,7 @@ is in a group with **Members are external**. Tick it on the provider's partners 
 | **Groups** | **New group**; **Add a member** from a search. A group with **Every user joins this group automatically** holds no role and joins no project |
 | **Service accounts** | Accounts of no project, `sa:<name>`, with their technical tokens ([Tokens](tokens.md#tokens-of-users-and-service-accounts)); project accounts are their Owners' ([Projects](projects.md#policies-and-service-accounts-of-a-project)) |
 
-Nobody disables or deletes themself, nor the last administrator while the local administrator is disabled (`last_admin`). A group a
+Nobody disables or deletes themself. A group a
 restore marks **detached** is no longer filled by the provider until **Attach to group synchronization again**.
 
 For recovery, `quader admin` works on the database: `break-glass unlock`, `sessions end`, `service-account create`, `user disable`.

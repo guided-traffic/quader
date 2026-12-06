@@ -1,8 +1,8 @@
 # Projects: members, roles and delegated administration
 
 Status: the project model of [R-AUTHZ-026](../spec/authorization.md#r-authz-026--projects-for-delegated-administration)
-(Q-AUTHZ-206 to Q-AUTHZ-209, Q-AUTHZ-214 to Q-AUTHZ-217) as the authorization engine and the project service build it: members with
-one of four roles, the role in the decision path, project policies named within their project, the last-Owner rule and the move of a
+(Q-AUTHZ-206 to Q-AUTHZ-209, Q-AUTHZ-214 to Q-AUTHZ-216, Q-AUTHZ-360) as the authorization engine and the project service build it: members with
+one of four roles, the role in the decision path, project policies named within their project, the member writes and the move of a
 repository between projects ([R-REPO-060](../spec/repositories-and-proxy.md#r-repo-060--move-a-repository-to-another-project)). The
 code is [internal/authz](../../internal/authz) (`project.go`, `project_role.go`, `decide.go`, `index.go`) and
 [internal/project](../../internal/project) (`members.go`, `move.go`); [developer/projects.md](../developer/projects.md) is the contract.
@@ -16,8 +16,8 @@ project's objects inside it. It does not repeat the model of permissions ([permi
 
 | Party | Trusted with | Not trusted with |
 |---|---|---|
-| Administrator of Quader (`admin`; `projects:write`, `repositories:write-config`) | Creating and deleting projects, the members of every project (the first Owner among them), removing the last Owner, moving any repository | — |
-| Owner (user, or member of a group with the role) | Every action on every repository of the project; the project's members, policies, service accounts, CI mappings, settings; moving a repository to another project it owns | Anything outside the project; system roles; global policies, users and groups; `anonymous` and `authenticated` grants; removing or demoting the last Owner |
+| Administrator of Quader (`admin`; `projects:write`, `repositories:write-config`) | Creating and deleting projects, the members of every project (the first Owner among them, and a new one for a project left without), moving any repository | — |
+| Owner (user, or member of a group with the role) | Every action on every repository of the project; the project's members, policies, service accounts, CI mappings, settings; moving a repository to another project it owns, removing or demoting the last Owner (itself too) | Anything outside the project; system roles; global policies, users and groups; `anonymous` and `authenticated` grants |
 | Maintainer | Every action on every repository of the project (`manage` included) | The administration of the project |
 | Developer | `read`, `annotate`, `deploy` on every repository of the project | `overwrite`, `delete`, `manage`; the administration |
 | Reader | `read` on every repository of the project, reading the project and its members | Every write |
@@ -72,15 +72,14 @@ project's objects inside it. It does not repeat the model of permissions ([permi
   `TestR_AUTHZ_015_ARoleDecisionDoesNotGrowWithTheMemberships`, `TestR_AUTHZ_015_AListingDerivesTheSubjectOnce`). Only `MembershipsOn`,
   which lists them, walks the subject's memberships (`projectRoles`).
 
-## The members and the last Owner
+## The members
 
-- The writes run under the project's row lock ([members.go](../../internal/project/members.go), `lockProject`). A write that would take
-  the role `owner` from the last membership with it (a group counts as one, whatever its members) answers 409 `last_owner` unless the
-  caller holds `projects:write` ([Q-AUTHZ-217](../spec/authorization.md#q-authz-217--the-last-owner-of-a-project-is-removed-or-demoted-only-by-an-administrator-of-quader)).
-  Two Owners who remove each other at once run one after the other: one removal commits and one Owner remains. The second request
-  is refused as what its caller then is: 409 `last_owner` while the index it is decided on still holds the caller's role, the 404
-  of a non-member once its own removal is in force there. The member write does not read the caller's role again under the lock,
-  like every write decided on its request's index (R-AUTHZ-028).
+- The writes run under the project's row lock ([members.go](../../internal/project/members.go), `lockProject`), one after the other.
+  None is refused because it leaves the project without an Owner: an Owner may remove or demote the last one, itself included, and
+  so may a holder of `projects:write` ([Q-AUTHZ-360](../spec/authorization.md#q-authz-360--an-installation-may-run-without-an-administrator-and-a-project-without-an-owner)). What a project without an Owner loses is its
+  administration by its team, not a right of anyone else: its members keep their roles, and an administrator of Quader (where none is
+  left, the local administrator switched on in the Helm values) names a new Owner. The member write does not read the caller's role
+  again under the lock, like every write decided on its request's index (R-AUTHZ-028).
 - Every member write notifies the change area `authz` in its transaction, so the role takes effect or ends on every replica within the
   bound of R-AUTHZ-028. An addition records `authz.project.member_added`; a change and a removal record `member_changed` and
   `member_removed` with the journal entry of R-AUTHZ-031 (the project and the principal by ID, the roles of a change), so a restore

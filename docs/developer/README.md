@@ -102,7 +102,7 @@ The backup lane is built (phase 7, [backup.md](backup.md)): its contracts and th
 | [login.md](login.md) | The OIDC login, the server-side session, CSRF, logout and the local administrator: files, flows, seams to the identity, api and audit areas, configuration, tests |
 | [identity.md](identity.md) | Principals, groups, service accounts, tokens, the authentication stage, caches and revocation propagation, the failed-credential throttle |
 | [authorization.md](authorization.md) | Permission policies, roles, the evaluation, the compiled grant index and its invalidation, epochs and `Quader-Authz-Min-Epoch`, how an operation declares its permission, the populate check and `MemberUsable`, package ownership |
-| [projects.md](projects.md) | Projects, members and roles: the role in the decision path, the two selector contexts, the stored names of a project's policies, the project service (members, the last Owner, the move of a repository), error codes, audit events, the schema and the tests |
+| [projects.md](projects.md) | Projects, members and roles: the role in the decision path, the two selector contexts, the stored names of a project's policies, the project service (members, the move of a repository), error codes, audit events, the schema and the tests |
 | [bastion.md](bastion.md) | The Bastion (phase 5b): the contracts of the eight work packages: package tree, the seams and who implements each, the interface guard, the request flows (hit, check, miss, write probe), the schema and configuration it added, how to run the role locally; status: contracts laid, work packages pending |
 | [ci-federation.md](ci-federation.md) | CI OIDC federation: the contracts laid for beta phase 5 (schema, the `internal/ci` packages and interfaces, the token and evaluation seam, the gate, API, configuration, events, tasks), the project tier, the work packages W1 to W7 and their files; status: contracts laid, work packages pending |
 | [usage-and-limits.md](usage-and-limits.md) | Download limits and usage (W-26, built): what runs where, the request path with its hook points, the package layout, and the three work packages (technical tokens, accounting and enforcement, the screens) with the files, migrations and identifiers each owns |
@@ -230,7 +230,7 @@ quader/
 │   │                         # listq/ (dynamic queries with bound values)
 │   ├── observability/        # logs, metrics, tracing and OTLP export, health checks
 │   ├── outbound/             # the one HTTP client factory and the egress address policy
-│   ├── project/              # projects: create with the first Owners, the members and the last-Owner rule, the move of a repository
+│   ├── project/              # projects: create with the first Owners, the members, the move of a repository
 │   ├── qname/                # the name of a repository (project and key) and of a project's objects, the one parser of the protocol and
 │   │                         # raw-file paths (ParseAddress), the selector grammar (ParseSelector); standard library only, a leaf
 │   ├── repository/           # repository model: service, snapshot reader, validation, patterns, deletion job

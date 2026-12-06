@@ -2,13 +2,13 @@
 
 Projects hold every repository and are the unit in which a team administers its repositories, policies, service accounts and CI
 mappings (spec [R-AUTHZ-026](../spec/authorization.md#r-authz-026--projects-for-delegated-administration), the owner's decisions
-Q-AUTHZ-206 to Q-AUTHZ-209, the development agent's Q-AUTHZ-214 to Q-AUTHZ-217 and Q-REPO-217,
+Q-AUTHZ-206 to Q-AUTHZ-209 and Q-AUTHZ-360, the development agent's Q-AUTHZ-214 to Q-AUTHZ-216 and Q-REPO-217,
 [ADR-156](../decisions.md#adr-156--projects-own-their-repositories-members-hold-roles-names-are-scoped-to-the-project)). This page is
 the contract of the authorization engine's and the project service's side; the management API's handlers and declarations are in
 [http-api.md](http-api.md), the security view in [security/delegated-administration.md](../security/delegated-administration.md).
 
 Status: built in the engine and the project service: the members with their roles and the role in the decision path, the selector
-contexts, the stored names of project policies, the member writes with the last-Owner rule, the move of a repository. The rules of an Owner's
+contexts, the stored names of project policies, the member writes, the move of a repository. The rules of an Owner's
 remote repositories are applied by the repository service to a `Restricted` caller, which the management API sets
 (`writeCaller` in [repositories_api.go](../../internal/api/v1/repositories_api.go)).
 
@@ -37,8 +37,8 @@ remote repositories are applied by the repository service to a `Restricted` call
 - **The stored name of a project's policy carries the project.** `PolicyInput.Name` and every `Get`, `Update`, `Delete` of the policy
   store take the stored name, `<projectKey>/<name>` (`authz.StoredPolicyName`), with `Project` set; a global policy has no `/`. The API
   shows the name within the project (`viewPolicy` in [project_policies_api.go](../../internal/api/v1/project_policies_api.go)).
-- **The last Owner.** The member writes take the project's row lock and refuse to take `owner` from the last membership with it
-  unless the caller holds `projects:write` (the handler passes `bypassLastOwner`).
+- **No last-Owner rule.** The member writes take the project's row lock and refuse nothing because a project is left without an
+  Owner (Q-AUTHZ-360); an administrator, or the local administrator, names a new one.
 - **A project has a level.** `Project.Visibility` (private, internal, public) is a column; `CreateIn` takes `Input.Visibility` or the
   installation's default (`visibility_settings`, read in the creating transaction), and `SetVisibility` is the one write after that
   ([visibility.go](../../internal/project/visibility.go), R-API-057). It locks the project row, compares `If-Match`, sets the level and,
@@ -87,9 +87,9 @@ func (e *authz.Engine) OwnsOn(idx *authz.Index, sub authz.Subject, project strin
 
 // The members (PUT, DELETE /projects/{projectKey}/members/{principalRef}, GET …/members).
 Members(ctx context.Context, key string) ([]project.Member, error)
-AddMember(ctx context.Context, actor authz.Subject, key, ref string, role project.Role, bypassLastOwner bool) (project.Member, bool, int64, error)
-SetRole(ctx context.Context, actor authz.Subject, key, ref string, role project.Role, bypassLastOwner bool) (project.Member, int64, error)
-RemoveMember(ctx context.Context, actor authz.Subject, key, ref string, bypassLastOwner bool) (int64, error)
+AddMember(ctx context.Context, actor authz.Subject, key, ref string, role project.Role) (project.Member, bool, int64, error)
+SetRole(ctx context.Context, actor authz.Subject, key, ref string, role project.Role) (project.Member, int64, error)
+RemoveMember(ctx context.Context, actor authz.Subject, key, ref string) (int64, error)
 
 // The move (POST /projects/{projectKey}/repositories/{repoKey}/move); the caller decided the permission first.
 MoveRepository(ctx context.Context, actor authz.Subject, from qname.Repo, toProject string, restricted bool) (qname.Repo, int64, error)
@@ -102,7 +102,6 @@ All in [codes.go](../../internal/errs/codes.go).
 | Code | Status | Where |
 |---|---|---|
 | `principal_not_allowed` | 422 field at `/principalRef` | a member that is not a user or a group, an auto-join group, a Bastion registration |
-| `last_owner` | 409 | removing or demoting the last membership with the role `owner` without `projects:write` |
 | `repository_in_use` | 409, member `references: [{kind, name}]` | a move while something of the source project names the repository, or a virtual repository with members or a deployment target; a restricted move while a key selector of a global policy names it (`global_policy`) |
 | `already_exists` | 409 | a project key that exists; a move into a project that holds the key (also by a repository being deleted); a policy name that exists in its project or instance-wide |
 | `project_not_empty` | 409 | delete of a project with repositories (any lifecycle), service accounts or CI mappings of its tier |
@@ -165,7 +164,7 @@ Tests are named after the requirement; the integration tier needs the stack (`ma
 | `TestR_AUTHZ_026_ProjectPolicyIsScopedToItsProject`, `…_MatchCacheKeyIncludesTheProject`, `…_ProjectPolicyValidation`, `…_ListFilterByProject`, `…_TheBuildSkipsAnAutoJoinGroupAsAMember` | [project_test.go](../../internal/authz/project_test.go), [project_oracle_test.go](../../internal/authz/project_oracle_test.go) | selectors, stored names, the fail-closed build |
 | `TestR_AUTHZ_026_MemberReferences`, `TestR_AUTHZ_031_MemberEventsCarryTheirJournalEntries`, `TestR_REPO_060_TheMovedEvent`, `…_ACIMappingNamesTheRepositoryByKey`, `…_RefusalsOfAMove` | [service_test.go](../../internal/project/service_test.go) | the service without a database |
 | `TestR_AUTHZ_026_AnOwnerWritesThePoliciesOfItsProject`, `TestR_AUTHZ_022_AuthzMeListsTheMemberships`, `TestR_AUTHZ_026_RolesDecideOnEveryReplica`, `TestR_AUTHZ_028_AMemberChangeReachesAnotherReplica`, `TestR_REPO_060_AMoveTakesTheRepositoryOutOfItsProjectsRoles`, `TestR_AUTHZ_026_AnAutoJoinGroupGrantsNothingInAProject` | [test/integration/authz/projects_test.go](../../test/integration/authz/projects_test.go) | roles, policies and moves against the tables, on two replicas and over HTTP |
-| `TestR_AUTHZ_026_Members`, `TestR_AUTHZ_026_TheLastOwner`, `TestR_REPO_060_MoveARepository`, `TestR_AUTHZ_026_AMemberSeesItsOwnProjectsOnly`, `TestR_AUTHZ_032_EveryProjectWriteRaisesTheEpochAndAnswersIt`, `TestR_AUTHZ_026_DeleteSparesThePoliciesOfTheSameNameElsewhere` | [test/integration/projects](../../test/integration/projects) | the project API |
+| `TestR_AUTHZ_026_Members`, `TestR_AUTHZ_026_AProjectMayHaveNoOwner`, `TestR_REPO_060_MoveARepository`, `TestR_AUTHZ_026_AMemberSeesItsOwnProjectsOnly`, `TestR_AUTHZ_032_EveryProjectWriteRaisesTheEpochAndAnswersIt`, `TestR_AUTHZ_026_DeleteSparesThePoliciesOfTheSameNameElsewhere` | [test/integration/projects](../../test/integration/projects) | the project API |
 | `TestProjectsMigration` | [test/integration/postgres/projects_test.go](../../test/integration/postgres/projects_test.go) | the schema and its guards |
 
 Test harness note: after a write that changes a membership, send `Quader-Authz-Min-Epoch` with the epoch of the write when another

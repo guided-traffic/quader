@@ -2566,6 +2566,25 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   `repository-images` was taken again (its image reads "No vulnerability database", as the seed leaves it). `admin-lists` never ended:
   the issued tokens' **Revoke matching tokens** kept its spinner while its question stood, an animation that never ends, which the walk
   waits for; the button is busy now while the count is read and while the tokens are revoked, not while the reader answers.
+- **The owner on the last administrator and the last Owner, 2026-12-06: "LastAdminGuard ist ein Konzept das ich ablehne. Es soll
+  ausgebaut werden. Es ist möglich und teilweise auch Sinnvoll eine Instanz ohne Admin zu betreiben und den lokalen Admin nur auf
+  verlangen über die Helm Values zu konfigurieren. Da wir hochverfügbarkeit unterstützen, kann der lokale Admin jederzeit ein oder
+  ausgeschaltet werden." And: "Auch last_owner wird nicht benötigt. Wenn ein Projekt keinen Owner mehr hat, wird ggf. ein lokaler
+  Admin konfiguriert und dieser weißt einem Projekt einen neuen Owner zu."** Recorded as
+  [Q-AUTHZ-360](../spec/authorization.md#q-authz-360--an-installation-may-run-without-an-administrator-and-a-project-without-an-owner),
+  which supersedes Q-AUTHZ-70 and Q-AUTHZ-217 and changes Q-AUTHZ-171. Built: `LastAdminGuard` and its lock on the `admin` bindings
+  are gone from the unbind (API and `quader migrate`), the disable and delete of a user or service account, the delete of a group and
+  the removal of a member; the dormancy task disables the last administrator like any user; `checkLastOwner` and `bypassLastOwner` are
+  gone from the project members; the error code `last_admin` is gone, `last_owner` answers only the removal of a package name's only
+  owner (R-AUTHZ-019, not part of his words, kept); the 409 of `removeProjectMember` is gone; the screens offer the last
+  administrator's **Unbind** and the last Owner's role and **Remove** like every other. No migration: 00011 holds no guard. Gap H-212
+  (the group sync bypassed the guard) went with it; no new gap. Tests replaced, at the tiers they had: the integration cases
+  `TestR_AUTHZ_022_TheLastAdministratorIsUnbound` (authz, two replicas), `TestR_AUTHZ_010_TheLastDeclaredAdministratorIsRemoved`
+  (authz), `TestR_AUTHZ_022_TheLastAdministratorGoesLikeAnyOther` (identity), `TestR_AUTH_021_DormancyDisablesTheLastAdministrator`
+  (identity, new), `TestR_AUTHZ_026_AProjectMayHaveNoOwner` (projects; the race of two Owners removing each other, three trials, is
+  gone with the rule), subtests in `TestR_AUTHZ_022_RolesAndBindingsOverHTTP` and `TestR_AUTHZ_022_RoleBindings`; the web specs of
+  the role bindings and the members screen. Every payload is a few rows; the run time of each leg falls (the 20 rounds of concurrent
+  unbinds and the three race trials are gone).
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
   `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,

@@ -332,12 +332,15 @@ for `roles:write` in the transaction of the change ([guards.go](../../internal/a
 the identity provider's sync fill the group (`TestR_AUTHZ_011_IdentitiesWriteDoesNotReachTheRoles`). Ending sessions and
 revoking tokens stay with `identities:write` and `tokens:revoke`; they only take access away.
 
-`last_admin` (R-AUTHZ-022, Q-AUTHZ-70) counts the active users and service accounts that hold `admin`, not the bindings, and
-it guards every change that can end the role: unbinding it, disabling or deleting a holder, deleting its group, removing it
-from the group ([guards.go](../../internal/auth/principal/guards.go), `LastAdminGuard`). Each such change locks the `admin`
-binding rows first and counts in a statement of its own afterwards, so two of them on different replicas run one after the
-other (`TestR_AUTHZ_022_ConcurrentUnbindsLeaveAnAdministrator`, `TestR_AUTHZ_022_LastAdministratorAcrossTheIdentityOperations`).
-The guard steps aside while the local administrator is enabled.
+No change is refused because it ends the role `admin` for its last holder ([Q-AUTHZ-360](../spec/authorization.md#q-authz-360--an-installation-may-run-without-an-administrator-and-a-project-without-an-owner)): unbinding
+it through the API or the values file, disabling or deleting a holder, the dormancy task's disable, deleting its group, removing it
+from the group and the identity provider's group sync all succeed whether an administrator is left or not
+(`TestR_AUTHZ_022_TheLastAdministratorIsUnbound`, `TestR_AUTHZ_022_TheLastAdministratorGoesLikeAnyOther`,
+`TestR_AUTH_021_DormancyDisablesTheLastAdministrator`). An installation may run without an administrator. The way back is the
+local administrator (R-AUTH-014), which holds administration without a binding: the operator names its Secret in
+`secrets.breakGlass.existingSecret`, signs in, binds `admin` again, and removes the Secret. Who can do that is whoever can change the
+chart values and run the upgrade, the same party that decides the declared role holders below. The former gap H-212 (the group
+sync bypassed the guard) went with the guard; its number is not reused.
 
 ## Role bindings from the configuration
 
@@ -358,7 +361,7 @@ Who decides, and what makes it real:
   holders, as they decide the rest of the configuration and its Secrets.
 - For a declared group, whoever controls the group's membership at the identity provider administers Quader: with a GitHub
   team behind Dex, the team's maintainers and the organization's owners. Quader sees the membership only at each member's
-  sign-in (R-AUTH-008, H-212) and cannot tell who changed it at the provider.
+  sign-in (R-AUTH-008) and cannot tell who changed it at the provider; a change that empties the group leaves no administrator.
 - The group-sync rule that maps a claim value to the declared group's name is part of the same trust. A rule that a claim
   value anyone can obtain matches makes anyone a role holder; R-AUTH-007 refuses a `match_regex` without a namespace for a
   public issuer, and [H-85](tokens-and-credentials.md#h-85--group-names-from-the-login-flow-are-applied-as-given) applies.
@@ -374,10 +377,9 @@ Who decides, and what makes it real:
   (`TestR_AUTHZ_010_ADeclaredUsersRoleStaysWithThePrincipalItBound`).
 
 The rules of the API bind the declaration (Q-AUTHZ-171): a declared auto-join group stops the run
-(`auto_join_admin_conflict`), and so does a removal that would leave no active user or service account holding `admin` while
-the local administrator is disabled (`last_admin`), with an error that names the binding. A declaration the binary
+(`auto_join_admin_conflict`); a removal applies even when it leaves no administrator (Q-AUTHZ-360). A declaration the binary
 cannot accept (an unknown role, two principals, `anonymous` or `authenticated`) fails at configuration load in every process
-that reads the file. Tests: `TestR_AUTHZ_010_BindingsFromTheConfiguration`, `TestR_AUTHZ_022_DeclaredRemovalKeepsAnAdministrator`,
+that reads the file. Tests: `TestR_AUTHZ_010_BindingsFromTheConfiguration`, `TestR_AUTHZ_010_TheLastDeclaredAdministratorIsRemoved`,
 `TestR_AUTHZ_010_MigrateCommandAppliesTheDeclaredBindings`, `TestR_AUTHZ_010_RoleBindingsFromTheConfiguration`.
 
 ## The auditor
@@ -540,8 +542,8 @@ transaction reads. An Owner that was removed or demoted, or a group it belonged 
 replace or delete a project policy, and change members, for as long as the replica it reaches holds the older index: typically
 100 ms plus one build, at most `cluster.epoch_poll_interval` plus 1 s on a replica whose change-log poll works, never longer than
 `authz.cache.max_staleness`. Live for every project write; what makes it real is a member whose role is being removed and who acts
-in that window. The write itself stays inside the project (the rules of the service read the database, not the index), and the
-last-Owner rule counts the rows under the project's lock, so the window widens who may write, not what a project policy can grant.
+in that window. The write itself stays inside the project (the rules of the service read the database, not the index), so the window
+widens who may write, not what a project policy can grant.
 
 ### H-2581 · A cleanup rule keeps removing after its author lost `delete`
 
@@ -552,15 +554,6 @@ its scheduled runs and the executions whose time came run as `system:cleanup` an
 they wrote running. Live from the cleanup rules for every permanent rule and every timed execution. What bounds it: the rule acts
 only within its own repository and conditions, it is listed on the repository with its author, a holder of `manage` and `delete` can
 disable or delete it, and `POST /api/v1/cleanup-rules/disable-all` stops every rule at once.
-
-### H-212 · The identity provider's group sync can remove the last administrator
-
-The `last_admin` guard runs in the management operations only. The group sync of a login (R-AUTH-008) removes a membership
-that the identity provider no longer reports, also the last membership in the group that carries `admin`, and the sync is
-not refused (Q-AUTHZ-70, option c). Live whenever an administrator group is synchronised from the identity provider and the
-local administrator is disabled; what makes it real is a change of the group at the identity provider, by mistake or by
-someone who administers the provider but not Quader. R-HA-054 reports an installation without an administrator; recovery is
-the local administrator or `quader admin`.
 
 ### H-686 · A removal refused for a file its route does not name tells that the file exists
 

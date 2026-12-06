@@ -1334,9 +1334,8 @@ lists as system scope items (R-AUTH-025) use the same names; the others extend t
   - The rules of the API bind a declaration as they bind a request ([Q-AUTHZ-171](#q-authz-171--a-configuration-binding-follows-the-rules-of-the-api)):
     `PUT` of a binding the configuration keeps answers 200 and leaves it to the configuration; a declared binding the API
     made before is taken over (its `source` turns to `configuration`, audited with `previousSource: "api"`); a declared
-    auto-join group stops `quader migrate` (`auto_join_admin_conflict`); and a removal that would leave no active user or
-    service account holding `admin` while the local administrator is disabled stops it (`last_admin`), naming the
-    binding. Deleting a principal that a configuration binding names, and renaming such a group, answers 409
+    auto-join group stops `quader migrate` (`auto_join_admin_conflict`). A removal that leaves no administrator is applied
+    like any other: an installation may run without one ([Q-AUTHZ-360](#q-authz-360--an-installation-may-run-without-an-administrator-and-a-project-without-an-owner)). Deleting a principal that a configuration binding names, and renaming such a group, answers 409
     `role_binding_managed_by_configuration` through the API and the commands alike (`guardDeclaredBinding`), so the binding
     never goes with the principal's row or its name; the entry is removed from the configuration first. A group, a user and an
     instance-wide service account read their configuration roles as `declaredRoles`, and their screens offer **Delete** (a group's
@@ -2376,18 +2375,18 @@ Priority: **MVP** · Covers: IAM-002, IAM-016, ADMAPI-001
 | `GET /api/v1/roles` | The fixed roles and their capabilities (R-AUTHZ-010) | 200 | any authenticated subject |
 | `GET /api/v1/role-bindings?role=&principal=` | List bindings | 200 | `roles:read` |
 | `PUT /api/v1/role-bindings/{role}/{principalRef}` | Bind (idempotent) | 201 new, 200 existing (a binding from the configuration stays one, Q-AUTHZ-171); 409 `auto_join_admin_conflict`; 422 `role_not_allowed`, unknown role or principal | `roles:write` |
-| `DELETE /api/v1/role-bindings/{role}/{principalRef}` | Unbind | 204; 404; 409 `last_admin`; 409 `role_binding_managed_by_configuration` for a binding from the configuration (R-AUTHZ-010) | `roles:write` |
+| `DELETE /api/v1/role-bindings/{role}/{principalRef}` | Unbind | 204; 404; 409 `role_binding_managed_by_configuration` for a binding from the configuration (R-AUTHZ-010) | `roles:write` |
 | `GET /api/v1/authz/me` | The caller's effective capabilities, scope summary, principal set, whether it is internal (`internal`, R-AUTHZ-030) and its project memberships with their roles (`projects`: `[{"key": "web", "role": "owner"}]`, R-AUTHZ-026) | 200 | any subject |
 
 - `principalRef` is percent-encoded (`group:platform-admins`, `sa:ci-bot`, `sa:web%2Fpartner`).
 - Binding any role to an auto-join group is refused with 409 `auto_join_admin_conflict`; the
   identity page refuses the reverse (R-AUTH-019).
-- A change that would leave no active user or service account holding `admin`, directly or
-  through a group, is refused with 409 `last_admin` while the local administrator is
-  disabled: unbinding `admin`, disabling or deleting a holder, deleting its group, removing it
-  from its group. A binding on an empty group or on a disabled user keeps nobody in charge and
-  does not count. These changes take one lock first, so two of them on different replicas run
-  one after the other and the second sees what the first left (Q-AUTHZ-70).
+- No change is refused because it leaves no active user or service account holding `admin`:
+  unbinding `admin`, disabling or deleting a holder, deleting its group and removing it from its
+  group succeed like any other change, and so does the dormancy task's disable (R-AUTH-021). An
+  installation may run without an administrator; the local administrator, switched on or off in
+  the Helm values at any time (`secrets.breakGlass.existingSecret`, R-AUTH-014), is the way back
+  ([Q-AUTHZ-360](#q-authz-360--an-installation-may-run-without-an-administrator-and-a-project-without-an-owner)). The journal replay prints a line when no administrator is left (R-HA-054).
 - `isAdmin` and `adminVia` on user records (R-AUTH-016) are derived from these bindings.
 
 Data model:
@@ -2406,7 +2405,7 @@ CREATE TABLE authz_role_binding (
 
 Acceptance criteria: `PUT /api/v1/role-bindings/admin/group:platform-admins` by an administrator
 answers 201, and repeating it answers 200. `DELETE` of the only `admin` binding while the
-local administrator is disabled answers 409.
+local administrator is disabled answers 204, and no `admin` binding is left.
 
 ### R-AUTHZ-023 · Permission checks for the caller
 Priority: **MVP** · Covers: UI-005
@@ -2619,13 +2618,11 @@ of its partners without a system administrator. Delegation per policy (`manage`,
   reads included, is exercised only through a UI session or a token with `admin: true`, as for a system role. Service-account and CI tokens
   never carry a role; they reach a project's repositories through its policies
   ([Q-AUTHZ-215](#q-authz-215--a-members-role-acts-through-its-session-and-personal-tokens-within-their-scope-and-service-accounts-are-not-members)).
-- A project keeps at least one Owner: removing or demoting the last one answers 409 `last_owner` unless the caller holds
-  `projects:write`, whose holder may leave a project without an Owner and administers it alone
-  ([Q-AUTHZ-217](#q-authz-217--the-last-owner-of-a-project-is-removed-or-demoted-only-by-an-administrator-of-quader)).
-  Two Owners who remove each other at once: exactly one removal commits and the other Owner remains. The other request is
-  refused as what its caller is when it is decided: with 409 `last_owner` while the index it is decided on still holds the
-  caller's role, and with the `404` of a non-member (R-AUTHZ-016) once the first removal, which took the caller's own
-  membership, is in force there.
+- A project may have no Owner: removing or demoting the last one succeeds for every caller that may change the members, an
+  Owner who removes itself too. A holder of `projects:write` administers such a project and assigns a new Owner; where the
+  installation has no administrator either, the local administrator switched on in the Helm values does
+  ([Q-AUTHZ-360](#q-authz-360--an-installation-may-run-without-an-administrator-and-a-project-without-an-owner)). Every change of the members runs under the project's row lock, one
+  after the other.
 
 What the Owner may do, within its project and nowhere else:
 
@@ -2767,8 +2764,8 @@ API:
 | `PUT /api/v1/projects/{projectKey}` | Replace display name and description; `If-Match` required | 200 with the new `ETag`; 404; 412 `precondition_failed`; 422; 428 `precondition_required` | `projects:write` or an Owner |
 | `DELETE /api/v1/projects/{projectKey}` | Delete (`If-Match` optional) | 204; 404; 409 `project_not_empty` (repositories, service accounts or CI mappings); 412 | `projects:write` |
 | `GET /api/v1/projects/{projectKey}/members` | The members with their roles | 200; 404 | `projects:read` or a member |
-| `PUT /api/v1/projects/{projectKey}/members/{principalRef}` | Add a member or change its role: `{"role": "developer"}` | 201 added, 200 changed or unchanged; 404 unknown project or principal; 409 `last_owner`; 422 `principal_not_allowed` or an unknown role | `projects:write` or an Owner |
-| `DELETE /api/v1/projects/{projectKey}/members/{principalRef}` | Remove a member | 204; 404; 409 `last_owner` | `projects:write` or an Owner |
+| `PUT /api/v1/projects/{projectKey}/members/{principalRef}` | Add a member or change its role: `{"role": "developer"}` | 201 added, 200 changed or unchanged; 404 unknown project or principal; 409 `managed_by_product` for the project `upstream`; 422 `principal_not_allowed` or an unknown role | `projects:write` or an Owner |
+| `DELETE /api/v1/projects/{projectKey}/members/{principalRef}` | Remove a member, the last Owner too | 204; 404 | `projects:write` or an Owner |
 | `GET /api/v1/projects/{projectKey}/principals?q=&kind=&limit=` | Active users, groups and service accounts whose name or a word of it starts with `q` (2 characters at least, 20 at most): kind, name, reference, and a user's display name, ID and avatar path; the project's own service accounts, the instance-wide ones for `identities:read`; no e-mail address, status, origin or sign-in time ([api-and-ui.md](api-and-ui.md) R-API-077) | 200; 404; 422 | `identities:read` or an Owner |
 
 Operations of other pages below a project, each declared with `project: path.projectKey` (the declarations are in
@@ -2811,8 +2808,8 @@ Acceptance criteria:
   an `extra` too; a virtual repository `all` of `web` with member `extra` succeeds. A member of `web-devs` creating a
   repository gets 403, a user that is no member of `web` gets 404 on `GET /api/v1/projects/web`.
 - The Owner adds `user:dave` as `maintainer` (201) and changes him to `reader` (200); adding `sa:web/partner` or
-  `authenticated` as a member answers 422 `principal_not_allowed`. Removing `group:web-leads`, the only Owner, answers 409
-  `last_owner` to its member and 204 to an administrator of Quader.
+  `authenticated` as a member answers 422 `principal_not_allowed`. Removing `group:web-leads`, the only Owner, answers 204
+  to its member as to an administrator of Quader, and the project has no Owner.
 - The Owner's personal access token without `admin: true` reads `web/npm` and gets 403 on
   `PUT /api/v1/projects/web/members/user:erin`; a token with `{"inherit": true, "admin": true}` gets 201.
 - The Owner creates service account `partner` in `web` (201, `sa:web/partner`), and an administrator creates the service
@@ -3376,7 +3373,7 @@ restore from a scheduled backup an MVP path. For this page:
 
 | Audit event (R-AUTHZ-029), flagged `journal: revocation` | Entry carries | Replay |
 |---|---|---|
-| `authz.role.unbound` | Role; principal ID and reference | Remove the role binding. The `last_admin` guard of R-AUTHZ-022 does not apply; R-HA-054 reports when no `admin` binding remains |
+| `authz.role.unbound` | Role; principal ID and reference | Remove the role binding; R-HA-054 reports when no `admin` binding remains |
 | `authz.policy.deleted` | Policy ID and name | Delete the policy with its selectors, patterns and entries |
 | `authz.policy.updated` | Policy ID and name; the access-bearing state before and after the change: `resourceType`, `project`, `resources`, `entries` | Update rule of R-HA-054 with the policy comparator below |
 | `authz.project.deleted` | Project ID and key | Delete the project when it holds no repository, no service account and no CI mapping in the restored database; otherwise remove all its members, and report it |
@@ -4651,7 +4648,9 @@ service accounts (P1) or SCIM-managed groups arrive.
 
 ### Q-AUTHZ-70 · What `last_admin` counts and which changes it guards
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Superseded on 2026-12-06 by the owner's [Q-AUTHZ-360](#q-authz-360--an-installation-may-run-without-an-administrator-and-a-project-without-an-owner)**: no change is refused
+because it leaves no administrator, and the guard, its lock and the code `last_admin` are gone. Decided by the development agent —
+selected from the options below; it stood until the owner objected.
 
 The guard counted `admin` bindings and ran in the unbind only. Deleting or disabling the last administrator, deleting its
 group or removing it from the group bypassed it; a binding on an empty group counted as an administrator; two unbinds on
@@ -5224,7 +5223,8 @@ binding the API made that is declared later, and whether the guards of R-AUTHZ-0
 | (b) The configuration wins | `quader migrate` removes the last administrator, or turns auto-join off on a declared group | The declaration always applies | One commit locks administration out, or silently changes a group's membership rule |
 | (c) `PUT` answers 409 like `DELETE` | Every write of a configuration binding is refused | One rule for both methods | A client that ensures a binding fails although the binding exists as asked |
 
-**Choice:** (a).
+**Choice:** (a). *Changed on 2026-12-06 by [Q-AUTHZ-360](#q-authz-360--an-installation-may-run-without-an-administrator-and-a-project-without-an-owner):* the removal of the last
+administrator no longer stops `quader migrate`; the declaration removes it like any other binding. The auto-join guard stays.
 
 **Rationale:** `PUT` asks for a state that holds, so 200 is the honest answer, and leaving the source keeps the binding
 the configuration's to remove. Taking a declared API binding over makes the declaration the one record of that binding
@@ -5234,7 +5234,7 @@ fails in the migration Job, before any replica runs the new release. The develop
 installation needs to hand administration over from one IdP group to another in one release without the local administrator.
 
 **Applied in the spec:** R-AUTHZ-010 (the rules of the API bind a declaration), R-AUTHZ-022 (the `PUT` and `DELETE` rows,
-the `source` column). Tests: `TestR_AUTHZ_010_BindingsFromTheConfiguration`, `TestR_AUTHZ_022_DeclaredRemovalKeepsAnAdministrator`.
+the `source` column). Tests: `TestR_AUTHZ_010_BindingsFromTheConfiguration`, `TestR_AUTHZ_010_TheLastDeclaredAdministratorIsRemoved`.
 
 ### Q-AUTHZ-172 · The auditor reads every repository's metadata and triages, but downloads nothing
 
@@ -6087,7 +6087,7 @@ gets an instance-wide view of vulnerabilities to search and triage
 R-AUTHZ-031 (member changes in the journal); [api-and-ui.md](api-and-ui.md) R-API-008 (`projectRole`), R-API-047,
 R-UI-041; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-009 to R-REPO-013, R-REPO-056;
 [ci-federation.md](ci-federation.md) R-CI-019; the last Owner is
-[Q-AUTHZ-217](#q-authz-217--the-last-owner-of-a-project-is-removed-or-demoted-only-by-an-administrator-of-quader);
+[Q-AUTHZ-360](#q-authz-360--an-installation-may-run-without-an-administrator-and-a-project-without-an-owner);
 [ADR-156](../decisions.md#adr-156--projects-own-their-repositories-members-hold-roles-names-are-scoped-to-the-project).
 
 ### Q-AUTHZ-209 · A project's policies and service accounts are named within the project; administrators keep instance-wide ones
@@ -6225,7 +6225,9 @@ R-OPS-007; [storage.md](storage.md) R-STOR-037, R-STOR-038.
 
 ### Q-AUTHZ-217 · The last Owner of a project is removed or demoted only by an administrator of Quader
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Superseded on 2026-12-06 by the owner's [Q-AUTHZ-360](#q-authz-360--an-installation-may-run-without-an-administrator-and-a-project-without-an-owner)**: a project may have no
+Owner, every caller that may change the members removes or demotes the last one, and the project's use of `last_owner` is gone.
+Decided by the development agent — selected from the options below; it stood until the owner objected.
 
 Context: the Owner administers its project on its own, members included, and an administrator of Quader creates projects
 and names the first Owner ([Q-AUTHZ-208](#q-authz-208--four-project-roles-reader-developer-maintainer-owner)). Open is
@@ -7937,6 +7939,47 @@ migration `00211_namespace_claim_reservations`. Tests: `TestR_AUTHZ_018_AReserva
 `TestR_AUTHZ_018_AClaimUnderAReservationRecordsItsOwners`, `TestR_REPO_023_AReservationIsAManualClaimWithOwners`,
 `TestR_NUGET_010_AReservedIDIsVerified`, and in the integration areas `TestR_AUTHZ_018_AReservationRefusesAndAdmits` (authz) and
 `TestR_NUGET_010_AnIDClaimedUnderAReservationIsVerified` (nuget).
+### Q-AUTHZ-360 · An installation may run without an administrator, and a project without an Owner
+
+Status: **Decided by the owner on 2026-12-06**.
+
+Context: Quader refused every change that would leave no active user or service account holding `admin` while the local
+administrator was disabled (409 `last_admin`, [Q-AUTHZ-70](#q-authz-70--what-last_admin-counts-and-which-changes-it-guards)), the
+dormancy task spared such a user, `quader migrate` stopped on a declaration that removed the last one (Q-AUTHZ-171), and an Owner
+could not remove or demote a project's last Owner (409 `last_owner`,
+[Q-AUTHZ-217](#q-authz-217--the-last-owner-of-a-project-is-removed-or-demoted-only-by-an-administrator-of-quader)). The owner's
+words: "LastAdminGuard ist ein Konzept das ich ablehne. Es soll ausgebaut werden. Es ist möglich und teilweise auch Sinnvoll eine
+Instanz ohne Admin zu betreiben und den lokalen Admin nur auf verlangen über die Helm Values zu konfigurieren. Da wir
+hochverfügbarkeit unterstützen, kann der lokale Admin jederzeit ein oder ausgeschaltet werden." And: "Auch last_owner wird nicht
+benötigt. Wenn ein Projekt keinen Owner mehr hat, wird ggf. ein lokaler Admin konfiguriert und dieser weißt einem Projekt einen
+neuen Owner zu."
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Keep the guards | As before | A slip cannot leave the installation or a project without its administration | Friction the owner rejects; an installation cannot be run deliberately without an administrator |
+| (b) No guard (chosen) | Every change that ends the role `admin` or the last Ownership succeeds like any other; the local administrator, switched on in the Helm values, is the way back | One rule for every change; an installation may be run without an administrator on purpose | A slip leaves the installation or a project without its administration until someone switches the local administrator on |
+
+**Choice:** (b). Unbinding `admin` (the API and `quader migrate`), disabling or deleting its last holder, deleting the holder's group,
+removing the holder from it, and the dormancy task's disable succeed whether or not an administrator is left; the lock on the `admin`
+bindings went with the count. A project's last Owner is removed or demoted by an Owner, itself included, as by a holder of
+`projects:write`. The error code `last_admin` is gone, and `last_owner` answers only the removal of a package name's only owner
+(R-AUTHZ-019), where `release=true` decides whether the name is released. Recovery: an administrator of Quader assigns a new Owner;
+where the installation has no administrator either, the operator names the local administrator's Secret in
+`secrets.breakGlass.existingSecret` (R-AUTH-014), signs in with it, binds `admin` or names the Owner, and may remove the Secret again.
+The journal replay still prints a line when no administrator is left (R-HA-054).
+
+**Rationale:** the owner's decision. The development agent records no revisit condition.
+
+**Applied:** R-AUTHZ-010, R-AUTHZ-022, R-AUTHZ-026, R-AUTHZ-031 (the replay table), Q-AUTHZ-171;
+[identity-and-authentication.md](identity-and-authentication.md) R-AUTH-021 (the dormancy task); [api-and-ui.md](api-and-ui.md)
+R-API-033, R-API-047, R-UI-005, R-UI-041, R-UI-270. Code: `LastAdminGuard` removed from
+[guards.go](../../internal/auth/principal/guards.go) and its callers, the queries `IdentityLockAdminBindings`, `AuthzAdminBindings`
+and `ProjectOwnerCount` removed, `checkLastOwner` removed from [members.go](../../internal/project/members.go); the screens
+[role-bindings.ts](../../web/src/app/features/roles/role-bindings.ts), [principal-roles.ts](../../web/src/app/shared/access/principal-roles.ts),
+[project-members.ts](../../web/src/app/features/projects/project-members.ts). Tests: `TestR_AUTHZ_022_TheLastAdministratorIsUnbound`,
+`TestR_AUTHZ_010_TheLastDeclaredAdministratorIsRemoved`, `TestR_AUTHZ_022_TheLastAdministratorGoesLikeAnyOther`,
+`TestR_AUTH_021_DormancyDisablesTheLastAdministrator`, `TestR_AUTHZ_026_AProjectMayHaveNoOwner`, and the subtests on the last
+admin binding of `TestR_AUTHZ_022_RolesAndBindingsOverHTTP` and `TestR_AUTHZ_022_RoleBindings`.
 
 ## What this does not cover
 

@@ -84,7 +84,7 @@ This page lists what a user meets; the open gaps with their causes end each page
 |---|---|
 | Refusing a local administrator without a password file: it starts and refuses every local login | Test the local administrator login once |
 | Protecting the local administrator from being kept locked by wrong passwords | Restrict `/auth/local/` at the edge; `quader admin break-glass unlock` |
-| Keeping the last administrator when group sync removes it | The local administrator |
+| Keeping an administrator or a project's Owner: any change, group sync and dormancy included, may remove the last one | The local administrator |
 | A separate migration login by default: the runtime login owns the schema | Set `secrets.databaseMigration` |
 | A Valkey user of its own by default (`default` holds every right) | An ACL user with the key, counter, sorted-set, Pub/Sub, `EVAL` and `EVALSHA` commands |
 | Refusing Sentinels without a password, or Valkey certificates checked against the system roots (only logged) | `secrets.valkeySentinel`, `secrets.valkeyCA` |

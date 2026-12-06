@@ -2124,7 +2124,8 @@ Dormancy bounds that window:
   disables every active user with origin `jit` or `admin` whose `last_interactive_auth_at` (or
   `created_at` if they never logged in) is older than `dormancy_period`. The disable uses reason
   `dormant` and keeps the tokens.
-- Users managed by SCIM and the local administrator are exempt.
+- Users managed by SCIM and the local administrator are exempt. A dormant administrator is disabled like every other user,
+  the last one too ([Q-AUTHZ-360](authorization.md#q-authz-360--an-installation-may-run-without-an-administrator-and-a-project-without-an-owner)).
 - While a user is disabled, their tokens fail with `principal_disabled`.
 - A successful OIDC login re-enables a dormant user automatically, because the IdP has just
   vouched for the account. A user disabled by an administrator stays disabled.
@@ -5542,7 +5543,7 @@ such member on `POST /api/v1/service-accounts`.
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) An `admin` flag on the create | The API binds the role | One call | The request of R-AUTH-020 has no such member; `identities:write` would imply `roles:write` |
-| (b) No flag (chosen) | The role is bound through the role-binding API of the authorization area, which checks `role_not_allowed` and `last_admin` | The binding has one door | Two calls |
+| (b) No flag (chosen) | The role is bound through the role-binding API of the authorization area, which checks `role_not_allowed` | The binding has one door | Two calls |
 
 **Choice:** (b). The manager of the running replica has no `AdminBinder`.
 
@@ -6424,7 +6425,7 @@ that narrowing without the name. The development agent would revisit this if adm
 **Lockout and recovery:** a forged or mistaken rename entry for a group that carries a role binding removes the administrators who
 reach the role only through the identity provider's group sync: the detach deletes their `oidc:*` memberships, and the group keeps its
 binding. The replay prints one line for each detached group that holds a role binding, naming the roles. The check after the replay
-uses the definition of the last-admin guard (R-AUTHZ-022, `IdentityAdminHolders`): an active user or service account that holds
+uses the count of `IdentityAdminHolders` (R-HA-054): an active user or service account that holds
 `admin` directly or through a group counts, so this lockout prints "no enabled administrator is left". Limits: a service account
 counts as a holder (it can act, but nobody can sign in as it), and so does a holder without a usable identity (a user that no
 identity provider account maps to); the warning says so, and the local administrator remains the way back in. Recovery: sign in with the local administrator (R-AUTH-014), then

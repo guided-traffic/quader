@@ -255,8 +255,8 @@ a missing member, an oversized value or a digest that is not the expected shape 
     login) and nothing else (Q-AUTH-205). `group.updated` with `renamedFrom` detaches the group of the journaled ID from group
     synchronization and deletes its `oidc:*` memberships; it never writes the name, so no entry can hand a group's grants to the members
     of a provider group of that name (Q-AUTH-206). That detach can lock out administrators who hold `admin` only through a provider
-    group: the replay prints a line for each detached group that holds a role binding, naming the roles, and its admin check uses the definition of the last-admin
-    guard (`IdentityAdminHolders`: an active user or service account holding `admin` directly or through a group) and prints `no enabled
+    group: the replay prints a line for each detached group that holds a role binding, naming the roles, and its admin check counts
+    `IdentityAdminHolders` (an active user or service account holding `admin` directly or through a group) and prints `no enabled
     administrator is left` otherwise. Remaining limit: a service account counts as a holder (it can act, nobody signs in as it), and a
     holder without a usable identity still counts, so the check can stay silent although no person can sign in.
     Recovery: the local administrator sign-in, then `PATCH /api/v1/groups/<name>` with `{"syncDetached": false}`. Every string of these

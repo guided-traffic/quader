@@ -512,7 +512,7 @@ R-UI-045); API text stays English.
 | 405 | `method_not_allowed` | Wrong method, or the action does not apply to the repository class |
 | 406 | `not_acceptable` | No acceptable representation |
 | 409 | `already_exists` | Create with a key or name that already exists where it must be unique, for every resource (users, groups, rules in the installation; repositories, policies, service accounts and CI mappings within their project, or among those of no project) |
-| 409 | `conflict` | State conflict; owning pages define specific codes (`project_not_empty`, `last_admin`, `last_owner`, `repository_in_use`, …) |
+| 409 | `conflict` | State conflict; owning pages define specific codes (`project_not_empty`, `last_owner`, `repository_in_use`, …) |
 | 409 | `idempotency_in_progress`, `token_already_issued` | R-API-014 |
 | 412 | `precondition_failed` | `If-Match` does not match; extension `currentEtag` |
 | 412 | `authz_epoch_unknown` | `Quader-Authz-Min-Epoch` names an authorization epoch the database has not reached, for example because a PostgreSQL failover lost the commit that returned it (R-API-052, R-AUTHZ-032); the client drops that epoch and re-reads the object it changed |
@@ -3354,7 +3354,7 @@ Owned by [authorization.md](authorization.md):
 | POST | `/api/v1/authz/validate-policy` | Validate without storing; errors, warnings, covered repositories; a policy of a project names it in the body | `policies:read`, or Owner of the named project |
 | GET | `/api/v1/roles` | The fixed system roles and their capabilities | authenticated |
 | GET | `/api/v1/role-bindings` | List bindings; filters `role`, `principal` | `roles:read` |
-| PUT, DELETE | `/api/v1/role-bindings/{role}/{principalRef}` | Bind (idempotent) or unbind; 409 `last_admin` | `roles:write`; recent authentication |
+| PUT, DELETE | `/api/v1/role-bindings/{role}/{principalRef}` | Bind (idempotent) or unbind; the last administrator's binding too ([Q-AUTHZ-360](authorization.md#q-authz-360--an-installation-may-run-without-an-administrator-and-a-project-without-an-owner)) | `roles:write`; recent authentication |
 
 Every successful write of a policy or a role binding answers with `Quader-Authz-Epoch`, which a
 later request names in `Quader-Authz-Min-Epoch` to see the change on any replica (R-API-052,
@@ -3367,7 +3367,7 @@ Acceptance criteria:
   `@team-b/x`.
 - A policy of no project with the selector `npm-team-a` (a bare key) answers 422 `invalid_pattern`; the same selector in
   `POST /api/v1/projects/web/policies` is accepted.
-- Unbinding the last administrator answers 409 `last_admin`.
+- Unbinding the last administrator answers 204; the installation then runs without one until the local administrator binds a new one.
 
 ### R-API-034 · Effective permissions and decision explanation
 Priority: **P1** · Covers: API-008, IAM-030, ART-031
@@ -3750,8 +3750,8 @@ and groups are members with a role, [Q-AUTHZ-206](authorization.md#q-authz-206--
 | PUT | `/api/v1/projects/{projectKey}` | Replace display name and description; `If-Match` required | `projects:write`, or Owner; recent authentication |
 | DELETE | `/api/v1/projects/{projectKey}` | Delete when empty (no repository, service account or CI mapping) | `projects:write`; recent authentication |
 | GET | `/api/v1/projects/{projectKey}/members` | The members (users and groups) with their roles | `projects:read`, or a member |
-| PUT | `/api/v1/projects/{projectKey}/members/{principalRef}` | Add a member or change its role, `{"role": "developer"}` (`reader`, `developer`, `maintainer` or `owner`); 409 `last_owner` when it demotes the last Owner ([Q-AUTHZ-217](authorization.md#q-authz-217--the-last-owner-of-a-project-is-removed-or-demoted-only-by-an-administrator-of-quader)) | `projects:write`, or Owner; recent authentication |
-| DELETE | `/api/v1/projects/{projectKey}/members/{principalRef}` | Remove a member; 409 `last_owner` for the last Owner | as `PUT` |
+| PUT | `/api/v1/projects/{projectKey}/members/{principalRef}` | Add a member or change its role, `{"role": "developer"}` (`reader`, `developer`, `maintainer` or `owner`); the last Owner too ([Q-AUTHZ-360](authorization.md#q-authz-360--an-installation-may-run-without-an-administrator-and-a-project-without-an-owner)) | `projects:write`, or Owner; recent authentication |
+| DELETE | `/api/v1/projects/{projectKey}/members/{principalRef}` | Remove a member, the last Owner too | as `PUT` |
 | GET | `/api/v1/projects/{projectKey}/principals?q=&kind=&limit=` | The users, groups and service accounts whose name or a word of it starts with `q`, with what a member's row shows, to name as members and in policies (R-API-077) | `identities:read`, or Owner |
 
 The members operations cover the user and group membership operations of ADMAPI-064 and ADMAPI-065. What a project
@@ -3770,7 +3770,7 @@ Acceptance criteria:
 - `GET /api/v1/projects` answers a member its own projects with its role, and the `auditor` every project. An internal user
   who is no member gets the `internal` and `public` projects without a role, and with `membership=true` none.
 - An administrator creates project `team-a` and adds `user:alice` as `owner` (201); alice adds `group:team-a-devs` as
-  `developer` (201), and removing herself while she is the only Owner answers 409 `last_owner`.
+  `developer` (201), and removing herself while she is the only Owner answers 204: the project has no Owner then.
 
 ### R-API-048 · Package ownership surface
 Priority: **P1** · Covers: quader-only
@@ -4476,9 +4476,8 @@ Priority: **MVP** · Covers: UI-005
 - On a screen of a project the reason names whom to ask, the project's Owners by name ("Read only. Ask priya, an Owner of
   web-frontend, to change this."), and no capability (Q-UI-318); the administrator's screens name the capability ("Read only:
   changing this needs the permission `settings:write`").
-- Self-lockout guards are shown before the API refuses them: the last administrator binding cannot
-  be removed, a user cannot disable themselves, the last Owner of a project cannot be removed or demoted except by an
-  administrator (R-UI-041).
+- Self-lockout guards are shown before the API refuses them: a user cannot disable themselves. The last administrator
+  binding and the last Owner of a project are no such guard: both are removed like any other ([Q-AUTHZ-360](authorization.md#q-authz-360--an-installation-may-run-without-an-administrator-and-a-project-without-an-owner)).
 - An authenticated user who can read nothing sees an empty state that names their identity and
   groups, so they can ask for access.
 
@@ -5594,7 +5593,7 @@ Priority: **MVP** · Covers: UI-035, UI-036
   read-only fields; identities (provider and subject, read-only and copyable); attributes from the identity
   provider, read-only and labelled as such; status with "Disable" (choice to revoke tokens) and
   "Enable"; group memberships (identity-provider-sourced read-only with a badge, manual ones
-  editable); system roles through role bindings (R-API-033) with the last-administrator guard; the
+  editable); system roles through role bindings (R-API-033); the
   user's tokens (a quiet section **Tokens** like the page's others, opened when the user holds a token and never closed by itself, [Q-UI-333](#q-ui-333--a-pages-sections-are-quiet-disclosures-tokens-too-open-while-there-is-a-token-the-profile-follows); **Revoke all
   tokens** a danger button in the page's section **Advanced**, last on the page) and sessions (list, end all); "Explain permissions" (P1); "Audit"
   (audit log filtered on this actor). The local administrator shows its lock state and "Unlock".
@@ -5608,7 +5607,7 @@ Priority: **MVP** · Covers: UI-035, UI-036
   fields exist.
 - `/admin/roles` lists the fixed roles of `GET /api/v1/roles` with their bindings and offers bind
   and unbind; a binding's principal is chosen in the shared principal field (R-UI-150, R-UI-152). **Unbind** of a binding of the Helm
-  configuration and of the last administrator's is unavailable with its reason as its tooltip (R-UI-270).
+  configuration is unavailable with its reason as its tooltip (R-UI-270); the last administrator's acts as every other.
 
 Acceptance criteria:
 
@@ -6770,10 +6769,8 @@ the model gives the screens:
 - Members screen (`/projects/{project}/members`, Q-UI-214, R-UI-142): the users and groups of the project with their roles, in the
   head and the table of every list, the number of members after the heading, read for every member; an Owner and an
   administrator add a member chosen in the shared principal field over the project's lookup (R-UI-150, Q-AUTHZ-182), change a role
-  and remove a member. The last
-  Owner cannot be removed or demoted except by an administrator: the action is shown disabled with the reason, and a
-  `409 last_owner` from a concurrent change is reported as such
-  ([Q-AUTHZ-217](authorization.md#q-authz-217--the-last-owner-of-a-project-is-removed-or-demoted-only-by-an-administrator-of-quader)).
+  and remove a member. The last Owner is changed and removed like every other member, also by itself; a project may have no
+  Owner ([Q-AUTHZ-360](authorization.md#q-authz-360--an-installation-may-run-without-an-administrator-and-a-project-without-an-owner)). A refusal of a write is shown above the list.
 - For an Owner of a project, also without any capability, the project's side bar holds the project's administration (as
   for the delegates of Q-AUTHZ-181): its repositories (create in the project, edit, delete and move to another project
   it owns; R-UI-020, R-UI-021), its policies (`/projects/{project}/policies`, named within the project; the editor offers the
@@ -6801,7 +6798,7 @@ Acceptance criteria:
 - alice, without any system role, has no admin area; in `team-a` she sees the project's side bar and none of the global
   screens; she creates a policy `npm-read` and a service account `partner` in `team-a`, and the account is shown as
   `sa:team-a/partner`.
-- The remove action of alice's own membership is disabled while she is the only Owner.
+- The remove action of alice's own membership acts while she is the only Owner.
 - An administrator finds **New project** on the start page and no entry **Projects** in the admin area, and the column **Size** without
   a click; ticking **Show Owners** adds the column Owners; `sam` is offered neither (Q-UI-1041).
 
@@ -12945,13 +12942,12 @@ zurückgeholt, ausgegraut und mit diesem Tooltip versehen. Ich weiß nicht wie d
   reason leaves the control as it is.
 - **The reason** is one sentence of R-UI-268's words: where the value is set, the key as its path in the chart's values, and what to do
   ("Declared in config.authz.role_bindings of the Helm configuration: remove it there."). A control that cannot act for another reason
-  that stands at the control itself (the last administrator's binding) says it the same way.
+  that stands at the control itself says it the same way.
 - **The places** (the audit of 2026-11-27):
 
   | Place | Control | Reason |
   |---|---|---|
   | **System roles**, a binding of the Helm configuration | **Unbind** | "Declared in config.authz.role_bindings of the Helm configuration: remove it there." |
-  | **System roles**, the last administrator's binding | **Unbind** | "The last administrator binding cannot be removed." |
   | A **user** or an instance-wide **service account** a binding of the Helm configuration names ([Q-AUTHZ-235](authorization.md#q-authz-235--the-values-file-rules-what-it-declares-quader-migrate-applies-it-over-whatever-a-restore-left)) | **Delete** | "Declared in config.authz.role_bindings of the Helm configuration: remove it there first, then delete it here." |
   | A **group** a binding of the Helm configuration names ([Q-AUTHZ-235](authorization.md#q-authz-235--the-values-file-rules-what-it-declares-quader-migrate-applies-it-over-whatever-a-restore-left)); its role carries the mark **Helm configuration** | the name, **Delete group** | "Its name is declared in config.authz.role_bindings of the Helm configuration: change it there."; "Declared in config.authz.role_bindings of the Helm configuration: remove it there first, then delete it here." |
   | A **CI issuer** of the Helm configuration, **Settings › Advanced** | **Delete issuer** | "Declared in config.ci.issuers of the Helm configuration: remove it there first, then delete it here." |
@@ -12960,7 +12956,6 @@ zurückgeholt, ausgegraut und mit diesem Tooltip versehen. Ich weiß nicht wie d
   | A declared **Bastion**'s networks | **Add 198.51.100.21** (the offer of a contact's address), the fields of **Addresses this Bastion connects from**, **Add address** | "Set in bastions.declared of the Helm configuration." |
   | A declared **Bastion**'s head and tokens | **Delete**, **Rotate token**, the declared token's **Invalidate** | "Set in bastions.declared of the Helm configuration: remove it there first, then delete it here."; "Its token is set in bastions.declared of the Helm configuration: put a new value into its Secret." |
   | **Settings › Signatures › Trust anchors**, an anchor of the Helm configuration ([Q-UI-1654](#q-ui-1654--the-last-places-of-r-ui-270-the-helm-configurations-trust-anchor-the-last-project-owner-and-the-boxes-that-said-why-they-are-off)) | its switch, **Remove** | "Set in signatures.anchors of the Helm configuration: change it there."; "Declared in signatures.anchors of the Helm configuration: remove it there." |
-  | A project's **Members**, the last Owner, for an Owner (R-UI-005, Q-AUTHZ-217; an administrator keeps both) | the role, **Remove** | "A project keeps at least one Owner. Make another member an Owner first." |
   | A repository's **Malware scan** | the box | "The installation lets only checked artifacts be downloaded."; "Only an administrator or someone who triages vulnerabilities can switch this off." |
   | A user's **External user**, the local administrator | the box | "The local administrator is never external." |
 
@@ -35263,6 +35258,8 @@ R-UI-270's table, [signatures.md](signatures.md) R-SIG-036. Code: [switch.ts](..
 [checkbox.ts](../../web/src/app/shared/ui/checkbox.ts), [unavailable.ts](../../web/src/app/shared/ui/unavailable.ts),
 [anchor-table.ts](../../web/src/app/shared/signatures/anchor-table.ts), [project-members.ts](../../web/src/app/features/projects/project-members.ts),
 [repository-malware.ts](../../web/src/app/features/repositories/repository-malware.ts), [user-detail.html](../../web/src/app/features/users/user-detail.html).
+*Changed on 2026-12-06 by [Q-AUTHZ-360](authorization.md#q-authz-360--an-installation-may-run-without-an-administrator-and-a-project-without-an-owner):* the last Owner's row is gone; its role and **Remove** act as every
+other member's.
 
 ### Q-UI-1655 · A download's repository and unit in the audit log count their longest piece in the log's least width
 

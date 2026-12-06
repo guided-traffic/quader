@@ -18,13 +18,13 @@
       - rowheader "Priya Raman It's you @priya"
       - cell "Direct member"
       - cell "Owner":
-        - combobox "Role of user:priya" [disabled]:
-          - option "Reader" [disabled]
-          - option "Developer" [disabled]
-          - option "Maintainer" [disabled]
-          - option "Owner" [disabled] [selected]
+        - combobox "Role of user:priya":
+          - option "Reader"
+          - option "Developer"
+          - option "Maintainer"
+          - option "Owner" [selected]
       - cell "Remove user:priya":
-        - button "Remove user:priya" [disabled]
+        - button "Remove user:priya"
     - row "Sam Taylor @sam Direct member Reader Remove user:sam":
       - rowheader "Sam Taylor @sam"
       - cell "Direct member"
