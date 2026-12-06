@@ -24,7 +24,7 @@ var approved = map[string]State{
 	"v-c":            Vulnerabilities(Grade{Letter: "C", Open: Counts{High: 120}, State: "checked"}),
 	"v-d":            Vulnerabilities(Grade{Letter: "D", Open: Counts{Critical: 2}, State: "checked"}),
 	"v-e":            Vulnerabilities(Grade{Letter: "E", Open: Counts{Critical: 13}, State: "checked"}),
-	"v-eol":          Vulnerabilities(Grade{Letter: "C", EOSL: true, State: "checked"}),
+	"v-eol":          Vulnerabilities(Grade{Letter: "C", EndOfLife: EndOfLifeOS, State: "checked"}),
 	"v-na-outline":   {Check: CheckVulnerabilities, Grade: "N/A", Words: "N/A · Queued"},
 	"v-notfound":     NotFound(CheckVulnerabilities),
 	"m-checked":      MalwareScan(Malware{State: "clean", Files: 1, Age: AgeCurrent}),
@@ -85,7 +85,7 @@ func everyState() []State {
 		{Letter: "B", Open: Counts{Low: 9, Unknown: 4}},
 		{Letter: "B", Open: Counts{Medium: 1}},
 		{Letter: "C", Open: Counts{High: 1145}},
-		{Letter: "C", EOSL: true},
+		{Letter: "C", EndOfLife: EndOfLifeOS},
 		{Letter: "D", Open: Counts{Critical: 5}},
 		{Letter: "E", Open: Counts{Critical: 99999}},
 	} {

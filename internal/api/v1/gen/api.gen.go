@@ -8676,6 +8676,7 @@ func (e VulnerabilityDataFactsSourcesMode) Valid() bool {
 
 // Defines values for VulnerabilityDataFactsSourcesSource.
 const (
+	VulnerabilityDataFactsSourcesSourceEol   VulnerabilityDataFactsSourcesSource = "eol"
 	VulnerabilityDataFactsSourcesSourceKev   VulnerabilityDataFactsSourcesSource = "kev"
 	VulnerabilityDataFactsSourcesSourceOsv   VulnerabilityDataFactsSourcesSource = "osv"
 	VulnerabilityDataFactsSourcesSourceTrivy VulnerabilityDataFactsSourcesSource = "trivy"
@@ -8684,6 +8685,8 @@ const (
 // Valid indicates whether the value is a known member of the VulnerabilityDataFactsSourcesSource enum.
 func (e VulnerabilityDataFactsSourcesSource) Valid() bool {
 	switch e {
+	case VulnerabilityDataFactsSourcesSourceEol:
+		return true
 	case VulnerabilityDataFactsSourcesSourceKev:
 		return true
 	case VulnerabilityDataFactsSourcesSourceOsv:
@@ -8734,6 +8737,24 @@ func (e VulnerabilityDismissalReason) Valid() bool {
 	case RiskAccepted:
 		return true
 	case TestOnly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VulnerabilityEndOfLifeKind.
+const (
+	EndOfLifeOS      VulnerabilityEndOfLifeKind = "os"
+	EndOfLifeRuntime VulnerabilityEndOfLifeKind = "runtime"
+)
+
+// Valid indicates whether the value is a known member of the VulnerabilityEndOfLifeKind enum.
+func (e VulnerabilityEndOfLifeKind) Valid() bool {
+	switch e {
+	case EndOfLifeOS:
+		return true
+	case EndOfLifeRuntime:
 		return true
 	default:
 		return false
@@ -8944,6 +8965,27 @@ func (e VulnerabilityResolvedReason) Valid() bool {
 	}
 }
 
+// Defines values for VulnerabilityRuntimeState.
+const (
+	VulnerabilityRuntimeStateEndOfLife VulnerabilityRuntimeState = "end_of_life"
+	VulnerabilityRuntimeStateSupported VulnerabilityRuntimeState = "supported"
+	VulnerabilityRuntimeStateUnknown   VulnerabilityRuntimeState = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the VulnerabilityRuntimeState enum.
+func (e VulnerabilityRuntimeState) Valid() bool {
+	switch e {
+	case VulnerabilityRuntimeStateEndOfLife:
+		return true
+	case VulnerabilityRuntimeStateSupported:
+		return true
+	case VulnerabilityRuntimeStateUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for VulnerabilitySetStatusResultResultsOutcome.
 const (
 	VulnerabilitySetStatusResultResultsOutcomeChanged   VulnerabilitySetStatusResultResultsOutcome = "changed"
@@ -9078,6 +9120,7 @@ func (e VulnerabilitySourceStateRepositoryClass) Valid() bool {
 
 // Defines values for VulnerabilitySourceStateSource.
 const (
+	VulnerabilitySourceStateSourceEol   VulnerabilitySourceStateSource = "eol"
 	VulnerabilitySourceStateSourceKev   VulnerabilitySourceStateSource = "kev"
 	VulnerabilitySourceStateSourceOsv   VulnerabilitySourceStateSource = "osv"
 	VulnerabilitySourceStateSourceTrivy VulnerabilitySourceStateSource = "trivy"
@@ -9086,6 +9129,8 @@ const (
 // Valid indicates whether the value is a known member of the VulnerabilitySourceStateSource enum.
 func (e VulnerabilitySourceStateSource) Valid() bool {
 	switch e {
+	case VulnerabilitySourceStateSourceEol:
+		return true
 	case VulnerabilitySourceStateSourceKev:
 		return true
 	case VulnerabilitySourceStateSourceOsv:
@@ -24794,6 +24839,21 @@ type VulnerabilityDatabaseRef struct {
 // VulnerabilityDismissalReason defines model for VulnerabilityDismissalReason.
 type VulnerabilityDismissalReason string
 
+// VulnerabilityEndOfLife The end of life that caps a grade at C (R-VULN-038): no more security updates for what the version must run on.
+type VulnerabilityEndOfLife struct {
+	// Kind `os`: the OS of an image, as the image scanning's analyser says it; `runtime`: the runtime a package declares, by the source `eol`.
+	Kind VulnerabilityEndOfLifeKind `json:"kind"`
+
+	// Name `os`: the OS as `os` names it (debian 10.13); `runtime`: the runtime's name (Node.js, .NET, .NET Framework, ansible-core), several joined with ", ".
+	Name string `json:"name"`
+
+	// Since `runtime`: the day the last release line that runs the version ended; null for `os`, whose analyser names no day.
+	Since *openapi_types.Date `json:"since"`
+}
+
+// VulnerabilityEndOfLifeKind `os`: the OS of an image, as the image scanning's analyser says it; `runtime`: the runtime a package declares, by the source `eol`.
+type VulnerabilityEndOfLifeKind string
+
 // VulnerabilityEvaluation The derived evaluation state of a stored version in a repository (R-VULN-001): `evaluated` (the advisory data is
 // complete), `pending_data` (it was never imported completely), `internal` (public advisories do not apply to the name)
 // or `not_covered` (scanning is off, the upstream is not recognised, or the format has no adapter). For an image also
@@ -24912,9 +24972,10 @@ type VulnerabilityFindingPatch struct {
 
 // VulnerabilityGrade The grade of a version in a repository (R-VULN-038, R-VULN-039): S without an open finding,
 // A with only Low, None or Unknown (at most 10), B with Medium or more than 10 Low, None or Unknown, C with High, D with 1 to 5
-// Critical, E with more than 5 Critical; an image whose OS is at its end of life is C at best; N/A while the version is not
-// evaluated. Where it stands for several repositories it is the worst of their grades, N/A lowest. The words of the grade (its
-// text and rule) are the client's.
+// Critical, E with more than 5 Critical; an image whose OS is at its end of life, and a package that cannot run on any supported
+// release of the runtime it declares, is C at best (`endOfLife`); N/A while the version is not evaluated, which an end of life
+// never changes. Where it stands for several repositories it is the worst of their grades, N/A lowest. The words of the grade
+// (its text and rule) are the client's.
 type VulnerabilityGrade struct {
 	// CheckedAt An image: the oldest scan of its manifests in the repository. Every other format: when the advisory data it was evaluated against was synchronised. null for N/A.
 	CheckedAt *time.Time `json:"checkedAt"`
@@ -24922,8 +24983,8 @@ type VulnerabilityGrade struct {
 	// Database An image: the database that scan ran with (R-VULN-051), the database then; `GET /api/v1/vulnerabilities/database` answers today's. Absent for every other format, whose grade is computed from today's advisory data at every read, and for N/A.
 	Database *VulnerabilityDatabaseRef `json:"database,omitempty"`
 
-	// Eosl An image whose OS is at its end of life; false for every other format.
-	Eosl bool `json:"eosl"`
+	// EndOfLife What made the version C at best (R-VULN-038): an image's OS at its end of life (`os`), or the runtime a package declares, when no supported release of it runs the version (`runtime`). Also beside N/A, which it never changes; absent when neither.
+	EndOfLife *VulnerabilityEndOfLife `json:"endOfLife,omitempty"`
 
 	// Evaluation The derived evaluation state of a stored version in a repository (R-VULN-001): `evaluated` (the advisory data is
 	// complete), `pending_data` (it was never imported completely), `internal` (public advisories do not apply to the name)
@@ -24947,6 +25008,9 @@ type VulnerabilityGrade struct {
 
 	// Repository The qualified name of the repository whose grade it is.
 	Repository string `json:"repository"`
+
+	// Runtimes The runtimes the version declares (npm `engines.node`, a NuGet package's target frameworks, an Ansible collection's `requires_ansible`), each judged against the end-of-life data of the source `eol` (R-VULN-038, R-VULN-056): the facts behind `endOfLife` and those that did not cap it. Absent for a version that declares none and for every format without a declaration.
+	Runtimes *[]VulnerabilityRuntime `json:"runtimes,omitempty"`
 
 	// Scanner An image: the unit that scanned the manifest whose scan is `checkedAt`, the one scanned longest ago, `vuln-scanner-trivy` (R-VULN-051, Q-VULN-290). Absent for every other format, whose grade the worker matches against the advisory data of `checkedAt`, which is no scanner, and for N/A.
 	Scanner *string `json:"scanner,omitempty"`
@@ -25110,9 +25174,10 @@ type VulnerabilityPackageReport struct {
 	Versions  []struct {
 		// Grade The grade of a version in a repository (R-VULN-038, R-VULN-039): S without an open finding,
 		// A with only Low, None or Unknown (at most 10), B with Medium or more than 10 Low, None or Unknown, C with High, D with 1 to 5
-		// Critical, E with more than 5 Critical; an image whose OS is at its end of life is C at best; N/A while the version is not
-		// evaluated. Where it stands for several repositories it is the worst of their grades, N/A lowest. The words of the grade (its
-		// text and rule) are the client's.
+		// Critical, E with more than 5 Critical; an image whose OS is at its end of life, and a package that cannot run on any supported
+		// release of the runtime it declares, is C at best (`endOfLife`); N/A while the version is not evaluated, which an end of life
+		// never changes. Where it stands for several repositories it is the worst of their grades, N/A lowest. The words of the grade
+		// (its text and rule) are the client's.
 		Grade   VulnerabilityGrade `json:"grade"`
 		Version string             `json:"version"`
 	} `json:"versions"`
@@ -25120,6 +25185,30 @@ type VulnerabilityPackageReport struct {
 
 // VulnerabilityResolvedReason defines model for VulnerabilityResolvedReason.
 type VulnerabilityResolvedReason string
+
+// VulnerabilityRuntime A runtime a version declares, judged against the end-of-life data (R-VULN-038).
+type VulnerabilityRuntime struct {
+	// Declared The declaration as the version writes it: a range (`^14`, `>=2.9,<2.11`) or a target framework (`net6.0`, `net462`).
+	Declared string `json:"declared"`
+
+	// Name The runtime's name: Node.js, .NET, .NET Framework, ansible-core.
+	Name string `json:"name"`
+
+	// Product The product of the end-of-life data: nodejs, dotnet, dotnetfx, ansible-core.
+	Product string `json:"product"`
+
+	// Since `end_of_life`: the day the last line that runs the version ended; null otherwise.
+	Since *openapi_types.Date `json:"since"`
+
+	// State `supported`: a release line that runs the version is supported today; `end_of_life`: every release line that runs it has ended; `unknown`: no line of the data runs it (a range only a release newer than the data admits, a declaration that does not parse, no data yet), never a cap.
+	State VulnerabilityRuntimeState `json:"state"`
+
+	// TargetEndOfLife A target framework that names one release line (NuGet's `net6.0`): the day that line ended, also when a newer supported release runs the version (state `supported`). Absent for a range and for a line that has not ended.
+	TargetEndOfLife *openapi_types.Date `json:"targetEndOfLife,omitempty"`
+}
+
+// VulnerabilityRuntimeState `supported`: a release line that runs the version is supported today; `end_of_life`: every release line that runs it has ended; `unknown`: no line of the data runs it (a range only a release newer than the data admits, a declaration that does not parse, no data yet), never a cap.
+type VulnerabilityRuntimeState string
 
 // VulnerabilitySetStatusRequest defines model for VulnerabilitySetStatusRequest.
 type VulnerabilitySetStatusRequest struct {
@@ -25204,7 +25293,7 @@ type VulnerabilitySourceList struct {
 type VulnerabilitySourceState struct {
 	AttemptedAt *time.Time `json:"attemptedAt"`
 
-	// Ecosystem The OSV ecosystem; empty for kev; OCI for trivy.
+	// Ecosystem The OSV ecosystem; empty for kev and eol; OCI for trivy.
 	Ecosystem string `json:"ecosystem"`
 
 	// Failures Consecutive failed runs.
@@ -25235,7 +25324,7 @@ type VulnerabilitySourceState struct {
 	// not resolve, whose run fails with `database_repository_invalid`.
 	RepositoryClass *VulnerabilitySourceStateRepositoryClass `json:"repositoryClass"`
 
-	// Source `trivy` is the image scanning's database (R-VULN-044), with the one ecosystem `OCI`.
+	// Source `trivy` is the image scanning's database (R-VULN-044), with the one ecosystem `OCI`; `eol` the end-of-life data of the runtimes (R-VULN-056).
 	Source      VulnerabilitySourceStateSource `json:"source"`
 	Stale       bool                           `json:"stale"`
 	State       VulnerabilitySourceStateState  `json:"state"`
@@ -25251,7 +25340,7 @@ type VulnerabilitySourceStateMode string
 // not resolve, whose run fails with `database_repository_invalid`.
 type VulnerabilitySourceStateRepositoryClass string
 
-// VulnerabilitySourceStateSource `trivy` is the image scanning's database (R-VULN-044), with the one ecosystem `OCI`.
+// VulnerabilitySourceStateSource `trivy` is the image scanning's database (R-VULN-044), with the one ecosystem `OCI`; `eol` the end-of-life data of the runtimes (R-VULN-056).
 type VulnerabilitySourceStateSource string
 
 // VulnerabilitySourceStateState defines model for VulnerabilitySourceState.State.
@@ -25328,9 +25417,10 @@ type VulnerabilityVersionReport struct {
 
 		// Grade The grade of a version in a repository (R-VULN-038, R-VULN-039): S without an open finding,
 		// A with only Low, None or Unknown (at most 10), B with Medium or more than 10 Low, None or Unknown, C with High, D with 1 to 5
-		// Critical, E with more than 5 Critical; an image whose OS is at its end of life is C at best; N/A while the version is not
-		// evaluated. Where it stands for several repositories it is the worst of their grades, N/A lowest. The words of the grade (its
-		// text and rule) are the client's.
+		// Critical, E with more than 5 Critical; an image whose OS is at its end of life, and a package that cannot run on any supported
+		// release of the runtime it declares, is C at best (`endOfLife`); N/A while the version is not evaluated, which an end of life
+		// never changes. Where it stands for several repositories it is the worst of their grades, N/A lowest. The words of the grade
+		// (its text and rule) are the client's.
 		Grade VulnerabilityGrade `json:"grade"`
 
 		// Images For a version of the format oci, the manifests the version stands for, one per platform.

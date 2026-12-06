@@ -44,7 +44,7 @@ export async function* anonymousEndOfLife(page: Page): AsyncGenerator<string> {
       }));
       r['grade'] = {
         ...(r['grade'] as Record<string, unknown>),
-        grade: 'C', open: { critical: 0, high: 0, medium: 0, low: 0, none: 0, unknown: 0 }, fixable: 0, eosl: true, os: 'alpine 3.12.0',
+        grade: 'C', open: { critical: 0, high: 0, medium: 0, low: 0, none: 0, unknown: 0 }, fixable: 0, endOfLife: { kind: 'os', name: 'alpine 3.12.0', since: null }, os: 'alpine 3.12.0',
         checkedAt: scanned, evaluation: 'evaluated', state: 'checked', stateSince: null, stateCode: null,
       };
     }

@@ -41194,13 +41194,14 @@ components:
     VulnerabilityGrade:
       type: object
       additionalProperties: false
-      required: [grade, open, fixable, eosl, checkedAt, evaluation, state, stateSince, stateCode, repository]
+      required: [grade, open, fixable, checkedAt, evaluation, state, stateSince, stateCode, repository]
       description: |
         The grade of a version in a repository (R-VULN-038, R-VULN-039): S without an open finding,
         A with only Low, None or Unknown (at most 10), B with Medium or more than 10 Low, None or Unknown, C with High, D with 1 to 5
-        Critical, E with more than 5 Critical; an image whose OS is at its end of life is C at best; N/A while the version is not
-        evaluated. Where it stands for several repositories it is the worst of their grades, N/A lowest. The words of the grade (its
-        text and rule) are the client's.
+        Critical, E with more than 5 Critical; an image whose OS is at its end of life, and a package that cannot run on any supported
+        release of the runtime it declares, is C at best (`endOfLife`); N/A while the version is not evaluated, which an end of life
+        never changes. Where it stands for several repositories it is the worst of their grades, N/A lowest. The words of the grade
+        (its text and rule) are the client's.
       properties:
         grade:
           type: string
@@ -41214,7 +41215,14 @@ components:
           format: int64
           minimum: 0
           description: "How many of the open findings of `open` name a fixed version (R-VULN-040, Q-VULN-160): the same findings, counted in the same statement; zero for N/A."
-        eosl: {type: boolean, description: "An image whose OS is at its end of life; false for every other format."}
+        endOfLife:
+          description: "What made the version C at best (R-VULN-038): an image's OS at its end of life (`os`), or the runtime a package declares, when no supported release of it runs the version (`runtime`). Also beside N/A, which it never changes; absent when neither."
+          $ref: "#/components/schemas/VulnerabilityEndOfLife"
+        runtimes:
+          type: array
+          maxItems: 20
+          description: "The runtimes the version declares (npm `engines.node`, a NuGet package's target frameworks, an Ansible collection's `requires_ansible`), each judged against the end-of-life data of the source `eol` (R-VULN-038, R-VULN-056): the facts behind `endOfLife` and those that did not cap it. Absent for a version that declares none and for every format without a declaration."
+          items: {$ref: "#/components/schemas/VulnerabilityRuntime"}
         javaArchives: {type: boolean, description: "A manifest of the image holds Java archives (`*.jar`, `*.war`, `*.ear`, `*.par`), which the analysis does not read (Q-VULN-303, H-810): the grade counts only what was read. Absent when none does, and for every other format."}
         os: {type: string, description: "An image's OS as the analyser names it (alpine 3.24.1), the different ones of several platforms joined with \", \"; absent for every other format."}
         checkedAt:
@@ -41240,6 +41248,49 @@ components:
         database:
           description: "An image: the database that scan ran with (R-VULN-051), the database then; `GET /api/v1/vulnerabilities/database` answers today's. Absent for every other format, whose grade is computed from today's advisory data at every read, and for N/A."
           $ref: "#/components/schemas/VulnerabilityDatabaseRef"
+    VulnerabilityEndOfLife:
+      type: object
+      additionalProperties: false
+      required: [kind, name, since]
+      description: "The end of life that caps a grade at C (R-VULN-038): no more security updates for what the version must run on."
+      properties:
+        kind:
+          type: string
+          enum: [os, runtime]
+          x-enum-varnames: [EndOfLifeOS, EndOfLifeRuntime]
+          description: "`os`: the OS of an image, as the image scanning's analyser says it; `runtime`: the runtime a package declares, by the source `eol`."
+        name:
+          type: string
+          description: "`os`: the OS as `os` names it (debian 10.13); `runtime`: the runtime's name (Node.js, .NET, .NET Framework, ansible-core), several joined with \", \"."
+        since:
+          type: [string, "null"]
+          format: date
+          description: "`runtime`: the day the last release line that runs the version ended; null for `os`, whose analyser names no day."
+    VulnerabilityRuntime:
+      type: object
+      additionalProperties: false
+      required: [product, name, declared, state, since]
+      description: "A runtime a version declares, judged against the end-of-life data (R-VULN-038)."
+      properties:
+        product:
+          type: string
+          description: "The product of the end-of-life data: nodejs, dotnet, dotnetfx, ansible-core."
+        name: {type: string, description: "The runtime's name: Node.js, .NET, .NET Framework, ansible-core."}
+        declared:
+          type: string
+          description: "The declaration as the version writes it: a range (`^14`, `>=2.9,<2.11`) or a target framework (`net6.0`, `net462`)."
+        state:
+          type: string
+          enum: [supported, end_of_life, unknown]
+          description: "`supported`: a release line that runs the version is supported today; `end_of_life`: every release line that runs it has ended; `unknown`: no line of the data runs it (a range only a release newer than the data admits, a declaration that does not parse, no data yet), never a cap."
+        since:
+          type: [string, "null"]
+          format: date
+          description: "`end_of_life`: the day the last line that runs the version ended; null otherwise."
+        targetEndOfLife:
+          type: string
+          format: date
+          description: "A target framework that names one release line (NuGet's `net6.0`): the day that line ended, also when a newer supported release runs the version (state `supported`). Absent for a range and for a line that has not ended."
     VulnerabilityDatabase:
       type: object
       additionalProperties: false
@@ -41407,9 +41458,9 @@ components:
       properties:
         source:
           type: string
-          enum: [osv, kev, trivy]
-          description: "`trivy` is the image scanning's database (R-VULN-044), with the one ecosystem `OCI`."
-        ecosystem: {type: string, description: The OSV ecosystem; empty for kev; OCI for trivy.}
+          enum: [osv, kev, eol, trivy]
+          description: "`trivy` is the image scanning's database (R-VULN-044), with the one ecosystem `OCI`; `eol` the end-of-life data of the runtimes (R-VULN-056)."
+        ecosystem: {type: string, description: The OSV ecosystem; empty for kev and eol; OCI for trivy.}
         mode:
           type: string
           enum: [online, repository, "off"]
@@ -41541,7 +41592,7 @@ components:
             additionalProperties: false
             required: [source, ecosystem, mode, state, stale, syncedAt, failures]
             properties:
-              source: {type: string, enum: [osv, kev, trivy]}
+              source: {type: string, enum: [osv, kev, eol, trivy]}
               ecosystem: {type: string}
               mode: {type: string, enum: [online, repository, "off"]}
               state: {type: string, enum: [empty, complete]}

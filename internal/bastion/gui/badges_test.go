@@ -31,7 +31,7 @@ const (
 func badgeReader() *reader {
 	r := newReader()
 	r.pkgs[0].Summary = json.RawMessage(`{"id":"` + pkgID + `","name":"@acme/ui","latestVersion":"1.1.0","signature":"verified_public",
-		"vulnerabilityGrade":{"grade":"B","repository":"acme/npm","eosl":false,"state":"checked","open":{"critical":0,"high":0,"medium":4,"low":1,"none":0,"unknown":0}},
+		"vulnerabilityGrade":{"grade":"B","repository":"acme/npm","state":"checked","open":{"critical":0,"high":0,"medium":4,"low":1,"none":0,"unknown":0}},
 		"malware":{"state":"clean","files":1,"released":false,"database":"` + todaySet + `","databaseBuiltAt":"` + todayBuilt + `"}}`)
 	v := "packages/" + pkgID + "/versions/"
 	r.docs["state"] = []byte(`{"malware":{"version":"` + todaySet + `","builtAt":"` + todayBuilt + `","scanner":"malware-scanner-clamav","cycleDays":7,"overdueAfterDays":7}}`)

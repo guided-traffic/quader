@@ -3533,7 +3533,7 @@ async function* imageNotChecked(page: Page): AsyncGenerator<string> {
             missingData,
             findings: [],
             grade: {
-              grade: 'N/A', open: { critical: 0, high: 0, medium: 0, low: 0, none: 0, unknown: 0 }, fixable: 0, eosl: false, checkedAt: null,
+              grade: 'N/A', open: { critical: 0, high: 0, medium: 0, low: 0, none: 0, unknown: 0 }, fixable: 0, checkedAt: null,
               evaluation: state === 'failed' ? 'scan_failed' : 'pending_scan', repository: `${mainProject}/images`,
             },
             images: [

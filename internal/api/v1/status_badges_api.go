@@ -513,8 +513,12 @@ func (s *Server) badgeGrade(r *http.Request, topo view.Topology, rp repository.R
 		return none, nil
 	}
 	o := worst.Open
+	var endOfLife string
+	if worst.EndOfLife != nil {
+		endOfLife = string(worst.EndOfLife.Kind)
+	}
 	return statusbadge.Grade{
-		Letter: string(worst.Grade), EOSL: worst.Eosl, State: string(worst.State),
+		Letter: string(worst.Grade), EndOfLife: endOfLife, State: string(worst.State),
 		Open: statusbadge.Counts{Critical: int(o.Critical), High: int(o.High), Medium: int(o.Medium), Low: int(o.Low), None: int(o.None), Unknown: int(o.Unknown)},
 	}, nil
 }

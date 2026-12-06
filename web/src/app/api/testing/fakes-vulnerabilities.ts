@@ -601,6 +601,14 @@ export function sampleImageScan(builtAt = SAMPLE_DATABASE_TODAY.builtAt!, digest
   return { scanner: 'vuln-scanner-trivy', scannerVersion: '0.76.2', database: { digest, builtAt } };
 }
 
+/**
+ * The end of life that caps a grade at C (R-VULN-038): an image's OS (`os`, no day) or a package's runtime (`runtime`, the day its last
+ * line that runs the version ended).
+ */
+export function sampleEndOfLife(kind: 'os' | 'runtime' = 'os', name = kind === 'os' ? 'alpine 3.12.0' : 'Node.js'): Partial<VulnerabilityGrade> {
+  return { endOfLife: { kind, name, since: kind === 'os' ? null : '2023-04-30' } };
+}
+
 /** A version's grade as the API answers it (R-VULN-039): evaluated with the given open findings, or N/A not covered. */
 export function sampleGrade(
   grade: VulnerabilityGrade['grade'],
@@ -611,7 +619,6 @@ export function sampleGrade(
     grade,
     open: severityCounts(open),
     fixable: 0,
-    eosl: false,
     checkedAt: grade === 'N/A' ? null : '2026-11-12T12:31:51Z',
     evaluation: grade === 'N/A' ? 'not_covered' : 'evaluated',
     state: grade === 'N/A' ? 'off_repository' : 'checked',

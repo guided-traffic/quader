@@ -36,12 +36,15 @@ func toSeverityCounts(c report.Counts) gen.VulnerabilitySeverityCounts {
 // toGrade is a version's grade in the answer (R-VULN-039).
 func toGrade(g report.VersionGrade) gen.VulnerabilityGrade {
 	out := gen.VulnerabilityGrade{
-		Grade: gen.VulnerabilityGradeGrade(g.Grade), Open: toSeverityCounts(g.Open), Fixable: g.Fixable, Eosl: g.EOSL, CheckedAt: g.CheckedAt,
+		Grade: gen.VulnerabilityGradeGrade(g.Grade), Open: toSeverityCounts(g.Open), Fixable: g.Fixable, CheckedAt: g.CheckedAt,
 		Evaluation: gen.VulnerabilityEvaluation(g.Evaluation), Repository: g.Repository,
 		State: gen.VulnerabilityCheckState(g.Check.State), StateSince: g.Check.Since, StateCode: optionalText(g.Check.Code),
 	}
 	if g.OS != "" {
 		out.Os = &g.OS
+	}
+	if g.EOSL {
+		out.EndOfLife = &gen.VulnerabilityEndOfLife{Kind: gen.EndOfLifeOS, Name: g.OS}
 	}
 	if g.JavaArchives {
 		out.JavaArchives = &g.JavaArchives

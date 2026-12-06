@@ -6,7 +6,7 @@ import { VulnerabilitiesApi } from '../../../api/vulnerabilities-api';
 import { FakeClientSetupReads, FakePackagesApi, OCI_PACKAGE, ociFixture, ociImagesFixture } from '../../../api/testing/fakes-packages';
 import { ANSIBLE_FORMAT, FakeRepositoriesApi, GENERIC_FORMAT, OCI_FORMAT, PACKAGE_FORMAT } from '../../../api/testing/fakes-catalog';
 import { FakeFilesApi } from '../../../api/testing/fakes-catalog';
-import { FakeVulnerabilitiesApi, sampleGrade } from '../../../api/testing/fakes-vulnerabilities';
+import { FakeVulnerabilitiesApi, sampleEndOfLife, sampleGrade } from '../../../api/testing/fakes-vulnerabilities';
 import { FilesApi } from '../../../api/files-api';
 import { UpstreamApi } from '../../../api/upstream-api';
 import { FakeUpstreamApi } from '../../../api/testing/fakes-upstream';
@@ -148,7 +148,7 @@ describe('Repository content page', () => {
   it('R-UI-052 an OCI repository lists its images, opens the tags with digest, size and pushed time, and shows the pull command of this installation', async () => {
     const r = await open(OCI_REPO, ({ packages }) => {
       ociFixture(packages);
-      packages.packages = packages.packages.map((p) => ({ ...p, vulnerabilityGrade: sampleGrade('C', {}, { eosl: true, os: 'alpine 3.12.0' }) }));
+      packages.packages = packages.packages.map((p) => ({ ...p, vulnerabilityGrade: sampleGrade('C', {}, { ...sampleEndOfLife(), os: 'alpine 3.12.0' }) }));
     });
     expect(r.root.querySelector('h1')?.textContent).toContain('oci-local');
     expect(text(r.root)).toContain('Images of the web team');

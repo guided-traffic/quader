@@ -19,18 +19,18 @@ func TestR_VULN_055_TheWordsOfAGradeAreTheWebs(t *testing.T) {
 	}
 	var table struct {
 		Cases []struct {
-			Grade string
-			Open  struct{ Critical, High, Medium, Low, None, Unknown int }
-			EOSL  bool `json:"eosl"`
-			State string
-			Text  string
+			Grade     string
+			Open      struct{ Critical, High, Medium, Low, None, Unknown int }
+			EndOfLife string `json:"endOfLife"`
+			State     string
+			Text      string
 		}
 	}
 	if err := json.Unmarshal(raw, &table); err != nil || len(table.Cases) == 0 {
 		t.Fatalf("the table: %v", err)
 	}
 	for _, c := range table.Cases {
-		got := Vulnerabilities(Grade{Letter: c.Grade, Open: Counts(c.Open), EOSL: c.EOSL, State: c.State}).Words
+		got := Vulnerabilities(Grade{Letter: c.Grade, Open: Counts(c.Open), EndOfLife: c.EndOfLife, State: c.State}).Words
 		if got != c.Text {
 			t.Errorf("%s %+v: %q, want %q", c.Grade, c.Open, got, c.Text)
 		}
@@ -82,6 +82,7 @@ func TestR_VULN_055_EveryWordIsTheApplications(t *testing.T) {
 		"vuln.grade.unknown":               g.Unknown,
 		"vuln.grade.low-or-unknown":        g.LowOrUnknown,
 		"vuln.grade.text.eosl":             g.Eosl,
+		"vuln.grade.text.runtime-eol":      g.RuntimeEol,
 		"vuln.grade.text.clean":            g.Clean,
 		"vuln.check.word.checked":          g.States["checked"],
 		"vuln.check.word.pending":          g.States["pending"],

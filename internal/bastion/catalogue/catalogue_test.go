@@ -582,9 +582,9 @@ func TestR_UI_094_TheBastionSortsByGradeOverTheWholeIndex(t *testing.T) {
 	}
 	r.publish(
 		pkg{id: "pkg_A1", name: "a-none", repo: "acme/npm-local", versions: []string{"1.0.0"}},
-		pkg{id: "pkg_B2", name: "b-e7", repo: "acme/npm-local", versions: []string{"1.0.0"}, grade: map[string]any{"grade": "E", "open": open(7, 0, 0), "eosl": false}},
-		pkg{id: "pkg_C3", name: "c-a2", repo: "acme/npm-local", versions: []string{"1.0.0"}, grade: map[string]any{"grade": "A", "open": open(0, 0, 2), "eosl": false}},
-		pkg{id: "pkg_D4", name: "d-e9", repo: "acme/npm-local", versions: []string{"1.0.0"}, grade: map[string]any{"grade": "E", "open": open(9, 0, 0), "eosl": false}},
+		pkg{id: "pkg_B2", name: "b-e7", repo: "acme/npm-local", versions: []string{"1.0.0"}, grade: map[string]any{"grade": "E", "open": open(7, 0, 0)}},
+		pkg{id: "pkg_C3", name: "c-a2", repo: "acme/npm-local", versions: []string{"1.0.0"}, grade: map[string]any{"grade": "A", "open": open(0, 0, 2)}},
+		pkg{id: "pkg_D4", name: "d-e9", repo: "acme/npm-local", versions: []string{"1.0.0"}, grade: map[string]any{"grade": "E", "open": open(9, 0, 0)}},
 	)
 	r.on(true, true)
 	r.tick()

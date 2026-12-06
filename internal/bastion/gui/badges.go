@@ -306,9 +306,11 @@ type badgeSummary struct {
 type badgeGrade struct {
 	Grade      string `json:"grade"`
 	Repository string `json:"repository"`
-	Eosl       bool   `json:"eosl"`
-	State      string `json:"state"`
-	Open       struct {
+	EndOfLife  *struct {
+		Kind string `json:"kind"`
+	} `json:"endOfLife"`
+	State string `json:"state"`
+	Open  struct {
 		Critical, High, Medium, Low, None, Unknown int
 	} `json:"open"`
 }
@@ -467,8 +469,12 @@ func gradeOf(g *badgeGrade) statusbadge.Grade {
 		return statusbadge.Grade{Letter: "N/A", State: "not_checked"}
 	}
 	o := g.Open
+	var endOfLife string
+	if g.EndOfLife != nil {
+		endOfLife = g.EndOfLife.Kind
+	}
 	return statusbadge.Grade{
-		Letter: g.Grade, EOSL: g.Eosl, State: g.State,
+		Letter: g.Grade, EndOfLife: endOfLife, State: g.State,
 		Open: statusbadge.Counts{Critical: o.Critical, High: o.High, Medium: o.Medium, Low: o.Low, None: o.None, Unknown: o.Unknown},
 	}
 }

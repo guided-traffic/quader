@@ -23,11 +23,12 @@ type gradeCounts struct {
 	Unknown  int64 `json:"unknown"`
 }
 
-// summaryGrade is the part of a summary's vulnerabilityGrade the rank reads.
+// summaryGrade is the part of a summary's vulnerabilityGrade the rank reads: its endOfLife, an image's OS or a package's runtime, is
+// there or absent (R-VULN-038).
 type summaryGrade struct {
-	Grade string      `json:"grade"`
-	Open  gradeCounts `json:"open"`
-	EOSL  bool        `json:"eosl"`
+	Grade     string          `json:"grade"`
+	Open      gradeCounts     `json:"open"`
+	EndOfLife json.RawMessage `json:"endOfLife"`
 }
 
 // gradePosition orders the grades: N/A lowest, then from the best to the worst; 0 for no grade.
@@ -77,7 +78,7 @@ func GradeRank(raw json.RawMessage) int64 {
 	case "E", "D":
 		basis = c.Critical
 	case "C":
-		if !g.EOSL || c.counted() == "C" {
+		if endOfLife := len(g.EndOfLife) > 0 && string(g.EndOfLife) != "null"; !endOfLife || c.counted() == "C" {
 			basis = c.High
 		}
 	case "B":

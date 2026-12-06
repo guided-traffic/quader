@@ -2,7 +2,7 @@ import looksTable from '../../../../internal/statusbadge/looks.json';
 import gradeTable from './vulnerability/grade-text.cases.json';
 import { MalwareAge, MalwareState } from '../api/malware-api';
 import { malwareSummary } from '../api/testing/fakes-malware';
-import { sampleGrade } from '../api/testing/fakes-vulnerabilities';
+import { sampleEndOfLife, sampleGrade } from '../api/testing/fakes-vulnerabilities';
 import { SignatureBadgeState } from '../api/signatures-api';
 import { VulnerabilityGrade, VulnerabilitySeverityCounts } from '../api/vulnerabilities-api';
 import { signatureBadge } from '../views/signatures/signature-words';
@@ -28,7 +28,7 @@ const looks = looksTable as unknown as { malware: LookRow[]; signature: LookRow[
 interface GradeCase {
   readonly grade: VulnerabilityGrade['grade'];
   readonly open: Partial<VulnerabilitySeverityCounts>;
-  readonly eosl: boolean;
+  readonly endOfLife: '' | 'os' | 'runtime';
   readonly state: VulnerabilityGrade['state'];
   readonly text: string;
 }
@@ -60,7 +60,7 @@ function memberOf(state: string) {
 describe('The status badges speak as the web does (R-VULN-055)', () => {
   it.each(gradeCases.map((c) => [c.text, c] as const))('R-VULN-055 R-VULN-038 the grade reads %s', (_, c) => {
     // The screen keeps a count with its word by a no-break space (R-UI-045); the badge is one drawn line that never breaks.
-    expect(gradeText(sampleGrade(c.grade, c.open, { eosl: c.eosl, state: c.state })).replaceAll('\u00a0', ' ')).toBe(c.text);
+    expect(gradeText(sampleGrade(c.grade, c.open, { ...(c.endOfLife ? sampleEndOfLife(c.endOfLife) : {}), state: c.state })).replaceAll('\u00a0', ' ')).toBe(c.text);
   });
 
   // The malware scan's badge draws the state's glyph and tone of the mark. Its words are the short ones of the sheet the owner approved

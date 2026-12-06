@@ -33,7 +33,6 @@ function scannedImage(g: Grade, letter: string, open: Partial<typeof zero>, data
     grade: letter,
     open: { ...zero, ...open },
     fixable: Math.min(1, Object.values(open).reduce((a, b) => a + (b ?? 0), 0)),
-    eosl: false,
     os: 'alpine 3.24.1',
     checkedAt: hoursAgo(hours),
     evaluation: 'evaluated',

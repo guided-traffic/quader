@@ -158,7 +158,6 @@ describe("What a Bastion's visitor reads (R-BAS-128, R-BAS-129)", () => {
       grade: letter,
       open: { critical, high: 0, medium: 0, low: 0, none: 0, unknown: 0 },
       fixable: 0,
-      eosl: false,
       evaluation: 'evaluated',
       checkedAt: '2026-11-12T12:31:51Z',
       repository: 'platform/npm',

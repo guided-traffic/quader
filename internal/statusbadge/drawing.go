@@ -68,8 +68,8 @@ type looksData struct {
 	Labels   map[Check]string `json:"labels"`
 	NotFound string           `json:"notFound"`
 	Grade    struct {
-		Critical, High, Medium, Low, Unknown, LowOrUnknown, Eosl, Clean string
-		States                                                          map[string]string `json:"states"`
+		Critical, High, Medium, Low, Unknown, LowOrUnknown, Eosl, RuntimeEol, Clean string
+		States                                                                      map[string]string `json:"states"`
 	} `json:"grade"`
 	Malware   []lookRow `json:"malware"`
 	Signature []lookRow `json:"signature"`

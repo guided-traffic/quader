@@ -57,17 +57,24 @@ type Counts struct {
 	Critical, High, Medium, Low, None, Unknown int
 }
 
+// The kinds of an end of life that caps a grade (VulnerabilityGrade.endOfLife.kind, R-VULN-038).
+const (
+	EndOfLifeOS      = "os"
+	EndOfLifeRuntime = "runtime"
+)
+
 // Grade is the vulnerabilities' state of a version as an anonymous caller reads it (VulnerabilityGrade): the server's grade, the open
-// findings, the image operating system's end of life and the public state of the check.
+// findings, the kind of the end of life that caps it (VulnerabilityGrade.endOfLife.kind: "os" for an image's operating system, "runtime"
+// for a package's runtime, "" for none) and the public state of the check.
 type Grade struct {
-	Letter string
-	Open   Counts
-	EOSL   bool
-	State  string
+	Letter    string
+	Open      Counts
+	EndOfLife string
+	State     string
 }
 
 // Vulnerabilities is the badge of a grade: the crest of its letter and the words of grade-words.ts gradeText ("E · 13 Critical",
-// "C · OS end of life", "S · no known vulnerabilities", and for N/A the word of its public state, "N/A · Not checked yet").
+// "C · OS end of life", "C · runtime end of life", "S · no known vulnerabilities", and for N/A the word of its public state, "N/A · Not checked yet").
 func Vulnerabilities(g Grade) State {
 	return State{Check: CheckVulnerabilities, Grade: g.Letter, Words: g.Letter + " · " + basisText(g)}
 }
@@ -81,7 +88,10 @@ func basisText(g Grade) string {
 	case "E", "D":
 		return strconv.Itoa(c.Critical) + " " + looks.Grade.Critical
 	case "C":
-		if g.EOSL && c.High == 0 && c.Critical == 0 {
+		if g.EndOfLife != "" && c.High == 0 && c.Critical == 0 {
+			if g.EndOfLife == EndOfLifeRuntime {
+				return looks.Grade.RuntimeEol
+			}
 			return looks.Grade.Eosl
 		}
 		return strconv.Itoa(c.High) + " " + looks.Grade.High

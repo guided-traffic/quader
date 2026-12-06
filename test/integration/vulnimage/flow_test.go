@@ -388,8 +388,11 @@ type versionReport struct {
 
 // imageGrade is the grade of a tag in the answers (R-VULN-039).
 type imageGrade struct {
-	Grade      string  `json:"grade"`
-	Eosl       bool    `json:"eosl"`
+	Grade     string `json:"grade"`
+	EndOfLife *struct {
+		Kind string `json:"kind"`
+		Name string `json:"name"`
+	} `json:"endOfLife"`
 	Os         *string `json:"os"`
 	CheckedAt  *string `json:"checkedAt"`
 	Evaluation string  `json:"evaluation"`
@@ -467,7 +470,7 @@ func TestR_VULN_034_AnImageIsScannedAfterItsPushAndItsFindingsReachThePackageAPI
 
 	// R-VULN-038: one Critical grades D; the OS and the scan time come from the manifest's scan. R-VULN-040: its fixed version
 	// makes it the tag's one fixable finding.
-	if g := r.Repositories[0].Grade; g.Grade != "D" || g.Open.Critical != 1 || g.Fixable != 1 || g.Eosl || g.Os == nil || *g.Os != "alpine 3.19.1" || g.CheckedAt == nil {
+	if g := r.Repositories[0].Grade; g.Grade != "D" || g.Open.Critical != 1 || g.Fixable != 1 || g.EndOfLife != nil || g.Os == nil || *g.Os != "alpine 3.19.1" || g.CheckedAt == nil {
 		t.Fatalf("grade: %+v", g)
 	}
 	// The grade per tag of GET /packages/{id}/vulnerabilities, which the repository page shows (R-VULN-039).
@@ -561,7 +564,7 @@ func TestR_VULN_038_AnImageAtTheEndOfLifeOfItsOSGradesCAtBest(t *testing.T) {
 	f.push("app", "1.0", newImage(t))
 	f.runScan()
 	r := f.waitEvaluation("app", "1.0", "evaluated")
-	if g := r.Repositories[0].Grade; g.Grade != "C" || !g.Eosl || g.Os == nil || *g.Os != "alpine 3.12.0" || g.Open.Critical != 0 {
+	if g := r.Repositories[0].Grade; g.Grade != "C" || g.EndOfLife == nil || g.EndOfLife.Kind != "os" || g.Os == nil || *g.Os != "alpine 3.12.0" || g.Open.Critical != 0 {
 		t.Fatalf("grade: %+v", g)
 	}
 	a := f.do("GET", "/api/v1/packages?format=oci&include=vulnerabilities", nil)
@@ -574,16 +577,16 @@ func TestR_VULN_038_AnImageAtTheEndOfLifeOfItsOSGradesCAtBest(t *testing.T) {
 	if err := json.Unmarshal(a.Body, &page); err != nil || a.Status != http.StatusOK {
 		t.Fatalf("list: %d %s", a.Status, a.Body)
 	}
-	if len(page.Items) != 1 || page.Items[0].VulnerabilityGrade == nil || page.Items[0].VulnerabilityGrade.Grade != "C" || !page.Items[0].VulnerabilityGrade.Eosl {
+	if len(page.Items) != 1 || page.Items[0].VulnerabilityGrade == nil || page.Items[0].VulnerabilityGrade.Grade != "C" || page.Items[0].VulnerabilityGrade.EndOfLife == nil {
 		t.Fatalf("the list grades the image by its latest tag: %s", a.Body)
 	}
 	// R-VULN-019, Q-VULN-280: a visitor without a credential reads the same C, the end of life and the OS that make it, so that its
 	// screen says why the image grades C without a High finding.
-	if g := f.anonymousReport("app", "1.0").Repositories[0].Grade; g.Grade != "C" || !g.Eosl || g.Os == nil || *g.Os != "alpine 3.12.0" || g.State != "checked" {
+	if g := f.anonymousReport("app", "1.0").Repositories[0].Grade; g.Grade != "C" || g.EndOfLife == nil || g.EndOfLife.Kind != "os" || g.Os == nil || *g.Os != "alpine 3.12.0" || g.State != "checked" {
 		t.Fatalf("the anonymous grade: %+v", g)
 	}
 	anonList := f.st.Do(f.api, "GET", "/api/v1/packages?format=oci&include=vulnerabilities", "", nil)
-	if anonList.Status != http.StatusOK || !strings.Contains(string(anonList.Body), `"eosl":true`) || !strings.Contains(string(anonList.Body), `"grade":"C"`) {
+	if anonList.Status != http.StatusOK || !strings.Contains(string(anonList.Body), `"endOfLife":{"kind":"os"`) || !strings.Contains(string(anonList.Body), `"grade":"C"`) {
 		t.Fatalf("the anonymous list: %d %s", anonList.Status, anonList.Body)
 	}
 }
