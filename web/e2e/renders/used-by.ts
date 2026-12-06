@@ -6,7 +6,7 @@ import { NpmSeed, ansiblePackage, archive, expectStatus, mainProject, npmPublish
 /**
  * "Used by" of a version's page (R-API-086, W-30 G5): the packages that depend on a package. @acme/ui-kit is used by four packages, the
  * portal's shell (facts.ts, a dependency) and the admin console (a development dependency), whose ranges hold 1.1.0, a legacy portal whose
- * range asks for ^1.9.0 ("other version", Q-UI-1708) and an edge widget that asks for the dist-tag latest ("range not read");
+ * range asks for ^1.9.0 ("other version", Q-UI-1709) and an edge widget that asks for the dist-tag latest ("range not read");
  * @acme/icons by eighty widgets, more than the section lists (50), so it says how many more and leads to the package list filtered by the
  * dependency; the admin console by none. The NuGet, Debian and Ansible Galaxy pages are those of facts.ts and debdocs.ts with the dependents
  * added here: Acme.Logging.Abstractions 1.1.0 is used by Acme.Platform.Http with two ranges that hold and by Acme.Logging.Json, whose

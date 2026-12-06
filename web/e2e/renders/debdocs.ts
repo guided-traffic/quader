@@ -205,7 +205,7 @@ function docLinkedPackage(): Buffer {
 
 /**
  * The package of "Used by": it depends on the agent and on a name the agent provides, and suggests a name the agent provides at 4.2.0,
- * asking for 5.0 or later, which "Used by" marks "other version" (Q-UI-1708). Its
+ * asking for 5.0 or later, which "Used by" marks "other version" (Q-UI-1709). Its
  * relations are mixed (R-UI-221): the agent and acme-agent lie in its repository and link, log-shipper is only provided and
  * acme-log-shipper lies in another project's remote, so both stay text; one group has one alternative of each.
  */

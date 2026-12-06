@@ -19,7 +19,7 @@ export interface RelationPart {
 
 /**
  * A relation as the section writes it: its non-empty parts, and the mark where its range does not hold the version on the page or cannot
- * be read (Q-UI-1708): nothing where it holds, "other version" where it does not, "range not read" where the format's grammar does not
+ * be read (Q-UI-1709): nothing where it holds, "other version" where it does not, "range not read" where the format's grammar does not
  * read it; the sentence of the mark, with both values, is its tooltip.
  */
 export interface RelationLine {
@@ -72,7 +72,7 @@ export function relationsOf(p: PackageDependent, name: string, version: string):
  * the package, in the block and the words of its dependencies (R-UI-221): one line each, the package a link to its version that uses the
  * version on the page (else its newest that depends, Q-API-490), the kind as the format names it (a development dependency says so), the
  * name it asks for where the package provides it (Debian), the range muted, and a mark only where the range does not hold the version or
- * cannot be read (Q-UI-1708). At most 50, then how many more, and the package list of the project filtered by the dependency. What it
+ * cannot be read (Q-UI-1709). At most 50, then how many more, and the package list of the project filtered by the dependency. What it
  * says when there is none claims no more than the reader may know. Every text of a dependent is a publisher's, shown as text. It reads
  * again while it is seen (R-UI-213) and when the version switch in the head opens another version.
  */
@@ -108,7 +108,7 @@ export function relationsOf(p: PackageDependent, name: string, version: string):
                         <span [class]="x.cls">{{ x.text }}</span>
                       }
                     </span>
-                    <!-- Only the exceptions carry a word, its sentence on hover and focus (Q-UI-1708). -->
+                    <!-- Only the exceptions carry a word, its sentence on hover and focus (Q-UI-1709). -->
                     @if (r.mark === 'other') {
                       &ngsp;<span class="badge" tabindex="0" data-testid="used-by-other" [quaderTooltip]="r.tip"
                         ><ng-container i18n="@@pkg.used-by.other">other version</ng-container></span

@@ -2335,7 +2335,7 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   with everything the planner decided: the CronJob `<fullname>-backup-verify` (with `backup.enabled`, `backup.verify.schedule` `0 7 * * *`,
   its own ServiceAccount and NetworkPolicy `ingress: []`, failure policy 2, 5, 6), the Secret scope `backup-verify` (the replicas'
   login, the target's reader `secrets.backupTargetReader` or else the writer's keys, which the restore Job takes too; no key ring,
-  identity, recipients, Valkey or connection Secret), migration `00207_backup_verification` (the record, insert-only, both times the
+  identity, recipients, Valkey or connection Secret), migration `00208_backup_verification` (the record, insert-only, both times the
   database's; `verify` leaves `backup_run`, its rows deleted), keyless checks (an identity only when given; `--deep` counts an encrypted
   copy of such a backup as not authenticated), an empty target as a finding (exit 5), `superseded` for a backup retention deleted
   meanwhile, the first 1,000 findings stored, the stall rule in process (exit 75), `--trigger schedule` failing when the record cannot be
@@ -2373,7 +2373,7 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
     newest that depends, marked (chosen)**; (c) both on one line. Q-API-456 (the development agent's own choice of 2026-11-26) is revised.
   - D2, how the three answers show on a line (rule: "simple by default, details on demand", green only for a positive status). Options:
     **(a) a mark only for the exceptions, "other version" a neutral badge, "range not read" muted, the sentence with both values on hover
-    and focus, nothing where it holds (chosen)**; (b) a word on every line; (c) two groups. Q-UI-1708.
+    and focus, nothing where it holds (chosen)**; (b) a word on every line; (c) two groups. Q-UI-1709.
   Built: `formats.DependencyRanges` (`RangeHolds(rng, v) RangeVerdict`), an optional interface of the contract, ContractVersion 20 kept
   (ADR-333); declaring it declares that a format's versions name dependencies, so `dependents.Has`/`Formats` are gone and the API and the
   filter `dependsOn` ask the capability; a test of `internal/app` ties it to the task `describe`'s readers (`dependencySources`).
@@ -2390,7 +2390,7 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   is stored as its version alone, `dependents.Reader` 2, so the task re-reads every version of the four formats once. **No migration.**
   The screen: `quader-used-by` takes the page's version (the section reads again when the head switches it), the marks after the range
   they judge with a tooltip, the heading **Used by** with a help sign; the mark may wrap below its relation at 390 px. Docs: R-API-086,
-  Q-API-456 revised, Q-API-457 note, Q-API-490, Q-UI-1708, ADR-333, R-ARCH-008's contract block, H-2223 closed (taken out of the gaps),
+  Q-API-456 revised, Q-API-457 note, Q-API-490, Q-UI-1709, ADR-333, R-ARCH-008's contract block, H-2223 closed (taken out of the gaps),
   the format pages (npm, NuGet, Debian, Ansible: "Used by"), packages.md, formats.md (check 11 and checklist step 2 with
   `LINKED_DEPENDENCIES`), api-operations.md, security/search.md, the manual (Find packages › Details).
   **NuGet's pre-release rule, checked against its client** (the planner's open point): the repo's `Satisfies` takes a pre-release like any

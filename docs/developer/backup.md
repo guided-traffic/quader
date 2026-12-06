@@ -53,7 +53,7 @@ internal/config/backup.go the backup.* keys (R-BAK-011) and the journal keys (R-
 internal/meta/postgres/
   migrations/00046_backup.sql   backup_run, backup_blob_pin, storage_usage_recount()
   migrations/00183_backup_pool_damage.sql   the marks of damaged pool objects (R-BAK-032 item 8)
-  migrations/00207_backup_verification.sql  the record of the verifications; verify leaves backup_run (Q-BAK-85)
+  migrations/00208_backup_verification.sql  the record of the verifications; verify leaves backup_run (Q-BAK-85)
   queries/backup.sql            run record, pins, hold check, outbox, the marks and the corrupt copies
   queries/backup_verification.sql  the verifications: insert at the end, history, list, the newest ended one
   tables_backup.go              export classes of the four tables

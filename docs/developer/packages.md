@@ -150,7 +150,7 @@ repositories that hold it plus the virtual repositories that contain one of them
 
 ## Who depends on a package
 
-R-API-086, Q-API-455 to Q-API-459, Q-API-490, Q-UI-1708, ADR-333. The rows are kept in `package_dependencies` (migration 00139,
+R-API-086, Q-API-455 to Q-API-459, Q-API-490, Q-UI-1709, ADR-333. The rows are kept in `package_dependencies` (migration 00139,
 [database.md](database.md#who-depends-on-what-00139)); the read and the filter are the view's, the reading of a range is the format's.
 
 | Path | Responsibility |

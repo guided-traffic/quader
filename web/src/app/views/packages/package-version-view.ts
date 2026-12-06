@@ -520,7 +520,7 @@ export class PackageVersionView {
    * remote's tab Upstream has none (an upstream's dependents are not this installation's to know), and an Ansible role none (a collection
    * depends on collections).
    */
-  /** The help of the heading **Used by** (Q-UI-1708): what a line names, and that a mark stands only where a range does not hold. */
+  /** The help of the heading **Used by** (Q-UI-1709): what a line names, and that a mark stands only where a range does not hold. */
   protected readonly usedByName = $localize`:@@pkg.used-by.heading:Used by`;
   protected readonly usedByHelp = $localize`:@@pkg.used-by.help:Each package by its newest version that uses this version. A mark shows where its range asks for another version or cannot be read.`;
   protected readonly usedBy = computed(

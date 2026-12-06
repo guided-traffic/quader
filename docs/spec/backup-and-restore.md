@@ -3539,7 +3539,7 @@ prevent. The development agent would revisit (b) if the verify pod ever holds so
 R-HA-031, R-HA-045, R-HA-060. Code: [verify.go](../../internal/backup/verify/verify.go),
 [verification.go](../../internal/backup/verification.go), [backup_verify.go](../../cmd/quader/backup_verify.go),
 [collector.go](../../internal/backup/gauges/collector.go), [backups_api.go](../../internal/api/v1/backups_api.go), the migration
-`00207_backup_verification`, the chart's [backup.yaml](../../deploy/helm/quader/templates/backup.yaml).
+`00208_backup_verification`, the chart's [backup.yaml](../../deploy/helm/quader/templates/backup.yaml).
 
 ## What this does not cover
 

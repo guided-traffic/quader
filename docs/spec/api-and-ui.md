@@ -2820,7 +2820,7 @@ dependent, its name a link to its version that uses the version on the page (els
 relation as the format names it (the kind, the name it asks for where it is a name the package provides, the range muted), and a mark only
 where the range does not hold the version: **other version**, a neutral badge, or **range not read**, muted, each with its sentence on
 hover and focus ("^2.0.0 does not include 1.4.0."; "latest is no version range npm reads: whether it takes 1.4.0 is not known.";
-[Q-UI-1708](#q-ui-1708--used-by-marks-only-a-range-that-does-not-hold-the-version-or-cannot-be-read)). The heading's help sign says that a line names the newest version that uses this one and that a mark
+[Q-UI-1709](#q-ui-1709--used-by-marks-only-a-range-that-does-not-hold-the-version-or-cannot-be-read)). The heading's help sign says that a line names the newest version that uses this one and that a mark
 stands only where a range asks for another version or cannot be read. Past 50: "and N more." and **Packages of this project that use it**,
 the project's package list filtered by `dependsOn`, where the filter is a chip **Depends on**. None: "No package the installation holds
 depends on it." for a caller who reads every repository of the format whole, else "No package you may read depends on it." It reads again
@@ -32093,7 +32093,7 @@ the section reads every project the reader may read (Q-API-456).
 
 **Choice:** (a). The list shows the filter as the chip **Depends on**, which goes with the package type. **Applied in the spec:** R-API-086.
 
-### Q-UI-1708 · Used by marks only a range that does not hold the version or cannot be read
+### Q-UI-1709 · Used by marks only a range that does not hold the version or cannot be read
 
 Status: **Decided by the development agent** on 2026-12-06 — decision D2 of #111, which the owner left to the development agent; decided
 under his rule "simple by default, details on demand" (2026-11-12) and "green only for a positive status" (2026-11-02).

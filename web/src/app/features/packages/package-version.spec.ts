@@ -271,7 +271,7 @@ describe('The page of a version (R-UI-111)', () => {
         whole: false,
       });
     });
-    // A heading with a help sign is read by its words, the sign's icon apart (Q-UI-1708).
+    // A heading with a help sign is read by its words, the sign's icon apart (Q-UI-1709).
     const headings = [...r.root.querySelectorAll('.version-tabs h2')].map((h) => text(h.querySelector('.help-anchor') ?? h));
     expect(r.root.querySelector('quader-used-by')?.previousElementSibling?.querySelector('quader-help button')?.getAttribute('aria-label')).toBe('About Used by');
     expect(headings.indexOf('Used by')).toBe(headings.indexOf('Dependencies') + 1);
@@ -282,7 +282,7 @@ describe('The page of a version (R-UI-111)', () => {
       'old-app 4.0.0 dependencies ^2.0.0 other version',
       'tagged 1.0.0 dependencies latest range not read',
     ]);
-    // Only the exceptions carry a mark (Q-UI-1708), each its sentence with both values on hover and focus.
+    // Only the exceptions carry a mark (Q-UI-1709), each its sentence with both values on hover and focus.
     expect(r.root.querySelectorAll('[data-testid="used-by-other"]').length).toBe(1);
     expect(r.root.querySelectorAll('[data-testid="used-by-unread"]').length).toBe(1);
     expect(rows[2]?.querySelector('[data-testid="used-by-other"]')?.getAttribute('tabindex')).toBe('0');
