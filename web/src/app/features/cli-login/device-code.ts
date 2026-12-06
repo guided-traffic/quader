@@ -43,7 +43,7 @@ import { PageHeader } from '../../shared/ui/page-header';
             label="Code"
             i18n-label="@@device.code"
             name="code"
-            width="bytes"
+            width="duration"
             autocomplete="one-time-code"
             [(value)]="typed"
             [required]="true"

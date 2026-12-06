@@ -2072,7 +2072,7 @@ Services of `api/` (abstract class, HTTP implementation, fake in [api/testing/ac
 
 Building blocks under [shared/access/](../../web/src/app/shared/access/): `TextField` and `SelectField` (label, hint,
 error text tied with `aria-describedby`; a `TextField` must name its field `width`, Q-UI-335; a `SelectField` takes the field width
-`name` or `full` and, through `loading`, stays the same select while its options load, held, its one option saying so, Q-UI-334), `Needs` (the reason behind a missing write control, R-UI-005),
+`name` or `full`, or `fit` (as wide as its longest option, for a short choice that stands alone, Q-UI-1793) and, through `loading`, stays the same select while its options load, held, its one option saying so, Q-UI-334), `Needs` (the reason behind a missing write control, R-UI-005),
 `TokenForm`, `TokenSecret` (one-time display), `TokenTable`, `PrincipalRoles`, `formatDuration`; the shared pieces they use (`PagedResource`, `Confirm`, `DraftStore`, `fieldErrorAt`) live one level up in `shared/`. [features/tokens/token-manager.ts](../../web/src/app/features/tokens/token-manager.ts)
 is the one token list-and-create component used by the profile, the user detail and the service account detail. `TokenTable` marks a token whose `unknownEndpoints` is not empty (its binding names an endpoint that is not configured, R-EP-011) with a warning in the scope cell.
 

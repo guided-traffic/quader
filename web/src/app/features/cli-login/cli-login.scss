@@ -51,12 +51,14 @@ dl.facts {
   }
 }
 
+// As wide as its longer choice, never wider than the column (a field is as wide as its expected input).
 fieldset.access {
   margin: 0 0 var(--quader-space-3);
   padding: var(--quader-space-2) var(--quader-space-3);
   border: 1px solid var(--quader-border);
   border-radius: var(--quader-radius-m);
-  inline-size: 100%;
+  inline-size: fit-content;
+  max-inline-size: 100%;
   box-sizing: border-box;
 
   legend {
@@ -110,7 +112,7 @@ quader-checkbox + .hint {
   margin-block-end: var(--quader-space-4);
 }
 
-// The device page's form: the code's field (as wide as a short code, `bytes`) above its button, the answer's notice below.
+// The device page's form: the code's field (as wide as a code of nine characters, `duration`) above its button, the answer's notice below.
 .code-form {
   display: flex;
   flex-direction: column;

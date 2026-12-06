@@ -36939,7 +36939,9 @@ The API takes any lifetime from 60 seconds to the offered one and any narrower s
 
 **Choice:** (a). The body of an approval carries only what the person narrowed, so a plain **Approve** keeps the login's offer.
 
-Applied: [cli-login.ts](../../web/src/app/features/cli-login/cli-login.ts) (`lifetimeOptions`, `approvalOf`).
+Applied: [cli-login.ts](../../web/src/app/features/cli-login/cli-login.ts) (`lifetimeOptions`, `approvalOf`). Each control is as wide as its
+expected input (owner's rule): the lifetime's select as its longest option and the arrow (the select field's width `fit`), the access box
+as its longer choice, the device page's code field of nine characters the width `duration`.
 
 ### Q-UI-1794 · The local administrator sees the login and the reason, no decision
 

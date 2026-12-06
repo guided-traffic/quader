@@ -18938,7 +18938,7 @@
     </unit>
     <unit id="cli-login.lifetime.capped">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:152,154</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:153,155</note>
       </notes>
       <segment>
         <source>The installation&apos;s maximum for personal tokens shortens it.</source>
@@ -18947,7 +18947,7 @@
     </unit>
     <unit id="cli-login.rotate">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:156,157</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:157,158</note>
       </notes>
       <segment>
         <source>Let the tool renew its token itself</source>
@@ -18956,7 +18956,7 @@
     </unit>
     <unit id="cli-login.rotate.hint">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:159,161</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:160,162</note>
       </notes>
       <segment>
         <source> The tool asked for it. It can then replace the token before it expires, without you. </source>
@@ -18965,7 +18965,7 @@
     </unit>
     <unit id="cli-login.caution">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:164,166</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:165,167</note>
       </notes>
       <segment>
         <source>Approve only a login you started yourself just now: whoever started it receives the token.</source>
@@ -18974,7 +18974,7 @@
     </unit>
     <unit id="cli-login.approve">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:168,169</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:169,170</note>
       </notes>
       <segment>
         <source>Approve</source>
@@ -18983,7 +18983,7 @@
     </unit>
     <unit id="cli-login.deny">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:170,172</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:171,173</note>
       </notes>
       <segment>
         <source>Deny</source>

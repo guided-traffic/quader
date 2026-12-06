@@ -569,6 +569,12 @@ span.bad:has(> .material-icons) {
   inline-size: 100%;
 }
 
+// A select of a few short options that stands alone (a lifetime): the browser sizes it to its longest option and the arrow.
+.field-w-fit {
+  inline-size: auto;
+  max-inline-size: 100%;
+}
+
 // A field and the button that acts on it, on one line: the button stands level with the control, not with the field's label, and
 // moves under the field where the line is too narrow (Q-UI-335).
 .field-action-row {

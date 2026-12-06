@@ -268,8 +268,11 @@ export class SelectField {
   readonly value = model('');
   readonly name = input('');
   readonly error = input<string | null>(null);
-  /** The field width (Q-UI-334): a choice is `name`; `full` where the select fills its line. */
-  readonly width = input<Extract<FieldWidth, 'name' | 'full'>>('name');
+  /**
+   * The field width (Q-UI-334): a choice is `name`; `full` where the select fills its line; `fit` as wide as its longest option and the
+   * arrow, for a short choice that stands alone (a lifetime of "30 days", Q-UI-1793), never wider than its column.
+   */
+  readonly width = input<Extract<FieldWidth, 'name' | 'full'> | 'fit'>('name');
   /** What the select says while its options load, such as "Loading projects…"; null once they are there. */
   readonly loading = input<string | null>(null);
   /** What the setting does, behind the help sign after the label (R-UI-267); empty for none. */
