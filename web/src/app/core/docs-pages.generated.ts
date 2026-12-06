@@ -195,6 +195,7 @@ export interface DocPages {
     | 'visibility-levels'
     | 'write-a-policy';
   'administer/sign-in-and-identity':
+    | 'a-security-key'
     | 'administrators-from-the-helm-values'
     | 'connect-an-openid-connect-provider'
     | 'group-synchronization'
