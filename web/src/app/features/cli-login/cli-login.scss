@@ -1,0 +1,119 @@
+// The approval page of a command-line login and the device page (R-UI-004): one column as wide as a form, so a fact, a warning and the
+// buttons read as one line of sight on a wide window.
+.column {
+  max-inline-size: 40rem;
+}
+
+.state {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--quader-space-2);
+  margin-block: 0 var(--quader-space-4);
+  font-weight: 600;
+
+  a {
+    margin-inline-start: var(--quader-space-2);
+    font-weight: 400;
+  }
+}
+
+.next {
+  margin-block: var(--quader-space-3) 0;
+}
+
+.banner-warning {
+  margin-block: 0 var(--quader-space-4);
+}
+
+.refused {
+  display: flex;
+  flex-direction: column;
+  gap: var(--quader-space-2);
+}
+
+.refused-count {
+  font-weight: 600;
+}
+
+dl.facts {
+  margin-block-end: var(--quader-space-5);
+}
+
+.decision {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+
+  h2 {
+    margin-block: 0 var(--quader-space-3);
+    font: var(--quader-type-title-large);
+    font-weight: 600;
+  }
+}
+
+fieldset.access {
+  margin: 0 0 var(--quader-space-3);
+  padding: var(--quader-space-2) var(--quader-space-3);
+  border: 1px solid var(--quader-border);
+  border-radius: var(--quader-radius-m);
+  inline-size: 100%;
+  box-sizing: border-box;
+
+  legend {
+    padding-inline: var(--quader-space-1);
+    font-weight: 600;
+  }
+}
+
+// The radio stands on the middle of its label's first line, also when a narrow screen wraps the label (R-UI-175).
+.radio {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--quader-space-2);
+  min-block-size: 24px;
+  margin-block-end: var(--quader-space-1);
+}
+
+.access-line {
+  display: flex;
+  flex-direction: column;
+  gap: var(--quader-space-1);
+  margin-block: 0 var(--quader-space-3);
+
+  .label {
+    font-weight: 600;
+  }
+}
+
+.hint {
+  margin-block: calc(-1 * var(--quader-space-2)) var(--quader-space-3);
+  color: var(--quader-text-muted);
+  font: var(--quader-type-body-small);
+}
+
+quader-checkbox + .hint {
+  margin-block-start: var(--quader-space-1);
+  padding-inline-start: calc(16px + var(--quader-space-2));
+}
+
+.caution {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--quader-space-2);
+  margin-block: var(--quader-space-2) var(--quader-space-4);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--quader-space-2);
+  margin-block-end: var(--quader-space-4);
+}
+
+// The device page's form: the code's field (as wide as a short code, `bytes`) above its button, the answer's notice below.
+.code-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-block-end: var(--quader-space-4);
+}

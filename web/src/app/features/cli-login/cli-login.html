@@ -1,0 +1,180 @@
+<!-- The heading asks while the login waits for the decision, and names the login once it is decided (a title names the thing). -->
+@if (phase() === 'pending' && npm()) {
+  <quader-page-header
+    heading="Approve npm login"
+    i18n-heading="@@cli-login.heading.npm"
+    description="npm asks for a token of yours to sign in to the registry below."
+    i18n-description="@@cli-login.description.npm"
+  />
+} @else if (phase() === 'pending') {
+  <quader-page-header
+    heading="Approve command-line login"
+    i18n-heading="@@cli-login.heading.device"
+    description="A command-line tool asks for a token of yours."
+    i18n-description="@@cli-login.description.device"
+  />
+} @else if (npm() && phase() !== 'gone' && phase() !== 'failed') {
+  <quader-page-header heading="npm login" i18n-heading="@@cli-login.heading.npm.decided" />
+} @else {
+  <!-- A device login once decided, and a login the page could not read or that is gone: the page names what it is about. -->
+  <quader-page-header heading="Command-line login" i18n-heading="@@cli-login.heading.device.decided" />
+}
+
+<div class="column">
+  @switch (phase()) {
+    @case ('loading') {
+      <quader-loading size="page" i18n="@@cli-login.loading">Loading the login.</quader-loading>
+    }
+    @case ('failed') {
+      <quader-error-notice [error]="error()!" (retry)="load()" />
+    }
+    @case ('gone') {
+      <!-- A 404 is not passing: no Retry. The server's sentence says why (never started, expired, decided and collected). -->
+      <quader-error-notice [error]="error()!" />
+      <p class="next" i18n="@@cli-login.gone">Start the login again in your terminal if you still need it.</p>
+    }
+  }
+
+  @if (login(); as l) {
+    @if (phase() !== 'gone' && phase() !== 'failed') {
+      @if (stateText(); as said) {
+        <p class="state" role="status" data-testid="cli-login-state">
+          @if (l.status === 'denied') {
+            <span class="material-icons" aria-hidden="true">block</span>
+          } @else {
+            <span class="material-icons ok" aria-hidden="true">check_circle</span>
+          }
+          <span
+            >{{ said }}
+            @if (l.status === 'consumed' && !decidedByOther()) {
+              <a routerLink="/user-settings/tokens" i18n="@@cli-login.consumed.tokens">Your personal tokens</a>
+            }
+          </span>
+        </p>
+      }
+
+      @if (l.status === 'pending' && l.addressDiffers) {
+        <div class="banner-warning" role="note" data-testid="cli-login-address">
+          <span class="material-icons inline warn" aria-hidden="true">warning</span>
+          <p i18n="@@cli-login.address-differs">
+            This login was started from <strong translate="no">{{ l.requestedAddress }}</strong>, and your browser connects from
+            <strong translate="no">{{ l.viewerAddress }}</strong>. Approve it only if you started it yourself on another machine.
+          </p>
+        </div>
+      }
+
+      @if (l.refusedPolls.count > 0) {
+        <div class="banner-warning" role="note" data-testid="cli-login-refused">
+          <span class="material-icons inline warn" aria-hidden="true">warning</span>
+          <div class="refused">
+            <p class="refused-count" i18n="@@cli-login.refused.count">
+              Refused polls: {{ l.refusedPolls.count }}, the last at {{ l.refusedPolls.lastAt | time }}
+            </p>
+            <p i18n="@@cli-login.refused.text">
+              Quader refused to hand the token to a poll from <strong translate="no">{{ l.refusedPolls.lastAddress }}</strong>, outside
+              the network that started this login. If that was your own npm, your network uses several egress addresses: create a token
+              in your <a routerLink="/user-settings/tokens">profile</a> and enter it at npm's password prompt, or ask an administrator to
+              list the address range. If it was not you, deny this login.
+            </p>
+          </div>
+        </div>
+      }
+
+      <dl class="facts" data-testid="cli-login-facts">
+        @if (npm()) {
+          <dt i18n="@@cli-login.fact.registry">Registry</dt>
+          <dd><code translate="no">{{ l.registryUrl }}</code></dd>
+        } @else {
+          <dt i18n="@@cli-login.fact.tool">Tool</dt>
+          <dd translate="no">{{ l.client }}</dd>
+          <dt i18n="@@cli-login.fact.code">Code</dt>
+          <dd><code translate="no">{{ l.userCode }}</code></dd>
+        }
+        <dt i18n="@@cli-login.fact.address">Started from</dt>
+        <dd translate="no">{{ l.requestedAddress ?? '—' }}</dd>
+        <dt i18n="@@cli-login.fact.program">Program</dt>
+        <dd translate="no">{{ l.requestedUserAgent ?? '—' }}</dd>
+        <dt i18n="@@cli-login.fact.started">Started</dt>
+        <dd>{{ l.requestedAt | time }}</dd>
+        @if (l.status === 'pending') {
+          <dt i18n="@@cli-login.fact.waits">Waits until</dt>
+          <dd>{{ l.expiresAt | time }}</dd>
+        } @else {
+          <dt i18n="@@cli-login.fact.access">Access</dt>
+          <dd>{{ accessText() }}</dd>
+          @if (l.status !== 'denied') {
+            <dt i18n="@@cli-login.fact.lifetime">Lifetime</dt>
+            <dd>{{ lifetimeText() }}</dd>
+          }
+        }
+      </dl>
+
+      @if (l.status === 'pending') {
+        @if (breakGlass()) {
+          <div class="banner-warning" role="note" data-testid="cli-login-break-glass">
+            <span class="material-icons inline warn" aria-hidden="true">warning</span>
+            <p i18n="@@cli-login.break-glass">
+              The local administrator holds no tokens, so it can neither approve nor deny a command-line login. Sign in with your own
+              account.
+            </p>
+          </div>
+        } @else {
+          <form class="decision" (submit)="$event.preventDefault(); approve()" novalidate>
+            <h2 class="token-heading" i18n="@@cli-login.token.heading">The token</h2>
+            @if (npm()) {
+              <fieldset class="access">
+                <legend i18n="@@cli-login.access.legend">Access</legend>
+                <label class="radio">
+                  <input type="radio" name="access" [checked]="!onlyRegistry()" (change)="onlyRegistry.set(false)" />
+                  <span i18n="@@cli-login.access.all">All your repository permissions, without administration</span>
+                </label>
+                <label class="radio">
+                  <input type="radio" name="access" [checked]="onlyRegistry()" (change)="onlyRegistry.set(true)" />
+                  <span i18n="@@cli-login.access.registry"
+                    >Only this registry: install and publish in <span translate="no">{{ l.registry }}</span></span
+                  >
+                </label>
+              </fieldset>
+            } @else {
+              <p class="access-line">
+                <span class="label" i18n="@@cli-login.access.legend">Access</span>
+                <span>{{ accessText() }}</span>
+              </p>
+            }
+            <quader-select-field
+              label="Lifetime"
+              i18n-label="@@cli-login.lifetime"
+              name="lifetime"
+              [options]="lifetimes()"
+              [(value)]="lifetime"
+            />
+            @if (l.token.ttlCapped) {
+              <p class="hint" i18n="@@cli-login.lifetime.capped">The installation's maximum for personal tokens shortens it.</p>
+            }
+            @if (l.token.selfRotatable) {
+              <quader-checkbox [checked]="selfRotatable()" (checkedChange)="selfRotatable.set($event)" describedBy="cli-login-rotate-hint">
+                <ng-container i18n="@@cli-login.rotate">Let the tool renew its token itself</ng-container>
+              </quader-checkbox>
+              <p class="hint" id="cli-login-rotate-hint" i18n="@@cli-login.rotate.hint">
+                The tool asked for it. It can then replace the token before it expires, without you.
+              </p>
+            }
+            <p class="caution" data-testid="cli-login-caution">
+              <span class="material-icons inline warn" aria-hidden="true">warning</span>
+              <span i18n="@@cli-login.caution">Approve only a login you started yourself just now: whoever started it receives the token.</span>
+            </p>
+            <div class="buttons">
+              <button class="btn btn-confirm" type="submit" [disabled]="deciding() !== null" [quaderBusy]="deciding() === 'approve'"
+                i18n="@@cli-login.approve">Approve</button>
+              <button class="btn btn-default" type="button" [disabled]="deciding() !== null" [quaderBusy]="deciding() === 'deny'"
+                (click)="deny()" i18n="@@cli-login.deny">Deny</button>
+            </div>
+          </form>
+        }
+      }
+      @if (decisionError(); as e) {
+        <quader-error-notice [error]="e" />
+      }
+    }
+  }
+</div>

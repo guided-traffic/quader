@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { adminHomeGuard, authGuard, capabilityGuard, homeGuard } from './core/auth-guard';
+import { adminHomeGuard, authGuard, capabilityGuard, homeGuard, signedInGuard } from './core/auth-guard';
 import { legalBare, legalPageGuard } from './core/legal-guard';
 import { CrumbSpec } from './core/breadcrumbs';
 
@@ -100,6 +100,22 @@ export const routes: Routes = [
           crumbs: [{ label: $localize`:@@nav.guides:Guides`, link: true }] satisfies CrumbSpec[],
         },
         loadChildren: () => import('./features/guides/guides.routes').then((m) => m.GUIDES_ROUTES),
+      },
+      // The approval pages of the command-line login (R-UI-004, R-AUTH-034, R-AUTH-036): npm's `loginUrl` and the device grant's
+      // `verification_uri`. Their decision mints a token of the person in the browser, so a visitor signs in first (Q-UI-1792).
+      {
+        path: 'cli-login/:publicId',
+        title: $localize`:@@route.cli-login.title:Approve command-line login`,
+        canActivate: [signedInGuard],
+        data: { sessionOnly: true },
+        loadComponent: () => import('./features/cli-login/cli-login').then((m) => m.CliLoginPage),
+      },
+      {
+        path: 'device',
+        title: $localize`:@@route.device.title:Sign in a command-line tool`,
+        canActivate: [signedInGuard],
+        data: { sessionOnly: true },
+        loadComponent: () => import('./features/cli-login/device-code').then((m) => m.DeviceCodePage),
       },
       // >>> T-9 security dashboard
       // The auditor's pages in the main area, under the side bar's Security audit (R-UI-158, Q-UI-620, R-UI-168): each guards itself by

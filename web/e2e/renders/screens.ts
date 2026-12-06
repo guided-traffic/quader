@@ -153,6 +153,7 @@ import { downloadsButtonWalk, downloadsExpected, downloadsPanelWalk } from './up
 import { failureExpected, failureNotices, failureStates } from './failures';
 import { loginLoadsWalk } from './login-loads';
 import { authSettingsKeysWalk, loginKeyWalk, registerKeyWalk } from './security-keys';
+import { cliLoginExpected, cliLoginWalk, deviceWalk } from './cli-login';
 import { sessionEndDialogWalk, sessionEndExpected, sessionEndVisitorSameWalk, sessionEndVisitorWalk, sessionEndWalk } from './session-end';
 import { loadingWalk, pageLoadExpected, pageLoadNotices, pageLoadWalk, pullPanelWalk } from './loading';
 import {
@@ -3937,6 +3938,26 @@ export const screens: readonly Screen[] = [
   },
   { id: 'security-key-register', path: '/ui/login/security-key', kinds: ['anonymous'], walk: registerKeyWalk, expected: noSession, de: true },
   { id: 'logged-out', path: '/ui/logged-out', kinds: ['anonymous'] },
+  // The approval pages of the command-line login (R-UI-004, R-AUTH-034, R-AUTH-036): npm's and the device grant's, every state, as the
+  // plain user who approves a login of their own (cli-login.ts).
+  {
+    id: 'cli-login',
+    path: '/ui/cli-login/expired-or-never-started',
+    kinds: ['plain'],
+    walk: cliLoginWalk,
+    expected: cliLoginExpected,
+    notices: [{ match: /./, why: 'a login that is gone and a decision that needs a recent sign-in, the states the walk renders (R-UI-216)' }],
+    de: true,
+  },
+  {
+    id: 'device',
+    path: '/ui/device',
+    kinds: ['plain'],
+    walk: deviceWalk,
+    expected: cliLoginExpected,
+    notices: [{ match: /./, why: 'a wrong code and the limit of wrong codes, the states the walk renders (R-UI-216)' }],
+    de: true,
+  },
   // The imprint and the privacy notice (R-UI-225, R-UI-226) of the profile's configuration (deploy/ui-dev/config.sh): the imprint in
   // both languages with an address block, a table, links and an image shown as a link; the privacy notice in German only, so the English
   // pass shows the note and the German text. In the shell for a signed-in user and a visitor of the public content, alone for a visitor

@@ -187,3 +187,25 @@ describe('authGuard and an ended session (R-UI-004)', () => {
     expect(router.url).toBe('/projects');
   });
 });
+
+describe('signedInGuard and a visitor (R-UI-004)', () => {
+  const visitor = (api: FakeSessionApi): void => {
+    api.whoamiResult = new ApiError(401, { code: 'unauthenticated' }, null);
+  };
+
+  it("R-UI-004 with public content a visitor who opens npm's approval page signs in first and returns to it", async () => {
+    const { router } = await render('/cli-login/pub-npm-1', true, visitor);
+    expect(router.url).toBe('/login?returnTo=%2Fcli-login%2Fpub-npm-1');
+  });
+
+  it('R-UI-004 the device page keeps its code through the sign-in', async () => {
+    const { router } = await render('/device?code=WDJB-MJHT', true, visitor);
+    expect(router.url).toBe('/login?returnTo=%2Fdevice%3Fcode%3DWDJB-MJHT');
+  });
+
+  it('R-UI-004 a signed-in person opens the approval page', async () => {
+    const { root, router } = await render('/cli-login/pub-npm-1', true, () => undefined);
+    expect(router.url).toBe('/cli-login/pub-npm-1');
+    expect(root.querySelector('main h1')?.textContent?.trim()).toBe('Approve npm login');
+  });
+});

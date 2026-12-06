@@ -43,6 +43,7 @@ unless the line is too short, and then breaks at the joint with a hyphen; withou
 | stored-secret key, key ring | Schlüssel für gespeicherte Geheimnisse, Schlüsselring |
 | sealed value | versiegelter Wert |
 | sign in, sign out | anmelden, abmelden |
+| command-line login, command-line tool; approve, deny (a login, R-UI-004) | Kommandozeilen-Anmeldung, Kommandozeilen-Werkzeug; genehmigen, ablehnen |
 | session | Sitzung |
 | files (of a repository), raw files | Dateien, Rohdateien |
 | download address | Download-Adresse |

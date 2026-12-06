@@ -81,3 +81,17 @@ export const authGuard: CanActivateFn = async (_route, state: RouterStateSnapsho
     }
   }
 };
+
+/**
+ * A page that acts as the signed-in person and has nothing to show a visitor: the approval pages of a command-line login (R-UI-004,
+ * Q-UI-1792), whose decision mints a token of the person in the browser. It runs after `authGuard`, so the session is known. With
+ * public content `authGuard` lets a visitor in (R-UI-057); this guard sends the visitor to the sign-in screen with the page as
+ * `returnTo`, as an installation without public content does. A session that could not be read passes, and the screen shows the failure.
+ */
+export const signedInGuard: CanActivateFn = async (_route, state: RouterStateSnapshot) => {
+  const session = inject(SessionStore);
+  const router = inject(Router);
+  await session.load();
+  if (session.state() !== 'anonymous') return true;
+  return router.createUrlTree(['/login'], { queryParams: { returnTo: state.url } });
+};

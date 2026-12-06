@@ -337,9 +337,25 @@
         <source>Guides</source>
       </segment>
     </unit>
+    <unit id="route.cli-login.title">
+      <notes>
+        <note category="location">src/app/app.routes.ts:108</note>
+      </notes>
+      <segment>
+        <source>Approve command-line login</source>
+      </segment>
+    </unit>
+    <unit id="route.device.title">
+      <notes>
+        <note category="location">src/app/app.routes.ts:115</note>
+      </notes>
+      <segment>
+        <source>Sign in a command-line tool</source>
+      </segment>
+    </unit>
     <unit id="route.dashboard.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:127</note>
+        <note category="location">src/app/app.routes.ts:143</note>
       </notes>
       <segment>
         <source>Dashboard</source>
@@ -347,7 +363,7 @@
     </unit>
     <unit id="wellknown.heading">
       <notes>
-        <note category="location">src/app/app.routes.ts:133</note>
+        <note category="location">src/app/app.routes.ts:149</note>
         <note category="location">src/app/features/upstream/upstream-registries.ts:292</note>
         <note category="location">src/app/features/upstream/upstream.routes.ts:7</note>
       </notes>
@@ -357,7 +373,7 @@
     </unit>
     <unit id="route.users.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:138</note>
+        <note category="location">src/app/app.routes.ts:154</note>
         <note category="location">src/app/features/users/users.routes.ts:7</note>
       </notes>
       <segment>
@@ -366,7 +382,7 @@
     </unit>
     <unit id="route.groups.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:143</note>
+        <note category="location">src/app/app.routes.ts:159</note>
         <note category="location">src/app/features/groups/groups.routes.ts:7</note>
       </notes>
       <segment>
@@ -375,7 +391,7 @@
     </unit>
     <unit id="route.service-accounts.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:148</note>
+        <note category="location">src/app/app.routes.ts:164</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:59</note>
         <note category="location">src/app/features/projects/project-list-pages.ts:41</note>
         <note category="location">src/app/features/service-accounts/service-accounts.routes.ts:7</note>
@@ -387,7 +403,7 @@
     </unit>
     <unit id="route.permissions.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:156</note>
+        <note category="location">src/app/app.routes.ts:172</note>
         <note category="location">src/app/features/permissions/permissions.routes.ts:7</note>
         <note category="location">src/app/features/permissions/permissions.routes.ts:29</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:54</note>
@@ -399,7 +415,7 @@
     </unit>
     <unit id="route.roles.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:162</note>
+        <note category="location">src/app/app.routes.ts:178</note>
         <note category="location">src/app/features/roles/roles.routes.ts:7</note>
       </notes>
       <segment>
@@ -408,7 +424,7 @@
     </unit>
     <unit id="route.tokens.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:167</note>
+        <note category="location">src/app/app.routes.ts:183</note>
         <note category="location">src/app/features/tokens/tokens.routes.ts:7</note>
       </notes>
       <segment>
@@ -417,7 +433,7 @@
     </unit>
     <unit id="usage.heading">
       <notes>
-        <note category="location">src/app/app.routes.ts:175</note>
+        <note category="location">src/app/app.routes.ts:191</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:66</note>
         <note category="location">src/app/features/usage/usage-overview.ts:160</note>
         <note category="location">src/app/features/usage/usage.routes.ts:43</note>
@@ -429,7 +445,7 @@
     </unit>
     <unit id="limits.heading">
       <notes>
-        <note category="location">src/app/app.routes.ts:181</note>
+        <note category="location">src/app/app.routes.ts:197</note>
         <note category="location">src/app/features/bastions/bastions.routes.ts:27</note>
         <note category="location">src/app/features/bastions/bastions.routes.ts:34</note>
         <note category="location">src/app/features/limits/limits-frame.ts:23,24</note>
@@ -441,7 +457,7 @@
     </unit>
     <unit id="route.ci.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:188</note>
+        <note category="location">src/app/app.routes.ts:204</note>
         <note category="location">src/app/features/ci/ci.routes.ts:13</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:73</note>
       </notes>
@@ -451,7 +467,7 @@
     </unit>
     <unit id="route.bastions.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:195</note>
+        <note category="location">src/app/app.routes.ts:211</note>
         <note category="location">src/app/features/bastions/bastions.routes.ts:9</note>
       </notes>
       <segment>
@@ -460,7 +476,7 @@
     </unit>
     <unit id="route.endpoints.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:201</note>
+        <note category="location">src/app/app.routes.ts:217</note>
         <note category="location">src/app/features/endpoints/endpoints.routes.ts:8</note>
       </notes>
       <segment>
@@ -469,7 +485,7 @@
     </unit>
     <unit id="route.audit.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:207</note>
+        <note category="location">src/app/app.routes.ts:223</note>
         <note category="location">src/app/features/audit/audit.routes.ts:7</note>
       </notes>
       <segment>
@@ -478,7 +494,7 @@
     </unit>
     <unit id="route.vulnerabilities.sources.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:213</note>
+        <note category="location">src/app/app.routes.ts:229</note>
       </notes>
       <segment>
         <source>Advisory sources</source>
@@ -486,7 +502,7 @@
     </unit>
     <unit id="route.system.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:219</note>
+        <note category="location">src/app/app.routes.ts:235</note>
         <note category="location">src/app/features/system/system.routes.ts:15</note>
       </notes>
       <segment>
@@ -495,7 +511,7 @@
     </unit>
     <unit id="route.cleanup.admin.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:225</note>
+        <note category="location">src/app/app.routes.ts:241</note>
         <note category="location">src/app/features/cleanup/cleanup.routes.ts:37</note>
       </notes>
       <segment>
@@ -504,7 +520,7 @@
     </unit>
     <unit id="nav.settings">
       <notes>
-        <note category="location">src/app/app.routes.ts:230</note>
+        <note category="location">src/app/app.routes.ts:246</note>
       </notes>
       <segment>
         <source>Settings</source>
@@ -512,7 +528,7 @@
     </unit>
     <unit id="route.notfound.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:240</note>
+        <note category="location">src/app/app.routes.ts:256</note>
       </notes>
       <segment>
         <source>Page not found</source>
@@ -16631,6 +16647,410 @@
       </notes>
       <segment>
         <source>No cleanup rule yet. A rule deletes old versions, or schedules their deletion, by conditions such as not downloaded for 180 days.</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.heading.npm">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:4,5</note>
+      </notes>
+      <segment>
+        <source>Approve npm login</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.description.npm">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:6,7</note>
+      </notes>
+      <segment>
+        <source>npm asks for a token of yours to sign in to the registry below.</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.heading.device">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:11,12</note>
+      </notes>
+      <segment>
+        <source>Approve command-line login</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.description.device">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:13,14</note>
+      </notes>
+      <segment>
+        <source>A command-line tool asks for a token of yours.</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.heading.npm.decided">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:17</note>
+      </notes>
+      <segment>
+        <source>npm login</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.heading.device.decided">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:20</note>
+      </notes>
+      <segment>
+        <source>Command-line login</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.loading">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:26,28</note>
+      </notes>
+      <segment>
+        <source>Loading the login.</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.gone">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:34,38</note>
+      </notes>
+      <segment>
+        <source>Start the login again in your terminal if you still need it.</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.consumed.tokens">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:50,53</note>
+      </notes>
+      <segment>
+        <source>Your personal tokens</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.address-differs">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:60,63</note>
+      </notes>
+      <segment>
+        <source> This login was started from <pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong translate=&quot;no&quot;&gt;" dispEnd="&lt;/strong&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ l.requestedAddress }}"/></pc>, and your browser connects from <pc id="2" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong translate=&quot;no&quot;&gt;" dispEnd="&lt;/strong&gt;"><ph id="3" equiv="INTERPOLATION_1" disp="{{ l.viewerAddress }}"/></pc>. Approve it only if you started it yourself on another machine. </source>
+      </segment>
+    </unit>
+    <unit id="cli-login.refused.count">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:71,73</note>
+      </notes>
+      <segment>
+        <source> Refused polls: <ph id="0" equiv="INTERPOLATION" disp="{{ l.refusedPolls.count }}"/>, the last at <ph id="1" equiv="INTERPOLATION_1" disp="{{ l.refusedPolls.lastAt | time }}"/> </source>
+      </segment>
+    </unit>
+    <unit id="cli-login.refused.text">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:74,78</note>
+      </notes>
+      <segment>
+        <source> Quader refused to hand the token to a poll from <pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong translate=&quot;no&quot;&gt;" dispEnd="&lt;/strong&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ l.refusedPolls.lastAddress }}"/></pc>, outside the network that started this login. If that was your own npm, your network uses several egress addresses: create a token in your <pc id="2" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a routerLink=&quot;/user-settings/tokens&quot;&gt;" dispEnd="&lt;/a&gt;">profile</pc> and enter it at npm&apos;s password prompt, or ask an administrator to list the address range. If it was not you, deny this login. </source>
+      </segment>
+    </unit>
+    <unit id="cli-login.fact.registry">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:85,86</note>
+      </notes>
+      <segment>
+        <source>Registry</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.fact.tool">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:88,89</note>
+      </notes>
+      <segment>
+        <source>Tool</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.fact.code">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:90,91</note>
+      </notes>
+      <segment>
+        <source>Code</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.fact.address">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:93,94</note>
+      </notes>
+      <segment>
+        <source>Started from</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.fact.program">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:95,96</note>
+      </notes>
+      <segment>
+        <source>Program</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.fact.started">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:97,98</note>
+      </notes>
+      <segment>
+        <source>Started</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.fact.waits">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:100,101</note>
+      </notes>
+      <segment>
+        <source>Waits until</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.fact.access">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:103,104</note>
+      </notes>
+      <segment>
+        <source>Access</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.fact.lifetime">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:106,107</note>
+      </notes>
+      <segment>
+        <source>Lifetime</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.break-glass">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:117,119</note>
+        <note category="location">src/app/features/cli-login/device-code.ts:36,38</note>
+      </notes>
+      <segment>
+        <source> The local administrator holds no tokens, so it can neither approve nor deny a command-line login. Sign in with your own account. </source>
+      </segment>
+    </unit>
+    <unit id="cli-login.token.heading">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:123,125</note>
+      </notes>
+      <segment>
+        <source>The token</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.access.legend">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:126,127</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:140,141</note>
+      </notes>
+      <segment>
+        <source>Access</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.access.all">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:129,131</note>
+        <note category="location">src/app/features/cli-login/cli-login.ts:107</note>
+      </notes>
+      <segment>
+        <source>All your repository permissions, without administration</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.access.registry">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:134,135</note>
+      </notes>
+      <segment>
+        <source>Only this registry: install and publish in <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ l.registry }}"/></pc></source>
+      </segment>
+    </unit>
+    <unit id="cli-login.lifetime">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:145,146</note>
+      </notes>
+      <segment>
+        <source>Lifetime</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.lifetime.capped">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:152,154</note>
+      </notes>
+      <segment>
+        <source>The installation&apos;s maximum for personal tokens shortens it.</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.rotate">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:156,157</note>
+      </notes>
+      <segment>
+        <source>Let the tool renew its token itself</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.rotate.hint">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:159,161</note>
+      </notes>
+      <segment>
+        <source> The tool asked for it. It can then replace the token before it expires, without you. </source>
+      </segment>
+    </unit>
+    <unit id="cli-login.caution">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:164,166</note>
+      </notes>
+      <segment>
+        <source>Approve only a login you started yourself just now: whoever started it receives the token.</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.approve">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:168,169</note>
+      </notes>
+      <segment>
+        <source>Approve</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.deny">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:170,172</note>
+      </notes>
+      <segment>
+        <source>Deny</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.approved.by">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.ts:119</note>
+        <note category="location">src/app/features/cli-login/cli-login.ts:126</note>
+      </notes>
+      <segment>
+        <source>Approved by <ph id="0" equiv="name" disp="by"/>.</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.approved">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.ts:119</note>
+      </notes>
+      <segment>
+        <source>Approved.</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.approved.npm">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.ts:121</note>
+      </notes>
+      <segment>
+        <source>npm collects its token with its next request.</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.approved.device">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.ts:122</note>
+      </notes>
+      <segment>
+        <source>The tool collects its token with its next request.</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.consumed.npm">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.ts:128</note>
+      </notes>
+      <segment>
+        <source>npm has its token. You can close this tab.</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.consumed.device">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.ts:129</note>
+      </notes>
+      <segment>
+        <source>The tool has its token. You can close this tab.</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.denied.by">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.ts:133</note>
+      </notes>
+      <segment>
+        <source>Denied by <ph id="0" equiv="name" disp="by"/>.</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.denied">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.ts:133</note>
+      </notes>
+      <segment>
+        <source>Denied.</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.denied.npm">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.ts:134</note>
+      </notes>
+      <segment>
+        <source>npm gets no token.</source>
+      </segment>
+    </unit>
+    <unit id="cli-login.denied.device">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.ts:134</note>
+      </notes>
+      <segment>
+        <source>The tool gets no token.</source>
+      </segment>
+    </unit>
+    <unit id="device.heading">
+      <notes>
+        <note category="location">src/app/features/cli-login/device-code.ts:26,27</note>
+      </notes>
+      <segment>
+        <source>Sign in a command-line tool</source>
+      </segment>
+    </unit>
+    <unit id="device.description">
+      <notes>
+        <note category="location">src/app/features/cli-login/device-code.ts:28,29</note>
+      </notes>
+      <segment>
+        <source>Enter the code your command-line tool shows. You see what it asks for before you approve.</source>
+      </segment>
+    </unit>
+    <unit id="device.code">
+      <notes>
+        <note category="location">src/app/features/cli-login/device-code.ts:44</note>
+      </notes>
+      <segment>
+        <source>Code</source>
+      </segment>
+    </unit>
+    <unit id="device.code.hint">
+      <notes>
+        <note category="location">src/app/features/cli-login/device-code.ts:51,52</note>
+      </notes>
+      <segment>
+        <source>As the tool shows it, for example WDJB-MJHT.</source>
+      </segment>
+    </unit>
+    <unit id="device.continue">
+      <notes>
+        <note category="location">src/app/features/cli-login/device-code.ts:54,56</note>
+      </notes>
+      <segment>
+        <source>Continue</source>
+      </segment>
+    </unit>
+    <unit id="device.code.empty">
+      <notes>
+        <note category="location">src/app/features/cli-login/device-code.ts:80</note>
+      </notes>
+      <segment>
+        <source>Enter the code the tool shows.</source>
+      </segment>
+    </unit>
+    <unit id="device.code.wrong">
+      <notes>
+        <note category="location">src/app/features/cli-login/device-code.ts:82</note>
+      </notes>
+      <segment>
+        <source>No login waits for this code. Compare it with the terminal, or start the login again if it expired.</source>
       </segment>
     </unit>
     <unit id="ep.detail.heading">
