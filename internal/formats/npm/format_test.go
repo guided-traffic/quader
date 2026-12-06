@@ -26,7 +26,7 @@ func TestR_REPO_003_TheCatalogFactsOfNPM(t *testing.T) {
 		d.DefaultNotFoundTTLSeconds == nil || *d.DefaultNotFoundTTLSeconds != 1800 {
 		t.Fatalf("upstream facts %+v", d.Facts)
 	}
-	if !d.PackageNames || !d.PinsAndClaims || !d.PriorityMembers || d.Caps {
+	if !d.PackageNames || !d.PinsAndClaims || !d.PriorityMembers || d.ChecksumSidecars {
 		t.Fatalf("%+v", d.Facts)
 	}
 	t.Run("R-REPO-062 the public registry is the one preset and the default", func(t *testing.T) {

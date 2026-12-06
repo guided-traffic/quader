@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/qname"
 
@@ -96,6 +97,11 @@ type store struct {
 	denied bool
 	folder *items.FolderSpec
 	del    *items.DeleteSpec
+	// byPath, when set, is what Live finds at each path instead of live and found.
+	byPath map[string]items.Item
+	// sidecar is the last checksum file declared; applied the paths whose pending checksum files a commit checked.
+	sidecar *items.SidecarSpec
+	applied []string
 }
 
 func (s *store) Spool(context.Context, io.Reader, items.IngestOptions) (*items.Spooled, error) {
@@ -127,8 +133,29 @@ func (s *store) CreateFolder(ctx context.Context, spec items.FolderSpec) (items.
 	return items.FolderResult{Created: true}, nil
 }
 
-func (s *store) Live(context.Context, items.RepoRef, string) (items.Item, bool, error) {
+func (s *store) Live(_ context.Context, _ items.RepoRef, path string) (items.Item, bool, error) {
+	if s.byPath != nil {
+		it, ok := s.byPath[path]
+		return it, ok, nil
+	}
 	return s.live, s.found, nil
+}
+
+// DeclareSidecar records the declaration and runs its callback; it is pending while Live finds no file at its path.
+func (s *store) DeclareSidecar(ctx context.Context, spec items.SidecarSpec) (items.SidecarResult, error) {
+	s.sidecar = &spec
+	it, found, _ := s.Live(ctx, items.RepoRef{}, spec.File)
+	if spec.Extra != nil {
+		if err := spec.Extra(ctx, nil); err != nil {
+			return items.SidecarResult{}, err
+		}
+	}
+	return items.SidecarResult{Pending: !found, Item: it}, nil
+}
+
+func (s *store) ApplyPendingSidecars(_ context.Context, _ meta.Tx, it items.Ref, _ string, _ time.Duration, _ *items.Spooled) error {
+	s.applied = append(s.applied, it.Path)
+	return nil
 }
 
 func (s *store) Open(context.Context, items.Item, *items.Range) (io.ReadCloser, error) {

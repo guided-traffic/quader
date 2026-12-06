@@ -224,11 +224,10 @@ func TestGenericSettings(t *testing.T) {
 		"package ownership": `"local":{"packageOwnership":"enforce"}`,
 		"ownership domain":  `"local":{"ownershipDomain":"team"}`,
 		"auto claim":        `"local":{"autoClaim":true}`,
-		"caps":              `"local":{"caps":{"maxVariantsPerGroup":5}}`,
 	}
 	pointers := map[string]string{
 		"priority member": "/priorityMember", "package ownership": "/local/packageOwnership",
-		"ownership domain": "/local/ownershipDomain", "auto claim": "/local/autoClaim", "caps": "/local/caps",
+		"ownership domain": "/local/ownershipDomain", "auto claim": "/local/autoClaim",
 	}
 	for name, member := range na {
 		t.Run("R-GENERIC-008 "+name+" is not applicable to a generic repository", func(t *testing.T) {
@@ -238,6 +237,11 @@ func TestGenericSettings(t *testing.T) {
 			}
 		})
 	}
+	t.Run("R-STOR-038 local.caps is no member of the document: a cleanup rule bounds versions, no repository cap", func(t *testing.T) {
+		if _, err := DecodeDocument([]byte(`{"key":"x1","class":"local","format":"npm","local":{"caps":{"maxTagsPerImage":3}}}`)); err == nil {
+			t.Fatal("a document with local.caps was read")
+		}
+	})
 	t.Run("R-GENERIC-008 the shared members apply", func(t *testing.T) {
 		_, _, err := decodeValidate(t, `{"key":"x1","class":"local","format":"generic","description":"d","adminNotes":"n",
 			"disabled":true,"hideExistence":"false","storage":{"maxUploadSize":10},

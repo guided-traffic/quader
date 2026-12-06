@@ -47,6 +47,9 @@ func (Format) Descriptor() formats.Descriptor {
 			PatternSubject:            formats.SubjectPath,
 			// curl, wget and PowerShell fetch a file by its address and read no listing, so a repository may be unlisted (R-GENERIC-018).
 			Unlistable: true,
+			// curl, wget, PowerShell and the build tools that deploy raw files fetch and upload <file>.sha256 and its kind beside a
+			// file (R-STOR-010, R-GENERIC-019).
+			ChecksumSidecars: true,
 		},
 		Clients: []formats.Client{
 			{ID: ClientCurl, DisplayName: "curl"},

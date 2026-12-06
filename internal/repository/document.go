@@ -127,10 +127,9 @@ func malwareOnlyChecked(m *MalwareSettings) bool { return m != nil && m.OnlyChec
 // depends on the format (R-REPO-004, R-GENERIC-008): none of them applies to a
 // format without package names.
 type LocalSettings struct {
-	PackageOwnership *string         `json:"packageOwnership,omitempty"`
-	OwnershipDomain  *string         `json:"ownershipDomain,omitempty"`
-	AutoClaim        *bool           `json:"autoClaim,omitempty"`
-	Caps             json.RawMessage `json:"caps,omitempty"`
+	PackageOwnership *string `json:"packageOwnership,omitempty"`
+	OwnershipDomain  *string `json:"ownershipDomain,omitempty"`
+	AutoClaim        *bool   `json:"autoClaim,omitempty"`
 }
 
 // Document is the configuration document of a repository (R-REPO-004): the body
@@ -272,7 +271,7 @@ func (s *Settings) normalize() {
 		s.HideExistence = HideInherit
 	}
 	if s.Local != nil && s.Local.PackageOwnership == nil && s.Local.OwnershipDomain == nil &&
-		s.Local.AutoClaim == nil && len(s.Local.Caps) == 0 {
+		s.Local.AutoClaim == nil {
 		s.Local = nil
 	}
 	s.Remote = emptyToNil(s.Remote)

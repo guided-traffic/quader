@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	rulestore "github.com/guided-traffic/quader/internal/remotecuration/rules/store"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/sidecar"
 	sgate "github.com/guided-traffic/quader/internal/signatures/gate"
 	"github.com/guided-traffic/quader/internal/vuln/enforce"
 )
@@ -30,6 +31,9 @@ type Resolved struct {
 	// Decided reports whether every check of a stored file that applies passed at its first decision on a decided state
 	// (sgate.Serve.RunDecided), the condition of a handover per blob (storage.md R-STOR-095 step 3); false for a folder.
 	Decided bool
+	// Sidecar is set when the path holds no item and is the checksum file of the file Item (storage.md R-STOR-010): the answer is
+	// [SidecarBody], not the file.
+	Sidecar sidecar.Algorithm
 }
 
 // Stat resolves a GET or HEAD of /files/ (R-ARCH-011 steps 4 to 6): `read` on the
@@ -65,6 +69,11 @@ func (s *Service) Stat(ctx context.Context, c Caller, repoKey qname.Repo, p repo
 	it, found, err := s.items.Live(ctx, ref, p.Path)
 	if err != nil {
 		return Resolved{}, err
+	}
+	if !found {
+		if res, ok, err := s.sidecarRead(ctx, c, repoKey, repo, p); ok || err != nil {
+			return res, err
+		}
 	}
 	if !found || (p.Folder && it.Kind != items.KindFolder) {
 		if !found && repo.Class == repository.Local {

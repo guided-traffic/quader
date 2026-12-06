@@ -75,25 +75,24 @@ type Digests struct {
 // groups no items into packages (R-GENERIC-006). The upstream URL is that of an
 // item a remote repository cached, null for an uploaded one.
 type ItemView struct {
-	Repository       qname.Repo `json:"repository"`
-	Path             string     `json:"path"`
-	Kind             string     `json:"kind"`
-	Size             *int64     `json:"size,omitempty"`
-	MediaType        *string    `json:"mediaType,omitempty"`
-	Explicit         *bool      `json:"explicit,omitempty"`
-	Created          Stamp      `json:"created"`
-	Modified         Stamp      `json:"modified"`
-	UpdatedAt        time.Time  `json:"updatedAt"`
-	Digests          *Digests   `json:"digests,omitempty"`
-	DeclaredDigests  *Digests   `json:"declaredDigests,omitempty"`
-	DeclaredMismatch *bool      `json:"declaredMismatch,omitempty"`
-	ContentStatus    *string    `json:"contentStatus,omitempty"`
-	Package          *struct{}  `json:"package"`
-	UpstreamURL      *string    `json:"upstreamUrl"`
-	DownloadURL      *string    `json:"downloadUrl,omitempty"`
-	ContentURL       *string    `json:"contentUrl,omitempty"`
-	ListingURL       *string    `json:"listingUrl,omitempty"`
-	ItemURL          string     `json:"itemUrl"`
+	Repository      qname.Repo `json:"repository"`
+	Path            string     `json:"path"`
+	Kind            string     `json:"kind"`
+	Size            *int64     `json:"size,omitempty"`
+	MediaType       *string    `json:"mediaType,omitempty"`
+	Explicit        *bool      `json:"explicit,omitempty"`
+	Created         Stamp      `json:"created"`
+	Modified        Stamp      `json:"modified"`
+	UpdatedAt       time.Time  `json:"updatedAt"`
+	Digests         *Digests   `json:"digests,omitempty"`
+	DeclaredDigests *Digests   `json:"declaredDigests,omitempty"`
+	ContentStatus   *string    `json:"contentStatus,omitempty"`
+	Package         *struct{}  `json:"package"`
+	UpstreamURL     *string    `json:"upstreamUrl"`
+	DownloadURL     *string    `json:"downloadUrl,omitempty"`
+	ContentURL      *string    `json:"contentUrl,omitempty"`
+	ListingURL      *string    `json:"listingUrl,omitempty"`
+	ItemURL         string     `json:"itemUrl"`
 	// Malware is the member of R-MAL-022; the caller sets it with [DescribeMalware], nil where the answer carries none.
 	Malware *MalwareView `json:"malware,omitempty"`
 	// Signatures is the member of R-SIG-034, the badge of the file's signatures; nil for a folder and while signatures are off.
@@ -142,8 +141,8 @@ func DescribeItem(it items.Item, l Links) ItemView {
 	if d := declared(it); d != nil {
 		v.DeclaredDigests = d
 	}
-	mis, status := it.DeclaredMismatch, it.ContentStatus
-	v.DeclaredMismatch, v.ContentStatus = &mis, &status
+	status := it.ContentStatus
+	v.ContentStatus = &status
 	dl := l.File(it.Repository, it.Path, false)
 	v.DownloadURL = &dl
 	content := ContentPath(it.Repository, it.Path)

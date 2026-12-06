@@ -39,8 +39,8 @@ func TestDescriptor(t *testing.T) {
 	if d.DefaultMetadataTTLSeconds == nil || *d.DefaultMetadataTTLSeconds != 600 || d.DefaultNotFoundTTLSeconds == nil || *d.DefaultNotFoundTTLSeconds != 300 {
 		t.Errorf("cache periods = %v %v", d.DefaultMetadataTTLSeconds, d.DefaultNotFoundTTLSeconds)
 	}
-	if d.PatternSubject != formats.SubjectName || !d.PackageNames || !d.PriorityMembers || !d.PinsAndClaims || d.Caps {
-		t.Errorf("names and members = %v %v %v %v %v", d.PatternSubject, d.PackageNames, d.PriorityMembers, d.PinsAndClaims, d.Caps)
+	if d.PatternSubject != formats.SubjectName || !d.PackageNames || !d.PriorityMembers || !d.PinsAndClaims || d.ChecksumSidecars {
+		t.Errorf("names and members = %v %v %v %v %v", d.PatternSubject, d.PackageNames, d.PriorityMembers, d.PinsAndClaims, d.ChecksumSidecars)
 	}
 	if d.OwnershipDefault != catalog.OwnershipEnforce || d.VerifyAnnouncedDigests || d.ChecksumAlwaysVerified {
 		t.Errorf("ownership %q, digests %v %v", d.OwnershipDefault, d.VerifyAnnouncedDigests, d.ChecksumAlwaysVerified)

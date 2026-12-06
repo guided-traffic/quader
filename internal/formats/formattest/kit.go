@@ -50,7 +50,7 @@ const CheckMalware Check = 17
 var kitChecks = [...]Check{
 	CheckAmbiguity, CheckTraversal, CheckClassify, CheckRewrite, CheckMerge, CheckInspect, CheckHeaders, CheckSetup,
 	CheckRevision, CheckNames, CheckView, CheckShared, CheckAuthzPaths, CheckWiki, CheckAdmission, CheckMalware, CheckSignatures,
-	CheckBastion, CheckLinks, CheckPackageShape, CheckCatalogue, CheckDelivery, CheckUpstreamDeleted, CheckAbsent,
+	CheckBastion, CheckLinks, CheckPackageShape, CheckCatalogue, CheckDelivery, CheckUpstreamDeleted, CheckAbsent, CheckSidecars,
 }
 
 // name is the short name of the check.
@@ -104,6 +104,8 @@ func (c Check) name() string {
 		return "upstream deleted"
 	case CheckAbsent:
 		return "absent answers"
+	case CheckSidecars:
+		return "checksum sidecars"
 	}
 	return "unknown"
 }
@@ -214,6 +216,10 @@ type Fixture struct {
 	// OtherPackage is the second package of check 21 (bastion.md R-BAS-086): a package beside the one a content case reads, stored
 	// after the case's own seed. Required for a format with package names; a format without them leaves it nil.
 	OtherPackage *OtherPackage
+	// Sidecars are the stored files check 26 reads the checksum files of through the format's routes (storage.md R-STOR-010): one per
+	// route that serves a file, for a format that declares ChecksumSidecars and has a protocol of its own. A format whose protocol is
+	// /files/ needs none, and one that does not declare the fact gives none.
+	Sidecars []SidecarCase
 	// GateCases are the stored items check 18 asks the format's Gate about (signatures.md R-SIG-063): one per row of the format's
 	// classification, each with the kind and the covering items it expects. A format that declares signature kinds names at least
 	// one; a format without signatures needs none, and the kit holds it to GateNone over every content case.
@@ -535,6 +541,8 @@ func runCheck(c Check, f formats.Format, fx Fixture) (res Result) {
 		r.upstreamDeleted()
 	case CheckAbsent:
 		r.absentAnswers()
+	case CheckSidecars:
+		r.sidecars()
 	}
 	return res
 }
@@ -596,8 +604,18 @@ func (r *run) skipProblem(c Check, reason string) string {
 		return fmt.Sprintf("%s is skipped (%s) and the format has wiki content", c, reason)
 	case c.servesDownloads() && r.hasRoute(formats.Download):
 		return fmt.Sprintf("%s is skipped (%s) and the format has a Download route", c, reason)
+	}
+	return r.declarationContradicts(c, reason)
+}
+
+// declarationContradicts says why a skip contradicts what the format declares of itself: a route whose clients check a digest
+// (check 20), checksum files beside a file (check 26). "" when nothing it declares contradicts the skip.
+func (r *run) declarationContradicts(c Check, reason string) string {
+	switch {
 	case c == CheckLinks && r.declaresClientDigest() != "":
 		return fmt.Sprintf("%s is skipped (%s) and route %q declares ClientDigest.Checks", c, reason, r.declaresClientDigest())
+	case c == CheckSidecars && r.d.ChecksumSidecars:
+		return fmt.Sprintf("%s is skipped (%s) and the format declares ChecksumSidecars", c, reason)
 	}
 	return ""
 }

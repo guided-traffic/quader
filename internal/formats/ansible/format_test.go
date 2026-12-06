@@ -43,8 +43,8 @@ func TestR_ANS_001_Descriptor(t *testing.T) {
 	if d.DefaultMetadataTTLSeconds == nil || *d.DefaultMetadataTTLSeconds != 600 || d.DefaultNotFoundTTLSeconds == nil || *d.DefaultNotFoundTTLSeconds != 300 {
 		t.Errorf("cache periods = %v %v", d.DefaultMetadataTTLSeconds, d.DefaultNotFoundTTLSeconds)
 	}
-	if d.PatternSubject != formats.SubjectName || !d.PackageNames || !d.PriorityMembers || !d.PinsAndClaims || d.Caps || !d.LowerCasePaths {
-		t.Errorf("names and members = %v %v %v %v %v %v", d.PatternSubject, d.PackageNames, d.PriorityMembers, d.PinsAndClaims, d.Caps, d.LowerCasePaths)
+	if d.PatternSubject != formats.SubjectName || !d.PackageNames || !d.PriorityMembers || !d.PinsAndClaims || d.ChecksumSidecars || !d.LowerCasePaths {
+		t.Errorf("names and members = %v %v %v %v %v %v", d.PatternSubject, d.PackageNames, d.PriorityMembers, d.PinsAndClaims, d.ChecksumSidecars, d.LowerCasePaths)
 	}
 	if d.OwnershipDefault != catalog.OwnershipEnforce || !d.VerifyAnnouncedDigests || !d.ChecksumAlwaysVerified || d.ChecksumRequireUnsupported {
 		t.Errorf("ownership %q, digests %v %v %v", d.OwnershipDefault, d.VerifyAnnouncedDigests, d.ChecksumAlwaysVerified, d.ChecksumRequireUnsupported)

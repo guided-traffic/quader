@@ -34,7 +34,7 @@
 -- stored bytes takes its copies from this statement and asks PostgreSQL nothing more (blob.ParseCopies reads the array; its keys
 -- are those of the statement BlobCopies). A folder has none: '[]'.
 SELECT i.id, i.repo_id, i.path, i.parent_path, i.kind, i.blob_sha256, i.size, i.media_type,
-       i.declared_sha256, i.declared_sha512, i.declared_sha1, i.declared_md5, i.declared_mismatch,
+       i.declared_sha256, i.declared_sha512, i.declared_sha1, i.declared_md5,
        i.explicit_folder, i.generated, i.upstream_url,
        i.created_at, i.modified_at, i.updated_at,
        COALESCE(CASE cp.kind WHEN 'ci_mapping' THEN 'ci' ELSE cp.kind END || ':' || cp.name, '')::text AS created_by_name,
@@ -254,7 +254,7 @@ UPDATE items
        media_type = NULLIF(sqlc.arg(media_type)::text, ''),
        declared_sha256 = sqlc.narg(declared_sha256)::bytea, declared_sha512 = sqlc.narg(declared_sha512)::bytea,
        declared_sha1 = sqlc.narg(declared_sha1)::bytea, declared_md5 = sqlc.narg(declared_md5)::bytea,
-       declared_mismatch = false, upstream_url = NULLIF(sqlc.arg(upstream_url)::text, ''),
+       upstream_url = NULLIF(sqlc.arg(upstream_url)::text, ''),
        generated = sqlc.arg(generated)::boolean,
        modified_at = COALESCE(NULLIF(sqlc.arg(modified_at)::text, '')::timestamptz, now()), updated_at = now(),
        modified_by = NULLIF(sqlc.arg(actor)::text, '')::uuid

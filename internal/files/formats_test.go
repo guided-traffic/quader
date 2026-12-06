@@ -52,6 +52,11 @@ func (s *packageSeam) DeliveryVersion(repo repository.Repository, path string, _
 	return s.Classify(repo, repository.Cleaned{Path: path}).Version, true, true
 }
 
+// ChecksumSidecars: the seam's package format answers none; every other repository is generic.
+func (s *packageSeam) ChecksumSidecars(repo repository.Repository) bool {
+	return repo.Format != "pkgfmt"
+}
+
 func (s *packageSeam) RawDeploy(repo repository.Repository) error {
 	if repo.Format == "pkgfmt" {
 		return errs.E(errs.Conflict, errs.CodeConflict, "The repository takes content only through its own protocol.")

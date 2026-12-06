@@ -608,6 +608,16 @@ const (
 	CodeNotAdmitted          = "not_admitted"
 )
 
+// The checksum files of a stored file (storage.md R-STOR-010).
+const (
+	// CodeChecksumInvalid: the body of an uploaded checksum file is no digest of its algorithm in hex (400).
+	CodeChecksumInvalid = "checksum_invalid"
+	// CodeChecksumMismatch: a declared checksum differs from the digest of the file's content (409).
+	CodeChecksumMismatch = "checksum_mismatch"
+	// CodePendingChecksumsLimit: the caller holds sidecar.MaxPending checksum files uploaded before their files in the repository (429).
+	CodePendingChecksumsLimit = "pending_checksums_limit"
+)
+
 // <<< M1 repository
 //
 // >>> upstream
@@ -1230,6 +1240,9 @@ var registry = []CodeInfo{
 	{CodeNoDeployTarget, MethodNotAllowed, "No deploy target", "The virtual repository has no default deployment target, so it takes no deploys."},
 	{CodeInvalidPath, Invalid, "Invalid path", "The path has an empty, \".\" or \"..\" segment, a NUL, a backslash, a control character or a bidirectional control, is not valid UTF-8, or exceeds the length limits."},
 	{CodeNotAdmitted, Forbidden, "Path not admitted", "The path does not match the repository's include patterns, or matches an exclude pattern."},
+	{CodeChecksumInvalid, Invalid, "Checksum file invalid", "An uploaded checksum file (.sha256, .sha512, .sha1, .md5) must start with the file's digest of that algorithm in hexadecimal; the detail says what was found. Nothing was recorded."},
+	{CodeChecksumMismatch, Conflict, "Checksum mismatch", "A checksum declared for a file differs from the digest Quader computed of its content; the members path, algorithm, declared and computed name the file and both digests. A checksum file uploaded after its file is not stored; one uploaded before its file refuses that file's upload, and nothing is stored. Correct the checksum or the file and upload again."},
+	{CodePendingChecksumsLimit, RateLimited, "Too many pending checksum files", "The caller has uploaded 10,000 checksum files in this repository whose files have not arrived. Upload the files, or retry after the Retry-After period, when the oldest of them have expired."},
 	// <<< M1 repository
 	//
 	// >>> upstream

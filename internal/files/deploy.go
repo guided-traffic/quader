@@ -33,6 +33,9 @@ type DeployRequest struct {
 	Expect items.Expected
 	// CreateOnly is If-None-Match: * (R-API-012): an existing path answers 412.
 	CreateOnly bool
+	// Literal stores the body as a file at its path even where the path names a checksum file of a format that answers them
+	// (storage.md R-STOR-010, Q-STOR-642): the UI's upload, whose user means the file.
+	Literal bool
 	// BeginCommit, when set, runs right before the commit protocol, once the body
 	// has arrived: the server then lets the request finish past the shutdown
 	// deadline (R-ARCH-024 step 5).
@@ -51,6 +54,9 @@ type DeployResult struct {
 	// Overwritten says that different content replaced an existing file.
 	Overwritten bool
 	Item        items.Item
+	// Sidecar is set when the deploy was the upload of a checksum file (storage.md R-STOR-010), which stores no item: Item is the
+	// file it was checked against, the zero item while it waits for that file.
+	Sidecar *SidecarOutcome
 }
 
 // Deploy implements R-STOR-007, R-ARCH-014 and R-GENERIC-004: the coarse check
@@ -97,6 +103,11 @@ func (s *Service) Deploy(ctx context.Context, c Caller, req DeployRequest) (Depl
 		if err := req.Properties.CheckReserved(s.Reserved()); err != nil {
 			return DeployResult{}, err
 		}
+	}
+	if file, alg, ok, err := s.sidecarPath(ctx, repo, req); err != nil {
+		return DeployResult{}, err
+	} else if ok {
+		return s.deploySidecar(ctx, c, repo, req, file, alg)
 	}
 	if req.Path.Folder {
 		return s.deployFolder(ctx, c, repo, req, t.class, dec)
@@ -200,11 +211,16 @@ func (s *Service) deployFile(ctx context.Context, c Caller, repo repository.Repo
 		}
 	}
 
+	// The checksum files the uploader sent before the file are checked in the commit (R-STOR-010).
+	pending := s.applySidecars(repo, c, sp)
 	res, err := s.items.Commit(ctx, items.CommitSpec{
 		Repo: repo, Path: req.Path, Spooled: sp, MediaType: req.MediaType, Declared: req.Expect,
 		Origin: items.OriginUpload, CreateOnly: req.CreateOnly, MayOverwrite: overwriteOK,
 		Actor: c.Actor, Source: c.Source, Endpoint: c.Subject.Endpoint,
-		Extra: func(ctx context.Context, tx meta.Tx, _ items.Ref) error {
+		Extra: func(ctx context.Context, tx meta.Tx, it items.Ref) error {
+			if err := pending(ctx, tx, it); err != nil {
+				return err
+			}
 			return c.Access.RecordAllowed(ctx, tx, coordinate(req.Repo, path, pc, authz.KindWrite, req.actions()...), dec)
 		},
 		BeginCommit: req.BeginCommit, Properties: req.Properties,

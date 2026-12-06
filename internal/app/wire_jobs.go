@@ -40,6 +40,7 @@ func (a *App) jobRegistry() (*jobs.Registry, error) {
 	jobs.RegisterProbeKind(r)
 	a.registerGC(r)
 	a.registerStorageSweep(r)
+	a.registerSidecarJobs(r)
 	a.registerStorageReconcile(r)
 	a.registerStorageScrub(r)
 	a.registerStorageSummary(r)

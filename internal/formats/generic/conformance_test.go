@@ -77,3 +77,17 @@ func TestR_ARCH_010_ConformanceSkipsAreHonest(t *testing.T) {
 // FuzzR_ARCH_028_Match: Match never resolves a path that is not clean and never
 // panics, with the traversal inputs of the kit as seeds.
 func FuzzR_ARCH_028_Match(f *testing.F) { formattest.FuzzMatch(f, Format{}) }
+
+// TestR_STOR_010_KitChecksumSidecars: generic declares checksum files (catalog.Facts.ChecksumSidecars), so check 26 runs over it and
+// passes, and it cannot be skipped.
+func TestR_STOR_010_KitChecksumSidecars(t *testing.T) {
+	rep := formattest.Evaluate(Format{}, conformance(t))
+	if res := rep.Result(formattest.CheckSidecars); !res.Passed() || res.Skipped != "" {
+		t.Fatalf("check 26: %+v", res)
+	}
+	fx := conformance(t)
+	fx.Skip[formattest.CheckSidecars] = "not applicable"
+	if res := formattest.Evaluate(Format{}, fx).Result(formattest.CheckSidecars); res.Passed() {
+		t.Fatalf("a skip of check 26 was accepted: %+v", res)
+	}
+}

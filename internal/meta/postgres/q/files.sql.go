@@ -209,7 +209,7 @@ func (q *Queries) GetItemStats(ctx context.Context, itemID int64) ([]GetItemStat
 const getLiveItem = `-- name: GetLiveItem :many
 
 SELECT i.id, i.repo_id, i.path, i.parent_path, i.kind, i.blob_sha256, i.size, i.media_type,
-       i.declared_sha256, i.declared_sha512, i.declared_sha1, i.declared_md5, i.declared_mismatch,
+       i.declared_sha256, i.declared_sha512, i.declared_sha1, i.declared_md5,
        i.explicit_folder, i.generated, i.upstream_url,
        i.created_at, i.modified_at, i.updated_at,
        COALESCE(CASE cp.kind WHEN 'ci_mapping' THEN 'ci' ELSE cp.kind END || ':' || cp.name, '')::text AS created_by_name,
@@ -378,7 +378,6 @@ type GetLiveItemRow struct {
 	DeclaredSha512         []byte
 	DeclaredSha1           []byte
 	DeclaredMd5            []byte
-	DeclaredMismatch       bool
 	ExplicitFolder         bool
 	Generated              bool
 	UpstreamUrl            pgtype.Text
@@ -509,7 +508,6 @@ func (q *Queries) GetLiveItem(ctx context.Context, arg GetLiveItemParams) ([]Get
 			&i.DeclaredSha512,
 			&i.DeclaredSha1,
 			&i.DeclaredMd5,
-			&i.DeclaredMismatch,
 			&i.ExplicitFolder,
 			&i.Generated,
 			&i.UpstreamUrl,
@@ -1295,7 +1293,7 @@ UPDATE items
        media_type = NULLIF($3::text, ''),
        declared_sha256 = $4::bytea, declared_sha512 = $5::bytea,
        declared_sha1 = $6::bytea, declared_md5 = $7::bytea,
-       declared_mismatch = false, upstream_url = NULLIF($8::text, ''),
+       upstream_url = NULLIF($8::text, ''),
        generated = $9::boolean,
        modified_at = COALESCE(NULLIF($10::text, '')::timestamptz, now()), updated_at = now(),
        modified_by = NULLIF($11::text, '')::uuid

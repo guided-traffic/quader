@@ -24,7 +24,7 @@ func TestR_CLAMAV_001_TheDescriptor(t *testing.T) {
 	d := Format{}.Descriptor()
 	if d.ID != "clamav" || d.DisplayName != "ClamAV definitions" || len(d.Classes) != 1 || d.Classes[0] != formats.Local || !d.SystemOnly ||
 		d.Layout != "clamav" || d.ProtocolBasePath != "/api/clamav/{project}/{key}/" || len(d.UpstreamPresets) != 0 || d.PatternSubject != formats.SubjectPath ||
-		d.PriorityMembers || d.PinsAndClaims || d.Caps || d.Wiki || d.OwnershipDefault != "" || d.SettingsSchema != nil ||
+		d.PriorityMembers || d.PinsAndClaims || d.ChecksumSidecars || d.Wiki || d.OwnershipDefault != "" || d.SettingsSchema != nil ||
 		len(d.Clients) != 1 || d.Clients[0].ID != "freshclam" || d.VersionFetch != formats.FetchLeadFile {
 		t.Fatalf("descriptor %+v", d)
 	}

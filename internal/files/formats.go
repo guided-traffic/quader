@@ -66,6 +66,9 @@ type Formats interface {
 	// format), else the refusal, 409 with the format's own way in (R-STOR-007,
 	// R-API-025, Q-ARCH-223). It is asked before the body is read.
 	RawDeploy(repo repository.Repository) error
+	// ChecksumSidecars says whether the repository's format answers checksum files beside its files through /files/ (the catalogue
+	// fact catalog.Facts.ChecksumSidecars, storage.md R-STOR-010).
+	ChecksumSidecars(repo repository.Repository) bool
 	// CheckRemoval runs in the transaction that removes files of a repository, or
 	// that queues the job removing them, before anything is removed: the format's
 	// rules for removing its content, the ownership of R-AUTHZ-018 for the packages

@@ -7,7 +7,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 400 Bad Request
 
 <details>
-<summary>101 codes</summary>
+<summary>102 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -22,6 +22,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `browser_mismatch` | **Browser mismatch.** The login callback arrived in a browser other than the one that started the login. Start the login again in one browser. |
 | `catalogue_not_offered` | **Not offered by the upstream.** The upstream of this remote repository does not answer this call of the catalogue, for example a search where it has none. Look the package up by its exact name. |
 | `catch_all_condition` | **Catch-all condition.** A condition needs at least one leaf; a mapping that matches every token is refused. |
+| `checksum_invalid` | **Checksum file invalid.** An uploaded checksum file (.sha256, .sha512, .sha1, .md5) must start with the file's digest of that algorithm in hexadecimal; the detail says what was found. Nothing was recorded. |
 | `condition_invalid` | **Condition invalid.** The condition exceeds depth 4, 64 leaves, 256 values in an in list, 512 characters of a regular expression, 1,024 characters of a literal or a glob, 256 characters of a claim name or path member, 16 path members or 64 KiB in all, or a leaf has no or several operators, an invalid glob or a regular expression that does not compile. |
 | `deb_distribution_required` | **Debian distribution required.** An upload to a Debian repository names at least one distribution (suite) with the distribution parameter. |
 | `deb_invalid_coordinate` | **Invalid Debian coordinate.** A distribution or component is outside the grammar ^\[a-z0-9\]\[a-z0-9.\_+-\]{0,63}$, or a request names more than 16 of them. |
@@ -234,6 +235,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `bastion_base_url_unknown` | **Bastion base URL unknown.** No base URL the Bastion's deployments reported within the last 24 hours is an entry of server.additional\_base\_urls, or the address asked for is not one of them; add the Bastion's base URL there, and the snippets are rendered on it. |
 | `block_exists` | **Signer already blocked.** A block of this signer exists. Lift it first to block it with another reason. |
 | `break_glass_immutable` | **The local administrator is immutable.** The local administrator cannot be deleted or renamed through the API; it is set in the Helm configuration. |
+| `checksum_mismatch` | **Checksum mismatch.** A checksum declared for a file differs from the digest Quader computed of its content; the members path, algorithm, declared and computed name the file and both digests. A checksum file uploaded after its file is not stored; one uploaded before its file refuses that file's upload, and nothing is stored. Correct the checksum or the file and upload again. |
 | `ci_provider_app_only` | **Connect through the app.** The provider connection has an app registration: connect through it instead of pasting a token. |
 | `ci_provider_token_only` | **Connect with a token.** The provider connection has no app registration: paste a token with read access instead. |
 | `cleanup_run_active` | **Cleanup run active.** A run of this cleanup rule is queued or running; the answer names it. Wait for it to end, or stop it. |
@@ -425,7 +427,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 429 Too Many Requests
 
 <details>
-<summary>10 codes</summary>
+<summary>11 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -436,6 +438,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `ci_provider_rate_limited` | **Provider rate limit.** The provider limits the requests of this account; try again after the time it names (retryAt, Retry-After). |
 | `cleanup_queue_full` | **Cleanup queue full.** As many cleanup runs wait as the installation allows (cleanup.queue\_size). Try again once runs have ended. |
 | `download_queue_full` | **Download queue full.** The repository's download queue holds as many waiting downloads as it may (proxy.downloads.max\_waiting\_per\_repository). Wait until rows finish, or cancel some. |
+| `pending_checksums_limit` | **Too many pending checksum files.** The caller has uploaded 10,000 checksum files in this repository whose files have not arrived. Upload the files, or retry after the Retry-After period, when the oldest of them have expired. |
 | `rate_limited` | **Too many requests.** Retry after the period in the Retry-After header. |
 | `too_many_requests` | **Too many open requests.** You hold the most open requests you may in this repository (proxy.delivery.open\_requests\_per\_person). Withdraw one, or wait for a decision. |
 | `upload_staging_limit` | **Upload staging limit.** The caller's open upload sessions stage the most bytes one caller may stage across every repository (storage.uploads.max\_staged\_bytes); finish or cancel an upload, or retry after the Retry-After period. |

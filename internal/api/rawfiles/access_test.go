@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/blob"
@@ -114,6 +115,14 @@ func (s *store) DownloadStats(context.Context, int64) (items.DownloadStats, erro
 
 func (s *store) Delete(context.Context, items.DeleteSpec) (items.DeleteResult, error) {
 	return items.DeleteResult{Done: true}, nil
+}
+
+func (s *store) DeclareSidecar(context.Context, items.SidecarSpec) (items.SidecarResult, error) {
+	return items.SidecarResult{Item: s.file}, nil
+}
+
+func (s *store) ApplyPendingSidecars(context.Context, meta.Tx, items.Ref, string, time.Duration, *items.Spooled) error {
+	return nil
 }
 
 func (s *store) Served(context.Context, items.ServedEvent) {}

@@ -78,6 +78,7 @@ func (gateFormat) DeliveryVersion(repository.Repository, string, servefacts.Fact
 	return "", false, false
 }
 func (gateFormat) RawDeploy(repository.Repository) error                      { return nil }
+func (gateFormat) ChecksumSidecars(repository.Repository) bool                { return true }
 func (gateFormat) CheckRemoval(context.Context, meta.Tx, files.Removal) error { return nil }
 
 // noted counts the downloads the route reports for its links.

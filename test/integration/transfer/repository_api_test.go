@@ -127,7 +127,7 @@ func TestR_REPO_003_Formats(t *testing.T) {
 		}
 		want := map[string]any{
 			"layout": "generic", "protocolBasePath": "/files/{project}/{key}/", "upstreamPresets": []any{}, "defaultMetadataTtlSeconds": nil,
-			"defaultNotFoundTtlSeconds": float64(1800), "patternSubject": "path", "priorityMembers": false, "pinsAndClaims": false, "caps": false,
+			"defaultNotFoundTtlSeconds": float64(1800), "patternSubject": "path", "priorityMembers": false, "pinsAndClaims": false, "checksumSidecars": true,
 		}
 		for k, v := range want {
 			if fmt.Sprint(g[k]) != fmt.Sprint(v) {

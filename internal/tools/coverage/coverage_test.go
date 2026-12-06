@@ -254,8 +254,10 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// 1458 since a runtime's end of life caps a package's grade (R-VULN-056, one P1 requirement of W43-A).
 		// 1459 since the local administrator has a second factor (R-AUTH-048, one MVP requirement of W25-A, covering the P2 entry
 		// IAM-039).
-		if len(m.Reqs) != 1459 || count[prioMVP] != 753 || count[prioP1] != 667 || count[prioP2] != 38 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1459 (753, 667, 38)",
+		// 1458 since the repository caps are gone and the generic format answers checksum files (R-REPO-007 and R-STOR-044 removed,
+		// R-GENERIC-019 added, all P1; the owner's O1 of 2026-12-06, Q-STOR-643).
+		if len(m.Reqs) != 1458 || count[prioMVP] != 753 || count[prioP1] != 666 || count[prioP2] != 38 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1458 (753, 666, 38)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

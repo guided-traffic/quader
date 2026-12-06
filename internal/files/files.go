@@ -63,6 +63,8 @@ type Items interface {
 	HitVersions(ctx context.Context, ids []int64) (map[int64]items.HitVersion, error)
 	Properties(ctx context.Context, itemID int64, keys []string) (properties.Set, error)
 	ChangeProperties(ctx context.Context, spec items.PropertyChange) (int, error)
+	DeclareSidecar(ctx context.Context, spec items.SidecarSpec) (items.SidecarResult, error)
+	ApplyPendingSidecars(ctx context.Context, tx meta.Tx, it items.Ref, uploader string, ttl time.Duration, sp *items.Spooled) error
 }
 
 var _ Items = (*items.Store)(nil)
@@ -121,7 +123,10 @@ type Options struct {
 	// Router routes a read of properties through a virtual repository as a read of the repository is routed (R-REPO-019); nil
 	// consults its members in their order.
 	Router Router
-	Log    *slog.Logger
+	// SidecarTTL is storage.sidecars.pending_ttl: how long a checksum file uploaded before its file waits for it (R-STOR-010); 0 is
+	// the default of an hour.
+	SidecarTTL time.Duration
+	Log        *slog.Logger
 }
 
 // WriteGate is the question the read-only maintenance mode puts to every write: nil while writes are allowed, the 503 otherwise.
@@ -132,18 +137,19 @@ type WriteGate interface {
 
 // Service is the generic layer over the item store.
 type Service struct {
-	items    Items
-	repos    repository.Reader
-	formats  Formats
-	enforce  *enforce.Enforcer
-	writes   WriteGate
-	malware  *gate.Gate
-	sigs     *sgate.Gate
-	refusals *rulestore.Recorder
-	quota    *quota.Service
-	catalog  *catalog.Registry
-	router   Router
-	log      *slog.Logger
+	items      Items
+	repos      repository.Reader
+	formats    Formats
+	enforce    *enforce.Enforcer
+	writes     WriteGate
+	malware    *gate.Gate
+	sigs       *sgate.Gate
+	refusals   *rulestore.Recorder
+	quota      *quota.Service
+	catalog    *catalog.Registry
+	router     Router
+	sidecarTTL time.Duration
+	log        *slog.Logger
 }
 
 // refuseWrite is the refusal of R-OPS-024; it runs after the decision, so a caller who may not write is told 403 and not the mode.
@@ -165,9 +171,12 @@ func New(o Options) (*Service, error) {
 	if o.Log == nil {
 		o.Log = slog.New(slog.DiscardHandler)
 	}
+	if o.SidecarTTL <= 0 {
+		o.SidecarTTL = defaultSidecarTTL
+	}
 	return &Service{
 		items: o.Items, repos: o.Repos, formats: o.Formats, enforce: o.Enforce, writes: o.Writes, malware: o.Malware, sigs: o.Signatures,
-		refusals: o.Refusals, quota: o.Quota, catalog: catalog.Or(o.Catalog), router: o.Router, log: o.Log,
+		refusals: o.Refusals, quota: o.Quota, catalog: catalog.Or(o.Catalog), router: o.Router, sidecarTTL: o.SidecarTTL, log: o.Log,
 	}, nil
 }
 

@@ -314,6 +314,13 @@ func (s *FilesSeam) RawDeploy(repo repository.Repository) error {
 		"The repository "+repo.Name.String()+" takes content only through "+way+"; /files/ does not deploy into it.")
 }
 
+// ChecksumSidecars implements [files.Formats]: the catalogue fact of the repository's format (storage.md R-STOR-010); a format this
+// replica does not know answers none.
+func (s *FilesSeam) ChecksumSidecars(repo repository.Repository) bool {
+	f, ok := s.d.lookup(repo.Format)
+	return ok && f.Descriptor().ChecksumSidecars
+}
+
 // CheckRemoval implements [files.Formats]: the ownership of R-AUTHZ-018 for every
 // package the removed files belong to, under the package row lock and in the
 // transaction of the removal, as the format's own routes ask it (npm's unpublish,

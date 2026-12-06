@@ -1031,32 +1031,31 @@ type GroupMembership struct {
 }
 
 type Item struct {
-	ID               int64
-	RepoID           int64
-	Path             string
-	ParentPath       string
-	Kind             string
-	BlobSha256       []byte
-	Size             pgtype.Int8
-	MediaType        pgtype.Text
-	DeclaredSha256   []byte
-	DeclaredSha512   []byte
-	DeclaredSha1     []byte
-	DeclaredMd5      []byte
-	DeclaredMismatch bool
-	ExplicitFolder   bool
-	Generated        bool
-	VersionID        pgtype.Int8
-	UpstreamUrl      pgtype.Text
-	CreatedAt        pgtype.Timestamptz
-	CreatedBy        pgtype.UUID
-	ModifiedAt       pgtype.Timestamptz
-	ModifiedBy       pgtype.UUID
-	UpdatedAt        pgtype.Timestamptz
-	TrashedAt        pgtype.Timestamptz
-	TrashedBy        pgtype.UUID
-	TrashOperation   pgtype.UUID
-	NameFold         pgtype.Text
+	ID             int64
+	RepoID         int64
+	Path           string
+	ParentPath     string
+	Kind           string
+	BlobSha256     []byte
+	Size           pgtype.Int8
+	MediaType      pgtype.Text
+	DeclaredSha256 []byte
+	DeclaredSha512 []byte
+	DeclaredSha1   []byte
+	DeclaredMd5    []byte
+	ExplicitFolder bool
+	Generated      bool
+	VersionID      pgtype.Int8
+	UpstreamUrl    pgtype.Text
+	CreatedAt      pgtype.Timestamptz
+	CreatedBy      pgtype.UUID
+	ModifiedAt     pgtype.Timestamptz
+	ModifiedBy     pgtype.UUID
+	UpdatedAt      pgtype.Timestamptz
+	TrashedAt      pgtype.Timestamptz
+	TrashedBy      pgtype.UUID
+	TrashOperation pgtype.UUID
+	NameFold       pgtype.Text
 }
 
 type ItemDownloadStat struct {
@@ -1602,6 +1601,15 @@ type PackageVersionListing struct {
 	DocumentSha256 []byte
 	SortKey        []byte
 	Prerelease     pgtype.Bool
+}
+
+type PendingSidecar struct {
+	RepoID    int64
+	Path      string
+	Uploader  string
+	Algorithm string
+	Digest    []byte
+	CreatedAt pgtype.Timestamptz
 }
 
 type Principal struct {

@@ -118,7 +118,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		httpserver.Problem(w, r, errs.E(errs.NotFound, errs.CodeNotFound, "No route matches the request path."))
 		return
 	}
-	h.serve(w, r, key, rest, 0, matrix)
+	h.serve(w, r, key, rest, 0, matrix, false)
 }
 
 // cutMatrix removes the matrix parameters from the repository-key segment of an escaped /files/ path and returns them
@@ -148,8 +148,10 @@ func cutMatrix(escaped string) (string, properties.Set, error) {
 // serve answers a request of repository key whose escaped path below the repository is rest: the transfer of /files/
 // and, with maxUpload set by the content routes (content.go), the same transfer behind the limit of the UI's uploads.
 // maxUpload is the largest PUT the route takes; 0 is no limit of its own.
-// matrix are the matrix parameters of a deploy's address (R-STOR-009), nil for none.
-func (h *Handler) serve(w http.ResponseWriter, r *http.Request, key qname.Repo, rest string, maxUpload int64, matrix properties.Set) {
+// matrix are the matrix parameters of a deploy's address (R-STOR-009), nil for none. literal is the content routes': a PUT
+// stores its body as a file at its path even where the path names a checksum file (storage.md R-STOR-010), because a person
+// who uploads a file in the UI means the file.
+func (h *Handler) serve(w http.ResponseWriter, r *http.Request, key qname.Repo, rest string, maxUpload int64, matrix properties.Set, literal bool) {
 	if strings.HasPrefix(rest, "/") {
 		// "/files/<projectKey>/<repoKey>//x": CleanPath ignores one leading slash, which here is an
 		// empty first segment (R-GENERIC-002).
@@ -200,7 +202,7 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request, key qname.Repo, 
 		case http.MethodGet, http.MethodHead:
 			h.get(w, r, caller, key, p)
 		case http.MethodPut:
-			h.put(w, r, caller, key, p, maxUpload, matrix)
+			h.put(w, r, caller, key, p, maxUpload, matrix, literal)
 		default:
 			h.delete(w, r, caller, key, p)
 		}
@@ -346,6 +348,10 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request, caller files.Calle
 		h.index(w, r, caller, key, p)
 		return
 	}
+	if res.Sidecar != "" {
+		serveSidecar(w, r, res)
+		return
+	}
 	if err := h.serveFile(w, r, caller, res, nil); err != nil {
 		httpserver.Problem(w, r, err)
 	}
@@ -393,7 +399,7 @@ func queryOf(r *http.Request) string {
 }
 
 // put deploys a file or creates a folder (R-STOR-007).
-func (h *Handler) put(w http.ResponseWriter, r *http.Request, caller files.Caller, key qname.Repo, p repository.Cleaned, maxUpload int64, matrix properties.Set) {
+func (h *Handler) put(w http.ResponseWriter, r *http.Request, caller files.Caller, key qname.Repo, p repository.Cleaned, maxUpload int64, matrix properties.Set, literal bool) {
 	expect, err := edge.ParseReprDigest(r.Header)
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -420,7 +426,7 @@ func (h *Handler) put(w http.ResponseWriter, r *http.Request, caller files.Calle
 	}
 	res, err := h.svc.Deploy(ctx, caller, files.DeployRequest{
 		Repo: key, Path: p, Body: body, ContentLength: r.ContentLength, MediaType: mt, Expect: expect,
-		CreateOnly:  strings.TrimSpace(r.Header.Get("If-None-Match")) == "*",
+		CreateOnly: strings.TrimSpace(r.Header.Get("If-None-Match")) == "*", Literal: literal,
 		BeginCommit: func() { httpserver.BeginCommit(ctx) },
 		Properties:  properties.Merge(header, matrix),
 	})
@@ -429,6 +435,10 @@ func (h *Handler) put(w http.ResponseWriter, r *http.Request, caller files.Calle
 		return
 	}
 	l := h.links(r)
+	if res.Sidecar != nil {
+		writeSidecar(w, r, l, key, p, res)
+		return
+	}
 	status := http.StatusOK
 	if res.Created {
 		status = http.StatusCreated

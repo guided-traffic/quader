@@ -19,8 +19,8 @@ func TestDescriptor(t *testing.T) {
 		if len(d.UpstreamPresets) != 0 || d.DefaultMetadataTTLSeconds != nil || d.DefaultNotFoundTTLSeconds == nil || *d.DefaultNotFoundTTLSeconds != 1800 {
 			t.Fatalf("defaults = %+v", d)
 		}
-		if d.PackageNames || d.PriorityMembers || d.PinsAndClaims || d.Caps {
-			t.Fatal("the generic format has no package names, priority members, pins, claims or caps")
+		if d.PackageNames || d.PriorityMembers || d.PinsAndClaims || !d.ChecksumSidecars {
+			t.Fatal("the generic format has no package names, priority members, pins or claims, and answers checksum files (R-STOR-010)")
 		}
 	})
 	t.Run("R-EP-014 generic is exposed through paths alone", func(t *testing.T) {

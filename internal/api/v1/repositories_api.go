@@ -450,7 +450,8 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 		PatternSubject            string               `json:"patternSubject"`
 		PriorityMembers           bool                 `json:"priorityMembers"`
 		PinsAndClaims             bool                 `json:"pinsAndClaims"`
-		Caps                      bool                 `json:"caps"`
+		// ChecksumSidecars is the catalog fact Facts.ChecksumSidecars: the format answers and checks checksum files beside a file (R-STOR-010).
+		ChecksumSidecars bool `json:"checksumSidecars"`
 		// VulnerabilityScanning says whether the format is scanned, by the vulnerability adapter (R-VULN-009) or the image scanning (R-VULN-033), so the screens know whether a repository
 		// of it can have findings at all (R-UI-052).
 		VulnerabilityScanning bool `json:"vulnerabilityScanning"`
@@ -492,7 +493,7 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 			UpstreamPresets:  presetsOf(d.UpstreamPresets),
 			ProtocolBasePath: d.ProtocolBasePath, DefaultMetadataTTLSeconds: d.DefaultMetadataTTLSeconds,
 			DefaultNotFoundTTLSeconds: d.DefaultNotFoundTTLSeconds, PatternSubject: string(d.PatternSubject), PathPatterns: d.NoPackageDocument == "",
-			PriorityMembers: d.PriorityMembers, PinsAndClaims: d.PinsAndClaims, Caps: d.Caps, Wiki: d.Wiki, Unlistable: d.Unlistable, SystemOnly: d.SystemOnly, SettingsSchema: json.RawMessage("null"),
+			PriorityMembers: d.PriorityMembers, PinsAndClaims: d.PinsAndClaims, ChecksumSidecars: d.ChecksumSidecars, Wiki: d.Wiki, Unlistable: d.Unlistable, SystemOnly: d.SystemOnly, SettingsSchema: json.RawMessage("null"),
 			SignatureKinds: []gen.FormatSignatureKind{},
 		}
 		if len(d.SettingsSchema) > 0 {

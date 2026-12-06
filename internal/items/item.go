@@ -35,9 +35,8 @@ type Item struct {
 	SHA1   []byte
 	MD5    []byte
 	SHA512 []byte
-	// Declared digests are those the client announced (Repr-Digest), nil if none.
+	// Declared digests are those the client announced (Repr-Digest, or a checksum file of R-STOR-010), nil if none.
 	DeclaredSHA256, DeclaredSHA512, DeclaredSHA1, DeclaredMD5 []byte
-	DeclaredMismatch                                          bool
 	Explicit                                                  bool
 	Generated                                                 bool
 	ContentStatus                                             string
@@ -75,7 +74,7 @@ func itemFrom(repoKey qname.Repo, key servefacts.Key, r q.GetLiveItemRow) Item {
 	it := Item{
 		ID: r.ID, RepoID: r.RepoID, Repository: repoKey, Path: r.Path, Kind: r.Kind,
 		DeclaredSHA256: r.DeclaredSha256, DeclaredSHA512: r.DeclaredSha512, DeclaredSHA1: r.DeclaredSha1, DeclaredMD5: r.DeclaredMd5,
-		DeclaredMismatch: r.DeclaredMismatch, Explicit: r.ExplicitFolder, Generated: r.Generated, UpstreamURL: r.UpstreamUrl.String,
+		Explicit: r.ExplicitFolder, Generated: r.Generated, UpstreamURL: r.UpstreamUrl.String,
 		CreatedAt: r.CreatedAt.Time.UTC(), ModifiedAt: r.ModifiedAt.Time.UTC(), UpdatedAt: r.UpdatedAt.Time.UTC(),
 		CreatedBy: r.CreatedByName, ModifiedBy: r.ModifiedByName, VersionID: r.VersionID,
 	}

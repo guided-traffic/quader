@@ -170,12 +170,16 @@ type Facts struct {
 	// of the format (Q-AUTHZ-343), and the sentence of the refusal carries this reason. Empty: every package has a document.
 	// Register refuses it on a format without package names; the kit's check 10 holds PackageDocumentPath to it.
 	NoPackageDocument string
-	// PriorityMembers, PinsAndClaims and Caps say whether the format supports
-	// priority members (R-REPO-022), pin rules and namespace claims (R-REPO-023)
-	// and repository caps (R-REPO-007).
+	// PriorityMembers and PinsAndClaims say whether the format supports priority
+	// members (R-REPO-022), pin rules and namespace claims (R-REPO-023).
 	PriorityMembers bool
 	PinsAndClaims   bool
-	Caps            bool
+	// ChecksumSidecars is true for a format whose clients fetch and upload checksum files beside a file at its path plus .sha256,
+	// .sha512, .sha1 or .md5 (storage.md R-STOR-010): the generic format, whose clients are curl and the build tools that deploy
+	// raw files. Its protocol answers such a path, where no item has it, with the digest Quader computed of the file, and checks
+	// an uploaded one against it (internal/sidecar); the kit's check 26 holds the format to it. A format whose clients read their
+	// digests from its documents (npm, NuGet, OCI, Debian, Ansible) declares false, and a checksum file is then a path like any other.
+	ChecksumSidecars bool
 	// OwnershipDefault is the packageOwnership a local repository of the format
 	// holds while its document does not set one (R-AUTHZ-018, Q-AUTHZ-2): enforce
 	// or off. Empty for a format without package names, where ownership does not

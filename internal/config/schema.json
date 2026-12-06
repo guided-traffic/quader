@@ -3086,6 +3086,10 @@
               "Enabled": true,
               "Schedule": "7 * * * *"
             },
+            "sidecar-sweep": {
+              "Enabled": true,
+              "Schedule": "*/10 * * * *"
+            },
             "storage-reconcile": {
               "Enabled": true,
               "Schedule": "* * * * *"

@@ -208,9 +208,6 @@ func validateLocal(v *validation, info catalog.Entry, d *Document, na func(point
 	if l.AutoClaim != nil && (!info.PackageNames || !info.PinsAndClaims) {
 		na("/local/autoClaim", own)
 	}
-	if len(l.Caps) > 0 && !info.Caps {
-		na("/local/caps", fmt.Sprintf("the %s format has no version groups, so caps have nothing to count", info.ID))
-	}
 }
 
 // applyOwnershipDefault gives a local repository of a format with an ownership

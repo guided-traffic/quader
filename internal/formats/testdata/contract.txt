@@ -1,4 +1,4 @@
-contract version 20
+contract version 21
 formats.Action: alias authz.Action
 formats.AttestationItem: field Blob [32]byte
 formats.AttestationItem: field Path string
@@ -804,7 +804,7 @@ formats.ActionRead: value = authz.Read
 formats.Admin: value = (repeated, place 5 of its group)
 formats.Computed: value = (repeated, place 2 of its group)
 formats.Content: value PathKind = iota + 1 (place 0 of its group)
-formats.ContractVersion: value = 20
+formats.ContractVersion: value = 21
 formats.Current: value Currency = iota + 1 (place 0 of its group)
 formats.Delete: value = (repeated, place 4 of its group)
 formats.DeprecatePackage: value DeprecationSubject = "package"
@@ -969,9 +969,9 @@ catalog.Exposure: field Tags bool
 catalog.Exposure: field Versioning Versioning
 catalog.Exposure: field Versions bool
 catalog.Facts: field Bastion BastionFacts
-catalog.Facts: field Caps bool
 catalog.Facts: field ChecksumAlwaysVerified bool
 catalog.Facts: field ChecksumRequireUnsupported bool
+catalog.Facts: field ChecksumSidecars bool
 catalog.Facts: field Classes []Class
 catalog.Facts: field DefaultMetadataTTLSeconds *int
 catalog.Facts: field DefaultNotFoundTTLSeconds *int
