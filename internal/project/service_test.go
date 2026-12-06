@@ -132,7 +132,7 @@ func TestR_AUTHZ_026_RolesOfAMember(t *testing.T) {
 		t.Errorf("no role: %v", got)
 	}
 	s := &service{}
-	if _, _, _, err := s.AddMember(context.Background(), authz.Subject{}, "web", "user:dave", authz.ProjectRoleNone, false); err == nil {
+	if _, _, _, err := s.AddMember(context.Background(), authz.Subject{}, "web", "user:dave", authz.ProjectRoleNone); err == nil {
 		t.Error("a member without a role was accepted")
 	}
 }

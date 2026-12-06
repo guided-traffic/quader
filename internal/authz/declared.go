@@ -9,7 +9,6 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/config"
-	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -94,8 +93,9 @@ type declaredChange struct {
 //     an error that names each of them;
 //   - a declared binding that does not exist is inserted with source
 //     configuration, one the API made is taken over (Q-AUTHZ-171);
-//   - a configuration binding no longer declared is removed, under the last_admin
-//     guard of R-AUTHZ-022 (Q-AUTHZ-171).
+//   - a configuration binding no longer declared is removed (Q-AUTHZ-171), also
+//     the last one of the role admin: an installation may run without an
+//     administrator (Q-AUTHZ-360).
 //
 // Every change notifies the area authz and is audited with the actor
 // system:configuration in the same transaction, as an API bind or unbind is
@@ -288,16 +288,13 @@ func (s *Service) declare(ctx context.Context, tx meta.Tx, qs *q.Queries, d decl
 }
 
 // removeUndeclared removes the configuration bindings that are no longer
-// declared. The last_admin guard of R-AUTHZ-022 counts after every write of the
-// application, the new bindings included.
+// declared.
 func (s *Service) removeUndeclared(ctx context.Context, tx meta.Tx, qs *q.Queries, current []q.AuthzDeclaredBindingsRow, want []declaredBinding, out *DeclaredOutcome) ([]declaredChange, error) {
 	keep := map[string]bool{}
 	for _, d := range want {
 		keep[string(d.role)+"|"+d.id] = true
 	}
-	var guard principal.LastAdminGuard
 	var changes []declaredChange
-	var admins []string
 	for _, c := range current {
 		if keep[c.Role+"|"+c.PrincipalID] {
 			continue
@@ -307,12 +304,6 @@ func (s *Service) removeUndeclared(ctx context.Context, tx meta.Tx, qs *q.Querie
 			return nil, err
 		}
 		d := declaredBinding{role: Role(c.Role), ref: ref, id: c.PrincipalID}
-		if d.role == RoleAdmin {
-			if err := guard.Arm(ctx, qs, d.id); err != nil {
-				return nil, err
-			}
-			admins = append(admins, d.String())
-		}
 		if _, err := qs.AuthzDeleteBinding(ctx, q.AuthzDeleteBindingParams{Role: c.Role, PrincipalID: c.PrincipalID}); err != nil {
 			return nil, err
 		}
@@ -321,13 +312,6 @@ func (s *Service) removeUndeclared(ctx context.Context, tx meta.Tx, qs *q.Querie
 		}
 		out.Unbound = append(out.Unbound, d.String())
 		changes = append(changes, declaredChange{event: EventRoleUnbound, binding: d})
-	}
-	if err := guard.Check(ctx, qs); err != nil {
-		if e, ok := errs.As(err); ok && e.Code == errs.CodeLastAdmin {
-			return nil, fmt.Errorf("%w: removing %s would leave no active user or service account holding admin while the local administrator is disabled (last_admin); declare the new administrator and let a member sign in first, or enable auth.break_glass",
-				ErrDeclared, strings.Join(admins, ", "))
-		}
-		return nil, err
 	}
 	return changes, nil
 }

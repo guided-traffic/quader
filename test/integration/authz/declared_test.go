@@ -249,32 +249,18 @@ func TestR_AUTHZ_010_BindingsFromTheConfiguration(t *testing.T) {
 	})
 }
 
-// TestR_AUTHZ_022_DeclaredRemovalKeepsAnAdministrator: quader migrate does not
-// remove the last administrator while the break-glass administrator is disabled
-// (Q-AUTHZ-171); the run stops and names the binding.
-func TestR_AUTHZ_022_DeclaredRemovalKeepsAnAdministrator(t *testing.T) {
+// TestR_AUTHZ_010_TheLastDeclaredAdministratorIsRemoved: quader migrate removes
+// the last administrator binding the values no longer declare, while the
+// break-glass administrator is disabled (Q-AUTHZ-171, Q-AUTHZ-360): an
+// installation may run without an administrator.
+func TestR_AUTHZ_010_TheLastDeclaredAdministratorIsRemoved(t *testing.T) {
 	e := stack.New(t)
-	solo := e.User("solo")
+	e.User("solo")
 	if err := testenv.DeclareRoleBindings(e.Cfg, declared("admin", "user", "solo")); err != nil {
 		t.Fatal(err)
 	}
-	err := testenv.DeclareRoleBindings(e.Cfg)
-	if !errors.Is(err, authz.ErrDeclared) || !strings.Contains(err.Error(), "admin/user:solo") || !strings.Contains(err.Error(), "last_admin") {
-		t.Fatalf("err = %v", err)
-	}
-	if n := e.Number("SELECT count(*) FROM authz_role_binding WHERE role = 'admin' AND principal_id = $1::uuid", solo.ID); n != 1 {
-		t.Fatal("the last administrator binding was removed")
-	}
-	// A declared group without members keeps nobody in charge either.
-	err = testenv.DeclareRoleBindings(e.Cfg, declared("admin", "group", "empty-admins"))
-	if !errors.Is(err, authz.ErrDeclared) || !strings.Contains(err.Error(), "last_admin") {
-		t.Fatalf("err = %v", err)
-	}
-	// With the break-glass administrator active the binding goes.
-	bg := e.Text("INSERT INTO principal (id, kind, name) VALUES (gen_random_uuid(), 'user', 'admin') RETURNING id::text")
-	e.Exec("INSERT INTO app_user (principal_id, origin, is_break_glass) VALUES ($1::uuid, 'system', true)", bg)
 	if err := testenv.DeclareRoleBindings(e.Cfg); err != nil {
-		t.Fatal(err)
+		t.Fatalf("removing the last declared administrator: %v", err)
 	}
 	if n := e.Number("SELECT count(*) FROM authz_role_binding"); n != 0 {
 		t.Fatalf("%d bindings left", n)

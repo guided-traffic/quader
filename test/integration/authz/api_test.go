@@ -360,7 +360,8 @@ func TestR_API_010_PermissionPoliciesContract(t *testing.T) {
 }
 
 // TestR_AUTHZ_022_RolesAndBindingsOverHTTP: the roles, bind (idempotent), unbind
-// and the guards, and a traversal of the bindings with limit=1.
+// and the guards, a traversal of the bindings with limit=1, and the unbind of the
+// last administrator (Q-AUTHZ-360).
 func TestR_AUTHZ_022_RolesAndBindingsOverHTTP(t *testing.T) {
 	f := newAPI(t, stack.Options{})
 	me := f.admin.Name
@@ -402,10 +403,9 @@ func TestR_AUTHZ_022_RolesAndBindingsOverHTTP(t *testing.T) {
 		wantStatus(t, f.cl.Do(me, "PUT", bindings+"/auditor/group:everyone", nil), 409, "auto_join_admin_conflict")
 		wantStatus(t, f.cl.Do(me, "DELETE", bindings+"/auditor/user:bob", nil), 404, "not_found")
 	})
-	t.Run("R-AUTHZ-022 R-API-033 the last admin binding stays while the break-glass administrator is disabled", func(t *testing.T) {
+	t.Run("R-AUTHZ-022 unbind answers 204", func(t *testing.T) {
 		// Two admin bindings exist: sec-alice and group:team-web.
 		wantStatus(t, f.cl.Do(me, "DELETE", bindings+"/admin/group:team-web", nil), 204, "")
-		wantStatus(t, f.cl.Do(me, "DELETE", bindings+"/admin/user:sec-alice", nil), 409, "last_admin")
 		if n := f.e.Number("SELECT count(*) FROM authz_role_binding WHERE role = 'admin'"); n != 1 {
 			t.Fatalf("%d admin bindings", n)
 		}
@@ -436,6 +436,13 @@ func TestR_AUTHZ_022_RolesAndBindingsOverHTTP(t *testing.T) {
 			t.Fatalf("%v", one)
 		}
 		wantStatus(t, f.cl.Do(me, "GET", bindings+"?role=nope", nil), 422, "unknown_role")
+	})
+	t.Run("R-AUTHZ-022 R-API-033 the last admin binding is removed while the local administrator is disabled", func(t *testing.T) {
+		// sec-alice is the only holder left, and no local administrator exists: the installation runs without one.
+		wantStatus(t, f.cl.Do(me, "DELETE", bindings+"/admin/user:sec-alice", nil), 204, "")
+		if n := f.e.Number("SELECT count(*) FROM authz_role_binding WHERE role = 'admin'"); n != 0 {
+			t.Fatalf("%d admin bindings left", n)
+		}
 	})
 }
 

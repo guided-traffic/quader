@@ -307,13 +307,6 @@ SELECT b.role, b.principal_id::text AS principal_id, p.kind AS principal_kind, p
 -- no row for a principal that is not a group.
 SELECT auto_join FROM user_group WHERE principal_id = sqlc.arg(principal_id)::text::uuid;
 
--- name: AuthzAdminBindings :one
--- The number of admin bindings and whether the break-glass administrator can sign
--- in, for the last_admin guard of R-AUTHZ-022.
-SELECT (SELECT count(*) FROM authz_role_binding WHERE role = 'admin')::bigint AS admin_bindings,
-       EXISTS (SELECT 1 FROM app_user u JOIN principal p ON p.id = u.principal_id
-                WHERE u.is_break_glass AND p.status = 'active') AS break_glass_active;
-
 -- name: AuthzTouchPoliciesOfPrincipal :many
 -- Moves the version of every policy whose entries name the principal, so that the
 -- ETag of the representation changes when the principal is renamed or deleted

@@ -27,11 +27,10 @@ import (
 // The service does not decide whether the caller may call it: the management API's
 // shared step does (the declarations of api/openapi.yaml, R-API-008) with the
 // engine's questions (authz.Decider RoleOn, OwnsOn, MembershipsOn, HoldsOn). It
-// checks the rules of the data, and takes from the caller the one fact that changes
-// a rule: whether it holds projects:write (bypassLastOwner).
+// checks the rules of the data.
 //
 // Errors: 404 not_found for an unknown project, user, group or repository; 409
-// already_exists for a key that exists; 409 project_not_empty; 409 last_owner; 409
+// already_exists for a key that exists; 409 project_not_empty; 409
 // repository_in_use; 412 precondition_failed; 422 principal_not_allowed; 422
 // validation_failed with the field codes of R-AUTHZ-026.
 type Service interface {
@@ -60,16 +59,14 @@ type Service interface {
 	// with the role, or, when it already is one, sets the role (created is false): the idempotent
 	// PUT of /projects/{projectKey}/members/{principalRef}. A reference to a service account, a CI
 	// mapping, a Bastion registration, anonymous, authenticated or an auto-join group is 422
-	// principal_not_allowed; an unknown user or group 404. Demoting the last Owner is 409
-	// last_owner unless bypassLastOwner (the caller holds projects:write, Q-AUTHZ-217). The same
-	// role again records nothing and answers the current epoch (Q-AUTHZ-193).
-	AddMember(ctx context.Context, actor authz.Subject, key, ref string, role Role, bypassLastOwner bool) (member Member, created bool, epoch int64, err error)
-	// SetRole changes the role of a member; 404 when the principal is no member. The last-Owner
-	// rule of AddMember applies.
-	SetRole(ctx context.Context, actor authz.Subject, key, ref string, role Role, bypassLastOwner bool) (member Member, epoch int64, err error)
-	// RemoveMember removes a member; 404 when it was none. Removing the last Owner is 409
-	// last_owner unless bypassLastOwner.
-	RemoveMember(ctx context.Context, actor authz.Subject, key, ref string, bypassLastOwner bool) (epoch int64, err error)
+	// principal_not_allowed; an unknown user or group 404. Demoting the last Owner is allowed: a
+	// project may have no Owner (Q-AUTHZ-360). The same role again records nothing and answers the
+	// current epoch (Q-AUTHZ-193).
+	AddMember(ctx context.Context, actor authz.Subject, key, ref string, role Role) (member Member, created bool, epoch int64, err error)
+	// SetRole changes the role of a member; 404 when the principal is no member.
+	SetRole(ctx context.Context, actor authz.Subject, key, ref string, role Role) (member Member, epoch int64, err error)
+	// RemoveMember removes a member, the last Owner too; 404 when it was none.
+	RemoveMember(ctx context.Context, actor authz.Subject, key, ref string) (epoch int64, err error)
 	// SetVisibility sets the project's level (R-API-057, R-AUTHZ-033): lowering it takes every repository whose artifacts or wiki
 	// lie above it down to it in the same transaction, each with a new configuration version. expected is the version the client
 	// saw; 422 validation_failed for a value that is no level, 409 public_not_allowed while the default endpoint admits no request

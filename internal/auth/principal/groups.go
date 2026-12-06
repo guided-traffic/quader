@@ -2,7 +2,6 @@ package principal
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"time"
 
@@ -427,17 +426,10 @@ func (m *Manager) DeleteGroup(ctx context.Context, c Caller, name string) error 
 		if err := guardDeclaredBinding(ctx, qs, g.ID, "deleting"); err != nil {
 			return err
 		}
-		var last LastAdminGuard
-		if err := last.Arm(ctx, qs, g.ID); err != nil {
-			return err
-		}
 		if err := notifyAuthz(ctx, m.authz, tx, g.ID); err != nil {
 			return err
 		}
 		if _, err := qs.IdentityDeletePrincipal(ctx, g.ID); err != nil {
-			return err
-		}
-		if err := last.Check(ctx, qs); err != nil {
 			return err
 		}
 		if err := NotifyPrincipals(m.notify, tx, ChangeGroup, g.ID); err != nil {
@@ -615,16 +607,9 @@ func (m *Manager) changeMembers(ctx context.Context, tx meta.Tx, qs *q.Queries, 
 		return managedBySCIM()
 	}
 	// A membership of a group that carries a role is a role binding in effect
-	// (R-AUTHZ-011), and removing one may remove the last administrator
-	// (R-AUTHZ-022).
+	// (R-AUTHZ-011).
 	if err := guardRoleHolder(ctx, qs, c, g.id); err != nil {
 		return err
-	}
-	var last LastAdminGuard
-	if slices.ContainsFunc(changes, func(ch memberChange) bool { return !ch.add }) {
-		if err := last.Arm(ctx, qs, g.id); err != nil {
-			return err
-		}
 	}
 	var added, removed []memberRefJSON
 	var removedIDs []journalMember
@@ -659,9 +644,6 @@ func (m *Manager) changeMembers(ctx context.Context, tx meta.Tx, qs *q.Queries, 
 	}
 	if len(ids) == 0 {
 		return nil
-	}
-	if err := last.Check(ctx, qs); err != nil {
-		return err
 	}
 	if err := NotifyPrincipals(m.notify, tx, ChangeMembership, ids...); err != nil {
 		return err

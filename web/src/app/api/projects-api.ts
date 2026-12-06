@@ -56,9 +56,9 @@ export abstract class ProjectsApi {
   abstract delete(key: string): Promise<void>;
   /** The members, users and groups, each with its role (Q-AUTHZ-207). */
   abstract members(key: string): Promise<readonly ProjectMember[]>;
-  /** Adds the principal (`user:<name>` or `group:<name>`) or changes its role; idempotent. 409 `last_owner` on the last Owner. */
+  /** Adds the principal (`user:<name>` or `group:<name>`) or changes its role; idempotent. The last Owner may be demoted (Q-AUTHZ-360). */
   abstract setMember(key: string, principal: string, role: ProjectRole): Promise<ProjectMember>;
-  /** 409 `last_owner` when it is the last Owner. */
+  /** Removes the member, the last Owner too (Q-AUTHZ-360). */
   abstract removeMember(key: string, principal: string): Promise<void>;
   /**
    * The principal lookup of a project (Q-AUTHZ-182, R-API-077): users, groups and service accounts whose name or a word of it

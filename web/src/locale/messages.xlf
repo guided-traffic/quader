@@ -646,17 +646,9 @@
         <source>This object is set in the Helm configuration and can only be changed there.</source>
       </segment>
     </unit>
-    <unit id="problem.last_admin">
-      <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:32</note>
-      </notes>
-      <segment>
-        <source>The last administrator binding cannot be removed.</source>
-      </segment>
-    </unit>
     <unit id="problem.auto_join_admin_conflict">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:34</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:32</note>
       </notes>
       <segment>
         <source>An auto-join group cannot hold the administrator role.</source>
@@ -664,7 +656,7 @@
     </unit>
     <unit id="problem.auto_join_member_conflict">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:36</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:34</note>
       </notes>
       <segment>
         <source>A group that is a member of a project cannot be an auto-join group. Remove it from the projects first.</source>
@@ -672,7 +664,7 @@
     </unit>
     <unit id="problem.role_binding_managed_by_configuration">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:38</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:36</note>
       </notes>
       <segment>
         <source>This role binding is declared in config.authz.role_bindings of the Helm configuration and can only be removed there.</source>
@@ -680,7 +672,7 @@
     </unit>
     <unit id="problem.role_not_allowed">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:40</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:38</note>
       </notes>
       <segment>
         <source>This role cannot be bound to this kind of principal.</source>
@@ -688,7 +680,7 @@
     </unit>
     <unit id="problem.unknown_role">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:42</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:40</note>
       </notes>
       <segment>
         <source>This role does not exist.</source>
@@ -696,7 +688,7 @@
     </unit>
     <unit id="problem.invalid_member">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:44</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:42</note>
       </notes>
       <segment>
         <source>A member does not exist or cannot be added.</source>
@@ -704,7 +696,7 @@
     </unit>
     <unit id="problem.invalid_ttl">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:46</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:44</note>
       </notes>
       <segment>
         <source>The lifetime is not valid.</source>
@@ -712,7 +704,7 @@
     </unit>
     <unit id="problem.ttl_exceeds_maximum">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:48</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:46</note>
       </notes>
       <segment>
         <source>The lifetime is longer than the maximum for this kind of token.</source>
@@ -720,7 +712,7 @@
     </unit>
     <unit id="problem.default_above_maximum">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:50</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:48</note>
       </notes>
       <segment>
         <source>The default lifetime cannot be longer than the maximum.</source>
@@ -728,7 +720,7 @@
     </unit>
     <unit id="problem.exceeds_ceiling">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:52</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:50</note>
       </notes>
       <segment>
         <source>The value is above the ceiling set in the Helm configuration.</source>
@@ -736,7 +728,7 @@
     </unit>
     <unit id="problem.non_expiring_not_allowed">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:54</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:52</note>
       </notes>
       <segment>
         <source>A token without an expiry is not allowed here.</source>
@@ -744,7 +736,7 @@
     </unit>
     <unit id="problem.non_expiring_restricted">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:56</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:54</note>
       </notes>
       <segment>
         <source>Only a service-account token can be created without an expiry.</source>
@@ -752,7 +744,7 @@
     </unit>
     <unit id="problem.invalid_scope">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:58</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:56</note>
       </notes>
       <segment>
         <source>The scope is not valid.</source>
@@ -760,7 +752,7 @@
     </unit>
     <unit id="problem.derivation_exceeds_parent">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:60</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:58</note>
       </notes>
       <segment>
         <source>A token cannot grant more than the token that creates it.</source>
@@ -768,7 +760,7 @@
     </unit>
     <unit id="problem.description_required">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:62</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:60</note>
       </notes>
       <segment>
         <source>Enter a description.</source>
@@ -776,7 +768,7 @@
     </unit>
     <unit id="problem.token_limit_reached">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:64</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:62</note>
       </notes>
       <segment>
         <source>The limit of tokens for this owner is reached. Revoke a token first.</source>
@@ -784,7 +776,7 @@
     </unit>
     <unit id="problem.pat_not_allowed">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:66</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:64</note>
       </notes>
       <segment>
         <source>A personal token cannot be created with this credential.</source>
@@ -792,7 +784,7 @@
     </unit>
     <unit id="problem.ci_token_restricted">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:68</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:66</note>
       </notes>
       <segment>
         <source>A token issued to a pipeline cannot do this.</source>
@@ -800,7 +792,7 @@
     </unit>
     <unit id="problem.not_a_token">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:70</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:68</note>
       </notes>
       <segment>
         <source>The current credential is not a token.</source>
@@ -808,7 +800,7 @@
     </unit>
     <unit id="problem.invalid_action">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:72</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:70</note>
       </notes>
       <segment>
         <source>An action is not valid.</source>
@@ -816,7 +808,7 @@
     </unit>
     <unit id="problem.unknown_principal">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:74</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:72</note>
       </notes>
       <segment>
         <source>A principal does not exist.</source>
@@ -824,7 +816,7 @@
     </unit>
     <unit id="problem.unknown_repository">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:76</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:74</note>
       </notes>
       <segment>
         <source>A repository selector names a repository that does not exist.</source>
@@ -832,7 +824,7 @@
     </unit>
     <unit id="problem.unknown_format">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:78</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:76</note>
       </notes>
       <segment>
         <source>A selector names a format that does not exist.</source>
@@ -840,7 +832,7 @@
     </unit>
     <unit id="problem.duplicate_principal">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:80</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:78</note>
       </notes>
       <segment>
         <source>A principal appears twice in the policy.</source>
@@ -848,7 +840,7 @@
     </unit>
     <unit id="problem.action_not_allowed">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:82</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:80</note>
       </notes>
       <segment>
         <source>This principal cannot hold this action.</source>
@@ -856,7 +848,7 @@
     </unit>
     <unit id="problem.virtual_action_not_applicable">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:84</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:82</note>
       </notes>
       <segment>
         <source>A virtual repository accepts only read and manage.</source>
@@ -864,7 +856,7 @@
     </unit>
     <unit id="problem.repository_outside_project">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:86</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:84</note>
       </notes>
       <segment>
         <source>A repository named here does not belong to this project, or does not exist.</source>
@@ -872,7 +864,7 @@
     </unit>
     <unit id="problem.unknown_project">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:88</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:86</note>
       </notes>
       <segment>
         <source>The project does not exist, or you do not administer it.</source>
@@ -880,7 +872,7 @@
     </unit>
     <unit id="problem.principal_outside_project">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:90</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:88</note>
       </notes>
       <segment>
         <source>A service account of a project can only be granted by the policies of its own project.</source>
@@ -888,7 +880,7 @@
     </unit>
     <unit id="problem.project_account_not_groupable">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:92</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:90</note>
       </notes>
       <segment>
         <source>A service account of a project cannot be a member of a group.</source>
@@ -896,7 +888,7 @@
     </unit>
     <unit id="problem.project_not_empty">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:94</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:92</note>
       </notes>
       <segment>
         <source>The project still has repositories or service accounts. Move or delete the repositories and delete the service accounts first.</source>
@@ -904,7 +896,7 @@
     </unit>
     <unit id="problem.public_not_allowed">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:96</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:94</note>
       </notes>
       <segment>
         <source>The Helm configuration admits no request without a credential (endpoints.default.auth.anonymous), so nothing can be public.</source>
@@ -912,7 +904,7 @@
     </unit>
     <unit id="problem.visibility_level_restricted">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:98</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:96</note>
       </notes>
       <segment>
         <source>Only an administrator of Quader can choose this visibility level. A level that is already set may be kept or lowered.</source>
@@ -920,7 +912,7 @@
     </unit>
     <unit id="problem.default_level_restricted">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:100</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:98</note>
       </notes>
       <segment>
         <source>A restricted level cannot be the default project visibility.</source>
@@ -928,7 +920,7 @@
     </unit>
     <unit id="problem.visibility_above_project">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:102</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:100</note>
       </notes>
       <segment>
         <source>A repository cannot be more open than its project.</source>
@@ -936,7 +928,7 @@
     </unit>
     <unit id="problem.visibility_wiki_above_artifacts">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:104</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:102</note>
       </notes>
       <segment>
         <source>The wiki cannot be more open than the repository.</source>
@@ -944,7 +936,7 @@
     </unit>
     <unit id="problem.principal_not_allowed">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:106</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:104</note>
       </notes>
       <segment>
         <source>Only users and groups can be members of a project. A service account, a CI mapping and the principals anonymous and authenticated cannot: a visibility level opens content to everyone instead.</source>
@@ -952,7 +944,7 @@
     </unit>
     <unit id="problem.secret_value_required">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:108</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:106</note>
       </notes>
       <segment>
         <source>Enter the password or token of this upstream again.</source>
@@ -960,7 +952,7 @@
     </unit>
     <unit id="problem.outbound_path_restricted">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:110</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:108</note>
       </notes>
       <segment>
         <source>The outbound path of this repository is set by an administrator of Quader.</source>
@@ -25563,18 +25555,9 @@
         <source>Users and groups with their role in the project. The role decides what a member may do in the project&apos;s repositories.</source>
       </segment>
     </unit>
-    <unit id="project-members.last-owner">
-      <notes>
-        <note category="location">src/app/features/projects/project-members.ts:40,43</note>
-        <note category="location">src/app/features/projects/project-members.ts:216</note>
-      </notes>
-      <segment>
-        <source>A project keeps at least one Owner. Make another member an Owner first.</source>
-      </segment>
-    </unit>
     <unit id="members.loading">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:56,57</note>
+        <note category="location">src/app/features/projects/project-members.ts:46,47</note>
       </notes>
       <segment>
         <source>Loading the members.</source>
@@ -25582,7 +25565,7 @@
     </unit>
     <unit id="project-members.me">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:75,77</note>
+        <note category="location">src/app/features/projects/project-members.ts:65,67</note>
       </notes>
       <segment>
         <source>It&apos;s you</source>
@@ -25590,7 +25573,7 @@
     </unit>
     <unit id="project-members.kind-group">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:79,81</note>
+        <note category="location">src/app/features/projects/project-members.ts:69,71</note>
       </notes>
       <segment>
         <source>Group</source>
@@ -25598,7 +25581,7 @@
     </unit>
     <unit id="project-members.direct">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:85,87</note>
+        <note category="location">src/app/features/projects/project-members.ts:75,77</note>
       </notes>
       <segment>
         <source>Direct member</source>
@@ -25606,7 +25589,7 @@
     </unit>
     <unit id="project-members.remove">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:108,109</note>
+        <note category="location">src/app/features/projects/project-members.ts:97,98</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -25614,7 +25597,7 @@
     </unit>
     <unit id="project-members.filter">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:183</note>
+        <note category="location">src/app/features/projects/project-members.ts:162</note>
       </notes>
       <segment>
         <source>Filter members</source>
@@ -25622,7 +25605,7 @@
     </unit>
     <unit id="project-members.col.account">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:185</note>
+        <note category="location">src/app/features/projects/project-members.ts:164</note>
       </notes>
       <segment>
         <source>Account</source>
@@ -25630,7 +25613,7 @@
     </unit>
     <unit id="project-members.col.source">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:186</note>
+        <note category="location">src/app/features/projects/project-members.ts:165</note>
       </notes>
       <segment>
         <source>Source</source>
@@ -25638,7 +25621,7 @@
     </unit>
     <unit id="project-members.col.role">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:187</note>
+        <note category="location">src/app/features/projects/project-members.ts:166</note>
       </notes>
       <segment>
         <source>Role</source>
@@ -25646,7 +25629,7 @@
     </unit>
     <unit id="project-members.col.actions">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:188</note>
+        <note category="location">src/app/features/projects/project-members.ts:167</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -25654,7 +25637,7 @@
     </unit>
     <unit id="project-members.empty">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:204</note>
+        <note category="location">src/app/features/projects/project-members.ts:183</note>
       </notes>
       <segment>
         <source>The project has no member yet.</source>
@@ -25662,7 +25645,7 @@
     </unit>
     <unit id="project-members.no-match">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:205</note>
+        <note category="location">src/app/features/projects/project-members.ts:184</note>
       </notes>
       <segment>
         <source>No member matches.</source>
@@ -25670,7 +25653,7 @@
     </unit>
     <unit id="project-members.caption">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:210</note>
+        <note category="location">src/app/features/projects/project-members.ts:189</note>
       </notes>
       <segment>
         <source>Members of the project</source>
@@ -25678,7 +25661,7 @@
     </unit>
     <unit id="project-members.role-of">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:247</note>
+        <note category="location">src/app/features/projects/project-members.ts:215</note>
       </notes>
       <segment>
         <source>Role of <ph id="0" equiv="member" disp="m.principal"/></source>
@@ -25686,7 +25669,7 @@
     </unit>
     <unit id="project-members.added">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:270</note>
+        <note category="location">src/app/features/projects/project-members.ts:238</note>
       </notes>
       <segment>
         <source>Member added.</source>
@@ -25694,7 +25677,7 @@
     </unit>
     <unit id="project-members.changed">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:278</note>
+        <note category="location">src/app/features/projects/project-members.ts:246</note>
       </notes>
       <segment>
         <source>Role changed.</source>
@@ -25702,7 +25685,7 @@
     </unit>
     <unit id="project-members.removed">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:285</note>
+        <note category="location">src/app/features/projects/project-members.ts:253</note>
       </notes>
       <segment>
         <source>Member removed.</source>
@@ -39785,7 +39768,7 @@
     </unit>
     <unit id="roles.principal">
       <notes>
-        <note category="location">src/app/features/roles/role-bindings.ts:80</note>
+        <note category="location">src/app/features/roles/role-bindings.ts:79</note>
       </notes>
       <segment>
         <source>Principal</source>
@@ -39793,7 +39776,7 @@
     </unit>
     <unit id="roles.granted-at">
       <notes>
-        <note category="location">src/app/features/roles/role-bindings.ts:81</note>
+        <note category="location">src/app/features/roles/role-bindings.ts:80</note>
       </notes>
       <segment>
         <source>Granted</source>
@@ -39801,7 +39784,7 @@
     </unit>
     <unit id="roles.granted-by">
       <notes>
-        <note category="location">src/app/features/roles/role-bindings.ts:82</note>
+        <note category="location">src/app/features/roles/role-bindings.ts:81</note>
       </notes>
       <segment>
         <source>Granted by</source>
@@ -39809,7 +39792,7 @@
     </unit>
     <unit id="roles.source">
       <notes>
-        <note category="location">src/app/features/roles/role-bindings.ts:83</note>
+        <note category="location">src/app/features/roles/role-bindings.ts:82</note>
       </notes>
       <segment>
         <source>Source</source>
@@ -39817,7 +39800,7 @@
     </unit>
     <unit id="roles.actions">
       <notes>
-        <note category="location">src/app/features/roles/role-bindings.ts:84</note>
+        <note category="location">src/app/features/roles/role-bindings.ts:83</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -39825,7 +39808,7 @@
     </unit>
     <unit id="roles.holders-caption">
       <notes>
-        <note category="location">src/app/features/roles/role-bindings.ts:87</note>
+        <note category="location">src/app/features/roles/role-bindings.ts:86</note>
       </notes>
       <segment>
         <source>Principals that hold the role <ph id="0" equiv="role" disp="role"/></source>
@@ -39833,23 +39816,15 @@
     </unit>
     <unit id="roles.unbind.helm">
       <notes>
-        <note category="location">src/app/features/roles/role-bindings.ts:122</note>
+        <note category="location">src/app/features/roles/role-bindings.ts:116</note>
       </notes>
       <segment>
         <source>Declared in config.authz.role_bindings of the Helm configuration: remove it there.</source>
       </segment>
     </unit>
-    <unit id="roles.last-admin">
-      <notes>
-        <note category="location">src/app/features/roles/role-bindings.ts:124</note>
-      </notes>
-      <segment>
-        <source>The last administrator binding cannot be removed.</source>
-      </segment>
-    </unit>
     <unit id="roles.bound">
       <notes>
-        <note category="location">src/app/features/roles/role-bindings.ts:152</note>
+        <note category="location">src/app/features/roles/role-bindings.ts:145</note>
       </notes>
       <segment>
         <source>Role bound.</source>
@@ -39857,7 +39832,7 @@
     </unit>
     <unit id="roles.unbind-title">
       <notes>
-        <note category="location">src/app/features/roles/role-bindings.ts:157</note>
+        <note category="location">src/app/features/roles/role-bindings.ts:150</note>
       </notes>
       <segment>
         <source>Unbind this role?</source>
@@ -39865,7 +39840,7 @@
     </unit>
     <unit id="roles.unbind-text">
       <notes>
-        <note category="location">src/app/features/roles/role-bindings.ts:158</note>
+        <note category="location">src/app/features/roles/role-bindings.ts:151</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="role" disp="b.role"/> will no longer apply to <ph id="1" equiv="principal" disp="b.principal"/>.</source>
@@ -39873,7 +39848,7 @@
     </unit>
     <unit id="roles.unbind">
       <notes>
-        <note category="location">src/app/features/roles/role-bindings.ts:159</note>
+        <note category="location">src/app/features/roles/role-bindings.ts:152</note>
       </notes>
       <segment>
         <source>Unbind</source>
@@ -39881,7 +39856,7 @@
     </unit>
     <unit id="roles.unbound">
       <notes>
-        <note category="location">src/app/features/roles/role-bindings.ts:162</note>
+        <note category="location">src/app/features/roles/role-bindings.ts:155</note>
       </notes>
       <segment>
         <source>Role unbound.</source>
@@ -60076,7 +60051,7 @@
     </unit>
     <unit id="principal-roles.heading">
       <notes>
-        <note category="location">src/app/shared/access/principal-roles.ts:39,40</note>
+        <note category="location">src/app/shared/access/principal-roles.ts:38,39</note>
       </notes>
       <segment>
         <source>System roles</source>
@@ -60084,7 +60059,7 @@
     </unit>
     <unit id="principal-roles.hint">
       <notes>
-        <note category="location">src/app/shared/access/principal-roles.ts:41,43</note>
+        <note category="location">src/app/shared/access/principal-roles.ts:40,42</note>
       </notes>
       <segment>
         <source>The system roles bound to this principal.</source>
@@ -60092,7 +60067,7 @@
     </unit>
     <unit id="principal-roles.none">
       <notes>
-        <note category="location">src/app/shared/access/principal-roles.ts:48,50</note>
+        <note category="location">src/app/shared/access/principal-roles.ts:47,49</note>
       </notes>
       <segment>
         <source>No system role is bound to this principal.</source>
@@ -60100,7 +60075,7 @@
     </unit>
     <unit id="principal-roles.caption">
       <notes>
-        <note category="location">src/app/shared/access/principal-roles.ts:52,54</note>
+        <note category="location">src/app/shared/access/principal-roles.ts:51,53</note>
       </notes>
       <segment>
         <source>System roles of this principal</source>
@@ -60108,7 +60083,7 @@
     </unit>
     <unit id="principal-roles.role">
       <notes>
-        <note category="location">src/app/shared/access/principal-roles.ts:55,56</note>
+        <note category="location">src/app/shared/access/principal-roles.ts:54,55</note>
       </notes>
       <segment>
         <source>Role</source>
@@ -60116,7 +60091,7 @@
     </unit>
     <unit id="principal-roles.granted">
       <notes>
-        <note category="location">src/app/shared/access/principal-roles.ts:56,57</note>
+        <note category="location">src/app/shared/access/principal-roles.ts:55,56</note>
       </notes>
       <segment>
         <source>Granted</source>
@@ -60124,7 +60099,7 @@
     </unit>
     <unit id="principal-roles.actions">
       <notes>
-        <note category="location">src/app/shared/access/principal-roles.ts:58,60</note>
+        <note category="location">src/app/shared/access/principal-roles.ts:57,59</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -60132,24 +60107,16 @@
     </unit>
     <unit id="principal-roles.unbind">
       <notes>
-        <note category="location">src/app/shared/access/principal-roles.ts:75,76</note>
-        <note category="location">src/app/shared/access/principal-roles.ts:179</note>
+        <note category="location">src/app/shared/access/principal-roles.ts:72,73</note>
+        <note category="location">src/app/shared/access/principal-roles.ts:161</note>
       </notes>
       <segment>
         <source>Unbind</source>
       </segment>
     </unit>
-    <unit id="principal-roles.guard">
-      <notes>
-        <note category="location">src/app/shared/access/principal-roles.ts:87,89</note>
-      </notes>
-      <segment>
-        <source> The last administrator binding cannot be removed. </source>
-      </segment>
-    </unit>
     <unit id="principal-roles.bind-label">
       <notes>
-        <note category="location">src/app/shared/access/principal-roles.ts:95,97</note>
+        <note category="location">src/app/shared/access/principal-roles.ts:87,89</note>
       </notes>
       <segment>
         <source>Role to bind</source>
@@ -60157,7 +60124,7 @@
     </unit>
     <unit id="principal-roles.bind">
       <notes>
-        <note category="location">src/app/shared/access/principal-roles.ts:101,102</note>
+        <note category="location">src/app/shared/access/principal-roles.ts:93,94</note>
       </notes>
       <segment>
         <source> Bind role </source>
@@ -60165,7 +60132,7 @@
     </unit>
     <unit id="principal-roles.link">
       <notes>
-        <note category="location">src/app/shared/access/principal-roles.ts:105,107</note>
+        <note category="location">src/app/shared/access/principal-roles.ts:97,99</note>
       </notes>
       <segment>
         <source>All system roles</source>
@@ -60173,7 +60140,7 @@
     </unit>
     <unit id="principal-roles.bound">
       <notes>
-        <note category="location">src/app/shared/access/principal-roles.ts:171</note>
+        <note category="location">src/app/shared/access/principal-roles.ts:153</note>
       </notes>
       <segment>
         <source>Role bound.</source>
@@ -60181,7 +60148,7 @@
     </unit>
     <unit id="principal-roles.unbind-title">
       <notes>
-        <note category="location">src/app/shared/access/principal-roles.ts:177</note>
+        <note category="location">src/app/shared/access/principal-roles.ts:159</note>
       </notes>
       <segment>
         <source>Unbind this role?</source>
@@ -60189,7 +60156,7 @@
     </unit>
     <unit id="principal-roles.unbind-text">
       <notes>
-        <note category="location">src/app/shared/access/principal-roles.ts:178</note>
+        <note category="location">src/app/shared/access/principal-roles.ts:160</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="role" disp="b.role"/> will no longer apply to <ph id="1" equiv="principal" disp="b.principal"/>.</source>
@@ -60197,7 +60164,7 @@
     </unit>
     <unit id="principal-roles.unbound">
       <notes>
-        <note category="location">src/app/shared/access/principal-roles.ts:184</note>
+        <note category="location">src/app/shared/access/principal-roles.ts:166</note>
       </notes>
       <segment>
         <source>Role unbound.</source>

@@ -5,12 +5,9 @@ package projects
 import (
 	"fmt"
 	"slices"
-	"strings"
-	"sync"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/authz"
-	"github.com/guided-traffic/quader/test/integration/stack"
 )
 
 // TestR_AUTHZ_026_Members: the members of a project and their roles over HTTP (R-AUTHZ-026, Q-AUTHZ-207,
@@ -97,83 +94,31 @@ func TestR_AUTHZ_026_Members(t *testing.T) {
 	})
 }
 
-// TestR_AUTHZ_026_TheLastOwner: the last membership with the role owner, a group among them, is removed or demoted
-// only by a holder of projects:write (409 last_owner otherwise); two Owners who remove each other at once run one
-// after the other under the project's lock: one removal commits, and the second request is refused as what its caller
-// is when it is decided (409 last_owner, or the 404 of a non-member once its own removal is in force).
-func TestR_AUTHZ_026_TheLastOwner(t *testing.T) {
+// TestR_AUTHZ_026_AProjectMayHaveNoOwner: nothing keeps a project's last Owner. The Owner group's member removes or
+// demotes the only Owner, and an administrator of Quader removes it, each leaving the project without one (Q-AUTHZ-360).
+func TestR_AUTHZ_026_AProjectMayHaveNoOwner(t *testing.T) {
 	f := newFixture(t)
 	f.create("web")
-	wantStatus(t, f.member("web", "group:web-leads", "owner"), 201, "")
-	epoch := fmt.Sprint(f.epoch())
-	t.Run("R-AUTHZ-026 the Owner group's member cannot remove or demote the only Owner", func(t *testing.T) {
-		wantStatus(t, f.do(f.alice, "DELETE", base+"/web/members/group:web-leads", nil, authz.HeaderMinEpoch, epoch), 409, "last_owner")
-		wantStatus(t, f.do(f.alice, "PUT", base+"/web/members/group:web-leads", map[string]any{"role": "maintainer"}, authz.HeaderMinEpoch, epoch), 409, "last_owner")
-		if f.events("authz.project.member_removed")+f.events("authz.project.member_changed") != 0 {
-			t.Error("a refused write recorded an event")
+	owners := func() int64 {
+		return f.e.Number("SELECT count(*) FROM project_member m JOIN project p ON p.id = m.project_id WHERE p.key = 'web' AND m.role = 'owner'")
+	}
+	t.Run("R-AUTHZ-026 the Owner group's member demotes the only Owner", func(t *testing.T) {
+		wantStatus(t, f.member("web", "group:web-leads", "owner"), 201, "")
+		epoch := fmt.Sprint(f.epoch())
+		wantStatus(t, f.do(f.alice, "PUT", base+"/web/members/group:web-leads", map[string]any{"role": "maintainer"}, authz.HeaderMinEpoch, epoch), 200, "")
+		if n := owners(); n != 0 {
+			t.Fatalf("%d Owners left", n)
 		}
 	})
-	t.Run("R-AUTHZ-026 with a second Owner it can", func(t *testing.T) {
-		r := f.do(f.alice, "PUT", base+"/web/members/user:bob", map[string]any{"role": "owner"}, authz.HeaderMinEpoch, epoch)
-		wantStatus(t, r, 201, "")
-		wantStatus(t, f.do(f.alice, "PUT", base+"/web/members/group:web-leads", map[string]any{"role": "developer"}, authz.HeaderMinEpoch, fmt.Sprint(r.Epoch())), 200, "")
+	t.Run("R-AUTHZ-026 the Owner group's member removes the only Owner", func(t *testing.T) {
 		wantStatus(t, f.member("web", "group:web-leads", "owner"), 200, "")
-	})
-	t.Run("R-AUTHZ-026 two Owners who remove each other at once: one removal commits, the other is refused as what its caller then is", func(t *testing.T) {
-		// The spec (Q-AUTHZ-217, R-AUTHZ-026): the loser answers 409 last_owner while the index its request is decided on
-		// still holds its role, and the 404 of a non-member once the winner's removal of its membership is in force there.
-		// Either way exactly one removal commits and the winner stays the only Owner.
-		nonMember := f.do(f.bob, "GET", base+"/nothing-here/members", nil)
-		wantStatus(t, nonMember, 404, "not_found")
-		hidden := strings.ReplaceAll(fmt.Sprint(nonMember.JSON(t)["detail"]), "nothing-here", "web")
-		for trial := range 3 {
-			f.e.Exec("DELETE FROM project_member WHERE project_id = (SELECT id FROM project WHERE key = 'web')")
-			wantStatus(t, f.member("web", "user:alice", "owner"), 201, "")
-			wantStatus(t, f.member("web", "user:bob", "owner"), 201, "")
-			e := fmt.Sprint(f.epoch())
-			removed := f.events("authz.project.member_removed")
-			var wg sync.WaitGroup
-			res := make([]stack.Response, 2)
-			pairs := [][2]string{{"alice", "user:bob"}, {"bob", "user:alice"}}
-			for i, pair := range pairs {
-				wg.Add(1)
-				go func() {
-					defer wg.Done()
-					res[i] = f.cl.Do(pair[0], "DELETE", base+"/web/members/"+pair[1], nil, authz.HeaderMinEpoch, e)
-				}()
-			}
-			wg.Wait()
-			winner := -1
-			for i, r := range res {
-				if r.Status == 204 {
-					if winner >= 0 {
-						t.Fatalf("trial %d: both removals committed", trial)
-					}
-					winner = i
-				}
-			}
-			if winner < 0 {
-				t.Fatalf("trial %d: no removal committed: %d %s, %d %s", trial, res[0].Status, res[0].Body, res[1].Status, res[1].Body)
-			}
-			loser := res[1-winner]
-			switch {
-			case loser.Status == 409 && loser.Code() == "last_owner":
-			case loser.Status == 404 && loser.Code() == "not_found" && loser.JSON(t)["detail"] == hidden:
-			default:
-				t.Fatalf("trial %d: the loser %s answered %d %s, want 409 last_owner or the 404 of a non-member", trial, pairs[1-winner][0], loser.Status, loser.Body)
-			}
-			t.Logf("trial %d: %s won, the loser answered %d", trial, pairs[winner][0], loser.Status)
-			owners := f.e.Text("SELECT string_agg(pr.name, ',') FROM project_member m JOIN project p ON p.id = m.project_id JOIN principal pr ON pr.id = m.principal_id WHERE p.key = 'web' AND m.role = 'owner'")
-			if owners != pairs[winner][0] {
-				t.Fatalf("trial %d: the Owners are %q, want the winner %s alone", trial, owners, pairs[winner][0])
-			}
-			if n := f.events("authz.project.member_removed"); n != removed+1 {
-				t.Fatalf("trial %d: %d removals recorded, want 1", trial, n-removed)
-			}
+		epoch := fmt.Sprint(f.epoch())
+		wantStatus(t, f.do(f.alice, "DELETE", base+"/web/members/group:web-leads", nil, authz.HeaderMinEpoch, epoch), 204, "")
+		if n := owners(); n != 0 {
+			t.Fatalf("%d Owners left", n)
 		}
 	})
-	t.Run("R-AUTHZ-026 an administrator of quader removes the last Owner and leaves the project without one", func(t *testing.T) {
-		f.e.Exec("DELETE FROM project_member WHERE project_id = (SELECT id FROM project WHERE key = 'web')")
+	t.Run("R-AUTHZ-026 an administrator of quader removes the last Owner", func(t *testing.T) {
 		wantStatus(t, f.member("web", "user:alice", "owner"), 201, "")
 		wantStatus(t, f.do(f.admin, "DELETE", base+"/web/members/user:alice", nil), 204, "")
 		if n := f.e.Number("SELECT count(*) FROM project_member m JOIN project p ON p.id = m.project_id WHERE p.key = 'web'"); n != 0 {
@@ -197,7 +142,6 @@ func TestR_AUTHZ_029_ARefusedWriteLeavesNoEvent(t *testing.T) {
 	wantStatus(t, f.do(f.admin, "PUT", base+"/web", map[string]any{"displayName": "X"}, "If-Match", `"9"`), 412, "")
 	wantStatus(t, f.member("web", "user:nobody", "reader"), 404, "")
 	wantStatus(t, f.member("web", "sa:ci-bot", "reader"), 422, "principal_not_allowed")
-	wantStatus(t, f.do(f.alice, "DELETE", base+"/web/members/group:web-leads", nil), 409, "last_owner")
 	wantStatus(t, f.do(f.admin, "POST", base+"/web/repositories/npm/move", map[string]any{"project": "nothing"}), 404, "")
 
 	if got := f.e.Number("SELECT count(*) FROM audit_event WHERE category = 'authz'"); got != events {

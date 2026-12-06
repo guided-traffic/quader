@@ -98,7 +98,6 @@ const (
 	CodeDescriptionRequired        = "description_required"
 	CodeNotAToken                  = "not_a_token"
 	CodeManagedBySCIM              = "managed_by_scim"
-	CodeLastAdmin                  = "last_admin"
 	// CodePublicNotAllowed: a write sets a visibility level to public while the default endpoint admits no request without a
 	// credential (409, R-AUTHZ-033 rule 5).
 	CodePublicNotAllowed = "public_not_allowed"
@@ -699,7 +698,7 @@ const CodeContentRefused = "content_refused"
 const (
 	CodePackageOwnedByOtherOwner = "package_owned_by_other_owner"
 	CodeNameReserved             = "name_reserved" // a first publish under a reservation (R-AUTHZ-018 rule 1)
-	CodeLastOwner                = "last_owner"    // also the last Owner of a project (Q-AUTHZ-208)
+	CodeLastOwner                = "last_owner"
 	CodePopulateNotPermitted     = "populate_not_permitted"
 )
 
@@ -983,7 +982,6 @@ var registry = []CodeInfo{
 	{CodeDescriptionRequired, Invalid, "Description required", "A token needs a description of 1 to 1024 characters."},
 	{CodeNotAToken, NotFound, "Not a token", "The request is not authenticated by a token."},
 	{CodeManagedBySCIM, Conflict, "Managed by SCIM", "The object is owned by the identity provider and cannot be changed here."},
-	{CodeLastAdmin, Conflict, "Last administrator", "The change would remove the last administrator."},
 	{CodePublicNotAllowed, Conflict, "Public level not allowed", "The default endpoint admits no request without a credential (endpoints.default.auth.anonymous is false), so no visibility level can be set to public."},
 	{CodeVisibilityLevelRestricted, Forbidden, "Visibility level restricted", "The installation restricts this visibility level to administrators (restrictedLevels of the visibility settings). A level an object already has may be kept and lowered; choosing it anew needs security-settings:write. The problem names the level at its member in errors."},
 	{CodeAutoJoinAdminConflict, Conflict, "Auto-join conflicts with an administration role", "A group with an administration role binding cannot be an auto-join group."},
@@ -1259,7 +1257,7 @@ var registry = []CodeInfo{
 	// >>> M2 ownership
 	{CodePackageOwnedByOtherOwner, Forbidden, "Package owned by another owner", "The action is granted, but the package name is owned and the caller is none of its owners and holds no manage on it; an owner or a holder of manage adds the caller as an owner."},
 	{CodeNameReserved, Forbidden, "Name reserved", "The action is granted, but the name is new and lies under a reservation of the repository, and the caller is none of its owners and holds no manage on it; an owner of the reservation or a holder of manage publishes it, or adds the caller to the reservation."},
-	{CodeLastOwner, Conflict, "Last owner", "Removing the only owner of a package would leave it without one; add the new owner first, or release the name with release=true (needs manage). The last Owner of a project cannot be removed or demoted either; make another member an Owner first (an administrator of Quader may)."},
+	{CodeLastOwner, Conflict, "Last owner", "Removing the only owner of a package would leave it without one; add the new owner first, or release the name with release=true (needs manage)."},
 	{CodePopulateNotPermitted, Forbidden, "Populate not permitted", "The caller may read the remote repository but not bring new content into its cache: the repository's cacheFillAction is not granted, the request came with the session cookie, or the endpoint does not fill caches. What the cache holds is still served."},
 	// <<< M2 ownership
 	// >>> M2 virtual

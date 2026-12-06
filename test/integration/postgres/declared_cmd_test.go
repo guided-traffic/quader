@@ -87,12 +87,8 @@ func TestR_AUTHZ_010_MigrateCommandAppliesTheDeclaredBindings(t *testing.T) {
 	})
 
 	t.Run("R-AUTHZ-010 an empty declaration removes the configuration binding", func(t *testing.T) {
-		// The installation has no other administrator; the break-glass administrator
-		// is active, so the last_admin guard lets the binding go.
-		bg := scalar[string](t, admin, "INSERT INTO quader.principal (id, kind, name) VALUES (gen_random_uuid(), 'user', 'admin') RETURNING id::text")
-		if _, err := admin.Exec(t.Context(), "INSERT INTO quader.app_user (principal_id, origin, is_break_glass) VALUES ($1::uuid, 'system', true)", bg); err != nil {
-			t.Fatal(err)
-		}
+		// The installation has no other administrator and no local administrator; the binding goes all the same
+		// (Q-AUTHZ-360).
 		code, _, stderr := runQuader(t, bin, env, "migrate", "up", "--config", file(t, ""))
 		if code != 0 {
 			t.Fatalf("exit %d stderr %s", code, stderr)

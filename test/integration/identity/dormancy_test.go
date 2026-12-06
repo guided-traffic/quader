@@ -71,3 +71,20 @@ func TestR_AUTH_021_DormantUsersAreDisabledAndOneSignInEnablesThem(t *testing.T)
 		t.Fatalf("dormancy_period 0: %+v %v; want the task off", res, err)
 	}
 }
+
+// TestR_AUTH_021_DormancyDisablesTheLastAdministrator: the dormancy task disables a dormant administrator like every other
+// user, the last holder of admin too, while no break-glass account exists (Q-AUTHZ-360).
+func TestR_AUTH_021_DormancyDisablesTheLastAdministrator(t *testing.T) {
+	e := newEnv(t)
+	a := e.newReplica("a", replicaOpts{valkey: vkDead})
+	solo := a.user("solo")
+	e.bindRole("admin", solo.ID)
+	e.exec(`UPDATE app_user SET last_interactive_auth_at = now() - make_interval(days => 91) WHERE principal_id = $1::uuid`, solo.ID)
+	res, err := a.manager.RunDormancy(context.Background(), 90*24*time.Hour, 0)
+	if err != nil || res.Disabled != 1 || res.Kept != 0 {
+		t.Fatalf("%+v %v; want the last administrator disabled", res, err)
+	}
+	if got := e.scalar(`SELECT count(*) FROM principal WHERE id = $1::uuid AND status = 'disabled'`, solo.ID); got != 1 {
+		t.Fatal("the last administrator is still active")
+	}
+}

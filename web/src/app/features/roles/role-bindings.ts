@@ -22,10 +22,9 @@ import { NoValue } from '../../shared/ui/no-value';
 /**
  * System roles and their bindings (R-UI-024, R-AUTHZ-022). The five roles are fixed (R-AUTHZ-010);
  * each shows its capabilities and who holds it, and offers bind and unbind with `roles:write`.
- * The last administrator binding cannot be removed: **Unbind** is unavailable with the reason as its
- * tooltip before the API would answer 409 `last_admin` (R-UI-005, R-UI-270). So is the **Unbind** of a
- * binding declared in the Helm configuration (`source: configuration`, R-AUTHZ-010, Q-AUTHZ-170), its
- * tooltip naming the key, before the API would answer 409 `role_binding_managed_by_configuration`. A write
+ * The last administrator binding is unbound like any other: an installation may run without an
+ * administrator (Q-AUTHZ-360). **Unbind** is unavailable for a binding declared in the Helm
+ * configuration (`source: configuration`, R-AUTHZ-010, Q-AUTHZ-170), its tooltip naming the key, before the API would answer 409 `role_binding_managed_by_configuration`. A write
  * answers `Quader-Authz-Epoch`; the HTTP layer sends it as `Quader-Authz-Min-Epoch` on the reads
  * that follow (R-AUTHZ-032), and the caller's own capabilities are read again because a binding
  * may have changed them.
@@ -86,7 +85,6 @@ export class RoleBindings {
   protected holdersCaption(role: string): string {
     return $localize`:@@roles.holders-caption:Principals that hold the role ${role}:role:`;
   }
-  private readonly adminHolders = computed(() => this.bindings().filter((b) => b.role === 'admin'));
 
   constructor() {
     void this.load();
@@ -107,10 +105,6 @@ export class RoleBindings {
     return this.bindings().filter((b) => b.role === role);
   }
 
-  protected isLastAdmin(b: RoleBinding): boolean {
-    return b.role === 'admin' && this.adminHolders().length <= 1;
-  }
-
   /** A binding `authz.role_bindings` declares: the API refuses to remove it (R-AUTHZ-010, Q-AUTHZ-170). */
   protected fromConfiguration(b: RoleBinding): boolean {
     return b.source === 'configuration';
@@ -118,10 +112,9 @@ export class RoleBindings {
 
   /** Why **Unbind** cannot act on the binding, its tooltip (R-UI-270); empty where it can. */
   protected unbindReason(b: RoleBinding): string {
-    if (this.fromConfiguration(b)) {
-      return $localize`:@@roles.unbind.helm:Declared in config.authz.role_bindings of the Helm configuration: remove it there.`;
-    }
-    return this.isLastAdmin(b) ? $localize`:@@roles.last-admin:The last administrator binding cannot be removed.` : '';
+    return this.fromConfiguration(b)
+      ? $localize`:@@roles.unbind.helm:Declared in config.authz.role_bindings of the Helm configuration: remove it there.`
+      : '';
   }
 
   protected draft(role: RoleName): readonly string[] {

@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
-	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
@@ -26,8 +25,8 @@ type DormancyResult struct {
 	Disabled int `json:"disabled"`
 	// Warned counts the users who got user.dormancy_warning.
 	Warned int `json:"warned"`
-	// Kept counts the dormant users the task left active: the last active administrator (R-AUTHZ-022) and a user who signed in
-	// between the list and the disable.
+	// Kept counts the dormant users the task left active: a user who signed in between the list and the disable. A dormant
+	// administrator is disabled like every other user, the last one too (Q-AUTHZ-360).
 	Kept int `json:"kept"`
 }
 
@@ -66,7 +65,7 @@ func (m *Manager) RunDormancy(ctx context.Context, period, warning time.Duration
 			switch {
 			case err == nil:
 				res.Disabled++
-			case errors.Is(err, ErrNotDormant) || isLastAdmin(err):
+			case errors.Is(err, ErrNotDormant):
 				res.Kept++
 			default:
 				return res, err
@@ -131,10 +130,4 @@ func (m *Manager) warnOne(ctx context.Context, r q.IdentityUsersEnteringDormancy
 		})
 	})
 	return changed, err
-}
-
-// isLastAdmin reports whether err is the refusal of R-AUTHZ-022: the user is the last active administrator.
-func isLastAdmin(err error) bool {
-	e, ok := errs.As(err)
-	return ok && e.Code == errs.CodeLastAdmin
 }

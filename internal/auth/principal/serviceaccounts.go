@@ -432,14 +432,7 @@ func (m *Manager) disableAccount(ctx context.Context, c Caller, load accountLoad
 		if err := guardRoleHolder(ctx, qs, c, id); err != nil {
 			return err
 		}
-		var last LastAdminGuard
-		if err := last.Arm(ctx, qs, id); err != nil {
-			return err
-		}
 		if _, err := qs.IdentitySetPrincipalStatus(ctx, q.IdentitySetPrincipalStatusParams{ID: id, Status: string(StatusDisabled)}); err != nil {
-			return err
-		}
-		if err := last.Check(ctx, qs); err != nil {
 			return err
 		}
 		revoked := 0
@@ -509,10 +502,6 @@ func (m *Manager) deleteAccount(ctx context.Context, c Caller, load accountLoade
 		if err := guardDeclaredBinding(ctx, qs, id, "deleting"); err != nil {
 			return err
 		}
-		var last LastAdminGuard
-		if err := last.Arm(ctx, qs, id); err != nil {
-			return err
-		}
 		tokens, err := qs.IdentityCountTokensOfPrincipal(ctx, id)
 		if err != nil {
 			return err
@@ -531,9 +520,6 @@ func (m *Manager) deleteAccount(ctx context.Context, c Caller, load accountLoade
 			return err
 		}
 		if _, err := qs.IdentityDeletePrincipal(ctx, id); err != nil {
-			return err
-		}
-		if err := last.Check(ctx, qs); err != nil {
 			return err
 		}
 		return m.record(ctx, tx, audit.Event{

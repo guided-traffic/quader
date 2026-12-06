@@ -176,7 +176,7 @@ var (
 	distTag      = authz.OwnershipWrite{}
 )
 
-// statusOf is the HTTP status of an error; codeOf (lastadmin_test.go) its code.
+// statusOf is the HTTP status of an error; codeOf (rolebinding_test.go) its code.
 func statusOf(err error) int {
 	if ee, ok := errs.As(err); ok {
 		return ee.Status()

@@ -12,14 +12,14 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
-// The members of a project (R-AUTHZ-026, Q-AUTHZ-207, Q-AUTHZ-208, Q-AUTHZ-217). A member is a user or a
+// The members of a project (R-AUTHZ-026, Q-AUTHZ-207, Q-AUTHZ-208). A member is a user or a
 // group with one of the four roles; the grant index reads the rows (authz.Index) and decides the role's
 // actions from them, so a write here changes what a member may do on every replica within the bound of
 // R-AUTHZ-028, through the change area authz this file notifies in the transaction of the write.
 //
-// Every write runs under the project's row lock (ProjectLock): the count of the last-Owner rule and the
-// write are one moment, so two Owners who remove or demote each other at the same instant run one after the
-// other and the second is refused.
+// Every write runs under the project's row lock (ProjectLock), so two writes of one project's members run one
+// after the other. No write is refused because it leaves the project without an Owner: an administrator of
+// Quader, or the local administrator switched on in the values, assigns a new one (Q-AUTHZ-360).
 
 // parseMemberRef reads the reference of a member, "user:<name>" or "group:<name>". A reference that does
 // not parse is 422 validation_failed with invalid_principal; a kind that is never a member (a service
@@ -107,24 +107,6 @@ func roleOfRow(ctx context.Context, qs *q.Queries, projectID, principalID string
 	return r, nil
 }
 
-// checkLastOwner refuses, unless bypass (the caller holds projects:write), a write that takes the role owner
-// from a member that holds it while it is the only membership with that role (409 last_owner, Q-AUTHZ-217).
-// The caller holds ProjectLock.
-func checkLastOwner(ctx context.Context, qs *q.Queries, key, projectID string, before, after Role, bypass bool) error {
-	if bypass || before != RoleOwner || after == RoleOwner {
-		return nil
-	}
-	n, err := qs.ProjectOwnerCount(ctx, projectID)
-	if err != nil {
-		return err
-	}
-	if n <= 1 {
-		return errs.E(errs.Conflict, errs.CodeLastOwner,
-			fmt.Sprintf("This is the last Owner of the project %q; make another member an Owner first (an administrator of Quader may remove it).", key))
-	}
-	return nil
-}
-
 func validRole(role Role) error {
 	if role.Valid() {
 		return nil
@@ -150,17 +132,17 @@ func (s *service) Members(ctx context.Context, key string) ([]Member, error) {
 // AddMember implements [Service]: the idempotent PUT of a membership. A principal that is no member is
 // added (created), a member's role is set; the same role changes nothing, records no event and answers the
 // current epoch (Q-AUTHZ-193).
-func (s *service) AddMember(ctx context.Context, actor authz.Subject, key, ref string, role Role, bypassLastOwner bool) (Member, bool, int64, error) {
-	return s.putMember(ctx, actor, key, ref, role, bypassLastOwner, true)
+func (s *service) AddMember(ctx context.Context, actor authz.Subject, key, ref string, role Role) (Member, bool, int64, error) {
+	return s.putMember(ctx, actor, key, ref, role, true)
 }
 
 // SetRole implements [Service]: like AddMember for a principal that is a member already; 404 otherwise.
-func (s *service) SetRole(ctx context.Context, actor authz.Subject, key, ref string, role Role, bypassLastOwner bool) (Member, int64, error) {
-	m, _, epoch, err := s.putMember(ctx, actor, key, ref, role, bypassLastOwner, false)
+func (s *service) SetRole(ctx context.Context, actor authz.Subject, key, ref string, role Role) (Member, int64, error) {
+	m, _, epoch, err := s.putMember(ctx, actor, key, ref, role, false)
 	return m, epoch, err
 }
 
-func (s *service) putMember(ctx context.Context, actor authz.Subject, key, ref string, role Role, bypass, mayAdd bool) (Member, bool, int64, error) {
+func (s *service) putMember(ctx context.Context, actor authz.Subject, key, ref string, role Role, mayAdd bool) (Member, bool, int64, error) {
 	if err := refuseUpstream(key, "it has no members; its repositories are read by their levels and by global policies."); err != nil {
 		return Member{}, false, 0, err
 	}
@@ -196,9 +178,6 @@ func (s *service) putMember(ctx context.Context, actor authz.Subject, key, ref s
 				return err
 			}
 		default:
-			if err := checkLastOwner(ctx, qs, key, projectID, before, role, bypass); err != nil {
-				return err
-			}
 			if _, err := qs.ProjectMemberSetRole(ctx, q.ProjectMemberSetRoleParams{ProjectID: projectID, PrincipalID: pr.ID, Role: role.String()}); err != nil {
 				return err
 			}
@@ -221,7 +200,7 @@ func (s *service) putMember(ctx context.Context, actor authz.Subject, key, ref s
 }
 
 // RemoveMember implements [Service].
-func (s *service) RemoveMember(ctx context.Context, actor authz.Subject, key, ref string, bypassLastOwner bool) (int64, error) {
+func (s *service) RemoveMember(ctx context.Context, actor authz.Subject, key, ref string) (int64, error) {
 	var epoch int64
 	err := s.inTx(ctx, func(tx meta.Tx, qs *q.Queries) error {
 		projectID, err := lockProject(ctx, qs, key)
@@ -246,9 +225,6 @@ func (s *service) RemoveMember(ctx context.Context, actor authz.Subject, key, re
 		}
 		if before == authz.ProjectRoleNone {
 			return errs.E(errs.NotFound, errs.CodeNotFound, fmt.Sprintf("%s is no member of the project %q.", ref, key))
-		}
-		if err := checkLastOwner(ctx, qs, key, projectID, before, authz.ProjectRoleNone, bypassLastOwner); err != nil {
-			return err
 		}
 		if _, err := qs.ProjectMemberRemove(ctx, q.ProjectMemberRemoveParams{ProjectID: projectID, PrincipalID: pr.ID}); err != nil {
 			return err

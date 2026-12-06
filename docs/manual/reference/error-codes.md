@@ -214,6 +214,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 
 <details>
 <summary>90 codes</summary>
+<summary>88 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -254,8 +255,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `idempotency_in_progress` | **Idempotent request in progress.** The first request with this Idempotency-Key has not finished. Retry after the Retry-After period; the retry replays its outcome. |
 | `issuer_managed_by_configuration` | **Issuer managed by the Helm configuration.** The issuer is declared in config.ci.issuers of the Helm configuration and applied by quader migrate; change or remove it there. Its mappings stay writable. |
 | `key_ring_incompatible` | **Key ring incompatible.** A live replica lacks a key that is active elsewhere or referenced by a sealed value. |
-| `last_admin` | **Last administrator.** The change would remove the last administrator. |
-| `last_owner` | **Last owner.** Removing the only owner of a package would leave it without one; add the new owner first, or release the name with release=true (needs manage). The last Owner of a project cannot be removed or demoted either; make another member an Owner first (an administrator of Quader may). |
+| `last_owner` | **Last owner.** Removing the only owner of a package would leave it without one; add the new owner first, or release the name with release=true (needs manage). |
 | `malware_not_enabled` | **Malware scanning off.** config.malware.enabled is false in the Helm configuration: no verdict is made, so there is nothing to scan again. |
 | `managed_by_config` | **Managed by the Helm configuration.** The value is set in the Helm configuration and cannot be changed through the API; change it there. |
 | `managed_by_product` | **Managed by the product.** The object, or the member, belongs to the product: the project upstream and its repositories are maintained by Quader. Nothing is created, moved or deleted there, and the project holds no members, policies, service accounts or CI mappings. An administrator switches a well-known repository on and off, sets its level, its address and its account through the operations of /api/v1/upstream-repositories, and the settings that narrow what it serves through its document. In a 422 the code stands at each member the request may not change. |

@@ -297,12 +297,13 @@ describe('Session helpers and messages of the project screens (R-UI-041, R-UI-04
     expect(helpFor('/projects/web/ci/mappings/new?issuer=a')).toBe('/docs/use/ci-pipelines');
   });
 
-  it('the fake models a project: the key pattern, an existing key and the last Owner', async () => {
+  it('the fake models a project: the key pattern, an existing key, and the last Owner removed (R-AUTHZ-026)', async () => {
     TestBed.resetTestingModule();
     const { get } = await renderScreen(RepositoryCreate);
     const api = get(ProjectsApi) as FakeProjectsApi;
     await expect(api.create({ key: 'web', displayName: 'x', description: '' }, 'k')).rejects.toMatchObject({ code: 'already_exists' });
-    await expect(api.removeMember('web', 'group:web-leads')).rejects.toMatchObject({ code: 'last_owner' });
+    await api.removeMember('web', 'group:web-leads');
+    expect(api.memberLists['web']).toHaveLength(0);
     expect(sampleProject().key).toBe('web');
   });
 });

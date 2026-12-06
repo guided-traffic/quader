@@ -18,8 +18,8 @@ import (
 	"github.com/guided-traffic/quader/internal/vuln/report"
 )
 
-// memberProjects is a project service with recording member operations: the real rules (the last Owner, the
-// audit event, the epoch) are the project package's and tested there.
+// memberProjects is a project service with recording member operations: the real rules (the audit event, the
+// epoch) are the project package's and tested there.
 type memberProjects struct {
 	fakeProjects
 	got *memberCall
@@ -30,7 +30,6 @@ type memberCall struct {
 	key    string
 	ref    string
 	role   authz.ProjectRole
-	bypass bool
 	exists bool
 }
 
@@ -45,18 +44,15 @@ func (m memberProjects) Members(_ context.Context, key string) ([]project.Member
 	return p.Members, err
 }
 
-func (m memberProjects) AddMember(_ context.Context, _ authz.Subject, key, ref string, role project.Role, bypass bool) (project.Member, bool, int64, error) {
+func (m memberProjects) AddMember(_ context.Context, _ authz.Subject, key, ref string, role project.Role) (project.Member, bool, int64, error) {
 	exists := m.got.exists
-	*m.got = memberCall{op: "add", key: key, ref: ref, role: role, bypass: bypass, exists: exists}
-	if strings.HasSuffix(ref, "demoted") {
-		return project.Member{}, false, 0, errs.E(errs.Conflict, "last_owner", "The last Owner cannot be demoted.")
-	}
+	*m.got = memberCall{op: "add", key: key, ref: ref, role: role, exists: exists}
 	kind, name, _ := strings.Cut(ref, ":")
 	return project.Member{Project: key, Principal: project.PrincipalRef{Kind: project.PrincipalKind(kind), Name: name}, Role: role}, !m.got.exists, 41, nil
 }
 
-func (m memberProjects) RemoveMember(_ context.Context, _ authz.Subject, key, ref string, bypass bool) (int64, error) {
-	*m.got = memberCall{op: "remove", key: key, ref: ref, bypass: bypass}
+func (m memberProjects) RemoveMember(_ context.Context, _ authz.Subject, key, ref string) (int64, error) {
+	*m.got = memberCall{op: "remove", key: key, ref: ref}
 	if ref == "user:ghost" {
 		return 0, errs.E(errs.NotFound, errs.CodeNotFound, "The principal is no member.")
 	}
@@ -124,7 +120,7 @@ func TestR_AUTHZ_026_SetAndRemoveAMember(t *testing.T) {
 		if w.Code != http.StatusCreated || w.Header().Get(authz.HeaderEpoch) != "41" {
 			t.Fatalf("%d %v %s", w.Code, w.Header(), w.Body)
 		}
-		if got.op != "add" || got.key != "web" || got.ref != "user:alice" || got.role != authz.ProjectRoleDeveloper || got.bypass {
+		if got.op != "add" || got.key != "web" || got.ref != "user:alice" || got.role != authz.ProjectRoleDeveloper {
 			t.Errorf("call = %+v", *got)
 		}
 		got.exists = true
@@ -145,16 +141,10 @@ func TestR_AUTHZ_026_SetAndRemoveAMember(t *testing.T) {
 			t.Errorf("%d %s (the service was asked: %q)", w.Code, w.Body, got.op)
 		}
 	})
-	t.Run("the holder of projects:write may pass the last-Owner rule, an Owner may not", func(t *testing.T) {
+	t.Run("R-AUTHZ-026 the holder of projects:write sets a member's role", func(t *testing.T) {
 		s, got := memberSetup(t, projectCaller{caps: map[string]bool{"projects:write": true}})
-		if w := put(s, "/api/v1/projects/web/members/user:alice", `{"role":"owner"}`); w.Code != 201 || !got.bypass {
-			t.Errorf("administrator: %d bypass %v", w.Code, got.bypass)
-		}
-		s, got = memberSetup(t, owner)
-		w := put(s, "/api/v1/projects/web/members/user:demoted", `{"role":"reader"}`)
-		problem(t, w, http.StatusConflict, "last_owner")
-		if got.bypass {
-			t.Error("an Owner passed the last-Owner rule")
+		if w := put(s, "/api/v1/projects/web/members/user:alice", `{"role":"owner"}`); w.Code != 201 || got.op != "add" {
+			t.Errorf("administrator: %d %+v", w.Code, *got)
 		}
 	})
 	t.Run("R-AUTHZ-026 a member below Owner gets 403, a caller that is no member 404", func(t *testing.T) {

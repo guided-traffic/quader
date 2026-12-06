@@ -10,26 +10,6 @@ import (
 	"encoding/json"
 )
 
-const authzAdminBindings = `-- name: AuthzAdminBindings :one
-SELECT (SELECT count(*) FROM authz_role_binding WHERE role = 'admin')::bigint AS admin_bindings,
-       EXISTS (SELECT 1 FROM app_user u JOIN principal p ON p.id = u.principal_id
-                WHERE u.is_break_glass AND p.status = 'active') AS break_glass_active
-`
-
-type AuthzAdminBindingsRow struct {
-	AdminBindings    int64
-	BreakGlassActive bool
-}
-
-// The number of admin bindings and whether the break-glass administrator can sign
-// in, for the last_admin guard of R-AUTHZ-022.
-func (q *Queries) AuthzAdminBindings(ctx context.Context) (AuthzAdminBindingsRow, error) {
-	row := q.db.QueryRow(ctx, authzAdminBindings)
-	var i AuthzAdminBindingsRow
-	err := row.Scan(&i.AdminBindings, &i.BreakGlassActive)
-	return i, err
-}
-
 const authzAdoptBinding = `-- name: AuthzAdoptBinding :execrows
 UPDATE authz_role_binding SET source = 'configuration', declared_name = $1::text
  WHERE role = $2::text AND principal_id = $3::text::uuid AND source <> 'configuration'

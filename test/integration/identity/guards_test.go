@@ -13,8 +13,8 @@ import (
 )
 
 // The guards between the identity operations and the role bindings: who may
-// change a principal that holds a system role (R-AUTHZ-011, Q-AUTHZ-69), and the
-// last administrator (R-AUTHZ-022).
+// change a principal that holds a system role (R-AUTHZ-011, Q-AUTHZ-69). None of
+// them keeps the last administrator (Q-AUTHZ-360).
 
 func (e *env) bindRole(role, principalID string) {
 	e.t.Helper()
@@ -102,11 +102,15 @@ func TestR_AUTHZ_011_IdentitiesWriteDoesNotReachTheRoles(t *testing.T) {
 	})
 }
 
-func TestR_AUTHZ_022_LastAdministratorAcrossTheIdentityOperations(t *testing.T) {
+// TestR_AUTHZ_022_TheLastAdministratorGoesLikeAnyOther: no identity operation
+// keeps an administrator. Disabling, removing from its group and deleting the
+// last holder, deleting its group, and disabling and deleting a service account
+// that is the last holder all succeed while no break-glass account exists; the
+// installation then has no administrator (Q-AUTHZ-360).
+func TestR_AUTHZ_022_TheLastAdministratorGoesLikeAnyOther(t *testing.T) {
 	e := newEnv(t)
 	a := e.newReplica("a", replicaOpts{valkey: vkDead})
 	ctx := context.Background()
-	// No break-glass account: the guard is in force.
 	u1, u2 := a.user("u1"), a.user("u2")
 	if _, err := a.manager.CreateGroup(ctx, admin, principal.NewGroup{Name: "admins", Members: []string{"u1"}}); err != nil {
 		t.Fatal(err)
@@ -114,38 +118,48 @@ func TestR_AUTHZ_022_LastAdministratorAcrossTheIdentityOperations(t *testing.T) 
 	g, _ := a.manager.GetGroup(ctx, "admins")
 	e.bindRole("admin", g.ID)
 	e.bindRole("admin", u2.ID)
-	sa := a.serviceAccount("robot")
+	holders := func() int64 {
+		return e.scalar(`SELECT count(*) FROM principal p WHERE p.status = 'active' AND p.kind IN ('user', 'service_account') AND EXISTS (
+			SELECT 1 FROM authz_role_binding b WHERE b.role = 'admin' AND (b.principal_id = p.id
+				OR b.principal_id IN (SELECT m.group_id FROM group_membership m WHERE m.member_id = p.id)))`)
+	}
 
-	t.Run("R-AUTHZ-022 disabling one of two holders is allowed, the last one is refused", func(t *testing.T) {
+	t.Run("R-AUTHZ-022 disabling the last holder succeeds", func(t *testing.T) {
 		if err := a.manager.DisableUser(ctx, admin, "u2", principal.DisableOptions{}); err != nil {
 			t.Fatal(err)
 		}
-		err := a.manager.DisableUser(ctx, admin, "u1", principal.DisableOptions{})
-		wantCode(t, err, 409, errs.CodeLastAdmin)
-	})
-	t.Run("R-AUTHZ-022 removing the last holder from its group, deleting it or its group is refused", func(t *testing.T) {
-		_, err := a.manager.PatchMembers(ctx, admin, "admins", "manual", nil, []string{"u1"})
-		wantCode(t, err, 409, errs.CodeLastAdmin)
-		_, err = a.manager.PatchUserGroups(ctx, admin, "u1", nil, []string{"admins"})
-		wantCode(t, err, 409, errs.CodeLastAdmin)
-		wantCode(t, a.manager.DeleteUser(ctx, admin, "u1"), 409, errs.CodeLastAdmin)
-		wantCode(t, a.manager.DeleteGroup(ctx, admin, "admins"), 409, errs.CodeLastAdmin)
-		if n := e.scalar(`SELECT count(*) FROM group_membership WHERE member_id = $1::uuid`, u1.ID); n != 1 {
-			t.Fatal("the refused change was written")
-		}
-	})
-	t.Run("R-AUTHZ-022 a service account that holds admin counts and is guarded the same way", func(t *testing.T) {
-		e.bindRole("admin", sa.ID)
 		if err := a.manager.DisableUser(ctx, admin, "u1", principal.DisableOptions{}); err != nil {
-			t.Fatalf("u1 is no longer the last holder: %v", err)
+			t.Fatalf("the last holder: %v", err)
 		}
-		wantCode(t, a.manager.DisableServiceAccount(ctx, admin, "robot", false), 409, errs.CodeLastAdmin)
-		wantCode(t, a.manager.DeleteServiceAccount(ctx, admin, "robot"), 409, errs.CodeLastAdmin)
+		if n := holders(); n != 0 {
+			t.Fatalf("%d holders left", n)
+		}
 	})
-	t.Run("R-AUTHZ-022 with the break-glass administrator active the guard steps aside", func(t *testing.T) {
-		e.insertBreakGlass("breakglass")
+	t.Run("R-AUTHZ-022 removing the last holder from its group, deleting it and its group succeed", func(t *testing.T) {
+		if _, err := a.manager.PatchMembers(ctx, admin, "admins", "manual", nil, []string{"u1"}); err != nil {
+			t.Fatalf("removing the member: %v", err)
+		}
+		if err := a.manager.DeleteUser(ctx, admin, "u1"); err != nil {
+			t.Fatalf("deleting the user: %v", err)
+		}
+		if err := a.manager.DeleteGroup(ctx, admin, "admins"); err != nil {
+			t.Fatalf("deleting the group: %v", err)
+		}
+		if n := e.scalar(`SELECT count(*) FROM principal WHERE id = ANY(ARRAY[$1::uuid, $2::uuid])`, u1.ID, g.ID); n != 0 {
+			t.Fatalf("%d of the two principals left", n)
+		}
+	})
+	t.Run("R-AUTHZ-022 a service account that is the last holder is disabled and deleted", func(t *testing.T) {
+		sa := a.serviceAccount("robot")
+		e.bindRole("admin", sa.ID)
+		if err := a.manager.DisableServiceAccount(ctx, admin, "robot", false); err != nil {
+			t.Fatalf("disabling: %v", err)
+		}
 		if err := a.manager.DeleteServiceAccount(ctx, admin, "robot"); err != nil {
-			t.Fatal(err)
+			t.Fatalf("deleting: %v", err)
+		}
+		if n := e.scalar(`SELECT count(*) FROM authz_role_binding WHERE role = 'admin'`); n != 1 {
+			t.Fatalf("%d admin bindings, want the one of the disabled u2", n)
 		}
 	})
 }

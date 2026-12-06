@@ -55,8 +55,8 @@ SELECT p.id::text AS id, p.key, p.display_name, p.description, p.version, p.visi
 -- name: ProjectLock :many
 -- Serialises the writers of one project and of its members: a delete counts
 -- repositories and accounts under this lock; a move into or out of the project and
--- every change of the members take it before they write (the last-Owner rule counts
--- under it, Q-AUTHZ-217). A repository create takes it FOR SHARE. No row: no
+-- every change of the members take it before they write. A repository create takes
+-- it FOR SHARE. No row: no
 -- project.
 SELECT id::text AS id FROM project WHERE key = sqlc.arg(key)::text FOR UPDATE;
 
@@ -145,15 +145,6 @@ DELETE FROM project_member
 SELECT role
   FROM project_member
  WHERE project_id = sqlc.arg(project_id)::text::uuid AND principal_id = sqlc.arg(principal_id)::text::uuid;
-
--- name: ProjectOwnerCount :one
--- The membership rows of a project with the role owner, a group among them
--- whatever its members (Q-AUTHZ-217): the last one is neither removed nor demoted
--- (409 last_owner) unless the caller holds projects:write. Counted under
--- ProjectLock, so two Owners who remove each other run one after the other.
-SELECT count(*)::bigint
-  FROM project_member
- WHERE project_id = sqlc.arg(project_id)::text::uuid AND role = 'owner';
 
 -- name: ProjectLookupUsers :many
 -- The users of the principal lookup of a project (Q-AUTHZ-182, R-API-077): the active users, without the break-glass account,

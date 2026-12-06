@@ -20,17 +20,16 @@ describe('System roles (R-UI-024)', () => {
     expect(await seriousViolations(root)).toEqual([]);
   });
 
-  it('R-UI-005 R-UI-270 the last administrator binding cannot be removed: Unbind is unavailable with the reason as its tooltip', async () => {
+  it('R-UI-024 the last administrator binding is unbound after confirmation like any other', async () => {
     const { fixture, root, get } = await renderScreen(RoleBindings);
     const adminRow = root.querySelector('section.card tbody tr') as HTMLElement;
     const unbind = adminRow.querySelector('button') as HTMLButtonElement;
-    expect(unbind.getAttribute('aria-disabled')).toBe('true');
-    expect(unavailableReason(unbind)).toBe('The last administrator binding cannot be removed.');
-    expect(text(root)).not.toContain('cannot be removed');
+    expect(unbind.getAttribute('aria-disabled')).toBeNull();
     unbind.click();
     await settle(fixture);
-    expect(overlay()?.querySelector('quader-confirm-dialog')).toBeNull();
-    expect((get(RolesApi) as FakeRolesApi).calls.some((c) => c.startsWith('unbind'))).toBe(false);
+    buttonByText(overlay().querySelector('quader-confirm-dialog') as HTMLElement, 'Unbind').click();
+    await sleep(fixture, 300);
+    expect((get(RolesApi) as FakeRolesApi).calls).toContain('unbind admin group:platform');
   });
 
   it('R-AUTHZ-022 R-UI-150 R-UI-152 binds a role to a principal chosen from the search, reads the lists again and refreshes the caller\'s capabilities', async () => {

@@ -19,8 +19,8 @@ import { Versioned } from '../repositories-api';
 /*
  * In-memory fake of the projects service (R-UI-041, R-UI-047 component tier). It models what the
  * screens depend on: the key pattern, the `If-Match` of the replace (412 with the current tag), the
- * delete of an empty project only (409 `project_not_empty`) and the members with their roles (409
- * `last_owner` for the last Owner, Q-AUTHZ-217).
+ * delete of an empty project only (409 `project_not_empty`) and the members with their roles (the
+ * last Owner too, Q-AUTHZ-360).
  */
 
 function problem(status: number, code: string, extra: Record<string, unknown> = {}): ApiError {
@@ -251,8 +251,6 @@ export class FakeProjectsApi extends ProjectsApi {
     if (!/^(user|group):/.test(principal)) throw problem(422, 'principal_not_allowed');
     const list = this.memberLists[key] ?? [];
     const current = list.find((m) => m.principal === principal);
-    const owners = list.filter((m) => m.role === 'owner');
-    if (current?.role === 'owner' && role !== 'owner' && owners.length === 1) throw problem(409, 'last_owner');
     const next = memberOf(key, principal, role);
     this.memberLists[key] = [...list.filter((m) => m.principal !== principal), next].sort((a, b) =>
       a.principal.localeCompare(b.principal),
@@ -268,7 +266,6 @@ export class FakeProjectsApi extends ProjectsApi {
     const list = this.memberLists[key] ?? [];
     const current = list.find((m) => m.principal === principal);
     if (!current) throw problem(404, 'not_found');
-    if (current.role === 'owner' && list.filter((m) => m.role === 'owner').length === 1) throw problem(409, 'last_owner');
     this.memberLists[key] = list.filter((m) => m.principal !== principal);
     this.refresh(key);
   }

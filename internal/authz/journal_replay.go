@@ -63,11 +63,10 @@ func HasAdminBinding(ctx context.Context, tx meta.Tx) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	// The definition of the last_admin guard (R-AUTHZ-022), so the two cannot drift: an active user or service account that holds
-	// the role directly or through a group. A service account counts (it can act, nobody can sign in as it), and so does a holder
-	// without a usable identity (a user no identity provider account maps to).
-	h, err := qs.IdentityAdminHolders(ctx)
-	return h.Holders > 0, err
+	// An active user or service account that holds the role directly or through a group. A service account counts (it can act,
+	// nobody can sign in as it), and so does a holder without a usable identity (a user no identity provider account maps to).
+	n, err := qs.IdentityAdminHolders(ctx)
+	return n > 0, err
 }
 
 // bindableRole reports whether the name is a system role a binding can hold.

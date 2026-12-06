@@ -24,9 +24,8 @@ export const ROLE_NAMES: readonly RoleName[] = [
 
 /**
  * The system roles bound to one principal (R-UI-024, R-AUTHZ-022), with bind and unbind where the
- * caller holds `roles:write`. The last-administrator guard (R-UI-005) is shown before the API
- * refuses it: when the principal is the only holder of `admin`, "Unbind" on that row is disabled
- * and says why. Every write answers `Quader-Authz-Epoch`; the HTTP layer sends it on the reads
+ * caller holds `roles:write`. The last `admin` binding is unbound like any other: an installation
+ * may run without an administrator (Q-AUTHZ-360). Every write answers `Quader-Authz-Epoch`; the HTTP layer sends it on the reads
  * that follow, so the list below shows the change at once (R-AUTHZ-032), and the caller's own
  * capabilities are read again because the caller may have changed their own.
  */
@@ -68,8 +67,6 @@ export const ROLE_NAMES: readonly RoleName[] = [
                       <td class="actions">
                         <button quaderBusy class="btn btn-tertiary"
                           type="button"
-                          [disabled]="lastAdmin(b)"
-                          [attr.aria-describedby]="lastAdmin(b) ? headingId + '-guard' : null"
                           (click)="unbind(b)"
                         >
                           <ng-container i18n="@@principal-roles.unbind">Unbind</ng-container>
@@ -82,11 +79,6 @@ export const ROLE_NAMES: readonly RoleName[] = [
               </tbody>
             </table>
           </div>
-          @if (hasGuard()) {
-            <p class="muted" [id]="headingId + '-guard'" i18n="@@principal-roles.guard">
-              The last administrator binding cannot be removed.
-            </p>
-          }
         }
         @if (canWrite() && free().length > 0) {
           <div class="field-action-row">
@@ -117,9 +109,7 @@ export class PrincipalRoles {
   private readonly confirmer = inject(Confirm);
   private readonly notifier = inject(Notifier);
 
-  protected readonly headingId = `roles-${Math.random().toString(36).slice(2, 8)}`;
   protected readonly bindings = signal<readonly RoleBinding[]>([]);
-  private readonly admins = signal<readonly RoleBinding[]>([]);
   protected readonly loaded = signal(false);
   protected readonly error = signal<ApiError | null>(null);
   protected readonly busy = signal(false);
@@ -131,7 +121,6 @@ export class PrincipalRoles {
     return ROLE_NAMES.filter((r) => !bound.has(r));
   });
   protected readonly freeOptions = computed(() => this.free().map((r) => ({ value: r, label: r })));
-  protected readonly hasGuard = computed(() => this.bindings().some((b) => this.lastAdmin(b)));
 
   constructor() {
     effect(() => {
@@ -144,17 +133,10 @@ export class PrincipalRoles {
     });
   }
 
-  /** The only `admin` binding that exists belongs to this principal. */
-  protected lastAdmin(b: RoleBinding): boolean {
-    const list = this.admins();
-    return b.role === 'admin' && list.length <= 1 && list.every((a) => a.principal === b.principal);
-  }
-
   protected async load(): Promise<void> {
     try {
       const principal = this.principal();
       this.bindings.set(await collectAll(this.api.bindings({ principal })));
-      this.admins.set(await collectAll(this.api.bindings({ role: 'admin' })));
       // The failure stays until the answer, so the notice stays in place while it reads again (R-UI-216).
       this.error.set(null);
       this.loaded.set(true);

@@ -349,8 +349,8 @@ SELECT id::text AS id FROM project WHERE key = $1::text FOR UPDATE
 
 // Serialises the writers of one project and of its members: a delete counts
 // repositories and accounts under this lock; a move into or out of the project and
-// every change of the members take it before they write (the last-Owner rule counts
-// under it, Q-AUTHZ-217). A repository create takes it FOR SHARE. No row: no
+// every change of the members take it before they write. A repository create takes
+// it FOR SHARE. No row: no
 // project.
 func (q *Queries) ProjectLock(ctx context.Context, key string) ([]string, error) {
 	rows, err := q.db.Query(ctx, projectLock, key)
@@ -731,23 +731,6 @@ func (q *Queries) ProjectMembersOfAll(ctx context.Context) ([]ProjectMembersOfAl
 		return nil, err
 	}
 	return items, nil
-}
-
-const projectOwnerCount = `-- name: ProjectOwnerCount :one
-SELECT count(*)::bigint
-  FROM project_member
- WHERE project_id = $1::text::uuid AND role = 'owner'
-`
-
-// The membership rows of a project with the role owner, a group among them
-// whatever its members (Q-AUTHZ-217): the last one is neither removed nor demoted
-// (409 last_owner) unless the caller holds projects:write. Counted under
-// ProjectLock, so two Owners who remove each other run one after the other.
-func (q *Queries) ProjectOwnerCount(ctx context.Context, projectID string) (int64, error) {
-	row := q.db.QueryRow(ctx, projectOwnerCount, projectID)
-	var column_1 int64
-	err := row.Scan(&column_1)
-	return column_1, err
 }
 
 const projectPolicyNames = `-- name: ProjectPolicyNames :many

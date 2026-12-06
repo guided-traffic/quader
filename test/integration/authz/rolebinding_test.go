@@ -13,9 +13,8 @@ import (
 	"github.com/guided-traffic/quader/test/integration/stack"
 )
 
-// The role-binding guards against PostgreSQL (R-AUTHZ-022, R-AUTH-019): the
-// last administrator is counted as the users and service accounts that can act
-// as one, and the guards hold under concurrent changes on two replicas.
+// The role-binding guards against PostgreSQL (R-AUTH-019) and the unbind of the
+// last administrator, which no guard keeps (Q-AUTHZ-360).
 
 func codeOf(err error) string {
 	if e, ok := errs.As(err); ok {
@@ -24,28 +23,10 @@ func codeOf(err error) string {
 	return ""
 }
 
-func TestR_AUTHZ_022_LastAdminCountsTheHolders(t *testing.T) {
-	e := stack.New(t)
-	solo := e.User("solo")
-	e.Admin(solo)
-	nobody := e.Group("nobody")
-	e.Admin(nobody)
-	a := e.NewReplica("web-a", stack.Options{})
-	ctx := context.Background()
-	actor := authz.Subject{Kind: solo.Kind, ID: solo.ID, Name: solo.Name}
-
-	// Two admin bindings, one holder: the binding on the empty group keeps nobody
-	// in charge.
-	_, err := a.Service.UnbindRole(ctx, actor, authz.RoleAdmin, "user:solo")
-	if codeOf(err) != errs.CodeLastAdmin {
-		t.Fatalf("unbinding the only holder: %v, want 409 last_admin", err)
-	}
-	if _, err := a.Service.UnbindRole(ctx, actor, authz.RoleAdmin, "group:nobody"); err != nil {
-		t.Fatalf("the binding on the empty group holds nobody: %v", err)
-	}
-}
-
-func TestR_AUTHZ_022_ConcurrentUnbindsLeaveAnAdministrator(t *testing.T) {
+// TestR_AUTHZ_022_TheLastAdministratorIsUnbound: two unbinds on two replicas at
+// once remove both administrators while the break-glass administrator is
+// disabled; the installation is left without one.
+func TestR_AUTHZ_022_TheLastAdministratorIsUnbound(t *testing.T) {
 	e := stack.New(t)
 	x, y := e.User("x"), e.User("y")
 	e.Admin(x)
@@ -53,32 +34,22 @@ func TestR_AUTHZ_022_ConcurrentUnbindsLeaveAnAdministrator(t *testing.T) {
 	a, b := e.NewReplica("web-a", stack.Options{}), e.NewReplica("web-b", stack.Options{})
 	ctx := context.Background()
 	actor := authz.Subject{Kind: x.Kind, ID: x.ID, Name: x.Name}
-	for round := range 20 {
-		var wg sync.WaitGroup
-		results := make([]error, 2)
-		start := make(chan struct{})
-		for i, c := range []struct {
-			r   *stack.Replica
-			ref string
-		}{{a, "user:x"}, {b, "user:y"}} {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				<-start
-				_, results[i] = c.r.Service.UnbindRole(ctx, actor, authz.RoleAdmin, c.ref)
-			}()
+	var wg sync.WaitGroup
+	results := make([]error, 2)
+	for i, c := range []struct {
+		r   *stack.Replica
+		ref string
+	}{{a, "user:x"}, {b, "user:y"}} {
+		wg.Go(func() { _, results[i] = c.r.Service.UnbindRole(ctx, actor, authz.RoleAdmin, c.ref) })
+	}
+	wg.Wait()
+	for i, err := range results {
+		if err != nil {
+			t.Fatalf("unbind %d: %v", i, err)
 		}
-		close(start)
-		wg.Wait()
-		if n := e.Number("SELECT count(*) FROM authz_role_binding WHERE role = 'admin'"); n != 1 {
-			t.Fatalf("round %d: %d admin bindings left (%v)", round, n, results)
-		}
-		for i, err := range results {
-			if err != nil && codeOf(err) != errs.CodeLastAdmin {
-				t.Fatalf("round %d, unbind %d: %v", round, i, err)
-			}
-		}
-		e.Exec("INSERT INTO authz_role_binding (role, principal_id) VALUES ('admin', $1::uuid), ('admin', $2::uuid) ON CONFLICT DO NOTHING", x.ID, y.ID)
+	}
+	if n := e.Number("SELECT count(*) FROM authz_role_binding WHERE role = 'admin'"); n != 0 {
+		t.Fatalf("%d admin bindings left", n)
 	}
 }
 

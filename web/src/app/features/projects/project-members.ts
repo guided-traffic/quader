@@ -15,15 +15,12 @@ import { ProjectNeeds } from './project-access';
 import { ProjectMemberChoice, ProjectMemberDialog, ProjectMemberDialogData } from './project-member-dialog';
 import { projectRoleLabel } from './project-roles';
 import { Busy } from '../../shared/ui/busy';
-import { Unavailable } from '../../shared/ui/unavailable';
 
 /**
  * The members of a project with their roles (R-UI-041, R-AUTHZ-026, Q-AUTHZ-207, Q-UI-214): the list, adding a user or group
  * with a role in a dialog, changing a role and removing a member. The Owner of the project and the holder of `projects:write`
- * change it; every other member reads. Removing or demoting the last Owner is refused for an Owner (409 `last_owner`, Q-AUTHZ-217):
- * the guard is shown before the server refuses it (R-UI-005), the last Owner's role and **Remove** greyed out with the reason as their
- * tooltip (R-UI-270); an administrator of Quader may leave a project without an Owner and keeps both. A refusal the list did not
- * foresee (another Owner removed at the same moment) is shown above the list. The API decides in any case.
+ * change it; every other member reads. The last Owner is changed and removed like every other member: a project may have no Owner,
+ * and an administrator of Quader assigns a new one (Q-AUTHZ-360). A change the server refuses is shown above the list.
  *
  * The list is built like every other list (R-UI-142, Q-UI-550): the head with the search by name (no drawer: the list has no
  * other filter), the shared data table, sorted by its column headers Account and Role. The answer holds every member, so the
@@ -31,17 +28,10 @@ import { Unavailable } from '../../shared/ui/unavailable';
  */
 @Component({
   selector: 'quader-project-members',
-  imports: [Busy, DataTable, ErrorNotice, ListHead, ProjectNeeds, QuaderAvatar, Unavailable],
+  imports: [Busy, DataTable, ErrorNotice, ListHead, ProjectNeeds, QuaderAvatar],
   template: `
     @if (writeError(); as e) {
-      @if (e.code === 'last_owner') {
-        <p class="notice" role="alert">
-          <span class="material-icons" aria-hidden="true">error</span>
-          <span i18n="@@project-members.last-owner">A project keeps at least one Owner. Make another member an Owner first.</span>
-        </p>
-      } @else {
-        <quader-error-notice [error]="e" />
-      }
+      <quader-error-notice [error]="e" />
     }
 
     <quader-list-head [searchLabel]="searchLabel" [search]="filter()" (searchChange)="filter.set($event)" [filters]="false" />
@@ -90,7 +80,6 @@ import { Unavailable } from '../../shared/ui/unavailable';
                 [name]="'role-' + m.principal"
                 [attr.aria-label]="roleOf(m)"
                 [disabled]="busy()"
-                [quaderUnavailable]="keeps(m)"
                 (change)="change(m, $any($event.target).value)"
               >
                 @for (o of roleOptions; track o.value) {
@@ -104,7 +93,7 @@ import { Unavailable } from '../../shared/ui/unavailable';
           <!-- The row's one action is its word, as a group's member has it; a menu of one entry is not made (R-UI-163). -->
           <td class="actions">
             @if (canWrite()) {
-              <button class="btn btn-tertiary" type="button" [disabled]="busy()" [quaderBusy]="busy()" [quaderUnavailable]="keeps(m)" (click)="remove(m)">
+              <button class="btn btn-tertiary" type="button" [disabled]="busy()" [quaderBusy]="busy()" (click)="remove(m)">
                 <ng-container i18n="@@project-members.remove">Remove</ng-container>
                 <span class="visually-hidden" translate="no"> {{ m.principal }}</span>
               </button>
@@ -147,16 +136,6 @@ import { Unavailable } from '../../shared/ui/unavailable';
     .role {
       inline-size: auto;
     }
-    .notice {
-      display: flex;
-      gap: var(--quader-space-3);
-      margin-block: 0 var(--quader-space-3);
-      padding: var(--quader-space-3) var(--quader-space-4);
-      border: 1px solid var(--quader-error);
-      border-radius: var(--quader-radius-m);
-      background: var(--quader-error-container);
-      color: var(--quader-on-error-container);
-    }
   `,
 })
 export class ProjectMembers {
@@ -176,7 +155,7 @@ export class ProjectMembers {
   protected readonly busy = signal(false);
   /** A read of the list that failed: the table shows it with its retry. */
   protected readonly loadError = signal<ApiError | null>(null);
-  /** A change the server refused (the last Owner, Q-AUTHZ-217): shown above the list, which stays. */
+  /** A change the server refused: shown above the list, which stays. */
   protected readonly writeError = signal<ApiError | null>(null);
   protected readonly filter = signal('');
   protected readonly sort = signal<TableSort>({ column: 'account', direction: 'asc' });
@@ -208,12 +187,6 @@ export class ProjectMembers {
     () => this.session.has('projects:write') || this.session.isOwnerOf(this.project()),
   );
   protected readonly caption = $localize`:@@project-members.caption:Members of the project`;
-  /** The one membership with the role Owner, which an Owner cannot remove or demote (Q-AUTHZ-217); null while there are several or none. */
-  private readonly lastOwner = computed(() => {
-    const owners = this.members().filter((m) => m.role === 'owner');
-    return owners.length === 1 ? owners[0]!.principal : null;
-  });
-  private readonly lastOwnerReason = $localize`:@@project-members.last-owner:A project keeps at least one Owner. Make another member an Owner first.`;
   protected readonly roleOptions: readonly SelectOption[] = PROJECT_ROLES.map((r) => ({
     value: r,
     label: projectRoleLabel(r),
@@ -224,11 +197,6 @@ export class ProjectMembers {
       this.project();
       untracked(() => void this.load());
     });
-  }
-
-  /** Why the member's role and Remove cannot act for this caller: the last Owner, for whoever does not hold `projects:write`. */
-  protected keeps(m: ProjectMember): string {
-    return m.principal === this.lastOwner() && !this.session.has('projects:write') ? this.lastOwnerReason : '';
   }
 
   protected isMe(m: ProjectMember): boolean {

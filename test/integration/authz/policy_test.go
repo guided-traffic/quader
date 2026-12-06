@@ -318,18 +318,14 @@ func TestR_AUTHZ_022_RoleBindings(t *testing.T) {
 		problem(t, err, 409, "auto_join_admin_conflict")
 	})
 
-	t.Run("R-AUTHZ-022 the last admin binding is kept while the break-glass administrator is disabled", func(t *testing.T) {
-		_, err := a.svc.UnbindRole(ctx, actor, authz.RoleAdmin, "group:platform-admins")
-		problem(t, err, 409, "last_admin")
-		if e.number("SELECT count(*) FROM authz_role_binding WHERE role = 'admin'") != 1 {
-			t.Fatal("the refused unbind removed the binding")
-		}
-		id := e.principalRow("user", "break-glass")
-		e.exec("INSERT INTO app_user (principal_id, origin, is_break_glass) VALUES ($1::uuid, 'system', true)", id)
+	t.Run("R-AUTHZ-022 the last admin binding is removed while the break-glass administrator is disabled", func(t *testing.T) {
 		if _, err := a.svc.UnbindRole(ctx, actor, authz.RoleAdmin, "group:platform-admins"); err != nil {
-			t.Fatalf("with the break-glass administrator active: %v", err)
+			t.Fatalf("the last admin binding: %v", err)
 		}
-		_, err = a.svc.UnbindRole(ctx, actor, authz.RoleAdmin, "group:platform-admins")
+		if n := e.number("SELECT count(*) FROM authz_role_binding WHERE role = 'admin'"); n != 0 {
+			t.Fatalf("%d admin bindings left", n)
+		}
+		_, err := a.svc.UnbindRole(ctx, actor, authz.RoleAdmin, "group:platform-admins")
 		problem(t, err, 404, errs.CodeNotFound)
 	})
 

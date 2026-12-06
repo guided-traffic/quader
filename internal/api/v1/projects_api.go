@@ -29,7 +29,7 @@ import (
 //     project, a member its own, any caller the projects its level admits (R-AUTHZ-035 rule 8); membership=true keeps the
 //     caller's own. The counts of repositories and the size are the caller's (forCaller, Q-STOR-545); the members, the
 //     service accounts and the policies are counted only for a caller who may list them (projectReads, R-AUTHZ-026).
-//   - the member operations are the project service's (last Owner, group and user only, the audit event);
+//   - the member operations are the project service's (group and user only, the audit event);
 //     the handler maps the body and the status (201 added, 200 role set).
 //   - the writes: the declaration is the capability or an Owner of the project. They answer
 //     Quader-Authz-Epoch; createProject is idempotent, replaceProject takes If-Match.
@@ -642,7 +642,7 @@ func (s *Server) SetProjectMember(w http.ResponseWriter, r *http.Request, projec
 	var created bool
 	var epoch int64
 	if err == nil {
-		member, created, epoch, err = svc.AddMember(r.Context(), caller(r), projectKey, principalRef, role, s.mayBypassLastOwner(r))
+		member, created, epoch, err = svc.AddMember(r.Context(), caller(r), projectKey, principalRef, role)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -661,7 +661,7 @@ func (s *Server) RemoveProjectMember(w http.ResponseWriter, r *http.Request, pro
 	svc, err := s.projects()
 	var epoch int64
 	if err == nil {
-		epoch, err = svc.RemoveMember(r.Context(), caller(r), projectKey, principalRef, s.mayBypassLastOwner(r))
+		epoch, err = svc.RemoveMember(r.Context(), caller(r), projectKey, principalRef)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -669,13 +669,6 @@ func (s *Server) RemoveProjectMember(w http.ResponseWriter, r *http.Request, pro
 	}
 	setEpoch(w, epoch)
 	w.WriteHeader(http.StatusNoContent)
-}
-
-// mayBypassLastOwner reports whether the caller holds projects:write, which may remove or demote the last
-// Owner of a project (D6 of Q-AUTHZ-208).
-func (s *Server) mayBypassLastOwner(r *http.Request) bool {
-	held, err := s.holds(r.Context(), "projects:write")
-	return err == nil && held
 }
 
 // maxLookupQuery is the longest prefix the lookup accepts (the document's maxLength).

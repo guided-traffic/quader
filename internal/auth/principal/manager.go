@@ -759,10 +759,6 @@ func (m *Manager) DisableUser(ctx context.Context, c Caller, name string, o Disa
 		if err := guardRoleHolder(ctx, qs, c, id); err != nil {
 			return err
 		}
-		var last LastAdminGuard
-		if err := last.Arm(ctx, qs, id); err != nil {
-			return err
-		}
 		if o.DormantFor > 0 {
 			dormant, err := qs.IdentityUserStillDormant(ctx, q.IdentityUserStillDormantParams{ID: id, PeriodSecs: o.DormantFor.Seconds()})
 			if err != nil {
@@ -773,9 +769,6 @@ func (m *Manager) DisableUser(ctx context.Context, c Caller, name string, o Disa
 			}
 		}
 		if _, err := qs.IdentitySetPrincipalStatus(ctx, q.IdentitySetPrincipalStatusParams{ID: id, Status: string(StatusDisabled)}); err != nil {
-			return err
-		}
-		if err := last.Check(ctx, qs); err != nil {
 			return err
 		}
 		if err := qs.IdentitySetUserDisabled(ctx, q.IdentitySetUserDisabledParams{ID: id, Reason: o.Reason}); err != nil {
@@ -878,10 +871,6 @@ func (m *Manager) DeleteUser(ctx context.Context, c Caller, name string) error {
 		if err := guardDeclaredBinding(ctx, qs, id, "deleting"); err != nil {
 			return err
 		}
-		var last LastAdminGuard
-		if err := last.Arm(ctx, qs, id); err != nil {
-			return err
-		}
 		tokens, err := qs.IdentityCountTokensOfPrincipal(ctx, id)
 		if err != nil {
 			return err
@@ -908,9 +897,6 @@ func (m *Manager) DeleteUser(ctx context.Context, c Caller, name string) error {
 			return err
 		}
 		if _, err := qs.IdentityDeletePrincipal(ctx, id); err != nil {
-			return err
-		}
-		if err := last.Check(ctx, qs); err != nil {
 			return err
 		}
 		if err := NotifyPrincipals(m.notify, tx, ChangePrincipal, id); err != nil {

@@ -1,9 +1,9 @@
 import { bobPassword, choosePrincipal, expect, expectAccessible, repositories, repositoryApi, signInLocal, signInWithKeycloak, test, ui, unique, watchCsp } from '../support';
 
-// R-UI-047 journey "projects" (R-UI-041, R-AUTHZ-026, Q-AUTHZ-175, Q-AUTHZ-177, Q-AUTHZ-182, Q-AUTHZ-207, Q-AUTHZ-217): the
+// R-UI-047 journey "projects" (R-UI-041, R-AUTHZ-026, Q-AUTHZ-175, Q-AUTHZ-177, Q-AUTHZ-182, Q-AUTHZ-207, Q-AUTHZ-360): the
 // administrator creates a project with an Owner group in the dialog; bob, a member of that group and without any system
 // role, has no admin area, finds the project on the start page and in the project switcher, works inside it (the
-// project's sidebar, Q-UI-129), reads the members and is refused the removal of the last Owner, creates a project policy
+// project's sidebar, Q-UI-129), reads the members and may remove the last Owner, creates a project policy
 // with the principal lookup and a project service account, and issues a token for it that expires.
 //
 // The journey needs the deployed backend of phase 5a (the project API, `authz/me` `projects`, the delegated writes); it was
@@ -120,16 +120,16 @@ test('R-UI-041 an administrator creates a project; a member of its Owner group a
     await nav.getByRole('link', { name: 'Settings', exact: true }).click();
     await expect(bob.getByRole('button', { name: 'Save changes' })).toBeVisible();
     await expect(bob.getByRole('button', { name: 'Delete project' })).toHaveCount(0);
-    // The members screen shows the group as Owner; the last Owner cannot be removed (Q-AUTHZ-217).
+    // The members screen shows the group as Owner; the last Owner can be removed like any other member (Q-AUTHZ-360).
     await nav.getByRole('link', { name: 'Members', exact: true }).click();
     await expect(bob.getByRole('heading', { name: 'Members', level: 1 })).toBeVisible();
     const members = bob.locator('quader-project-members');
     await expect(members.getByRole('rowheader', { name: groupName })).toBeVisible();
-    // A member's one action is the row's word **Remove**, named for the member (R-UI-163); the last Owner's stays, unavailable, with
-    // the reason as its tooltip and accessible description, before the server would refuse it (R-UI-270, R-UI-005).
+    // A member's one action is the row's word **Remove**, named for the member (R-UI-163); the last Owner's acts as every other's.
+    // It is not pressed here: bob holds the role through that group and works on in the project.
     const remove = members.getByRole('button', { name: `Remove group:${groupName}`, exact: true });
-    await expect(remove).toHaveAttribute('aria-disabled', 'true');
-    await expect(remove).toHaveAccessibleDescription(/A project keeps at least one Owner/);
+    await expect(remove).toBeEnabled();
+    await expect(remove).not.toHaveAttribute('aria-disabled', 'true');
     await expectAccessible(bob, 'project members (Owner)');
 
     await nav.getByRole('link', { name: 'Permission policies', exact: true }).click();

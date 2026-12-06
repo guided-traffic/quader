@@ -1,5 +1,5 @@
 // Package project is the domain service of projects (R-AUTHZ-026, Q-AUTHZ-206 to
-// Q-AUTHZ-209, Q-AUTHZ-215 to Q-AUTHZ-217): the projects, their members with one of
+// Q-AUTHZ-209, Q-AUTHZ-215, Q-AUTHZ-216, Q-AUTHZ-360): the projects, their members with one of
 // the four roles, the move of a repository from one project to another (R-REPO-060,
 // Q-REPO-217), and the lookup of users and groups an Owner names as members and in
 // policies.

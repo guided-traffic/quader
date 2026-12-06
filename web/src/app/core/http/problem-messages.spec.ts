@@ -35,8 +35,8 @@ describe('describeProblem', () => {
 
   // >>> M1 ui-b
   it('R-UI-042 the codes of the identity and permission screens are translated and known', () => {
-    const e = new ApiError(409, { code: 'last_admin', detail: 'The last administrator cannot be removed.' }, 'rid-1');
-    expect(describeProblem(e)).toEqual({ text: 'The last administrator binding cannot be removed.', known: true });
+    const e = new ApiError(409, { code: 'auto_join_admin_conflict', detail: 'English detail' }, 'rid-1');
+    expect(describeProblem(e)).toEqual({ text: 'An auto-join group cannot hold the administrator role.', known: true });
     expect(describeProblem(new ApiError(422, { code: 'unknown_principal' }, null)).known).toBe(true);
   });
   // <<< M1 ui-b

@@ -29,8 +29,8 @@ import (
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
-// Projects in the engine and over HTTP (R-AUTHZ-026, R-AUTHZ-028, Q-AUTHZ-207 to Q-AUTHZ-209, Q-AUTHZ-215 to
-// Q-AUTHZ-217, R-REPO-060): the roles of members decide on every replica, project policies are named within their
+// Projects in the engine and over HTTP (R-AUTHZ-026, R-AUTHZ-028, Q-AUTHZ-207 to Q-AUTHZ-209, Q-AUTHZ-215,
+// Q-AUTHZ-216, R-REPO-060): the roles of members decide on every replica, project policies are named within their
 // project and name its repositories by bare key, and a move takes a repository out of its project's roles.
 
 // projectFixture is the setting of the acceptance criteria of R-AUTHZ-026 over HTTP: project web with the Owner
@@ -320,17 +320,17 @@ func TestR_AUTHZ_028_AMemberChangeReachesAnotherReplica(t *testing.T) {
 	bound := poll + time.Second
 	carolSub := sub(p.carol)
 	for trial := range 3 {
-		if _, created, _, err := p.projects.AddMember(ctx, p.root, "web", "user:carol", project.RoleMaintainer, true); err != nil || !created {
+		if _, created, _, err := p.projects.AddMember(ctx, p.root, "web", "user:carol", project.RoleMaintainer); err != nil || !created {
 			t.Fatalf("trial %d: add %v %v", trial, created, err)
 		}
 		waitFor(t, fmt.Sprintf("trial %d: replica b granting delete", trial), bound, func() bool { return p.may(p.b, carolSub, "web/web-npm", authz.Delete) })
-		if _, _, err := p.projects.SetRole(ctx, p.root, "web", "user:carol", project.RoleReader, true); err != nil {
+		if _, _, err := p.projects.SetRole(ctx, p.root, "web", "user:carol", project.RoleReader); err != nil {
 			t.Fatal(err)
 		}
 		waitFor(t, fmt.Sprintf("trial %d: replica b refusing delete after the demotion", trial), bound, func() bool {
 			return !p.may(p.b, carolSub, "web/web-npm", authz.Delete) && p.may(p.b, carolSub, "web/web-npm", authz.Read)
 		})
-		if _, err := p.projects.RemoveMember(ctx, p.root, "web", "user:carol", true); err != nil {
+		if _, err := p.projects.RemoveMember(ctx, p.root, "web", "user:carol"); err != nil {
 			t.Fatal(err)
 		}
 		start := time.Now()
@@ -360,7 +360,7 @@ func TestR_AUTHZ_028_AMemberChangeReachesAnotherReplica(t *testing.T) {
 		if !p.may(p.b, member, "web/web-files", authz.Manage) {
 			t.Fatal("the group member holds no role first")
 		}
-		if _, err := p.projects.RemoveMember(ctx, p.root, "web", "group:web-leads", true); err != nil {
+		if _, err := p.projects.RemoveMember(ctx, p.root, "web", "group:web-leads"); err != nil {
 			t.Fatal(err)
 		}
 		waitFor(t, "replica b refusing the group member", bound, func() bool { return !p.may(p.b, member, "web/web-files", authz.Read) })
@@ -588,7 +588,7 @@ func TestR_AUTHZ_026_AnAutoJoinGroupGrantsNothingInAProject(t *testing.T) {
 		Entries: []authz.Entry{{Principal: "group:everyone", Actions: []string{"read"}}},
 	})
 	problem(t, err, 422, errs.CodePrincipalOutsideProject)
-	_, _, _, err = p.projects.AddMember(ctx, p.root, "web", "group:everyone", project.RoleReader, true)
+	_, _, _, err = p.projects.AddMember(ctx, p.root, "web", "group:everyone", project.RoleReader)
 	problem(t, err, 422, errs.CodePrincipalNotAllowed)
 	if _, _, err := p.a.svc.Create(ctx, p.root, authz.PolicyInput{
 		Name: "web/devs", Project: &web, Resources: authz.Resources{Repositories: []string{"web-npm"}},
@@ -596,7 +596,7 @@ func TestR_AUTHZ_026_AnAutoJoinGroupGrantsNothingInAProject(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, _, err := p.projects.AddMember(ctx, p.root, "shop", "group:developers", project.RoleReader, true); err != nil {
+	if _, _, _, err := p.projects.AddMember(ctx, p.root, "shop", "group:developers", project.RoleReader); err != nil {
 		t.Fatal(err)
 	}
 	member := sub(p.erin, p.devs)

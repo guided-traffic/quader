@@ -2898,8 +2898,9 @@ export interface paths {
         post?: never;
         /**
          * Remove a role binding
-         * @description Removes the binding (`authz.role.unbound`, journaled). Removing the last `admin` binding while
-         *     the local administrator is disabled answers `409 last_admin`; a binding that
+         * @description Removes the binding (`authz.role.unbound`, journaled). The last `admin` binding is removed like
+         *     any other: an installation may run without an administrator, and the local administrator switched
+         *     on in the Helm values is the way back (Q-AUTHZ-360). A binding that
          *     `authz.role_bindings` of the system configuration declares answers `409
          *     role_binding_managed_by_configuration` (R-AUTHZ-010, Q-AUTHZ-170); a binding that does not
          *     exist answers `404`.
@@ -3111,8 +3112,9 @@ export interface paths {
          * @description Makes a user or a group a member of the project with the role in the body, or changes the role of a member
          *     (Q-AUTHZ-207, Q-AUTHZ-208). Idempotent: `201` when the member was added, `200` when it already was one (also with
          *     the same role); the pair needs no `If-Match`. A user or group that does not exist answers `404`. An Owner of the
-         *     project, or a holder of `projects:write`, may call it. The last Owner of a project cannot be demoted:
-         *     `409 last_owner`, unless the caller holds `projects:write` (an administrator of Quader may). Granting or removing
+         *     project, or a holder of `projects:write`, may call it. The last Owner may be demoted: a project may have no
+         *     Owner, and an administrator of Quader assigns a new one (Q-AUTHZ-360). The built-in project `upstream` has no
+         *     members (`409 managed_by_product`). Granting or removing
          *     a role is effective on every replica at once. Records `authz.project.member_added` when the member was added and `authz.project.member_changed` when its role
          *     changed (journaled, R-AUTHZ-031; a change to a lower role narrows), the latter with the previous and the new role.
          */
@@ -3120,9 +3122,9 @@ export interface paths {
         post?: never;
         /**
          * Remove a member from a project
-         * @description Removes the member at once on every replica. A principal that is no member answers `404`. The last Owner of a
-         *     project cannot be removed: `409 last_owner`, unless the caller holds `projects:write`. An Owner may remove
-         *     itself while another Owner remains. Records `authz.project.member_removed`, journaled (R-AUTHZ-031).
+         * @description Removes the member at once on every replica. A principal that is no member answers `404`. The last Owner is
+         *     removed like any other member, an Owner itself too: a project may have no Owner, and an administrator of Quader
+         *     assigns a new one (Q-AUTHZ-360). Records `authz.project.member_removed`, journaled (R-AUTHZ-031).
          */
         delete: operations["removeProjectMember"];
         options?: never;
@@ -30911,7 +30913,6 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

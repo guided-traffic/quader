@@ -28,8 +28,6 @@ export function describeAccessProblem(code: string | null): string | null {
       return $localize`:@@problem.managed_by_scim:This object is managed by SCIM and cannot be changed here.`;
     case 'managed_by_config':
       return $localize`:@@problem.managed_by_config:This object is set in the Helm configuration and can only be changed there.`;
-    case 'last_admin':
-      return $localize`:@@problem.last_admin:The last administrator binding cannot be removed.`;
     case 'auto_join_admin_conflict':
       return $localize`:@@problem.auto_join_admin_conflict:An auto-join group cannot hold the administrator role.`;
     case 'auto_join_member_conflict':

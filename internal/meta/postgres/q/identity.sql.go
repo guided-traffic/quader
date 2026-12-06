@@ -116,30 +116,24 @@ func (q *Queries) IdentityAdminHolderIDs(ctx context.Context, ids []string) ([]s
 }
 
 const identityAdminHolders = `-- name: IdentityAdminHolders :one
-SELECT (SELECT count(*) FROM principal p
-         WHERE p.status = 'active' AND p.kind IN ('user', 'service_account')
-           AND EXISTS (SELECT 1 FROM authz_role_binding b
-                        WHERE b.role = 'admin'
-                          AND (b.principal_id = p.id
-                               OR b.principal_id IN (SELECT m.group_id FROM group_membership m WHERE m.member_id = p.id))))::bigint AS holders,
-       EXISTS (SELECT 1 FROM app_user u JOIN principal p ON p.id = u.principal_id
-                WHERE u.is_break_glass AND p.status = 'active') AS break_glass_active
+SELECT count(*)::bigint AS holders
+  FROM principal p
+ WHERE p.status = 'active' AND p.kind IN ('user', 'service_account')
+   AND EXISTS (SELECT 1 FROM authz_role_binding b
+                WHERE b.role = 'admin'
+                  AND (b.principal_id = p.id
+                       OR b.principal_id IN (SELECT m.group_id FROM group_membership m WHERE m.member_id = p.id)))
 `
 
-type IdentityAdminHoldersRow struct {
-	Holders          int64
-	BreakGlassActive bool
-}
-
 // The active users and service accounts that hold the role admin, directly or
-// through a group, and whether the break-glass administrator can sign in: the
-// last_admin guard of R-AUTHZ-022 counts who can still act as an administrator,
-// not the bindings.
-func (q *Queries) IdentityAdminHolders(ctx context.Context) (IdentityAdminHoldersRow, error) {
+// through a group: who can still act as an administrator, not the bindings. The
+// journal replay prints a line when none is left (R-HA-054); nothing refuses a
+// change because of it (Q-AUTHZ-360).
+func (q *Queries) IdentityAdminHolders(ctx context.Context) (int64, error) {
 	row := q.db.QueryRow(ctx, identityAdminHolders)
-	var i IdentityAdminHoldersRow
-	err := row.Scan(&i.Holders, &i.BreakGlassActive)
-	return i, err
+	var holders int64
+	err := row.Scan(&holders)
+	return holders, err
 }
 
 const identityAdminVia = `-- name: IdentityAdminVia :many
@@ -2154,19 +2148,6 @@ func (q *Queries) IdentityLiveSecretsOf(ctx context.Context, id string) ([]strin
 		return nil, err
 	}
 	return items, nil
-}
-
-const identityLockAdminBindings = `-- name: IdentityLockAdminBindings :exec
-SELECT 1 FROM authz_role_binding WHERE role = 'admin' FOR UPDATE
-`
-
-// Locks the admin role bindings. Every change that can take the role admin from
-// its last holder takes this lock first and counts the holders in a statement
-// of its own afterwards, so two such changes run one after the other and the
-// second sees what the first left (R-AUTHZ-022).
-func (q *Queries) IdentityLockAdminBindings(ctx context.Context) error {
-	_, err := q.db.Exec(ctx, identityLockAdminBindings)
-	return err
 }
 
 const identityLockGroup = `-- name: IdentityLockGroup :many
