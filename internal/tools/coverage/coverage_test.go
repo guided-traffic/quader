@@ -68,7 +68,7 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 	want := map[string][2]int{
 		prioMVP:   {395, 395},
 		prioP1:    {514, 350},
-		prioP2:    {884, 59},
+		prioP2:    {884, 60},
 		prioLater: {374, 2},
 		prioOut:   {72, 0},
 	}
@@ -90,11 +90,11 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		if got := len(m.Features); got != 2239 {
 			t.Errorf("catalog entries: got %d, want 2239", got)
 		}
-		if got := m.countSpecified(m.Features); got != 806 {
-			t.Errorf("listed entries: got %d, want 806", got)
+		if got := m.countSpecified(m.Features); got != 807 {
+			t.Errorf("listed entries: got %d, want 807", got)
 		}
-		if got := m.countOpen(m.Features); got != 1433 {
-			t.Errorf("not listed entries: got %d, want 1433", got)
+		if got := m.countOpen(m.Features); got != 1432 {
+			t.Errorf("not listed entries: got %d, want 1432", got)
 		}
 	})
 	t.Run("E0.8 requirement counts", func(t *testing.T) {
@@ -252,8 +252,10 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// 1456 since a Bastion's cache hits count as downloads at the main installation (R-BAS-140, one P1 requirement of W82-E).
 		// 1457 since the cleanup rules have their screens (R-UI-282, one P1 requirement of W82-C).
 		// 1458 since a runtime's end of life caps a package's grade (R-VULN-056, one P1 requirement of W43-A).
-		if len(m.Reqs) != 1458 || count[prioMVP] != 752 || count[prioP1] != 667 || count[prioP2] != 38 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1458 (752, 667, 38)",
+		// 1459 since the local administrator has a second factor (R-AUTH-048, one MVP requirement of W25-A, covering the P2 entry
+		// IAM-039).
+		if len(m.Reqs) != 1459 || count[prioMVP] != 753 || count[prioP1] != 667 || count[prioP2] != 38 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1459 (753, 667, 38)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

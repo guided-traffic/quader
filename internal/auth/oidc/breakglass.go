@@ -14,8 +14,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgtype"
-
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/session"
 	"github.com/guided-traffic/quader/internal/config"
@@ -565,6 +563,10 @@ func (b *BreakGlass) invalid() error {
 	return errs.E(errs.Unauthenticated, errs.CodeInvalidCredentials, "The username or the password is wrong.")
 }
 
+// claimMargin is how much longer than its challenge a claim is kept: the claim's expiry is reckoned on the database's clock, the
+// challenge's on the replica's, and a claim must not go while its challenge still opens on a replica whose clock is behind.
+const claimMargin = time.Minute
+
 // checkKey is the second factor of a sign-in (R-AUTH-048). Without a declared key it passes with no key. With one it opens the
 // challenge cookie, verifies the assertion against the declared keys and claims the challenge in PostgreSQL, so an assertion is
 // accepted once on whichever replica; it returns the key's name. A refusal is recorded as a failed auth.breakglass.login with
@@ -589,7 +591,7 @@ func (b *BreakGlass) checkKey(ctx context.Context, in LocalLoginInput) (string, 
 	err := b.s.o.DB.Read(ctx, func(db q.DBTX) error {
 		var err error
 		claimed, err = q.New(db).ClaimBreakGlassChallenge(ctx, q.ClaimBreakGlassChallengeParams{
-			ChallengeSha256: sum[:], ExpiresAt: pgtype.Timestamptz{Time: expires, Valid: true},
+			ChallengeSha256: sum[:], KeepS: (expires.Sub(b.s.now()) + claimMargin).Seconds(),
 		})
 		return err
 	})

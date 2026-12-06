@@ -415,11 +415,12 @@ RETURNING id::text AS id;
 -- name: ClaimBreakGlassChallenge :many
 -- A local administrator sign-in whose security-key assertion was accepted claims its challenge (R-AUTH-048, Q-AUTH-618): one row
 -- comes back for the first claim, none for an assertion that was used already, on whichever replica. The expired claims are
--- deleted in the same statement, so the table holds at most the challenges of the last two minutes.
+-- deleted in the same statement, so the table holds at most the challenges of the last few minutes. keep_s is how long the claim
+-- outlives the statement on the database's clock: the challenge's remaining life plus a margin for the replica's clock.
 WITH expired AS (
     DELETE FROM break_glass_challenge_used WHERE expires_at < now()
 )
 INSERT INTO break_glass_challenge_used (challenge_sha256, expires_at)
-VALUES (sqlc.arg(challenge_sha256)::bytea, sqlc.arg(expires_at)::timestamptz)
+VALUES (sqlc.arg(challenge_sha256)::bytea, now() + make_interval(secs => sqlc.arg(keep_s)::float8))
 ON CONFLICT (challenge_sha256) DO NOTHING
 RETURNING challenge_sha256;
