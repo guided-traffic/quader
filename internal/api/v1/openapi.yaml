@@ -235,7 +235,8 @@ tags:
   - name: search
     description: |
       The suggestions of the UI's search field (R-API-060 to R-API-064): the best matches of a text per kind, among what the
-      caller may read. The results page of the field reads the lists of repositories, packages and projects with `q`.
+      caller may read. The results page of the field reads the lists of repositories, packages and projects with `q`, and the
+      file search (R-API-028).
   # <<< T-22 search
   #
 security:
@@ -21819,7 +21820,7 @@ paths:
     get:
       operationId: getSearchSuggestions
       tags: [search]
-      summary: Suggest repositories, packages, projects, users, groups, service accounts and tokens for a text
+      summary: Suggest repositories, packages, projects, files, users, groups, service accounts and tokens for a text
       description: |
         The suggestions of the UI's search field (R-API-060): in one request, the best `limit` matches of `q` for each kind of
         `kind`, among what the caller may read (R-API-061), ranked by R-API-062. The answer holds one member per kind asked
@@ -21830,7 +21831,12 @@ paths:
         Each kind follows the read rule of its list: a repository the caller may read, or that the request's endpoint exposes
         to a holder of `repositories:read-config` or to an Owner of its project; a package with a live, served version the
         caller may read (in a repository read in part, its document and the repository's patterns decide); a project the
-        caller is a member of, holds `projects:read` for, or whose level admits it. The suggestions are filtered before they
+        caller is a member of, holds `projects:read` for, or whose level admits it; a file by the rule of
+        `GET /api/v1/search/items` (R-API-028). A package and a file are matched on the ladder of R-API-062 (equal, prefix, word
+        start, a part of 3 characters or more, a similar name of 4 or more). A text that is a checksum (the forms of the file
+        search's `checksum`) suggests the files with that content, of every format. A file of a format with package names is
+        suggested by its name only when `kind` does not ask for packages as well, which find it as its package (Q-API-501). The
+        suggestions are filtered before they
         are cut, `hideExistence` changes nothing here, and a repository's or a package's project is named by its key only.
         `kind` `user`, `group` or `service_account` needs `identities:read`: without it the answer is `403` before any lookup,
         the same for every `q`. These three kinds are what the fields of the admin area that name a principal search
@@ -21855,13 +21861,14 @@ paths:
           description: |
             The kinds to suggest, repeated or comma-separated; `repository,package,project` when absent. `documentation` suggests
             modules, plugins and roles of the newest version of the collections the caller may read, by the rule of
-            `GET /api/v1/search/documentation` (R-ANS-058). An unknown kind answers `400 malformed_request`; `user`, `group` and
+            `GET /api/v1/search/documentation` (R-ANS-058); `file` suggests files by the rule of `GET /api/v1/search/items`. An unknown
+            kind answers `400 malformed_request`; `user`, `group` and
             `service_account` need `identities:read`, `token` needs `tokens:read` (`403` otherwise).
           schema:
             type: array
             items:
               type: string
-              enum: [repository, package, project, documentation, user, group, service_account, token]
+              enum: [repository, package, project, documentation, file, user, group, service_account, token]
           style: form
           explode: true
         - name: limit
@@ -21951,6 +21958,180 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/search/items:
+    get:
+      operationId: searchItems
+      tags: [search]
+      summary: Find files by name, checksum or path across repositories
+      description: |
+        The file search (R-API-028): the files of every format that the repositories' Files pages list, across the repositories the
+        caller may read, one row per stored copy. A file of a remote repository is found while it is cached. A virtual repository named
+        in `repository` stands for its members, each file decided as a read through it and shown under the member that holds it.
+
+        A row is decided as the Files listing decides an entry: a repository the caller reads whole gives every file, one it reads in
+        part the files it may list on the coordinate its format gives the path. A level that admits only artifact reads by path (an
+        unlisted repository, formats/generic.md R-GENERIC-018) finds nothing here. An endpoint's exposure narrows the rows as it narrows
+        the listing (R-EP-014). No total is answered, so a file the caller may not read changes nothing in the answer.
+
+        `name` is matched case-insensitively on a ladder, best first (Q-API-500): the name equals the text, starts with it, has a word
+        that starts with it, holds it anywhere (a text of 3 characters or more), or has a word like it (a text of 4 characters or more;
+        a typo, a letter missing or one too many). The default order `relevance` ranks the rows by that ladder and within a rung by
+        name, the similar ones by how similar they are; each row says its rung in `match`.
+
+        One of `name` (2 to 100 characters), `checksum` or a selective `pathGlob` is required, else `400 malformed_request` with the
+        field error `filter_required`. A page reads a bounded number of rows; where the caller may read few of them, a page holds fewer
+        rows than `limit` and still carries a `nextCursor`. The request costs a bounded number of statements per page (R-API-064).
+      x-quader-permission:
+        public: true
+      parameters:
+        - name: name
+          in: query
+          description: |
+            A text of the file name, 2 to 100 characters after trimming, matched case-insensitively (Unicode simple case folding,
+            Q-HA-511) on the ladder above.
+          schema:
+            type: string
+        - name: checksum
+          in: query
+          description: |
+            A checksum of the content: hexadecimal of 32 (MD5), 40 (SHA-1), 64 (SHA-256) or 128 (SHA-512) characters in either case,
+            `sha256:<hex>`, or an npm integrity `sha512-<base64>` or `sha1-<base64>`. Any other text answers `400 malformed_request`.
+          schema:
+            type: string
+        - name: pathGlob
+          in: query
+          description: |
+            A glob over the path, case-sensitive: `*` any characters within a segment, `**` any segments, `?` one character. It is
+            selective with a literal first segment and `repository`, or with a literal of 3 characters or more in its last segment
+            (`**/*.msi`); at most 1024 characters.
+          schema:
+            type: string
+        - name: repository
+          in: query
+          description: A qualified repository name `<projectKey>/<repoKey>`, repeated or comma-separated; a virtual repository stands for its members.
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: true
+        - name: project
+          in: query
+          description: A project key; only the repositories of that project.
+          schema:
+            type: string
+        - name: format
+          in: query
+          description: Formats, repeated or comma-separated.
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: true
+        - name: class
+          in: query
+          description: Classes of repository, `local` or `remote`, repeated or comma-separated.
+          schema:
+            type: array
+            items:
+              type: string
+              enum: [local, remote]
+          style: form
+          explode: true
+        - name: createdFrom
+          in: query
+          description: Stored at or after this time (RFC 3339).
+          schema:
+            type: string
+            format: date-time
+        - name: createdTo
+          in: query
+          description: Stored before this time (RFC 3339).
+          schema:
+            type: string
+            format: date-time
+        - name: modifiedFrom
+          in: query
+          description: Last changed at or after this time (RFC 3339).
+          schema:
+            type: string
+            format: date-time
+        - name: modifiedTo
+          in: query
+          description: Last changed before this time (RFC 3339).
+          schema:
+            type: string
+            format: date-time
+        - name: lastDownloadedFrom
+          in: query
+          description: Last downloaded at or after this time (RFC 3339).
+          schema:
+            type: string
+            format: date-time
+        - name: lastDownloadedTo
+          in: query
+          description: Last downloaded before this time (RFC 3339); a file never downloaded is not kept.
+          schema:
+            type: string
+            format: date-time
+        - name: notDownloadedSince
+          in: query
+          description: Never downloaded, or last downloaded before this time (RFC 3339).
+          schema:
+            type: string
+            format: date-time
+        - name: sort
+          in: query
+          description: |
+            `relevance` (default): the ladder of `name`, then the name; without `name` the order of the name. `name`: the folded name
+            in byte order, every rung together. `modifiedAt` and `-modifiedAt`: the time of the last change, oldest or newest first.
+            Every order ends with the row's identity, so a page is stable.
+          schema:
+            type: string
+            enum: [relevance, name, modifiedAt, -modifiedAt]
+            default: relevance
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of files.
+          headers:
+            Link:
+              $ref: "#/components/headers/Link"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileHitList"
+              example:
+                items:
+                  - project: web
+                    repository: generic-local
+                    format: generic
+                    path: installers/1.4/QuaderSetup.msi
+                    name: QuaderSetup.msi
+                    size: 48211
+                    mediaType: application/x-msi
+                    createdAt: "2026-12-01T09:12:44Z"
+                    modifiedAt: "2026-12-01T09:12:44Z"
+                    sha256: 9f2c1d0b6a1e7b6f0c4e2a9d8b7f6e5d4c3b2a1908f7e6d5c4b3a2918f7e6d5c
+                    match: part
+                    package: null
+                    contentUrl: /api/v1/projects/web/repositories/generic-local/content/installers/1.4/QuaderSetup.msi
+                    downloadUrl: https://quader.example.com/files/web/generic-local/installers/1.4/QuaderSetup.msi
+                nextCursor: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
@@ -43775,6 +43956,8 @@ components:
           $ref: "#/components/schemas/ProjectSuggestions"
         documentation:
           $ref: "#/components/schemas/DocumentationSuggestions"
+        files:
+          $ref: "#/components/schemas/FileSuggestions"
         users:
           $ref: "#/components/schemas/UserSuggestions"
         groups:
@@ -43943,6 +44126,124 @@ components:
         class:
           type: string
           enum: [local, remote, virtual]
+    FileSuggestions:
+      type: object
+      additionalProperties: false
+      required: [items, more]
+      properties:
+        items:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/FileSuggestion"
+        more:
+          type: boolean
+          description: A readable match was left out (R-API-061); never `true` because of a file the caller may not read.
+    FileSuggestion:
+      type: object
+      additionalProperties: false
+      description: A file of the suggestions (R-API-060), ranked as the file search ranks it; its page is its folder's page in its repository.
+      required: [project, repository, format, path, name]
+      properties:
+        project:
+          type: string
+          description: The key of the project of `repository` (Q-API-277).
+        repository:
+          type: string
+          description: The key, within `project`, of the repository that holds the file.
+        format:
+          type: string
+        path:
+          type: string
+        name:
+          type: string
+          description: The file's name, the last segment of `path`.
+        match:
+          $ref: "#/components/schemas/NameMatch"
+    NameMatch:
+      type: string
+      enum: [exact, prefix, word, part, similar]
+      description: |
+        The rung of the ladder a name matched the text on (R-API-062, Q-API-500): equal; starts with it; a word starts with it; holds it
+        elsewhere; a word is like it (pg_trgm's strict word similarity of at least 0.5). Absent where no name was asked.
+    FileHitList:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FileHit"
+        nextCursor:
+          type: [string, "null"]
+    FileHit:
+      type: object
+      additionalProperties: false
+      description: |
+        A file of the file search (R-API-028): one stored copy, in the repository that holds it. The same for every format.
+      required: [project, repository, format, path, name, size, mediaType, createdAt, modifiedAt, sha256, package, contentUrl, downloadUrl]
+      properties:
+        project:
+          type: string
+          description: The key of the project of `repository` (Q-API-277).
+        repository:
+          type: string
+          description: The key, within `project`, of the repository that holds the file; for a virtual repository asked, the member.
+        format:
+          type: string
+        path:
+          type: string
+        name:
+          type: string
+          description: The file's name, the last segment of `path`.
+        size:
+          type: integer
+          format: int64
+          minimum: 0
+        mediaType:
+          type: string
+          description: "`application/octet-stream` when none was recorded."
+        createdAt:
+          type: string
+          format: date-time
+        modifiedAt:
+          type: string
+          format: date-time
+        sha256:
+          type: string
+        match:
+          $ref: "#/components/schemas/NameMatch"
+        package:
+          description: The package and version the file belongs to, null for a file of none (a generic file, an image's layer).
+          oneOf:
+            - $ref: "#/components/schemas/FileHitPackage"
+            - type: "null"
+        contentUrl:
+          type: string
+          description: The relative URL of the content route of the file, which the session cookie authenticates (R-API-025, Q-UI-106).
+        downloadUrl:
+          type: string
+          description: The file's URL below `/files/` at the base URL of the request.
+        malware:
+          $ref: "#/components/schemas/MalwareStatus"
+          description: The member of a file (R-MAL-039, Q-API-466); absent for a generated file and while the scanning is off.
+    FileHitPackage:
+      type: object
+      additionalProperties: false
+      required: [id, name, key, version]
+      properties:
+        id:
+          type: string
+          description: The identifier of `GET /api/v1/packages/{packageId}`.
+        name:
+          type: string
+          description: The package's display name.
+        key:
+          type: string
+          description: The normalized name, the one the package's address uses.
+        version:
+          type: string
     PackageSuggestions:
       type: object
       additionalProperties: false

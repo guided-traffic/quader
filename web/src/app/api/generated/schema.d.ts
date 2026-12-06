@@ -8797,7 +8797,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Suggest repositories, packages, projects, users, groups, service accounts and tokens for a text
+         * Suggest repositories, packages, projects, files, users, groups, service accounts and tokens for a text
          * @description The suggestions of the UI's search field (R-API-060): in one request, the best `limit` matches of `q` for each kind of
          *     `kind`, among what the caller may read (R-API-061), ranked by R-API-062. The answer holds one member per kind asked
          *     and none for a kind not asked; each member's `more` is `true` when the kind left out a readable match it found. It is
@@ -8807,7 +8807,12 @@ export interface paths {
          *     Each kind follows the read rule of its list: a repository the caller may read, or that the request's endpoint exposes
          *     to a holder of `repositories:read-config` or to an Owner of its project; a package with a live, served version the
          *     caller may read (in a repository read in part, its document and the repository's patterns decide); a project the
-         *     caller is a member of, holds `projects:read` for, or whose level admits it. The suggestions are filtered before they
+         *     caller is a member of, holds `projects:read` for, or whose level admits it; a file by the rule of
+         *     `GET /api/v1/search/items` (R-API-028). A package and a file are matched on the ladder of R-API-062 (equal, prefix, word
+         *     start, a part of 3 characters or more, a similar name of 4 or more). A text that is a checksum (the forms of the file
+         *     search's `checksum`) suggests the files with that content, of every format. A file of a format with package names is
+         *     suggested by its name only when `kind` does not ask for packages as well, which find it as its package (Q-API-501). The
+         *     suggestions are filtered before they
          *     are cut, `hideExistence` changes nothing here, and a repository's or a package's project is named by its key only.
          *     `kind` `user`, `group` or `service_account` needs `identities:read`: without it the answer is `403` before any lookup,
          *     the same for every `q`. These three kinds are what the fields of the admin area that name a principal search
@@ -8846,6 +8851,42 @@ export interface paths {
          *     entries).
          */
         get: operations["searchDocumentation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/search/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find files by name, checksum or path across repositories
+         * @description The file search (R-API-028): the files of every format that the repositories' Files pages list, across the repositories the
+         *     caller may read, one row per stored copy. A file of a remote repository is found while it is cached. A virtual repository named
+         *     in `repository` stands for its members, each file decided as a read through it and shown under the member that holds it.
+         *
+         *     A row is decided as the Files listing decides an entry: a repository the caller reads whole gives every file, one it reads in
+         *     part the files it may list on the coordinate its format gives the path. A level that admits only artifact reads by path (an
+         *     unlisted repository, formats/generic.md R-GENERIC-018) finds nothing here. An endpoint's exposure narrows the rows as it narrows
+         *     the listing (R-EP-014). No total is answered, so a file the caller may not read changes nothing in the answer.
+         *
+         *     `name` is matched case-insensitively on a ladder, best first (Q-API-500): the name equals the text, starts with it, has a word
+         *     that starts with it, holds it anywhere (a text of 3 characters or more), or has a word like it (a text of 4 characters or more;
+         *     a typo, a letter missing or one too many). The default order `relevance` ranks the rows by that ladder and within a rung by
+         *     name, the similar ones by how similar they are; each row says its rung in `match`.
+         *
+         *     One of `name` (2 to 100 characters), `checksum` or a selective `pathGlob` is required, else `400 malformed_request` with the
+         *     field error `filter_required`. A page reads a bounded number of rows; where the caller may read few of them, a page holds fewer
+         *     rows than `limit` and still carries a `nextCursor`. The request costs a bounded number of statements per page (R-API-064).
+         */
+        get: operations["searchItems"];
         put?: never;
         post?: never;
         delete?: never;
@@ -22184,6 +22225,7 @@ export interface components {
             packages?: components["schemas"]["PackageSuggestions"];
             projects?: components["schemas"]["ProjectSuggestions"];
             documentation?: components["schemas"]["DocumentationSuggestions"];
+            files?: components["schemas"]["FileSuggestions"];
             users?: components["schemas"]["UserSuggestions"];
             groups?: components["schemas"]["GroupSuggestions"];
             serviceAccounts?: components["schemas"]["ServiceAccountSuggestions"];
@@ -22271,6 +22313,71 @@ export interface components {
             format: string;
             /** @enum {string} */
             class: "local" | "remote" | "virtual";
+        };
+        FileSuggestions: {
+            items: components["schemas"]["FileSuggestion"][];
+            /** @description A readable match was left out (R-API-061); never `true` because of a file the caller may not read. */
+            more: boolean;
+        };
+        /** @description A file of the suggestions (R-API-060), ranked as the file search ranks it; its page is its folder's page in its repository. */
+        FileSuggestion: {
+            /** @description The key of the project of `repository` (Q-API-277). */
+            project: string;
+            /** @description The key, within `project`, of the repository that holds the file. */
+            repository: string;
+            format: string;
+            path: string;
+            /** @description The file's name, the last segment of `path`. */
+            name: string;
+            match?: components["schemas"]["NameMatch"];
+        };
+        /**
+         * @description The rung of the ladder a name matched the text on (R-API-062, Q-API-500): equal; starts with it; a word starts with it; holds it
+         *     elsewhere; a word is like it (pg_trgm's strict word similarity of at least 0.5). Absent where no name was asked.
+         * @enum {string}
+         */
+        NameMatch: "exact" | "prefix" | "word" | "part" | "similar";
+        FileHitList: {
+            items: components["schemas"]["FileHit"][];
+            nextCursor: string | null;
+        };
+        /** @description A file of the file search (R-API-028): one stored copy, in the repository that holds it. The same for every format. */
+        FileHit: {
+            /** @description The key of the project of `repository` (Q-API-277). */
+            project: string;
+            /** @description The key, within `project`, of the repository that holds the file; for a virtual repository asked, the member. */
+            repository: string;
+            format: string;
+            path: string;
+            /** @description The file's name, the last segment of `path`. */
+            name: string;
+            /** Format: int64 */
+            size: number;
+            /** @description `application/octet-stream` when none was recorded. */
+            mediaType: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            modifiedAt: string;
+            sha256: string;
+            match?: components["schemas"]["NameMatch"];
+            /** @description The package and version the file belongs to, null for a file of none (a generic file, an image's layer). */
+            package: components["schemas"]["FileHitPackage"] | null;
+            /** @description The relative URL of the content route of the file, which the session cookie authenticates (R-API-025, Q-UI-106). */
+            contentUrl: string;
+            /** @description The file's URL below `/files/` at the base URL of the request. */
+            downloadUrl: string;
+            /** @description The member of a file (R-MAL-039, Q-API-466); absent for a generated file and while the scanning is off. */
+            malware?: components["schemas"]["MalwareStatus"];
+        };
+        FileHitPackage: {
+            /** @description The identifier of `GET /api/v1/packages/{packageId}`. */
+            id: string;
+            /** @description The package's display name. */
+            name: string;
+            /** @description The normalized name, the one the package's address uses. */
+            key: string;
+            version: string;
         };
         PackageSuggestions: {
             items: components["schemas"]["PackageSuggestion"][];
@@ -41879,10 +41986,11 @@ export interface operations {
                 /**
                  * @description The kinds to suggest, repeated or comma-separated; `repository,package,project` when absent. `documentation` suggests
                  *     modules, plugins and roles of the newest version of the collections the caller may read, by the rule of
-                 *     `GET /api/v1/search/documentation` (R-ANS-058). An unknown kind answers `400 malformed_request`; `user`, `group` and
+                 *     `GET /api/v1/search/documentation` (R-ANS-058); `file` suggests files by the rule of `GET /api/v1/search/items`. An unknown
+                 *     kind answers `400 malformed_request`; `user`, `group` and
                  *     `service_account` need `identities:read`, `token` needs `tokens:read` (`403` otherwise).
                  */
-                kind?: ("repository" | "package" | "project" | "documentation" | "user" | "group" | "service_account" | "token")[];
+                kind?: ("repository" | "package" | "project" | "documentation" | "file" | "user" | "group" | "service_account" | "token")[];
                 /** @description Suggestions per kind, 1 to 10; else `400 malformed_request`. */
                 limit?: number;
             };
@@ -41976,6 +42084,105 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    searchItems: {
+        parameters: {
+            query?: {
+                /**
+                 * @description A text of the file name, 2 to 100 characters after trimming, matched case-insensitively (Unicode simple case folding,
+                 *     Q-HA-511) on the ladder above.
+                 */
+                name?: string;
+                /**
+                 * @description A checksum of the content: hexadecimal of 32 (MD5), 40 (SHA-1), 64 (SHA-256) or 128 (SHA-512) characters in either case,
+                 *     `sha256:<hex>`, or an npm integrity `sha512-<base64>` or `sha1-<base64>`. Any other text answers `400 malformed_request`.
+                 */
+                checksum?: string;
+                /**
+                 * @description A glob over the path, case-sensitive: `*` any characters within a segment, `**` any segments, `?` one character. It is
+                 *     selective with a literal first segment and `repository`, or with a literal of 3 characters or more in its last segment
+                 *     (`**\/*.msi`); at most 1024 characters.
+                 */
+                pathGlob?: string;
+                /** @description A qualified repository name `<projectKey>/<repoKey>`, repeated or comma-separated; a virtual repository stands for its members. */
+                repository?: string[];
+                /** @description A project key; only the repositories of that project. */
+                project?: string;
+                /** @description Formats, repeated or comma-separated. */
+                format?: string[];
+                /** @description Classes of repository, `local` or `remote`, repeated or comma-separated. */
+                class?: ("local" | "remote")[];
+                /** @description Stored at or after this time (RFC 3339). */
+                createdFrom?: string;
+                /** @description Stored before this time (RFC 3339). */
+                createdTo?: string;
+                /** @description Last changed at or after this time (RFC 3339). */
+                modifiedFrom?: string;
+                /** @description Last changed before this time (RFC 3339). */
+                modifiedTo?: string;
+                /** @description Last downloaded at or after this time (RFC 3339). */
+                lastDownloadedFrom?: string;
+                /** @description Last downloaded before this time (RFC 3339); a file never downloaded is not kept. */
+                lastDownloadedTo?: string;
+                /** @description Never downloaded, or last downloaded before this time (RFC 3339). */
+                notDownloadedSince?: string;
+                /**
+                 * @description `relevance` (default): the ladder of `name`, then the name; without `name` the order of the name. `name`: the folded name
+                 *     in byte order, every rung together. `modifiedAt` and `-modifiedAt`: the time of the last change, oldest or newest first.
+                 *     Every order ends with the row's identity, so a page is stable.
+                 */
+                sort?: "relevance" | "name" | "modifiedAt" | "-modifiedAt";
+                /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of files. */
+            200: {
+                headers: {
+                    Link: components["headers"]["Link"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "project": "web",
+                     *           "repository": "generic-local",
+                     *           "format": "generic",
+                     *           "path": "installers/1.4/QuaderSetup.msi",
+                     *           "name": "QuaderSetup.msi",
+                     *           "size": 48211,
+                     *           "mediaType": "application/x-msi",
+                     *           "createdAt": "2026-12-01T09:12:44Z",
+                     *           "modifiedAt": "2026-12-01T09:12:44Z",
+                     *           "sha256": "9f2c1d0b6a1e7b6f0c4e2a9d8b7f6e5d4c3b2a1908f7e6d5c4b3a2918f7e6d5c",
+                     *           "match": "part",
+                     *           "package": null,
+                     *           "contentUrl": "/api/v1/projects/web/repositories/generic-local/content/installers/1.4/QuaderSetup.msi",
+                     *           "downloadUrl": "https://quader.example.com/files/web/generic-local/installers/1.4/QuaderSetup.msi"
+                     *         }
+                     *       ],
+                     *       "nextCursor": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["FileHitList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            412: components["responses"]["PreconditionFailed"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

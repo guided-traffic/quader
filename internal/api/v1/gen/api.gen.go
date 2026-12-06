@@ -3913,6 +3913,33 @@ func (e MirrorStatusState) Valid() bool {
 	}
 }
 
+// Defines values for NameMatch.
+const (
+	NameMatchExact   NameMatch = "exact"
+	NameMatchPart    NameMatch = "part"
+	NameMatchPrefix  NameMatch = "prefix"
+	NameMatchSimilar NameMatch = "similar"
+	NameMatchWord    NameMatch = "word"
+)
+
+// Valid indicates whether the value is a known member of the NameMatch enum.
+func (e NameMatch) Valid() bool {
+	switch e {
+	case NameMatchExact:
+		return true
+	case NameMatchPart:
+		return true
+	case NameMatchPrefix:
+		return true
+	case NameMatchSimilar:
+		return true
+	case NameMatchWord:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NamespaceClaimCovers.
 const (
 	NamespaceClaimCoversAll  NamespaceClaimCovers = "all"
@@ -6375,16 +6402,16 @@ func (e SignatureGateViewDecision) Valid() bool {
 
 // Defines values for SignatureImpactBound.
 const (
-	Exact SignatureImpactBound = "exact"
-	Upper SignatureImpactBound = "upper"
+	SignatureImpactBoundExact SignatureImpactBound = "exact"
+	SignatureImpactBoundUpper SignatureImpactBound = "upper"
 )
 
 // Valid indicates whether the value is a known member of the SignatureImpactBound enum.
 func (e SignatureImpactBound) Valid() bool {
 	switch e {
-	case Exact:
+	case SignatureImpactBoundExact:
 		return true
-	case Upper:
+	case SignatureImpactBoundUpper:
 		return true
 	default:
 		return false
@@ -10492,9 +10519,52 @@ func (e ListRepositoriesParamsView) Valid() bool {
 	}
 }
 
+// Defines values for SearchItemsParamsClass.
+const (
+	SearchItemsParamsClassLocal  SearchItemsParamsClass = "local"
+	SearchItemsParamsClassRemote SearchItemsParamsClass = "remote"
+)
+
+// Valid indicates whether the value is a known member of the SearchItemsParamsClass enum.
+func (e SearchItemsParamsClass) Valid() bool {
+	switch e {
+	case SearchItemsParamsClassLocal:
+		return true
+	case SearchItemsParamsClassRemote:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SearchItemsParamsSort.
+const (
+	SearchItemsParamsSortMinusModifiedAt SearchItemsParamsSort = "-modifiedAt"
+	SearchItemsParamsSortModifiedAt      SearchItemsParamsSort = "modifiedAt"
+	SearchItemsParamsSortName            SearchItemsParamsSort = "name"
+	SearchItemsParamsSortRelevance       SearchItemsParamsSort = "relevance"
+)
+
+// Valid indicates whether the value is a known member of the SearchItemsParamsSort enum.
+func (e SearchItemsParamsSort) Valid() bool {
+	switch e {
+	case SearchItemsParamsSortMinusModifiedAt:
+		return true
+	case SearchItemsParamsSortModifiedAt:
+		return true
+	case SearchItemsParamsSortName:
+		return true
+	case SearchItemsParamsSortRelevance:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetSearchSuggestionsParamsKind.
 const (
 	GetSearchSuggestionsParamsKindDocumentation  GetSearchSuggestionsParamsKind = "documentation"
+	GetSearchSuggestionsParamsKindFile           GetSearchSuggestionsParamsKind = "file"
 	GetSearchSuggestionsParamsKindGroup          GetSearchSuggestionsParamsKind = "group"
 	GetSearchSuggestionsParamsKindPackage        GetSearchSuggestionsParamsKind = "package"
 	GetSearchSuggestionsParamsKindProject        GetSearchSuggestionsParamsKind = "project"
@@ -10508,6 +10578,8 @@ const (
 func (e GetSearchSuggestionsParamsKind) Valid() bool {
 	switch e {
 	case GetSearchSuggestionsParamsKindDocumentation:
+		return true
+	case GetSearchSuggestionsParamsKindFile:
 		return true
 	case GetSearchSuggestionsParamsKindGroup:
 		return true
@@ -15627,6 +15699,62 @@ type FieldError struct {
 	Repository *string `json:"repository,omitempty"`
 }
 
+// FileHit A file of the file search (R-API-028): one stored copy, in the repository that holds it. The same for every format.
+type FileHit struct {
+	// ContentUrl The relative URL of the content route of the file, which the session cookie authenticates (R-API-025, Q-UI-106).
+	ContentUrl string    `json:"contentUrl"`
+	CreatedAt  time.Time `json:"createdAt"`
+
+	// DownloadUrl The file's URL below `/files/` at the base URL of the request.
+	DownloadUrl string `json:"downloadUrl"`
+	Format      string `json:"format"`
+
+	// Malware The member of a file (R-MAL-039, Q-API-466); absent for a generated file and while the scanning is off.
+	Malware *MalwareStatus `json:"malware,omitempty"`
+
+	// Match The rung of the ladder a name matched the text on (R-API-062, Q-API-500): equal; starts with it; a word starts with it; holds it
+	// elsewhere; a word is like it (pg_trgm's strict word similarity of at least 0.5). Absent where no name was asked.
+	Match *NameMatch `json:"match,omitempty"`
+
+	// MediaType `application/octet-stream` when none was recorded.
+	MediaType  string    `json:"mediaType"`
+	ModifiedAt time.Time `json:"modifiedAt"`
+
+	// Name The file's name, the last segment of `path`.
+	Name string `json:"name"`
+
+	// Package The package and version the file belongs to, null for a file of none (a generic file, an image's layer).
+	Package *FileHitPackage `json:"package"`
+	Path    string          `json:"path"`
+
+	// Project The key of the project of `repository` (Q-API-277).
+	Project string `json:"project"`
+
+	// Repository The key, within `project`, of the repository that holds the file; for a virtual repository asked, the member.
+	Repository string `json:"repository"`
+	Sha256     string `json:"sha256"`
+	Size       int64  `json:"size"`
+}
+
+// FileHitList defines model for FileHitList.
+type FileHitList struct {
+	Items      []FileHit `json:"items"`
+	NextCursor *string   `json:"nextCursor"`
+}
+
+// FileHitPackage defines model for FileHitPackage.
+type FileHitPackage struct {
+	// Id The identifier of `GET /api/v1/packages/{packageId}`.
+	Id string `json:"id"`
+
+	// Key The normalized name, the one the package's address uses.
+	Key string `json:"key"`
+
+	// Name The package's display name.
+	Name    string `json:"name"`
+	Version string `json:"version"`
+}
+
 // FileLink A link to one stored file (storage.md R-STOR-112, R-API-088). `url` and `address` carry the link itself: in the answer of
 // its creation and of `GET …/links/{linkId}` while it is live, `null` everywhere else.
 type FileLink struct {
@@ -15668,6 +15796,33 @@ type FileLinkState string
 // FileLinkList defines model for FileLinkList.
 type FileLinkList struct {
 	Items []FileLink `json:"items"`
+}
+
+// FileSuggestion A file of the suggestions (R-API-060), ranked as the file search ranks it; its page is its folder's page in its repository.
+type FileSuggestion struct {
+	Format string `json:"format"`
+
+	// Match The rung of the ladder a name matched the text on (R-API-062, Q-API-500): equal; starts with it; a word starts with it; holds it
+	// elsewhere; a word is like it (pg_trgm's strict word similarity of at least 0.5). Absent where no name was asked.
+	Match *NameMatch `json:"match,omitempty"`
+
+	// Name The file's name, the last segment of `path`.
+	Name string `json:"name"`
+	Path string `json:"path"`
+
+	// Project The key of the project of `repository` (Q-API-277).
+	Project string `json:"project"`
+
+	// Repository The key, within `project`, of the repository that holds the file.
+	Repository string `json:"repository"`
+}
+
+// FileSuggestions defines model for FileSuggestions.
+type FileSuggestions struct {
+	Items []FileSuggestion `json:"items"`
+
+	// More A readable match was left out (R-API-061); never `true` because of a file the caller may not read.
+	More bool `json:"more"`
 }
 
 // FormatClient defines model for FormatClient.
@@ -17654,6 +17809,10 @@ type MoveRepositoryRequest struct {
 	// Project The key of the target project. The project of the path itself is allowed, and the answer is `200` with nothing changed.
 	Project string `json:"project"`
 }
+
+// NameMatch The rung of the ladder a name matched the text on (R-API-062, Q-API-500): equal; starts with it; a word starts with it; holds it
+// elsewhere; a word is like it (pg_trgm's strict word similarity of at least 0.5). Absent where no name was asked.
+type NameMatch string
 
 // NamespaceClaim defines model for NamespaceClaim.
 type NamespaceClaim struct {
@@ -20889,6 +21048,7 @@ type ScopeSummary struct {
 // asked.
 type SearchSuggestions struct {
 	Documentation   *DocumentationSuggestions  `json:"documentation,omitempty"`
+	Files           *FileSuggestions           `json:"files,omitempty"`
 	Groups          *GroupSuggestions          `json:"groups,omitempty"`
 	Packages        *PackageSuggestions        `json:"packages,omitempty"`
 	Projects        *ProjectSuggestions        `json:"projects,omitempty"`
@@ -28050,6 +28210,72 @@ type SearchDocumentationParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// SearchItemsParams defines parameters for SearchItems.
+type SearchItemsParams struct {
+	// Name A text of the file name, 2 to 100 characters after trimming, matched case-insensitively (Unicode simple case folding,
+	// Q-HA-511) on the ladder above.
+	Name *string `form:"name,omitempty" json:"name,omitempty"`
+
+	// Checksum A checksum of the content: hexadecimal of 32 (MD5), 40 (SHA-1), 64 (SHA-256) or 128 (SHA-512) characters in either case,
+	// `sha256:<hex>`, or an npm integrity `sha512-<base64>` or `sha1-<base64>`. Any other text answers `400 malformed_request`.
+	Checksum *string `form:"checksum,omitempty" json:"checksum,omitempty"`
+
+	// PathGlob A glob over the path, case-sensitive: `*` any characters within a segment, `**` any segments, `?` one character. It is
+	// selective with a literal first segment and `repository`, or with a literal of 3 characters or more in its last segment
+	// (`**/*.msi`); at most 1024 characters.
+	PathGlob *string `form:"pathGlob,omitempty" json:"pathGlob,omitempty"`
+
+	// Repository A qualified repository name `<projectKey>/<repoKey>`, repeated or comma-separated; a virtual repository stands for its members.
+	Repository *[]string `form:"repository,omitempty" json:"repository,omitempty"`
+
+	// Project A project key; only the repositories of that project.
+	Project *string `form:"project,omitempty" json:"project,omitempty"`
+
+	// Format Formats, repeated or comma-separated.
+	Format *[]string `form:"format,omitempty" json:"format,omitempty"`
+
+	// Class Classes of repository, `local` or `remote`, repeated or comma-separated.
+	Class *[]SearchItemsParamsClass `form:"class,omitempty" json:"class,omitempty"`
+
+	// CreatedFrom Stored at or after this time (RFC 3339).
+	CreatedFrom *time.Time `form:"createdFrom,omitempty" json:"createdFrom,omitempty"`
+
+	// CreatedTo Stored before this time (RFC 3339).
+	CreatedTo *time.Time `form:"createdTo,omitempty" json:"createdTo,omitempty"`
+
+	// ModifiedFrom Last changed at or after this time (RFC 3339).
+	ModifiedFrom *time.Time `form:"modifiedFrom,omitempty" json:"modifiedFrom,omitempty"`
+
+	// ModifiedTo Last changed before this time (RFC 3339).
+	ModifiedTo *time.Time `form:"modifiedTo,omitempty" json:"modifiedTo,omitempty"`
+
+	// LastDownloadedFrom Last downloaded at or after this time (RFC 3339).
+	LastDownloadedFrom *time.Time `form:"lastDownloadedFrom,omitempty" json:"lastDownloadedFrom,omitempty"`
+
+	// LastDownloadedTo Last downloaded before this time (RFC 3339); a file never downloaded is not kept.
+	LastDownloadedTo *time.Time `form:"lastDownloadedTo,omitempty" json:"lastDownloadedTo,omitempty"`
+
+	// NotDownloadedSince Never downloaded, or last downloaded before this time (RFC 3339).
+	NotDownloadedSince *time.Time `form:"notDownloadedSince,omitempty" json:"notDownloadedSince,omitempty"`
+
+	// Sort `relevance` (default): the ladder of `name`, then the name; without `name` the order of the name. `name`: the folded name
+	// in byte order, every rung together. `modifiedAt` and `-modifiedAt`: the time of the last change, oldest or newest first.
+	// Every order ends with the row's identity, so a page is stable.
+	Sort *SearchItemsParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// SearchItemsParamsClass defines parameters for SearchItems.
+type SearchItemsParamsClass string
+
+// SearchItemsParamsSort defines parameters for SearchItems.
+type SearchItemsParamsSort string
+
 // GetSearchSuggestionsParams defines parameters for GetSearchSuggestions.
 type GetSearchSuggestionsParams struct {
 	// Q The text. It is trimmed and must then hold 2 to 100 characters, else the answer is `400 malformed_request` with the
@@ -28058,7 +28284,8 @@ type GetSearchSuggestionsParams struct {
 
 	// Kind The kinds to suggest, repeated or comma-separated; `repository,package,project` when absent. `documentation` suggests
 	// modules, plugins and roles of the newest version of the collections the caller may read, by the rule of
-	// `GET /api/v1/search/documentation` (R-ANS-058). An unknown kind answers `400 malformed_request`; `user`, `group` and
+	// `GET /api/v1/search/documentation` (R-ANS-058); `file` suggests files by the rule of `GET /api/v1/search/items`. An unknown
+	// kind answers `400 malformed_request`; `user`, `group` and
 	// `service_account` need `identities:read`, `token` needs `tokens:read` (`403` otherwise).
 	Kind *[]GetSearchSuggestionsParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
 
@@ -31260,7 +31487,10 @@ type ServerInterface interface {
 	// SearchDocumentation Find modules, plugins and roles across collections
 	// (GET /api/v1/search/documentation)
 	SearchDocumentation(w http.ResponseWriter, r *http.Request, params SearchDocumentationParams)
-	// GetSearchSuggestions Suggest repositories, packages, projects, users, groups, service accounts and tokens for a text
+	// SearchItems Find files by name, checksum or path across repositories
+	// (GET /api/v1/search/items)
+	SearchItems(w http.ResponseWriter, r *http.Request, params SearchItemsParams)
+	// GetSearchSuggestions Suggest repositories, packages, projects, files, users, groups, service accounts and tokens for a text
 	// (GET /api/v1/search/suggestions)
 	GetSearchSuggestions(w http.ResponseWriter, r *http.Request, params GetSearchSuggestionsParams)
 	// ListServiceAccounts List service accounts
@@ -50305,6 +50535,247 @@ func (siw *ServerInterfaceWrapper) SearchDocumentation(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// SearchItems operation middleware
+func (siw *ServerInterfaceWrapper) SearchItems(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchItemsParams
+
+	// ------------- Optional query parameter "name" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "name", r.URL.Query(), &params.Name, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "name"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "checksum" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "checksum", r.URL.Query(), &params.Checksum, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "checksum"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "checksum", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "pathGlob" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "pathGlob", r.URL.Query(), &params.PathGlob, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "pathGlob"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pathGlob", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "repository" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "repository", r.URL.Query(), &params.Repository, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "repository"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repository", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "project" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "project", r.URL.Query(), &params.Project, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "project"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "format" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "format", r.URL.Query(), &params.Format, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "format"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "format", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "class" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "class", r.URL.Query(), &params.Class, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "class"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "class", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "createdFrom" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "createdFrom", r.URL.Query(), &params.CreatedFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "createdFrom"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "createdFrom", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "createdTo" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "createdTo", r.URL.Query(), &params.CreatedTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "createdTo"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "createdTo", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "modifiedFrom" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "modifiedFrom", r.URL.Query(), &params.ModifiedFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "modifiedFrom"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "modifiedFrom", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "modifiedTo" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "modifiedTo", r.URL.Query(), &params.ModifiedTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "modifiedTo"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "modifiedTo", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "lastDownloadedFrom" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "lastDownloadedFrom", r.URL.Query(), &params.LastDownloadedFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "lastDownloadedFrom"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "lastDownloadedFrom", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "lastDownloadedTo" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "lastDownloadedTo", r.URL.Query(), &params.LastDownloadedTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "lastDownloadedTo"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "lastDownloadedTo", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "notDownloadedSince" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "notDownloadedSince", r.URL.Query(), &params.NotDownloadedSince, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "notDownloadedSince"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notDownloadedSince", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchItems(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSearchSuggestions operation middleware
 func (siw *ServerInterfaceWrapper) GetSearchSuggestions(w http.ResponseWriter, r *http.Request) {
 
@@ -56917,6 +57388,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/ansible/collections/{collection}/versions/{version}/signatures/{fingerprint}", wrapper.RemoveAnsibleVersionSignature)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/search/suggestions", wrapper.GetSearchSuggestions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/search/documentation", wrapper.SearchDocumentation)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/search/items", wrapper.SearchItems)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/limits/profiles", wrapper.ListLimitProfiles)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/limits/profiles", wrapper.CreateLimitProfile)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/limits/profiles/{key}", wrapper.DeleteLimitProfile)

@@ -715,12 +715,13 @@ The operations of the delivery by signed links of the object store ([docs/develo
 | `GET /api/v1/signing/chain.pem` | `getSigningChain` | public; the certificate chain of the current signing identity |
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/attestation` | `getAttestation` | action `read` on `path.projectKey`/`path.repoKey`; quader's receipt attestation of one stored file |
 
-**search** (R-API-060 to R-API-064)
+**search** (R-API-028, R-API-060 to R-API-064)
 
 | Method and path | Operation | Permission |
 |---|---|---|
 | `GET /api/v1/search/suggestions` | `getSearchSuggestions` | public; the best matches of `q` per `kind` among what the caller may read, decided as the lists decide; `kind` `user`, `group` and `service_account` need `identities:read` ([security](../security/search.md)) |
 | `GET /api/v1/search/documentation` | `searchDocumentation` | public; find modules, plugins and roles across collections |
+| `GET /api/v1/search/items` | `searchItems` | public; files of every format by name, checksum or path glob, each row decided as the Files listing decides it ([security](../security/search.md)) |
 </details>
 
 ## The system API and errors
