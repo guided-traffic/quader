@@ -2301,6 +2301,15 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   today the development agent approves each preview itself after looking at the renders (both schemes, wide and narrow, realistic
   data) and lands it; the previews stay published, and each landing names what was approved this way, so he can object later. This
   covers #111 "Used by" and #68 W68-A (published 2026-12-06) and every package of the global features landed today.
+- **W79-A in work (2026-12-06): backend and chart of #79, a scheduled keyless `quader backup verify --latest` whose record the backup
+  cannot write (H-555).** D79-1, which login writes a scheduled verification's record, **decided by the development agent** under the
+  owner's rules "neither add nor remove knobs unasked" (2026-12-03) and "no invented options" (2026-11-29): **(a)**. The options:
+  (a) the verify CronJob holds the replicas' runtime login and writes a new table `backup_verification`, which the backup login may
+  only read (default privileges give the runtime role the table, the backup role `SELECT` only): no new login, no new setting, chosen;
+  (b) a dedicated verify login `database.verify_role` with its own Secret: least privilege for the verify pod, but two new settings
+  and a third login for the database administrator, and against H-555 it buys nothing more than (a); (c) the worker replicas verify
+  as a task: no second CronJob, but the internet-facing replicas would need read access to every backup, which R-BAK-015's split
+  forbids. W79-C (web) builds on W79-A's OpenAPI shapes.
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
   `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,
