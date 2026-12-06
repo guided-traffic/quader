@@ -233,7 +233,8 @@ export class FakeVulnerabilitiesApi extends VulnerabilitiesApi {
   private readonly revisions = new Map<string, number>();
   private readonly comments = new Map<string, string>();
   private readonly blockedBy = new Map<string, { at: string; comment: string | null }>();
-  private readonly history = new Map<string, VulnerabilityFindingDetail['history']>();
+  /** The history of a finding, as a test sets it. */
+  readonly history = new Map<string, VulnerabilityFindingDetail['history']>();
   /** Versions of the version report, by `<packageId>/<version>`. */
   versionReports = new Map<string, VulnerabilityVersionReport>();
   packageReports = new Map<string, VulnerabilityPackageReport>();
@@ -352,7 +353,13 @@ export class FakeVulnerabilitiesApi extends VulnerabilitiesApi {
     if (status === 'dismissed' && !patch.dismissalReason) {
       throw new ApiError(422, { code: 'validation_failed', errors: [{ pointer: '/dismissalReason', code: 'required' }] }, 'req-1');
     }
-    return this.blockOf({ ...f, status, dismissalReason: status === 'dismissed' ? (patch.dismissalReason ?? null) : null });
+    const dismissed = status === 'dismissed';
+    return this.blockOf({
+      ...f,
+      status,
+      dismissalReason: dismissed ? (patch.dismissalReason ?? null) : null,
+      dismissedUntil: dismissed ? (patch.dismissedUntil ?? null) : null,
+    });
   }
 
   private record(id: string, from: string, to: string, reason: string | null, comment: string | null): void {
@@ -397,7 +404,12 @@ export class FakeVulnerabilitiesApi extends VulnerabilitiesApi {
         continue;
       }
       try {
-        const next = this.apply(current, { status: body.status, dismissalReason: body.dismissalReason, comment: body.comment });
+        const next = this.apply(current, {
+          status: body.status,
+          dismissalReason: body.dismissalReason,
+          dismissedUntil: body.dismissedUntil ?? null,
+          comment: body.comment,
+        });
         results.push({ id, outcome: next.status === current.status ? 'unchanged' : 'changed', status: 200, code: null });
         if (next.status !== current.status) {
           this.record(id, current.status, next.status, body.dismissalReason ?? null, body.comment ?? null);

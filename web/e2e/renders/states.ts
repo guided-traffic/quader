@@ -463,6 +463,38 @@ export async function* findingAndAdvisory(page: Page): AsyncGenerator<string> {
   yield 'advisory';
 }
 
+/**
+ * The dismissal of a finding (R-VULN-031): the dialog as an accepted risk, *Dismissed for* on its default of 90 days, then *Until a date*
+ * with its day field. Nothing is sent. Found by place and value, never by a word, for the German pass.
+ */
+export async function* dismissFinding(page: Page): AsyncGenerator<string> {
+  await page.locator('main quader-vulnerability-report tbody a[href*="/findings/"]').first().click();
+  await expect(page.locator('main h1')).toBeVisible();
+  await page.locator('main .vuln-actions button').filter({ has: page.locator('.material-icons', { hasText: 'visibility_off' }) }).click();
+  const dialog = page.locator('quader-triage-dialog');
+  await expect(dialog).toBeVisible();
+  await dialog.locator('select[name="dismissalReason"]').selectOption('risk_accepted');
+  await expect(dialog.locator('select[name="dismissedFor"]')).toHaveValue('d90');
+  yield 'dismiss';
+  await dialog.locator('select[name="dismissedFor"]').selectOption('date');
+  await expect(dialog.locator('input[type="date"]')).toBeVisible();
+  yield 'dismiss-date';
+  await escape(page);
+}
+
+/**
+ * The dismissed findings under Security audit (R-VULN-031): the list's status reads *Dismissed until* the end; then the finding's page
+ * with its row *Dismissed until*.
+ */
+export async function* dismissedFindings(page: Page): AsyncGenerator<string> {
+  await expect(page.locator('main quader-vulnerability-report tbody quader-finding-status').first()).toBeVisible();
+  yield '';
+  await page.locator('main quader-vulnerability-report tbody a[href*="/findings/"]').first().click();
+  await expect(page).toHaveURL(/\/security\/findings\//);
+  await expect(page.locator('main h1')).toBeVisible();
+  yield 'finding';
+}
+
 /** A finding's page under Security audit (R-UI-158), opened from the dashboard's list. */
 export async function* securityFinding(page: Page): AsyncGenerator<string> {
   await page.locator('main quader-vulnerability-report tbody a[href*="/findings/"]').first().click();

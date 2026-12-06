@@ -95,6 +95,11 @@
   font-weight: 400;
 }
 
+// The end of a dismissal (R-VULN-031) breaks between its words in a narrow column: the status keeps its one line, the time takes two.
+.fstatus-until {
+  white-space: normal;
+}
+
 .vuln-marker {
   display: inline-flex;
   align-items: center;

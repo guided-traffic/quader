@@ -15,7 +15,7 @@ import (
 )
 
 // The wiring of the evaluation of the vulnerability scanning (docs/developer/vulnerabilities.md): the service
-// behind the Evaluator port, and the kinds vuln-evaluate, vuln-rescan and vuln-findings-retention.
+// behind the Evaluator port, and the kinds vuln-evaluate, vuln-rescan, vuln-findings-retention and vuln-dismissal-expiry.
 
 // vulnEcosystems lists the ecosystems of the registered formats that have the vulnerability adapter, each with the IDs of the
 // formats that store its packages. The adapter is the format's own, taken by structural typing (match.Adapter).
@@ -90,7 +90,7 @@ func (v vulnArea) evaluation() (*evaluate.Service, bool) {
 	return svc, ok && svc != nil
 }
 
-// registerVulnEvaluationJobs registers the kinds of the evaluation and the task of the retention. The handlers find the
+// registerVulnEvaluationJobs registers the kinds of the evaluation and the tasks of the retention and the end of dismissals. The handlers find the
 // service at run time through the area, as the CI tasks do: the registry is built before the area is wired, and a job claimed
 // before then is retried like any failure.
 func (a *App) registerVulnEvaluationJobs(r *jobs.Registry) {
@@ -129,8 +129,19 @@ func (a *App) registerVulnEvaluationJobs(r *jobs.Registry) {
 		Queue: vuln.QueueMaintenance, DedupMode: jobs.Exclusive, MaxAttempts: 3,
 		Handler: handler(func(ctx context.Context, svc *evaluate.Service, j *jobs.Run) error { return svc.RunRetention(ctx, j) }),
 	})
+	// The end of dismissals (R-VULN-031): the triage's service, which every role wires with the area.
+	r.RegisterKind(vuln.KindDismissalExpiry, jobs.KindSpec{
+		Queue: vuln.QueueMaintenance, DedupMode: jobs.Exclusive, MaxAttempts: 3,
+		Handler: func(ctx context.Context, j *jobs.Run) error {
+			tri := part[vulnArea](a.parts).triage
+			if tri == nil {
+				return errors.New("vulnerability triage: this replica has not wired it yet")
+			}
+			return tri.ExpireDismissals(ctx, j)
+		},
+	})
 	for _, td := range vuln.TaskDefaults() {
-		if td.Name == vuln.TaskFindingsRetention {
+		if td.Name == vuln.TaskFindingsRetention || td.Name == vuln.TaskDismissalExpiry {
 			r.RegisterTask(td.Name, a.vulnTaskSpec(td))
 		}
 	}

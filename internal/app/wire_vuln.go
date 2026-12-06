@@ -16,6 +16,7 @@ import (
 	vmetrics "github.com/guided-traffic/quader/internal/vuln/metrics"
 	"github.com/guided-traffic/quader/internal/vuln/store"
 	vsync "github.com/guided-traffic/quader/internal/vuln/sync"
+	"github.com/guided-traffic/quader/internal/vuln/triage"
 )
 
 // The wiring of the vulnerability scanning (docs/developer/vulnerabilities.md, section "Composition root"). This file is the
@@ -65,6 +66,9 @@ type vulnArea struct {
 	wakeImages func(ctx context.Context, tx meta.Tx) error
 	// grades wakes the job that stores the packages' grades (vuln-grade, Q-UI-373); nil where no job queue is wired.
 	grades *gradeWaker
+	// triage changes the status of findings: a person's triage through the management API (R-VULN-013) and the end of dismissals
+	// of the task vuln-dismissal-expiry (R-VULN-031).
+	triage *triage.Service
 	// enforcer applies the download policy: the policy of a repository for the item lookup, the verdict, the remote miss gate
 	// and the refusal. Nil is a replica without the area.
 	enforcer *enforce.Enforcer
@@ -116,6 +120,16 @@ func (a *App) wireVuln(ctx context.Context, in infra, repo repositoryArea, vir v
 
 	// The waker of the stored grades: the evaluation's and the triage's writes of findings and the storage hooks wake vuln-grade.
 	out.grades = newGradeWaker(in.db, in.queue, a.log.With("component", "vuln-grade"), gradedFormats(), vcfg.Enabled)
+
+	// The triage writes the history row and the audit event in the transaction of the change; the signal vuln_findings and the
+	// grades follow every change, a person's and the end of a dismissal.
+	out.triage, err = triage.New(triage.Options{
+		Store: store.NewAPI(in.db), Repositories: repo.reader, Recorder: in.rec, Enabled: vcfg.Enabled,
+		Enforcement: vuln.Enforcement(vcfg.Enforcement), FindingsChanged: gradesFollow(findingsChanged(in.signals), out.grades), Runner: in.db,
+	})
+	if err != nil {
+		return vulnArea{}, fmt.Errorf("vulnerability triage: %w", err)
+	}
 
 	if err := a.wireVulnEvaluation(ctx, in, repo, vir, &out); err != nil {
 		return vulnArea{}, err

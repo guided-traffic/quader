@@ -17010,7 +17010,7 @@ paths:
         The list's filters (without paging; `format` is the format-ID filter, the answer is CSV only, Q-VULN-24), streamed as CSV with one header row and the columns `findingId`, `status`,
         `severity`, `cvssScore`, `cvssVersion`, `kind`, `knownExploited`, `advisory`, `aliases`, `summary`, `format`,
         `repository`, `package`, `version`, `fixAvailable`, `fixedVersions`, `blocked`, `blockReason`, `detectedAt`,
-        `resolvedAt`, `dismissalReason` (R-VULN-020). A cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets
+        `resolvedAt`, `dismissalReason`, `dismissedUntil` (R-VULN-020, R-VULN-031). A cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets
         a leading apostrophe. An export that would exceed `vulnerabilities.export.max_rows` answers `422 export_too_large`
         before anything is streamed.
       x-quader-permission:
@@ -17170,7 +17170,8 @@ paths:
       summary: Triage one finding
       description: |
         Applies a JSON merge patch (RFC 7396, `application/merge-patch+json`) with `status`, `dismissalReason` (required with
-        `dismissed`, refused otherwise) and `comment` (at most 4,000 characters); `If-Match` is required (R-VULN-013).
+        `dismissed`, refused otherwise), `dismissedUntil` (the end of a dismissal, R-VULN-031) and `comment` (at most 4,000
+        characters); `If-Match` is required (R-VULN-013).
         `{"status": "blocked"}` sets a download block and is accepted for a `confirmed` finding only (`409
         finding_not_confirmed`); `confirmed` or `dismissed` on a `blocked` finding lifts it. A resolved finding answers `409
         finding_resolved`, and `{"status": "resolved"}` answers `422 status_not_settable`. Needs the capability
@@ -41391,6 +41392,12 @@ components:
           oneOf:
             - $ref: "#/components/schemas/VulnerabilityDismissalReason"
             - type: "null"
+        dismissedUntil:
+          type: [string, "null"]
+          format: date-time
+          description: |
+            When the dismissal ends (R-VULN-031); `null` for a dismissal without an end and for every other status. The task
+            `vuln-dismissal-expiry` returns the finding to the status it had before it was dismissed within the hour after.
         resolvedReason:
           oneOf:
             - $ref: "#/components/schemas/VulnerabilityResolvedReason"
@@ -41517,7 +41524,12 @@ components:
         toStatus: {type: [string, "null"]}
         reason: {type: [string, "null"]}
         comment: {type: [string, "null"]}
-        details: {type: [object, "null"], additionalProperties: true}
+        details:
+          type: [object, "null"]
+          additionalProperties: true
+          description: |
+            What else the change carries: `bulk`, the identifier of a bulk change; `until`, the end of a dismissal (R-VULN-031);
+            for `reopened`, the material change of the advisory, or `{"change": "dismissal_expired"}` when a dismissal ended.
     VulnerabilityFindingDetail:
       type: object
       additionalProperties: false
@@ -41552,6 +41564,13 @@ components:
         dismissalReason:
           description: Required with `dismissed`, refused otherwise.
           $ref: "#/components/schemas/VulnerabilityDismissalReason"
+        dismissedUntil:
+          type: [string, "null"]
+          format: date-time
+          description: |
+            When the dismissal ends (R-VULN-031): in the future and at most 365 days ahead (`422 in_past`, `too_far`), with the status
+            `dismissed` only (`422 not_allowed`). `null` is a dismissal without an end; left out, a dismissed finding keeps its end
+            and any other finding that is dismissed gets none. A change of the end alone is a change.
         comment: {type: [string, "null"], maxLength: 4000}
     VulnerabilitySetStatusRequest:
       type: object
@@ -41561,6 +41580,10 @@ components:
         ids: {type: array, minItems: 1, maxItems: 500, items: {type: string, format: uuid}}
         status: {$ref: "#/components/schemas/VulnerabilityStatus"}
         dismissalReason: {$ref: "#/components/schemas/VulnerabilityDismissalReason"}
+        dismissedUntil:
+          type: string
+          format: date-time
+          description: When the dismissal ends (R-VULN-031), as in the merge patch; left out, the dismissal has no end.
         comment: {type: string, maxLength: 4000}
     VulnerabilitySetStatusResult:
       type: object

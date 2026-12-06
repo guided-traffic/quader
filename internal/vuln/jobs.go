@@ -30,6 +30,9 @@ const (
 	KindSyncTrivyDB = "vuln-sync-trivy-db"
 	// KindFindingsRetention deletes resolved findings past their retention (work package B): queue maintenance.
 	KindFindingsRetention = "vuln-findings-retention"
+	// KindDismissalExpiry returns the dismissed findings whose end passed to the status they had before (R-VULN-031): queue
+	// maintenance, exclusive.
+	KindDismissalExpiry = "vuln-dismissal-expiry"
 	// KindGrade stores the grade of each package's newest version for the list's sort by grade (api-and-ui.md Q-UI-373): queue default,
 	// dedup key DedupGrade, coalesce (the work is read from package_grade_due). A write of a finding, an image scan or a version wakes it,
 	// and every package of the scanned formats is due after each advisory import.
@@ -61,7 +64,7 @@ func RescanKindSpec() jobs.KindSpec {
 	return jobs.KindSpec{Queue: QueueDefault, DedupMode: jobs.Exclusive}
 }
 
-// The tasks (R-OPS-019) with their default schedules (R-VULN-004, R-VULN-014, R-VULN-025; cron, UTC). A task has the name
+// The tasks (R-OPS-019) with their default schedules (R-VULN-004, R-VULN-014, R-VULN-025, R-VULN-031; cron, UTC). A task has the name
 // of its kind. maintenance.tasks.<name> overrides the schedule; the configuration's defaults (internal/config) hold
 // the same values, and a test holds the two equal.
 const (
@@ -72,6 +75,7 @@ const (
 	TaskFindingsRetention = KindFindingsRetention
 	TaskImageScan         = KindImageScan
 	TaskSyncTrivyDB       = KindSyncTrivyDB
+	TaskDismissalExpiry   = KindDismissalExpiry
 
 	DefaultSyncOSVSchedule           = "*/15 * * * *"
 	DefaultSyncOSVFullSchedule       = "17 3 * * 0"
@@ -80,6 +84,7 @@ const (
 	DefaultFindingsRetentionSchedule = "50 3 * * *"
 	DefaultImageScanSchedule         = "*/5 * * * *"
 	DefaultSyncTrivyDBSchedule       = "23 */6 * * *"
+	DefaultDismissalExpirySchedule   = "13 * * * *"
 )
 
 // TaskDefault is the default of one scheduled task.
@@ -100,6 +105,7 @@ func TaskDefaults() []TaskDefault {
 		{TaskFindingsRetention, DefaultFindingsRetentionSchedule, ""},
 		{TaskImageScan, DefaultImageScanSchedule, DedupImageScan},
 		{TaskSyncTrivyDB, DefaultSyncTrivyDBSchedule, ""},
+		{TaskDismissalExpiry, DefaultDismissalExpirySchedule, ""},
 	}
 }
 

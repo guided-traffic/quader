@@ -59,6 +59,47 @@ func TestR_VULN_020_Patch(t *testing.T) {
 	}
 }
 
+// TestR_VULN_031_TheEndOfADismissal: the merge patch and the bulk body carry dismissedUntil, an RFC 3339 time or null; the
+// finding and the export name it.
+func TestR_VULN_031_TheEndOfADismissal(t *testing.T) {
+	req, err := findingPatch([]byte(`{"status":"dismissed","dismissalReason":"risk_accepted","dismissedUntil":"2027-02-26T23:59:59+01:00"}`))
+	if err != nil || !req.HasUntil || req.DismissedUntil == nil || !req.DismissedUntil.Equal(time.Date(2027, 2, 26, 22, 59, 59, 0, time.UTC)) {
+		t.Fatalf("%+v %v", req, err)
+	}
+	req, err = findingPatch([]byte(`{"dismissedUntil":null}`))
+	if err != nil || !req.HasUntil || req.DismissedUntil != nil {
+		t.Fatalf("null: %+v %v", req, err)
+	}
+	for _, bad := range []string{`{"dismissedUntil":1}`, `{"dismissedUntil":"tomorrow"}`, `{"dismissedUntil":"2027-02-26"}`} {
+		if _, err := findingPatch([]byte(bad)); err == nil {
+			t.Errorf("%s accepted", bad)
+		}
+	}
+	id := "01933b2a-7c1e-7d10-9a4b-3f0e2c1d0a11"
+	reason, until := "risk_accepted", time.Now().Add(90*24*time.Hour).UTC().Format(time.RFC3339)
+	req, err = bulkRequest(setStatusBody{IDs: []string{id}, Status: "dismissed", DismissalReason: &reason, DismissedUntil: &until})
+	if err != nil || !req.HasUntil || req.DismissedUntil == nil {
+		t.Fatalf("bulk: %+v %v", req, err)
+	}
+	if req, err = bulkRequest(setStatusBody{IDs: []string{id}, Status: "dismissed", DismissalReason: &reason}); err != nil || !req.HasUntil || req.DismissedUntil != nil {
+		t.Fatalf("a bulk dismissal without an end has none: %+v %v", req, err)
+	}
+	if _, err := bulkRequest(setStatusBody{IDs: []string{id}, Status: "confirmed", DismissedUntil: &until}); err == nil {
+		t.Error("an end with another status accepted")
+	}
+	end := time.Date(2027, 2, 26, 22, 59, 59, 0, time.UTC)
+	f := report.Finding{Row: store.Row{ID: "i", DetectedAt: time.Unix(0, 0), CVSSScore: -1, DismissedUntil: &end}}
+	if got := toFinding(f).DismissedUntil; got == nil || !got.Equal(end) {
+		t.Errorf("toFinding: %v", got)
+	}
+	if got := findingFor(report.Caller{Anonymous: true}, f).DismissedUntil; got != nil {
+		t.Errorf("an anonymous caller is told the end: %v", got)
+	}
+	if row := exportRow(f); row[len(row)-1] != "2027-02-26T22:59:59Z" || exportHeader()[len(row)-1] != "dismissedUntil" {
+		t.Errorf("export: %v", row)
+	}
+}
+
 func TestR_VULN_020_FilterParsing(t *testing.T) {
 	spec := findingListSpec()
 	for _, bad := range []string{"severity=urgent", "status=x", "kind=y", "blocked=maybe", "blockReason=z", "detectedFrom=now", "unknown=1"} {

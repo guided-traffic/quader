@@ -2965,6 +2965,10 @@
               "Enabled": true,
               "Schedule": "17 * * * *"
             },
+            "vuln-dismissal-expiry": {
+              "Enabled": true,
+              "Schedule": "13 * * * *"
+            },
             "vuln-findings-retention": {
               "Enabled": true,
               "Schedule": "50 3 * * *"

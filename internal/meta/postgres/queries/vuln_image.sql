@@ -254,7 +254,9 @@ SELECT f.id::text AS id, f.repo_id::bigint AS repo_id, f.package_name::text AS p
        f.kind::text AS kind, f.severity::text AS severity, COALESCE(f.cvss_score, -1)::float8 AS cvss_score, f.known_exploited::boolean AS known_exploited,
        f.fix_available::boolean AS fix_available, f.fixed_versions::text[] AS fixed_versions, f.status::text AS status,
        COALESCE(f.status_before_resolution, '')::text AS status_before_resolution, COALESCE(f.resolved_reason, '')::text AS resolved_reason,
-       (extract(epoch FROM f.advisory_modified) * 1000000)::bigint AS advisory_modified_us, f.revision::bigint AS revision
+       (extract(epoch FROM f.advisory_modified) * 1000000)::bigint AS advisory_modified_us, f.revision::bigint AS revision,
+       COALESCE(f.status_before_dismissal, '')::text AS status_before_dismissal,
+       (f.dismissed_until IS NOT NULL AND f.dismissed_until <= now())::boolean AS dismissal_over
   FROM vuln_finding f
  WHERE f.repo_id = sqlc.arg(repo_id)::bigint AND f.ecosystem = 'OCI' AND f.package_name = sqlc.arg(name)::text AND f.version = sqlc.arg(version)::text;
 

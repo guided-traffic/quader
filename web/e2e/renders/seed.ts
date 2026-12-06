@@ -892,14 +892,19 @@ function spreadDetections(): void {
 /**
  * One Medium finding of the public package's graded version dismissed as a triager would (R-UI-224): the version page of a visitor without
  * a session shows neither its row nor a count of it, a signed-in reader's report still lists it. Once: a second seed finds it dismissed.
+ * The dismissal is an accepted risk that ends in 90 days (R-VULN-031), so the report and the finding page show *Dismissed until*; every
+ * seed moves its end 90 days ahead again, so the task vuln-dismissal-expiry never returns it on a render instance that lives long.
  */
 function publicDismissed(): void {
-  psql(`UPDATE vuln_finding SET status = 'dismissed', dismissal_reason = 'not_exploitable'
+  psql(`UPDATE vuln_finding SET status = 'dismissed', dismissal_reason = 'risk_accepted', status_before_dismissal = 'needs_triage'
          WHERE id = (SELECT f.id FROM vuln_finding f JOIN repositories r ON r.id = f.repo_id
                       WHERE r.key = 'npm-open-source' AND f.package_name = '${publicGradedPackage.name}' AND f.version = '${publicGradedPackage.version}'
                         AND f.severity = 'medium' AND f.status = 'needs_triage'
                         AND NOT EXISTS (SELECT 1 FROM vuln_finding d WHERE d.repo_id = f.repo_id AND d.package_name = f.package_name AND d.status = 'dismissed')
                       ORDER BY f.advisory_id LIMIT 1);`);
+  psql(`UPDATE vuln_finding f SET dismissed_until = date_trunc('second', now()) + interval '90 days', dismissal_reason = 'risk_accepted'
+          FROM repositories r
+         WHERE r.id = f.repo_id AND r.key = 'npm-open-source' AND f.package_name = '${publicGradedPackage.name}' AND f.status = 'dismissed';`);
 }
 
 async function idOf(admin: Api, name: string, repository = `${mainProject}/npm-vendor`): Promise<string> {

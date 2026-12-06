@@ -109,6 +109,39 @@ func TestR_VULN_012_Redetected(t *testing.T) {
 	}
 }
 
+// R-VULN-031: a finding resolved while dismissed and re-detected after its dismissal ended returns as the end returns it, to the
+// status it had before the dismissal, with the change dismissal_expired; a material change still wins.
+func TestR_VULN_031_ARedetectionAfterTheEndReturnsAsTheEndWould(t *testing.T) {
+	for _, c := range []struct {
+		name       string
+		over       bool
+		raise      bool
+		before     vuln.Status
+		want       vuln.Status
+		wantReopen bool
+		change     any
+	}{
+		{"the end not reached", false, false, vuln.StatusBlocked, vuln.StatusDismissed, false, nil},
+		{"the end passed: blocked again", true, false, vuln.StatusBlocked, vuln.StatusBlocked, true, vuln.DismissalExpired},
+		{"the end passed: confirmed again", true, false, vuln.StatusConfirmed, vuln.StatusConfirmed, true, vuln.DismissalExpired},
+		{"the end passed, no earlier status", true, false, "", vuln.StatusNeedsTriage, true, vuln.DismissalExpired},
+		{"a material change wins", true, true, vuln.StatusBlocked, vuln.StatusNeedsTriage, true, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := finding(vuln.StatusResolved)
+			f.BeforeResolution, f.BeforeDismissal, f.DismissalOver = vuln.StatusDismissed, c.before, c.over
+			m := advisoryOf(advisory.SeverityMedium)
+			if c.raise {
+				m.Severity = advisory.SeverityCritical
+			}
+			got, reopened, change := redetected(f, m)
+			if got != c.want || reopened != c.wantReopen || (c.change != nil && change["change"] != c.change) {
+				t.Errorf("redetected = %s, %v, %v; want %s, %v, %v", got, reopened, change, c.want, c.wantReopen, c.change)
+			}
+		})
+	}
+}
+
 // R-VULN-015: the status a finding would have after the fill's evaluation decides the block of a miss.
 func TestR_VULN_015_EffectiveStatus(t *testing.T) {
 	m := advisoryOf(advisory.SeverityMedium)

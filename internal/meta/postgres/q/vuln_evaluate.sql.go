@@ -472,7 +472,9 @@ SELECT f.id::text AS id, f.repo_id::bigint AS repo_id, f.package_name::text AS p
        f.kind::text AS kind, f.severity::text AS severity, COALESCE(f.cvss_score, -1)::float8 AS cvss_score, f.known_exploited::boolean AS known_exploited,
        f.fix_available::boolean AS fix_available, f.fixed_versions::text[] AS fixed_versions, f.status::text AS status,
        COALESCE(f.status_before_resolution, '')::text AS status_before_resolution, COALESCE(f.resolved_reason, '')::text AS resolved_reason,
-       (extract(epoch FROM f.advisory_modified) * 1000000)::bigint AS advisory_modified_us, f.revision::bigint AS revision
+       (extract(epoch FROM f.advisory_modified) * 1000000)::bigint AS advisory_modified_us, f.revision::bigint AS revision,
+       COALESCE(f.status_before_dismissal, '')::text AS status_before_dismissal,
+       (f.dismissed_until IS NOT NULL AND f.dismissed_until <= now())::boolean AS dismissal_over
   FROM vuln_finding f
  WHERE f.id = $1::text::uuid
 `
@@ -496,6 +498,8 @@ type VulnFindingByIDRow struct {
 	ResolvedReason         string
 	AdvisoryModifiedUs     int64
 	Revision               int64
+	StatusBeforeDismissal  string
+	DismissalOver          bool
 }
 
 // One finding by its id, read again after a conditional status update lost (Q-VULN-65).
@@ -527,6 +531,8 @@ func (q *Queries) VulnFindingByID(ctx context.Context, id string) ([]VulnFinding
 			&i.ResolvedReason,
 			&i.AdvisoryModifiedUs,
 			&i.Revision,
+			&i.StatusBeforeDismissal,
+			&i.DismissalOver,
 		); err != nil {
 			return nil, err
 		}
@@ -576,7 +582,9 @@ SELECT f.id::text AS id, f.repo_id::bigint AS repo_id, f.package_name::text AS p
        f.kind::text AS kind, f.severity::text AS severity, COALESCE(f.cvss_score, -1)::float8 AS cvss_score, f.known_exploited::boolean AS known_exploited,
        f.fix_available::boolean AS fix_available, f.fixed_versions::text[] AS fixed_versions, f.status::text AS status,
        COALESCE(f.status_before_resolution, '')::text AS status_before_resolution, COALESCE(f.resolved_reason, '')::text AS resolved_reason,
-       (extract(epoch FROM f.advisory_modified) * 1000000)::bigint AS advisory_modified_us, f.revision::bigint AS revision
+       (extract(epoch FROM f.advisory_modified) * 1000000)::bigint AS advisory_modified_us, f.revision::bigint AS revision,
+       COALESCE(f.status_before_dismissal, '')::text AS status_before_dismissal,
+       (f.dismissed_until IS NOT NULL AND f.dismissed_until <= now())::boolean AS dismissal_over
   FROM vuln_finding f
  WHERE f.repo_id = $1::bigint AND f.ecosystem = $2::text AND f.package_name = $3::text
    AND f.version = $4::text AND f.advisory_id = $5::text
@@ -609,6 +617,8 @@ type VulnFindingsByIdentityRow struct {
 	ResolvedReason         string
 	AdvisoryModifiedUs     int64
 	Revision               int64
+	StatusBeforeDismissal  string
+	DismissalOver          bool
 }
 
 // The finding of one identity, read again after an insert that found it (a concurrent evaluation wrote it first).
@@ -646,6 +656,8 @@ func (q *Queries) VulnFindingsByIdentity(ctx context.Context, arg VulnFindingsBy
 			&i.ResolvedReason,
 			&i.AdvisoryModifiedUs,
 			&i.Revision,
+			&i.StatusBeforeDismissal,
+			&i.DismissalOver,
 		); err != nil {
 			return nil, err
 		}
@@ -663,7 +675,9 @@ SELECT f.id::text AS id, f.repo_id::bigint AS repo_id, f.package_name::text AS p
        f.kind::text AS kind, f.severity::text AS severity, COALESCE(f.cvss_score, -1)::float8 AS cvss_score, f.known_exploited::boolean AS known_exploited,
        f.fix_available::boolean AS fix_available, f.fixed_versions::text[] AS fixed_versions, f.status::text AS status,
        COALESCE(f.status_before_resolution, '')::text AS status_before_resolution, COALESCE(f.resolved_reason, '')::text AS resolved_reason,
-       (extract(epoch FROM f.advisory_modified) * 1000000)::bigint AS advisory_modified_us, f.revision::bigint AS revision
+       (extract(epoch FROM f.advisory_modified) * 1000000)::bigint AS advisory_modified_us, f.revision::bigint AS revision,
+       COALESCE(f.status_before_dismissal, '')::text AS status_before_dismissal,
+       (f.dismissed_until IS NOT NULL AND f.dismissed_until <= now())::boolean AS dismissal_over
   FROM vuln_finding f
  WHERE f.ecosystem = $1::text
    AND f.package_name = ANY($2::text[])
@@ -693,6 +707,8 @@ type VulnFindingsForNamesRow struct {
 	ResolvedReason         string
 	AdvisoryModifiedUs     int64
 	Revision               int64
+	StatusBeforeDismissal  string
+	DismissalOver          bool
 }
 
 // Every finding of the names of an ecosystem in every repository, resolved ones too; vuln_finding_package serves it.
@@ -724,6 +740,8 @@ func (q *Queries) VulnFindingsForNames(ctx context.Context, arg VulnFindingsForN
 			&i.ResolvedReason,
 			&i.AdvisoryModifiedUs,
 			&i.Revision,
+			&i.StatusBeforeDismissal,
+			&i.DismissalOver,
 		); err != nil {
 			return nil, err
 		}
@@ -741,7 +759,9 @@ SELECT f.id::text AS id, f.repo_id::bigint AS repo_id, f.package_name::text AS p
        f.kind::text AS kind, f.severity::text AS severity, COALESCE(f.cvss_score, -1)::float8 AS cvss_score, f.known_exploited::boolean AS known_exploited,
        f.fix_available::boolean AS fix_available, f.fixed_versions::text[] AS fixed_versions, f.status::text AS status,
        COALESCE(f.status_before_resolution, '')::text AS status_before_resolution, COALESCE(f.resolved_reason, '')::text AS resolved_reason,
-       (extract(epoch FROM f.advisory_modified) * 1000000)::bigint AS advisory_modified_us, f.revision::bigint AS revision
+       (extract(epoch FROM f.advisory_modified) * 1000000)::bigint AS advisory_modified_us, f.revision::bigint AS revision,
+       COALESCE(f.status_before_dismissal, '')::text AS status_before_dismissal,
+       (f.dismissed_until IS NOT NULL AND f.dismissed_until <= now())::boolean AS dismissal_over
   FROM vuln_finding f
  WHERE f.repo_id = $1::bigint
    AND f.ecosystem = $2::text
@@ -776,6 +796,8 @@ type VulnFindingsOfRepoItemRow struct {
 	ResolvedReason         string
 	AdvisoryModifiedUs     int64
 	Revision               int64
+	StatusBeforeDismissal  string
+	DismissalOver          bool
 }
 
 // VulnFindingsOfRepoNames for the name of an item: the commit hook reads it in the round trip that reads the item (Q-VULN-82),
@@ -809,6 +831,8 @@ func (q *Queries) VulnFindingsOfRepoItem(ctx context.Context, arg VulnFindingsOf
 			&i.ResolvedReason,
 			&i.AdvisoryModifiedUs,
 			&i.Revision,
+			&i.StatusBeforeDismissal,
+			&i.DismissalOver,
 		); err != nil {
 			return nil, err
 		}
@@ -826,7 +850,9 @@ SELECT f.id::text AS id, f.repo_id::bigint AS repo_id, f.package_name::text AS p
        f.kind::text AS kind, f.severity::text AS severity, COALESCE(f.cvss_score, -1)::float8 AS cvss_score, f.known_exploited::boolean AS known_exploited,
        f.fix_available::boolean AS fix_available, f.fixed_versions::text[] AS fixed_versions, f.status::text AS status,
        COALESCE(f.status_before_resolution, '')::text AS status_before_resolution, COALESCE(f.resolved_reason, '')::text AS resolved_reason,
-       (extract(epoch FROM f.advisory_modified) * 1000000)::bigint AS advisory_modified_us, f.revision::bigint AS revision
+       (extract(epoch FROM f.advisory_modified) * 1000000)::bigint AS advisory_modified_us, f.revision::bigint AS revision,
+       COALESCE(f.status_before_dismissal, '')::text AS status_before_dismissal,
+       (f.dismissed_until IS NOT NULL AND f.dismissed_until <= now())::boolean AS dismissal_over
   FROM vuln_finding f
  WHERE f.repo_id = $1::bigint
    AND f.ecosystem = $2::text
@@ -858,6 +884,8 @@ type VulnFindingsOfRepoNamesRow struct {
 	ResolvedReason         string
 	AdvisoryModifiedUs     int64
 	Revision               int64
+	StatusBeforeDismissal  string
+	DismissalOver          bool
 }
 
 // The findings of the names in one repository, resolved ones too (the batches of a rescan).
@@ -889,6 +917,8 @@ func (q *Queries) VulnFindingsOfRepoNames(ctx context.Context, arg VulnFindingsO
 			&i.ResolvedReason,
 			&i.AdvisoryModifiedUs,
 			&i.Revision,
+			&i.StatusBeforeDismissal,
+			&i.DismissalOver,
 		); err != nil {
 			return nil, err
 		}
@@ -1564,6 +1594,10 @@ UPDATE vuln_finding
    SET status = $1::text, status_before_resolution = NULL, resolved_reason = NULL, resolved_at = NULL,
        dismissal_reason = CASE WHEN $1::text = 'dismissed' OR NOT (status = 'dismissed' OR (status = 'resolved' AND status_before_resolution = 'dismissed'))
                                THEN dismissal_reason END,
+       dismissed_until = CASE WHEN $1::text = 'dismissed' OR NOT (status = 'dismissed' OR (status = 'resolved' AND status_before_resolution = 'dismissed'))
+                              THEN dismissed_until END,
+       status_before_dismissal = CASE WHEN $1::text = 'dismissed' OR NOT (status = 'dismissed' OR (status = 'resolved' AND status_before_resolution = 'dismissed'))
+                                      THEN status_before_dismissal END,
        comment = CASE WHEN $1::text = 'dismissed' OR NOT (status = 'dismissed' OR (status = 'resolved' AND status_before_resolution = 'dismissed'))
                       THEN comment END,
        status_changed_at = now(), status_changed_by = NULL, revision = revision + 1
@@ -1578,9 +1612,9 @@ type VulnSetFindingStatusParams struct {
 }
 
 // quader's own status change: a re-detection or a reopen, only when the finding still has the status and the revision the evaluation
-// read, so that a triage that came between is never overwritten (Q-VULN-65). The resolution is cleared. The dismissal's reason and
-// comment go when the finding moves away from dismissed (also from a resolution that came from dismissed); a triage comment on
-// any other status stays (the history keeps what went).
+// read, so that a triage that came between is never overwritten (Q-VULN-65). The resolution is cleared. The dismissal's reason,
+// comment, end and earlier status go when the finding moves away from dismissed (also from a resolution that came from dismissed);
+// a triage comment on any other status stays (the history keeps what went).
 func (q *Queries) VulnSetFindingStatus(ctx context.Context, arg VulnSetFindingStatusParams) (int64, error) {
 	result, err := q.db.Exec(ctx, vulnSetFindingStatus,
 		arg.Status,

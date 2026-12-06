@@ -58170,7 +58170,7 @@
     </unit>
     <unit id="vuln.triage.results-caption">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:64,66</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:97,99</note>
       </notes>
       <segment>
         <source>Result per finding</source>
@@ -58178,7 +58178,7 @@
     </unit>
     <unit id="vuln.triage.col-finding">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:67,68</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:100,101</note>
       </notes>
       <segment>
         <source>Finding</source>
@@ -58186,7 +58186,7 @@
     </unit>
     <unit id="vuln.triage.col-result">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:68,70</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:101,103</note>
       </notes>
       <segment>
         <source>Result</source>
@@ -58194,7 +58194,7 @@
     </unit>
     <unit id="vuln.triage.changed">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:86,87</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:119,120</note>
       </notes>
       <segment>
         <source>Changed</source>
@@ -58202,7 +58202,7 @@
     </unit>
     <unit id="vuln.triage.unchanged">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:89,91</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:122,124</note>
       </notes>
       <segment>
         <source>Unchanged, it had this status</source>
@@ -58210,7 +58210,7 @@
     </unit>
     <unit id="vuln.triage.close">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:98,100</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:131,133</note>
       </notes>
       <segment>
         <source>Close</source>
@@ -58218,7 +58218,7 @@
     </unit>
     <unit id="vuln.triage.status">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:114,116</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:147,149</note>
       </notes>
       <segment>
         <source>New status</source>
@@ -58226,15 +58226,39 @@
     </unit>
     <unit id="vuln.triage.reason">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:131</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:164</note>
       </notes>
       <segment>
         <source>Reason</source>
       </segment>
     </unit>
+    <unit id="vuln.triage.term">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:172,173</note>
+      </notes>
+      <segment>
+        <source>Dismissed for</source>
+      </segment>
+    </unit>
+    <unit id="vuln.triage.until">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:184,185</note>
+      </notes>
+      <segment>
+        <source>Dismissed until</source>
+      </segment>
+    </unit>
+    <unit id="vuln.triage.until-hint">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:191,194</note>
+      </notes>
+      <segment>
+        <source>Until the end of this day.</source>
+      </segment>
+    </unit>
     <unit id="vuln.triage.comment">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:142,143</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:199,200</note>
       </notes>
       <segment>
         <source>Comment</source>
@@ -58242,15 +58266,89 @@
     </unit>
     <unit id="vuln.triage.cancel">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:150,151</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:207,208</note>
       </notes>
       <segment>
         <source>Cancel</source>
       </segment>
     </unit>
+    <unit id="vuln.triage.term-help">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:247</note>
+      </notes>
+      <segment>
+        <source>When the time is over, the finding returns to the status it had before the dismissal and counts again.</source>
+      </segment>
+    </unit>
+    <unit id="vuln.triage.term-permanent">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:249</note>
+      </notes>
+      <segment>
+        <source>Permanently</source>
+      </segment>
+    </unit>
+    <unit id="vuln.triage.term-d30">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:250</note>
+      </notes>
+      <segment>
+        <source>30 days</source>
+      </segment>
+    </unit>
+    <unit id="vuln.triage.term-d90">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:251</note>
+      </notes>
+      <segment>
+        <source>90 days</source>
+      </segment>
+    </unit>
+    <unit id="vuln.triage.term-d365">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:252</note>
+      </notes>
+      <segment>
+        <source>1 year</source>
+      </segment>
+    </unit>
+    <unit id="vuln.triage.term-date">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:253</note>
+      </notes>
+      <segment>
+        <source>Until a date</source>
+      </segment>
+    </unit>
+    <unit id="vuln.triage.until-required">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:259</note>
+      </notes>
+      <segment>
+        <source>Choose the day the dismissal ends.</source>
+      </segment>
+    </unit>
+    <unit id="vuln.triage.until-past">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:260</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:266</note>
+      </notes>
+      <segment>
+        <source>The end of a dismissal lies in the future.</source>
+      </segment>
+    </unit>
+    <unit id="vuln.triage.until-far">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:262</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:267</note>
+      </notes>
+      <segment>
+        <source>The end of a dismissal lies at most 365 days ahead.</source>
+      </segment>
+    </unit>
     <unit id="vuln.triage.comment-hint">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:184</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:271</note>
       </notes>
       <segment>
         <source>Optional, at most 4,000 characters. The comment is kept in the history of the finding.</source>
@@ -58258,7 +58356,7 @@
     </unit>
     <unit id="vuln.triage.reason-choose">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:190</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:277</note>
       </notes>
       <segment>
         <source>Choose a reason</source>
@@ -58266,7 +58364,7 @@
     </unit>
     <unit id="vuln.triage.reason-required">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:195</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:282</note>
       </notes>
       <segment>
         <source>A dismissal needs a reason.</source>
@@ -58274,7 +58372,7 @@
     </unit>
     <unit id="vuln.triage.comment-long">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:200</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:287</note>
       </notes>
       <segment>
         <source>The comment is longer than 4,000 characters.</source>
@@ -58282,7 +58380,7 @@
     </unit>
     <unit id="vuln.triage.title-bulk">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:205</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:292</note>
       </notes>
       <segment>
         <source>Change the status of the selected findings</source>
@@ -58290,7 +58388,7 @@
     </unit>
     <unit id="vuln.triage.title-block">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:208</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:295</note>
       </notes>
       <segment>
         <source>Block downloads</source>
@@ -58298,7 +58396,7 @@
     </unit>
     <unit id="vuln.triage.title-dismiss">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:210</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:297</note>
       </notes>
       <segment>
         <source>Dismiss the finding</source>
@@ -58306,7 +58404,7 @@
     </unit>
     <unit id="vuln.triage.title-confirm">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:212</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:299</note>
       </notes>
       <segment>
         <source>Confirm the finding</source>
@@ -58314,7 +58412,7 @@
     </unit>
     <unit id="vuln.triage.title-reopen">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:214</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:301</note>
       </notes>
       <segment>
         <source>Mark the finding as needing triage</source>
@@ -58322,7 +58420,7 @@
     </unit>
     <unit id="vuln.triage.submit-block">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:219</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:306</note>
       </notes>
       <segment>
         <source>Block downloads</source>
@@ -58330,7 +58428,7 @@
     </unit>
     <unit id="vuln.triage.submit-dismiss">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:220</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:307</note>
       </notes>
       <segment>
         <source>Dismiss</source>
@@ -58338,7 +58436,7 @@
     </unit>
     <unit id="vuln.triage.submit">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:221</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:308</note>
       </notes>
       <segment>
         <source>Save</source>
@@ -58346,7 +58444,7 @@
     </unit>
     <unit id="vuln.triage.selected-one">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:227</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:314</note>
       </notes>
       <segment>
         <source>One finding is selected.</source>
@@ -58354,7 +58452,7 @@
     </unit>
     <unit id="vuln.triage.selected-many">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:228</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:315</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> findings are selected.</source>
@@ -58362,7 +58460,7 @@
     </unit>
     <unit id="vuln.triage.block-warning">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:235</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:322</note>
       </notes>
       <segment>
         <source>Every client of <ph id="0" equiv="repositories" disp="repositories"/>, and of the virtual repositories that contain it, will be refused this version. Lift the block to allow the downloads again.</source>
@@ -58370,7 +58468,7 @@
     </unit>
     <unit id="vuln.triage.block-warning-bulk">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:236</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:323</note>
       </notes>
       <segment>
         <source>Every client of <ph id="0" equiv="repositories" disp="repositories"/>, and of the virtual repositories that contain them, will be refused the versions of the findings that become blocked. A finding that is not confirmed cannot be blocked and is reported below.</source>
@@ -58378,7 +58476,7 @@
     </unit>
     <unit id="vuln.triage.summary">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:257</note>
+        <note category="location">src/app/features/vulnerabilities/triage-dialog.ts:344</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="changed" disp="changed"/> changed, <ph id="1" equiv="failed" disp="failed"/> failed, <ph id="2" equiv="unchanged" disp="r.length - changed - failed"/> unchanged.</source>
@@ -58672,6 +58770,14 @@
         <source>Scanning was switched off</source>
       </segment>
     </unit>
+    <unit id="vuln.status.until">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/vuln-parts.ts:65</note>
+      </notes>
+      <segment>
+        <source>until <ph id="0" equiv="when" disp="formatTime(f.dismissedUntil)"/></source>
+      </segment>
+    </unit>
     <unit id="vuln.advisory.loading">
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-advisory.ts:35,36</note>
@@ -58925,9 +59031,25 @@
         <source>Dismissed because</source>
       </segment>
     </unit>
-    <unit id="vuln.finding.resolved">
+    <unit id="vuln.finding.dismissed-until">
       <notes>
         <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:82,84</note>
+      </notes>
+      <segment>
+        <source>Dismissed until</source>
+      </segment>
+    </unit>
+    <unit id="vuln.finding.dismissed-permanently">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:87,90</note>
+      </notes>
+      <segment>
+        <source>Permanently</source>
+      </segment>
+    </unit>
+    <unit id="vuln.finding.resolved">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:92,94</note>
       </notes>
       <segment>
         <source>Resolved</source>
@@ -58935,7 +59057,7 @@
     </unit>
     <unit id="vuln.finding.comment">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:93,94</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:103,104</note>
       </notes>
       <segment>
         <source>Comment</source>
@@ -58943,7 +59065,7 @@
     </unit>
     <unit id="vuln.finding.advisory">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:101,102</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:111,112</note>
       </notes>
       <segment>
         <source>Advisory</source>
@@ -58951,7 +59073,7 @@
     </unit>
     <unit id="vuln.finding.where-used">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:102,104</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:112,114</note>
       </notes>
       <segment>
         <source>Where else is it used?</source>
@@ -58959,7 +59081,7 @@
     </unit>
     <unit id="vuln.finding.history">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:108,109</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:118,119</note>
       </notes>
       <segment>
         <source>History</source>
@@ -58967,7 +59089,7 @@
     </unit>
     <unit id="vuln.action.confirm">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:34</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:35</note>
       </notes>
       <segment>
         <source>Confirm</source>
@@ -58975,7 +59097,7 @@
     </unit>
     <unit id="vuln.action.dismiss">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:35</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:36</note>
       </notes>
       <segment>
         <source>Dismiss</source>
@@ -58983,7 +59105,7 @@
     </unit>
     <unit id="vuln.action.reopen">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:36</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:37</note>
       </notes>
       <segment>
         <source>Mark as needs triage</source>
@@ -58991,7 +59113,7 @@
     </unit>
     <unit id="vuln.action.block">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:41</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:42</note>
       </notes>
       <segment>
         <source>Block downloads</source>
@@ -58999,7 +59121,7 @@
     </unit>
     <unit id="vuln.action.lift">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:43</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:44</note>
       </notes>
       <segment>
         <source>Lift block</source>
@@ -59007,7 +59129,7 @@
     </unit>
     <unit id="vuln.finding.heading">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:93</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:96</note>
       </notes>
       <segment>
         <source>Finding</source>
@@ -59015,7 +59137,7 @@
     </unit>
     <unit id="vuln.history.caption">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:100</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:110</note>
       </notes>
       <segment>
         <source>History of the finding, newest first</source>
@@ -59023,7 +59145,7 @@
     </unit>
     <unit id="vuln.history.when">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:102</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:112</note>
       </notes>
       <segment>
         <source>When</source>
@@ -59031,7 +59153,7 @@
     </unit>
     <unit id="vuln.history.what">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:103</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:113</note>
       </notes>
       <segment>
         <source>What</source>
@@ -59039,7 +59161,7 @@
     </unit>
     <unit id="vuln.history.who">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:104</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:114</note>
       </notes>
       <segment>
         <source>By</source>
@@ -59047,7 +59169,7 @@
     </unit>
     <unit id="vuln.history.comment">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:105</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:115</note>
       </notes>
       <segment>
         <source>Comment</source>
@@ -59055,7 +59177,7 @@
     </unit>
     <unit id="vuln.history.detected">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:111</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:121</note>
       </notes>
       <segment>
         <source>Detected</source>
@@ -59063,7 +59185,7 @@
     </unit>
     <unit id="vuln.history.status">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:113</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:123</note>
       </notes>
       <segment>
         <source>Status changed</source>
@@ -59071,7 +59193,7 @@
     </unit>
     <unit id="vuln.history.resolved">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:115</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:125</note>
       </notes>
       <segment>
         <source>Resolved by Quader</source>
@@ -59079,15 +59201,23 @@
     </unit>
     <unit id="vuln.history.redetected">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:117</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:127</note>
       </notes>
       <segment>
         <source>Detected again</source>
       </segment>
     </unit>
+    <unit id="vuln.history.dismissal-ended">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:130</note>
+      </notes>
+      <segment>
+        <source>Dismissal ended</source>
+      </segment>
+    </unit>
     <unit id="vuln.history.reopened">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:119</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:131</note>
       </notes>
       <segment>
         <source>Reopened by Quader</source>
@@ -59095,7 +59225,7 @@
     </unit>
     <unit id="vuln.history.advisory">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:121</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:133</note>
       </notes>
       <segment>
         <source>Advisory changed</source>
@@ -59103,7 +59233,7 @@
     </unit>
     <unit id="vuln.triage.saved">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:153</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.ts:165</note>
       </notes>
       <segment>
         <source>The finding was changed.</source>

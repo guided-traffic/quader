@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/journal"
@@ -66,7 +67,7 @@ func TestR_VULN_013_TheProducersEntryIsTheOneTheReplayReads(t *testing.T) {
 		ID: "0192f0c4-0000-7000-8000-000000000f01", RepoID: 12, Repository: "web/npm-remote", Ecosystem: "npm", Package: "left-pad", Version: "1.3.0",
 		Advisory: "GHSA-aaaa-bbbb-cccc", Kind: advisory.KindVulnerability, Severity: "high", Status: vuln.StatusConfirmed,
 	}
-	if err := s.record(context.Background(), nil, Actor{}, l, vuln.StatusBlocked, "", "", BlockSet); err != nil {
+	if err := s.record(context.Background(), nil, Actor{}, l, outcome{to: vuln.StatusBlocked}, "", BlockSet); err != nil {
 		t.Fatal(err)
 	}
 	if len(rec.events) != 1 || rec.events[0].Journal == nil {
@@ -78,8 +79,43 @@ func TestR_VULN_013_TheProducersEntryIsTheOneTheReplayReads(t *testing.T) {
 		e.Version != "1.3.0" || e.Advisory != l.Advisory || e.Kind != "vulnerability" || e.Severity != "high" {
 		t.Fatalf("readBlockEntry = %+v, %v", e, ok)
 	}
-	if err := s.record(context.Background(), nil, Actor{}, l, vuln.StatusConfirmed, "", "", BlockLifted); err != nil || rec.events[1].Journal != nil {
+	if err := s.record(context.Background(), nil, Actor{}, l, outcome{to: vuln.StatusConfirmed}, "", BlockLifted); err != nil || rec.events[1].Journal != nil {
 		t.Fatalf("a lift is journaled: %s, %v", rec.events[1].Journal, err)
+	}
+}
+
+// TestR_VULN_031_TheEndOfADismissalIsRecordedInTheShapeOfAReopen: the event of an ended dismissal is the reopen's, with the
+// change dismissal_expired, what the finding returned to and, for a block that returns, block set and the journal entry the
+// replay reads.
+func TestR_VULN_031_TheEndOfADismissalIsRecordedInTheShapeOfAReopen(t *testing.T) {
+	rec := &recorder{}
+	s := &Service{o: Options{Recorder: rec}}
+	until := time.Date(2027, 2, 26, 22, 59, 59, 0, time.UTC)
+	l := store.Locked{
+		ID: "0192f0c4-0000-7000-8000-000000000f01", RepoID: 12, Repository: "web/npm-remote", Ecosystem: "npm", Package: "left-pad", Version: "1.3.0",
+		Advisory: "GHSA-aaaa-bbbb-cccc", Kind: advisory.KindVulnerability, Severity: "high", Status: vuln.StatusDismissed,
+		DismissedUntil: &until, BeforeDismissal: vuln.StatusBlocked,
+	}
+	if err := s.recordExpiry(context.Background(), nil, l, vuln.StatusBlocked, BlockSet); err != nil {
+		t.Fatal(err)
+	}
+	ev := rec.events[0]
+	if ev.Type != audit.EventVulnFindingReopened || ev.Actor.Kind != "system" || ev.Actor.Name != "vulnerability-scanning" || ev.Journal == nil {
+		t.Fatalf("event = %+v", ev)
+	}
+	var d map[string]string
+	if err := json.Unmarshal(ev.Details, &d); err != nil {
+		t.Fatal(err)
+	}
+	if d["change"] != vuln.DismissalExpired || d["from"] != "dismissed" || d["to"] != "blocked" || d["block"] != "set" || d["until"] != "2027-02-26T22:59:59Z" {
+		t.Errorf("details = %v", d)
+	}
+	o := journal.Object{V: 1, ID: "0192f0c4-0000-7000-8000-000000000e02", Event: audit.EventVulnFindingReopened, Entry: ev.Journal}
+	if e, ok := readBlockEntry(o); !ok || e.Finding != l.ID {
+		t.Errorf("readBlockEntry = %+v, %v", e, ok)
+	}
+	if err := s.recordExpiry(context.Background(), nil, l, vuln.StatusConfirmed, ""); err != nil || rec.events[1].Journal != nil {
+		t.Fatalf("a return that blocks nothing is journaled: %s, %v", rec.events[1].Journal, err)
 	}
 }
 

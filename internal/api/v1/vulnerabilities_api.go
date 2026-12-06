@@ -253,6 +253,7 @@ func toFinding(f report.Finding) gen.VulnerabilityFinding {
 		d := gen.VulnerabilityDismissalReason(f.DismissalReason)
 		out.DismissalReason = &d
 	}
+	out.DismissedUntil = f.DismissedUntil
 	if f.ResolvedReason != "" {
 		d := gen.VulnerabilityResolvedReason(f.ResolvedReason)
 		out.ResolvedReason = &d
@@ -478,7 +479,8 @@ func nilToEmptyRanges(r []advisory.Range) []advisory.Range {
 
 var uuidText = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
-// findingPatch reads the merge patch of a triage (R-VULN-013): status, dismissalReason and comment; any other member is a 400.
+// findingPatch reads the merge patch of a triage (R-VULN-013): status, dismissalReason, dismissedUntil (R-VULN-031) and comment;
+// any other member is a 400.
 func findingPatch(raw []byte) (triage.Request, error) {
 	var m map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &m); err != nil {
@@ -504,11 +506,34 @@ func findingPatch(raw []byte) (triage.Request, error) {
 			if !isNull && json.Unmarshal(v, &req.Comment) != nil {
 				return req, malformed("/comment", "invalid_type", "The comment is a string.", nil)
 			}
+		case "dismissedUntil":
+			req.HasUntil = true
+			if isNull {
+				continue
+			}
+			at, err := dismissalEnd(v)
+			if err != nil {
+				return req, err
+			}
+			req.DismissedUntil = &at
 		default:
 			return req, malformed("/"+pointerEscape(k), "unknown", "The member is not known.", nil)
 		}
 	}
 	return req, nil
+}
+
+// dismissalEnd reads the end of a dismissal (R-VULN-031): an RFC 3339 time.
+func dismissalEnd(v json.RawMessage) (time.Time, error) {
+	var text string
+	if json.Unmarshal(v, &text) != nil {
+		return time.Time{}, malformed("/dismissedUntil", "invalid_type", "The end of a dismissal is an RFC 3339 time.", nil)
+	}
+	at, err := time.Parse(time.RFC3339, text)
+	if err != nil {
+		return time.Time{}, malformed("/dismissedUntil", "invalid_value", "The end of a dismissal is an RFC 3339 time.", nil)
+	}
+	return at, nil
 }
 
 func (s *Server) triageActor(ctx context.Context, r *http.Request) triage.Actor {
@@ -544,7 +569,7 @@ func (s *Server) UpdateVulnerabilityFinding(w http.ResponseWriter, r *http.Reque
 		req, err = findingPatch(raw)
 	}
 	if err == nil {
-		err = req.Validate(false)
+		err = req.Validate(false, time.Now())
 	}
 	var (
 		ctx context.Context
@@ -588,6 +613,7 @@ type setStatusBody struct {
 	IDs             []string `json:"ids"`
 	Status          string   `json:"status"`
 	DismissalReason *string  `json:"dismissalReason"`
+	DismissedUntil  *string  `json:"dismissedUntil"`
 	Comment         *string  `json:"comment"`
 }
 
@@ -664,7 +690,17 @@ func bulkRequest(in setStatusBody) (triage.Request, error) {
 	if in.Comment != nil {
 		req.HasComment, req.Comment = true, *in.Comment
 	}
-	return req, req.ValidateBulk()
+	// A bulk dismissal says its end or has none: the findings have no common one to keep (R-VULN-031).
+	req.HasUntil = req.Status == vuln.StatusDismissed
+	if in.DismissedUntil != nil {
+		b, _ := json.Marshal(*in.DismissedUntil)
+		at, err := dismissalEnd(b)
+		if err != nil {
+			return req, err
+		}
+		req.DismissedUntil = &at
+	}
+	return req, req.ValidateBulk(time.Now())
 }
 
 func toSetStatusResult(bulk string, res []triage.Result) gen.VulnerabilitySetStatusResult {
@@ -737,7 +773,7 @@ func (s *Server) GetVulnerabilityAdvisory(w http.ResponseWriter, r *http.Request
 func findingFor(c report.Caller, f report.Finding) gen.VulnerabilityFinding {
 	out := toFinding(f)
 	if c.Anonymous {
-		out.DismissalReason, out.ResolvedReason, out.ResolvedAt = nil, nil, nil
+		out.DismissalReason, out.DismissedUntil, out.ResolvedReason, out.ResolvedAt = nil, nil, nil, nil
 	}
 	return out
 }
@@ -747,7 +783,7 @@ func exportHeader() []string {
 	return []string{
 		"findingId", "status", "severity", "cvssScore", "cvssVersion", "kind", "knownExploited", "advisory", "aliases",
 		"summary", "format", "project", "repository", "package", "version", "fixAvailable", "fixedVersions", "blocked", "blockReason", "detectedAt",
-		"resolvedAt", "dismissalReason",
+		"resolvedAt", "dismissalReason", "dismissedUntil",
 	}
 }
 
@@ -764,10 +800,14 @@ func exportRow(f report.Finding) []string {
 	if f.Blocked {
 		reason = string(f.BlockReason)
 	}
+	until := ""
+	if f.DismissedUntil != nil {
+		until = f.DismissedUntil.UTC().Format(time.RFC3339)
+	}
 	row := []string{
 		f.ID, string(f.Status), string(f.Severity), score, f.CVSSVersion, string(f.Kind), strconv.FormatBool(f.KnownExploited),
 		f.Advisory, strings.Join(f.Aliases, " "), f.Summary, f.Format, projectOf(f.Repository), f.Repository, f.Package, f.Version, strconv.FormatBool(f.FixAvailable),
-		strings.Join(f.FixedVersions, " "), strconv.FormatBool(f.Blocked), reason, f.DetectedAt.UTC().Format(time.RFC3339), resolved, f.DismissalReason,
+		strings.Join(f.FixedVersions, " "), strconv.FormatBool(f.Blocked), reason, f.DetectedAt.UTC().Format(time.RFC3339), resolved, f.DismissalReason, until,
 	}
 	for i, c := range row {
 		row[i] = csvSafe(c)

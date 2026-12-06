@@ -97,7 +97,7 @@ WITH base AS NOT MATERIALIZED (
          f.severity_rank, f.cvss_score AS cvss_raw, COALESCE(f.cvss_score, -1)::float8 AS cvss_score, f.known_exploited, f.fix_available,
          f.fixed_versions, f.status, COALESCE(f.dismissal_reason, '')::text AS dismissal_reason,
          COALESCE(f.resolved_reason, '')::text AS resolved_reason, COALESCE(f.comment, '')::text AS comment,
-         f.revision, f.detected_at, f.resolved_at, f.status_changed_at, f.status_changed_by
+         f.revision, f.detected_at, f.resolved_at, f.status_changed_at, f.status_changed_by, f.dismissed_until
     FROM vuln_finding f
     JOIN repositories r ON r.id = f.repo_id
     JOIN project rp ON rp.id = r.project_id
@@ -199,7 +199,7 @@ WITH base AS NOT MATERIALIZED (
 )
 SELECT p.id::text AS id, p.repo_id, p.repo_key, p.format, p.ecosystem, p.package_name, p.version, p.advisory_id, p.kind, p.severity,
        p.cvss_score, p.known_exploited, p.fix_available, p.fixed_versions, p.status, p.dismissal_reason, p.resolved_reason,
-       p.comment, p.revision, p.detected_at, p.resolved_at, p.status_changed_at,
+       p.comment, p.revision, p.detected_at, p.resolved_at, p.status_changed_at, p.dismissed_until,
        COALESCE(p.status_changed_by::text, '')::text AS status_changed_by, COALESCE(pr.name, '')::text AS status_changed_by_name,
        p.k_num, p.k_txt,
        COALESCE(adv.summary, '')::text AS summary, COALESCE(adv.cvss_version, '')::text AS cvss_version,
@@ -280,7 +280,7 @@ SELECT count(*)::bigint AS n
 -- never wait for each other in a circle. The ids are UUIDs the caller validated; the array compares against the primary key.
 SELECT f.id::text AS id, f.repo_id, (rp.key || '/' || r.key)::text AS repo_key, r.format, f.ecosystem, f.package_name, f.version, f.advisory_id, f.kind, f.severity,
        f.status, COALESCE(f.dismissal_reason, '')::text AS dismissal_reason, COALESCE(f.comment, '')::text AS comment,
-       f.revision
+       f.revision, f.dismissed_until, COALESCE(f.status_before_dismissal, '')::text AS status_before_dismissal
   FROM vuln_finding f
   JOIN repositories r ON r.id = f.repo_id
   JOIN project rp ON rp.id = r.project_id
@@ -293,10 +293,16 @@ SELECT f.id::text AS id, f.repo_id, (rp.key || '/' || r.key)::text AS repo_key, 
 
 -- name: VulnFindingSetStatus :one
 -- A status change of one locked finding. expected is the revision the caller read (negative for any); a stale revision
--- returns no row. A comment that is not sent stays as it was.
+-- returns no row. A comment that is not sent stays as it was. A dismissal keeps its end (empty: none) and the status the finding
+-- had before it was dismissed, which a change of a dismissed finding that stays dismissed keeps (R-VULN-031); any other status
+-- clears both.
 UPDATE vuln_finding
    SET status = sqlc.arg(status)::text,
        dismissal_reason = NULLIF(sqlc.arg(dismissal_reason)::text, ''),
+       dismissed_until = CASE WHEN sqlc.arg(status)::text = 'dismissed' THEN NULLIF(sqlc.arg(dismissed_until)::text, '')::timestamptz END,
+       status_before_dismissal = CASE WHEN sqlc.arg(status)::text <> 'dismissed' THEN NULL
+                                      WHEN status = 'dismissed' THEN status_before_dismissal
+                                      WHEN status IN ('needs_triage', 'confirmed', 'blocked') THEN status END,
        comment = CASE WHEN sqlc.arg(has_comment)::boolean THEN NULLIF(sqlc.arg(comment)::text, '') ELSE comment END,
        revision = revision + 1,
        status_changed_at = now(),
@@ -304,6 +310,21 @@ UPDATE vuln_finding
  WHERE id = sqlc.arg(id)::text::uuid
    AND (sqlc.arg(expected)::bigint < 0 OR revision = sqlc.arg(expected)::bigint)
 RETURNING revision;
+
+-- name: VulnDismissalsEndedLock :many
+-- At most max_rows dismissed findings whose end has passed, the oldest end first, locked for the return of the task
+-- vuln-dismissal-expiry (R-VULN-031); a row another transaction holds is skipped, so two runs never wait for each other.
+-- vuln_finding_dismissed_until serves it.
+SELECT f.id::text AS id, f.repo_id, (rp.key || '/' || r.key)::text AS repo_key, r.format, f.ecosystem, f.package_name, f.version, f.advisory_id, f.kind, f.severity,
+       f.status, COALESCE(f.dismissal_reason, '')::text AS dismissal_reason, COALESCE(f.comment, '')::text AS comment,
+       f.revision, f.dismissed_until, COALESCE(f.status_before_dismissal, '')::text AS status_before_dismissal
+  FROM vuln_finding f
+  JOIN repositories r ON r.id = f.repo_id
+  JOIN project rp ON rp.id = r.project_id
+ WHERE f.status = 'dismissed' AND f.dismissed_until IS NOT NULL AND f.dismissed_until <= now()
+ ORDER BY f.dismissed_until, f.id
+ LIMIT sqlc.arg(max_rows)::int
+   FOR UPDATE OF f SKIP LOCKED;
 
 -- name: VulnFindingEventInsert :exec
 -- One row of a finding's history (R-VULN-012): a status change by a person; details holds the bulk operation id.

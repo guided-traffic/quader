@@ -196,6 +196,10 @@ type Finding struct {
 	AdvisoryModifiedU int64
 	// Revision is the finding's revision as read: a status change of the evaluation holds only while it is still current.
 	Revision int64
+	// BeforeDismissal is the status the finding had before it was dismissed, and DismissalOver whether its dismissal's end has passed
+	// (R-VULN-031): a dismissed finding that resolved and is re-detected after the end returns as the end returns it.
+	BeforeDismissal vuln.Status
+	DismissalOver   bool
 }
 
 // FindingsForNames returns every finding of the names of an ecosystem, in every repository, resolved ones too.
@@ -231,6 +235,7 @@ func findingOf(r q.VulnFindingsOfRepoNamesRow) Finding {
 		KnownExploited: r.KnownExploited, FixAvailable: r.FixAvailable, FixedVersions: r.FixedVersions, Status: vuln.Status(r.Status),
 		BeforeResolution: vuln.Status(r.StatusBeforeResolution), ResolvedReason: vuln.ResolvedReason(r.ResolvedReason),
 		AdvisoryModifiedU: r.AdvisoryModifiedUs, Revision: r.Revision,
+		BeforeDismissal: vuln.Status(r.StatusBeforeDismissal), DismissalOver: r.DismissalOver,
 	}
 }
 

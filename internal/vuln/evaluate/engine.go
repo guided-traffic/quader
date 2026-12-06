@@ -680,7 +680,7 @@ func (r *run) upsert(ctx context.Context, rv repoView, v store.StoredVersion, m 
 		case !done:
 			return nil
 		case reopened:
-			return r.reopen(ctx, rv, v, f, m, vuln.StatusResolved, change)
+			return r.reopen(ctx, rv, v, f, m, vuln.StatusResolved, status, change)
 		}
 		if err := r.redetectedEvent(ctx, f, was, status); err != nil {
 			return err
@@ -702,7 +702,7 @@ func (r *run) upsert(ctx context.Context, rv repoView, v store.StoredVersion, m 
 			if !done {
 				return nil
 			}
-			return r.reopen(ctx, rv, v, f, m, vuln.StatusDismissed, change)
+			return r.reopen(ctx, rv, v, f, m, vuln.StatusDismissed, vuln.StatusNeedsTriage, change)
 		}
 	}
 	// Only the record's modification time moved: it is stored without a new revision and without an event, so that an upstream
@@ -727,10 +727,11 @@ func (r *run) upsert(ctx context.Context, rv repoView, v store.StoredVersion, m 
 	return nil
 }
 
-// reopen writes the history of a dismissed finding that returned to needs_triage after a material change of its advisory and
-// the audit event of it (R-VULN-012): block is set when the reopened finding is malicious and blocks again.
-func (r *run) reopen(ctx context.Context, rv repoView, v store.StoredVersion, f *store.Finding, m *matched, from vuln.Status, change map[string]any) error {
-	if err := r.ev.AddEvent(ctx, f.ID, vuln.ChangeReopened, from, vuln.StatusNeedsTriage, "", change); err != nil {
+// reopen writes the history of a dismissed finding that returned to needs_triage after a material change of its advisory, or to
+// the status it had before the dismissal whose end passed while it was resolved (R-VULN-031), and the audit event of it
+// (R-VULN-012): block is set when the reopened finding blocks again (malicious, or blocked in triage before the dismissal).
+func (r *run) reopen(ctx context.Context, rv repoView, v store.StoredVersion, f *store.Finding, m *matched, from, to vuln.Status, change map[string]any) error {
+	if err := r.ev.AddEvent(ctx, f.ID, vuln.ChangeReopened, from, to, "", change); err != nil {
 		return err
 	}
 	if r.s.o.Recorder == nil {
@@ -738,11 +739,15 @@ func (r *run) reopen(ctx context.Context, rv repoView, v store.StoredVersion, f 
 	}
 	pol := vuln.PolicyFor(rv.Settings, rv.Ecosystem, r.s.o.Enabled, r.s.o.Enforcement)
 	body := map[string]any{"finding": f.ID, "advisory": m.ID, "change": change}
+	if c, ok := change["change"]; ok {
+		// The end of a dismissal: the change is its name, and the event says what the finding returned to.
+		body["change"], body["from"], body["to"] = c, string(from), string(to)
+	}
 	ev := audit.Event{
 		Type: audit.EventVulnFindingReopened, Actor: audit.Actor{Kind: "system", Name: "vulnerability-scanning"}, Outcome: audit.Success,
 		Repository: rv.Key, Path: v.Name + "@" + v.Version,
 	}
-	if reason, ok := pol.BlockReasonOf(m.Kind, vuln.StatusNeedsTriage); ok && reason == vuln.BlockMalicious && pol.Enforcement == vuln.EnforceBlocks {
+	if _, ok := pol.BlockReasonOf(m.Kind, to); ok && pol.Enforcement == vuln.EnforceBlocks {
 		body["block"] = "set"
 		// The block the reopen sets is journaled like a triage's: a restore to a point before it replays it (R-HA-054,
 		// Q-VULN-48, Q-VULN-114).

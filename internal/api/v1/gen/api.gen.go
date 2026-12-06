@@ -25050,6 +25050,10 @@ type VulnerabilityFinding struct {
 	DetectedAt      time.Time                      `json:"detectedAt"`
 	DismissalReason *VulnerabilityDismissalReason  `json:"dismissalReason,omitempty"`
 
+	// DismissedUntil When the dismissal ends (R-VULN-031); `null` for a dismissal without an end and for every other status. The task
+	// `vuln-dismissal-expiry` returns the finding to the status it had before it was dismissed within the hour after.
+	DismissedUntil *time.Time `json:"dismissedUntil,omitempty"`
+
 	// Ecosystem The ecosystem of the advisory (`npm`, `NuGet`, `OCI`): with `advisory` the address of the advisory's page (R-VULN-022), which an anonymous reader's row links to (Q-VULN-280).
 	Ecosystem     string             `json:"ecosystem"`
 	FixAvailable  bool               `json:"fixAvailable"`
@@ -25114,13 +25118,16 @@ type VulnerabilityFindingEvent struct {
 		Id   string  `json:"id"`
 		Name *string `json:"name"`
 	} `json:"actor"`
-	At         time.Time                       `json:"at"`
-	Change     VulnerabilityFindingEventChange `json:"change"`
-	Comment    *string                         `json:"comment"`
-	Details    *map[string]interface{}         `json:"details,omitempty"`
-	FromStatus *string                         `json:"fromStatus"`
-	Reason     *string                         `json:"reason"`
-	ToStatus   *string                         `json:"toStatus"`
+	At      time.Time                       `json:"at"`
+	Change  VulnerabilityFindingEventChange `json:"change"`
+	Comment *string                         `json:"comment"`
+
+	// Details What else the change carries: `bulk`, the identifier of a bulk change; `until`, the end of a dismissal (R-VULN-031);
+	// for `reopened`, the material change of the advisory, or `{"change": "dismissal_expired"}` when a dismissal ended.
+	Details    *map[string]interface{} `json:"details,omitempty"`
+	FromStatus *string                 `json:"fromStatus"`
+	Reason     *string                 `json:"reason"`
+	ToStatus   *string                 `json:"toStatus"`
 }
 
 // VulnerabilityFindingEventChange defines model for VulnerabilityFindingEvent.Change.
@@ -25138,6 +25145,11 @@ type VulnerabilityFindingPatch struct {
 
 	// DismissalReason Required with `dismissed`, refused otherwise.
 	DismissalReason *VulnerabilityDismissalReason `json:"dismissalReason,omitempty"`
+
+	// DismissedUntil When the dismissal ends (R-VULN-031): in the future and at most 365 days ahead (`422 in_past`, `too_far`), with the status
+	// `dismissed` only (`422 not_allowed`). `null` is a dismissal without an end; left out, a dismissed finding keeps its end
+	// and any other finding that is dismissed gets none. A change of the end alone is a change.
+	DismissedUntil *time.Time `json:"dismissedUntil,omitempty"`
 
 	// Status `resolved` is refused (`422 status_not_settable`); `blocked` needs a confirmed finding (`409 finding_not_confirmed`).
 	Status *VulnerabilityStatus `json:"status,omitempty"`
@@ -25387,7 +25399,10 @@ type VulnerabilityRuntimeState string
 type VulnerabilitySetStatusRequest struct {
 	Comment         *string                       `json:"comment,omitempty"`
 	DismissalReason *VulnerabilityDismissalReason `json:"dismissalReason,omitempty"`
-	Ids             []openapi_types.UUID          `json:"ids"`
+
+	// DismissedUntil When the dismissal ends (R-VULN-031), as in the merge patch; left out, the dismissal has no end.
+	DismissedUntil *time.Time           `json:"dismissedUntil,omitempty"`
+	Ids            []openapi_types.UUID `json:"ids"`
 
 	// Status The status of a finding (R-VULN-012). `needs_triage`, `confirmed` and `blocked` are open; `resolved` is set by Quader
 	// only.

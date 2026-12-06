@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/vuln"
@@ -18,6 +19,13 @@ func codeOf(t *testing.T, err error) string {
 		t.Fatalf("not an *errs.Error: %v", err)
 	}
 	return e.Code
+}
+
+var now = time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
+
+func at(d time.Duration) *time.Time {
+	t := now.Add(d)
+	return &t
 }
 
 // TestR_VULN_013_Validate: the checks that do not depend on the finding.
@@ -35,27 +43,112 @@ func TestR_VULN_013_Validate(t *testing.T) {
 		{"a comment of 4001 characters", Request{HasComment: true, Comment: strings.Repeat("ä", 4001)}, errs.CodeValidation},
 		{"an unknown reason", Request{HasReason: true, DismissalReason: "meh"}, errs.CodeValidation},
 		{"a known reason", Request{HasReason: true, DismissalReason: "mitigated"}, ""},
+		{"an end with a dismissal", Request{Status: vuln.StatusDismissed, HasUntil: true, DismissedUntil: at(90 * 24 * time.Hour)}, ""},
+		{"an end without a status", Request{HasUntil: true, DismissedUntil: at(time.Hour)}, ""},
+		{"an end 365 days ahead", Request{Status: vuln.StatusDismissed, HasUntil: true, DismissedUntil: at(MaxDismissal)}, ""},
+		{"an end with another status", Request{Status: vuln.StatusConfirmed, HasUntil: true, DismissedUntil: at(time.Hour)}, errs.CodeValidation},
+		{"an end in the past", Request{Status: vuln.StatusDismissed, HasUntil: true, DismissedUntil: at(-time.Second)}, errs.CodeValidation},
+		{"an end now", Request{Status: vuln.StatusDismissed, HasUntil: true, DismissedUntil: at(0)}, errs.CodeValidation},
+		{"an end beyond 365 days", Request{Status: vuln.StatusDismissed, HasUntil: true, DismissedUntil: at(MaxDismissal + clockSkew + time.Second)}, errs.CodeValidation},
+		{"a browser's clock a minute ahead", Request{Status: vuln.StatusDismissed, HasUntil: true, DismissedUntil: at(MaxDismissal + time.Minute)}, ""},
+		{"no end with another status", Request{Status: vuln.StatusConfirmed, HasUntil: true}, ""},
 	} {
-		err := c.req.Validate(false)
+		err := c.req.Validate(false, now)
 		if c.want == "" && err != nil || c.want != "" && (err == nil || codeOf(t, err) != c.want) {
 			t.Errorf("%s: %v, want %q", c.name, err, c.want)
 		}
 	}
-	if err := (Request{}).Validate(true); err == nil {
+	if err := (Request{}).Validate(true, now); err == nil {
 		t.Error("a bulk change without a status")
 	}
 }
 
 // TestR_VULN_013_ValidateBulk: a bulk change has no stored reason to fall back on.
 func TestR_VULN_013_ValidateBulk(t *testing.T) {
-	if err := (Request{Status: vuln.StatusDismissed}).ValidateBulk(); err == nil {
+	if err := (Request{Status: vuln.StatusDismissed}).ValidateBulk(now); err == nil {
 		t.Error("a bulk dismissal without a reason")
 	}
-	if err := (Request{Status: vuln.StatusDismissed, HasReason: true, DismissalReason: "test_only"}).ValidateBulk(); err != nil {
+	if err := (Request{Status: vuln.StatusDismissed, HasReason: true, DismissalReason: "test_only"}).ValidateBulk(now); err != nil {
 		t.Errorf("a bulk dismissal: %v", err)
 	}
-	if err := (Request{Status: vuln.StatusConfirmed, HasReason: true, DismissalReason: "test_only"}).ValidateBulk(); err == nil {
+	if err := (Request{Status: vuln.StatusConfirmed, HasReason: true, DismissalReason: "test_only"}).ValidateBulk(now); err == nil {
 		t.Error("a reason with another status")
+	}
+	risk := Request{Status: vuln.StatusDismissed, HasReason: true, DismissalReason: "risk_accepted", HasUntil: true, DismissedUntil: at(90 * 24 * time.Hour)}
+	if err := risk.ValidateBulk(now); err != nil {
+		t.Errorf("a bulk dismissal with an end: %v", err)
+	}
+	if err := (Request{Status: vuln.StatusConfirmed, HasUntil: true, DismissedUntil: at(time.Hour)}).ValidateBulk(now); err == nil || pointerOf(t, err) != "/dismissedUntil" {
+		t.Errorf("an end with another status: %v", err)
+	}
+}
+
+func pointerOf(t *testing.T, err error) string {
+	t.Helper()
+	var e *errs.Error
+	if !errors.As(err, &e) || len(e.Fields) != 1 {
+		t.Fatalf("not one field error: %v", err)
+	}
+	return e.Fields[0].Pointer
+}
+
+// TestR_VULN_031_Target: the end of a dismissal a request leaves a finding with; a change of the end alone is a change.
+func TestR_VULN_031_Target(t *testing.T) {
+	end := at(30 * 24 * time.Hour)
+	other := at(90 * 24 * time.Hour)
+	dismissed := store.Locked{Status: vuln.StatusDismissed, DismissalReason: "risk_accepted", DismissedUntil: end}
+	open := store.Locked{Status: vuln.StatusConfirmed}
+	for _, c := range []struct {
+		name  string
+		l     store.Locked
+		req   Request
+		until *time.Time
+		fail  bool
+	}{
+		{"a comment keeps the end", dismissed, Request{HasComment: true, Comment: "x"}, end, false},
+		{"a new end replaces it", dismissed, Request{HasUntil: true, DismissedUntil: other}, other, false},
+		{"null makes the dismissal permanent", dismissed, Request{HasUntil: true}, nil, false},
+		{"leaving the dismissal clears it", dismissed, Request{Status: vuln.StatusConfirmed}, nil, false},
+		{"a dismissal without an end has none", open, Request{Status: vuln.StatusDismissed, HasReason: true, DismissalReason: "test_only"}, nil, false},
+		{"a dismissal with an end", open, Request{Status: vuln.StatusDismissed, HasReason: true, DismissalReason: "risk_accepted", HasUntil: true, DismissedUntil: end}, end, false},
+		{"an end for an open finding that stays open", open, Request{HasUntil: true, DismissedUntil: end}, nil, true},
+	} {
+		o, err := target(c.l, c.req)
+		if c.fail != (err != nil) {
+			t.Errorf("%s: err = %v", c.name, err)
+			continue
+		}
+		if !c.fail && !sameTime(o.until, c.until) {
+			t.Errorf("%s: until %v, want %v", c.name, o.until, c.until)
+		}
+	}
+	if sameTime(end, other) || !sameTime(nil, nil) || sameTime(end, nil) {
+		t.Error("sameTime")
+	}
+}
+
+// TestR_VULN_031_TheStatusAfterADismissal (owner 2026-12-06): a finding returns to the status it had before it was dismissed, so a
+// block set in triage returns with it; a malicious finding that returns to an open status blocks again by the policy.
+func TestR_VULN_031_TheStatusAfterADismissal(t *testing.T) {
+	on := vuln.PolicyFor(vuln.DefaultSettings(), "npm", true, vuln.EnforceBlocks)
+	for _, c := range []struct {
+		name   string
+		before vuln.Status
+		kind   advisory.Kind
+		to     vuln.Status
+		block  string
+	}{
+		{"a block set in triage returns", vuln.StatusBlocked, advisory.KindVulnerability, vuln.StatusBlocked, BlockSet},
+		{"a confirmed finding returns confirmed", vuln.StatusConfirmed, advisory.KindVulnerability, vuln.StatusConfirmed, ""},
+		{"a finding that needed triage needs it again", vuln.StatusNeedsTriage, advisory.KindVulnerability, vuln.StatusNeedsTriage, ""},
+		{"an unknown earlier status needs triage", "", advisory.KindVulnerability, vuln.StatusNeedsTriage, ""},
+		{"a malicious finding blocks again", vuln.StatusNeedsTriage, advisory.KindMalicious, vuln.StatusNeedsTriage, BlockSet},
+	} {
+		to := vuln.StatusAfterDismissal(c.before)
+		l := store.Locked{ID: "f", Kind: c.kind, Status: vuln.StatusDismissed, BeforeDismissal: c.before}
+		if to != c.to || blockChange(on, l, to) != c.block {
+			t.Errorf("%s: %s %q, want %s %q", c.name, to, blockChange(on, l, to), c.to, c.block)
+		}
 	}
 }
 
@@ -79,13 +172,13 @@ func TestR_VULN_013_Target(t *testing.T) {
 		{"a reason with another status", open, Request{Status: vuln.StatusConfirmed, HasReason: true, DismissalReason: "mitigated"}, vuln.StatusConfirmed, "", false, true},
 		{"a null reason with another status is none", open, Request{Status: vuln.StatusConfirmed, HasReason: true}, vuln.StatusConfirmed, "", false, false},
 	} {
-		to, reason, err := target(c.l, c.req)
+		o, err := target(c.l, c.req)
 		if c.fail != (err != nil) {
 			t.Errorf("%s: err = %v", c.name, err)
 			continue
 		}
-		if !c.fail && (to != c.to || reason != c.reason) {
-			t.Errorf("%s: %s %q, want %s %q", c.name, to, reason, c.to, c.reason)
+		if !c.fail && (o.to != c.to || o.reason != c.reason) {
+			t.Errorf("%s: %s %q, want %s %q", c.name, o.to, o.reason, c.to, c.reason)
 		}
 	}
 }

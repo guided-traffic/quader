@@ -50,7 +50,7 @@ func scannerVersions() map[string]bool { return map[string]bool{"scannerVersion"
 // document, so a later member of the same name cannot reach a Bastion.
 func triageMembers() map[string]bool {
 	return map[string]bool{
-		"statusChangedBy": true, "triagedBy": true, "comment": true, "history": true, "dismissalReason": true, "resolvedReason": true,
+		"statusChangedBy": true, "triagedBy": true, "comment": true, "history": true, "dismissalReason": true, "dismissedUntil": true, "resolvedReason": true,
 		"stateCode": true,
 	}
 }

@@ -69,6 +69,19 @@ func CheckTransition(from, to Status) error {
 	return nil
 }
 
+// DismissalExpired is the `change` in the details of the history row and of the audit event vulnerability.finding.reopened of a
+// dismissal whose end passed (R-VULN-031).
+const DismissalExpired = "dismissal_expired"
+
+// StatusAfterDismissal is the status a finding returns to when its dismissal ends (R-VULN-031, owner 2026-12-06): the status it had
+// before it was dismissed, so a block set in triage returns with it; needs_triage when that is not known or not an open status.
+func StatusAfterDismissal(before Status) Status {
+	if before.Open() {
+		return before
+	}
+	return StatusNeedsTriage
+}
+
 // DismissalReason is the reason a triager gives for a dismissal (R-VULN-012).
 type DismissalReason string
 

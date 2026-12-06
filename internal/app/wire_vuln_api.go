@@ -10,7 +10,6 @@ import (
 	"github.com/guided-traffic/quader/internal/vuln"
 	"github.com/guided-traffic/quader/internal/vuln/report"
 	"github.com/guided-traffic/quader/internal/vuln/store"
-	"github.com/guided-traffic/quader/internal/vuln/triage"
 )
 
 // AreaVulnAPI is the services of the vulnerability scanning's operations of the management API (R-VULN-013, R-VULN-019 to
@@ -53,12 +52,8 @@ func (a *App) wireVulnAPI(_ context.Context, in infra, az authzArea, repo reposi
 	if err != nil {
 		return vulnAPIArea{}, fmt.Errorf("%s: the report: %w", AreaVulnAPI, err)
 	}
-	tri, err := triage.New(triage.Options{
-		Store: st, Repositories: repo.reader, Recorder: in.rec, Enabled: cfg.Enabled, Enforcement: enforcement,
-		FindingsChanged: gradesFollow(findingsChanged(in.signals), vz.grades),
-	})
-	if err != nil {
-		return vulnAPIArea{}, fmt.Errorf("%s: the triage: %w", AreaVulnAPI, err)
+	if vz.triage == nil {
+		return vulnAPIArea{}, fmt.Errorf("%s: the triage is not wired", AreaVulnAPI)
 	}
-	return vulnAPIArea{services: v1.VulnServices{Report: rep, Triage: tri, Decider: az.engine, Scoper: authz.ReadScoper(az.engine)}}, nil
+	return vulnAPIArea{services: v1.VulnServices{Report: rep, Triage: vz.triage, Decider: az.engine, Scoper: authz.ReadScoper(az.engine)}}, nil
 }

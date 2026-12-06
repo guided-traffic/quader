@@ -153,16 +153,18 @@ type Row struct {
 	FixedVersions           []string
 	Status                  vuln.Status
 	DismissalReason         string
-	ResolvedReason          string
-	Comment                 string
-	Revision                int64
-	DetectedAt              time.Time
-	ResolvedAt              *time.Time
-	StatusChangedAt         time.Time
-	StatusChangedBy         string
-	StatusChangedByName     string
-	KeyNum                  int64
-	KeyTxt                  string
+	// DismissedUntil is the end of a dismissal (R-VULN-031), nil for a dismissal without one and for every other status.
+	DismissedUntil      *time.Time
+	ResolvedReason      string
+	Comment             string
+	Revision            int64
+	DetectedAt          time.Time
+	ResolvedAt          *time.Time
+	StatusChangedAt     time.Time
+	StatusChangedBy     string
+	StatusChangedByName string
+	KeyNum              int64
+	KeyTxt              string
 	// Components is the JSON of the packages inside an image the advisory affects (R-VULN-012); nil for a package finding.
 	Components json.RawMessage
 }
@@ -343,6 +345,7 @@ func rowOf(r q.VulnFindingsListRow) Row {
 		t := r.ResolvedAt.Time.UTC()
 		out.ResolvedAt = &t
 	}
+	out.DismissedUntil = timeOrNil(r.DismissedUntil.Time, r.DismissedUntil.Valid)
 	return out
 }
 
@@ -672,6 +675,19 @@ type Locked struct {
 	Status                                                        vuln.Status
 	DismissalReason, Comment                                      string
 	Revision                                                      int64
+	// DismissedUntil is the end of a dismissal (nil: none); BeforeDismissal the status the finding had before it was dismissed
+	// (R-VULN-031), empty for a finding that is not dismissed.
+	DismissedUntil  *time.Time
+	BeforeDismissal vuln.Status
+}
+
+// timeOrNil is a nullable time of a row (its time and whether it is set) as the package's structs carry it.
+func timeOrNil(t time.Time, valid bool) *time.Time {
+	if !valid {
+		return nil
+	}
+	u := t.UTC()
+	return &u
 }
 
 func queries(tx meta.Tx) (*q.Queries, error) {
@@ -714,6 +730,30 @@ func (a *API) Lock(ctx context.Context, tx meta.Tx, sc Scope, ids []string) ([]L
 			ID: r.ID, RepoID: r.RepoID, Repository: r.RepoKey, Format: r.Format, Ecosystem: r.Ecosystem, Package: r.PackageName,
 			Version: r.Version, Advisory: r.AdvisoryID, Kind: advisory.Kind(r.Kind), Severity: r.Severity, Status: vuln.Status(r.Status),
 			DismissalReason: r.DismissalReason, Comment: r.Comment, Revision: r.Revision,
+			DismissedUntil: timeOrNil(r.DismissedUntil.Time, r.DismissedUntil.Valid), BeforeDismissal: vuln.Status(r.StatusBeforeDismissal),
+		})
+	}
+	return out, nil
+}
+
+// DismissalsEnded locks at most max dismissed findings whose end has passed, the oldest end first, skipping rows another
+// transaction holds (R-VULN-031). The caller's transaction returns them.
+func (a *API) DismissalsEnded(ctx context.Context, tx meta.Tx, max int) ([]Locked, error) {
+	qs, err := queries(tx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := qs.VulnDismissalsEndedLock(ctx, rows32(max))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Locked, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, Locked{
+			ID: r.ID, RepoID: r.RepoID, Repository: r.RepoKey, Format: r.Format, Ecosystem: r.Ecosystem, Package: r.PackageName,
+			Version: r.Version, Advisory: r.AdvisoryID, Kind: advisory.Kind(r.Kind), Severity: r.Severity, Status: vuln.Status(r.Status),
+			DismissalReason: r.DismissalReason, Comment: r.Comment, Revision: r.Revision,
+			DismissedUntil: timeOrNil(r.DismissedUntil.Time, r.DismissedUntil.Valid), BeforeDismissal: vuln.Status(r.StatusBeforeDismissal),
 		})
 	}
 	return out, nil
@@ -722,6 +762,8 @@ func (a *API) Lock(ctx context.Context, tx meta.Tx, sc Scope, ids []string) ([]L
 // Change is a status change of one locked finding.
 type Change struct {
 	ID, From, To, DismissalReason string
+	// DismissedUntil is the end of a dismissal, nil for none; it is stored with the status dismissed only.
+	DismissedUntil *time.Time
 	// Comment is stored when HasComment, else the finding keeps its comment.
 	Comment    string
 	HasComment bool
@@ -741,8 +783,13 @@ func (a *API) SetStatus(ctx context.Context, tx meta.Tx, c Change) (int64, error
 	if err != nil {
 		return 0, err
 	}
+	until := ""
+	if c.DismissedUntil != nil {
+		until = c.DismissedUntil.UTC().Format(time.RFC3339Nano)
+	}
 	rev, err := qs.VulnFindingSetStatus(ctx, q.VulnFindingSetStatusParams{
-		Status: c.To, DismissalReason: c.DismissalReason, HasComment: c.HasComment, Comment: c.Comment, Actor: c.Actor, ID: c.ID, Expected: c.Expected,
+		Status: c.To, DismissalReason: c.DismissalReason, DismissedUntil: until, HasComment: c.HasComment, Comment: c.Comment, Actor: c.Actor,
+		ID: c.ID, Expected: c.Expected,
 	})
 	if postgres.IsNoRows(err) {
 		return 0, ErrStale

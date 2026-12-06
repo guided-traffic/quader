@@ -45,10 +45,43 @@ export interface TriageDialogResult {
   readonly bulk?: VulnerabilitySetStatusResult;
 }
 
+/** How long a dismissal lasts (R-VULN-031): for good, a preset number of days, or until the end of a day the triager picks. */
+export type DismissalTerm = 'permanent' | 'd30' | 'd90' | 'd365' | 'date';
+
+const DAY_MS = 86_400_000;
+const TERM_DAYS: Readonly<Record<string, number>> = { d30: 30, d90: 90, d365: 365 };
+/** The last day a picked date may name: its end lies at most 365 days ahead (R-VULN-031). */
+const LAST_DAY = 364;
+
+/**
+ * The term a dismissal gets while the triager has not chosen one (R-VULN-031, owner 2026-12-06): an accepted risk is looked at
+ * again after 90 days, every other reason is a fact that does not change and stays dismissed.
+ */
+export function defaultTerm(reason: VulnerabilityDismissalReason | ''): DismissalTerm {
+  return reason === 'risk_accepted' ? 'd90' : 'permanent';
+}
+
+/** `YYYY-MM-DD` of a day in the viewer's time zone. */
+function dayText(at: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${at.getFullYear()}-${p(at.getMonth() + 1)}-${p(at.getDate())}`;
+}
+
+/**
+ * The end of a dismissal as the API takes it (RFC 3339), null for a permanent one: a preset counts its days from `now`, a picked
+ * day ends at 23:59:59 of that day in the viewer's time zone.
+ */
+export function dismissalEnd(term: DismissalTerm, day: string, now: number = Date.now()): string | null {
+  if (term === 'permanent') return null;
+  if (term !== 'date') return new Date(now + TERM_DAYS[term]! * DAY_MS).toISOString();
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y!, m! - 1, d!, 23, 59, 59).toISOString();
+}
+
 /**
  * The dialog of a status change (R-VULN-022): one finding with its `ETag` (`PATCH`) or several at once (`POST …/set-status`
  * with an idempotency key that lives as long as the dialog, R-UI-042). `dismissed` asks for the reason, which the API
- * requires; `blocked` says that every client of the repository, and of the virtual repositories that contain it, will be
+ * requires, and for how long (R-VULN-031): the reason's default term until the triager picks one; `blocked` says that every client of the repository, and of the virtual repositories that contain it, will be
  * refused the version. A bulk change reports one result per row and stays open until the user closes it, so that a
  * `finding_not_confirmed` of one row is not lost.
  */
@@ -134,6 +167,30 @@ export interface TriageDialogResult {
               [error]="reasonError()"
               (valueChange)="reason.set($any($event))"
             />
+            <quader-select-field
+              i18n-label="@@vuln.triage.term"
+              label="Dismissed for"
+              name="dismissedFor"
+              [options]="termOptions"
+              [value]="term()"
+              [error]="term() === 'date' ? null : untilError()"
+              [help]="termHelp"
+              (valueChange)="termChoice.set($any($event))"
+            />
+            @if (term() === 'date') {
+              <quader-text-field
+                width="bytes"
+                i18n-label="@@vuln.triage.until"
+                label="Dismissed until"
+                name="dismissedUntil"
+                type="date"
+                [(value)]="day"
+                [required]="true"
+                [error]="untilError()"
+                i18n-hint="@@vuln.triage.until-hint"
+                hint="Until the end of this day."
+              />
+            }
           }
           <quader-text-field
             width="full"
@@ -180,6 +237,36 @@ export class TriageDialog {
   protected readonly error = signal<ApiError | null>(null);
   protected readonly results = signal<VulnerabilitySetStatusResult | null>(null);
   protected readonly missingReason = signal(false);
+  /** The term the triager chose; null while the reason's default applies (R-VULN-031). */
+  protected readonly termChoice = signal<DismissalTerm | null>(null);
+  protected readonly term = computed<DismissalTerm>(() => this.termChoice() ?? defaultTerm(this.reason()));
+  /** The day a dismissal ends on, `YYYY-MM-DD`; tomorrow until the triager picks one. */
+  protected readonly day = signal(dayText(new Date(Date.now() + DAY_MS)));
+  private readonly sent = signal(false);
+
+  protected readonly termHelp = $localize`:@@vuln.triage.term-help:When the time is over, the finding returns to the status it had before the dismissal and counts again.`;
+  protected readonly termOptions = [
+    { value: 'permanent', label: $localize`:@@vuln.triage.term-permanent:Permanently` },
+    { value: 'd30', label: $localize`:@@vuln.triage.term-d30:30\u00a0days` },
+    { value: 'd90', label: $localize`:@@vuln.triage.term-d90:90\u00a0days` },
+    { value: 'd365', label: $localize`:@@vuln.triage.term-d365:1\u00a0year` },
+    { value: 'date', label: $localize`:@@vuln.triage.term-date:Until a date` },
+  ];
+  /** The end's problem: a day that is missing, past or too far, checked before sending, else the server's at `/dismissedUntil`. */
+  protected readonly untilError = computed(() => {
+    if (this.term() === 'date' && this.sent()) {
+      const day = this.day();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return $localize`:@@vuln.triage.until-required:Choose the day the dismissal ends.`;
+      if (day < dayText(new Date())) return $localize`:@@vuln.triage.until-past:The end of a dismissal lies in the future.`;
+      if (day > dayText(new Date(Date.now() + LAST_DAY * DAY_MS))) {
+        return $localize`:@@vuln.triage.until-far:The end of a dismissal lies at most 365\u00a0days ahead.`;
+      }
+    }
+    const problem = this.error()?.fieldErrors.get('/dismissedUntil');
+    if (problem?.code === 'in_past') return $localize`:@@vuln.triage.until-past:The end of a dismissal lies in the future.`;
+    if (problem?.code === 'too_far') return $localize`:@@vuln.triage.until-far:The end of a dismissal lies at most 365\u00a0days ahead.`;
+    return fieldErrorAt(this.error(), '/dismissedUntil');
+  });
 
   protected readonly commentHint = $localize`:@@vuln.triage.comment-hint:Optional, at most 4,000\u00a0characters. The comment is kept in the history of the finding.`;
 
@@ -260,19 +347,24 @@ export class TriageDialog {
   protected async submit(event: Event): Promise<void> {
     event.preventDefault();
     if (this.busy() || this.commentError()) return;
-    if (this.status() === 'dismissed' && this.reason() === '') {
+    const dismissing = this.status() === 'dismissed';
+    if (dismissing && this.reason() === '') {
       this.missingReason.set(true);
       return;
     }
-    this.busy.set(true);
+    this.sent.set(true);
     this.error.set(null);
+    if (dismissing && this.untilError()) return;
+    this.busy.set(true);
     const comment = this.comment().trim();
-    const reason = this.status() === 'dismissed' && this.reason() !== '' ? (this.reason() as VulnerabilityDismissalReason) : undefined;
+    const reason = dismissing && this.reason() !== '' ? (this.reason() as VulnerabilityDismissalReason) : undefined;
+    const until = dismissing ? dismissalEnd(this.term(), this.day()) : null;
     try {
       if (this.data.mode === 'single') {
         const patch: VulnerabilityFindingPatch = {
           status: this.status(),
           ...(reason ? { dismissalReason: reason } : {}),
+          ...(dismissing ? { dismissedUntil: until } : {}),
           ...(comment ? { comment } : {}),
         };
         const detail = await this.api.triage(this.data.targets[0]!.id, patch, this.data.etag ?? '');
@@ -283,6 +375,7 @@ export class TriageDialog {
             ids: this.data.targets.map((t) => t.id),
             status: this.status(),
             ...(reason ? { dismissalReason: reason } : {}),
+            ...(until ? { dismissedUntil: until } : {}),
             ...(comment ? { comment } : {}),
           },
           this.key,

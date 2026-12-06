@@ -62,6 +62,21 @@ describe('dialogs of the security screens in a browser (R-VULN-022, R-MAL-022, R
     });
   });
 
+  it('Dismiss one finding as an accepted risk: "Dismissed for" holds the reason\'s default, 90 days (R-VULN-031)', async () => {
+    await expectState('triage-dismiss-risk', async () => {
+      const { panel } = await triage({ mode: 'single', targets: [targets[0]!], status: 'dismissed', etag: '"3"' });
+      await fill(panel, 'Reason', 'risk_accepted');
+    });
+  });
+
+  it('Dismiss the selected findings until a date: the day field under "Dismissed for" (R-VULN-031)', async () => {
+    await expectState('triage-dismiss-date', async () => {
+      const { panel } = await triage({ ...bulk, status: 'dismissed' });
+      await fill(panel, 'Reason', 'mitigated');
+      await fill(panel, 'Dismissed for', 'date');
+    });
+  });
+
   it('Change the status of the selected findings, failed: the error notice with its request ID', async () => {
     await expectState('triage-failed', async () => {
       const { panel, get } = await triage({ ...bulk, status: 'confirmed' });

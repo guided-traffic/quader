@@ -61,14 +61,14 @@ VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(repo_id)::bigint, sqlc.arg(ecosystem)
 -- name: JournalVulnFindingBlock :one
 -- Sets the download block again in the shape both gates read (Q-VULN-114, Q-VULN-131 step 4): a stored version (version_id not 0)
 -- makes the finding blocked and linked to it; a version that is not stored makes it resolved with version_removed while blocked and
--- unlinked. Either way the dismissal reason is cleared as for every status a finding leaves, the comment kept, the revision raised,
--- and no principal recorded as the one who changed it.
+-- unlinked. Either way the dismissal's reason, end and earlier status are cleared as for every status a finding leaves, the comment
+-- kept, the revision raised, and no principal recorded as the one who changed it.
 UPDATE vuln_finding
    SET status = CASE WHEN sqlc.arg(version_id)::bigint <> 0 THEN 'blocked' ELSE 'resolved' END,
        status_before_resolution = CASE WHEN sqlc.arg(version_id)::bigint <> 0 THEN NULL ELSE 'blocked' END,
        resolved_reason = CASE WHEN sqlc.arg(version_id)::bigint <> 0 THEN NULL ELSE 'version_removed' END,
        resolved_at = CASE WHEN sqlc.arg(version_id)::bigint <> 0 THEN NULL ELSE now() END,
-       dismissal_reason = NULL,
+       dismissal_reason = NULL, dismissed_until = NULL, status_before_dismissal = NULL,
        package_id = NULLIF(sqlc.arg(package_id)::bigint, 0), version_id = NULLIF(sqlc.arg(version_id)::bigint, 0),
        revision = revision + 1, status_changed_at = now(), status_changed_by = NULL
  WHERE id = sqlc.arg(id)::text::uuid

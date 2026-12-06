@@ -151,6 +151,8 @@ import {
   editorPaths,
   everySection,
   findingAndAdvisory,
+  dismissFinding,
+  dismissedFindings,
   issuerPublicHelp,
   issuerSystems,
   issuerStates,
@@ -4993,6 +4995,10 @@ export const screens: readonly Screen[] = [
   // tester and mappings, a project's claim tester and mapping, a policy of a project and of the installation (seedPoliciesAndMappings).
   { id: 'finding', path: `${P}/vulnerabilities`, kinds: ['power'], walk: findingAndAdvisory },
   { id: 'security-finding', path: '/ui/security', kinds: ['auditor'], walk: securityFinding, only: narrowAndWide },
+  // A dismissal that ends (R-VULN-031): the dialog's *Dismissed for* on an accepted risk and with a day; the dismissed findings whose status
+  // reads *Dismissed until*, and such a finding's page.
+  { id: 'finding-dismiss', path: `${P}/vulnerabilities`, kinds: ['admin'], walk: dismissFinding, de: true },
+  { id: 'security-dismissed', path: '/ui/security?status=dismissed', kinds: ['auditor'], walk: dismissedFindings, de: true, tables: 'quader-vulnerability-report > quader-data-table' },
   { id: 'admin-ci-issuer', path: `/ui/admin/ci/${ciIssuer}`, kinds: ['admin'] },
   { id: 'admin-ci-issuer-states', path: `/ui/admin/ci/${ciIssuer}`, kinds: ['admin'], walk: issuerStates, states: { ...sections, ...overlays('mapping-menu') } },
   // The issuer as one of the Helm configuration: its mark and Delete issuer unavailable, the reason tapped (R-UI-270, renders/helm-fixed.ts).

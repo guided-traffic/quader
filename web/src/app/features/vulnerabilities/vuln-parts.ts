@@ -1,5 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 import { VulnerabilityFinding, VulnerabilitySeverity } from '../../api/vulnerabilities-api';
+import { formatTime } from '../../shared/time-format';
 import { blockReasonLabel, severityClass, severityIcon, severityLabel, statusLabel } from './vuln-labels';
 
 /**
@@ -32,8 +33,8 @@ export class SeverityBadge {
 
 /**
  * The status of a finding: a block shows as *Blocked* with its reason (*malicious package*, *blocked in
- * triage*), anything else as its status (R-VULN-022). An icon and a word; a positive state (resolved) is the only
- * green.
+ * triage*), a dismissal that ends as *Dismissed until* its end in the reader's form of a time (R-VULN-031), anything else as its
+ * status (R-VULN-022). An icon and a word; a positive state (resolved) is the only green.
  */
 @Component({
   selector: 'quader-finding-status',
@@ -43,14 +44,26 @@ export class SeverityBadge {
       @if (reason(); as r) {
         {{ ' ' }}<span class="fstatus-reason">({{ r }})</span>
       }
+      @if (until(); as u) {
+        {{ ' ' }}<span class="fstatus-reason fstatus-until">{{ u }}</span>
+      }
     </span>
   `,
 })
 export class FindingStatus {
-  readonly finding = input.required<Pick<VulnerabilityFinding, 'status' | 'blocked' | 'blockReason'>>();
+  readonly finding = input.required<Pick<VulnerabilityFinding, 'status' | 'blocked' | 'blockReason' | 'dismissedUntil'>>();
 
   protected readonly blocked = computed(() => this.finding().blocked || this.finding().status === 'blocked');
   protected readonly label = computed(() => (this.blocked() ? statusLabel('blocked') : statusLabel(this.finding().status)));
+  /**
+   * The end of a dismissal beside the status, "until 26.02.2027 23:59:59 (Fr.)", a part of its own that wraps in a narrow column as the
+   * reason of a block does. formatTime reads the reader's form of a time, a signal: the words follow a change of it.
+   */
+  protected readonly until = computed(() => {
+    const f = this.finding();
+    if (this.blocked() || f.status !== 'dismissed' || !f.dismissedUntil) return null;
+    return $localize`:@@vuln.status.until:until ${formatTime(f.dismissedUntil)}:when:`;
+  });
   protected readonly reason = computed(() => {
     const f = this.finding();
     if (!this.blocked()) return null;

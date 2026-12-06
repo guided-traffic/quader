@@ -103,7 +103,9 @@ SELECT f.id::text AS id, f.repo_id::bigint AS repo_id, f.package_name::text AS p
        f.kind::text AS kind, f.severity::text AS severity, COALESCE(f.cvss_score, -1)::float8 AS cvss_score, f.known_exploited::boolean AS known_exploited,
        f.fix_available::boolean AS fix_available, f.fixed_versions::text[] AS fixed_versions, f.status::text AS status,
        COALESCE(f.status_before_resolution, '')::text AS status_before_resolution, COALESCE(f.resolved_reason, '')::text AS resolved_reason,
-       (extract(epoch FROM f.advisory_modified) * 1000000)::bigint AS advisory_modified_us, f.revision::bigint AS revision
+       (extract(epoch FROM f.advisory_modified) * 1000000)::bigint AS advisory_modified_us, f.revision::bigint AS revision,
+       COALESCE(f.status_before_dismissal, '')::text AS status_before_dismissal,
+       (f.dismissed_until IS NOT NULL AND f.dismissed_until <= now())::boolean AS dismissal_over
   FROM vuln_finding f
  WHERE f.ecosystem = sqlc.arg(ecosystem)::text
    AND f.package_name = ANY(sqlc.arg(names)::text[]);
@@ -115,7 +117,9 @@ SELECT f.id::text AS id, f.repo_id::bigint AS repo_id, f.package_name::text AS p
        f.kind::text AS kind, f.severity::text AS severity, COALESCE(f.cvss_score, -1)::float8 AS cvss_score, f.known_exploited::boolean AS known_exploited,
        f.fix_available::boolean AS fix_available, f.fixed_versions::text[] AS fixed_versions, f.status::text AS status,
        COALESCE(f.status_before_resolution, '')::text AS status_before_resolution, COALESCE(f.resolved_reason, '')::text AS resolved_reason,
-       (extract(epoch FROM f.advisory_modified) * 1000000)::bigint AS advisory_modified_us, f.revision::bigint AS revision
+       (extract(epoch FROM f.advisory_modified) * 1000000)::bigint AS advisory_modified_us, f.revision::bigint AS revision,
+       COALESCE(f.status_before_dismissal, '')::text AS status_before_dismissal,
+       (f.dismissed_until IS NOT NULL AND f.dismissed_until <= now())::boolean AS dismissal_over
   FROM vuln_finding f
  WHERE f.repo_id = sqlc.arg(repo_id)::bigint
    AND f.ecosystem = sqlc.arg(ecosystem)::text
@@ -130,7 +134,9 @@ SELECT f.id::text AS id, f.repo_id::bigint AS repo_id, f.package_name::text AS p
        f.kind::text AS kind, f.severity::text AS severity, COALESCE(f.cvss_score, -1)::float8 AS cvss_score, f.known_exploited::boolean AS known_exploited,
        f.fix_available::boolean AS fix_available, f.fixed_versions::text[] AS fixed_versions, f.status::text AS status,
        COALESCE(f.status_before_resolution, '')::text AS status_before_resolution, COALESCE(f.resolved_reason, '')::text AS resolved_reason,
-       (extract(epoch FROM f.advisory_modified) * 1000000)::bigint AS advisory_modified_us, f.revision::bigint AS revision
+       (extract(epoch FROM f.advisory_modified) * 1000000)::bigint AS advisory_modified_us, f.revision::bigint AS revision,
+       COALESCE(f.status_before_dismissal, '')::text AS status_before_dismissal,
+       (f.dismissed_until IS NOT NULL AND f.dismissed_until <= now())::boolean AS dismissal_over
   FROM vuln_finding f
  WHERE f.repo_id = sqlc.arg(repo_id)::bigint
    AND f.ecosystem = sqlc.arg(ecosystem)::text
@@ -146,7 +152,9 @@ SELECT f.id::text AS id, f.repo_id::bigint AS repo_id, f.package_name::text AS p
        f.kind::text AS kind, f.severity::text AS severity, COALESCE(f.cvss_score, -1)::float8 AS cvss_score, f.known_exploited::boolean AS known_exploited,
        f.fix_available::boolean AS fix_available, f.fixed_versions::text[] AS fixed_versions, f.status::text AS status,
        COALESCE(f.status_before_resolution, '')::text AS status_before_resolution, COALESCE(f.resolved_reason, '')::text AS resolved_reason,
-       (extract(epoch FROM f.advisory_modified) * 1000000)::bigint AS advisory_modified_us, f.revision::bigint AS revision
+       (extract(epoch FROM f.advisory_modified) * 1000000)::bigint AS advisory_modified_us, f.revision::bigint AS revision,
+       COALESCE(f.status_before_dismissal, '')::text AS status_before_dismissal,
+       (f.dismissed_until IS NOT NULL AND f.dismissed_until <= now())::boolean AS dismissal_over
   FROM vuln_finding f
  WHERE f.repo_id = sqlc.arg(repo_id)::bigint AND f.ecosystem = sqlc.arg(ecosystem)::text AND f.package_name = sqlc.arg(package_name)::text
    AND f.version = sqlc.arg(version)::text AND f.advisory_id = sqlc.arg(advisory_id)::text;
@@ -158,7 +166,9 @@ SELECT f.id::text AS id, f.repo_id::bigint AS repo_id, f.package_name::text AS p
        f.kind::text AS kind, f.severity::text AS severity, COALESCE(f.cvss_score, -1)::float8 AS cvss_score, f.known_exploited::boolean AS known_exploited,
        f.fix_available::boolean AS fix_available, f.fixed_versions::text[] AS fixed_versions, f.status::text AS status,
        COALESCE(f.status_before_resolution, '')::text AS status_before_resolution, COALESCE(f.resolved_reason, '')::text AS resolved_reason,
-       (extract(epoch FROM f.advisory_modified) * 1000000)::bigint AS advisory_modified_us, f.revision::bigint AS revision
+       (extract(epoch FROM f.advisory_modified) * 1000000)::bigint AS advisory_modified_us, f.revision::bigint AS revision,
+       COALESCE(f.status_before_dismissal, '')::text AS status_before_dismissal,
+       (f.dismissed_until IS NOT NULL AND f.dismissed_until <= now())::boolean AS dismissal_over
   FROM vuln_finding f
  WHERE f.id = sqlc.arg(id)::text::uuid;
 
@@ -196,13 +206,17 @@ UPDATE vuln_finding SET advisory_modified = to_timestamp(sqlc.arg(advisory_modif
 
 -- name: VulnSetFindingStatus :execrows
 -- quader's own status change: a re-detection or a reopen, only when the finding still has the status and the revision the evaluation
--- read, so that a triage that came between is never overwritten (Q-VULN-65). The resolution is cleared. The dismissal's reason and
--- comment go when the finding moves away from dismissed (also from a resolution that came from dismissed); a triage comment on
--- any other status stays (the history keeps what went).
+-- read, so that a triage that came between is never overwritten (Q-VULN-65). The resolution is cleared. The dismissal's reason,
+-- comment, end and earlier status go when the finding moves away from dismissed (also from a resolution that came from dismissed);
+-- a triage comment on any other status stays (the history keeps what went).
 UPDATE vuln_finding
    SET status = sqlc.arg(status)::text, status_before_resolution = NULL, resolved_reason = NULL, resolved_at = NULL,
        dismissal_reason = CASE WHEN sqlc.arg(status)::text = 'dismissed' OR NOT (status = 'dismissed' OR (status = 'resolved' AND status_before_resolution = 'dismissed'))
                                THEN dismissal_reason END,
+       dismissed_until = CASE WHEN sqlc.arg(status)::text = 'dismissed' OR NOT (status = 'dismissed' OR (status = 'resolved' AND status_before_resolution = 'dismissed'))
+                              THEN dismissed_until END,
+       status_before_dismissal = CASE WHEN sqlc.arg(status)::text = 'dismissed' OR NOT (status = 'dismissed' OR (status = 'resolved' AND status_before_resolution = 'dismissed'))
+                                      THEN status_before_dismissal END,
        comment = CASE WHEN sqlc.arg(status)::text = 'dismissed' OR NOT (status = 'dismissed' OR (status = 'resolved' AND status_before_resolution = 'dismissed'))
                       THEN comment END,
        status_changed_at = now(), status_changed_by = NULL, revision = revision + 1

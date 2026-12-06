@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"time"
 	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/audit"
@@ -30,6 +31,12 @@ const MaxBulk = 500
 // MaxComment is the longest comment, in characters.
 const MaxComment = 4000
 
+// MaxDismissal is how far ahead the end of a dismissal may lie (R-VULN-031).
+const MaxDismissal = 365 * 24 * time.Hour
+
+// clockSkew is how far a browser's clock may run ahead of the server's: the dialog counts a term of 365 days from its own clock.
+const clockSkew = 5 * time.Minute
+
 // Options configure [New].
 type Options struct {
 	Store        *store.API
@@ -42,6 +49,10 @@ type Options struct {
 	// FindingsChanged is told, in the transaction of a change, of the repository whose finding changed, so that the signal
 	// vuln_findings is published after the commit (R-VULN-054); nil tells nobody.
 	FindingsChanged func(tx meta.Tx, repoID int64)
+	// Runner opens the transactions of the end of dismissals (R-VULN-031); a change through Apply runs in the caller's.
+	Runner meta.Runner
+	// Now is the clock the end of a dismissal is checked against; nil is time.Now.
+	Now func() time.Time
 }
 
 // Service changes the status of findings.
@@ -54,6 +65,9 @@ func New(o Options) (*Service, error) {
 	}
 	if o.Recorder == nil {
 		o.Recorder = audit.Nop{}
+	}
+	if o.Now == nil {
+		o.Now = time.Now
 	}
 	return &Service{o: o}, nil
 }
@@ -76,6 +90,11 @@ type Request struct {
 	// Comment is at most 4,000 characters; an empty comment clears it.
 	Comment    string
 	HasComment bool
+	// DismissedUntil is the end of a dismissal (R-VULN-031), nil for none: a future time at most MaxDismissal ahead, with the
+	// status dismissed only. HasUntil says it was sent; a dismissal that does not send it keeps a dismissed finding's end and
+	// gives any other finding none.
+	DismissedUntil *time.Time
+	HasUntil       bool
 }
 
 // Outcome is the result of one finding of a change.
@@ -104,8 +123,9 @@ type Result struct {
 }
 
 // Validate checks the parts of a request that do not depend on the finding: the status is one a person sets (R-VULN-012:
-// resolved is quader's, 422 status_not_settable), the comment's length, and a dismissal reason that is a reason.
-func (r Request) Validate(requireStatus bool) error {
+// resolved is quader's, 422 status_not_settable), the comment's length, a dismissal reason that is a reason, and an end of a
+// dismissal that goes with the status dismissed, lies ahead of now and at most MaxDismissal ahead (R-VULN-031).
+func (r Request) Validate(requireStatus bool, now time.Time) error {
 	if r.Status == "" {
 		if requireStatus {
 			return invalid("/status", "required", "The status is required.")
@@ -120,13 +140,28 @@ func (r Request) Validate(requireStatus bool) error {
 	if r.HasReason && r.DismissalReason != "" && !vuln.DismissalReason(r.DismissalReason).Valid() {
 		return invalid("/dismissalReason", "invalid_value", "The dismissal reason is not_exploitable, false_positive, risk_accepted, mitigated or test_only.")
 	}
+	if r.DismissedUntil != nil {
+		switch {
+		case r.Status != "" && r.Status != vuln.StatusDismissed:
+			return untilNotAllowed()
+		case !r.DismissedUntil.After(now):
+			return invalid("/dismissedUntil", "in_past", "The end of a dismissal lies in the future.")
+		case r.DismissedUntil.After(now.Add(MaxDismissal + clockSkew)):
+			return invalid("/dismissedUntil", "too_far", "The end of a dismissal lies at most 365 days ahead.")
+		}
+	}
 	return nil
 }
 
+func untilNotAllowed() error {
+	return invalid("/dismissedUntil", "not_allowed", "An end goes with the status dismissed only.")
+}
+
 // ValidateBulk is [Request.Validate] for a change of many findings, which has no stored reason to fall back on: a dismissal
-// names its reason in the request, and any other status takes none.
-func (r Request) ValidateBulk() error {
-	if err := r.Validate(true); err != nil {
+// names its reason in the request, and any other status takes none. A dismissal's end is the request's too: one that is not
+// sent is none.
+func (r Request) ValidateBulk(now time.Time) error {
+	if err := r.Validate(true, now); err != nil {
 		return err
 	}
 	switch {
@@ -197,28 +232,58 @@ func dedupe(ids []string) []string {
 	return out
 }
 
-// target resolves the status and the dismissal reason a request leaves the finding with, or the 422 that says they do not fit.
-func target(l store.Locked, req Request) (vuln.Status, string, error) {
-	to := req.Status
-	if to == "" {
-		to = l.Status
+// outcome is what a request leaves a finding with: the status, the dismissal's reason and its end (R-VULN-031).
+type outcome struct {
+	to     vuln.Status
+	reason string
+	until  *time.Time
+}
+
+// target resolves the status, the dismissal reason and the dismissal's end a request leaves the finding with, or the 422 that
+// says they do not fit. A dismissed finding keeps the reason and the end the request does not send.
+func target(l store.Locked, req Request) (outcome, error) {
+	o := outcome{to: req.Status}
+	if o.to == "" {
+		o.to = l.Status
 	}
-	reason := ""
-	if to == vuln.StatusDismissed {
-		reason = l.DismissalReason
-		if l.Status != vuln.StatusDismissed {
-			reason = ""
+	if o.to != vuln.StatusDismissed {
+		switch {
+		case req.HasReason && req.DismissalReason != "":
+			return o, invalid("/dismissalReason", "not_allowed", "A dismissal reason goes with the status dismissed only.")
+		case req.DismissedUntil != nil:
+			return o, untilNotAllowed()
 		}
-		if req.HasReason {
-			reason = req.DismissalReason
-		}
-		if reason == "" {
-			return to, "", invalid("/dismissalReason", "required", "A dismissal needs a dismissal reason.")
-		}
-	} else if req.HasReason && req.DismissalReason != "" {
-		return to, "", invalid("/dismissalReason", "not_allowed", "A dismissal reason goes with the status dismissed only.")
+		return o, nil
 	}
-	return to, reason, nil
+	if l.Status == vuln.StatusDismissed {
+		o.reason, o.until = l.DismissalReason, l.DismissedUntil
+	}
+	if req.HasReason {
+		o.reason = req.DismissalReason
+	}
+	if req.HasUntil {
+		o.until = req.DismissedUntil
+	}
+	if o.reason == "" {
+		return o, invalid("/dismissalReason", "required", "A dismissal needs a dismissal reason.")
+	}
+	return o, nil
+}
+
+// sameTime reports whether two ends of a dismissal are the same: both none, or the same instant.
+func sameTime(a, b *time.Time) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.Equal(*b)
+}
+
+// rfc3339 is the end of a dismissal as the events carry it, "" for none.
+func rfc3339(t *time.Time) string {
+	if t == nil {
+		return ""
+	}
+	return t.UTC().Format(time.RFC3339)
 }
 
 func (s *Service) one(ctx context.Context, tx meta.Tx, a Actor, l store.Locked, p vuln.Policy, req Request, expected int64, bulk string) (Result, error) {
@@ -233,25 +298,33 @@ func (s *Service) one(ctx context.Context, tx meta.Tx, a Actor, l store.Locked, 
 	if expected != errs.AnyRevision && l.Revision != expected {
 		return fail(errs.Stale("The finding", l.Revision))
 	}
-	to, reason, err := target(l, req)
+	o, err := target(l, req)
 	if err != nil {
 		return fail(err)
 	}
+	to, reason := o.to, o.reason
 	if err := vuln.CheckTransition(l.Status, to); err != nil {
 		return fail(err)
 	}
 	commentChanged := req.HasComment && req.Comment != l.Comment
-	if to == l.Status && reason == l.DismissalReason && !commentChanged {
+	if to == l.Status && reason == l.DismissalReason && sameTime(o.until, l.DismissedUntil) && !commentChanged {
 		return Result{ID: l.ID, Outcome: Unchanged, Status: http.StatusOK, Revision: l.Revision}, nil
 	}
 	details := ""
-	if bulk != "" {
-		b, _ := json.Marshal(map[string]string{"bulk": bulk})
+	if bulk != "" || o.until != nil {
+		d := map[string]string{}
+		if bulk != "" {
+			d["bulk"] = bulk
+		}
+		if o.until != nil {
+			d["until"] = rfc3339(o.until)
+		}
+		b, _ := json.Marshal(d)
 		details = string(b)
 	}
 	rev, err := s.o.Store.SetStatus(ctx, tx, store.Change{
-		ID: l.ID, From: string(l.Status), To: string(to), DismissalReason: reason, Comment: req.Comment, HasComment: req.HasComment,
-		Actor: a.ID, Expected: l.Revision, Details: details,
+		ID: l.ID, From: string(l.Status), To: string(to), DismissalReason: reason, DismissedUntil: o.until, Comment: req.Comment,
+		HasComment: req.HasComment, Actor: a.ID, Expected: l.Revision, Details: details,
 	})
 	if errors.Is(err, store.ErrStale) {
 		return fail(errs.Stale("The finding", l.Revision))
@@ -263,7 +336,7 @@ func (s *Service) one(ctx context.Context, tx meta.Tx, a Actor, l store.Locked, 
 		s.o.FindingsChanged(tx, l.RepoID)
 	}
 	block := blockChange(p, l, to)
-	if err := s.record(ctx, tx, a, l, to, reason, bulk, block); err != nil {
+	if err := s.record(ctx, tx, a, l, o, bulk, block); err != nil {
 		return Result{}, err
 	}
 	return Result{ID: l.ID, Outcome: Changed, Status: http.StatusOK, Revision: rev}, nil
@@ -294,12 +367,15 @@ func blockChange(p vuln.Policy, l store.Locked, to vuln.Status) string {
 // record writes the audit event of one change, in the transaction of the change (R-OPS-015). A block that is set carries the
 // journal entry: a restore to a point before the change would bring the version back (R-OPS-014, R-HA-054); lifting a block
 // widens access and is not journaled.
-func (s *Service) record(ctx context.Context, tx meta.Tx, a Actor, l store.Locked, to vuln.Status, reason, bulk, block string) error {
+func (s *Service) record(ctx context.Context, tx meta.Tx, a Actor, l store.Locked, o outcome, bulk, block string) error {
 	data := map[string]string{
-		"finding": l.ID, "package": l.Package, "version": l.Version, "advisory": l.Advisory, "from": string(l.Status), "to": string(to),
+		"finding": l.ID, "package": l.Package, "version": l.Version, "advisory": l.Advisory, "from": string(l.Status), "to": string(o.to),
 	}
-	if reason != "" {
-		data["reason"] = reason
+	if o.reason != "" {
+		data["reason"] = o.reason
+	}
+	if o.until != nil {
+		data["until"] = rfc3339(o.until)
 	}
 	if bulk != "" {
 		data["bulk"] = bulk

@@ -84,7 +84,8 @@ func equalStrings(a, b []string) bool {
 
 // redetected is the status a resolved finding returns to when its match returns (R-VULN-012): the status it had before it
 // resolved, a blocked finding blocked again; a dismissed finding returns to needs_triage when a material change happened
-// meanwhile (reopened is then true).
+// meanwhile, and to the status it had before it was dismissed when its dismissal's end passed meanwhile (R-VULN-031), as the task
+// vuln-dismissal-expiry would have returned it (reopened is then true).
 func redetected(f *store.Finding, m *matched) (status vuln.Status, reopened bool, change map[string]any) {
 	before := f.BeforeResolution
 	if before == "" || !before.Valid() || before == vuln.StatusResolved {
@@ -93,6 +94,9 @@ func redetected(f *store.Finding, m *matched) (status vuln.Status, reopened bool
 	if before == vuln.StatusDismissed {
 		if ch, yes := m.material(f); yes {
 			return vuln.StatusNeedsTriage, true, ch
+		}
+		if f.DismissalOver {
+			return vuln.StatusAfterDismissal(f.BeforeDismissal), true, map[string]any{"change": vuln.DismissalExpired}
 		}
 	}
 	return before, false, nil
