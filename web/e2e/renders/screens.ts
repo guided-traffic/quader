@@ -874,7 +874,6 @@ async function* systemFileView(page: Page): AsyncGenerator<string> {
       sha1: '3a5c7e9b1d3f5a7c9e1b3d5f7a9c1e3b5d7f9a1c',
       md5: '7c9e1b3d5f7a9c1e3b5d7f9a1c3e5b7d',
     },
-    declaredMismatch: false,
     contentStatus: 'ok',
     package: null,
     upstreamUrl: null,

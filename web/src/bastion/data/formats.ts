@@ -18,7 +18,7 @@ function format(f: Pick<FormatDescriptor, 'name' | 'displayName' | 'clients'> & 
     pathPatterns: true,
     priorityMembers: false,
     pinsAndClaims: false,
-    caps: false,
+    checksumSidecars: false,
     vulnerabilityScanning: false,
     mirror: false,
     settingsSchema: null,

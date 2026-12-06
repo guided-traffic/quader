@@ -5097,6 +5097,9 @@ export interface paths {
          *     trailing slash, and the repository root, answer the directory index (R-STOR-017): HTML for
          *     `Accept: text/html`, JSON otherwise. A path outside the repository's include and exclude
          *     patterns answers `404`. Needs `read`; a hidden file is the same `404` as a missing one.
+         *     In a repository whose format answers checksum files (`checksumSidecars` of `GET /api/v1/formats`), `<file>.sha256`,
+         *     `.sha512`, `.sha1` and `.md5` where no item has that path answer `200 text/plain` with the file's digest in lowercase hex
+         *     (R-STOR-010); they need `read` on that path and on the file's, count no download and are not listed.
          */
         get: operations["downloadFile"];
         /**
@@ -5120,6 +5123,12 @@ export interface paths {
          *     (R-STOR-009): a value list separated by `,` and a key named again give several values, keys and
          *     values are percent-decoded once, and only that segment is read, so a file name with `;` keeps its
          *     name. Both need `annotate` besides `deploy`.
+         *     In a repository whose format answers checksum files (`checksumSidecars`), a `PUT` of `<file>.sha256`, `.sha512`, `.sha1`
+         *     or `.md5` where no item has that path is a checksum file and stores no item (R-STOR-010): it needs `deploy` on that path and
+         *     on the file's, its body starts with the digest in hex (`400 checksum_invalid`); `201` with the file's description when it
+         *     equals the file's digest, `409 checksum_mismatch` (members `path`, `algorithm`, `declared`, `computed`) when not, `202`
+         *     while no file lives at the path: the declaration is then checked in the same caller's upload of the file, which it refuses
+         *     with `409` when they differ; `429 pending_checksums_limit` beyond 10,000 such declarations of the caller in the repository.
          */
         put: operations["deployFile"];
         post?: never;
@@ -5172,7 +5181,8 @@ export interface paths {
          * Deploy a file or create a folder for the UI
          * @description The transfer of `PUT /files/{projectKey}/{repoKey}/{path}` (R-API-025, Q-UI-106) for a request that the session cookie
          *     authenticates, served by the role `api`: the same decision (`deploy`, and `overwrite` to replace different
-         *     content, both decided before the body is read), the same `Repr-Digest` check, the same answers. The request
+         *     content, both decided before the body is read), the same `Repr-Digest` check, the same answers. A path that names a checksum
+         *     file (R-STOR-010) is stored here as the file it is given: a person who uploads `notes.md5` means the file. The request
          *     needs the session's CSRF token like every unsafe request of a session. A request that the session cookie did
          *     not authenticate answers `404` like an unknown path. A body larger than `ui.deploy.max_upload_bytes` (when it
          *     is not 0) answers `413` before it is spooled: at once for a declared `Content-Length` above the limit, when
@@ -16353,7 +16363,12 @@ export interface components {
             pathPatterns: boolean;
             priorityMembers: boolean;
             pinsAndClaims: boolean;
-            caps: boolean;
+            /**
+             * @description Whether the format answers a checksum file beside a file, its path plus `.sha256`, `.sha512`, `.sha1` or `.md5`, from the
+             *     digest Quader computed of the file, and checks an uploaded one against it (R-STOR-010). `true` for the generic format;
+             *     `false` for a format whose clients read their digests from its documents.
+             */
+            checksumSidecars: boolean;
             /** @description Whether stored versions of the format are matched against advisories (the format has the vulnerability adapter, R-VULN-009); a format without it has no vulnerability counts anywhere (R-UI-052). */
             vulnerabilityScanning: boolean;
             /**
@@ -17275,6 +17290,20 @@ export interface components {
             /** @description The names of the sets; an empty list removes every set. */
             sets: string[];
         };
+        /** @description A checksum file uploaded before its file (R-STOR-010), checked in the same caller's upload of the file. */
+        PendingChecksum: {
+            /** @description The path of the file the checksum is of. */
+            path: string;
+            /** @enum {string} */
+            algorithm: "sha256" | "sha512" | "sha1" | "md5";
+            /** @enum {string} */
+            state: "pending";
+            /**
+             * Format: date-time
+             * @description When the declaration expires if no file arrives.
+             */
+            expiresAt: string;
+        };
         /** @description The description of a file or folder (R-STOR-016, R-STOR-007). */
         Item: {
             repository: string;
@@ -17292,8 +17321,11 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             digests?: components["schemas"]["Digests"];
+            /**
+             * @description Files only: the digests the deploying client declared, by `Repr-Digest` on the upload or by a checksum file beside the file
+             *     (R-STOR-010). Each equals the computed one in `digests`: a declaration that differs is refused with 409 and never stored.
+             */
             declaredDigests?: components["schemas"]["Digests"];
-            declaredMismatch?: boolean;
             /** @enum {string} */
             contentStatus?: "ok" | "missing" | "corrupt";
             /** @description Always null for a generic repository. */
@@ -33035,7 +33067,7 @@ export interface operations {
                      *           "pathPatterns": true,
                      *           "priorityMembers": false,
                      *           "pinsAndClaims": false,
-                     *           "caps": false,
+                     *           "checksumSidecars": true,
                      *           "vulnerabilityScanning": false,
                      *           "mirror": false,
                      *           "wiki": false,
@@ -35780,7 +35812,6 @@ export interface operations {
                      *         "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
                      *         "md5": "d41d8cd98f00b204e9800998ecf8427e"
                      *       },
-                     *       "declaredMismatch": false,
                      *       "contentStatus": "ok",
                      *       "package": null,
                      *       "upstreamUrl": null,
@@ -36717,6 +36748,16 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Item"];
+                };
+            };
+            /** @description A checksum file uploaded before its file (R-STOR-010); the declaration waits for the file at most `storage.sidecars.pending_ttl`. */
+            202: {
+                headers: {
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingChecksum"];
                 };
             };
             400: components["responses"]["BadRequest"];

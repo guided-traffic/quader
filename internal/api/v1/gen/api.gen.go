@@ -5314,6 +5314,45 @@ func (e PackageVersionRepositoryUnavailableReason) Valid() bool {
 	}
 }
 
+// Defines values for PendingChecksumAlgorithm.
+const (
+	Md5    PendingChecksumAlgorithm = "md5"
+	Sha1   PendingChecksumAlgorithm = "sha1"
+	Sha256 PendingChecksumAlgorithm = "sha256"
+	Sha512 PendingChecksumAlgorithm = "sha512"
+)
+
+// Valid indicates whether the value is a known member of the PendingChecksumAlgorithm enum.
+func (e PendingChecksumAlgorithm) Valid() bool {
+	switch e {
+	case Md5:
+		return true
+	case Sha1:
+		return true
+	case Sha256:
+		return true
+	case Sha512:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PendingChecksumState.
+const (
+	PendingChecksumStatePending PendingChecksumState = "pending"
+)
+
+// Valid indicates whether the value is a known member of the PendingChecksumState enum.
+func (e PendingChecksumState) Valid() bool {
+	switch e {
+	case PendingChecksumStatePending:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PendingMigrationStepClass.
 const (
 	PendingMigrationStepClassContract PendingMigrationStepClass = "contract"
@@ -17235,7 +17274,10 @@ type FormatClient struct {
 
 // FormatDescriptor defines model for FormatDescriptor.
 type FormatDescriptor struct {
-	Caps bool `json:"caps"`
+	// ChecksumSidecars Whether the format answers a checksum file beside a file, its path plus `.sha256`, `.sha512`, `.sha1` or `.md5`, from the
+	// digest Quader computed of the file, and checks an uploaded one against it (R-STOR-010). `true` for the generic format;
+	// `false` for a format whose clients read their digests from its documents.
+	ChecksumSidecars bool `json:"checksumSidecars"`
 
 	// Classes The classes the implementation accepts.
 	Classes []FormatDescriptorClasses `json:"classes"`
@@ -17532,11 +17574,13 @@ type Item struct {
 	ContentStatus *ItemContentStatus `json:"contentStatus,omitempty"`
 
 	// ContentUrl Files only. The relative URL of the content route of the file (`/api/v1/projects/{projectKey}/repositories/{repoKey}/content/{path}`), which the session cookie authenticates on the role `api`; the UI's downloads use it (R-API-025, Q-UI-106).
-	ContentUrl       *string  `json:"contentUrl,omitempty"`
-	Created          Stamp    `json:"created"`
-	DeclaredDigests  *Digests `json:"declaredDigests,omitempty"`
-	DeclaredMismatch *bool    `json:"declaredMismatch,omitempty"`
-	Digests          *Digests `json:"digests,omitempty"`
+	ContentUrl *string `json:"contentUrl,omitempty"`
+	Created    Stamp   `json:"created"`
+
+	// DeclaredDigests Files only: the digests the deploying client declared, by `Repr-Digest` on the upload or by a checksum file beside the file
+	// (R-STOR-010). Each equals the computed one in `digests`: a declaration that differs is refused with 409 and never stored.
+	DeclaredDigests *Digests `json:"declaredDigests,omitempty"`
+	Digests         *Digests `json:"digests,omitempty"`
 
 	// DownloadUrl Files only.
 	DownloadUrl *string `json:"downloadUrl,omitempty"`
@@ -20573,6 +20617,24 @@ type PatternLists struct {
 	Exclude *[]string `json:"exclude,omitempty"`
 	Include *[]string `json:"include,omitempty"`
 }
+
+// PendingChecksum A checksum file uploaded before its file (R-STOR-010), checked in the same caller's upload of the file.
+type PendingChecksum struct {
+	Algorithm PendingChecksumAlgorithm `json:"algorithm"`
+
+	// ExpiresAt When the declaration expires if no file arrives.
+	ExpiresAt time.Time `json:"expiresAt"`
+
+	// Path The path of the file the checksum is of.
+	Path  string               `json:"path"`
+	State PendingChecksumState `json:"state"`
+}
+
+// PendingChecksumAlgorithm defines model for PendingChecksum.Algorithm.
+type PendingChecksumAlgorithm string
+
+// PendingChecksumState defines model for PendingChecksum.State.
+type PendingChecksumState string
 
 // PendingIdentity defines model for PendingIdentity.
 type PendingIdentity struct {
